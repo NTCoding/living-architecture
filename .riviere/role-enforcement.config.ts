@@ -36,5 +36,11 @@ export const config = RoleEnforcementConfiguration.parse({
     'tools/software-factory-v1/packages/execution-telemetry/published-language',
     'tools/software-factory-v1/packages/execution-telemetry/domain-model',
     'tools/software-factory-v1/packages/execution-telemetry/use-cases',
+    'tools/software-factory-v1/packages/kanban-boards/published-language',
+    'tools/software-factory-v1/packages/kanban-boards/domain-model',
+    'tools/software-factory-v1/packages/kanban-boards/use-cases',
+    'tools/software-factory-v1/packages/inbox/published-language',
+    'tools/software-factory-v1/packages/inbox/domain-model',
+    'tools/software-factory-v1/packages/inbox/use-cases',
   ],
 })

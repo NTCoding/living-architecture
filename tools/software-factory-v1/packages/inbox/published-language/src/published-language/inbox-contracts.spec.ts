@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import { ATTENTION_ITEM_KINDS, parseInboxSnapshot } from './inbox-contracts'
+
+describe('inbox-contracts', () => {
+  it('parses a valid inbox snapshot containing all attention variants', () => {
+    const result = parseInboxSnapshot({
+      unreadCount: 4,
+      items: [
+        {
+          id: 'run-suspended:1',
+          kind: 'execution-suspended',
+          urgencyRank: 1,
+          title: '#411 suspended at Implementer',
+          subtitle: 'Needs decision on cache key prefix',
+          deepLink: { screen: 'execution', epicSlug: 'living-architecture-v2', issueNumber: 411 },
+          epicSlug: 'living-architecture-v2',
+          timestamp: '2026-11-29T10:15:00.000Z',
+          unread: true,
+          runId: 'run-411',
+          issueNumber: 411,
+          suspendedReason: 'Needs decision on cache key prefix',
+        },
+        {
+          id: 'run-anomaly:2',
+          kind: 'execution-anomaly',
+          urgencyRank: 2,
+          title: '#409 took 30m in Review Fix 1',
+          subtitle: 'Step exceeded budget by 20m',
+          deepLink: { screen: 'execution', epicSlug: 'living-architecture-v2', issueNumber: 409 },
+          epicSlug: 'living-architecture-v2',
+          timestamp: '2026-11-29T10:10:00.000Z',
+          unread: true,
+          runId: 'run-409',
+          issueNumber: 409,
+          anomalySummary: 'Step exceeded budget by 20m',
+        },
+        {
+          id: 'prd-reply:T-01',
+          kind: 'prd-agent-reply',
+          urgencyRank: 2,
+          title: 'Agent replied on T-01',
+          subtitle: 'Updated requirement scope in PRD',
+          deepLink: {
+            screen: 'planning-workspace',
+            epicSlug: 'living-architecture-v2',
+            docType: 'prd',
+            threadId: 'T-01',
+          },
+          epicSlug: 'living-architecture-v2',
+          timestamp: '2026-11-29T10:05:00.000Z',
+          unread: true,
+          docType: 'prd',
+          threadId: 'T-01',
+        },
+        {
+          id: 'stage-approval:e1',
+          kind: 'stage-approval-ready',
+          urgencyRank: 3,
+          title: 'E-01 ready for PRD approval',
+          subtitle: 'Stage 04 awaiting director sign-off',
+          deepLink: { screen: 'planning-workspace', epicSlug: 'e1', docType: 'prd' },
+          epicSlug: 'e1',
+          timestamp: '2026-11-29T09:55:00.000Z',
+          unread: true,
+          stage: 'prd-approval',
+        },
+        {
+          id: 'cr-review:599',
+          kind: 'change-request-ready-for-review',
+          urgencyRank: 4,
+          title: 'PR #599 ready for review',
+          subtitle: 'Approved by automated checks',
+          deepLink: { screen: 'execution', epicSlug: 'e1', issueNumber: 405 },
+          epicSlug: 'e1',
+          timestamp: '2026-11-29T09:30:00.000Z',
+          unread: false,
+          prNumber: 599,
+          prUrl: 'https://github.com/NTCoding/living-architecture/pull/599',
+        },
+      ],
+    })
+
+    expect(ATTENTION_ITEM_KINDS).toHaveLength(5)
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects invalid inbox snapshots with readable issues', () => {
+    const result = parseInboxSnapshot({
+      unreadCount: -1,
+      items: [{ kind: 'unknown-kind' }],
+    })
+
+    expect(result).toStrictEqual({
+      success: false,
+      issues: expect.arrayContaining([expect.stringContaining('unreadCount')]),
+    })
+  })
+})

@@ -622,6 +622,54 @@ importers:
         specifier: workspace:*
         version: link:../published-language
 
+  tools/software-factory-v1/packages/inbox/domain-model:
+    dependencies:
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../execution-telemetry/published-language
+      '@software-factory/inbox-published-language':
+        specifier: workspace:*
+        version: link:../published-language
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../issue-tracking/published-language
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../planning/published-language
+
+  tools/software-factory-v1/packages/inbox/published-language:
+    dependencies:
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../execution-telemetry/published-language
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../issue-tracking/published-language
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../planning/published-language
+      zod:
+        specifier: ^4.1.13
+        version: 4.6.5
+
+  tools/software-factory-v1/packages/inbox/use-cases:
+    dependencies:
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../execution-telemetry/published-language
+      '@software-factory/inbox-domain-model':
+        specifier: workspace:*
+        version: link:../domain-model
+      '@software-factory/inbox-published-language':
+        specifier: workspace:*
+        version: link:../published-language
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../issue-tracking/published-language
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../planning/published-language
+
   tools/software-factory-v1/packages/issue-tracking/domain-model:
     dependencies:
       '@software-factory/issue-tracking-published-language':
@@ -642,6 +690,51 @@ importers:
       '@software-factory/issue-tracking-published-language':
         specifier: workspace:*
         version: link:../published-language
+
+  tools/software-factory-v1/packages/kanban-boards/domain-model:
+    dependencies:
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../execution-telemetry/published-language
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../issue-tracking/published-language
+      '@software-factory/kanban-boards-published-language':
+        specifier: workspace:*
+        version: link:../published-language
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../planning/published-language
+
+  tools/software-factory-v1/packages/kanban-boards/published-language:
+    dependencies:
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../execution-telemetry/published-language
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../issue-tracking/published-language
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../planning/published-language
+
+  tools/software-factory-v1/packages/kanban-boards/use-cases:
+    dependencies:
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../execution-telemetry/published-language
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../issue-tracking/published-language
+      '@software-factory/kanban-boards-domain-model':
+        specifier: workspace:*
+        version: link:../domain-model
+      '@software-factory/kanban-boards-published-language':
+        specifier: workspace:*
+        version: link:../published-language
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../planning/published-language
 
   tools/software-factory-v1/packages/planning/domain-model:
     dependencies:
