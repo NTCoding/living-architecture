@@ -137,9 +137,7 @@ const runSpansAndTokensSchema = z.object({
 const toolCallEntrySchema = z.object({
   index: z.number().int().positive(),
   toolName: z.string().min(1),
-  target: z.string().min(1),
   durationMs: z.number().nonnegative(),
-  outcome: z.string().min(1),
 })
 
 const runToolCallsSchema = z.object({
@@ -216,9 +214,7 @@ export interface RunSpansAndTokens {
 export interface ToolCallEntry {
   readonly index: number
   readonly toolName: string
-  readonly target: string
   readonly durationMs: number
-  readonly outcome: string
 }
 
 /** @riviere-role published-language-schema */

@@ -319,23 +319,17 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         {
           index: 1,
           toolName: 'read_file',
-          target: 'riviere-project-repository.ts',
           durationMs: 18,
-          outcome: 'ok',
         },
         {
           index: 2,
           toolName: 'run_command',
-          target: 'pnpm nx test',
           durationMs: 4100,
-          outcome: '42 passed',
         },
         {
           index: 3,
           toolName: 'waitForReviewer',
-          target: 'poll x 44',
           durationMs: 1324000,
-          outcome: 'backoff 30s',
         },
       ],
     },

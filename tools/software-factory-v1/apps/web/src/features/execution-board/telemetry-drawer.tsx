@@ -83,10 +83,7 @@ function ToolCallsDrawer({
           className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cad-line-soft)] pb-1 font-[var(--cad-font-mono)] text-[10.5px] last:border-b-0"
         >
           <span className="font-semibold text-[var(--cad-blue)]">{call.toolName}</span>
-          <span className="text-[var(--cad-ink)]">{call.target}</span>
-          <span className="text-[var(--cad-ink-2)]">
-            {call.outcome} · {String(call.durationMs)}ms
-          </span>
+          <span className="text-[var(--cad-ink-2)]">{String(call.durationMs)}ms</span>
         </div>
       ))}
     </div>
