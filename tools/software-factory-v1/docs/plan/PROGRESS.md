@@ -32,7 +32,7 @@ Source-of-truth task checklist committed in Git and mirrored on the GitHub Track
 
 ### Phase 3 — Git-Filesystem Planning adapter and standalone `apps/cli`
 
-- [ ] **Task 3.1** — Implement `GitFilesystemPlanningAdapter` (`artifacts/planning/PRDs/<slug>/`, `marker.yml`, 6 `.md` files, `threads.yml`, optimistic revision check, Markdown round-trip fidelity tests)
+- [x] **Task 3.1** — Implement `GitFilesystemPlanningAdapter` (`artifacts/planning/PRDs/<slug>/`, `marker.yml`, 6 `.md` files, `threads.yml`, optimistic revision check, Markdown round-trip fidelity tests)
 - [ ] **Task 3.2** — Build standalone `apps/cli` (`factory-plan` CLI for AI agents and operators)
 
 ### Phase 4 — Read-only GitHub CLI and Mastra SQLite adapters

@@ -1,0 +1,338 @@
+import {
+  DocumentRevision,
+  PLANNING_DOCUMENT_TYPES,
+  type DocumentStatus,
+  type EpicSnapshot,
+  type PlanningDocumentSnapshot,
+  type PlanningDocumentType,
+} from '@software-factory/planning-published-language'
+import { join } from 'node:path'
+import {
+  listFilesystemDirectory,
+  requireFilesystemTextFileWithTimestamp,
+  writeFilesystemTextFileAtomically,
+} from './git-prd-files'
+import {
+  buildGitPrdLegacyRecord,
+  readGitPrdMarkdownHeading,
+  readGitPrdMarkdownSummary,
+} from './git-prd-legacy-record'
+import {
+  isGitPrdLegacyDirectoryName,
+  isGitPrdMarkdownFileName,
+  listGitPrdLegacyDirectoryNames,
+  resolveGitPrdCanonicalMarkdownFileName,
+  resolveGitPrdMarkdownFileName,
+  slugifyGitPrdFileName,
+} from './git-prd-layout'
+import {
+  readGitPrdMarkerFile,
+  writeGitPrdMarkerFile,
+  type GitPrdMarkerDocument,
+} from './git-prd-marker-file'
+import { readGitPrdThreadsFile, writeGitPrdThreadsFile } from './git-prd-threads-file'
+import {
+  StorageDuplicateEpicError,
+  StorageRevisionConflictError,
+  type PlanningStorageClient,
+  type SaveEpicRecordOptions,
+  type StoredEpicRecord,
+} from './planning-storage-client'
+
+/** @riviere-role external-client-model */
+export interface GitPrdStorageOptions {
+  readonly artifactsDirectory: string
+}
+
+interface GitPrdLegacyFile {
+  readonly slug: string
+  readonly directoryName: string
+  readonly markdown: string
+  readonly updatedAt: string
+}
+
+interface GitPrdLoadedDocument {
+  readonly snapshot: PlanningDocumentSnapshot
+}
+
+interface GitPrdMarkerDocumentDraft {
+  readonly docType: PlanningDocumentType
+  readonly fileName: string
+  readonly title: string
+  readonly status: DocumentStatus
+  readonly updatedAt: string
+}
+
+const FALLBACK_TIMESTAMP = '1970-01-01T00:00:00.000Z'
+
+function epicCodeForPosition(position: number): string {
+  return `EP-${String(position + 1)}`
+}
+
+function latestDocumentTimestamp(documents: readonly GitPrdLoadedDocument[]): string | null {
+  const timestamps = documents.map((document) => document.snapshot.updatedAt)
+  const firstTimestamp = timestamps.at(0)
+  if (firstTimestamp === undefined) {
+    return null
+  }
+  return timestamps.reduce(
+    (latest, current) => (current > latest ? current : latest),
+    firstTimestamp,
+  )
+}
+
+function firstDocumentTitle(documents: readonly GitPrdLoadedDocument[]): string | null {
+  const firstDocument = documents.at(0)
+  return firstDocument === undefined ? null : firstDocument.snapshot.title
+}
+
+function assertGitPrdDocumentRevisions(
+  existing: StoredEpicRecord,
+  expectedRevisions: ReadonlyMap<PlanningDocumentType, string> | undefined,
+): void {
+  if (expectedRevisions === undefined) {
+    return
+  }
+  for (const [docType, expectedRevision] of expectedRevisions.entries()) {
+    const currentDocument = existing.documents.find((document) => document.docType === docType)
+    if (currentDocument !== undefined && currentDocument.revision !== expectedRevision) {
+      throw new StorageRevisionConflictError(expectedRevision, currentDocument.revision)
+    }
+  }
+}
+
+function buildEpicSnapshot(input: {
+  readonly slug: string
+  readonly fallbackCode: string
+  readonly marker: Awaited<ReturnType<typeof readGitPrdMarkerFile>>
+  readonly documents: readonly GitPrdLoadedDocument[]
+}): EpicSnapshot {
+  const { slug, fallbackCode, marker, documents } = input
+  const fallbackTitle = firstDocumentTitle(documents) ?? slug
+  const fallbackUpdatedAt = latestDocumentTimestamp(documents) ?? FALLBACK_TIMESTAMP
+  const baseSnapshot: EpicSnapshot = {
+    slug,
+    code: fallbackCode,
+    title: fallbackTitle,
+    summary: readSummary(marker, documents, fallbackTitle),
+    stage: 'problem-definition',
+    archiveState: 'active',
+    githubIssueNumbers: [],
+    updatedAt: fallbackUpdatedAt,
+  }
+  if (marker === null) {
+    return baseSnapshot
+  }
+  return {
+    ...baseSnapshot,
+    code: marker.code ?? baseSnapshot.code,
+    title: marker.title ?? baseSnapshot.title,
+    stage: marker.stage ?? baseSnapshot.stage,
+    archiveState: marker.archiveState ?? baseSnapshot.archiveState,
+    githubIssueNumbers: marker.githubIssueNumbers,
+    updatedAt: marker.updatedAt ?? baseSnapshot.updatedAt,
+    ...(marker.githubMilestone === undefined ? {} : { githubMilestone: marker.githubMilestone }),
+  }
+}
+
+function readSummary(
+  marker: Awaited<ReturnType<typeof readGitPrdMarkerFile>>,
+  documents: readonly GitPrdLoadedDocument[],
+  fallbackTitle: string,
+): string {
+  if (marker?.summary !== undefined) {
+    return marker.summary
+  }
+  const firstDocument = documents.at(0)
+  if (firstDocument === undefined) {
+    return fallbackTitle
+  }
+  return readGitPrdMarkdownSummary(firstDocument.snapshot.markdown)
+}
+
+function listFileNames(
+  entries: readonly { readonly name: string; readonly isDirectory: boolean }[],
+): readonly string[] {
+  return entries.filter((entry) => !entry.isDirectory).map((entry) => entry.name)
+}
+
+/** @riviere-role external-client-service */
+export class GitFilesystemPlanningStorageClient implements PlanningStorageClient {
+  constructor(private readonly options: GitPrdStorageOptions) {}
+
+  async listEpicRecords(): Promise<readonly StoredEpicRecord[]> {
+    const directoryEntries = await listFilesystemDirectory(this.options.artifactsDirectory)
+    const epicDirectoryNames = directoryEntries
+      .filter(
+        (entry) =>
+          entry.isDirectory &&
+          !isGitPrdLegacyDirectoryName(entry.name) &&
+          !entry.name.startsWith('.'),
+      )
+      .map((entry) => entry.name)
+    const legacyFiles = await this.listLegacyFiles()
+    const epicSlugs = [
+      ...new Set([...epicDirectoryNames, ...legacyFiles.map((file) => file.slug)]),
+    ].sort((first, second) => first.localeCompare(second))
+    return Promise.all(
+      epicSlugs.map((slug, position) =>
+        this.readRecordForSlug(slug, epicCodeForPosition(position), legacyFiles),
+      ),
+    )
+  }
+
+  async getEpicRecord(slug: string): Promise<StoredEpicRecord | null> {
+    const records = await this.listEpicRecords()
+    return records.find((record) => record.epic.slug === slug) ?? null
+  }
+
+  async saveEpicRecord(
+    record: StoredEpicRecord,
+    saveOptions?: SaveEpicRecordOptions,
+  ): Promise<void> {
+    const existing = await this.getEpicRecord(record.epic.slug)
+    if (saveOptions?.isNew === true && existing !== null) {
+      throw new StorageDuplicateEpicError(record.epic.slug)
+    }
+    if (existing !== null) {
+      assertGitPrdDocumentRevisions(existing, saveOptions?.expectedDocumentRevisions)
+    }
+    const directoryPath = join(this.options.artifactsDirectory, record.epic.slug)
+    const existingFileNames = listFileNames(await listFilesystemDirectory(directoryPath))
+    const markerDocuments: GitPrdMarkerDocumentDraft[] = []
+    for (const document of record.documents) {
+      const fileName =
+        resolveGitPrdMarkdownFileName(document.docType, existingFileNames) ??
+        resolveGitPrdCanonicalMarkdownFileName(document.docType)
+      await writeFilesystemTextFileAtomically(join(directoryPath, fileName), document.markdown)
+      markerDocuments.push({
+        docType: document.docType,
+        fileName,
+        title: document.title,
+        status: document.status,
+        updatedAt: document.updatedAt,
+      })
+    }
+    await writeGitPrdThreadsFile(directoryPath, {
+      threads: record.threads,
+      agentEdits: record.agentEdits,
+    })
+    const existingMarker = await readGitPrdMarkerFile(directoryPath, record.epic.slug)
+    await writeGitPrdMarkerFile(directoryPath, {
+      slug: record.epic.slug,
+      code: record.epic.code,
+      title: record.epic.title,
+      summary: record.epic.summary,
+      stage: record.epic.stage,
+      archiveState: record.epic.archiveState,
+      updatedAt: record.epic.updatedAt,
+      githubMilestone: record.epic.githubMilestone,
+      githubIssueNumbers: record.epic.githubIssueNumbers,
+      documents: markerDocuments.map(
+        (document): GitPrdMarkerDocument => ({
+          docType: document.docType,
+          fileName: document.fileName,
+          title: document.title,
+          status: document.status,
+          updatedAt: document.updatedAt,
+        }),
+      ),
+      unknownFields: existingMarker?.unknownFields ?? {},
+    })
+  }
+
+  private async readRecordForSlug(
+    slug: string,
+    code: string,
+    legacyFiles: readonly GitPrdLegacyFile[],
+  ): Promise<StoredEpicRecord> {
+    const legacyFile = legacyFiles.find((file) => file.slug === slug)
+    if (legacyFile === undefined) {
+      return this.readDirectoryRecord(slug, code)
+    }
+    return buildGitPrdLegacyRecord({
+      slug,
+      code,
+      directoryName: legacyFile.directoryName,
+      markdown: legacyFile.markdown,
+      updatedAt: legacyFile.updatedAt,
+    })
+  }
+
+  private async listLegacyFiles(): Promise<readonly GitPrdLegacyFile[]> {
+    const legacyFiles: GitPrdLegacyFile[] = []
+    for (const directoryName of listGitPrdLegacyDirectoryNames()) {
+      const directoryPath = join(this.options.artifactsDirectory, directoryName)
+      for (const entry of await listFilesystemDirectory(directoryPath)) {
+        if (entry.isDirectory || !isGitPrdMarkdownFileName(entry.name)) {
+          continue
+        }
+        const filePath = join(directoryPath, entry.name)
+        const file = await requireFilesystemTextFileWithTimestamp(filePath)
+        legacyFiles.push({
+          slug: slugifyGitPrdFileName(entry.name),
+          directoryName,
+          markdown: file.content,
+          updatedAt: file.updatedAt,
+        })
+      }
+    }
+    return legacyFiles
+  }
+
+  private async readDirectoryRecord(slug: string, fallbackCode: string): Promise<StoredEpicRecord> {
+    const directoryPath = join(this.options.artifactsDirectory, slug)
+    const fileNames = listFileNames(await listFilesystemDirectory(directoryPath))
+    const marker = await readGitPrdMarkerFile(directoryPath, slug)
+    const documents = await this.readDocuments(directoryPath, slug, fileNames, marker)
+    const threadsFile = await readGitPrdThreadsFile(directoryPath)
+    const epic = buildEpicSnapshot({ slug, fallbackCode, marker, documents })
+    return {
+      epic,
+      documents: documents.map((document) => document.snapshot),
+      threads: threadsFile.threads,
+      agentEdits: threadsFile.agentEdits,
+    }
+  }
+
+  private async readDocuments(
+    directoryPath: string,
+    slug: string,
+    fileNames: readonly string[],
+    marker: Awaited<ReturnType<typeof readGitPrdMarkerFile>>,
+  ): Promise<readonly GitPrdLoadedDocument[]> {
+    const loadedDocuments: GitPrdLoadedDocument[] = []
+    for (const docType of PLANNING_DOCUMENT_TYPES) {
+      const fileName = resolveGitPrdMarkdownFileName(docType, fileNames)
+      if (fileName === null) {
+        continue
+      }
+      const filePath = join(directoryPath, fileName)
+      const file = await requireFilesystemTextFileWithTimestamp(filePath)
+      const markerDocument = marker?.documents.find((document) => document.docType === docType)
+      loadedDocuments.push({
+        snapshot: {
+          epicSlug: slug,
+          docType,
+          title: markerDocument?.title ?? readGitPrdMarkdownHeading(file.content) ?? docType,
+          markdown: file.content,
+          revision: DocumentRevision.fromContent(file.content).toString(),
+          status: markerDocument?.status ?? 'draft',
+          updatedAt: markerDocument?.updatedAt ?? file.updatedAt,
+        },
+      })
+    }
+    return loadedDocuments
+  }
+}
+
+/** @riviere-role external-client-service */
+export function resolveGitPrdArtifactsDirectory(
+  environment: Readonly<Record<string, string | undefined>>,
+): string {
+  const configured = environment['FACTORY_ARTIFACTS_DIR']
+  if (configured !== undefined && configured.trim().length > 0) {
+    return configured
+  }
+  return join(process.cwd(), 'tools', 'software-factory-v1', 'artifacts', 'planning', 'PRDs')
+}

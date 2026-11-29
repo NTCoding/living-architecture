@@ -853,6 +853,12 @@ importers:
       '@software-factory/planning-published-language':
         specifier: workspace:*
         version: link:../published-language
+      yaml:
+        specifier: ^2.7.0
+        version: 2.9.0
+      zod:
+        specifier: ^4.1.13
+        version: 4.6.5
 
 packages:
 

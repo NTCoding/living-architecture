@@ -14,11 +14,22 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./node": {
+      "@living-architecture/source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
     }
   },
-  "files": ["dist", "!**/*.tsbuildinfo"],
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
   "dependencies": {
     "@software-factory/planning-domain-model": "workspace:*",
-    "@software-factory/planning-published-language": "workspace:*"
+    "@software-factory/planning-published-language": "workspace:*",
+    "yaml": "^2.7.0",
+    "zod": "^4.1.13"
   }
 }
