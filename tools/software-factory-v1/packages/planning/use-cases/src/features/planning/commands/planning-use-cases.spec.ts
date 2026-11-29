@@ -1,23 +1,22 @@
+import { InvalidStageTransitionError } from '@software-factory/planning-domain-model'
 import { describe, expect, it } from 'vitest'
 import {
-  AgentEditNoticeNotFoundError,
-  CommentThreadNotFoundError,
-  DocumentRevisionConflictError,
-  DuplicateEpicError,
-  EpicNotFoundError,
-  InvalidStageTransitionError,
-  PlanningDocument,
-  PlanningDocumentNotFoundError,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
-import {
   AcknowledgeAgentEdit,
+  CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
+  DuplicateEpicError,
+  EpicListLoader,
+  EpicNotFoundError,
+  EpicRepository,
+  EpicRevisionConflictError,
+  EpicWorkspaceLoader,
   GetEpicWorkspace,
-  InMemoryPlanningAdapter,
+  InMemoryPlanningStorageClient,
   ListCommentThreads,
   ListEpics,
+  PlanningDocumentLoader,
+  PlanningDocumentMissingError,
   ReadPlanningDocument,
   RecordAgentEdit,
   ReopenCommentThread,
@@ -25,402 +24,285 @@ import {
   ResolveCommentThread,
   TransitionEpicStage,
   WritePlanningDocument,
+  type PlanningStorageClient,
 } from '../../../index'
 
-describe('planning queries and commands', () => {
-  it('lists active and shipped epics with open thread and unread edit counts', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const listEpics = new ListEpics(store)
+function must<T>(value: T | null | undefined, label: string): T {
+  if (value === undefined || value === null) {
+    throw new RangeError(`Missing test value: ${label}`)
+  }
+  return value
+}
 
-    const all = await listEpics.execute({})
-    const active = await listEpics.execute({ archiveState: 'active' })
-    const shipped = await listEpics.execute({ archiveState: 'shipped' })
-    const ux = active.epics.find((epic) => epic.slug === 'software-factory-ux')
+function setupPlanningStack() {
+  const storage = new InMemoryPlanningStorageClient()
+  const epics = new EpicRepository(storage)
+  const listLoader = new EpicListLoader(storage)
+  const workspaceLoader = new EpicWorkspaceLoader(storage)
+  const documentLoader = new PlanningDocumentLoader(storage)
+  const threadLoader = new CommentThreadListLoader(storage)
+  return { storage, epics, listLoader, workspaceLoader, documentLoader, threadLoader }
+}
 
-    expect(all.epics).toHaveLength(9)
-    expect(active.epics).toHaveLength(6)
-    expect(shipped.epics).toHaveLength(3)
-    expect(ux?.openThreadCount).toBe(2)
-  })
+describe('planning commands via EpicRepository', () => {
+  it('creates epics, writes documents, and manages inline comment threads', async () => {
+    const { epics, listLoader, documentLoader, threadLoader } = setupPlanningStack()
 
-  it('derives activeDocType across solution-exploration and dogfooding stages', async () => {
-    const store = InMemoryPlanningAdapter.empty()
-    await store.saveEpic({
-      slug: 'expl-epic',
-      code: 'EP-50',
-      title: 'Exploration Epic',
-      summary: 'Exploring options.',
-      stage: 'solution-exploration',
-      archiveState: 'active',
-      githubIssueNumbers: [],
-      updatedAt: '2026-11-28T10:00:00.000Z',
+    const created = await new CreateEpic(epics, listLoader).execute({
+      title: 'Role Cache Engine',
+      summary: 'Speeds up incremental AST checks.',
+      nowIso: '2026-11-29T10:00:00.000Z',
     })
-    await store.saveEpic({
-      slug: 'dogfood-epic',
-      code: 'custom-code',
-      title: 'Dogfood Epic',
-      summary: 'Dogfooding.',
-      stage: 'dogfooding',
-      archiveState: 'active',
-      githubIssueNumbers: [],
-      updatedAt: '2026-11-28T10:00:00.000Z',
-    })
-    const result = await new ListEpics(store).execute({})
-    const created = await new CreateEpic(store).execute({
-      title: 'Next After Non Numeric',
-      summary: 'Summary.',
-    })
-
-    expect(result.epics.find((e) => e.slug === 'expl-epic')?.activeDocType).toBe(
-      'solution-exploration',
-    )
-    expect(result.epics.find((e) => e.slug === 'dogfood-epic')?.activeDocType).toBe('dogfooding')
-    expect(created.epic.code).toBe('EP-51')
-  })
-
-  it('loads workspace and single planning document with threads and edits', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const workspace = await new GetEpicWorkspace(store).execute({
-      epicSlug: 'software-factory-ux',
-    })
-    const doc = await new ReadPlanningDocument(store).execute({
-      epicSlug: 'software-factory-ux',
+    const initialPrd = await new ReadPlanningDocument(documentLoader).execute({
+      epicSlug: created.epic.slug,
       docType: 'prd',
     })
-
-    expect(workspace.documents).toHaveLength(6)
-    expect(workspace.threads).toHaveLength(2)
-    expect(doc.document.docType).toBe('prd')
-    expect(doc.agentEdits).toHaveLength(1)
-  })
-
-  it('throws domain errors when workspace or document is missing', async () => {
-    const store = InMemoryPlanningAdapter.empty()
-    await store.saveEpic({
-      slug: 'only-epic',
-      code: 'EP-99',
-      title: 'Only Epic',
-      summary: 'No docs.',
-      stage: 'problem-definition',
-      archiveState: 'active',
-      githubIssueNumbers: [],
-      updatedAt: '2026-11-28T10:00:00.000Z',
+    const saved = await new WritePlanningDocument(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      markdown: 'Keep cache deterministic across CI runs.',
+      expectedRevision: initialPrd.document.revision,
+      status: 'in-review',
+      nowIso: '2026-11-29T10:01:00.000Z',
+    })
+    const createdThread = await new CreateCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      anchor: {
+        quote: 'deterministic across CI',
+        prefix: 'Keep cache ',
+        suffix: ' runs.',
+        headingPath: '## Cache',
+      },
+      body: 'Confirm cache key.',
+      threadId: 'T-99',
+      messageId: 'm-99',
+      nowIso: '2026-11-29T10:02:00.000Z',
+    })
+    await new ReplyToCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+      author: 'agent',
+      body: 'Key uses SHA-256.',
+      messageId: 'm-100',
+      nowIso: '2026-11-29T10:03:00.000Z',
+    })
+    await new ResolveCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+      nowIso: '2026-11-29T10:04:00.000Z',
+    })
+    const reopened = await new ReopenCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+      nowIso: '2026-11-29T10:05:00.000Z',
+    })
+    const listedThreads = await new ListCommentThreads(threadLoader).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      status: 'open',
     })
 
-    await expect(new GetEpicWorkspace(store).execute({ epicSlug: 'missing' })).rejects.toThrow(
-      EpicNotFoundError,
-    )
-    await expect(
-      new ReadPlanningDocument(store).execute({ epicSlug: 'missing', docType: 'prd' }),
-    ).rejects.toThrow(EpicNotFoundError)
-    await expect(
-      new ReadPlanningDocument(store).execute({ epicSlug: 'only-epic', docType: 'prd' }),
-    ).rejects.toThrow(PlanningDocumentNotFoundError)
+    expect(saved.document.status).toBe('in-review')
+    expect(reopened.thread.status).toBe('open')
+    expect(listedThreads.threads).toHaveLength(1)
   })
 
-  it('creates an epic with 6 initial docs and rejects duplicates', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const createEpic = new CreateEpic(store)
+  it('records and acknowledges agent edits, transitions stages, and loads workspaces', async () => {
+    const { epics, listLoader, workspaceLoader } = setupPlanningStack()
 
-    const created = await createEpic.execute({
-      title: 'Automated Release Pipeline',
-      summary: 'Tag and publish packages safely.',
-      nowIso: '2026-11-28T12:00:00.000Z',
+    const created = await new CreateEpic(epics, listLoader).execute({
+      title: 'Role Cache Engine',
+      summary: 'Speeds up incremental AST checks.',
+      nowIso: '2026-11-29T10:00:00.000Z',
     })
-    const explicit = await createEpic.execute({
-      title: 'Custom Epic',
-      summary: 'Explicit slug and code.',
-      slug: 'custom-epic',
-      code: 'EP-40',
+    const edit = await new RecordAgentEdit(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      kind: 'applied',
+      summary: 'Documented cache key',
+      noticeId: 'E-99',
+      nowIso: '2026-11-29T10:06:00.000Z',
     })
-
-    expect(created.epic.slug).toBe('automated-release-pipeline')
-    expect(created.documents).toHaveLength(6)
-    expect(explicit.epic.code).toBe('EP-40')
-    await expect(
-      createEpic.execute({ title: 'Duplicate', summary: 'Same', slug: 'custom-epic' }),
-    ).rejects.toThrow(DuplicateEpicError)
-  })
-
-  it('transitions epic stages via approve-current, set-stage, and ship', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const transition = new TransitionEpicStage(store)
-
-    const approved = await transition.execute({
-      epicSlug: 'software-factory-ux',
+    const acked = await new AcknowledgeAgentEdit(epics).execute({
+      epicSlug: created.epic.slug,
+      noticeId: edit.notice.id,
+    })
+    await new TransitionEpicStage(epics).execute({
+      epicSlug: created.epic.slug,
       action: 'approve-current',
-      nowIso: '2026-11-28T12:00:00.000Z',
+      nowIso: '2026-11-29T10:07:00.000Z',
     })
-    const reverted = await transition.execute({
-      epicSlug: 'software-factory-ux',
+    const setStageResult = await new TransitionEpicStage(epics).execute({
+      epicSlug: created.epic.slug,
       action: 'set-stage',
       targetStage: 'prd-drafting',
+      nowIso: '2026-11-29T10:08:00.000Z',
     })
-    const shipped = await transition.execute({
+    const workspace = await new GetEpicWorkspace(workspaceLoader).execute({
+      epicSlug: created.epic.slug,
+    })
+    const activeEpics = await new ListEpics(listLoader).execute({ archiveState: 'active' })
+
+    expect(acked.notice.acknowledged).toBe(true)
+    expect(setStageResult.epic.stage).toBe('prd-drafting')
+    expect(workspace.documents).toHaveLength(6)
+    expect(activeEpics.epics.some((item) => item.slug === created.epic.slug)).toBe(true)
+  })
+
+  it('supports default IDs, default timestamps, explicit slug/code, shipping, and query filters', async () => {
+    const { epics, listLoader, documentLoader, threadLoader } = setupPlanningStack()
+
+    const explicit = await new CreateEpic(epics, listLoader).execute({
+      title: 'Zero Code',
+      summary: 'Custom code and slug.',
+      slug: 'custom-slug',
+      code: 'EP-88',
+    })
+    const initialDoc = await new ReadPlanningDocument(documentLoader).execute({
+      epicSlug: explicit.epic.slug,
+      docType: 'prd',
+    })
+    await new WritePlanningDocument(epics).execute({
+      epicSlug: explicit.epic.slug,
+      docType: 'prd',
+      markdown: 'Custom timestamp markdown.',
+      expectedRevision: initialDoc.document.revision,
+    })
+    await new CreateCommentThread(epics).execute({
+      epicSlug: explicit.epic.slug,
+      docType: 'prd',
+      anchor: { quote: 'Custom', prefix: '', suffix: '', headingPath: '# H' },
+      body: 'Default ids thread',
+    })
+    await new ReplyToCommentThread(epics).execute({
+      epicSlug: explicit.epic.slug,
+      threadId: 'T-01',
+      author: 'human',
+      body: 'Follow-up',
+    })
+    await new ResolveCommentThread(epics).execute({
+      epicSlug: explicit.epic.slug,
+      threadId: 'T-01',
+    })
+    await new ReopenCommentThread(epics).execute({
+      epicSlug: explicit.epic.slug,
+      threadId: 'T-01',
+    })
+    await new RecordAgentEdit(epics).execute({
+      epicSlug: explicit.epic.slug,
+      docType: 'prd',
+      kind: 'proposed',
+      summary: 'Default id notice',
+    })
+    const prdWithEdits = await new ReadPlanningDocument(documentLoader).execute({
+      epicSlug: explicit.epic.slug,
+      docType: 'prd',
+    })
+    const shipped = await new TransitionEpicStage(epics).execute({
       epicSlug: 'role-check-incremental-cache',
       action: 'ship',
     })
+    const allEpics = await new ListEpics(listLoader).execute({})
+    const allThreads = await new ListCommentThreads(threadLoader).execute({})
 
-    expect(approved.epic.stage).toBe('architecture-drafting')
-    expect(reverted.epic.stage).toBe('prd-drafting')
     expect(shipped.epic.archiveState).toBe('shipped')
+    expect(prdWithEdits.agentEdits).toHaveLength(1)
+    expect(allEpics.epics.some((epic) => epic.code === 'EP-88')).toBe(true)
+    expect(allThreads.threads.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('rejects invalid TransitionEpicStage calls', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const transition = new TransitionEpicStage(store)
+  it('rejects duplicate epics and missing epic targets', async () => {
+    const { epics, listLoader, workspaceLoader, documentLoader } = setupPlanningStack()
 
+    await new CreateEpic(epics, listLoader).execute({
+      title: 'Unique Epic',
+      summary: 'First',
+      slug: 'unique-epic',
+    })
     await expect(
-      transition.execute({ epicSlug: 'missing', action: 'approve-current' }),
+      new CreateEpic(epics, listLoader).execute({
+        title: 'Unique Epic',
+        summary: 'Duplicate',
+        slug: 'unique-epic',
+      }),
+    ).rejects.toThrow(DuplicateEpicError)
+
+    await expect(epics.loadBySlug('missing-epic')).rejects.toThrow(EpicNotFoundError)
+    await expect(
+      new GetEpicWorkspace(workspaceLoader).execute({ epicSlug: 'missing-epic' }),
     ).rejects.toThrow(EpicNotFoundError)
     await expect(
-      transition.execute({ epicSlug: 'software-factory-ux', action: 'set-stage' }),
+      new ReadPlanningDocument(documentLoader).execute({
+        epicSlug: 'missing-epic',
+        docType: 'prd',
+      }),
+    ).rejects.toThrow(EpicNotFoundError)
+  })
+
+  it('rejects missing document target in PlanningDocumentLoader', async () => {
+    const { storage, epics, listLoader, documentLoader } = setupPlanningStack()
+
+    await new CreateEpic(epics, listLoader).execute({
+      title: 'Unique Epic Two',
+      summary: 'First',
+      slug: 'unique-epic-two',
+    })
+    const uniqueRecord = must(await storage.getEpicRecord('unique-epic-two'), 'unique epic record')
+    await storage.saveEpicRecord({
+      epic: uniqueRecord.epic,
+      documents: [],
+      threads: [],
+      agentEdits: [],
+    })
+    await expect(
+      new ReadPlanningDocument(documentLoader).execute({
+        epicSlug: 'unique-epic-two',
+        docType: 'prd',
+      }),
+    ).rejects.toThrow(PlanningDocumentMissingError)
+  })
+
+  it('detects concurrent repository conflicts and rethrows unexpected storage errors', async () => {
+    const { epics } = setupPlanningStack()
+
+    await expect(
+      new TransitionEpicStage(epics).execute({
+        epicSlug: 'software-factory-ux',
+        action: 'set-stage',
+      }),
     ).rejects.toThrow(InvalidStageTransitionError)
-  })
 
-  it('writes documents with optimistic concurrency and keeps attached threads when quote remains', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const readDoc = new ReadPlanningDocument(store)
-    const writeDoc = new WritePlanningDocument(store)
+    const concurrentA = await epics.loadBySlug('software-factory-ux')
+    const concurrentB = await epics.loadBySlug('software-factory-ux')
+    const initialRev = must(
+      concurrentA.toDocumentSnapshots().find((doc) => doc.docType === 'prd'),
+      'initial prd',
+    ).revision
 
-    const initial = await readDoc.execute({ epicSlug: 'software-factory-ux', docType: 'prd' })
-    const keptAttached = await writeDoc.execute({
-      epicSlug: 'software-factory-ux',
+    concurrentA.writeDocument({
       docType: 'prd',
-      markdown: `${initial.document.markdown}\n\nAdditional paragraph.`,
-      expectedRevision: initial.document.revision,
+      markdown: '# Writer A wins',
+      expectedRevision: initialRev,
+      nowIso: '2026-11-29T10:10:00.000Z',
     })
-    const result = await writeDoc.execute({
-      epicSlug: 'software-factory-ux',
+    await epics.save(concurrentA)
+
+    concurrentB.writeDocument({
       docType: 'prd',
-      markdown: '# Completely Rewritten PRD\n\nAll prior sentences replaced.',
-      expectedRevision: keptAttached.document.revision,
-      status: 'approved',
-      nowIso: '2026-11-28T12:10:00.000Z',
+      markdown: '# Writer B stale',
+      expectedRevision: initialRev,
+      nowIso: '2026-11-29T10:11:00.000Z',
     })
-    const after = await readDoc.execute({ epicSlug: 'software-factory-ux', docType: 'prd' })
+    await expect(epics.save(concurrentB)).rejects.toThrow(EpicRevisionConflictError)
 
-    expect(keptAttached.detachedThreadIds).toStrictEqual(['T-02'])
-    expect(result.detachedThreadIds).toStrictEqual(['T-01', 'T-02'])
-    expect(after.threads.every((thread) => thread.anchorState === 'detached')).toBe(true)
-    expect(after.threads[0]?.anchor.quote).toBe(
-      'refractive frosted glass panels and connected flow-node topology',
-    )
-  })
-
-  it('rejects stale revision writes on WritePlanningDocument', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const initial = await new ReadPlanningDocument(store).execute({
-      epicSlug: 'software-factory-ux',
-      docType: 'prd',
-    })
-    await expect(
-      new WritePlanningDocument(store).execute({
-        epicSlug: 'software-factory-ux',
-        docType: 'prd',
-        markdown: '# Stale',
-        expectedRevision: '0'.repeat(64),
-      }),
-    ).rejects.toThrow(DocumentRevisionConflictError)
-    expect(initial.document.revision).toHaveLength(64)
-  })
-
-  it('handles missing docs and concurrent store conflicts during WritePlanningDocument', async () => {
-    const base = new InMemoryPlanningAdapter()
-    const doc = await base.readDocument('software-factory-ux', 'prd')
-    const fallbackDoc = PlanningDocument.fromMarkdown({
-      epicSlug: 'software-factory-ux',
-      docType: 'prd',
-      markdown: '# Fallback',
-      status: 'draft',
-      updatedAt: '2026-11-28T10:00:00.000Z',
-    }).toSnapshot()
-    const conflictStore: PlanningStorePort = {
-      ...base,
-      listEpics: () => base.listEpics(),
-      getEpic: (slug) => base.getEpic(slug),
-      saveEpic: (epic) => base.saveEpic(epic),
-      readDocument: (slug, docType) => base.readDocument(slug, docType),
-      createDocument: (d) => base.createDocument(d),
-      writeDocument: async () => ({
-        status: 'conflict',
-        expectedRevision: doc?.revision ?? 'missing-rev',
-        actualRevision: 'other-revision',
-        currentDocument: doc ?? fallbackDoc,
-      }),
-      listThreads: (slug, docType) => base.listThreads(slug, docType),
-      saveThread: (t) => base.saveThread(t),
-      listAgentEdits: (slug, docType) => base.listAgentEdits(slug, docType),
-      saveAgentEdit: (e) => base.saveAgentEdit(e),
+    const failingStorage: PlanningStorageClient = {
+      listEpicRecords: () => Promise.resolve([]),
+      getEpicRecord: () => Promise.resolve(null),
+      saveEpicRecord: () => Promise.reject(new RangeError('Disk IO failure')),
     }
-    const notFoundStore: PlanningStorePort = {
-      ...conflictStore,
-      writeDocument: async () => ({ status: 'not-found' }),
-    }
-
-    await expect(
-      new WritePlanningDocument(base).execute({
-        epicSlug: 'missing',
-        docType: 'prd',
-        markdown: '# X',
-        expectedRevision: 'abc',
-      }),
-    ).rejects.toThrow(EpicNotFoundError)
-    await expect(
-      new WritePlanningDocument(InMemoryPlanningAdapter.empty()).execute({
-        epicSlug: 'missing',
-        docType: 'prd',
-        markdown: '# X',
-        expectedRevision: 'abc',
-      }),
-    ).rejects.toThrow(EpicNotFoundError)
-    await expect(
-      new WritePlanningDocument(conflictStore).execute({
-        epicSlug: 'software-factory-ux',
-        docType: 'prd',
-        markdown: '# Race',
-        expectedRevision: doc?.revision ?? 'missing-rev',
-      }),
-    ).rejects.toThrow(DocumentRevisionConflictError)
-    await expect(
-      new WritePlanningDocument(notFoundStore).execute({
-        epicSlug: 'software-factory-ux',
-        docType: 'prd',
-        markdown: '# Race',
-        expectedRevision: doc?.revision ?? 'missing-rev',
-      }),
-    ).rejects.toThrow(PlanningDocumentNotFoundError)
-  })
-
-  it('rejects WritePlanningDocument when epic exists without target document', async () => {
-    const store = InMemoryPlanningAdapter.empty()
-    await store.saveEpic({
-      slug: 'no-doc-epic',
-      code: 'EP-88',
-      title: 'No Doc',
-      summary: 'Missing doc.',
-      stage: 'problem-definition',
-      archiveState: 'active',
-      githubIssueNumbers: [],
-      updatedAt: '2026-11-28T10:00:00.000Z',
-    })
-
-    await expect(
-      new WritePlanningDocument(store).execute({
-        epicSlug: 'no-doc-epic',
-        docType: 'prd',
-        markdown: '# X',
-        expectedRevision: 'abc',
-      }),
-    ).rejects.toThrow(PlanningDocumentNotFoundError)
-  })
-
-  it('creates, lists, replies to, resolves, and reopens comment threads', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const created = await new CreateCommentThread(store).execute({
-      epicSlug: 'software-factory-ux',
-      docType: 'prd',
-      anchor: {
-        quote: 'single desktop workspace',
-        prefix: 'in a ',
-        suffix: '.',
-        headingPath: '1. Overview',
-      },
-      body: 'Confirm desktop-only target.',
-    })
-    const replied = await new ReplyToCommentThread(store).execute({
-      epicSlug: 'software-factory-ux',
-      threadId: created.thread.id,
-      author: 'agent',
-      body: 'Confirmed 1440x900 and 1280x800.',
-    })
-    const resolved = await new ResolveCommentThread(store).execute({
-      epicSlug: 'software-factory-ux',
-      threadId: created.thread.id,
-    })
-    const reopened = await new ReopenCommentThread(store).execute({
-      epicSlug: 'software-factory-ux',
-      threadId: created.thread.id,
-    })
-
-    expect(replied.thread.messages).toHaveLength(2)
-    expect(resolved.thread.status).toBe('resolved')
-    expect(reopened.thread.status).toBe('open')
-  })
-
-  it('filters comment threads and records/acknowledges agent edits', async () => {
-    const store = new InMemoryPlanningAdapter()
-    const listThreads = new ListCommentThreads(store)
-    const openThreads = await listThreads.execute({ status: 'open' })
-    const docThreads = await listThreads.execute({
-      epicSlug: 'software-factory-ux',
-      docType: 'prd',
-    })
-    const recorded = await new RecordAgentEdit(store).execute({
-      epicSlug: 'software-factory-ux',
-      docType: 'architecture',
-      kind: 'proposed',
-      summary: 'Proposed TipTap schema.',
-    })
-    const acked = await new AcknowledgeAgentEdit(store).execute({
-      epicSlug: 'software-factory-ux',
-      noticeId: recorded.notice.id,
-    })
-
-    expect(openThreads.threads).toHaveLength(2)
-    expect(docThreads.threads).toHaveLength(2)
-    expect(acked.notice.acknowledged).toBe(true)
-  })
-
-  it('throws missing errors for thread and agent edit commands', async () => {
-    const store = new InMemoryPlanningAdapter()
-
-    await expect(
-      new CreateCommentThread(store).execute({
-        epicSlug: 'missing',
-        docType: 'prd',
-        anchor: { quote: 'q', prefix: '', suffix: '', headingPath: 'h' },
-        body: 'b',
-      }),
-    ).rejects.toThrow(EpicNotFoundError)
-    await expect(
-      new ReplyToCommentThread(store).execute({
-        epicSlug: 'software-factory-ux',
-        threadId: 'missing',
-        author: 'agent',
-        body: 'b',
-      }),
-    ).rejects.toThrow(CommentThreadNotFoundError)
-    await expect(
-      new ResolveCommentThread(store).execute({
-        epicSlug: 'software-factory-ux',
-        threadId: 'missing',
-      }),
-    ).rejects.toThrow(CommentThreadNotFoundError)
-    await expect(
-      new ReopenCommentThread(store).execute({
-        epicSlug: 'software-factory-ux',
-        threadId: 'missing',
-      }),
-    ).rejects.toThrow(CommentThreadNotFoundError)
-  })
-
-  it('throws missing errors for RecordAgentEdit and AcknowledgeAgentEdit', async () => {
-    const store = new InMemoryPlanningAdapter()
-
-    await expect(
-      new RecordAgentEdit(store).execute({
-        epicSlug: 'missing',
-        docType: 'prd',
-        kind: 'applied',
-        summary: 's',
-      }),
-    ).rejects.toThrow(EpicNotFoundError)
-    await expect(
-      new AcknowledgeAgentEdit(store).execute({
-        epicSlug: 'software-factory-ux',
-        noticeId: 'missing',
-      }),
-    ).rejects.toThrow(AgentEditNoticeNotFoundError)
+    const failingRepo = new EpicRepository(failingStorage)
+    await expect(failingRepo.saveNew(concurrentA)).rejects.toThrow(RangeError)
+    await expect(failingRepo.save(concurrentA)).rejects.toThrow(RangeError)
   })
 })

@@ -71,7 +71,7 @@ export const allRoles = [
     targets: ['class', 'function'],
     allowedInputs: ['command-use-case-input'],
     allowedOutputs: ['command-use-case-result'],
-    forbiddenDependencies: ['command-use-case', 'domain-port-adapter'],
+    forbiddenDependencies: ['command-use-case', 'domain-port-adapter', 'domain-port'],
     minPublicMethods: 1,
     maxPublicMethods: 1,
   }),

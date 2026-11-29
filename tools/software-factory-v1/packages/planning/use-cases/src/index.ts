@@ -1,5 +1,3 @@
-export { InMemoryPlanningAdapter } from './features/planning/adapters/in-memory/in-memory-planning-adapter'
-export { LocalStoragePlanningAdapter } from './features/planning/adapters/local-storage/local-storage-planning-adapter'
 export {
   AcknowledgeAgentEdit,
   type AcknowledgeAgentEditInput,
@@ -45,28 +43,47 @@ export {
   type WritePlanningDocumentInput,
   type WritePlanningDocumentResult,
 } from './features/planning/commands/write-planning-document'
+export { DuplicateEpicError } from './features/planning/data-access/planning/duplicate-epic-error'
+export { EpicNotFoundError } from './features/planning/data-access/planning/epic-not-found-error'
+export { EpicRepository } from './features/planning/data-access/planning/epic-repository'
+export { EpicRevisionConflictError } from './features/planning/data-access/planning/epic-revision-conflict-error'
+export { PlanningDocumentMissingError } from './features/planning/data-access/planning/planning-document-missing-error'
+export {
+  CommentThreadListLoader,
+  EpicListLoader,
+  EpicWorkspaceLoader,
+  PlanningDocumentLoader,
+} from './features/planning/data-access/planning/planning-query-loaders'
 export {
   GetEpicWorkspace,
-  type EpicWorkspaceQueryModel,
   type GetEpicWorkspaceInput,
 } from './features/planning/queries/get-epic-workspace'
 export {
   ListCommentThreads,
-  type CommentThreadListQueryModel,
   type ListCommentThreadsInput,
 } from './features/planning/queries/list-comment-threads'
-export {
-  ListEpics,
-  type EpicListQueryModel,
-  type ListEpicsInput,
-} from './features/planning/queries/list-epics'
+export { ListEpics, type ListEpicsInput } from './features/planning/queries/list-epics'
+export type {
+  CommentThreadListQueryModel,
+  EpicListQueryModel,
+  EpicWorkspaceQueryModel,
+  PlanningDocumentQueryModel,
+} from './features/planning/queries/planning-query-models'
 export {
   ReadPlanningDocument,
-  type PlanningDocumentQueryModel,
   type ReadPlanningDocumentInput,
 } from './features/planning/queries/read-planning-document'
-export type { KeyValueStorage } from './infra/external-clients/browser-storage/storage-port'
 export {
   createCanonicalPlanningFixtures,
   type PlanningFixtureSeed,
-} from './infra/external-clients/planning-fixtures/canonical-planning-fixtures'
+} from './infra/external-clients/planning-storage/canonical-planning-fixtures'
+export { InMemoryPlanningStorageClient } from './infra/external-clients/planning-storage/in-memory-planning-storage-client'
+export { LocalStoragePlanningStorageClient } from './infra/external-clients/planning-storage/local-storage-planning-storage-client'
+export {
+  StorageDuplicateEpicError,
+  StorageRevisionConflictError,
+  type PlanningStorageClient,
+  type SaveEpicRecordOptions,
+  type StoredEpicRecord,
+} from './infra/external-clients/planning-storage/planning-storage-client'
+export type { KeyValueStorage } from './infra/external-clients/planning-storage/storage-port'

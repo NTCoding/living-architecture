@@ -1,20 +1,4 @@
 /** @riviere-role domain-error */
-export class EpicNotFoundError extends Error {
-  constructor(slug: string) {
-    super(`Epic '${slug}' was not found.`)
-    this.name = 'EpicNotFoundError'
-  }
-}
-
-/** @riviere-role domain-error */
-export class DuplicateEpicError extends Error {
-  constructor(slug: string) {
-    super(`Epic '${slug}' already exists.`)
-    this.name = 'DuplicateEpicError'
-  }
-}
-
-/** @riviere-role domain-error */
 export class InvalidStageTransitionError extends Error {
   constructor(message: string) {
     super(message)

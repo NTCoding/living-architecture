@@ -1,16 +1,13 @@
-import {
-  DuplicateEpicError,
-  Epic,
-  PlanningDocument,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
+import { Epic } from '@software-factory/planning-domain-model'
 import {
   EpicCode,
   EpicSlug,
-  PLANNING_DOCUMENT_TYPES,
   type EpicSnapshot,
+  type EpicSummary,
   type PlanningDocumentSnapshot,
 } from '@software-factory/planning-published-language'
+import type { EpicRepository } from '../data-access/planning/epic-repository'
+import type { EpicListLoader } from '../data-access/planning/planning-query-loaders'
 
 /** @riviere-role command-use-case-input */
 export interface CreateEpicInput {
@@ -27,29 +24,30 @@ export interface CreateEpicResult {
   readonly documents: readonly PlanningDocumentSnapshot[]
 }
 
-function nextEpicCode(existingEpics: readonly EpicSnapshot[]): string {
-  const maxNumber = existingEpics.reduce((highest, epic) => {
-    const parsed = Number.parseInt(epic.code.replace('EP-', ''), 10)
-    return Number.isNaN(parsed) ? highest : Math.max(highest, parsed)
-  }, 0)
+function nextEpicCode(existingEpics: readonly EpicSummary[]): string {
+  const maxNumber = existingEpics.reduce(
+    (highest, epic) => Math.max(highest, Number.parseInt(epic.code.replace('EP-', ''), 10)),
+    0,
+  )
   return EpicCode.fromNumber(maxNumber + 1).toString()
 }
 
 /** @riviere-role command-use-case */
 export class CreateEpic {
-  constructor(private readonly store: PlanningStorePort) {}
+  constructor(
+    private readonly epics: EpicRepository,
+    private readonly epicList: EpicListLoader,
+  ) {}
 
   async execute(input: CreateEpicInput): Promise<CreateEpicResult> {
     const slug = (
       input.slug === undefined ? EpicSlug.fromTitle(input.title) : EpicSlug.parse(input.slug)
     ).toString()
-    const existing = await this.store.getEpic(slug)
-    if (existing !== null) {
-      throw new DuplicateEpicError(slug)
-    }
-    const existingEpics = await this.store.listEpics()
+    const existingList = await this.epicList.load()
     const code =
-      input.code === undefined ? nextEpicCode(existingEpics) : EpicCode.parse(input.code).toString()
+      input.code === undefined
+        ? nextEpicCode(existingList.epics)
+        : EpicCode.parse(input.code).toString()
     const nowIso = input.nowIso ?? new Date().toISOString()
     const epic = Epic.createNew({
       slug,
@@ -58,21 +56,10 @@ export class CreateEpic {
       summary: input.summary.trim(),
       nowIso,
     })
-    const epicSnapshot = epic.toSnapshot()
-    await this.store.saveEpic(epicSnapshot)
-    const documents = await Promise.all(
-      PLANNING_DOCUMENT_TYPES.map(async (docType) => {
-        const doc = PlanningDocument.fromMarkdown({
-          epicSlug: slug,
-          docType,
-          markdown: `# ${docType.replaceAll('-', ' ').toUpperCase()}: ${epicSnapshot.title}\n\n${epicSnapshot.summary}\n`,
-          status: docType === 'problem-definition' ? 'draft' : 'missing',
-          updatedAt: nowIso,
-        }).toSnapshot()
-        await this.store.createDocument(doc)
-        return doc
-      }),
-    )
-    return { epic: epicSnapshot, documents }
+    await this.epics.saveNew(epic)
+    return {
+      epic: epic.toSnapshot(),
+      documents: epic.toDocumentSnapshots(),
+    }
   }
 }

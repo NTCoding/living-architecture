@@ -1,10 +1,6 @@
-import {
-  Epic,
-  EpicNotFoundError,
-  InvalidStageTransitionError,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
+import { InvalidStageTransitionError } from '@software-factory/planning-domain-model'
 import type { EpicSnapshot, PlanningStage } from '@software-factory/planning-published-language'
+import type { EpicRepository } from '../data-access/planning/epic-repository'
 
 /** @riviere-role command-use-case-input */
 export interface TransitionEpicStageInput {
@@ -21,15 +17,11 @@ export interface TransitionEpicStageResult {
 
 /** @riviere-role command-use-case */
 export class TransitionEpicStage {
-  constructor(private readonly store: PlanningStorePort) {}
+  constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: TransitionEpicStageInput): Promise<TransitionEpicStageResult> {
-    const current = await this.store.getEpic(input.epicSlug)
-    if (current === null) {
-      throw new EpicNotFoundError(input.epicSlug)
-    }
+    const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
-    const epic = Epic.fromSnapshot(current)
     if (input.action === 'approve-current') {
       epic.approveCurrentStage(nowIso)
     } else if (input.action === 'ship') {
@@ -40,8 +32,7 @@ export class TransitionEpicStage {
       }
       epic.transitionTo(input.targetStage, nowIso)
     }
-    const updated = epic.toSnapshot()
-    await this.store.saveEpic(updated)
-    return { epic: updated }
+    await this.epics.save(epic)
+    return { epic: epic.toSnapshot() }
   }
 }

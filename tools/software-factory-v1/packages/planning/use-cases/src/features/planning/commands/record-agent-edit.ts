@@ -1,13 +1,9 @@
-import {
-  AgentEditNotice,
-  EpicNotFoundError,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
 import type {
   AgentEditKind,
   AgentEditNoticeSnapshot,
   PlanningDocumentType,
 } from '@software-factory/planning-published-language'
+import type { EpicRepository } from '../data-access/planning/epic-repository'
 
 /** @riviere-role command-use-case-input */
 export interface RecordAgentEditInput {
@@ -26,24 +22,18 @@ export interface RecordAgentEditResult {
 
 /** @riviere-role command-use-case */
 export class RecordAgentEdit {
-  constructor(private readonly store: PlanningStorePort) {}
+  constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: RecordAgentEditInput): Promise<RecordAgentEditResult> {
-    const epic = await this.store.getEpic(input.epicSlug)
-    if (epic === null) {
-      throw new EpicNotFoundError(input.epicSlug)
-    }
-    const existing = await this.store.listAgentEdits(input.epicSlug)
-    const nowIso = input.nowIso ?? new Date().toISOString()
-    const notice = AgentEditNotice.fromNewNotice({
-      id: input.noticeId ?? `E-${String(existing.length + 1).padStart(2, '0')}`,
-      epicSlug: input.epicSlug,
+    const epic = await this.epics.loadBySlug(input.epicSlug)
+    const notice = epic.recordAgentEdit({
       docType: input.docType,
       kind: input.kind,
       summary: input.summary,
-      nowIso,
-    }).toSnapshot()
-    await this.store.saveAgentEdit(notice)
+      ...(input.noticeId === undefined ? {} : { noticeId: input.noticeId }),
+      nowIso: input.nowIso ?? new Date().toISOString(),
+    })
+    await this.epics.save(epic)
     return { notice }
   }
 }

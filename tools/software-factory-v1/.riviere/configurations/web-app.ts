@@ -33,6 +33,7 @@ export const webApp = {
           anySubdomain: [
             'commands',
             'queries',
+            'data-access',
             'adapters',
             'external-clients',
             'published-language',
@@ -48,6 +49,7 @@ export const webApp = {
           anySubdomain: [
             'commands',
             'queries',
+            'data-access',
             'adapters',
             'external-clients',
             'published-language',

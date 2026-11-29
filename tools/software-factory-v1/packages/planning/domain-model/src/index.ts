@@ -6,9 +6,6 @@ export {
   AgentEditNoticeNotFoundError,
   CommentThreadNotFoundError,
   DocumentRevisionConflictError,
-  DuplicateEpicError,
-  EpicNotFoundError,
   InvalidStageTransitionError,
   PlanningDocumentNotFoundError,
 } from './domain/planning-errors'
-export type { PlanningStorePort } from './domain/ports/planning-store-port'

@@ -1,12 +1,8 @@
-import {
-  CommentThread,
-  CommentThreadNotFoundError,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
 import type {
   CommentThreadSnapshot,
   PlanningAuthorRole,
 } from '@software-factory/planning-published-language'
+import type { EpicRepository } from '../data-access/planning/epic-repository'
 
 /** @riviere-role command-use-case-input */
 export interface ReplyToCommentThreadInput {
@@ -25,24 +21,19 @@ export interface ReplyToCommentThreadResult {
 
 /** @riviere-role command-use-case */
 export class ReplyToCommentThread {
-  constructor(private readonly store: PlanningStorePort) {}
+  constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: ReplyToCommentThreadInput): Promise<ReplyToCommentThreadResult> {
-    const threads = await this.store.listThreads(input.epicSlug)
-    const current = threads.find((thread) => thread.id === input.threadId)
-    if (current === undefined) {
-      throw new CommentThreadNotFoundError(input.threadId)
-    }
+    const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
-    const updated = CommentThread.fromSnapshot(current)
-      .reply({
-        messageId: input.messageId ?? `m-${current.messages.length + 1}-${nowIso}`,
-        author: input.author,
-        body: input.body,
-        nowIso,
-      })
-      .toSnapshot()
-    await this.store.saveThread(updated)
-    return { thread: updated }
+    const thread = epic.replyToCommentThread({
+      threadId: input.threadId,
+      author: input.author,
+      body: input.body,
+      ...(input.messageId === undefined ? {} : { messageId: input.messageId }),
+      nowIso,
+    })
+    await this.epics.save(epic)
+    return { thread }
   }
 }

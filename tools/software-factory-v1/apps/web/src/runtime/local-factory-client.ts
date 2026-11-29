@@ -37,13 +37,18 @@ import type {
 } from '@software-factory/planning-published-language'
 import {
   AcknowledgeAgentEdit,
+  CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
+  EpicListLoader,
+  EpicRepository,
+  EpicWorkspaceLoader,
   GetEpicWorkspace,
   type KeyValueStorage,
   ListCommentThreads,
   ListEpics,
-  LocalStoragePlanningAdapter,
+  LocalStoragePlanningStorageClient,
+  PlanningDocumentLoader,
   ReadPlanningDocument,
   ReopenCommentThread,
   ReplyToCommentThread,
@@ -95,19 +100,29 @@ export class LocalFactoryClient implements FactoryClient {
   readonly runtimeMode = 'local' as const
   readonly sourceLabel = 'localStorage (canonical fixtures)'
 
-  private readonly planningStore: LocalStoragePlanningAdapter
+  private readonly planningStorage: LocalStoragePlanningStorageClient
+  private readonly epicRepository: EpicRepository
+  private readonly epicListLoader: EpicListLoader
+  private readonly epicWorkspaceLoader: EpicWorkspaceLoader
+  private readonly documentLoader: PlanningDocumentLoader
+  private readonly threadListLoader: CommentThreadListLoader
   private readonly issueTracker: FixtureIssueTrackerAdapter
   private readonly telemetryAdapter: FixtureTelemetryAdapter
   private readonly boardAdapter: SnapshotBoardSourceAdapter
   private readonly attentionAdapter: SnapshotAttentionFeedAdapter
 
   constructor(options: LocalFactoryClientOptions) {
-    this.planningStore = new LocalStoragePlanningAdapter(options.storage)
+    this.planningStorage = new LocalStoragePlanningStorageClient(options.storage)
+    this.epicRepository = new EpicRepository(this.planningStorage)
+    this.epicListLoader = new EpicListLoader(this.planningStorage)
+    this.epicWorkspaceLoader = new EpicWorkspaceLoader(this.planningStorage)
+    this.documentLoader = new PlanningDocumentLoader(this.planningStorage)
+    this.threadListLoader = new CommentThreadListLoader(this.planningStorage)
     this.issueTracker = new FixtureIssueTrackerAdapter(options.issueSeed)
     this.telemetryAdapter = new FixtureTelemetryAdapter(options.telemetrySeed)
 
     this.boardAdapter = new SnapshotBoardSourceAdapter({
-      listEpicSummaries: async () => (await new ListEpics(this.planningStore).execute({})).epics,
+      listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
         (await new ListExecutionRuns(this.telemetryAdapter).execute({})).runs,
       listTicketsByNumbers: (numbers) => this.issueTracker.listTicketsByNumbers(numbers),
@@ -116,17 +131,14 @@ export class LocalFactoryClient implements FactoryClient {
     })
 
     this.attentionAdapter = new SnapshotAttentionFeedAdapter({
-      listEpicSummaries: async () => (await new ListEpics(this.planningStore).execute({})).epics,
+      listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
         (await new ListExecutionRuns(this.telemetryAdapter).execute({})).runs,
       listOpenThreads: async () =>
-        (await new ListCommentThreads(this.planningStore).execute({ status: 'open' })).threads,
+        (await new ListCommentThreads(this.threadListLoader).execute({ status: 'open' })).threads,
       listUnreadAgentEdits: async () => {
-        const epics = await this.planningStore.listEpics()
-        const allEdits = await Promise.all(
-          epics.map((epic) => this.planningStore.listAgentEdits(epic.slug)),
-        )
-        return allEdits.flat().filter((edit) => !edit.acknowledged)
+        const records = await this.planningStorage.listEpicRecords()
+        return records.flatMap((record) => record.agentEdits.filter((edit) => !edit.acknowledged))
       },
       listOpenChangeRequests: () => this.issueTracker.listOpenChangeRequests(),
     })
@@ -167,14 +179,17 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async getEpicWorkspace(epicSlug: string): Promise<FactoryEpicWorkspaceData> {
-    return new GetEpicWorkspace(this.planningStore).execute({ epicSlug })
+    return new GetEpicWorkspace(this.epicWorkspaceLoader).execute({ epicSlug })
   }
 
   async readPlanningDocument(
     epicSlug: string,
     docType: PlanningDocumentType,
   ): Promise<PlanningDocumentSnapshot> {
-    const result = await new ReadPlanningDocument(this.planningStore).execute({ epicSlug, docType })
+    const result = await new ReadPlanningDocument(this.documentLoader).execute({
+      epicSlug,
+      docType,
+    })
     return result.document
   }
 
@@ -217,7 +232,7 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot> {
-    const result = await new CreateEpic(this.planningStore).execute({
+    const result = await new CreateEpic(this.epicRepository, this.epicListLoader).execute({
       title: payload.title,
       summary: payload.summary,
       ...(payload.slug === undefined ? {} : { slug: payload.slug }),
@@ -227,7 +242,7 @@ export class LocalFactoryClient implements FactoryClient {
 
   async writeDocument(payload: FactoryWriteDocumentPayload): Promise<FactoryDocumentWriteOutcome> {
     try {
-      const result = await new WritePlanningDocument(this.planningStore).execute({
+      const result = await new WritePlanningDocument(this.epicRepository).execute({
         epicSlug: payload.epicSlug,
         docType: payload.docType,
         markdown: payload.markdown,
@@ -251,7 +266,7 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async transitionEpicStage(payload: FactoryTransitionStagePayload): Promise<EpicSnapshot> {
-    const result = await new TransitionEpicStage(this.planningStore).execute({
+    const result = await new TransitionEpicStage(this.epicRepository).execute({
       epicSlug: payload.epicSlug,
       action: payload.action,
       ...(payload.targetStage === undefined ? {} : { targetStage: payload.targetStage }),
@@ -260,7 +275,7 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async createCommentThread(payload: FactoryCreateThreadPayload): Promise<CommentThreadSnapshot> {
-    const result = await new CreateCommentThread(this.planningStore).execute({
+    const result = await new CreateCommentThread(this.epicRepository).execute({
       epicSlug: payload.epicSlug,
       docType: payload.docType,
       anchor: payload.anchor,
@@ -274,7 +289,7 @@ export class LocalFactoryClient implements FactoryClient {
     readonly threadId: string
     readonly body: string
   }): Promise<CommentThreadSnapshot> {
-    const result = await new ReplyToCommentThread(this.planningStore).execute({
+    const result = await new ReplyToCommentThread(this.epicRepository).execute({
       epicSlug: input.epicSlug,
       threadId: input.threadId,
       body: input.body,
@@ -287,7 +302,7 @@ export class LocalFactoryClient implements FactoryClient {
     readonly epicSlug: string
     readonly threadId: string
   }): Promise<CommentThreadSnapshot> {
-    const result = await new ResolveCommentThread(this.planningStore).execute(input)
+    const result = await new ResolveCommentThread(this.epicRepository).execute(input)
     return result.thread
   }
 
@@ -295,7 +310,7 @@ export class LocalFactoryClient implements FactoryClient {
     readonly epicSlug: string
     readonly threadId: string
   }): Promise<CommentThreadSnapshot> {
-    const result = await new ReopenCommentThread(this.planningStore).execute(input)
+    const result = await new ReopenCommentThread(this.epicRepository).execute(input)
     return result.thread
   }
 
@@ -303,11 +318,11 @@ export class LocalFactoryClient implements FactoryClient {
     readonly epicSlug: string
     readonly noticeId: string
   }): Promise<AgentEditNoticeSnapshot> {
-    const result = await new AcknowledgeAgentEdit(this.planningStore).execute(input)
+    const result = await new AcknowledgeAgentEdit(this.epicRepository).execute(input)
     return result.notice
   }
 
   async resetDemoData(): Promise<void> {
-    this.planningStore.resetToFixtures()
+    this.planningStorage.resetToFixtures()
   }
 }

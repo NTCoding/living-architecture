@@ -1,9 +1,5 @@
-import {
-  CommentThread,
-  CommentThreadNotFoundError,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
 import type { CommentThreadSnapshot } from '@software-factory/planning-published-language'
+import type { EpicRepository } from '../data-access/planning/epic-repository'
 
 /** @riviere-role command-use-case-input */
 export interface ResolveCommentThreadInput {
@@ -19,18 +15,15 @@ export interface ResolveCommentThreadResult {
 
 /** @riviere-role command-use-case */
 export class ResolveCommentThread {
-  constructor(private readonly store: PlanningStorePort) {}
+  constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: ResolveCommentThreadInput): Promise<ResolveCommentThreadResult> {
-    const threads = await this.store.listThreads(input.epicSlug)
-    const current = threads.find((thread) => thread.id === input.threadId)
-    if (current === undefined) {
-      throw new CommentThreadNotFoundError(input.threadId)
-    }
-    const updated = CommentThread.fromSnapshot(current)
-      .resolve(input.nowIso ?? new Date().toISOString())
-      .toSnapshot()
-    await this.store.saveThread(updated)
-    return { thread: updated }
+    const epic = await this.epics.loadBySlug(input.epicSlug)
+    const thread = epic.resolveCommentThread({
+      threadId: input.threadId,
+      nowIso: input.nowIso ?? new Date().toISOString(),
+    })
+    await this.epics.save(epic)
+    return { thread }
   }
 }

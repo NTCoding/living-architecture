@@ -1,9 +1,5 @@
-import {
-  AgentEditNotice,
-  AgentEditNoticeNotFoundError,
-  type PlanningStorePort,
-} from '@software-factory/planning-domain-model'
 import type { AgentEditNoticeSnapshot } from '@software-factory/planning-published-language'
+import type { EpicRepository } from '../data-access/planning/epic-repository'
 
 /** @riviere-role command-use-case-input */
 export interface AcknowledgeAgentEditInput {
@@ -18,16 +14,12 @@ export interface AcknowledgeAgentEditResult {
 
 /** @riviere-role command-use-case */
 export class AcknowledgeAgentEdit {
-  constructor(private readonly store: PlanningStorePort) {}
+  constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: AcknowledgeAgentEditInput): Promise<AcknowledgeAgentEditResult> {
-    const edits = await this.store.listAgentEdits(input.epicSlug)
-    const current = edits.find((notice) => notice.id === input.noticeId)
-    if (current === undefined) {
-      throw new AgentEditNoticeNotFoundError(input.noticeId)
-    }
-    const acknowledged = AgentEditNotice.fromSnapshot(current).acknowledge().toSnapshot()
-    await this.store.saveAgentEdit(acknowledged)
-    return { notice: acknowledged }
+    const epic = await this.epics.loadBySlug(input.epicSlug)
+    const notice = epic.acknowledgeAgentEdit({ noticeId: input.noticeId })
+    await this.epics.save(epic)
+    return { notice }
   }
 }
