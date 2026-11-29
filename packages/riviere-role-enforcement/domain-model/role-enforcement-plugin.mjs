@@ -3530,7 +3530,7 @@ function readRelativeFilePath(filename, configDir) {
   return path.isAbsolute(filename) ? path.relative(configDir, filename) : filename
 }
 
-const EXPORTED_DECLARATION_KEYWORDS = ['interface', 'type', 'function', 'class']
+const EXPORTED_DECLARATION_KEYWORDS = ['interface', 'type', 'function', 'class', 'const']
 
 function isWordCharacter(character) {
   if (character === undefined) {

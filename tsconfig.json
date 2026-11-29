@@ -113,6 +113,9 @@
     },
     {
       "path": "./tools/software-factory-v1/apps/web"
+    },
+    {
+      "path": "./tools/software-factory-v1/apps/cli"
     }
   ]
 }

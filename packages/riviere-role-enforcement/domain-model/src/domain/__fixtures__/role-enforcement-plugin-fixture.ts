@@ -9,11 +9,17 @@ const commandInputFactory = role('command-input-factory', {
 })
 
 const cliInputParser = role('entrypoint-cli-input-parser', {
+  allowedDependencyRoles: [],
   allowedInputs: ['entrypoint-cli-input-parser-input'],
   allowsUnclassifiedInputs: true,
   forbiddenImportedFunctionCalls: true,
   nameMatches: '^parse',
   targets: ['function'],
+})
+
+const publishedLanguageEnumeration = role('published-language-enumeration', {
+  nameMatches: '^[A-Z][A-Z0-9_]*$',
+  targets: ['variable'],
 })
 
 const cliInputParserInput = role('entrypoint-cli-input-parser-input', {
@@ -81,6 +87,7 @@ const config = RoleEnforcementConfiguration.parse({
           'value-object',
           'domain-port',
           'domain-port-adapter',
+          'published-language-enumeration',
         ]),
       ),
     },
@@ -99,6 +106,7 @@ const config = RoleEnforcementConfiguration.parse({
     valueObject,
     domainPort,
     domainPortAdapter,
+    publishedLanguageEnumeration,
   ],
 })
 

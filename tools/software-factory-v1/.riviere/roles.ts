@@ -250,7 +250,12 @@ export const allRoles = [
     ],
     allowsUnclassifiedInputs: true,
     forbiddenImportedFunctionCalls: true,
-    allowedDependencyRoles: ['cli-error', 'command-use-case-input'],
+    allowedDependencyRoles: [
+      'cli-error',
+      'command-use-case-input',
+      'published-language-enumeration',
+      'published-language-enumeration-type',
+    ],
   }),
   role('entrypoint-cli-input-parser-input', {
     targets: ['interface'],

@@ -12,6 +12,7 @@ Parses or validates raw CLI input using the meaning of a specific entrypoint.
 4. May produce entrypoint or application input types.
 5. Does not own reusable domain validation rules.
 6. Invokes only private helper functions or dependencies supplied as parameters. It does not directly invoke statically imported functions.
+7. May read a published language enumeration, and the type of its members, to validate a closed set of CLI values.
 
 ## Canonical Example
 
