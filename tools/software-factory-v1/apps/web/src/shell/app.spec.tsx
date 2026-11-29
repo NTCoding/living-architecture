@@ -1,0 +1,193 @@
+import type { KeyValueStorage } from '@software-factory/planning-use-cases'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { FactoryClient } from '../runtime/factory-client'
+import { useFactoryRuntime } from '../runtime/factory-context'
+import { LocalFactoryClient, resolveBrowserStorage } from '../runtime/local-factory-client'
+import { FactoryApp } from './app'
+
+function createMemoryStorage(): KeyValueStorage {
+  const map = new Map<string, string>()
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => {
+      map.set(key, value)
+    },
+    removeItem: (key) => {
+      map.delete(key)
+    },
+  }
+}
+
+function OutsideRuntimeConsumer(): null {
+  useFactoryRuntime()
+  return null
+}
+
+function withSubscription(
+  inner: FactoryClient,
+  subscribe: FactoryClient['subscribe'],
+): FactoryClient {
+  return {
+    runtimeMode: inner.runtimeMode,
+    sourceLabel: inner.sourceLabel,
+    getAllEpicsBoard: () => inner.getAllEpicsBoard(),
+    getPlanningBoard: (g) => inner.getPlanningBoard(g),
+    getExecutionBoard: (e) => inner.getExecutionBoard(e),
+    listExecutionRuns: (e) => inner.listExecutionRuns(e),
+    getShippedArchive: () => inner.getShippedArchive(),
+    getInbox: () => inner.getInbox(),
+    getEpicWorkspace: (s) => inner.getEpicWorkspace(s),
+    readPlanningDocument: (s, d) => inner.readPlanningDocument(s, d),
+    getMilestoneTickets: (i) => inner.getMilestoneTickets(i),
+    getRunSpansAndTokens: (r) => inner.getRunSpansAndTokens(r),
+    getRunToolCalls: (r) => inner.getRunToolCalls(r),
+    getRunTranscripts: (r, a) => inner.getRunTranscripts(r, a),
+    createEpic: (p) => inner.createEpic(p),
+    writeDocument: (p) => inner.writeDocument(p),
+    transitionEpicStage: (p) => inner.transitionEpicStage(p),
+    createCommentThread: (p) => inner.createCommentThread(p),
+    replyToCommentThread: (i) => inner.replyToCommentThread(i),
+    resolveCommentThread: (i) => inner.resolveCommentThread(i),
+    reopenCommentThread: (i) => inner.reopenCommentThread(i),
+    acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
+    resetDemoData: () => (inner.resetDemoData === undefined ? Promise.resolve() : inner.resetDemoData()),
+    subscribe,
+  }
+}
+
+describe('software-factory web app shell and design system workbench', () => {
+  it('mounts shell in local mode, renders design-system workbench, and navigates sidebar routes', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/__design-system']} />)
+
+    expect(await screen.findByText('Living CAD Component Workbench')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open Modal Primitive' }))
+    await user.click(screen.getByRole('button', { name: 'Close modal' }))
+
+    const [planningButton] = screen.getAllByRole('button', { name: /^Planning/ })
+    expect(planningButton).toBeDefined()
+  })
+
+  it('navigates all shell routes from root', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    await user.click(screen.getByRole('button', { name: /^Planning/ }))
+    expect(await screen.findByRole('heading', { name: 'Planning Board' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^In Progress/ }))
+    expect(await screen.findByRole('heading', { name: 'In Progress' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Shipped/ }))
+    expect(await screen.findByRole('heading', { name: 'Shipped Epics' })).toBeInTheDocument()
+  })
+
+  it('supports inbox, workspace, toggle collapse, reset demo data, and subscription', async () => {
+    const user = userEvent.setup()
+    const listener = vi.fn()
+    const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const subscribedClient = withSubscription(baseClient, (cb) => {
+      listener('refresh')
+      cb('refresh')
+      return () => undefined
+    })
+
+    render(<FactoryApp client={subscribedClient} initialEntries={['/']} />)
+
+    await waitFor(() => {
+      expect(listener).toHaveBeenCalledWith('refresh')
+    })
+
+    await user.click(screen.getByRole('button', { name: /Inbox/ }))
+    expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Epic Workspace/ }))
+    expect(await screen.findByRole('heading', { name: 'Epic Workspace' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^All Epics/ }))
+    await user.click(screen.getByRole('button', { name: /RESET DEMO DATA/ }))
+    const [toggleButton] = screen.getAllByRole('button', { name: 'Toggle navigation rail' })
+    await user.click(toggleButton ?? screen.getByRole('button', { name: 'Toggle navigation rail' }))
+    expect(screen.queryByRole('complementary', { name: 'Primary work layers' })).toBeNull()
+  })
+
+  it('exercises LocalFactoryClient creation, revision save/conflict, and missing runtime error', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    expect(() => render(<OutsideRuntimeConsumer />)).toThrow(
+      'FactoryClientProvider is required around Living CAD views.',
+    )
+    expect(resolveBrowserStorage()).toBeDefined()
+
+    const created = await client.createEpic({
+      title: 'Sandbox Verification',
+      summary: 'Temporary epic to verify round trip.',
+    })
+    const doc = await client.readPlanningDocument(created.slug, 'prd')
+    const saved = await client.writeDocument({
+      epicSlug: created.slug,
+      docType: 'prd',
+      markdown: '# Updated PRD',
+      expectedRevision: doc.revision,
+    })
+    expect(saved.status).toBe('saved')
+
+    const staleWrite = await client.writeDocument({
+      epicSlug: created.slug,
+      docType: 'prd',
+      markdown: '# Stale',
+      expectedRevision: 'stale-rev',
+    })
+    expect(staleWrite.status).toBe('conflict')
+  })
+
+  it('exercises planning threads, boards, milestone tickets, and telemetry on LocalFactoryClient', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    const planningBoard = await client.getPlanningBoard('5-grouped')
+    const execBoard = await client.getExecutionBoard()
+    const workspace = await client.getEpicWorkspace('software-factory-ux')
+    const tickets = await client.getMilestoneTickets({
+      epicSlug: workspace.epic.slug,
+      deliveryMarkdown: '### M1: Core\n#### D1.1: #501 Core ticket',
+      githubIssueNumbers: workspace.epic.githubIssueNumbers,
+    })
+
+    expect(planningBoard.columns).toHaveLength(5)
+    expect(execBoard.columns).toHaveLength(4)
+    expect(tickets.epicSlug).toBe('software-factory-ux')
+
+    const thread = await client.createCommentThread({
+      epicSlug: workspace.epic.slug,
+      docType: 'prd',
+      anchor: { quote: 'CAD', prefix: '', suffix: '', headingPath: '## Intro' },
+      body: 'Check token spacing',
+    })
+    await client.replyToCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id, body: 'Done' })
+    await client.resolveCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id })
+    await client.reopenCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id })
+    await client.transitionEpicStage({
+      epicSlug: workspace.epic.slug,
+      action: 'set-stage',
+      targetStage: 'architecture-drafting',
+    })
+    const [firstEdit] = workspace.agentEdits
+    const [firstRun] = await client.listExecutionRuns()
+    await client.acknowledgeAgentEdit({
+      epicSlug: workspace.epic.slug,
+      noticeId: firstEdit?.id ?? 'E-01',
+    })
+    const runId = firstRun?.runId ?? 'run-409'
+    const spans = await client.getRunSpansAndTokens(runId)
+    await client.getRunToolCalls(runId)
+    await client.getRunTranscripts(runId)
+
+    expect(spans).not.toBeNull()
+  })
+})

@@ -145,6 +145,24 @@
         "src/infra/external-clients/**/*.ts"
       ]
     },
+    "tools/software-factory-v1/apps/web": {
+      "entry": [
+        "vite.config.ts",
+        "vitest.config.mts",
+        "eslint.config.mjs",
+        "src/shell/main.tsx"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "src/**/*.tsx"
+      ],
+      "ignoreDependencies": [
+        "@fontsource/ibm-plex-mono",
+        "@fontsource/inter",
+        "@fontsource/space-grotesk",
+        "tailwindcss"
+      ]
+    },
     "packages/*": {
       "project": [
         "src/**/*.ts"

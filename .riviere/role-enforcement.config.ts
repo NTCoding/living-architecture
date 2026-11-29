@@ -42,5 +42,6 @@ export const config = RoleEnforcementConfiguration.parse({
     'tools/software-factory-v1/packages/inbox/published-language',
     'tools/software-factory-v1/packages/inbox/domain-model',
     'tools/software-factory-v1/packages/inbox/use-cases',
+    'tools/software-factory-v1/apps/web',
   ],
 })

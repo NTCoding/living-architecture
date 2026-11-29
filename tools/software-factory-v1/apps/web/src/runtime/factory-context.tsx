@@ -1,0 +1,75 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+import type { FactoryClient } from './factory-client'
+
+/** @riviere-role ui-client */
+export interface FactoryRuntimeContextValue {
+  readonly client: FactoryClient
+  readonly refreshTick: number
+  readonly notifyMutation: () => void
+}
+
+const FactoryRuntimeContext = createContext<FactoryRuntimeContextValue | null>(null)
+
+/** @riviere-role ui-client */
+export interface FactoryClientProviderProps {
+  readonly client: FactoryClient
+  readonly children: ReactNode
+}
+
+/** @riviere-role ui-client */
+export function FactoryClientProvider({
+  client,
+  children,
+}: Readonly<FactoryClientProviderProps>): ReactElement {
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  const notifyMutation = useCallback(() => {
+    setRefreshTick((previous) => previous + 1)
+  }, [])
+
+  useEffect(() => {
+    if (client.subscribe === undefined) {
+      return undefined
+    }
+    return client.subscribe(() => {
+      setRefreshTick((previous) => previous + 1)
+    })
+  }, [client])
+
+  const value = useMemo<FactoryRuntimeContextValue>(
+    () => ({
+      client,
+      refreshTick,
+      notifyMutation,
+    }),
+    [client, notifyMutation, refreshTick],
+  )
+
+  return <FactoryRuntimeContext.Provider value={value}>{children}</FactoryRuntimeContext.Provider>
+}
+
+/** @riviere-role ui-client */
+export class MissingFactoryRuntimeError extends Error {
+  constructor() {
+    super('FactoryClientProvider is required around Living CAD views.')
+    this.name = 'MissingFactoryRuntimeError'
+  }
+}
+
+/** @riviere-role ui-client */
+export function useFactoryRuntime(): FactoryRuntimeContextValue {
+  const context = useContext(FactoryRuntimeContext)
+  if (context === null) {
+    throw new MissingFactoryRuntimeError()
+  }
+  return context
+}

@@ -1,0 +1,244 @@
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+@import 'tailwindcss';
+
+:root {
+  --cad-navy: #091526;
+  --cad-navy-2: #12233b;
+  --cad-navy-elevated: #12233b;
+  --cad-navy-line: #1e3a5f;
+  --cad-navy-border: #1e3a5f;
+  --cad-navy-fg: #dce6f5;
+  --cad-navy-muted: #94b2d8;
+  --cad-paper: #f3f7fc;
+  --cad-ink: #0b1626;
+  --cad-ink-2: #44566e;
+  --cad-ink-3: #7a8ea8;
+  --cad-blue: #0066ff;
+  --cad-cyan: #0284c7;
+  --cad-teal: #0d9488;
+  --cad-amber: #d97706;
+  --cad-crimson: #e11d48;
+  --cad-glass: rgba(255, 255, 255, 0.78);
+  --cad-glass-hi: rgba(255, 255, 255, 0.93);
+  --cad-paper-card: rgba(255, 255, 255, 0.97);
+  --cad-line: rgba(11, 22, 38, 0.12);
+  --cad-line-soft: rgba(11, 22, 38, 0.07);
+  --cad-radius: 5px;
+  --cad-radius-inner: 3px;
+  --cad-blur: 20px;
+  --cad-font-head: 'Space Grotesk', sans-serif;
+  --cad-font-sans: 'Inter', sans-serif;
+  --cad-font-mono: 'IBM Plex Mono', monospace;
+}
+
+@theme {
+  --color-cad-navy: #091526;
+  --color-cad-navy-elevated: #12233b;
+  --color-cad-navy-border: #1e3a5f;
+  --color-cad-paper: #f3f7fc;
+  --color-cad-ink: #0b1626;
+  --color-cad-ink-secondary: #44566e;
+  --color-cad-ink-muted: #7a8ea8;
+  --color-cad-blue: #0066ff;
+  --color-cad-cyan: #0284c7;
+  --color-cad-teal: #0d9488;
+  --color-cad-amber: #d97706;
+  --color-cad-crimson: #e11d48;
+  --font-head: 'Space Grotesk', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --radius-cad: 5px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--cad-font-sans);
+  font-size: 13px;
+  color: var(--cad-ink);
+  background: var(--cad-paper);
+  line-height: 1.48;
+  -webkit-font-smoothing: antialiased;
+}
+
+.cad-cmd-bar {
+  height: 48px;
+  background: var(--cad-navy);
+  color: var(--cad-navy-fg);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--cad-navy-line);
+}
+
+.cad-ruler {
+  height: 22px;
+  background: rgba(236, 243, 252, 0.94);
+  border-bottom: 1px solid rgba(0, 102, 255, 0.16);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 18px 2px 18px;
+  font-family: var(--cad-font-mono);
+  font-size: 9px;
+  color: var(--cad-ink-3);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(0, 102, 255, 0.18) 0,
+    rgba(0, 102, 255, 0.18) 1px,
+    transparent 1px,
+    transparent 21px
+  );
+}
+
+.cad-stage {
+  min-height: calc(100vh - 70px);
+  padding: 12px;
+  background:
+    linear-gradient(to right, rgba(0, 102, 255, 0.065) 1px, transparent 1px) 0 0 / 84px 84px,
+    linear-gradient(to bottom, rgba(0, 102, 255, 0.065) 1px, transparent 1px) 0 0 / 84px 84px,
+    linear-gradient(to right, rgba(0, 102, 255, 0.026) 1px, transparent 1px) 0 0 / 21px 21px,
+    linear-gradient(to bottom, rgba(0, 102, 255, 0.026) 1px, transparent 1px) 0 0 / 21px 21px,
+    radial-gradient(600px circle at 16% 14%, rgba(56, 189, 248, 0.22), transparent 58%),
+    radial-gradient(540px circle at 88% 84%, rgba(16, 185, 129, 0.19), transparent 56%),
+    var(--cad-paper);
+}
+
+.cad-glass-panel {
+  border-radius: var(--cad-radius);
+  background: var(--cad-glass);
+  backdrop-filter: blur(var(--cad-blur));
+  -webkit-backdrop-filter: blur(var(--cad-blur));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 24px rgba(11, 22, 38, 0.06);
+}
+
+.cad-card {
+  position: relative;
+  background: var(--cad-glass-hi);
+  border: 1px solid var(--cad-line);
+  border-radius: var(--cad-radius);
+  box-shadow: 0 4px 14px rgba(9, 21, 38, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.cad-card::before,
+.cad-card::after {
+  content: '+';
+  position: absolute;
+  font-family: var(--cad-font-mono);
+  font-size: 9px;
+  color: rgba(0, 102, 255, 0.35);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cad-card::before {
+  top: 2px;
+  left: 3px;
+}
+
+.cad-card::after {
+  bottom: 2px;
+  right: 3px;
+}
+
+.cad-card-interactive {
+  cursor: pointer;
+}
+
+.cad-card-interactive:hover {
+  border-color: var(--cad-blue);
+}
+
+.cad-prose-measure {
+  max-width: 680px;
+}
+
+.cad-inline-thread-highlight {
+  border-bottom: 2px solid var(--cad-blue);
+  background: rgba(0, 102, 255, 0.08);
+  padding: 1px 2px;
+  cursor: pointer;
+}
+
+.cad-inline-thread-highlight-active {
+  border-bottom: 2px solid var(--cad-amber);
+  background: rgba(217, 119, 6, 0.16);
+}
+
+.cad-tiptap-editor .ProseMirror {
+  outline: none;
+  min-height: 360px;
+  font-family: var(--cad-font-sans);
+  font-size: 14px;
+  line-height: 1.74;
+  color: var(--cad-ink);
+}
+
+.cad-tiptap-editor .ProseMirror h1,
+.cad-tiptap-editor .ProseMirror h2,
+.cad-tiptap-editor .ProseMirror h3 {
+  font-family: var(--cad-font-head);
+  font-weight: 700;
+  color: var(--cad-ink);
+  margin: 18px 0 8px;
+}
+
+.cad-tiptap-editor .ProseMirror h1 {
+  font-size: 22px;
+}
+
+.cad-tiptap-editor .ProseMirror h2 {
+  font-size: 18px;
+}
+
+.cad-tiptap-editor .ProseMirror h3 {
+  font-size: 15px;
+}
+
+.cad-tiptap-editor .ProseMirror p {
+  margin-bottom: 11px;
+}
+
+.cad-tiptap-editor .ProseMirror ul,
+.cad-tiptap-editor .ProseMirror ol {
+  padding-left: 22px;
+  margin-bottom: 11px;
+}
+
+.cad-tiptap-editor .ProseMirror code {
+  font-family: var(--cad-font-mono);
+  font-size: 12px;
+  padding: 1px 4px;
+  border-radius: var(--cad-radius-inner);
+  background: rgba(11, 22, 38, 0.06);
+}
+
+.cad-tiptap-editor .ProseMirror pre {
+  font-family: var(--cad-font-mono);
+  font-size: 12px;
+  padding: 12px;
+  border-radius: var(--cad-radius);
+  background: var(--cad-navy);
+  color: var(--cad-navy-fg);
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
