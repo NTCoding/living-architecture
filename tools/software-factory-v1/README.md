@@ -1,0 +1,105 @@
+# Software Factory v1
+
+A living view of the work in progress: epics and their six planning documents, GitHub tickets,
+comment threads between you and the agents, and the execution telemetry the factory writes.
+
+Everything is read from files and from `gh`. The only writes go to the planning documents, the
+threads and the stage marker, and each of those is a plain file under `artifacts/planning/PRDs/`
+that you can commit and review like any other change.
+
+## What is in here
+
+```text
+apps/bff/    local HTTP and SSE server that joins the five subdomains and serves the web app
+apps/cli/    factory-plan, the CLI agents and operators use to reply to threads and record edits
+apps/web/    the Living CAD interface
+packages/    planning, issue-tracking, execution-telemetry, kanban-boards and inbox subdomains
+artifacts/   the planning repository the factory reads (PRDs, threads, stage markers)
+e2e/         Playwright end to end and screenshot suite
+scripts/     boot, test data and teardown scripts
+```
+
+## Three ways to run it
+
+### Sandbox (recommended first run)
+
+```bash
+pnpm factory:sandbox:seed      # writes .test-sandbox in under a second
+pnpm factory:sandbox:serve     # builds nothing, serves the sandbox on http://127.0.0.1:4848
+pnpm factory:sandbox:teardown  # deletes the sandbox and fails if anything leaked
+```
+
+The sandbox is disposable and gitignored. It holds nine epics, open and detached threads, an
+unread agent edit, a Mastra telemetry database with a 43 minute AI review anomaly, and a mock
+GitHub snapshot.
+
+### Live (your real planning artifacts)
+
+```bash
+pnpm factory:ui
+```
+
+That runs the BFF against `artifacts/planning/PRDs` and reads issues through `gh`, so you need to
+be authenticated. Add `--read-only` to open the same view with every write refused:
+
+```bash
+pnpm exec tsx tools/software-factory-v1/apps/bff/src/shell/main.ts \
+  --artifacts-dir tools/software-factory-v1/artifacts/planning/PRDs --read-only
+```
+
+Useful flags: `--artifacts-dir`, `--mastra-db`, `--port` (default `4848`), `--issue-tracker github|fixture`,
+`--web-dist`, `--read-only`. The server binds `127.0.0.1` only.
+
+### Local fixtures (no server at all)
+
+```bash
+pnpm nx serve @software-factory/web
+```
+
+The web app falls back to canonical fixtures held in `localStorage`. Set `VITE_FACTORY_MODE=bff`
+when you build or serve it to talk to the BFF instead.
+
+## The CLI
+
+`factory-plan` writes planning state without touching raw files:
+
+```bash
+pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts epics status
+pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts threads list --status open
+pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts threads reply <threadId> --epic <slug> "message"
+pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts edit record --epic <slug> --doc prd --kind applied "summary"
+```
+
+A reply written through the CLI appears in an open browser within a second, because the BFF watches
+the planning directory and pushes `planning-changed` over `/api/events`.
+
+## Verification
+
+```bash
+pnpm verify                    # lint, roles, build, types, tests, knip, markdown
+pnpm factory:e2e               # Playwright journey and screenshots at 1440×900 and 1280×800
+pnpm factory:sandbox:teardown  # always leave the tree clean
+```
+
+`pnpm factory:e2e` builds the web app in BFF mode, seeds the sandbox when it is missing, serves it
+on port `4849`, and writes screenshots to `e2e/screenshots/`.
+
+## What the factory cannot tell you yet
+
+- A suspended workflow only shows as running. Mastra records the suspension inside the `snapshot`
+  column of `mastra_workflow_snapshot`, and the reader deliberately does not decode that column.
+- Token counts per run are zero. The `mastra_ai_spans` table does not record them.
+- Reviewer verdicts read "step completed, findings not recorded", because the review output is not
+  in the readable span columns.
+
+## Taking this tool to its own repository
+
+Nothing in `tools/software-factory-v1` imports from `@living-architecture/*`, and nothing outside
+`tools/software-factory-v1` imports from `@software-factory/*`. To split it out:
+
+1. Copy `tools/software-factory-v1` into a new repository root.
+2. Copy the parts of the root workspace it relies on: `pnpm-workspace.yaml` entries, `nx.json`,
+   `tsconfig.base.json`, and the eslint and prettier configuration.
+3. Keep `.riviere/` inside the tool: it carries the role enforcement that this codebase is checked
+   against.
+4. Replace the `factory:*` root scripts with the same commands run from the new root.
