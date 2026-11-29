@@ -28,7 +28,7 @@ Source-of-truth task checklist committed in Git and mirrored on the GitHub Track
 - [x] **Task 2.1** — Build AI-native Living CAD Design System (W3C `tokens.json`/`tokens.css`, anti-drift lint guards, closed-variant primitives, `/__design-system` workbench, `DESIGN-SYSTEM.md`) and app shell
 - [x] **Task 2.2** — Implement All Epics landing board, Planning Board (`5 GROUPED` / `ALL 10 STAGES`), Shipped Archive, and Dedicated Inbox
 - [x] **Task 2.3** — Implement Epic Workspace: TipTap collaborative PRD editor (`Planning Docs`), inline & detached comment threads, agent edit notices, and `Milestone Tickets`
-- [ ] **Task 2.4** — Implement In Progress Board (`TIMELINES` precision Gantt ruler + `BOARD` 4-column Kanban + 3 lazy telemetry drawers) and post non-blocking UI preview notification
+- [x] **Task 2.4** — Implement In Progress Board (`TIMELINES` precision Gantt ruler + `BOARD` 4-column Kanban + 3 lazy telemetry drawers) and post non-blocking UI preview notification
 
 ### Phase 3 — Git-Filesystem Planning adapter and standalone `apps/cli`
 

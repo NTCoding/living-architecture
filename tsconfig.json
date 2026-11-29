@@ -92,6 +92,27 @@
     },
     {
       "path": "./tools/software-factory-v1/packages/issue-tracking/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/kanban-boards/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/kanban-boards/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/inbox/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/kanban-boards/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/inbox/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/inbox/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/apps/web"
     }
   ]
 }
