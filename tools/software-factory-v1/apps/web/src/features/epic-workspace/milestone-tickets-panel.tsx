@@ -190,9 +190,7 @@ export function MilestoneTicketsPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-2)]">
           <StatusSignal
-            label={
-              isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'
-            }
+            label={isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'}
             tone={isTrackerAvailable ? 'teal' : 'amber'}
           />
           <span>
@@ -225,9 +223,7 @@ export function MilestoneTicketsPanel({
               <StatusSignal
                 label={`${String(group.mergedCount)}/${String(group.totalCount)} MERGED`}
                 tone={
-                  group.totalCount > 0 && group.mergedCount === group.totalCount
-                    ? 'teal'
-                    : 'cobalt'
+                  group.totalCount > 0 && group.mergedCount === group.totalCount ? 'teal' : 'cobalt'
                 }
               />
             }

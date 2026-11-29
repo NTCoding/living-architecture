@@ -52,7 +52,8 @@ function withSubscription(
     resolveCommentThread: (i) => inner.resolveCommentThread(i),
     reopenCommentThread: (i) => inner.reopenCommentThread(i),
     acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
-    resetDemoData: () => (inner.resetDemoData === undefined ? Promise.resolve() : inner.resetDemoData()),
+    resetDemoData: () =>
+      inner.resetDemoData === undefined ? Promise.resolve() : inner.resetDemoData(),
     subscribe,
   }
 }
@@ -169,7 +170,11 @@ describe('software-factory web app shell and design system workbench', () => {
       anchor: { quote: 'CAD', prefix: '', suffix: '', headingPath: '## Intro' },
       body: 'Check token spacing',
     })
-    await client.replyToCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id, body: 'Done' })
+    await client.replyToCommentThread({
+      epicSlug: workspace.epic.slug,
+      threadId: thread.id,
+      body: 'Done',
+    })
     await client.resolveCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id })
     await client.reopenCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id })
     await client.transitionEpicStage({

@@ -141,9 +141,7 @@ export function ExecutionBoardPage(): ReactElement {
         }
         setAllEpicSlugs(
           Array.from(
-            new Set(
-              allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug])),
-            ),
+            new Set(allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug]))),
           ),
         )
         setBoard(loadedBoard)

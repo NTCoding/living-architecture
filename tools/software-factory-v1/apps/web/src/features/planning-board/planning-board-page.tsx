@@ -86,7 +86,10 @@ export function PlanningBoardPage(): ReactElement {
                       title={card.title}
                       summary={card.summary}
                       footerLeft={
-                        <StatusSignal tone="cobalt" label={`${String(card.openThreadCount)} threads`} />
+                        <StatusSignal
+                          tone="cobalt"
+                          label={`${String(card.openThreadCount)} threads`}
+                        />
                       }
                       footerRight={
                         card.unreadAgentEditCount > 0 ? (

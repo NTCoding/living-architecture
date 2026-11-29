@@ -16,7 +16,10 @@ const TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
 }
 
 /** @riviere-role ui-design-system-primitive */
-export function StatusSignal({ tone = 'neutral', label }: Readonly<StatusSignalProps>): ReactElement {
+export function StatusSignal({
+  tone = 'neutral',
+  label,
+}: Readonly<StatusSignalProps>): ReactElement {
   return (
     <span
       className={`font-[var(--cad-font-mono)] text-[10.5px] font-semibold tracking-tight whitespace-nowrap ${TONE_CLASSES[tone]}`}

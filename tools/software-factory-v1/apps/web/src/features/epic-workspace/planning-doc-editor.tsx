@@ -18,6 +18,7 @@ import {
   StatusSignal,
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+import { copyDraftToClipboard } from './clipboard'
 import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
 
 /** @riviere-role ui-component */
@@ -44,9 +45,7 @@ interface HighlightConfig {
 
 const HIGHLIGHT_PLUGIN_KEY = new PluginKey('cadInlineThreadHighlights')
 
-function createInlineHighlightExtension(
-  configRef: { current: HighlightConfig },
-): Extension {
+function createInlineHighlightExtension(configRef: { current: HighlightConfig }): Extension {
   return Extension.create({
     name: 'cadInlineThreadHighlights',
     addProseMirrorPlugins() {
@@ -283,16 +282,28 @@ export function PlanningDocEditor({
           title="Revision conflict detected"
           message={conflictMessage}
           action={
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                void onReloadLatest()
-              }}
-            >
-              Reload Latest
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  void onReloadLatest()
+                }}
+              >
+                Reload Latest
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  void copyDraftToClipboard(draftMarkdown)
+                }}
+              >
+                Copy Your Draft
+              </Button>
+            </div>
           }
         />
       )}

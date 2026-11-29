@@ -87,7 +87,9 @@ describe('living-cad design system primitives', () => {
         <LayerRail
           collapsed={false}
           onCollapse={onToggle}
-          workItems={[{ id: 'epics', label: 'All Epics', count: 5, active: true, onSelect: onToggle }]}
+          workItems={[
+            { id: 'epics', label: 'All Epics', count: 5, active: true, onSelect: onToggle },
+          ]}
           futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true }]}
           footerText="SOURCE: test"
         />

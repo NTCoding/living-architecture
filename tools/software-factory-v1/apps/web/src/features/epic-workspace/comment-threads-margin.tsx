@@ -80,13 +80,7 @@ function ThreadCard({
   }
 
   return (
-    <div
-      className={
-        selected
-          ? 'rounded-cad ring-2 ring-[var(--cad-blue)]'
-          : undefined
-      }
-    >
+    <div className={selected ? 'rounded-cad ring-2 ring-[var(--cad-blue)]' : undefined}>
       <CadCard
         code={thread.id}
         statusLabel={statusLabel}
@@ -271,9 +265,7 @@ export function CommentThreadsMargin({
             <CadCard
               key={notice.id}
               code={notice.id}
-              statusLabel={
-                notice.kind === 'applied' ? 'Agent edit applied' : 'Agent edit proposed'
-              }
+              statusLabel={notice.kind === 'applied' ? 'Agent edit applied' : 'Agent edit proposed'}
               statusTone="teal"
               footerLeft={notice.docType}
               footerRight={

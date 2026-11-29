@@ -45,9 +45,7 @@ function CardBody({
           </div>
         )}
         {summary === undefined ? null : (
-          <div className="mb-2.5 text-[12px] leading-[1.48] text-[var(--cad-ink-2)]">
-            {summary}
-          </div>
+          <div className="mb-2.5 text-[12px] leading-[1.48] text-[var(--cad-ink-2)]">{summary}</div>
         )}
         {children}
         {hasFooter ? (
@@ -62,11 +60,7 @@ function CardBody({
 }
 
 /** @riviere-role ui-design-system-primitive */
-export function CadCard({
-  onClick,
-  testId,
-  ...rest
-}: Readonly<CadCardProps>): ReactElement {
+export function CadCard({ onClick, testId, ...rest }: Readonly<CadCardProps>): ReactElement {
   if (onClick === undefined) {
     return (
       <article data-testid={testId} className="cad-card mb-2.5">

@@ -16,10 +16,14 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "!**/*.tsbuildinfo"],
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
   "dependencies": {
     "@software-factory/execution-telemetry-published-language": "workspace:*",
     "@software-factory/issue-tracking-published-language": "workspace:*",
-    "@software-factory/planning-published-language": "workspace:*"
+    "@software-factory/planning-published-language": "workspace:*",
+    "zod": "^4.1.13"
   }
 }

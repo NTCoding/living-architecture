@@ -1,4 +1,7 @@
-import type { AllEpicsBoard, AllEpicsCard } from '@software-factory/kanban-boards-published-language'
+import type {
+  AllEpicsBoard,
+  AllEpicsCard,
+} from '@software-factory/kanban-boards-published-language'
 import type { PlanningStage } from '@software-factory/planning-published-language'
 import { useEffect, useState, type ReactElement, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router-dom'

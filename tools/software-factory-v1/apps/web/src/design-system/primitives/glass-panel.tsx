@@ -21,8 +21,6 @@ export function GlassPanel({
 }: Readonly<GlassPanelProps>): ReactElement {
   const surfaceClass = elevated ? 'bg-[var(--cad-glass-hi)]' : ''
   return (
-    <div className={`cad-glass-panel ${surfaceClass} ${PADDING_CLASSES[padding]}`}>
-      {children}
-    </div>
+    <div className={`cad-glass-panel ${surfaceClass} ${PADDING_CLASSES[padding]}`}>{children}</div>
   )
 }

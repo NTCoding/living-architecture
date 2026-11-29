@@ -177,7 +177,10 @@ function RunVerdicts({
       <span className="font-[var(--cad-font-mono)] text-[9.5px] font-semibold text-[var(--cad-ink-3)] uppercase">
         Reviewers:
       </span>
-      <ul aria-label="Automated reviewer verdicts" className="flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0">
+      <ul
+        aria-label="Automated reviewer verdicts"
+        className="flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0"
+      >
         {verdicts.map((verdict) => (
           <li key={verdict.reviewer} className="flex items-center gap-1.5">
             <StatusSignal

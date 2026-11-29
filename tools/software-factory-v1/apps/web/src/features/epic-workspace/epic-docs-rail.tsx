@@ -34,9 +34,7 @@ function countOpenThreads(
   threads: readonly CommentThreadSnapshot[],
   docType: PlanningDocumentType,
 ): number {
-  return threads.filter(
-    (thread) => thread.docType === docType && thread.status === 'open',
-  ).length
+  return threads.filter((thread) => thread.docType === docType && thread.status === 'open').length
 }
 
 /** @riviere-role ui-component */

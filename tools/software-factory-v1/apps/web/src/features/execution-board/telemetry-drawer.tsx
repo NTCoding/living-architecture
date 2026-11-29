@@ -194,7 +194,12 @@ export function RunTelemetryDrawers({ runId }: Readonly<RunTelemetryDrawersProps
         <Fragment />
       ) : (
         <div className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] p-3">
-          <DrawerBody kind={openKind} spans={spans} toolCalls={toolCalls} transcripts={transcripts} />
+          <DrawerBody
+            kind={openKind}
+            spans={spans}
+            toolCalls={toolCalls}
+            transcripts={transcripts}
+          />
         </div>
       )}
     </div>

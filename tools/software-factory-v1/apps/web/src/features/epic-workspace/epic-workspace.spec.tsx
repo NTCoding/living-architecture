@@ -65,7 +65,9 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
   it('handles empty inputs cleanly in Markdown codec', () => {
     expect(markdownToHtml('   ')).toBe('<p></p>')
     expect(htmlToMarkdown('')).toBe('')
-    expect(markdownToHtml('Plain paragraph\nsecond line')).toBe('<p>Plain paragraph second line</p>')
+    expect(markdownToHtml('Plain paragraph\nsecond line')).toBe(
+      '<p>Plain paragraph second line</p>',
+    )
     expect(htmlToMarkdown('<p>Line 1<br>Line 2</p>')).toContain('Line 1\nLine 2')
   })
 
@@ -73,12 +75,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
-    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     expect(await screen.findByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
     expect(screen.getByText('T-01')).toBeInTheDocument()
@@ -96,10 +93,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const client = new LocalFactoryClient({ storage })
 
     const view = render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
+      <FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />,
     )
 
     await screen.findByRole('heading', { name: 'Software Factory UX' })
@@ -128,12 +122,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
-    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByText('T-01')
     await user.click(screen.getByRole('button', { name: '+ Comment' }))
@@ -154,10 +143,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const firstClient = new LocalFactoryClient({ storage })
 
     render(
-      <FactoryApp
-        client={firstClient}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
+      <FactoryApp client={firstClient} initialEntries={['/epics/software-factory-ux?doc=prd']} />,
     )
     await screen.findByRole('heading', { name: 'Software Factory UX' })
 
@@ -183,12 +169,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
-    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByRole('heading', { name: 'Software Factory UX' })
     await user.click(screen.getByRole('tab', { name: /Milestone Tickets/i }))
@@ -201,12 +182,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
-    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByText('6 Canonical Docs')
     await user.click(screen.getByRole('button', { name: 'Hide Docs Rail' }))
@@ -218,12 +194,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
-    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByText('T-01')
     const resolveButtons = screen.getAllByRole('button', { name: 'Resolve' })
@@ -290,12 +261,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
       .mockRejectedValueOnce(new MissingTestElementError('Workspace offline'))
       .mockImplementation(originalGetWorkspace)
 
-    render(
-      <FactoryApp
-        client={client}
-        initialEntries={['/epics/software-factory-ux?doc=prd']}
-      />,
-    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Expected Workspace offline')
     await user.click(screen.getByRole('button', { name: 'Retry' }))

@@ -82,7 +82,10 @@ describe('In Progress Execution Board and lazy telemetry drawers', () => {
     })
 
     await user.click(
-      mustFirst(screen.getAllByRole('button', { name: 'Load Tool Calls' }), 'the tool calls button'),
+      mustFirst(
+        screen.getAllByRole('button', { name: 'Load Tool Calls' }),
+        'the tool calls button',
+      ),
     )
     await waitFor(() => {
       expect(toolsSpy).toHaveBeenCalledTimes(1)
@@ -112,9 +115,11 @@ describe('In Progress Execution Board and lazy telemetry drawers', () => {
     const setupBar = mustBar(bars, 'Setup')
     const reviewBar = mustBar(bars, 'AI Review')
 
-    expect(within(ruler).getAllByText(/^\d\d[m|s]$/).map((tick) => tick.textContent)).toStrictEqual(
-      ['00m', '10m', '20m', '30m', '40m', '44m'],
-    )
+    expect(
+      within(ruler)
+        .getAllByText(/^\d\d[m|s]$/)
+        .map((tick) => tick.textContent),
+    ).toStrictEqual(['00m', '10m', '20m', '30m', '40m', '44m'])
     expect(Number(reviewBar.style.flexGrow)).toBeGreaterThan(Number(setupBar.style.flexGrow))
     expect(reviewBar.getAttribute('data-tone')).toBe('crimson')
     expect(setupBar.getAttribute('data-tone')).toBe('teal')

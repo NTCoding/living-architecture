@@ -738,6 +738,9 @@ importers:
       react-router-dom:
         specifier: ^7.9.6
         version: 7.12.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      zod:
+        specifier: ^4.1.13
+        version: 4.6.5
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.1.17
@@ -889,6 +892,9 @@ importers:
       '@software-factory/planning-published-language':
         specifier: workspace:*
         version: link:../../planning/published-language
+      zod:
+        specifier: ^4.1.13
+        version: 4.6.5
 
   tools/software-factory-v1/packages/kanban-boards/use-cases:
     dependencies:

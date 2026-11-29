@@ -7,7 +7,9 @@ export type ButtonVariant = 'secondary' | 'primary' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md'
 
 /** @riviere-role ui-design-system-primitive */
-export interface ButtonProps extends Readonly<Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'>> {
+export interface ButtonProps extends Readonly<
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'>
+> {
   readonly variant?: ButtonVariant | undefined
   readonly size?: ButtonSize | undefined
   readonly children: ReactNode
@@ -20,8 +22,7 @@ const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
     'border-[var(--cad-navy)] bg-[var(--cad-navy)] text-white hover:border-[var(--cad-blue)] hover:bg-[var(--cad-blue)]',
   ghost:
     'border-transparent bg-transparent text-[var(--cad-ink-2)] hover:bg-[var(--cad-glass)] hover:text-[var(--cad-ink)]',
-  danger:
-    'border-[var(--cad-crimson)] bg-[var(--cad-crimson)] text-white hover:opacity-90',
+  danger: 'border-[var(--cad-crimson)] bg-[var(--cad-crimson)] text-white hover:opacity-90',
 }
 
 const SIZE_CLASSES: Readonly<Record<ButtonSize, string>> = {
