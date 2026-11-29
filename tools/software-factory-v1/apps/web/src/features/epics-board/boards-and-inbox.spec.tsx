@@ -33,7 +33,7 @@ describe('All Epics, Planning Board, Shipped Archive, and Inbox screens', () => 
     await user.type(screen.getByLabelText('Summary'), 'Inspect SQLite spans.')
     await user.click(screen.getByRole('button', { name: 'Create Epic' }))
 
-    expect(await screen.findByRole('heading', { name: 'Epic Workspace' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Telemetry Inspector' })).toBeInTheDocument()
   })
 
   it('toggles Planning Board between 5 GROUPED and ALL 10 STAGES views', async () => {
@@ -58,7 +58,7 @@ describe('All Epics, Planning Board, Shipped Archive, and Inbox screens', () => 
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
     await user.click(screen.getByText(/Phase 12/))
 
-    expect(await screen.findByRole('heading', { name: 'Epic Workspace' })).toBeInTheDocument()
+    expect(await screen.findByText('6 Canonical Docs')).toBeInTheDocument()
   })
 
   it('renders Inbox attention items and follows deep links to workspace and execution', async () => {

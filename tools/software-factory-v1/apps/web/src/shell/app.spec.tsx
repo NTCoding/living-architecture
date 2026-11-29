@@ -108,7 +108,7 @@ describe('software-factory web app shell and design system workbench', () => {
     expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Epic Workspace/ }))
-    expect(await screen.findByRole('heading', { name: 'Epic Workspace' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^All Epics/ }))
     await user.click(screen.getByRole('button', { name: /RESET DEMO DATA/ }))

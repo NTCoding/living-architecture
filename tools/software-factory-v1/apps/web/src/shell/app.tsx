@@ -3,6 +3,7 @@ import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { GlassPanel } from '../design-system/primitives'
 import { DesignSystemWorkbenchPage } from '../features/design-system/design-system-workbench-page'
 import { EpicsBoardPage } from '../features/epics-board/epics-board-page'
+import { EpicWorkspacePage } from '../features/epic-workspace/epic-workspace-page'
 import { InboxPage } from '../features/inbox/inbox-page'
 import { PlanningBoardPage } from '../features/planning-board/planning-board-page'
 import { ShippedArchivePage } from '../features/shipped-archive/shipped-archive-page'
@@ -44,16 +45,7 @@ function AppRouteTree(): ReactElement {
       <Route element={<FactoryShell />}>
         <Route path="/" element={<EpicsBoardPage />} />
         <Route path="/planning" element={<PlanningBoardPage />} />
-        <Route
-          path="/epics/:slug"
-          element={
-            <PlaceholderRoute
-              axis="WORKSPACE"
-              title="Epic Workspace"
-              subtitle="TipTap workspace scheduled in Task 2.3."
-            />
-          }
-        />
+        <Route path="/epics/:slug" element={<EpicWorkspacePage />} />
         <Route
           path="/in-progress"
           element={
