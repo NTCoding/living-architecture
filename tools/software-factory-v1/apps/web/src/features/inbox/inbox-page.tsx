@@ -68,7 +68,7 @@ function renderInboxContent(
       {inbox.items.map((item) => (
         <CadCard
           key={item.id}
-          code={`${item.epicSlug} · URGENCY P${String(item.urgencyRank)}`}
+          code={`${item.epicSlug ?? 'no epic'} · URGENCY P${String(item.urgencyRank)}`}
           statusLabel={BADGE_LABEL_BY_KIND[item.kind]}
           statusTone={TONE_BY_KIND[item.kind]}
           title={item.title}

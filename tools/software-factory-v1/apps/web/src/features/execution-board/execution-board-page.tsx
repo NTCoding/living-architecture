@@ -64,10 +64,10 @@ function ExecutionBoardColumns({
               {column.runs.map((run) => (
                 <CadCard
                   key={run.runId}
-                  code={`#${String(run.issueNumber)} · ${run.epicSlug}`}
+                  code={`#${String(run.issueNumber)} · ${run.epicSlug ?? 'no epic yet'}`}
                   statusLabel={resolveBoardCardStatusLabel(run)}
                   statusTone={resolveBoardCardTone(run)}
-                  title={run.title}
+                  title={run.title ?? run.runId}
                   footerLeft={run.prNumber === undefined ? 'No PR' : `PR #${String(run.prNumber)}`}
                   footerRight="Inspect Timeline →"
                   onClick={() => {
@@ -139,7 +139,13 @@ export function ExecutionBoardPage(): ReactElement {
         if (tracker.cancelled) {
           return
         }
-        setAllEpicSlugs(Array.from(new Set(allRuns.map((run) => run.epicSlug))))
+        setAllEpicSlugs(
+          Array.from(
+            new Set(
+              allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug])),
+            ),
+          ),
+        )
         setBoard(loadedBoard)
         setRuns(filteredRuns)
         setErrorMessage(undefined)

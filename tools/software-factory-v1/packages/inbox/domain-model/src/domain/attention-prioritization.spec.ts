@@ -244,6 +244,29 @@ describe('attention-prioritization', () => {
     expect(snapshot.items[1]?.subtitle).toContain('Step duration exceeded anomaly budget')
   })
 
+  it('names a run by its id when the run has no title', () => {
+    const snapshot = prioritizeAttentionItems({
+      epics: [],
+      runs: [
+        createRun({
+          runId: 'issue-501-35',
+          issueNumber: 501,
+          epicSlug: undefined,
+          title: undefined,
+          status: 'suspended',
+        }),
+      ],
+      threads: [],
+      agentEdits: [],
+      changeRequests: [],
+    })
+
+    expect(snapshot.items[0]?.subtitle).toBe(
+      'Run issue-501-35 · Execution suspended awaiting director input',
+    )
+    expect(snapshot.items[0]?.epicSlug).toBeUndefined()
+  })
+
   it('orders equal-urgency and equal-timestamp items deterministically by id', () => {
     const snapshot = prioritizeAttentionItems({
       epics: [

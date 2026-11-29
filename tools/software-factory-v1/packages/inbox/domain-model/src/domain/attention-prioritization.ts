@@ -15,6 +15,13 @@ import type {
   EpicSummary,
 } from '@software-factory/planning-published-language'
 
+function runLabel(run: ExecutionRunSummary): string {
+  if (run.title === undefined) {
+    return `Run ${run.runId}`
+  }
+  return run.title
+}
+
 function mapSuspendedRunItem(run: ExecutionRunSummary): ExecutionSuspendedAttentionItem {
   const suspendedReason = run.suspendedReason ?? 'Execution suspended awaiting director input'
   return {
@@ -22,7 +29,7 @@ function mapSuspendedRunItem(run: ExecutionRunSummary): ExecutionSuspendedAttent
     kind: 'execution-suspended',
     urgencyRank: 1,
     title: `#${String(run.issueNumber)} suspended`,
-    subtitle: `${run.title} · ${suspendedReason}`,
+    subtitle: `${runLabel(run)} · ${suspendedReason}`,
     deepLink: {
       screen: 'execution',
       epicSlug: run.epicSlug,
@@ -44,7 +51,7 @@ function mapAnomalyRunItem(run: ExecutionRunSummary): ExecutionAnomalyAttentionI
     kind: 'execution-anomaly',
     urgencyRank: 2,
     title: `#${String(run.issueNumber)} duration anomaly`,
-    subtitle: `${run.title} · ${anomalySummary}`,
+    subtitle: `${runLabel(run)} · ${anomalySummary}`,
     deepLink: {
       screen: 'execution',
       epicSlug: run.epicSlug,

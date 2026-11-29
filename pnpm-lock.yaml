@@ -730,6 +730,9 @@ importers:
       '@software-factory/execution-telemetry-published-language':
         specifier: workspace:*
         version: link:../published-language
+      zod:
+        specifier: ^4.1.13
+        version: 4.6.5
 
   tools/software-factory-v1/packages/inbox/domain-model:
     dependencies:

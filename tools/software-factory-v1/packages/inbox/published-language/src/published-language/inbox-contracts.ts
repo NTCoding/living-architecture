@@ -43,7 +43,7 @@ export interface ExecutionSuspendedAttentionItem {
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
-  readonly epicSlug: string
+  readonly epicSlug?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly runId: string
@@ -59,7 +59,7 @@ export interface ExecutionAnomalyAttentionItem {
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
-  readonly epicSlug: string
+  readonly epicSlug?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly runId: string
@@ -142,7 +142,7 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     title: z.string().min(1),
     subtitle: z.string().min(1),
     deepLink: attentionDeepLinkSchema,
-    epicSlug: z.string().min(1),
+    epicSlug: z.string().min(1).optional(),
     timestamp: z.string().min(1),
     unread: z.boolean(),
     runId: z.string().min(1),
@@ -156,7 +156,7 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     title: z.string().min(1),
     subtitle: z.string().min(1),
     deepLink: attentionDeepLinkSchema,
-    epicSlug: z.string().min(1),
+    epicSlug: z.string().min(1).optional(),
     timestamp: z.string().min(1),
     unread: z.boolean(),
     runId: z.string().min(1),

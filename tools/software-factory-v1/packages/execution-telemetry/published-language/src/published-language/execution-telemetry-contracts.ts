@@ -104,8 +104,8 @@ const reviewerVerdictSchema = z.object({
 const executionRunSummarySchema = z.object({
   runId: z.string().min(1),
   issueNumber: z.number().int().positive(),
-  epicSlug: z.string().min(1),
-  title: z.string().min(1),
+  epicSlug: z.string().optional(),
+  title: z.string().optional(),
   status: z.enum(EXECUTION_RUN_STATUSES),
   boardColumn: z.enum(EXECUTION_BOARD_COLUMNS),
   prNumber: z.number().int().positive().optional(),
@@ -178,8 +178,8 @@ export interface ReviewerVerdict {
 export interface ExecutionRunSummary {
   readonly runId: string
   readonly issueNumber: number
-  readonly epicSlug: string
-  readonly title: string
+  readonly epicSlug?: string | undefined
+  readonly title?: string | undefined
   readonly status: ExecutionRunStatus
   readonly boardColumn: ExecutionBoardColumn
   readonly prNumber?: number | undefined

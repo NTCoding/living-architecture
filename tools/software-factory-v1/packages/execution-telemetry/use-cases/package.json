@@ -14,11 +14,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./node": {
+      "@living-architecture/source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
     }
   },
-  "files": ["dist", "!**/*.tsbuildinfo"],
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
   "dependencies": {
     "@software-factory/execution-telemetry-domain-model": "workspace:*",
-    "@software-factory/execution-telemetry-published-language": "workspace:*"
+    "@software-factory/execution-telemetry-published-language": "workspace:*",
+    "zod": "^4.1.13"
   }
 }
