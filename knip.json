@@ -132,6 +132,19 @@
         "src/infra/external-clients/**/*.ts"
       ]
     },
+    "tools/software-factory-v1/packages/*/*": {
+      "project": [
+        "src/**/*.ts"
+      ],
+      "entry": [
+        "src/index.ts",
+        "src/domain/ports/*.ts",
+        "src/features/**/commands/*.ts",
+        "src/features/**/queries/*.ts",
+        "src/features/**/adapters/**/*.ts",
+        "src/infra/external-clients/**/*.ts"
+      ]
+    },
     "packages/*": {
       "project": [
         "src/**/*.ts"

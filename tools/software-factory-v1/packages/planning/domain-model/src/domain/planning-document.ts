@@ -1,0 +1,69 @@
+import {
+  DocumentRevision,
+  type DocumentStatus,
+  type PlanningDocumentSnapshot,
+  type PlanningDocumentType,
+} from '@software-factory/planning-published-language'
+import { DocumentRevisionConflictError } from './planning-errors'
+
+const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
+  'problem-definition': 'Problem Definition',
+  'solution-exploration': 'Solution Exploration',
+  prd: 'Product Requirements Document',
+  architecture: 'Technical Architecture',
+  dogfooding: 'Dogfooding Plan',
+  delivery: 'Delivery Plan',
+}
+
+/** @riviere-role value-object */
+export class PlanningDocument {
+  declare private readonly brand: 'PlanningDocument'
+
+  private constructor(readonly snapshot: PlanningDocumentSnapshot) {}
+
+  static fromSnapshot(snapshot: PlanningDocumentSnapshot): PlanningDocument {
+    return new PlanningDocument(snapshot)
+  }
+
+  static fromMarkdown(input: {
+    readonly epicSlug: string
+    readonly docType: PlanningDocumentType
+    readonly markdown: string
+    readonly status: DocumentStatus
+    readonly updatedAt: string
+  }): PlanningDocument {
+    const revision = DocumentRevision.fromContent(input.markdown).toString()
+    return new PlanningDocument({
+      epicSlug: input.epicSlug,
+      docType: input.docType,
+      title: DOCUMENT_TITLES[input.docType],
+      markdown: input.markdown,
+      revision,
+      status: input.status,
+      updatedAt: input.updatedAt,
+    })
+  }
+
+  writeNextRevision(input: {
+    readonly markdown: string
+    readonly expectedRevision: string
+    readonly status?: DocumentStatus
+    readonly updatedAt: string
+  }): PlanningDocument {
+    if (input.expectedRevision !== this.snapshot.revision) {
+      throw new DocumentRevisionConflictError(input.expectedRevision, this.snapshot.revision)
+    }
+    const nextRevision = DocumentRevision.fromContent(input.markdown).toString()
+    return new PlanningDocument({
+      ...this.snapshot,
+      markdown: input.markdown,
+      revision: nextRevision,
+      status: input.status ?? this.snapshot.status,
+      updatedAt: input.updatedAt,
+    })
+  }
+
+  toSnapshot(): PlanningDocumentSnapshot {
+    return this.snapshot
+  }
+}

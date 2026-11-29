@@ -24,5 +24,11 @@ export const config = RoleEnforcementConfiguration.parse({
   ignorePatterns: ['**/__fixtures__/**'],
   roleDefinitionsDir: '.riviere/role-definitions',
   roles: allRoles,
-  unassignedPackages: ['apps/docs', 'apps/eclair'],
+  unassignedPackages: [
+    'apps/docs',
+    'apps/eclair',
+    'tools/software-factory-v1/packages/planning/published-language',
+    'tools/software-factory-v1/packages/planning/domain-model',
+    'tools/software-factory-v1/packages/planning/use-cases',
+  ],
 })

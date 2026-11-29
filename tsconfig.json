@@ -65,6 +65,15 @@
     },
     {
       "path": "./tools/dev-workflow-v3"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/planning/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/planning/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/planning/use-cases"
     }
   ]
 }
