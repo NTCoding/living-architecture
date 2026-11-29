@@ -2,6 +2,10 @@ import type { ReactElement } from 'react'
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { GlassPanel } from '../design-system/primitives'
 import { DesignSystemWorkbenchPage } from '../features/design-system/design-system-workbench-page'
+import { EpicsBoardPage } from '../features/epics-board/epics-board-page'
+import { InboxPage } from '../features/inbox/inbox-page'
+import { PlanningBoardPage } from '../features/planning-board/planning-board-page'
+import { ShippedArchivePage } from '../features/shipped-archive/shipped-archive-page'
 import type { FactoryClient } from '../runtime/factory-client'
 import { FactoryClientProvider } from '../runtime/factory-context'
 import { FactoryShell } from './factory-shell'
@@ -38,26 +42,8 @@ function AppRouteTree(): ReactElement {
   return (
     <Routes>
       <Route element={<FactoryShell />}>
-        <Route
-          path="/"
-          element={
-            <PlaceholderRoute
-              axis="VIEW // 01"
-              title="All Epics"
-              subtitle="All Epics board view scheduled in Task 2.2."
-            />
-          }
-        />
-        <Route
-          path="/planning"
-          element={
-            <PlaceholderRoute
-              axis="VIEW // 02"
-              title="Planning Board"
-              subtitle="Planning board scheduled in Task 2.2."
-            />
-          }
-        />
+        <Route path="/" element={<EpicsBoardPage />} />
+        <Route path="/planning" element={<PlanningBoardPage />} />
         <Route
           path="/epics/:slug"
           element={
@@ -78,26 +64,8 @@ function AppRouteTree(): ReactElement {
             />
           }
         />
-        <Route
-          path="/shipped"
-          element={
-            <PlaceholderRoute
-              axis="ARCHIVE"
-              title="Shipped Epics"
-              subtitle="Shipped archive scheduled in Task 2.2."
-            />
-          }
-        />
-        <Route
-          path="/inbox"
-          element={
-            <PlaceholderRoute
-              axis="INBOX"
-              title="Items Waiting on You"
-              subtitle="Inbox view scheduled in Task 2.2."
-            />
-          }
-        />
+        <Route path="/shipped" element={<ShippedArchivePage />} />
+        <Route path="/inbox" element={<InboxPage />} />
         <Route path="/__design-system" element={<DesignSystemWorkbenchPage />} />
       </Route>
     </Routes>
