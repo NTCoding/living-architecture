@@ -18,6 +18,10 @@
       "entry": [
         ".opencode/plugins/dev-workflow-v2.js",
         "scripts/build-public-exports.mjs"
+      ],
+      "ignoreDependencies": [
+        "@living-architecture/riviere-role-enforcement-domain-model",
+        "@living-architecture/riviere-role-enforcement-use-cases"
       ]
     },
     "apps/eclair": {

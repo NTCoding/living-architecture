@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@living-architecture/riviere-role-enforcement-domain-model": [
+        "../../packages/riviere-role-enforcement/domain-model/src/index.ts"
+      ],
+      "@living-architecture/riviere-role-enforcement-use-cases": [
+        "../../packages/riviere-role-enforcement/use-cases/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    ".riviere/**/*.ts",
+    "scripts/**/*.ts",
+    "e2e/**/*.ts"
+  ]
+}

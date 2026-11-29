@@ -15,7 +15,7 @@ Source-of-truth task checklist committed in Git and mirrored on the GitHub Track
 ### Phase 0 — Workspace wiring, scaffold, and `.riviere` quality gates
 
 - [x] **Task 0.1** — Wire `/tools/software-factory-v1` into outer pnpm/Nx workspace, open Draft PR, and create GitHub Tracking Issue
-- [ ] **Task 0.2** — Configure local `.riviere/` role enforcement (`packages/*/*`, `apps/bff`, `apps/cli`, `apps/web`) and integrate `software-factory-role-check` into root `pnpm verify`
+- [x] **Task 0.2** — Configure local `.riviere/` role enforcement (`packages/*/*`, `apps/bff`, `apps/cli`, `apps/web`) and integrate `software-factory-role-check` into root `pnpm verify`
 
 ### Phase 1 — Five DDD subdomains, ports, and browser-safe adapters
 

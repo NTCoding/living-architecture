@@ -16,7 +16,7 @@
     "knip": "knip",
     "lint:md": "markdownlint-cli2 \"**/*.md\" \"!**/node_modules/**\"",
     "depcruise:eclair": "depcruise --config .dependency-cruiser.frontend.mjs apps/eclair/src",
-    "verify": "nx run-many -t lint-md role-check build depcruise-eclair lint typecheck test check-generated-docs knip --exclude=eclair",
+    "verify": "nx run-many -t lint-md role-check software-factory-role-check build depcruise-eclair lint typecheck test check-generated-docs knip --exclude=eclair",
     "prepare": "husky",
     "factory": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/main.ts",
     "mastra-ui": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/server.ts",
