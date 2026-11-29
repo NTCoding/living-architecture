@@ -21,7 +21,7 @@ class MissingFixtureError extends RangeError {
 
 const REAL_PRD_DIRECTORY = resolve(
   process.cwd(),
-  '../../../../../docs/project/PRD/riviere-extraction-workflows-v1',
+  '../../../artifacts/planning/PRDs/riviere-extraction-workflows-v1',
 )
 
 const temporaryDirectories: string[] = []
