@@ -30,5 +30,11 @@ export const config = RoleEnforcementConfiguration.parse({
     'tools/software-factory-v1/packages/planning/published-language',
     'tools/software-factory-v1/packages/planning/domain-model',
     'tools/software-factory-v1/packages/planning/use-cases',
+    'tools/software-factory-v1/packages/issue-tracking/published-language',
+    'tools/software-factory-v1/packages/issue-tracking/domain-model',
+    'tools/software-factory-v1/packages/issue-tracking/use-cases',
+    'tools/software-factory-v1/packages/execution-telemetry/published-language',
+    'tools/software-factory-v1/packages/execution-telemetry/domain-model',
+    'tools/software-factory-v1/packages/execution-telemetry/use-cases',
   ],
 })

@@ -20,7 +20,7 @@ Source-of-truth task checklist committed in Git and mirrored on the GitHub Track
 ### Phase 1 — Five DDD subdomains, ports, and browser-safe adapters
 
 - [x] **Task 1.1** — Implement `packages/planning` (`published-language`, `domain-model`, `use-cases` with `InMemory` & `LocalStorage` adapters + canonical fixtures)
-- [ ] **Task 1.2** — Implement `packages/issue-tracking` and `packages/execution-telemetry` (`published-language`, `domain-model`, `use-cases` with `Fixture` adapters)
+- [x] **Task 1.2** — Implement `packages/issue-tracking` and `packages/execution-telemetry` (`published-language`, `domain-model`, `use-cases` with `Fixture` adapters)
 - [ ] **Task 1.3** — Implement `packages/kanban-boards` and `packages/inbox` (`published-language`, `domain-model`, `use-cases`, zero cross-coupling)
 
 ### Phase 2 — AI-native Design System and complete Living CAD UI (`apps/web`, LocalStorage mode)

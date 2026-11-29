@@ -74,6 +74,24 @@
     },
     {
       "path": "./tools/software-factory-v1/packages/planning/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/execution-telemetry/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/issue-tracking/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/execution-telemetry/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/execution-telemetry/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/issue-tracking/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/issue-tracking/use-cases"
     }
   ]
 }
