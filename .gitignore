@@ -81,3 +81,6 @@ tools/dev-workflow-v2/workflow.db-wal
 # Local environment, including provider keys
 .env
 .env.local
+
+# Software Factory v1 disposable sandbox
+tools/software-factory-v1/.test-sandbox/

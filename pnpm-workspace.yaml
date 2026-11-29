@@ -3,6 +3,9 @@ packages:
   - packages/*/*
   - apps/*
   - tools/*
+  - '!tools/software-factory-v1'
+  - tools/software-factory-v1/packages/*/*
+  - tools/software-factory-v1/apps/*
 
 autoInstallPeers: true
 engineStrict: true

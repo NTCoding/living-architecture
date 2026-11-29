@@ -4,8 +4,8 @@ Source-of-truth task checklist committed in Git and mirrored on the GitHub Track
 
 ## Tracking links
 
-- **PR #1 branch**: `software_factory_implementation_plan` (Draft PR URL: _TBD in Task 0.1_)
-- **GitHub Tracking Issue**: _TBD in Task 0.1_
+- **PR #1 branch**: `software_factory_implementation_plan` (Draft PR URL: [Draft PR #600](https://github.com/NTCoding/living-architecture/pull/600))
+- **GitHub Tracking Issue**: [Issue #601](https://github.com/NTCoding/living-architecture/issues/601)
 - **Stacked PR #2 branch**: `chore/software-factory-v1-migrate-prds` (PR URL: _TBD in Task 7.1_)
 
 ---
@@ -14,7 +14,7 @@ Source-of-truth task checklist committed in Git and mirrored on the GitHub Track
 
 ### Phase 0 — Workspace wiring, scaffold, and `.riviere` quality gates
 
-- [ ] **Task 0.1** — Wire `/tools/software-factory-v1` into outer pnpm/Nx workspace, open Draft PR, and create GitHub Tracking Issue
+- [x] **Task 0.1** — Wire `/tools/software-factory-v1` into outer pnpm/Nx workspace, open Draft PR, and create GitHub Tracking Issue
 - [ ] **Task 0.2** — Configure local `.riviere/` role enforcement (`packages/*/*`, `apps/bff`, `apps/cli`, `apps/web`) and integrate `software-factory-role-check` into root `pnpm verify`
 
 ### Phase 1 — Five DDD subdomains, ports, and browser-safe adapters
