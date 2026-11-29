@@ -1,5 +1,8 @@
-import type { ExecutionTelemetryPort } from '@software-factory/execution-telemetry-domain-model'
 import type { BoardSourcePort } from '@software-factory/kanban-boards-domain-model'
+import type {
+  ExecutionRunsQueryModel,
+  ListExecutionRuns,
+} from '@software-factory/execution-telemetry-use-cases'
 import type { ListEpics } from '@software-factory/planning-use-cases'
 import type { IssueTrackerPort } from '@software-factory/issue-tracking-domain-model'
 import type {
@@ -16,7 +19,7 @@ import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-
 export class LiveBoardSourceAdapter implements BoardSourcePort {
   constructor(
     private readonly listEpics: ListEpics,
-    private readonly telemetry: ExecutionTelemetryPort,
+    private readonly executionRuns: ListExecutionRuns,
     private readonly issueTracker: IssueTrackerPort,
   ) {}
 
@@ -26,7 +29,8 @@ export class LiveBoardSourceAdapter implements BoardSourcePort {
   }
 
   async listExecutionRuns(): Promise<readonly ExecutionRunSummary[]> {
-    return this.telemetry.listRunSummaries()
+    const result: ExecutionRunsQueryModel = await this.executionRuns.execute({})
+    return result.runs
   }
 
   listTicketsByNumbers(numbers: readonly number[]): Promise<readonly TrackedTicket[]> {

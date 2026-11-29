@@ -1,8 +1,11 @@
 import type { AttentionFeedPort } from '@software-factory/inbox-domain-model'
-import type { ExecutionTelemetryPort } from '@software-factory/execution-telemetry-domain-model'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
 import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
 import type { IssueTrackerPort } from '@software-factory/issue-tracking-domain-model'
+import type {
+  ExecutionRunsQueryModel,
+  ListExecutionRuns,
+} from '@software-factory/execution-telemetry-use-cases'
 import type {
   EpicWorkspaceLoader,
   ListCommentThreads,
@@ -23,7 +26,7 @@ export class LiveAttentionFeedAdapter implements AttentionFeedPort {
     private readonly listEpics: ListEpics,
     private readonly listCommentThreads: ListCommentThreads,
     private readonly epicWorkspaceLoader: EpicWorkspaceLoader,
-    private readonly telemetry: ExecutionTelemetryPort,
+    private readonly executionRuns: ListExecutionRuns,
     private readonly issueTracker: IssueTrackerPort,
   ) {}
 
@@ -32,8 +35,9 @@ export class LiveAttentionFeedAdapter implements AttentionFeedPort {
     return result.epics
   }
 
-  listExecutionRuns(): Promise<readonly ExecutionRunSummary[]> {
-    return this.telemetry.listRunSummaries()
+  async listExecutionRuns(): Promise<readonly ExecutionRunSummary[]> {
+    const result: ExecutionRunsQueryModel = await this.executionRuns.execute({})
+    return result.runs
   }
 
   async listOpenThreads(): Promise<readonly CommentThreadSnapshot[]> {

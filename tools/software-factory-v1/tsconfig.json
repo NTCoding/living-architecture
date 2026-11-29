@@ -9,12 +9,37 @@
       ],
       "@living-architecture/riviere-role-enforcement-use-cases": [
         "../../packages/riviere-role-enforcement/use-cases/src/index.ts"
+      ],
+      "@software-factory/planning-use-cases": ["./packages/planning/use-cases/src/index.ts"],
+      "@software-factory/planning-use-cases/node": ["./packages/planning/use-cases/src/node.ts"],
+      "@software-factory/planning-published-language": [
+        "./packages/planning/published-language/src/index.ts"
+      ],
+      "@software-factory/execution-telemetry-use-cases": [
+        "./packages/execution-telemetry/use-cases/src/index.ts"
+      ],
+      "@software-factory/execution-telemetry-use-cases/node": [
+        "./packages/execution-telemetry/use-cases/src/node.ts"
+      ],
+      "@software-factory/execution-telemetry-published-language": [
+        "./packages/execution-telemetry/published-language/src/index.ts"
       ]
-    }
+    },
+    "lib": ["es2023", "dom"]
   },
-  "include": [
-    ".riviere/**/*.ts",
-    "scripts/**/*.ts",
-    "e2e/**/*.ts"
+  "include": [".riviere/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts"],
+  "references": [
+    {
+      "path": "./packages/planning/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/planning/published-language/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/execution-telemetry/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/execution-telemetry/published-language/tsconfig.lib.json"
+    }
   ]
 }

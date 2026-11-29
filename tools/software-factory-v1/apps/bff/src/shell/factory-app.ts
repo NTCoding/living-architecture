@@ -111,12 +111,13 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     new MastraSqliteTelemetryAdapter(new MastraSqliteClient(options.telemetryDatabasePath)),
     listEpics,
   )
-  const boardSource = new LiveBoardSourceAdapter(listEpics, telemetry, issueTracker)
+  const listExecutionRuns = new ListExecutionRuns(telemetry)
+  const boardSource = new LiveBoardSourceAdapter(listEpics, listExecutionRuns, issueTracker)
   const attentionFeed = new LiveAttentionFeedAdapter(
     listEpics,
     new ListCommentThreads(threadListLoader),
     epicWorkspaceLoader,
-    telemetry,
+    listExecutionRuns,
     issueTracker,
   )
   const watcher = new FactoryChangeWatcher({
@@ -147,7 +148,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     threadListLoader,
     issueTracker,
   )
-  registerRunRoutes(app, telemetry)
+  registerRunRoutes(app, telemetry, listExecutionRuns)
   app.use('*', serveStatic({ root: options.webDistDirectory }))
   app.get('*', serveStatic({ root: options.webDistDirectory, path: 'index.html' }))
   return { app, watcher }
@@ -244,9 +245,13 @@ function registerThreadRoutes(
   app.post('/api/epics/:slug/threads/:threadId/reopen', createThreadReopenEntrypoint(threads))
 }
 
-function registerRunRoutes(app: Hono, telemetry: AttributedTelemetryAdapter): void {
+function registerRunRoutes(
+  app: Hono,
+  telemetry: AttributedTelemetryAdapter,
+  listExecutionRuns: ListExecutionRuns,
+): void {
   const runs = {
-    listExecutionRuns: new ListExecutionRuns(telemetry),
+    listExecutionRuns,
     getRunSpansAndTokens: new GetRunSpansAndTokens(telemetry),
     getRunToolCalls: new GetRunToolCalls(telemetry),
     getRunTranscripts: new GetRunTranscripts(telemetry),

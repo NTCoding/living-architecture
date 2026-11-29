@@ -86,9 +86,13 @@ function ThreadCard({
         statusLabel={statusLabel}
         statusTone={statusTone}
         testId={`thread-card-${thread.id}`}
-        onClick={onSelect}
       >
         <div className="space-y-2.5">
+          <div className="flex justify-end">
+            <Button type="button" size="sm" variant="ghost" onClick={onSelect}>
+              {selected ? 'Selected Thread' : 'Open Thread'}
+            </Button>
+          </div>
           <div className="rounded-cad border border-[var(--cad-line)] bg-white/80 p-2">
             <div className="font-[var(--cad-font-mono)] text-[9px] font-semibold text-[var(--cad-ink-3)]">
               § {thread.anchor.headingPath}

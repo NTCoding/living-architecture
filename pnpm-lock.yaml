@@ -133,6 +133,9 @@ importers:
       oxlint:
         specifier: ^1.19.0
         version: 1.53.0
+      playwright:
+        specifier: ^1.57.0
+        version: 1.57.0
       prettier:
         specifier: ^3.7.4
         version: 3.8.3
