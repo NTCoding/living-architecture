@@ -1,0 +1,127 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import {
+  createFactoryFixture,
+  parseJsonBody,
+  removeFactoryFixture,
+  type FactoryFixture,
+} from './__fixtures__/factory-fixture'
+
+const fixtures: FactoryFixture[] = []
+
+const allEpicsSchema = z.object({
+  planning: z.array(z.object({ slug: z.string() })),
+  backlog: z.array(z.object({ slug: z.string() })),
+  inProgress: z.array(z.object({ slug: z.string() })),
+})
+
+const planningBoardSchema = z.object({ grouping: z.string() })
+
+const executionBoardSchema = z.object({ columns: z.array(z.unknown()) })
+
+const shippedArchiveSchema = z.object({ epics: z.array(z.unknown()) })
+
+const inboxSchema = z.object({ items: z.array(z.unknown()) })
+
+async function fixture(readOnly = false): Promise<FactoryFixture> {
+  const created = await createFactoryFixture(readOnly)
+  fixtures.push(created)
+  return created
+}
+
+afterEach(() => {
+  const last = fixtures.pop()
+  if (last === undefined) {
+    return
+  }
+  removeFactoryFixture(last)
+})
+
+describe('factory board and inbox routes', () => {
+  it('serves the all epics board', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request('/api/boards/all-epics')
+
+    expect(response.status).toBe(200)
+    const body = await parseJsonBody(allEpicsSchema, response)
+    expect(
+      body.planning.map((card) => card.slug).sort((left, right) => left.localeCompare(right)),
+    ).toStrictEqual(['eclair-filters', 'software-factory-ux'])
+  })
+
+  it('serves the planning board grouped by five and by ten stages', async () => {
+    const { running } = await fixture()
+
+    const grouped = await running.app.request('/api/boards/planning?grouping=5-grouped')
+    const stagewise = await running.app.request('/api/boards/planning?grouping=10-stage')
+
+    expect((await parseJsonBody(planningBoardSchema, grouped)).grouping).toBe('5-grouped')
+    expect((await parseJsonBody(planningBoardSchema, stagewise)).grouping).toBe('10-stage')
+  })
+
+  it('treats an unknown grouping as the five grouped board', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request('/api/boards/planning?grouping=eleven')
+
+    expect((await parseJsonBody(planningBoardSchema, response)).grouping).toBe('5-grouped')
+  })
+
+  it('serves the execution board and the shipped archive', async () => {
+    const { running } = await fixture()
+
+    const execution = await running.app.request('/api/boards/execution')
+    const shipped = await running.app.request('/api/boards/shipped')
+
+    expect((await parseJsonBody(executionBoardSchema, execution)).columns).toHaveLength(4)
+    expect((await parseJsonBody(shippedArchiveSchema, shipped)).epics).toStrictEqual([])
+  })
+
+  it('serves the director inbox', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request('/api/inbox')
+
+    expect(response.status).toBe(200)
+    expect((await parseJsonBody(inboxSchema, response)).items.length).toBeGreaterThan(0)
+  })
+
+  it('serves the runs of the telemetry database', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request('/api/runs')
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toStrictEqual([])
+  })
+
+  it('answers a run that the telemetry database does not hold with 404', async () => {
+    const { running } = await fixture()
+
+    const spans = await running.app.request('/api/runs/issue-999-1/spans')
+    const toolCalls = await running.app.request('/api/runs/issue-999-1/tool-calls')
+    const transcripts = await running.app.request('/api/runs/issue-999-1/transcripts')
+
+    expect(spans.status).toBe(404)
+    expect(toolCalls.status).toBe(404)
+    expect(transcripts.status).toBe(404)
+  })
+
+  it('answers an empty run id with 400', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request('/api/runs/%20/spans')
+
+    expect(response.status).toBe(400)
+  })
+
+  it('serves the built web app for a browser route', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request('/epics/software-factory-ux')
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('factory')
+  })
+})

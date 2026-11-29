@@ -27,10 +27,13 @@ export const bffApp = {
           importRules: { importableFrom: 'withinParentLocation' },
         },
       },
+      'adapters/{adapter}': {
+        roles: ['domain-port-adapter'],
+      },
       importRules: {
         allow: {
           root: ['infra'],
-          anySubdomain: ['commands', 'queries', 'published-language'],
+          anySubdomain: ['commands', 'queries', 'data-access', 'domain', 'published-language'],
         },
       },
     }),

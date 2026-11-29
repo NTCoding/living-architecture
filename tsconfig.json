@@ -116,6 +116,9 @@
     },
     {
       "path": "./tools/software-factory-v1/apps/cli"
+    },
+    {
+      "path": "./tools/software-factory-v1/apps/bff"
     }
   ]
 }

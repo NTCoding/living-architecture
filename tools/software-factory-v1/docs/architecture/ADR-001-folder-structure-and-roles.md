@@ -112,7 +112,9 @@ src/
 └── shell/
 ```
 
-Roles: `http-entrypoint`, `http-response-formatter`, `sse-stream-entrypoint`, `command-use-case-input`, `external-client-service`, `external-client-model`, `external-client-error`, `main`.
+Roles: `http-entrypoint`, `http-response-formatter`, `sse-stream-entrypoint`, `command-use-case-input`, `external-client-service`, `external-client-model`, `external-client-error`, `domain-port-adapter`, `main`.
+
+`features/{feature}/adapters/{adapter}` carries `domain-port-adapter`, including the composition root at `features/execution/adapters/factory-composition/`, because joining planning, issue-tracking, and telemetry answers into the board and inbox ports is the BFF's whole job.
 
 ### `apps/cli` (`cli-app.ts`)
 

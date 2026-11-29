@@ -601,6 +601,63 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1
 
+  tools/software-factory-v1/apps/bff:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^1.19.17
+        version: 1.19.17(hono@4.13.13)
+      '@software-factory/execution-telemetry-domain-model':
+        specifier: workspace:*
+        version: link:../../packages/execution-telemetry/domain-model
+      '@software-factory/execution-telemetry-published-language':
+        specifier: workspace:*
+        version: link:../../packages/execution-telemetry/published-language
+      '@software-factory/execution-telemetry-use-cases':
+        specifier: workspace:*
+        version: link:../../packages/execution-telemetry/use-cases
+      '@software-factory/inbox-domain-model':
+        specifier: workspace:*
+        version: link:../../packages/inbox/domain-model
+      '@software-factory/inbox-published-language':
+        specifier: workspace:*
+        version: link:../../packages/inbox/published-language
+      '@software-factory/inbox-use-cases':
+        specifier: workspace:*
+        version: link:../../packages/inbox/use-cases
+      '@software-factory/issue-tracking-domain-model':
+        specifier: workspace:*
+        version: link:../../packages/issue-tracking/domain-model
+      '@software-factory/issue-tracking-published-language':
+        specifier: workspace:*
+        version: link:../../packages/issue-tracking/published-language
+      '@software-factory/issue-tracking-use-cases':
+        specifier: workspace:*
+        version: link:../../packages/issue-tracking/use-cases
+      '@software-factory/kanban-boards-domain-model':
+        specifier: workspace:*
+        version: link:../../packages/kanban-boards/domain-model
+      '@software-factory/kanban-boards-published-language':
+        specifier: workspace:*
+        version: link:../../packages/kanban-boards/published-language
+      '@software-factory/kanban-boards-use-cases':
+        specifier: workspace:*
+        version: link:../../packages/kanban-boards/use-cases
+      '@software-factory/planning-domain-model':
+        specifier: workspace:*
+        version: link:../../packages/planning/domain-model
+      '@software-factory/planning-published-language':
+        specifier: workspace:*
+        version: link:../../packages/planning/published-language
+      '@software-factory/planning-use-cases':
+        specifier: workspace:*
+        version: link:../../packages/planning/use-cases
+      hono:
+        specifier: ^4.13.13
+        version: 4.13.13
+      zod:
+        specifier: ^4.1.13
+        version: 4.6.5
+
   tools/software-factory-v1/apps/cli:
     dependencies:
       '@software-factory/planning-published-language':

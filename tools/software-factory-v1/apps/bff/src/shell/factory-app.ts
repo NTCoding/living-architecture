@@ -1,0 +1,258 @@
+import { serveStatic } from '@hono/node-server/serve-static'
+import { GetInbox } from '@software-factory/inbox-use-cases'
+import {
+  FixtureIssueTrackerAdapter,
+  GetEpicMilestoneTickets,
+  GitHubCliClient,
+  GitHubCliIssueTrackerAdapter,
+} from '@software-factory/issue-tracking-use-cases'
+import { createGhCommandRunner } from '@software-factory/issue-tracking-use-cases/node'
+import {
+  GetAllEpicsBoard,
+  GetExecutionBoard,
+  GetPlanningBoard,
+  GetShippedArchive,
+} from '@software-factory/kanban-boards-use-cases'
+import {
+  AcknowledgeAgentEdit,
+  CommentThreadListLoader,
+  CreateCommentThread,
+  CreateEpic,
+  EpicListLoader,
+  EpicRepository,
+  EpicWorkspaceLoader,
+  GetEpicWorkspace,
+  ListCommentThreads,
+  ListEpics,
+  PlanningDocumentLoader,
+  ReadPlanningDocument,
+  ReopenCommentThread,
+  ReplyToCommentThread,
+  ResolveCommentThread,
+  TransitionEpicStage,
+  WritePlanningDocument,
+} from '@software-factory/planning-use-cases'
+import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import {
+  GetRunSpansAndTokens,
+  GetRunToolCalls,
+  GetRunTranscripts,
+  ListExecutionRuns,
+} from '@software-factory/execution-telemetry-use-cases'
+import {
+  MastraSqliteClient,
+  MastraSqliteTelemetryAdapter,
+} from '@software-factory/execution-telemetry-use-cases/node'
+import { Hono } from 'hono'
+import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
+import {
+  createAllEpicsBoardEntrypoint,
+  createExecutionBoardEntrypoint,
+  createPlanningBoardEntrypoint,
+  createShippedArchiveEntrypoint,
+} from '../features/boards/entrypoint/boards/entrypoint'
+import { LiveBoardSourceAdapter } from '../features/boards/adapters/live-board-source/live-board-source-adapter'
+import {
+  createReadDocumentEntrypoint,
+  createWriteDocumentEntrypoint,
+} from '../features/documents/entrypoint/documents/entrypoint'
+import {
+  createCreateEpicEntrypoint,
+  createEpicDetailEntrypoint,
+  createEpicStageEntrypoint,
+} from '../features/epics/entrypoint/epics/entrypoint'
+import { AttributedTelemetryAdapter } from '../features/execution/adapters/telemetry-attribution/attributed-telemetry-adapter'
+import { createEventsEntrypoint } from '../features/events/entrypoint/events/entrypoint'
+import { LiveAttentionFeedAdapter } from '../features/inbox/adapters/live-attention-feed/live-attention-feed-adapter'
+import { createInboxEntrypoint } from '../features/inbox/entrypoint/inbox/entrypoint'
+import {
+  createRunSpansEntrypoint,
+  createRunToolCallsEntrypoint,
+  createRunTranscriptsEntrypoint,
+  createRunsListEntrypoint,
+} from '../features/runs/entrypoint/runs/entrypoint'
+import {
+  createThreadCreateEntrypoint,
+  createThreadReopenEntrypoint,
+  createThreadReplyEntrypoint,
+  createThreadResolveEntrypoint,
+  createThreadsListEntrypoint,
+} from '../features/threads/entrypoint/threads/entrypoint'
+import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
+import { FactoryChangeWatcher } from '../infra/external-clients/factory-changes/factory-change-watcher'
+import type { parseFactoryServerOptions } from './factory-server-options'
+
+type FactoryServerOptions = Extract<
+  ReturnType<typeof parseFactoryServerOptions>,
+  { readonly ok: true }
+>['options']
+
+interface RunningFactory {
+  readonly app: Hono
+  readonly watcher: FactoryChangeWatcher
+}
+
+/** @riviere-role main */
+export function createFactoryApp(options: FactoryServerOptions): RunningFactory {
+  const storage = new GitFilesystemPlanningStorageClient({
+    artifactsDirectory: options.artifactsDirectory,
+  })
+  const epics = new EpicRepository(storage)
+  const epicListLoader = new EpicListLoader(storage)
+  const epicWorkspaceLoader = new EpicWorkspaceLoader(storage)
+  const documentLoader = new PlanningDocumentLoader(storage)
+  const threadListLoader = new CommentThreadListLoader(storage)
+  const listEpics = new ListEpics(epicListLoader)
+  const issueTracker =
+    options.issueTracker === 'fixture'
+      ? new FixtureIssueTrackerAdapter()
+      : new GitHubCliIssueTrackerAdapter(new GitHubCliClient(createGhCommandRunner()))
+  const telemetry = new AttributedTelemetryAdapter(
+    new MastraSqliteTelemetryAdapter(new MastraSqliteClient(options.telemetryDatabasePath)),
+    listEpics,
+  )
+  const boardSource = new LiveBoardSourceAdapter(listEpics, telemetry, issueTracker)
+  const attentionFeed = new LiveAttentionFeedAdapter(
+    listEpics,
+    new ListCommentThreads(threadListLoader),
+    epicWorkspaceLoader,
+    telemetry,
+    issueTracker,
+  )
+  const watcher = new FactoryChangeWatcher({
+    planningDirectory: options.artifactsDirectory,
+    telemetryDatabasePath: options.telemetryDatabasePath,
+  })
+  const boards = {
+    getAllEpicsBoard: new GetAllEpicsBoard(boardSource),
+    getPlanningBoard: new GetPlanningBoard(boardSource),
+    getExecutionBoard: new GetExecutionBoard(boardSource),
+    getShippedArchive: new GetShippedArchive(boardSource),
+  }
+  const app = new Hono()
+
+  app.get('/api/boards/all-epics', createAllEpicsBoardEntrypoint(boards))
+  app.get('/api/boards/planning', createPlanningBoardEntrypoint(boards))
+  app.get('/api/boards/execution', createExecutionBoardEntrypoint(boards))
+  app.get('/api/boards/shipped', createShippedArchiveEntrypoint(boards))
+  app.get('/api/inbox', createInboxEntrypoint({ getInbox: new GetInbox(attentionFeed) }))
+  app.get('/api/events', createEventsEntrypoint({ watcher }))
+  registerEpicRoutes(
+    app,
+    options,
+    epics,
+    epicListLoader,
+    epicWorkspaceLoader,
+    documentLoader,
+    threadListLoader,
+    issueTracker,
+  )
+  registerRunRoutes(app, telemetry)
+  app.use('*', serveStatic({ root: options.webDistDirectory }))
+  app.get('*', serveStatic({ root: options.webDistDirectory, path: 'index.html' }))
+  return { app, watcher }
+}
+
+function registerEpicRoutes(
+  app: Hono,
+  options: FactoryServerOptions,
+  epics: EpicRepository,
+  epicListLoader: EpicListLoader,
+  epicWorkspaceLoader: EpicWorkspaceLoader,
+  documentLoader: PlanningDocumentLoader,
+  threadListLoader: CommentThreadListLoader,
+  issueTracker: GitHubCliIssueTrackerAdapter | FixtureIssueTrackerAdapter,
+): void {
+  app.post(
+    '/api/epics',
+    createCreateEpicEntrypoint({
+      getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
+      createEpic: new CreateEpic(epics, epicListLoader),
+      transitionEpicStage: new TransitionEpicStage(epics),
+      readOnly: options.readOnly,
+    }),
+  )
+  app.get(
+    '/api/epics/:slug',
+    createEpicDetailEntrypoint({
+      getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
+      createEpic: new CreateEpic(epics, epicListLoader),
+      transitionEpicStage: new TransitionEpicStage(epics),
+      readOnly: options.readOnly,
+    }),
+  )
+  app.post(
+    '/api/epics/:slug/stage',
+    createEpicStageEntrypoint({
+      getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
+      createEpic: new CreateEpic(epics, epicListLoader),
+      transitionEpicStage: new TransitionEpicStage(epics),
+      readOnly: options.readOnly,
+    }),
+  )
+  registerDocumentRoutes(app, options, epics, documentLoader)
+  registerThreadRoutes(app, options, epics, threadListLoader)
+  app.post(
+    '/api/epics/:slug/agent-edits/:noticeId/acknowledge',
+    createAcknowledgeAgentEditEntrypoint({
+      acknowledgeAgentEdit: new AcknowledgeAgentEdit(epics),
+      readOnly: options.readOnly,
+    }),
+  )
+  app.get(
+    '/api/epics/:slug/tickets',
+    createTicketsEntrypoint({
+      getEpicMilestoneTickets: new GetEpicMilestoneTickets(issueTracker),
+      epicWorkspaceLoader,
+    }),
+  )
+}
+
+function registerDocumentRoutes(
+  app: Hono,
+  options: FactoryServerOptions,
+  epics: EpicRepository,
+  documentLoader: PlanningDocumentLoader,
+): void {
+  const documents = {
+    readPlanningDocument: new ReadPlanningDocument(documentLoader),
+    writePlanningDocument: new WritePlanningDocument(epics),
+    readOnly: options.readOnly,
+  }
+  app.get('/api/epics/:slug/docs/:docType', createReadDocumentEntrypoint(documents))
+  app.put('/api/epics/:slug/docs/:docType', createWriteDocumentEntrypoint(documents))
+}
+
+function registerThreadRoutes(
+  app: Hono,
+  options: FactoryServerOptions,
+  epics: EpicRepository,
+  threadListLoader: CommentThreadListLoader,
+): void {
+  const threads = {
+    listCommentThreads: new ListCommentThreads(threadListLoader),
+    createCommentThread: new CreateCommentThread(epics),
+    replyToCommentThread: new ReplyToCommentThread(epics),
+    resolveCommentThread: new ResolveCommentThread(epics),
+    reopenCommentThread: new ReopenCommentThread(epics),
+    readOnly: options.readOnly,
+  }
+  app.get('/api/epics/:slug/threads', createThreadsListEntrypoint(threads))
+  app.post('/api/epics/:slug/threads', createThreadCreateEntrypoint(threads))
+  app.post('/api/epics/:slug/threads/:threadId/replies', createThreadReplyEntrypoint(threads))
+  app.post('/api/epics/:slug/threads/:threadId/resolve', createThreadResolveEntrypoint(threads))
+  app.post('/api/epics/:slug/threads/:threadId/reopen', createThreadReopenEntrypoint(threads))
+}
+
+function registerRunRoutes(app: Hono, telemetry: AttributedTelemetryAdapter): void {
+  const runs = {
+    listExecutionRuns: new ListExecutionRuns(telemetry),
+    getRunSpansAndTokens: new GetRunSpansAndTokens(telemetry),
+    getRunToolCalls: new GetRunToolCalls(telemetry),
+    getRunTranscripts: new GetRunTranscripts(telemetry),
+  }
+  app.get('/api/runs', createRunsListEntrypoint(runs))
+  app.get('/api/runs/:runId/spans', createRunSpansEntrypoint(runs))
+  app.get('/api/runs/:runId/tool-calls', createRunToolCallsEntrypoint(runs))
+  app.get('/api/runs/:runId/transcripts', createRunTranscriptsEntrypoint(runs))
+}
