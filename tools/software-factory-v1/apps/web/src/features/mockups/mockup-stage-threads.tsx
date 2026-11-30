@@ -5,7 +5,7 @@ const NO_THREADS: readonly MockupThread[] = []
 const DRAFT_THREAD: readonly MockupThread[] = [
   {
     id: 'C-01',
-    anchor: 'section 2',
+    quote: 'Nothing in the repository says which epic is waiting',
     status: 'open',
     messages: 3,
     lastReply: '2 MIN AGO',
@@ -23,7 +23,7 @@ const DRAFT_THREAD: readonly MockupThread[] = [
 const APPROVAL_THREAD: readonly MockupThread[] = [
   {
     id: 'C-04',
-    anchor: 'requirement 3',
+    quote: 'Every approval is recorded with who gave it and when',
     status: 'open',
     messages: 2,
     lastReply: '10 MIN AGO',
@@ -33,7 +33,7 @@ const APPROVAL_THREAD: readonly MockupThread[] = [
   },
   {
     id: 'C-03',
-    anchor: 'problem summary',
+    quote: 'Six epics are in flight at once',
     status: 'resolved',
     messages: 2,
     lastReply: 'YESTERDAY',
@@ -47,7 +47,7 @@ const APPROVAL_THREAD: readonly MockupThread[] = [
 const QUESTION_THREAD: readonly MockupThread[] = [
   {
     id: 'C-01',
-    anchor: 'section 3',
+    quote: 'The stage machine lives in the planning packages',
     status: 'open',
     messages: 2,
     lastReply: '1 HOUR AGO',
@@ -65,7 +65,7 @@ const QUESTION_THREAD: readonly MockupThread[] = [
 const BLOCKER_THREAD: readonly MockupThread[] = [
   {
     id: 'C-01',
-    anchor: 'blocker 1',
+    quote: 'Éclair Filters runs delivery first',
     status: 'open',
     messages: 2,
     lastReply: '3 HOURS AGO',
@@ -79,7 +79,7 @@ const BLOCKER_THREAD: readonly MockupThread[] = [
 const DELIVERY_THREAD: readonly MockupThread[] = [
   {
     id: 'C-01',
-    anchor: 'M1',
+    quote: 'M1 and M2 ship as one release',
     status: 'open',
     messages: 4,
     lastReply: 'TODAY',

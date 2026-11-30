@@ -1,5 +1,6 @@
+import { ArrowUpRight } from 'lucide-react'
 import type { ReactElement } from 'react'
-import { Button, Modal, StatusSignal } from '../../design-system/primitives'
+import { Button, Modal } from '../../design-system/primitives'
 
 /** @riviere-role ui-component */
 export interface ThreadOption {
@@ -10,7 +11,7 @@ export interface ThreadOption {
 /** @riviere-role ui-component */
 export interface MockupThread {
   readonly id: string
-  readonly anchor: string
+  readonly quote: string
   readonly status: 'open' | 'resolved'
   readonly you: string
   readonly agent: string
@@ -31,30 +32,33 @@ export function ThreadSummary({
         thread.status === 'resolved' ? 'opacity-70' : ''
       }`}
     >
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
-          {thread.id} · {thread.anchor}
+      <div className="flex items-start justify-between gap-3">
+        <p className="m-0 text-[13px] leading-relaxed text-[var(--cad-ink)]">{thread.you}</p>
+        <span className="shrink-0 font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+          {thread.status}
         </span>
-        <StatusSignal
-          label={thread.status === 'open' ? 'OPEN' : 'DONE'}
-          tone={thread.status === 'open' ? 'amber' : 'teal'}
-        />
       </div>
-      <p className="m-0 text-[13px] leading-relaxed text-[var(--cad-ink)]">{thread.you}</p>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cad-line-soft)] pt-1.5">
+      <p className="m-0 mt-1.5 font-mono text-[10.5px] leading-snug text-[var(--cad-ink-3)]">
+        {`“${thread.quote}”`}
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--cad-line-soft)] pt-1.5">
         {hasUnread ? (
-          <span className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
+          <span className="flex items-center gap-1.5 text-[10.5px] text-[var(--cad-ink-2)]">
             <span className="inline-block h-[6px] w-[6px] rounded-full bg-[var(--cad-blue)]" />
-            {`${String(thread.unread)} NEW FROM THE AGENT`}
+            {`${String(thread.unread)} new`}
           </span>
         ) : (
-          <span className="font-mono text-[10.5px] text-[var(--cad-ink-3)]">
-            {`${String(thread.messages)} MESSAGES · REPLIED ${thread.lastReply}`}
+          <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
+            {`${String(thread.messages)} messages · replied ${thread.lastReply}`}
           </span>
         )}
-        <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
-          {thread.status === 'open' ? 'OPEN ↗' : 'VIEW ↗'}
-        </span>
+        <button
+          type="button"
+          aria-label="Open this comment"
+          className="-m-1 cursor-pointer border-0 bg-transparent p-1 text-[var(--cad-ink-2)] hover:text-[var(--cad-ink)]"
+        >
+          <ArrowUpRight size={13} aria-hidden="true" />
+        </button>
       </div>
     </article>
   )
@@ -74,7 +78,7 @@ export function ThreadModal({
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title={`${thread.id} · ${thread.anchor}`}
+      title={`“${thread.quote}”`}
       description="The comment opens full size so you can read it and answer it properly."
     >
       <div className="space-y-2">
@@ -127,19 +131,24 @@ export function ThreadMargin({
   const unreadCount = threads.reduce((total, thread) => total + thread.unread, 0)
   return (
     <aside aria-label="Comments on this page" className="w-[380px] shrink-0 space-y-2">
-      <div className="flex items-center justify-between rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
-        <span className="flex items-center gap-2 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
-          {`Comments · ${String(openCount)} open`}
+      <div className="flex items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
+        <div className="flex items-center gap-3 font-mono text-[10.5px] tracking-wider uppercase">
+          <span className="text-[var(--cad-ink-2)]">Comments</span>
+          <span className="text-[var(--cad-ink-3)]">{`${String(openCount)} open`}</span>
           {unreadCount === 0 ? null : (
-            <span className="flex items-center gap-1 font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
+            <span className="flex items-center gap-1.5 text-[var(--cad-ink-2)]">
               <span className="inline-block h-[6px] w-[6px] rounded-full bg-[var(--cad-blue)]" />
               {`${String(unreadCount)} new`}
             </span>
           )}
-        </span>
-        <span className="grid h-[22px] w-[22px] place-items-center rounded-cad border border-[var(--cad-line)] text-[11px] text-[var(--cad-ink-2)]">
+        </div>
+        <button
+          type="button"
+          aria-label="Collapse the comments"
+          className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-[var(--cad-ink-2)]"
+        >
           ›
-        </span>
+        </button>
       </div>
       {threads.map((thread) => (
         <ThreadSummary key={thread.id} thread={thread} />

@@ -80,12 +80,7 @@ export function MockupQuestions({
             key={question}
             className="mb-7 border-b border-[var(--cad-line-soft)] pb-3 last:mb-0 last:border-b-0"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="m-0 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
-              <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
-                {isAnswered ? 'ANSWERED' : 'NOT ANSWERED'}
-              </span>
-            </div>
+            <h3 className="m-0 mb-2 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
             <AnswerBox
               answer={isAnswered ? 'Example answer for layout only.' : undefined}
               placeholder="Your answer"

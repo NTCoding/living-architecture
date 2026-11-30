@@ -31,10 +31,11 @@ describe('stage flow mockups', () => {
     expect(screen.getByText(/answer them in any order/)).toBeInTheDocument()
   })
 
-  it('shows the four starting questions with no answers', () => {
+  it('shows the four starting questions with one save control each', () => {
     renderStep(1)
 
-    expect(screen.getAllByText('NOT ANSWERED')).toHaveLength(4)
+    expect(screen.getAllByRole('button', { name: 'Save answer' })).toHaveLength(4)
+    expect(screen.getByText(/answer them in any order/)).toBeInTheDocument()
   })
 
   it('shows the agent state in one icon, and it turns green once you press it', async () => {

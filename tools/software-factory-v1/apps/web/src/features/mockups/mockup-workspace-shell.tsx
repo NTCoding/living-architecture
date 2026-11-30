@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
-import { GlassPanel, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
+import { GlassPanel, StatusSignal } from '../../design-system/primitives'
 import { ThreadMargin, type MockupThread } from './mockup-thread-card'
 
 const STAGE_LABELS = [
@@ -85,31 +85,20 @@ export function MockupStageRail({
 export function MockupStageBar({
   ordinal,
   label,
-  waiting,
-  working,
   notify,
   fileName,
   action,
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly waiting: string
-  readonly working?: boolean | undefined
   readonly notify?: ReactElement | undefined
   readonly fileName: string
   readonly action?: ReactElement | undefined
 }>): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusSignal
-          label={`STAGE ${String(ordinal)} OF 10 · ${label.toUpperCase()}`}
-          tone="amber"
-        />
-        {working ? <WorkingIndicator label="WORKING" /> : null}
-        <span className="text-[12px] text-[var(--cad-ink-2)]">{waiting}</span>
-      </div>
-      <div className="flex items-center gap-2">
+      <StatusSignal label={`STAGE ${String(ordinal)} OF 10 · ${label.toUpperCase()}`} tone="amber" />
+      <div className="flex items-center gap-3">
         <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{fileName}</span>
         {notify}
         {action}
@@ -141,8 +130,6 @@ function CommentsColumn({
 export function MockupWorkspace({
   ordinal,
   label,
-  waiting,
-  working,
   action,
   notify,
   fileName,
@@ -152,8 +139,6 @@ export function MockupWorkspace({
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly waiting: string
-  readonly working?: boolean | undefined
   readonly action?: ReactElement | undefined
   readonly notify?: ReactElement | undefined
   readonly fileName: string
@@ -170,8 +155,6 @@ export function MockupWorkspace({
         <MockupStageBar
           ordinal={ordinal}
           label={label}
-          waiting={waiting}
-          working={working}
           notify={notify}
           fileName={fileName}
           action={action}
