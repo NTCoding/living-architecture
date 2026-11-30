@@ -11,9 +11,8 @@ export interface NotifyAgentButtonProps {
 }
 
 const STATE_CLASSES: Readonly<Record<NotifyAgentState, string>> = {
-  waiting:
-    'cursor-pointer border-[var(--cad-crimson)]/45 bg-[var(--cad-crimson)]/8 text-[var(--cad-crimson)] hover:border-[var(--cad-crimson)]/70 hover:bg-[var(--cad-crimson)]/16',
-  read: 'cursor-default border-[var(--cad-teal)]/35 bg-[var(--cad-teal)]/8 text-[var(--cad-teal)]',
+  waiting: 'cursor-pointer text-[var(--cad-crimson)] hover:text-[var(--cad-ink)]',
+  read: 'cursor-default text-[var(--cad-teal)]',
 }
 
 const STATE_LABELS: Readonly<Record<NotifyAgentState, string>> = {
@@ -38,9 +37,9 @@ export function NotifyAgentButton({
       title={STATE_TITLES[state]}
       disabled={state === 'read'}
       onClick={onNotify}
-      className={`grid h-[26px] w-[26px] place-items-center rounded-cad border ${STATE_CLASSES[state]}`}
+      className={`-m-1 border-0 bg-transparent p-1 leading-none ${STATE_CLASSES[state]}`}
     >
-      <RotateCw size={13} aria-hidden="true" />
+      <RotateCw size={14} aria-hidden="true" />
     </button>
   )
 }

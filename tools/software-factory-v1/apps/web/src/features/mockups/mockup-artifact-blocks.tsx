@@ -49,16 +49,14 @@ export function AnswerBox({
   placeholder,
 }: Readonly<{ readonly answer: string | undefined; readonly placeholder: string }>): ReactElement {
   const length = answer?.length ?? 0
-  const lines = Math.max(3, Math.ceil(length / 70) + 1)
+  const lines = Math.max(4, Math.ceil(length / 62) + 1)
 
   return (
     <div
-      className={`rounded-cad border px-3 py-2.5 text-[12.5px] leading-relaxed ${
-        answer === undefined
-          ? 'border-[var(--cad-line)] bg-white text-[var(--cad-ink-3)]'
-          : 'border-[var(--cad-line)] bg-white text-[var(--cad-ink)]'
+      className={`rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2.5 text-[13px] leading-relaxed ${
+        answer === undefined ? 'text-[var(--cad-ink-3)]' : 'text-[var(--cad-ink)]'
       }`}
-      style={{ minHeight: `${String(lines * 20 + 16)}px` }}
+      style={{ minHeight: `${String(lines * 21 + 20)}px` }}
     >
       {answer ?? placeholder}
     </div>
@@ -92,17 +90,10 @@ export function MockupQuestions({
               answer={isAnswered ? 'Example answer for layout only.' : undefined}
               placeholder="Your answer"
             />
-            <div className="mt-2 flex items-center justify-end gap-3">
-              {isAnswered ? (
-                <>
-                  <span className="font-mono text-[10px] text-[var(--cad-blue)]">EDIT ANSWER</span>
-                  <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">CLEAR</span>
-                </>
-              ) : (
-                <Button variant="primary" size="sm">
-                  Answer
-                </Button>
-              )}
+            <div className="mt-2 flex items-center justify-end">
+              <Button variant="secondary" size="sm">
+                Save answer
+              </Button>
             </div>
           </section>
         )

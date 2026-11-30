@@ -256,6 +256,21 @@ body,
   margin-bottom: 12px;
 }
 
+@keyframes cad-work-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.cad-working-bar {
+  background: var(--cad-blue);
+  animation: cad-work-breathe 1.6s ease-in-out infinite;
+}
+
 @keyframes cad-work-pulse {
   0% {
     transform: scale(1);

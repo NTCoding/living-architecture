@@ -6,6 +6,7 @@ import {
   GlassPanel,
   NotifyAgentButton,
   type NotifyAgentState,
+  WorkingIndicator,
 } from '../../design-system/primitives'
 import { AnswerBox, MockupSection } from './mockup-artifact-blocks'
 import { ThreadModal, type MockupThread } from './mockup-thread-card'
@@ -30,6 +31,9 @@ const COMMENT_THREADS: readonly MockupThread[] = [
     id: 'C-01',
     anchor: 'section 2',
     status: 'open',
+    messages: 2,
+    lastReply: 'JUST NOW',
+    unread: 1,
     you: 'That sentence is a claim about the product. Say what I cannot do instead.',
     agent: 'Changed to what you cannot do. I also want your ruling on the wording before I touch the section again.',
     options: [
@@ -41,6 +45,9 @@ const COMMENT_THREADS: readonly MockupThread[] = [
     id: 'C-02',
     anchor: 'section 1',
     status: 'resolved',
+    messages: 2,
+    lastReply: 'YESTERDAY',
+    unread: 0,
     you: 'Name the person, not the role.',
     agent: 'Named. Resolve this when you are happy.',
   },
@@ -53,6 +60,9 @@ const EDIT_THREADS: readonly MockupThread[] = [
     id: 'C-03',
     anchor: 'your edit to section 2',
     status: 'open',
+    messages: 2,
+    lastReply: 'JUST NOW',
+    unread: 1,
     you: 'I edited section 2. Read the diff.',
     agent:
       'I read the diff. Section 2 no longer says what your second answer says. Does that answer still stand?',
@@ -87,17 +97,10 @@ function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): R
               </span>
             </div>
             <AnswerBox answer={isAnswered ? answer : undefined} placeholder="Your answer" />
-            <div className="mt-2 flex items-center justify-end gap-3">
-              {isAnswered ? (
-                <>
-                  <span className="font-mono text-[10px] text-[var(--cad-blue)]">EDIT ANSWER</span>
-                  <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">CLEAR</span>
-                </>
-              ) : (
-                <Button variant="primary" size="sm">
-                  Answer
-                </Button>
-              )}
+            <div className="mt-2 flex items-center justify-end">
+              <Button variant="secondary" size="sm">
+                Save answer
+              </Button>
             </div>
           </section>
         )
@@ -116,13 +119,17 @@ function WritingState(): ReactElement {
         4 questions answered · the agent is writing the first version
       </p>
       <div className="rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-blue)]/6 p-3">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--cad-blue)]" />
-          <span className="text-[12.5px] font-semibold text-[var(--cad-ink)]">
-            Writing section 2 of 4
-          </span>
+        <div className="flex items-center justify-between gap-3">
+          <WorkingIndicator label="Writing the first version" />
+          <span className="font-mono text-[10px] text-[var(--cad-ink-2)]">SECTION 2 OF 4</span>
         </div>
-        <p className="m-0 mt-2 text-[12px] text-[var(--cad-ink-2)]">
+        <div className="mt-2.5 flex gap-1" aria-hidden="true">
+          <span className="h-[4px] flex-1 rounded-full bg-[var(--cad-blue)]" />
+          <span className="cad-working-bar h-[4px] flex-1 rounded-full" />
+          <span className="h-[4px] flex-1 rounded-full bg-[var(--cad-line)]" />
+          <span className="h-[4px] flex-1 rounded-full bg-[var(--cad-line)]" />
+        </div>
+        <p className="m-0 mt-2.5 text-[12px] text-[var(--cad-ink-2)]">
           The agent writes the document from your 4 answers. Anything it has to interpret comes back
           to you as a comment on that passage once the draft is ready.
         </p>

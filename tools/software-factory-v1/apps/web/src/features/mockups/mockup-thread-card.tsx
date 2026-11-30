@@ -15,20 +15,24 @@ export interface MockupThread {
   readonly you: string
   readonly agent: string
   readonly options?: readonly ThreadOption[]
+  readonly messages: number
+  readonly lastReply: string
+  readonly unread: number
 }
 
 /** @riviere-role ui-component */
 export function ThreadSummary({
   thread,
 }: Readonly<{ readonly thread: MockupThread }>): ReactElement {
+  const hasUnread = thread.unread > 0
   return (
     <article
-      className={`rounded-cad border bg-[var(--cad-glass-hi)] px-2.5 py-2 ${
-        thread.status === 'open' ? 'border-[var(--cad-line)]' : 'border-[var(--cad-line)] opacity-70'
+      className={`rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2.5 ${
+        thread.status === 'resolved' ? 'opacity-70' : ''
       }`}
     >
-      <div className="mb-0.5 flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-[9.5px] font-semibold text-[var(--cad-blue)]">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
           {thread.id} · {thread.anchor}
         </span>
         <StatusSignal
@@ -36,12 +40,21 @@ export function ThreadSummary({
           tone={thread.status === 'open' ? 'amber' : 'teal'}
         />
       </div>
-      <p className="m-0 text-[11.5px] leading-relaxed text-[var(--cad-ink-2)]">{thread.you}</p>
-      <div className="mt-1 flex items-center justify-between">
-        <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
-          {thread.options === undefined ? '2 MESSAGES' : '2 MESSAGES · 2 OPTIONS'}
+      <p className="m-0 text-[13px] leading-relaxed text-[var(--cad-ink)]">{thread.you}</p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cad-line-soft)] pt-1.5">
+        {hasUnread ? (
+          <span className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
+            <span className="inline-block h-[6px] w-[6px] rounded-full bg-[var(--cad-blue)]" />
+            {`${String(thread.unread)} NEW FROM THE AGENT`}
+          </span>
+        ) : (
+          <span className="font-mono text-[10.5px] text-[var(--cad-ink-3)]">
+            {`${String(thread.messages)} MESSAGES · REPLIED ${thread.lastReply}`}
+          </span>
+        )}
+        <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
+          {thread.status === 'open' ? 'OPEN ↗' : 'VIEW ↗'}
         </span>
-        <span className="font-mono text-[9.5px] font-semibold text-[var(--cad-blue)]">OPEN ↗</span>
       </div>
     </article>
   )
@@ -111,13 +124,20 @@ export function ThreadMargin({
   threads,
 }: Readonly<{ readonly threads: readonly MockupThread[] }>): ReactElement {
   const openCount = threads.filter((thread) => thread.status === 'open').length
+  const unreadCount = threads.reduce((total, thread) => total + thread.unread, 0)
   return (
-    <aside aria-label="Comments on this page" className="w-[300px] shrink-0 space-y-2">
-      <div className="flex items-center justify-between rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2.5 py-1.5">
-        <span className="font-mono text-[9.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
+    <aside aria-label="Comments on this page" className="w-[380px] shrink-0 space-y-2">
+      <div className="flex items-center justify-between rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
+        <span className="flex items-center gap-2 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
           {`Comments · ${String(openCount)} open`}
+          {unreadCount === 0 ? null : (
+            <span className="flex items-center gap-1 font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
+              <span className="inline-block h-[6px] w-[6px] rounded-full bg-[var(--cad-blue)]" />
+              {`${String(unreadCount)} new`}
+            </span>
+          )}
         </span>
-        <span className="grid h-[20px] w-[20px] place-items-center rounded-cad border border-[var(--cad-line)] text-[10px] text-[var(--cad-ink-2)]">
+        <span className="grid h-[22px] w-[22px] place-items-center rounded-cad border border-[var(--cad-line)] text-[11px] text-[var(--cad-ink-2)]">
           ›
         </span>
       </div>
