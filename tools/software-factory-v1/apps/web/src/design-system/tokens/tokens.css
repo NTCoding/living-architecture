@@ -348,85 +348,6 @@ body,
   animation-delay: -0.867s;
 }
 
-@keyframes cad-work-lathe-turn {
-  0%,
-  100% {
-    transform: scaleX(1);
-  }
-  50% {
-    transform: scaleX(0.18);
-  }
-}
-
-@keyframes cad-work-lathe-approach {
-  0%,
-  100% {
-    transform: translateX(0px);
-  }
-  55% {
-    transform: translateX(-19px);
-  }
-}
-
-@keyframes cad-work-lathe-spark {
-  0%,
-  44% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-  58% {
-    opacity: 0.2;
-  }
-  64% {
-    opacity: 1;
-  }
-  74%,
-  100% {
-    opacity: 0;
-  }
-}
-
-.cad-work-lathe-axis {
-  stroke: var(--cad-line);
-  stroke-width: 1.3;
-  stroke-dasharray: 3.6 2.6;
-}
-
-.cad-work-lathe-part,
-.cad-work-lathe-bore {
-  fill: none;
-  stroke: var(--cad-navy);
-  stroke-width: 2.2;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.cad-work-lathe-part {
-  animation: cad-work-lathe-turn 1.1s ease-in-out infinite;
-}
-
-.cad-work-lathe-bore {
-  stroke: var(--cad-blue);
-  animation: cad-work-lathe-turn 1.1s ease-in-out infinite;
-  animation-delay: -0.55s;
-}
-
-.cad-work-lathe-head {
-  fill: var(--cad-amber);
-  transform: translateX(-10px);
-  animation: cad-work-lathe-approach 1.4s ease-in-out infinite;
-}
-
-.cad-work-lathe-spark {
-  stroke: var(--cad-amber);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  opacity: 1;
-  animation: cad-work-lathe-spark 1.4s steps(24, end) infinite;
-}
-
 @keyframes cad-work-conveyor-travel {
   0% {
     transform: translateX(-30px);
@@ -483,36 +404,6 @@ body,
 
 .cad-work-conveyor-lamp {
   fill: var(--cad-cyan);
-}
-
-@keyframes cad-work-mercury-morph {
-  0%,
-  100% {
-    border-radius: 46% 54% 38% 62% / 56% 62% 38% 44%;
-    transform: rotate(0deg) scale(1);
-  }
-  33% {
-    border-radius: 34% 66% 64% 36% / 42% 34% 66% 58%;
-    transform: rotate(44deg) scale(1.14, 0.88);
-  }
-  66% {
-    border-radius: 66% 34% 40% 60% / 64% 54% 46% 36%;
-    transform: rotate(-38deg) scale(0.88, 1.14);
-  }
-}
-
-.cad-work-mercury {
-  width: 32px;
-  height: 32px;
-  border-radius: 46% 54% 38% 62% / 56% 62% 38% 44%;
-  background:
-    radial-gradient(circle at 30% 24%, #ffffff 0%, rgba(255, 255, 255, 0) 26%),
-    radial-gradient(circle at 64% 76%, var(--cad-navy) 0%, rgba(9, 21, 38, 0) 58%),
-    radial-gradient(circle at 38% 32%, var(--cad-cyan) 0%, var(--cad-blue) 62%, var(--cad-navy) 100%);
-  box-shadow:
-    0 0 10px rgba(0, 102, 255, 0.45),
-    inset 0 -2px 4px rgba(9, 21, 38, 0.45);
-  animation: cad-work-mercury-morph 1.4s ease-in-out infinite;
 }
 
 @keyframes cad-work-plotter-draw {
@@ -685,12 +576,7 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .cad-work-orbit-dot,
-  .cad-work-lathe-part,
-  .cad-work-lathe-bore,
-  .cad-work-lathe-head,
-  .cad-work-lathe-spark,
   .cad-work-conveyor-part,
-  .cad-work-mercury,
   .cad-work-plotter-line,
   .cad-work-cube-body,
   .cad-work-cube-face,

@@ -10,9 +10,7 @@ import {
 
 const ANIMATED_CLASS: Readonly<Record<WorkingIndicatorVariant, string>> = {
   orbit: 'cad-work-orbit-dot',
-  lathe: 'cad-work-lathe-part',
   conveyor: 'cad-work-conveyor-part',
-  mercury: 'cad-work-mercury',
   plotter: 'cad-work-plotter-line',
   cube: 'cad-work-cube-body',
   scan: 'cad-work-scan-head',
@@ -58,10 +56,10 @@ describe('working indicator', () => {
     }
   })
 
-  it('falls back to the orbit dots when no variant is chosen', () => {
+  it('falls back to the cube when no variant is chosen', () => {
     const view = render(<WorkingIndicator label="Writing the draft" />)
 
-    expect(view.container.querySelector('.cad-work-orbit-dot')).not.toBeNull()
+    expect(view.container.querySelector('.cad-work-cube-face')).not.toBeNull()
   })
 
   it('cycles each variant between one and 1.8 seconds so the work is visible from a metre away', () => {

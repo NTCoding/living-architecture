@@ -1,14 +1,25 @@
 import type { ReactElement } from 'react'
 import {
+  StatusSignal,
   WORKING_INDICATOR_VARIANTS,
   WorkingIndicator,
   type WorkingIndicatorVariant,
 } from '../../design-system/primitives'
+import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+
+type WorkingIndicatorReviewState = 'CHOSEN' | 'WORTH KEEPING' | 'NEEDS WORK'
 
 interface WorkingIndicatorShowcase {
   readonly ordinal: string
   readonly name: string
+  readonly reviewState: WorkingIndicatorReviewState
   readonly movement: string
+}
+
+const REVIEW_STATE_TONES: Readonly<Record<WorkingIndicatorReviewState, SignalTone>> = {
+  CHOSEN: 'cobalt',
+  'WORTH KEEPING': 'teal',
+  'NEEDS WORK': 'amber',
 }
 
 const WORKING_INDICATOR_SHOWCASES: Readonly<
@@ -17,42 +28,42 @@ const WORKING_INDICATOR_SHOWCASES: Readonly<
   orbit: {
     ordinal: '01',
     name: 'Orbit',
-    movement: 'Three dots travel a tilted ellipse, shrinking as they pass behind and growing as they come forward.',
-  },
-  lathe: {
-    ordinal: '02',
-    name: 'Lathe',
-    movement: 'A wireframe part turns on the axis while the cutting head closes in and throws sparks at the cut.',
+    reviewState: 'NEEDS WORK',
+    movement:
+      'Three dots travel a tilted ellipse, shrinking as they pass behind and growing as they come forward.',
   },
   conveyor: {
-    ordinal: '03',
+    ordinal: '02',
     name: 'Conveyor',
-    movement: 'Parts run along the rail and each one lights amber the moment it crosses the work head.',
-  },
-  mercury: {
-    ordinal: '04',
-    name: 'Mercury',
-    movement: 'A liquid metal blob rolls and stretches, edges never settling into a hard shape.',
+    reviewState: 'NEEDS WORK',
+    movement:
+      'Parts run along the rail and each one lights amber the moment it crosses the work head.',
   },
   plotter: {
-    ordinal: '05',
+    ordinal: '03',
     name: 'Plotter',
+    reviewState: 'WORTH KEEPING',
     movement: 'Lines draw themselves across the grid, hold for a beat, then clear and plot again.',
   },
   cube: {
-    ordinal: '06',
+    ordinal: '04',
     name: 'Cube',
-    movement: 'An isometric wireframe cube turns on its axis while one face fills as the turn completes.',
+    reviewState: 'CHOSEN',
+    movement:
+      'An isometric wireframe cube turns on its axis while one face fills as the turn completes.',
   },
   scan: {
-    ordinal: '07',
+    ordinal: '05',
     name: 'Scan',
+    reviewState: 'WORTH KEEPING',
     movement: 'A hairline sweeps the full panel width with a soft glow behind it, edge to edge.',
   },
   'gear-train': {
-    ordinal: '08',
+    ordinal: '06',
     name: 'Gear Train',
-    movement: 'Two gears mesh and run in opposite directions, stepping tooth by tooth rather than gliding.',
+    reviewState: 'NEEDS WORK',
+    movement:
+      'Two gears mesh and run in opposite directions, stepping tooth by tooth rather than gliding.',
   },
 }
 
@@ -70,9 +81,10 @@ export function WorkingIndicatorMockupsPage(): ReactElement {
       </div>
 
       <p className="m-0 max-w-[680px] text-[12.5px] leading-relaxed text-[var(--cad-ink)]">
-        Eight options for the panel that appears while an agent writes. Each one sits in the same
-        blue panel the writing step uses, at real size. At 100% zoom the motion has to read from a
-        metre away, so compare the eight, not the individual dots.
+        The six options the design review kept, each in the same blue panel the writing step uses,
+        at real size. The cube is the chosen figure and the one the writing panel renders by
+        default. At 100% zoom the motion has to read from a metre away, so compare the six, not the
+        individual dots.
       </p>
 
       <div className="grid grid-cols-2 gap-3">
@@ -91,6 +103,10 @@ export function WorkingIndicatorMockupsPage(): ReactElement {
                 <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
                   {showcase.name}
                 </h2>
+                <StatusSignal
+                  label={showcase.reviewState}
+                  tone={REVIEW_STATE_TONES[showcase.reviewState]}
+                />
               </div>
               <WorkingIndicator variant={variant} label="Writing the draft" />
               <p className="m-0 mt-2 text-[12px] leading-relaxed text-[var(--cad-ink)]">

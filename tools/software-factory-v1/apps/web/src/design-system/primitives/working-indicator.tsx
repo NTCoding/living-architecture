@@ -2,8 +2,6 @@ import type { ReactElement } from 'react'
 import { WorkingIndicatorConveyor } from './working-indicator-conveyor'
 import { WorkingIndicatorCube } from './working-indicator-cube'
 import { WorkingIndicatorGearTrain } from './working-indicator-gear-train'
-import { WorkingIndicatorLathe } from './working-indicator-lathe'
-import { WorkingIndicatorMercury } from './working-indicator-mercury'
 import { WorkingIndicatorOrbit } from './working-indicator-orbit'
 import { WorkingIndicatorPlotter } from './working-indicator-plotter'
 import { WorkingIndicatorScan } from './working-indicator-scan'
@@ -11,9 +9,7 @@ import { WorkingIndicatorScan } from './working-indicator-scan'
 /** @riviere-role ui-design-system-primitive */
 export const WORKING_INDICATOR_VARIANTS = [
   'orbit',
-  'lathe',
   'conveyor',
-  'mercury',
   'plotter',
   'cube',
   'scan',
@@ -33,12 +29,8 @@ function renderFigure(variant: WorkingIndicatorVariant): ReactElement {
   switch (variant) {
     case 'orbit':
       return <WorkingIndicatorOrbit />
-    case 'lathe':
-      return <WorkingIndicatorLathe />
     case 'conveyor':
       return <WorkingIndicatorConveyor />
-    case 'mercury':
-      return <WorkingIndicatorMercury />
     case 'plotter':
       return <WorkingIndicatorPlotter />
     case 'cube':
@@ -53,7 +45,7 @@ function renderFigure(variant: WorkingIndicatorVariant): ReactElement {
 /** @riviere-role ui-design-system-primitive */
 export function WorkingIndicator({
   label,
-  variant = 'orbit',
+  variant = 'cube',
 }: Readonly<WorkingIndicatorProps>): ReactElement {
   return (
     <span className="flex items-center gap-2">

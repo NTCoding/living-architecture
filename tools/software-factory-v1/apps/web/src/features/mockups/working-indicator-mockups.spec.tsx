@@ -3,21 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { WorkingIndicatorMockupsPage } from './working-indicator-mockups-page'
 
 const EXPECTED_OPTIONS = [
-  { ordinal: '01', name: 'Orbit' },
-  { ordinal: '02', name: 'Lathe' },
-  { ordinal: '03', name: 'Conveyor' },
-  { ordinal: '04', name: 'Mercury' },
-  { ordinal: '05', name: 'Plotter' },
-  { ordinal: '06', name: 'Cube' },
-  { ordinal: '07', name: 'Scan' },
-  { ordinal: '08', name: 'Gear Train' },
+  { ordinal: '01', name: 'Orbit', reviewState: 'NEEDS WORK' },
+  { ordinal: '02', name: 'Conveyor', reviewState: 'NEEDS WORK' },
+  { ordinal: '03', name: 'Plotter', reviewState: 'WORTH KEEPING' },
+  { ordinal: '04', name: 'Cube', reviewState: 'CHOSEN' },
+  { ordinal: '05', name: 'Scan', reviewState: 'WORTH KEEPING' },
+  { ordinal: '06', name: 'Gear Train', reviewState: 'NEEDS WORK' },
 ]
 
 const EXPECTED_FIGURES = [
   { className: 'cad-work-orbit-dot', count: 3 },
-  { className: 'cad-work-lathe-head', count: 1 },
   { className: 'cad-work-conveyor-part', count: 3 },
-  { className: 'cad-work-mercury', count: 1 },
   { className: 'cad-work-plotter-line', count: 2 },
   { className: 'cad-work-cube-face', count: 3 },
   { className: 'cad-work-scan-head', count: 1 },
@@ -25,7 +21,7 @@ const EXPECTED_FIGURES = [
 ]
 
 describe('working indicator mockups', () => {
-  it('shows eight numbered options side by side', () => {
+  it('shows six numbered options side by side', () => {
     render(<WorkingIndicatorMockupsPage />)
 
     expect(screen.getByRole('region', { name: 'Working indicator mockups' })).toBeInTheDocument()
@@ -39,6 +35,27 @@ describe('working indicator mockups', () => {
       expect(within(panel).getByRole('heading', { name: option.name })).toBeInTheDocument()
       expect(within(panel).getByText('Writing the draft')).toBeInTheDocument()
     }
+  })
+
+  it('labels every option with the verdict from the design review', () => {
+    render(<WorkingIndicatorMockupsPage />)
+
+    const verdicts = EXPECTED_OPTIONS.map((option) => {
+      const panel = screen.getByRole('article', {
+        name: `Option ${option.ordinal} ${option.name}`,
+      })
+
+      return within(panel).getByText(option.reviewState).textContent
+    })
+
+    expect(verdicts).toStrictEqual([
+      'NEEDS WORK',
+      'NEEDS WORK',
+      'WORTH KEEPING',
+      'CHOSEN',
+      'WORTH KEEPING',
+      'NEEDS WORK',
+    ])
   })
 
   it('renders a different animated figure in every option', () => {
