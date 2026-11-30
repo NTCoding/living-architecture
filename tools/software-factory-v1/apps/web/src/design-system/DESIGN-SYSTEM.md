@@ -8,14 +8,14 @@ Authoritative guide for UI work inside `tools/software-factory-v1/apps/web`.
 - **Drafting Grid**: Dual-scale `21px` minor / `84px` major architectural grid below a `22px` X-axis coordinate ruler.
 - **Typography**: `Space Grotesk` (headings & brand), `Inter` (UI controls & prose capped at `680px`), `IBM Plex Mono` (codes, timings, metadata, coordinates). Bundled locally via `@fontsource/*`.
 - **Corner Radius**: Uniform `5px` technical corners everywhere (`--cad-radius: 5px`).
-- **Calm UI**: Zero `@keyframes`, zero `animate-*`, zero pulsing dots. Active state is shown via concentric static SVG rings and solid paths.
+- **Calm UI**: Zero `@keyframes`, zero `animate-*`, zero pulsing dots. Active state is shown via concentric static SVG rings and solid paths. The one exception is `WorkingIndicator`, which pulses while the agent is working so it is obvious the page is busy rather than stuck. Nothing else may animate.
 
 ## Anti-Drift Guardrails
 
 ESLint enforces hard anti-drift rules across `src/features/**`:
 
 1. Raw hex, `rgb()`, `rgba()`, `hsl()`, and `hsla()` literals are forbidden.
-2. CSS animations (`@keyframes`, `animation:`, Tailwind `animate-*`) are forbidden.
+2. CSS animations (`@keyframes`, `animation:`, Tailwind `animate-*`) are forbidden, except for `WorkingIndicator` in `primitives/working-indicator.tsx`.
 3. Arbitrary `rounded-[...]` Tailwind overrides are forbidden.
 
 Use closed-variant primitives from `src/design-system/primitives/` or CSS variables from `src/design-system/tokens/tokens.css`.

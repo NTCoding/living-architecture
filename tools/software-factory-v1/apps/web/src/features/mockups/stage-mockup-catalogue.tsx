@@ -16,6 +16,7 @@ interface StageMockup {
   readonly fileName: string
   readonly waiting: string
   readonly approve: 'none' | 'blocked' | 'ready'
+  readonly working?: boolean | undefined
   readonly threads: readonly MockupThread[]
   readonly body: ReactElement
 }
@@ -26,6 +27,7 @@ interface StageMockup {
   readonly fileName: string
   readonly waiting: string
   readonly approve: 'none' | 'blocked' | 'ready'
+  readonly working?: boolean | undefined
   readonly threads: readonly MockupThread[]
   readonly body: ReactElement
 }
@@ -40,6 +42,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     label: 'Solution exploration',
     waiting: 'The agent needs your answers',
     approve: 'none',
+    working: true,
     fileName: 'solution-exploration.md',
     threads: mockupThreads('none'),
     body: (
@@ -304,6 +307,7 @@ export function StageMockupCatalogue({
       ordinal={mockup.ordinal}
       label={mockup.label}
       waiting={mockup.waiting}
+      working={mockup.working ?? false}
       action={
         mockup.approve === 'none' ? undefined : (
           <MockupApproveButton blocked={mockup.approve === 'blocked'} approveLabel="APPROVE" />

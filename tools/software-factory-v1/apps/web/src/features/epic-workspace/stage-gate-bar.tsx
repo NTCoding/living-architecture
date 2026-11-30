@@ -4,7 +4,7 @@ import type {
   PlanningStageRailRow,
   PlanningStageWait,
 } from '@software-factory/planning-published-language'
-import { Button, StatusSignal } from '../../design-system/primitives'
+import { Button, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import type { ReactElement } from 'react'
 
@@ -81,6 +81,9 @@ export function StageGateBar({
           />
           {row.state === 'locked' ? <StatusSignal label="LOCKED" tone="neutral" /> : null}
         </div>
+        {row.state === 'current' && row.waiting.status !== 'approval' ? (
+          <WorkingIndicator label="THE AGENT IS WORKING" />
+        ) : null}
         <p className="m-0 text-[12px] text-[var(--cad-ink-2)]">
           {waiting.length > 0 ? waiting : row.agentWork}
         </p>

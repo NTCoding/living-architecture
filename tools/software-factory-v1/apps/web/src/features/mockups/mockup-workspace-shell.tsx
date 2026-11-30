@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
-import { GlassPanel, StatusSignal } from '../../design-system/primitives'
+import { GlassPanel, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
 import { ThreadMargin, type MockupThread } from './mockup-thread-card'
 
 const STAGE_LABELS = [
@@ -86,12 +86,14 @@ export function MockupStageBar({
   ordinal,
   label,
   waiting,
+  working,
   fileName,
   action,
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
   readonly waiting: string
+  readonly working?: boolean | undefined
   readonly fileName: string
   readonly action?: ReactElement | undefined
 }>): ReactElement {
@@ -102,6 +104,7 @@ export function MockupStageBar({
           label={`STAGE ${String(ordinal)} OF 10 · ${label.toUpperCase()}`}
           tone="amber"
         />
+        {working ? <WorkingIndicator label="WORKING" /> : null}
         <span className="text-[12px] text-[var(--cad-ink-2)]">{waiting}</span>
       </div>
       <div className="flex items-center gap-2">
@@ -136,6 +139,7 @@ export function MockupWorkspace({
   ordinal,
   label,
   waiting,
+  working,
   action,
   fileName,
   threads,
@@ -145,6 +149,7 @@ export function MockupWorkspace({
   readonly ordinal: number
   readonly label: string
   readonly waiting: string
+  readonly working?: boolean | undefined
   readonly action?: ReactElement | undefined
   readonly fileName: string
   readonly threads: readonly MockupThread[]
@@ -161,6 +166,7 @@ export function MockupWorkspace({
           ordinal={ordinal}
           label={label}
           waiting={waiting}
+          working={working}
           fileName={fileName}
           action={action}
         />

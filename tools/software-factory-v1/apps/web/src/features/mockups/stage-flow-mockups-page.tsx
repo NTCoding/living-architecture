@@ -202,6 +202,7 @@ export function StageFlowMockupsPage(): ReactElement {
     {
       ordinal: 3,
       label: 'All answered, the agent writes',
+      working: true,
       waiting: 'Writing the first version',
       body: <WritingState />,
       threads: NO_THREADS,
@@ -252,6 +253,7 @@ export function StageFlowMockupsPage(): ReactElement {
         ordinal={1}
         label="Problem definition"
         waiting={current.waiting}
+        working={current.working ?? false}
         fileName="problem-definition.md"
         threads={current.threads}
         emptyMargin="NO COMMENTS YET. SELECT ANY TEXT ON THE PAGE TO START ONE."

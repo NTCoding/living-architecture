@@ -255,3 +255,35 @@ body,
   overflow-x: auto;
   margin-bottom: 12px;
 }
+
+@keyframes cad-work-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.cad-working-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--cad-blue);
+}
+
+.cad-working-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--cad-blue);
+  animation: cad-work-pulse 1.8s ease-out infinite;
+}

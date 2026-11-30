@@ -20,3 +20,4 @@ export {
   type SegmentedControlProps,
 } from './segmented-control'
 export { StatusSignal, type StatusSignalProps } from './status-signal'
+export { WorkingIndicator, type WorkingIndicatorProps } from './working-indicator'
