@@ -168,7 +168,7 @@ export interface ExecutionTelemetryPort {
 
 - **AI-native Living CAD Design System (`apps/web/src/design-system/`)**:
   - W3C machine-readable `tokens.json` synced to `tokens.css` & Tailwind v4 `@theme`.
-  - Automated anti-drift ESLint/Stylelint rules banning raw hex/rgb literals, `@keyframes`/`animation:`, and arbitrary border-radius overrides inside `apps/web/src/features/**`.
+  - Automated anti-drift ESLint/Stylelint rules banning raw hex/rgb literals, hand-written `@keyframes`/`animation:`, and arbitrary border-radius overrides inside `apps/web/src/features/**`, so that all motion comes from the design system tokens and primitives.
   - Accessible closed-variant primitives built on Radix / React Aria (`CommandBar`, `CoordinateRuler`, `LayerRail`, `GlassPanel`, `CadCard`, `FlowNodeStrip`, `SegmentedControl`, `Button`, `StatusSignal`, `DataTable`, `Modal`, `EmptyState`, `ErrorNotice`).
   - Dev-only `/__design-system` Component Workbench route + Playwright `toHaveScreenshot()` baselines.
   - Co-located `apps/web/src/design-system/DESIGN-SYSTEM.md`.

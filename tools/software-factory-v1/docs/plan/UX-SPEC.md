@@ -12,7 +12,7 @@ This visual identity replaces the legacy `docs/brand/` themes for the Software F
 
 - **Light daylight interior anchored by a dark CAD command bar**: Deep Navy (`#091526`) top command bar and crisp X-axis coordinate ruler frame a luminous daylight blueprint workspace (`#F3F7FC`).
 - **Dual-scale architectural drafting grid**: Crisp `21px` minor / `84px` major blueprint grid layered over subtle cerulean and emerald ambient daylight refractions, visible through floating frosted-glass panels (`backdrop-filter: blur(20px)`).
-- **Zero continuous animations**: 100% calm and static. Active states use crisp concentric rings and solid colour paths rather than pulsing dots or moving dashes.
+- **Motion only means something is happening**: nothing moves for decoration. A working indicator pulses while the agent works, so a busy page can't be mistaken for a stuck one. Active states use crisp concentric rings and solid colour paths.
 - **No generic AI or Bootstrap tropes**: Zero left-edge accent stripes on menus or cards, zero pastel background fills behind text labels, and uniform `5px` technical corner radii across buttons, inputs, cards, and panels.
 - **Bespoke Living Architecture identity**: Top-right brand lockup pairing the geometric connected-node CAD mark with the `Living Architecture` wordmark, sitting cleanly beside the icon-only Inbox tray.
 

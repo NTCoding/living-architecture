@@ -74,7 +74,7 @@ export default [
           selector:
             'Literal[value=/@keyframes|\\banimation\\s*:|\\banimate-/i], TemplateElement[value.raw=/@keyframes|\\banimation\\s*:|\\banimate-/i]',
           message:
-            'Anti-drift: animations and @keyframes are forbidden in Living CAD UI. All motion is calm and static.',
+            'Anti-drift: hand-written animations are forbidden in src/features/. Motion only means a job is running, so it lives in the design system tokens and primitives.',
         },
         {
           selector:

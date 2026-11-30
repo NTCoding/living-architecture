@@ -88,7 +88,7 @@ Self-contained task specifications for PR #1 (Phases 0–6) and Stacked PR #2 (P
 - **Deliverables**:
   - Machine-readable W3C design tokens (`apps/web/src/design-system/tokens.json` + synced `tokens.css` & Tailwind v4 `@theme`) implementing every token in `UX-SPEC.md` and `living-cad-prototype.html`.
   - Bundled typography (`Space Grotesk`, `Inter`, `IBM Plex Mono`).
-  - Automated anti-drift ESLint/Stylelint rules forbidding raw hex/rgb literals, `@keyframes`/`animation:`, and arbitrary border-radius overrides inside `apps/web/src/features/**`.
+  - Automated anti-drift ESLint/Stylelint rules forbidding raw hex/rgb literals, hand-written `@keyframes`/`animation:`, and arbitrary border-radius overrides inside `apps/web/src/features/**`, so that all motion comes from the design system tokens and primitives.
   - Accessible closed-variant primitives built on Radix / React Aria: `CommandBar`, `CoordinateRuler`, `LayerRail`, `GlassPanel`, `CadCard` (corner `+` crosshairs), `FlowNodeStrip` (static 6-node SVG), `SegmentedControl`, `Button`, `StatusSignal`, `DataTable`, `Modal`, `EmptyState`, `ErrorNotice`.
   - Dev-only `/__design-system` Component Workbench route showcasing all primitives across all states.
   - Co-located `apps/web/src/design-system/DESIGN-SYSTEM.md` guide for future AI agents.
@@ -98,7 +98,7 @@ Self-contained task specifications for PR #1 (Phases 0–6) and Stacked PR #2 (P
   - `pnpm nx test @software-factory/web`
   - `pnpm verify`
 - **Acceptance criteria**:
-  - Renders cleanly at `1440×900` and `1280×800`; zero continuous animations; anti-drift lint rejects raw hex or `@keyframes` inside `features/`; passes `software-factory-role-check`.
+  - Renders cleanly at `1440×900` and `1280×800`; a working indicator shows a running job, and nothing else animates; anti-drift lint rejects raw hex or hand-written `@keyframes` inside `features/`; passes `software-factory-role-check`.
 
 ### Task 2.2 — All Epics, Planning Board (`5/10`), Shipped Archive, and Inbox
 
