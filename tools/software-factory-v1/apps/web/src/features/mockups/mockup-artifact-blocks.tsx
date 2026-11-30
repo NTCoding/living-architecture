@@ -85,3 +85,49 @@ export function AnswerBox({
     </div>
   )
 }
+
+/** @riviere-role ui-component */
+export function MockupQuestions({
+  questions,
+  answered,
+}: Readonly<{ readonly questions: readonly string[]; readonly answered: number }>): ReactElement {
+  return (
+    <>
+      <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        {`${String(questions.length)} questions · ${String(answered)} answered · answer them in any order`}
+      </p>
+      {questions.map((question, index) => {
+        const isAnswered = index < answered
+        return (
+          <section
+            key={question}
+            className="mb-7 border-b border-[var(--cad-line-soft)] pb-3 last:mb-0 last:border-b-0"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="m-0 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
+              <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
+                {isAnswered ? 'ANSWERED' : 'NOT ANSWERED'}
+              </span>
+            </div>
+            <AnswerBox
+              answer={isAnswered ? 'Example answer for layout only.' : undefined}
+              placeholder="Your answer"
+            />
+            <div className="mt-2 flex items-center justify-end gap-3">
+              {isAnswered ? (
+                <>
+                  <span className="font-mono text-[10px] text-[var(--cad-blue)]">EDIT ANSWER</span>
+                  <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">CLEAR</span>
+                </>
+              ) : (
+                <Button variant="primary" size="sm">
+                  Answer
+                </Button>
+              )}
+            </div>
+          </section>
+        )
+      })}
+    </>
+  )
+}
