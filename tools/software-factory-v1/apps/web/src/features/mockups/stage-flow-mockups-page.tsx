@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Button, GlassPanel } from '../../design-system/primitives'
 import { AnswerBox, MockupSection } from './mockup-artifact-blocks'
 import { ThreadModal, type MockupThread } from './mockup-thread-card'
+import { MockupChrome } from './mockup-chrome'
 import { MockupEpicBadge, MockupWorkspace } from './mockup-workspace-shell'
 
 const QUESTIONS = [
@@ -253,32 +254,21 @@ export function StageFlowMockupsPage(): ReactElement {
 
   return (
     <section aria-label="Stage flow mockups" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <MockupEpicBadge />
-          <h1 className="m-0 font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Software Factory UX
-          </h1>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-            Mockup steps
-          </span>
-          {steps.map((candidate) => (
-            <Link
-              key={candidate.ordinal}
-              to={`/__mockups/stage-flow?step=${String(candidate.ordinal)}`}
-              title={candidate.label}
-              className={`grid h-5 w-5 place-items-center rounded-cad border font-mono text-[10px] no-underline ${
-                candidate.ordinal === current.ordinal
-                  ? 'border-[var(--cad-blue)] bg-[var(--cad-blue)] font-semibold text-white'
-                  : 'border-[var(--cad-line)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)]'
-              }`}
-            >
-              {candidate.ordinal}
-            </Link>
-          ))}
-        </div>
+      <MockupChrome
+        path="/__mockups/stage-flow"
+        paramName="step"
+        activeValue={String(current.ordinal)}
+        links={steps.map((candidate) => ({
+          value: String(candidate.ordinal),
+          label: `${String(candidate.ordinal)} · ${candidate.label}`,
+        }))}
+      />
+
+      <div className="flex items-center gap-2.5">
+        <MockupEpicBadge />
+        <h1 className="m-0 font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+          Software Factory UX
+        </h1>
       </div>
 
       <MockupWorkspace
