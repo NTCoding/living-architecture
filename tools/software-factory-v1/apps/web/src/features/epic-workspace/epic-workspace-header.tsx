@@ -30,7 +30,7 @@ export function EpicWorkspaceHeader({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0 flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--cad-navy)]">
+          <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--cad-navy)]">
             {epic.code}
           </span>
           <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">

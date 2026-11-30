@@ -9,10 +9,10 @@ export interface StatusSignalProps {
 
 const TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
   neutral: 'text-[var(--cad-ink-2)]',
-  cobalt: 'text-[var(--cad-blue)]',
-  teal: 'text-[var(--cad-teal)]',
-  amber: 'text-[var(--cad-amber)]',
-  crimson: 'text-[var(--cad-crimson)]',
+  cobalt: 'text-[var(--cad-blue-ink)]',
+  teal: 'text-[var(--cad-teal-ink)]',
+  amber: 'text-[var(--cad-amber-ink)]',
+  crimson: 'text-[var(--cad-crimson-ink)]',
 }
 
 /** @riviere-role ui-design-system-primitive */

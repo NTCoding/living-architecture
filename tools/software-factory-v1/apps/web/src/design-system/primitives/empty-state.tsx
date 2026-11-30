@@ -20,7 +20,7 @@ export function EmptyState({
         <h3 className="font-head text-[14px] font-bold text-[var(--cad-ink)]">
           {title}
         </h3>
-        <p className="text-[12.5px] text-[var(--cad-ink-2)]">{description}</p>
+        <p className="text-[12.5px] text-[var(--cad-ink)]">{description}</p>
         {action === undefined ? null : <div className="pt-1">{action}</div>}
       </div>
     </GlassPanel>

@@ -34,11 +34,11 @@ export function ThreadSummary({
     >
       <div className="flex items-start justify-between gap-3">
         <p className="m-0 text-[13px] leading-relaxed text-[var(--cad-ink)]">{thread.you}</p>
-        <span className="shrink-0 font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        <span className="shrink-0 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           {thread.status}
         </span>
       </div>
-      <p className="m-0 mt-1.5 font-mono text-[10.5px] leading-snug text-[var(--cad-ink-3)]">
+      <p className="m-0 mt-1.5 font-mono text-[10.5px] leading-snug text-[var(--cad-ink)]">
         {`“${thread.quote}”`}
       </p>
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--cad-line-soft)] pt-1.5">
@@ -48,7 +48,7 @@ export function ThreadSummary({
             {`${String(thread.unread)} new`}
           </span>
         ) : (
-          <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
+          <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
             {`${String(thread.messages)} messages · replied ${thread.lastReply}`}
           </span>
         )}
@@ -101,13 +101,13 @@ export function ThreadModal({
                   className="rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1.5"
                 >
                   <div className="text-[13px] font-medium text-[var(--cad-ink)]">{option.label}</div>
-                  <div className="text-[12px] text-[var(--cad-ink-2)]">{option.detail}</div>
+                  <div className="text-[12px] text-[var(--cad-ink)]">{option.detail}</div>
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2.5 py-3 text-[12.5px] text-[var(--cad-ink-2)]">
+        <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2.5 py-3 text-[12.5px] text-[var(--cad-ink)]">
           <div style={{ minHeight: '96px' }}>Reply. This box grows and you can paste into it.</div>
         </div>
         <div className="flex items-center justify-end gap-2">
@@ -134,7 +134,7 @@ export function ThreadMargin({
       <div className="flex items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
         <div className="flex items-center gap-3 font-mono text-[10.5px] tracking-wider uppercase">
           <span className="text-[var(--cad-ink-2)]">Comments</span>
-          <span className="text-[var(--cad-ink-3)]">{`${String(openCount)} open`}</span>
+          <span className="text-[var(--cad-ink-2)]">{`${String(openCount)} open`}</span>
           {unreadCount === 0 ? null : (
             <span className="flex items-center gap-1.5 text-[var(--cad-ink-2)]">
               <span className="inline-block h-[6px] w-[6px] rounded-full bg-[var(--cad-blue)]" />

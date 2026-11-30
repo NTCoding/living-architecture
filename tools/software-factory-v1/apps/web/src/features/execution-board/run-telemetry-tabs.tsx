@@ -22,7 +22,7 @@ const EMPTY_CAPTIONS: Readonly<Record<TelemetryTabKind, string>> = {
   transcripts: 'No transcripts available for this run.',
 }
 
-const MONO_HINT = 'font-mono text-[11px] text-[var(--cad-ink-3)]'
+const MONO_HINT = 'font-mono text-[11px] text-[var(--cad-ink-2)]'
 
 /** @riviere-role ui-component */
 export interface RunTelemetryTabsProps {
@@ -55,7 +55,7 @@ function SpansTabPanel({
           >
             <span className="font-semibold text-[var(--cad-ink)]">{span.name}</span>
             <span className="text-[var(--cad-ink-2)]">{span.detail}</span>
-            <span className="text-[var(--cad-blue)]">
+            <span className="text-[var(--cad-blue-ink)]">
               {formatDuration(span.durationSeconds)} · {span.tokensUsed.toLocaleString()} tok
             </span>
           </div>
@@ -85,7 +85,7 @@ function ToolCallsTabPanel({
             key={call.index}
             className="flex flex-wrap items-center justify-between gap-2 py-1.5 font-mono text-[11px]"
           >
-            <span className="font-semibold text-[var(--cad-blue)]">{call.toolName}</span>
+            <span className="font-semibold text-[var(--cad-blue-ink)]">{call.toolName}</span>
             <span className="text-[var(--cad-ink-2)]">{String(call.durationMs)}ms</span>
           </div>
         ))}
@@ -110,11 +110,11 @@ function TranscriptsTabPanel({
           key={`${message.agentId}-${String(index)}`}
           className="rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-paper)] p-3"
         >
-          <div className="flex items-center justify-between font-mono text-[10px]">
-            <span className="font-semibold text-[var(--cad-blue)] uppercase">
+          <div className="flex items-center justify-between font-mono text-[10.5px]">
+            <span className="font-semibold text-[var(--cad-blue-ink)] uppercase">
               {message.agentId} · {message.role}
             </span>
-            <span className="text-[var(--cad-ink-3)]">{message.createdAt}</span>
+            <span className="text-[var(--cad-ink-2)]">{message.createdAt}</span>
           </div>
           <p className="mt-1.5 text-[12.5px] leading-relaxed whitespace-pre-wrap text-[var(--cad-ink)]">
             {message.content}
@@ -183,7 +183,7 @@ export function RunTelemetryTabs({ runId }: Readonly<RunTelemetryTabsProps>): Re
         {TELEMETRY_TABS.map((tab) => {
           const isSelected = activeTab === tab.kind
           const activeClasses = isSelected
-            ? 'border-[var(--cad-blue)] text-[var(--cad-blue)]'
+            ? 'border-[var(--cad-blue)] text-[var(--cad-blue-ink)]'
             : 'border-transparent text-[var(--cad-ink-2)] hover:text-[var(--cad-ink)]'
           return (
             <button
@@ -210,7 +210,7 @@ export function RunTelemetryTabs({ runId }: Readonly<RunTelemetryTabsProps>): Re
       )}
 
       {activeTab === undefined ? (
-        <p className="font-mono text-[11px] text-[var(--cad-ink-3)]">
+        <p className="font-mono text-[11px] text-[var(--cad-ink)]">
           Select a tab above to inspect spans, tool calls, or full agent transcripts.
         </p>
       ) : (

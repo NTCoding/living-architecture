@@ -356,7 +356,7 @@ export function PlanningDocEditor({
               className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cad border border-[var(--cad-teal)]/35 bg-[var(--cad-teal)]/6 px-3 py-2.5 text-[12.5px]"
             >
               <div className="min-w-0 flex-1">
-                <b className="block font-mono text-[10px] text-[var(--cad-teal)] uppercase">
+                <b className="block font-mono text-[10.5px] text-[var(--cad-teal-ink)] uppercase">
                   {notice.kind === 'applied' ? 'Agent edit applied' : 'Agent edit proposed'}
                 </b>
                 <span className="text-[var(--cad-ink)]">{notice.summary}</span>

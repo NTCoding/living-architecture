@@ -76,7 +76,7 @@ function ExecutionBoardColumns({
             <span>{String(column.runs.length)}</span>
           </div>
           {column.runs.length === 0 ? (
-            <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10px] text-[var(--cad-ink-3)]">
+            <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
               0 runs
             </div>
           ) : (
@@ -128,14 +128,14 @@ function CollapsedRunList({
             className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-white/90"
           >
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-              <span className="font-mono text-[11px] font-bold text-[var(--cad-blue)]">
+              <span className="font-mono text-[11px] font-bold text-[var(--cad-blue-ink)]">
                 #{String(run.issueNumber)}
               </span>
               <span className="font-head text-[13.5px] font-bold text-[var(--cad-ink)]">
                 {run.title ?? run.runId}
               </span>
               {run.epicSlug === undefined ? null : (
-                <span className="font-mono text-[10.5px] text-[var(--cad-ink-3)]">
+                <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
                   {run.epicSlug}
                 </span>
               )}
@@ -149,7 +149,7 @@ function CollapsedRunList({
                 {formatDuration(run.totalDurationSeconds)}
               </span>
               <StatusSignal label={resolveRunStatusLabel(run)} tone={resolveRunTone(run)} />
-              <span className="text-[var(--cad-blue)]">Details →</span>
+              <span className="text-[var(--cad-blue-ink)]">Details →</span>
             </div>
           </button>
         ))}
@@ -294,7 +294,7 @@ export function ExecutionBoardPage(): ReactElement {
           <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
             In Progress
           </h1>
-          <p className="text-[12.5px] text-[var(--cad-ink-2)]">
+          <p className="text-[12.5px] text-[var(--cad-ink)]">
             Track automated implementation runs across your open tickets.
           </p>
         </div>
@@ -340,7 +340,7 @@ export function ExecutionBoardPage(): ReactElement {
 
       {loading && runs.length === 0 ? (
         <GlassPanel elevated padding="md">
-          <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">
+          <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
             LOADING ACTIVE WORKFLOW RUNS…
           </span>
         </GlassPanel>

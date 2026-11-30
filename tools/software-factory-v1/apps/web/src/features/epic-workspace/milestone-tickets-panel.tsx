@@ -58,7 +58,7 @@ function resolveTicketLabel(
 function renderPullRequestBadges(changeRequests: readonly ChangeRequest[]): ReactElement {
   if (changeRequests.length === 0) {
     return (
-      <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">—</span>
+      <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">—</span>
     )
   }
   return (
@@ -96,7 +96,7 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
       primary: (
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10px] font-semibold text-[var(--cad-blue)]">
+            <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-blue-ink)]">
               {item.code}
             </span>
             {item.ticket === undefined ? (
@@ -106,7 +106,7 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
                 href={item.ticket.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[12.5px] font-medium text-[var(--cad-ink)] no-underline hover:text-[var(--cad-blue)] hover:underline"
+                className="text-[12.5px] font-medium text-[var(--cad-ink)] no-underline hover:text-[var(--cad-blue-ink)] hover:underline"
               >
                 {item.title}
               </a>
@@ -121,12 +121,12 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
               href={item.ticket.url}
               target="_blank"
               rel="noreferrer"
-              className="font-mono text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
+              className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
             >
               #{String(item.ticket.number)}
             </a>
           ) : (
-            <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">
+            <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
               {item.ticketNumber === undefined ? '—' : `#${String(item.ticketNumber)}`}
             </span>
           )}
@@ -147,7 +147,7 @@ function buildUnassignedRows(tickets: readonly TrackedTicket[]): readonly DataTa
           href={ticket.url}
           target="_blank"
           rel="noreferrer"
-          className="font-mono text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
+          className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
         >
           #{String(ticket.number)}
         </a>
@@ -160,7 +160,7 @@ function buildUnassignedRows(tickets: readonly TrackedTicket[]): readonly DataTa
           label={ticket.state.toUpperCase()}
           tone={ticket.state === 'closed' ? 'teal' : 'cobalt'}
         />
-        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
+        <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
           {ticket.milestoneTitle ?? 'Unassigned'}
         </span>
       </div>
@@ -176,7 +176,7 @@ export function MilestoneTicketsPanel({
   if (loading && data === undefined) {
     return (
       <GlassPanel elevated padding="md">
-        <div className="font-mono text-[11px] text-[var(--cad-ink-3)]">
+        <div className="font-mono text-[11px] text-[var(--cad-ink-2)]">
           LOADING GITHUB MILESTONES & ISSUES…
         </div>
       </GlassPanel>
@@ -199,7 +199,7 @@ export function MilestoneTicketsPanel({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-mono text-[10px] text-[var(--cad-ink-2)]">
+        <div className="flex items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
           <StatusSignal
             label={isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'}
             tone={isTrackerAvailable ? 'teal' : 'amber'}

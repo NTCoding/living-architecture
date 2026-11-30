@@ -21,10 +21,10 @@ function countOpenThreadsByDocument(
 
 function resolveRowClasses(row: PlanningStageRailRow, isSelected: boolean): string {
   if (isSelected) {
-    return 'bg-[var(--cad-blue)]/8 text-[var(--cad-blue)] font-semibold'
+    return 'bg-[var(--cad-blue)]/8 text-[var(--cad-blue-ink)] font-semibold'
   }
   if (row.state === 'locked') {
-    return 'text-[var(--cad-ink-3)] hover:bg-[var(--cad-paper)]/60'
+    return 'text-[var(--cad-ink-2)] hover:bg-[var(--cad-paper)]/60'
   }
   if (row.state === 'current') {
     return 'text-[var(--cad-ink)] hover:bg-[var(--cad-paper)]/60'
@@ -66,14 +66,14 @@ export function EpicStageRail({
       aria-label="Epic planning stages"
       className="w-[210px] shrink-0 overflow-hidden rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] shadow-xs"
     >
-      <div className="flex h-9 items-center justify-between border-b border-[var(--cad-line-soft)] pr-2 pl-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
+      <div className="flex h-9 items-center justify-between border-b border-[var(--cad-line-soft)] pr-2 pl-3 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
         <span>Stages (10)</span>
         <button
           type="button"
           onClick={onCollapse}
           aria-label="Collapse stage rail"
           title="Collapse stages"
-          className="grid h-[22px] w-[22px] cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+          className="grid h-[22px] w-[22px] cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
         >
           <ChevronLeft size={13} />
         </button>
@@ -97,18 +97,18 @@ export function EpicStageRail({
                 className={`flex w-full cursor-pointer items-start justify-between gap-2 border-b border-[var(--cad-line-soft)] px-2.5 py-2 text-left text-[12px] last:border-b-0 ${rowClasses}`}
               >
                 <span className="flex min-w-0 items-start gap-1.5">
-                  <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
+                  <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
                     {String(row.ordinal).padStart(2, '0')}
                   </span>
                   <span className="min-w-0">{row.label}</span>
                 </span>
                 <span className="shrink-0 font-mono text-[10.5px]">
                   {threadCount > 0 ? (
-                    <span className="font-semibold text-[var(--cad-blue)]">{String(threadCount)}</span>
+                    <span className="font-semibold text-[var(--cad-blue-ink)]">{String(threadCount)}</span>
                   ) : (
                     <span
                       className={
-                        row.state === 'complete' ? 'text-[var(--cad-teal)]' : 'text-[var(--cad-ink-3)]'
+                        row.state === 'complete' ? 'text-[var(--cad-teal-ink)]' : 'text-[var(--cad-ink-2)]'
                       }
                     >
                       {resolveRowMarker(row)}

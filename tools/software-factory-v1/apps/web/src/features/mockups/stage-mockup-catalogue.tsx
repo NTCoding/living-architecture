@@ -61,7 +61,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">PRD</h2>
-        <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           Written from the two approved artefacts · no approval at this stage
         </p>
         <MockupSection title="1. Problem summary">
@@ -115,7 +115,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
           Architecture
         </h2>
-        <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           From the approved PRD · no approval here
         </p>
         <MockupSection title="1. Where the pieces sit">
@@ -161,7 +161,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
           Dogfooding
         </h2>
-        <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        <p className="m-0 mb-6 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           2 blockers · 1 needs you
         </p>
         <MockupSection title="Blocker 1">
@@ -170,7 +170,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           </p>
         </MockupSection>
         <MockupSection title="Blocker 2">
-          <p className="m-0 text-[var(--cad-ink-2)]">Task creation has a page now, so this clears when it runs.</p>
+          <p className="m-0 text-[var(--cad-ink)]">Task creation has a page now, so this clears when it runs.</p>
         </MockupSection>
       </>
     ),
@@ -197,7 +197,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
                 className="flex items-center justify-between rounded-cad border border-[var(--cad-line)] bg-white p-2"
               >
                 <span className="text-[12.5px] font-medium text-[var(--cad-ink)]">{row.title}</span>
-                <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
+                <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
                   {`${String(row.criteria)} CRITERIA`}
                 </span>
               </div>
@@ -205,7 +205,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           </div>
         </MockupSection>
         <MockupSection title="M2 · You can answer on the page">
-          <p className="m-0 text-[var(--cad-ink-3)]">The agent is writing this milestone now.</p>
+          <p className="m-0 text-[var(--cad-ink)]">The agent is writing this milestone now.</p>
         </MockupSection>
       </>
     ),
@@ -221,7 +221,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
           Task creation
         </h2>
-        <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           Milestone software-factory-ux
         </p>
         <div className="space-y-1">
@@ -237,16 +237,16 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
               className="flex items-center justify-between rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1.5"
             >
               <span className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold text-[var(--cad-blue)]">
+                <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-blue-ink)]">
                   {row.code}
                 </span>
                 <span className="text-[12px] text-[var(--cad-ink)]">{row.title}</span>
               </span>
-              <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{row.state}</span>
+              <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">{row.state}</span>
             </div>
           ))}
         </div>
-        <p className="m-0 mt-3 text-[11.5px] text-[var(--cad-ink-3)]">Nothing is needed from you.</p>
+        <p className="m-0 mt-3 text-[11.5px] text-[var(--cad-ink)]">Nothing is needed from you.</p>
       </>
     ),
   },
@@ -266,14 +266,14 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
             <div className="text-[12.5px] font-semibold text-[var(--cad-ink)]">
               6 issues are open in milestone software-factory-ux
             </div>
-            <div className="text-[11.5px] text-[var(--cad-ink-2)]">
+            <div className="text-[11.5px] text-[var(--cad-ink)]">
               Implementation runs per issue from here.
             </div>
           </div>
           <StatusSignal label="6 ISSUES CREATED" tone="teal" />
         </div>
         <MockupSection title="M1 · You can see where an epic is">
-          <p className="m-0 text-[var(--cad-ink-2)]">D1.1 and D1.2 are merged.</p>
+          <p className="m-0 text-[var(--cad-ink)]">D1.1 and D1.2 are merged.</p>
         </MockupSection>
       </>
     ),

@@ -84,11 +84,11 @@ export function StageGateBar({
         {row.state === 'current' && row.waiting.status !== 'approval' ? (
           <WorkingIndicator label="THE AGENT IS WORKING" />
         ) : null}
-        <p className="m-0 text-[12px] text-[var(--cad-ink-2)]">
+        <p className="m-0 text-[12px] text-[var(--cad-ink)]">
           {waiting.length > 0 ? waiting : row.agentWork}
         </p>
         {isApprovalStage && openCommentCount > 0 ? (
-          <p className="m-0 text-[11.5px] text-[var(--cad-amber)]">
+          <p className="m-0 text-[11.5px] text-[var(--cad-amber-ink)]">
             {`${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this stage can be approved.`}
           </p>
         ) : null}

@@ -66,7 +66,7 @@ export function CommandBar({
             type="button"
             onClick={onResetDemoData}
             title="Reset browser demo data back to initial examples"
-            className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] px-2.5 font-mono text-[10px] font-semibold text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]"
+            className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] px-2.5 font-mono text-[10.5px] font-semibold text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]"
           >
             <RotateCcw size={12} />
             RESET DEMO DATA
@@ -82,7 +82,7 @@ export function CommandBar({
         >
           <Inbox size={15} />
           {inboxUnreadCount > 0 ? (
-            <span className="absolute -top-1.5 -right-1.5 rounded-[4px] border border-[var(--cad-navy)] bg-[var(--cad-crimson)] px-1 font-mono text-[9.5px] leading-tight font-bold text-white">
+            <span className="absolute -top-1.5 -right-1.5 rounded-[4px] border border-[var(--cad-navy)] bg-[var(--cad-crimson)] px-1 font-mono text-[10.5px] leading-tight font-bold text-white">
               {inboxUnreadCount}
             </span>
           ) : null}

@@ -81,16 +81,16 @@ function SentRound({
         <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           {sentRoundLabel(round)}
         </span>
-        <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">{open ? '▾' : '▸'}</span>
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">{open ? '▾' : '▸'}</span>
       </button>
       {open ? (
         <div className="mt-3">
           {round.answers.map((answer) => (
             <section key={answer.id} className="mb-4 last:mb-0">
-              <h3 className="m-0 mb-1 text-[12px] font-semibold text-[var(--cad-ink-2)]">
+              <h3 className="m-0 mb-1 text-[12px] font-semibold text-[var(--cad-ink)]">
                 {answer.question}
               </h3>
-              <p className="m-0 text-[12.5px] leading-relaxed text-[var(--cad-ink-2)]">
+              <p className="m-0 text-[12.5px] leading-relaxed text-[var(--cad-ink)]">
                 {answer.answer}
               </p>
             </section>
@@ -141,7 +141,7 @@ export function QuestionnairePanel({
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         {questionnaire.stageLabel}
       </h2>
-      <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+      <p className="m-0 mb-6 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
         {round === undefined ? null : countLabel(round, drafts)}
       </p>
       {questionnaire.sentRounds.map((sentRound) => (

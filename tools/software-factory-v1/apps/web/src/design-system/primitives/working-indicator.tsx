@@ -58,7 +58,7 @@ export function WorkingIndicator({
   return (
     <span className="flex items-center gap-2">
       {renderFigure(variant)}
-      <span className="font-mono text-[10.5px] font-semibold tracking-wider whitespace-nowrap text-[var(--cad-blue)] uppercase">
+      <span className="font-mono text-[10.5px] font-semibold tracking-wider whitespace-nowrap text-[var(--cad-blue-ink)] uppercase">
         {label}
       </span>
     </span>

@@ -17,8 +17,32 @@ ESLint enforces hard anti-drift rules across `src/features/**`:
 1. Raw hex, `rgb()`, `rgba()`, `hsl()`, and `hsla()` literals are forbidden.
 2. CSS animations (`@keyframes`, `animation:`, Tailwind `animate-*`) are forbidden, so that all motion lives in `src/design-system/tokens/tokens.css` and the primitives that use it, like `WorkingIndicator`.
 3. Arbitrary `rounded-[...]` Tailwind overrides are forbidden.
+4. Text below `4.5:1` against the surface behind it is forbidden. `--cad-ink-3` and `--cad-blue` are not text colours, and no text is set below `10.5px`.
 
 Use closed-variant primitives from `src/design-system/primitives/` or CSS variables from `src/design-system/tokens/tokens.css`.
+
+### Text Contrast
+
+Every piece of text must reach at least `4.5:1` against the surface directly behind it. The canvas is the hardest surface to clear, so measure against `--cad-paper` (`#F3F7FC`) and treat that number as the one that has to pass.
+
+| Token | Use for text | Ratio on `--cad-paper` |
+| --- | --- | --- |
+| `--cad-ink` | Every sentence somebody has to read to understand what they are looking at | `16.87:1` |
+| `--cad-ink-2` | Compact metadata only: a timestamp, a count, a filename, a status word | `6.97:1` |
+| `--cad-blue-ink` | Blue text: links, active tabs, ordinals, selection labels | `6.34:1` |
+| `--cad-teal-ink` | Teal text: completed and resolved status words | `5.09:1` |
+| `--cad-amber-ink` | Amber text: waiting and blocked status words | `4.67:1` |
+| `--cad-crimson-ink` | Crimson text: failure and anomaly status words | `5.84:1` |
+
+Not text colours:
+
+- `--cad-ink-3` is `3.12:1` on paper. It is a rule, divider and disabled-glyph colour, never a label.
+- `--cad-blue` is `4.49:1` on paper. It stays on borders, focus rings, fills, dots and progress strokes. Anywhere blue is the colour of a character, use `--cad-blue-ink`.
+- `--cad-teal`, `--cad-amber` and `--cad-crimson` are `2.96:1` to `4.37:1` on paper. They stay on dots, borders, fills and progress strokes, and text uses the `-ink` shade of the same hue so a status keeps its colour meaning.
+
+A sentence is never set in a lighter grey to make it quieter. If it has to recede, reduce its weight or set it in `font-mono` at a smaller size, and keep it `--cad-ink`.
+
+Nothing is set below `10.5px`. That floor covers mono captions, ruler coordinates, badge counts and table headers alike.
 
 ## Closed Primitives Catalogue
 

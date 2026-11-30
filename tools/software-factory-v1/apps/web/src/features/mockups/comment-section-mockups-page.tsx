@@ -106,7 +106,7 @@ export function CommentSectionMockupsPage(): ReactElement {
         </h1>
       </div>
 
-      <p className="m-0 max-w-[680px] text-[13px] leading-normal text-[var(--cad-ink-2)]">
+      <p className="m-0 max-w-[680px] text-[13px] leading-normal text-[var(--cad-ink)]">
         Eight options for the comment column in the epic workspace. Every option holds the same two
         comments against the same document, and every option keeps the unread reply marker on the
         comment that has one. Compare the eight at 1440 wide, and read how each column separates
@@ -128,7 +128,7 @@ export function CommentSectionMockupsPage(): ReactElement {
               <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
                 {showcase.name}
               </h2>
-              <p className="m-0 max-w-[720px] text-[13px] leading-normal text-[var(--cad-ink-2)]">
+              <p className="m-0 max-w-[720px] text-[13px] leading-normal text-[var(--cad-ink)]">
                 {showcase.difference}
               </p>
             </div>

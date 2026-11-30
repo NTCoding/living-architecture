@@ -11,8 +11,8 @@ export interface NotifyAgentButtonProps {
 }
 
 const STATE_CLASSES: Readonly<Record<NotifyAgentState, string>> = {
-  waiting: 'cursor-pointer text-[var(--cad-crimson)] hover:text-[var(--cad-ink)]',
-  read: 'cursor-default text-[var(--cad-teal)]',
+  waiting: 'cursor-pointer text-[var(--cad-crimson-ink)] hover:text-[var(--cad-ink)]',
+  read: 'cursor-default text-[var(--cad-teal-ink)]',
 }
 
 const STATE_LABELS: Readonly<Record<NotifyAgentState, string>> = {

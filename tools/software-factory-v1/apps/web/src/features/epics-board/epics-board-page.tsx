@@ -339,7 +339,7 @@ export function EpicsBoardPage(): ReactElement {
             />
           </div>
           {formError === null ? null : (
-            <div className="font-mono text-[11px] font-semibold text-[var(--cad-crimson)]">
+            <div className="font-mono text-[11px] font-semibold text-[var(--cad-crimson-ink)]">
               {formError}
             </div>
           )}

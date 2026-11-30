@@ -51,10 +51,10 @@ function renderNodeCircle(cx: number, state: FlowNodeState, label: string): Reac
 
 function getLabelColorClass(state: FlowNodeState): string {
   const colorMap: Readonly<Record<FlowNodeState, string>> = {
-    completed: 'text-[var(--cad-teal)] font-semibold',
-    active: 'text-[var(--cad-blue)] font-semibold',
-    anomaly: 'text-[var(--cad-crimson)] font-semibold',
-    pending: 'text-[var(--cad-ink-3)]',
+    completed: 'text-[var(--cad-teal-ink)] font-semibold',
+    active: 'text-[var(--cad-blue-ink)] font-semibold',
+    anomaly: 'text-[var(--cad-crimson-ink)] font-semibold',
+    pending: 'text-[var(--cad-ink-2)]',
   }
   return colorMap[state]
 }
@@ -91,7 +91,7 @@ export function FlowNodeStrip({ nodes }: Readonly<FlowNodeStripProps>): ReactEle
           return renderNodeCircle(cx, node.state, node.label)
         })}
       </svg>
-      <div className="flex justify-between font-mono text-[9.5px]">
+      <div className="flex justify-between font-mono text-[10.5px]">
         {visibleNodes.map((node) => (
           <span key={node.label} className={getLabelColorClass(node.state)}>
             {node.label}

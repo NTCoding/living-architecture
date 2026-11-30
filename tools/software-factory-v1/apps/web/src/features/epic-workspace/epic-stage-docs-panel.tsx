@@ -34,7 +34,7 @@ function RailExpandButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={title}
-      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
     >
       {direction === 'right' ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
     </button>
@@ -148,7 +148,7 @@ export function EpicStageDocsPanel({
 
       <div className="min-w-0 flex-1 space-y-2">
         {approvalRefusal === undefined ? null : (
-          <p className="m-0 rounded-cad border border-[var(--cad-crimson)]/40 bg-[var(--cad-crimson)]/5 px-3 py-2 text-[11.5px] text-[var(--cad-crimson)]">
+          <p className="m-0 rounded-cad border border-[var(--cad-crimson)]/40 bg-[var(--cad-crimson)]/5 px-3 py-2 text-[11.5px] text-[var(--cad-crimson-ink)]">
             {approvalRefusal}
           </p>
         )}

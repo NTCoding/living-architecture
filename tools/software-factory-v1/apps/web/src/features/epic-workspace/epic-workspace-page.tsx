@@ -51,7 +51,7 @@ function renderWorkspaceStateNotice(
 ): ReactElement | undefined {
   if (loading && workspace === undefined) {
     return (
-      <div className="font-mono text-[11px] text-[var(--cad-ink-3)]">
+      <div className="font-mono text-[11px] text-[var(--cad-ink-2)]">
         LOADING EPIC WORKSPACE…
       </div>
     )
@@ -165,13 +165,13 @@ export function EpicWorkspacePage(): ReactElement {
         >
           <Tabs.Trigger
             value="docs"
-            className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue)]"
+            className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue-ink)]"
           >
             PLANNING STAGES
           </Tabs.Trigger>
           <Tabs.Trigger
             value="tickets"
-            className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue)]"
+            className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue-ink)]"
           >
             {`MILESTONE TICKETS (${String(state.milestones?.milestones.length ?? 0)})`}
           </Tabs.Trigger>

@@ -82,7 +82,7 @@ function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): R
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         Problem definition
       </h2>
-      <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+      <p className="m-0 mb-6 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
         {`${String(QUESTIONS.length)} questions · ${String(answered)} answered · answer them in any order`}
       </p>
 
@@ -116,7 +116,7 @@ function FollowUpRound(): ReactElement {
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         Problem definition
       </h2>
-      <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+      <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
         Round 2 · the agent needs 2 more answers before it writes the draft
       </p>
 
@@ -124,7 +124,7 @@ function FollowUpRound(): ReactElement {
         <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           Round 1 · 4 answers sent
         </span>
-        <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">▸</span>
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">▸</span>
       </div>
 
       {FOLLOW_UP_QUESTIONS.map((question) => (
@@ -151,7 +151,7 @@ function WritingState(): ReactElement {
       </h2>
       <div className="rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-blue)]/6 p-3">
         <WorkingIndicator label="Writing the draft" />
-        <p className="m-0 mt-2 text-[12px] leading-relaxed text-[var(--cad-ink-2)]">
+        <p className="m-0 mt-2 text-[12px] leading-relaxed text-[var(--cad-ink)]">
           The agent has what it needs, so it writes the draft. Anything it had to interpret comes
           back to you as a comment on that passage.
         </p>

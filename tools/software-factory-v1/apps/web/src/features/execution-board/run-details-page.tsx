@@ -16,8 +16,8 @@ import { buildGanttSegments, buildTimeScaleTicks, formatDuration } from './timel
 const SEGMENT_TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
   neutral: 'bg-[var(--cad-line)] text-[var(--cad-ink-2)]',
   cobalt: 'bg-[var(--cad-blue)] text-white',
-  teal: 'bg-[var(--cad-teal)] text-white',
-  amber: 'bg-[var(--cad-amber)] text-white',
+  teal: 'bg-[var(--cad-teal-ink)] text-white',
+  amber: 'bg-[var(--cad-amber-ink)] text-white',
   crimson: 'bg-[var(--cad-crimson)] text-white',
 }
 
@@ -86,14 +86,14 @@ function RunGanttTimeline({
   const segments = buildGanttSegments(steps)
   return (
     <div className="space-y-2">
-      <div className="flex justify-between font-mono text-[9.5px] text-[var(--cad-ink-3)] uppercase">
+      <div className="flex justify-between font-mono text-[10.5px] text-[var(--cad-ink-2)] uppercase">
         <span>Step Duration Timeline (0 → {formatDuration(totalDurationSeconds)})</span>
         <span>Steps over 20m highlighted in crimson</span>
       </div>
       <div
         aria-hidden="true"
         data-testid={`time-scale-${String(issueNumber)}`}
-        className="flex justify-between border-b border-[var(--cad-line-soft)] pb-1 font-mono text-[9.5px] text-[var(--cad-ink-3)]"
+        className="flex justify-between border-b border-[var(--cad-line-soft)] pb-1 font-mono text-[10.5px] text-[var(--cad-ink-2)]"
       >
         {ticks.map((tick) => (
           <span key={tick}>{tick}</span>
@@ -109,7 +109,7 @@ function RunGanttTimeline({
             data-tone={segment.tone}
             aria-label={`${segment.step.label} ${formatDuration(segment.step.durationSeconds)}`}
             style={{ flexGrow: segment.growFactor, flexBasis: 0 }}
-            className={`flex min-w-0 items-center overflow-hidden rounded-cad px-2 font-mono text-[10px] font-semibold whitespace-nowrap ${SEGMENT_TONE_CLASSES[segment.tone]}`}
+            className={`flex min-w-0 items-center overflow-hidden rounded-cad px-2 font-mono text-[10.5px] font-semibold whitespace-nowrap ${SEGMENT_TONE_CLASSES[segment.tone]}`}
           >
             {segment.step.label} {formatDuration(segment.step.durationSeconds)}
           </li>
@@ -124,7 +124,7 @@ function RunVerdictsStrip({
 }: Readonly<{ readonly verdicts: readonly ReviewerVerdict[] }>): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--cad-line-soft)] pt-3">
-      <span className="font-mono text-[9.5px] font-semibold text-[var(--cad-ink-3)] uppercase">
+      <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase">
         Reviewers:
       </span>
       <ul
@@ -140,7 +140,7 @@ function RunVerdictsStrip({
             {verdict.detail === undefined ? (
               <Fragment />
             ) : (
-              <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
+              <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
                 ({verdict.detail})
               </span>
             )}
@@ -164,19 +164,19 @@ function RunDetailsHeader({
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
           <Link
             to="/in-progress"
-            className="font-semibold text-[var(--cad-blue)] no-underline hover:underline"
+            className="font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
           >
             ← Back to In Progress
           </Link>
           <span>·</span>
-          <span className="font-bold text-[var(--cad-blue)]">#{String(run.issueNumber)}</span>
+          <span className="font-bold text-[var(--cad-blue-ink)]">#{String(run.issueNumber)}</span>
           {run.epicSlug === undefined ? null : (
             <>
               <span>·</span>
               <span>EPIC</span>
               <Link
                 to={`/epics/${encodeURIComponent(run.epicSlug)}`}
-                className="text-[var(--cad-ink-2)] no-underline hover:text-[var(--cad-blue)] hover:underline"
+                className="text-[var(--cad-ink-2)] no-underline hover:text-[var(--cad-blue-ink)] hover:underline"
               >
                 {epicLabel ?? run.epicSlug}
               </Link>
@@ -201,7 +201,7 @@ function RunDetailsHeader({
             href={run.issueUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-mono text-[10.5px] text-[var(--cad-blue)] no-underline hover:underline"
+            className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
           >
             Issue ↗
           </a>
@@ -211,7 +211,7 @@ function RunDetailsHeader({
             href={run.prUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-mono text-[10.5px] text-[var(--cad-blue)] no-underline hover:underline"
+            className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
           >
             PR ↗
           </a>
@@ -263,7 +263,7 @@ export function RunDetailsPage(): ReactElement {
   }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick, runId])
 
   if (loading && run === undefined) {
-    return <div className="font-mono text-[11px] text-[var(--cad-ink-3)]">LOADING RUN DETAILS…</div>
+    return <div className="font-mono text-[11px] text-[var(--cad-ink-2)]">LOADING RUN DETAILS…</div>
   }
 
   if (errorMessage !== undefined && run === undefined) {
@@ -293,7 +293,7 @@ export function RunDetailsPage(): ReactElement {
       <div className="space-y-3">
         <Link
           to="/in-progress"
-          className="inline-flex font-mono text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
+          className="inline-flex font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
         >
           ← Back to In Progress
         </Link>
@@ -310,7 +310,7 @@ export function RunDetailsPage(): ReactElement {
       <RunDetailsHeader run={run} epicLabel={epicLabel} />
 
       {run.anomalySummary === undefined ? null : (
-        <div className="rounded-cad border border-[var(--cad-crimson)]/40 bg-[var(--cad-crimson)]/5 px-3 py-2 font-mono text-[11px] text-[var(--cad-crimson)]">
+        <div className="rounded-cad border border-[var(--cad-crimson)]/40 bg-[var(--cad-crimson)]/5 px-3 py-2 font-mono text-[11px] text-[var(--cad-crimson-ink)]">
           SLOW STEP · {run.anomalySummary}
         </div>
       )}

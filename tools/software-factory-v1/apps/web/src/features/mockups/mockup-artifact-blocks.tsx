@@ -34,11 +34,11 @@ export function AgentDiagramBlock({
             <span className="flex-1 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-paper)] px-2 py-2 text-center text-[11px] font-medium text-[var(--cad-ink)]">
               {node}
             </span>
-            {index < 3 ? <span className="text-[var(--cad-ink-3)]">→</span> : null}
+            {index < 3 ? <span className="text-[var(--cad-ink-2)]">→</span> : null}
           </div>
         ))}
       </div>
-      <figcaption className="mt-2 text-[11px] text-[var(--cad-ink-2)]">{caption}</figcaption>
+      <figcaption className="mt-2 text-[11px] text-[var(--cad-ink)]">{caption}</figcaption>
     </figure>
   )
 }
@@ -53,9 +53,7 @@ export function AnswerBox({
 
   return (
     <div
-      className={`rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2.5 text-[13px] leading-relaxed ${
-        answer === undefined ? 'text-[var(--cad-ink-3)]' : 'text-[var(--cad-ink)]'
-      }`}
+      className="rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2.5 text-[13px] leading-relaxed text-[var(--cad-ink)]"
       style={{ minHeight: `${String(lines * 21 + 20)}px` }}
     >
       {answer ?? placeholder}
@@ -70,7 +68,7 @@ export function MockupQuestions({
 }: Readonly<{ readonly questions: readonly string[]; readonly answered: number }>): ReactElement {
   return (
     <>
-      <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+      <p className="m-0 mb-6 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
         {`${String(questions.length)} questions · ${String(answered)} answered · answer them in any order`}
       </p>
       {questions.map((question, index) => {

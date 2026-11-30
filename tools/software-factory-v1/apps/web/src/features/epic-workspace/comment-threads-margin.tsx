@@ -35,10 +35,10 @@ interface ThreadItemProps {
 
 function renderThreadStatusTag(isDetached: boolean, isResolved: boolean): ReactElement | null {
   if (isDetached) {
-    return <span className="font-semibold text-[var(--cad-amber)]">DETACHED</span>
+    return <span className="font-semibold text-[var(--cad-amber-ink)]">DETACHED</span>
   }
   if (isResolved) {
-    return <span className="font-semibold text-[var(--cad-teal)]">RESOLVED</span>
+    return <span className="font-semibold text-[var(--cad-teal-ink)]">RESOLVED</span>
   }
   return null
 }
@@ -75,8 +75,8 @@ function ThreadItem({
       onClick={onSelect}
       className={`rounded-cad border bg-[var(--cad-glass-hi)] p-3 text-[12px] shadow-xs ${borderClass}`}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px]">
-        <span className="font-semibold text-[var(--cad-blue)]">THREAD // {thread.id}</span>
+      <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10.5px]">
+        <span className="font-semibold text-[var(--cad-blue-ink)]">THREAD // {thread.id}</span>
         <span className="flex items-center gap-2">
           {renderThreadStatusTag(isDetached, isResolved)}
           <button
@@ -86,14 +86,14 @@ function ThreadItem({
               event.stopPropagation()
               setExpanded(true)
             }}
-            className="cursor-pointer rounded-cad border border-[var(--cad-line)] px-1.5 py-0.5 text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+            className="cursor-pointer rounded-cad border border-[var(--cad-line)] px-1.5 py-0.5 text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
           >
             OPEN
           </button>
         </span>
       </div>
 
-      <p className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] leading-snug text-[var(--cad-ink-2)]">
+      <p className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] leading-snug text-[var(--cad-ink)]">
         {thread.anchor.quote}
       </p>
 
@@ -261,14 +261,14 @@ export function CommentThreadsMargin({
 
   return (
     <aside className="w-[256px] shrink-0 space-y-2.5" aria-label="Document margin threads">
-      <div className="flex h-9 items-center justify-between rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] pr-2 pl-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase shadow-xs">
+      <div className="flex h-9 items-center justify-between rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] pr-2 pl-3 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase shadow-xs">
         <span>Threads ({String(docThreads.length)})</span>
         <button
           type="button"
           onClick={onCollapse}
           aria-label="Collapse threads panel"
           title="Hide threads"
-          className="grid h-[22px] w-[22px] cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+          className="grid h-[22px] w-[22px] cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
         >
           <ChevronRight size={13} />
         </button>
@@ -278,10 +278,10 @@ export function CommentThreadsMargin({
         <Fragment />
       ) : (
         <div className="rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-glass-hi)] p-3 text-[12px] shadow-xs">
-          <div className="mb-1.5 font-mono text-[10px] font-semibold text-[var(--cad-blue)]">
+          <div className="mb-1.5 font-mono text-[10.5px] font-semibold text-[var(--cad-blue-ink)]">
             NEW THREAD · § {draftAnchor.headingPath}
           </div>
-          <blockquote className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] text-[var(--cad-ink-2)]">
+          <blockquote className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] text-[var(--cad-ink)]">
             {draftAnchor.quote}
           </blockquote>
           <form className="space-y-2" onSubmit={handleCreateSubmit}>

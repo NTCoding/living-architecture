@@ -32,7 +32,7 @@ export function LayerRail({
       aria-label="Primary work layers"
       className="cad-glass-panel flex w-[204px] shrink-0 flex-col overflow-hidden"
     >
-      <div className="flex h-9 items-center border-b border-[var(--cad-line-soft)] px-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
+      <div className="flex h-9 items-center border-b border-[var(--cad-line-soft)] px-3 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
         <span>Work Layers</span>
       </div>
 
@@ -40,7 +40,7 @@ export function LayerRail({
         {workItems.map((item) => {
           const activeClasses =
             item.active === true
-              ? 'bg-white font-bold text-[var(--cad-blue)] shadow-xs ring-1 ring-[var(--cad-blue)]/25'
+              ? 'bg-white font-bold text-[var(--cad-blue-ink)] shadow-xs ring-1 ring-[var(--cad-blue)]/25'
               : 'text-[var(--cad-ink-2)] hover:bg-[var(--cad-glass-hi)] hover:text-[var(--cad-ink)] font-medium'
           return (
             <button
@@ -55,7 +55,7 @@ export function LayerRail({
                 <span>{item.label}</span>
               </span>
               {item.count === undefined ? null : (
-                <span className="font-mono text-[10.5px] text-[var(--cad-ink-3)]">
+                <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
                   {item.count}
                 </span>
               )}
@@ -63,17 +63,17 @@ export function LayerRail({
           )
         })}
 
-        <div className="px-2 pt-3 pb-1 font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        <div className="px-2 pt-3 pb-1 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           Factory Blueprint
         </div>
         {futureItems.map((item) => (
           <div
             key={item.id}
             aria-disabled="true"
-            className="mb-0.5 flex items-center justify-between rounded-cad px-2.5 py-1.5 text-[12.5px] font-normal whitespace-nowrap text-[var(--cad-ink-3)]"
+            className="mb-0.5 flex items-center justify-between rounded-cad px-2.5 py-1.5 text-[12.5px] font-normal whitespace-nowrap text-[var(--cad-ink-2)]"
           >
             <span>{item.label}</span>
-            <span className="font-mono text-[9px]">SOON</span>
+            <span className="font-mono text-[10.5px]">SOON</span>
           </div>
         ))}
       </nav>

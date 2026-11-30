@@ -30,14 +30,14 @@ export function Modal({
                 {title}
               </Dialog.Title>
               {description === undefined ? null : (
-                <Dialog.Description className="mt-1 text-[12.5px] text-[var(--cad-ink-2)]">
+                <Dialog.Description className="mt-1 text-[12.5px] text-[var(--cad-ink)]">
                   {description}
                 </Dialog.Description>
               )}
             </div>
             <Dialog.Close
               aria-label="Close modal"
-              className="grid h-7 w-7 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+              className="grid h-7 w-7 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
             >
               <X size={14} />
             </Dialog.Close>

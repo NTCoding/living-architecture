@@ -17,7 +17,7 @@ export interface ButtonProps extends Readonly<
 
 const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   secondary:
-    'border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]',
+    'border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]',
   primary:
     'border-[var(--cad-navy)] bg-[var(--cad-navy)] text-white hover:border-[var(--cad-blue)] hover:bg-[var(--cad-blue)]',
   ghost:

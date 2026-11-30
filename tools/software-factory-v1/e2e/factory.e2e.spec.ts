@@ -1,11 +1,20 @@
 import { chromium } from 'playwright'
 import { afterAll, describe, expect, it } from 'vitest'
 import { FACTORY_URL, screenshotPath, startFactoryServer } from './support/factory-server'
+import { findTextContrastViolations, formatTextContrastViolation } from './support/text-contrast'
 
 const EPIC = 'software-factory-ux'
 const VIEWPORTS = [
   { label: '1440x900', width: 1440, height: 900 },
   { label: '1280x800', width: 1280, height: 800 },
+]
+
+const CONTRAST_ROUTES = [
+  '/__design-system',
+  '/__mockups/all-stages',
+  '/__mockups/stage-flow',
+  '/__mockups/comment-section',
+  '/__mockups/working-indicator',
 ]
 
 class FactoryE2eExpectationError extends Error {
@@ -119,6 +128,19 @@ describe('the factory web app on the live BFF', () => {
     await open('/__design-system')
 
     expect(await waitForText('Living CAD')).toContain('Living CAD')
+  })
+
+  it('keeps every mockup text run at or above 4.5:1 and 10.5px', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const failures: string[] = []
+
+    for (const route of CONTRAST_ROUTES) {
+      await open(route)
+      const violations = await findTextContrastViolations(page)
+      failures.push(...violations.map((violation) => formatTextContrastViolation(route, violation)))
+    }
+
+    expect(failures.join('\n')).toBe('')
   })
 
   it('captures a screenshot of every screen at both viewports', async () => {
