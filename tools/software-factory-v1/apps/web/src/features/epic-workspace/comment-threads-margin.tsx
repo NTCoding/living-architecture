@@ -5,7 +5,7 @@ import type {
 } from '@software-factory/planning-published-language'
 import { ChevronRight } from 'lucide-react'
 import { Fragment, useState, type ReactElement, type SyntheticEvent } from 'react'
-import { Button } from '../../design-system/primitives'
+import { Button, Modal } from '../../design-system/primitives'
 
 /** @riviere-role ui-component */
 export interface CommentThreadsMarginProps {
@@ -53,6 +53,7 @@ function ThreadItem({
   onReopen,
 }: Readonly<ThreadItemProps>): ReactElement {
   const [replyBody, setReplyBody] = useState('')
+  const [expanded, setExpanded] = useState(false)
   const isDetached = thread.anchorState === 'detached'
   const isResolved = thread.status === 'resolved'
   const borderClass = selected ? 'ring-1 ring-[var(--cad-blue)] border-[var(--cad-blue)]' : 'border-white/95'
@@ -76,7 +77,20 @@ function ThreadItem({
     >
       <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px]">
         <span className="font-semibold text-[var(--cad-blue)]">THREAD // {thread.id}</span>
-        {renderThreadStatusTag(isDetached, isResolved)}
+        <span className="flex items-center gap-2">
+          {renderThreadStatusTag(isDetached, isResolved)}
+          <button
+            type="button"
+            aria-label={`Open ${thread.id} full size`}
+            onClick={(event) => {
+              event.stopPropagation()
+              setExpanded(true)
+            }}
+            className="cursor-pointer rounded-cad border border-[var(--cad-line)] px-1.5 py-0.5 text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+          >
+            OPEN
+          </button>
+        </span>
       </div>
 
       <p className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] leading-snug text-[var(--cad-ink-2)]">
@@ -142,6 +156,76 @@ function ThreadItem({
           )}
         </div>
       </form>
+
+      <Modal
+        open={expanded}
+        onOpenChange={setExpanded}
+        title={`Thread ${thread.id}`}
+        description={`On the passage "${thread.anchor.quote}"`}
+      >
+        <div className="space-y-2">
+          <div className="space-y-2 rounded-cad border border-[var(--cad-line)] bg-white p-3">
+            {thread.messages.map((message) => (
+              <p
+                key={message.id}
+                className="m-0 text-[12.5px] leading-relaxed whitespace-pre-wrap text-[var(--cad-ink)]"
+              >
+                <b className="mr-1 capitalize">
+                  {message.author === 'agent' ? 'Agent:' : 'Nick:'}
+                </b>
+                {message.body}
+              </p>
+            ))}
+          </div>
+          <textarea
+            aria-label={`Reply to ${thread.id} full size`}
+            value={replyBody}
+            onChange={(event) => {
+              setReplyBody(event.target.value)
+            }}
+            rows={5}
+            placeholder="Reply. The box holds a long answer."
+            className="w-full rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1.5 text-[12.5px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+          />
+          <div className="flex items-center justify-end gap-2">
+            {isResolved ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  void onReopen()
+                }}
+              >
+                Reopen
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  void onResolve()
+                }}
+              >
+                Resolve
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busy || replyBody.trim().length === 0}
+              onClick={() => {
+                void onReply(replyBody).then(() => {
+                  setReplyBody('')
+                })
+              }}
+            >
+              Reply
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
