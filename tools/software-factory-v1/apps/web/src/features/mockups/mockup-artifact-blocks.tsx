@@ -15,12 +15,14 @@ export function AgentQuestionBlock({
   options,
   ownAnswerPlaceholder,
   position,
+  rows = 4,
 }: Readonly<{
   readonly question: string
   readonly why: string
   readonly options: readonly MockupOption[]
   readonly ownAnswerPlaceholder: string
   readonly position?: string
+  readonly rows?: number
 }>): ReactElement {
   return (
     <div className="my-4 rounded-cad border-2 border-[var(--cad-blue)] bg-[var(--cad-glass-hi)] p-3">
@@ -29,37 +31,42 @@ export function AgentQuestionBlock({
         <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{position ?? ''}</span>
       </div>
       <p className="m-0 mb-1 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</p>
-      <p className="m-0 mb-3 text-[11.5px] text-[var(--cad-ink-2)]">{why}</p>
+      <p className="m-0 mb-2 text-[11.5px] text-[var(--cad-ink-2)]">{why}</p>
 
-      <ul className="m-0 mb-3 list-none space-y-1.5 p-0">
-        {options.map((option) => (
-          <li key={option.label}>
-            <div
-              className={`flex items-start gap-2 rounded-cad border p-2 ${
-                option.selected === true
-                  ? 'border-[var(--cad-blue)] bg-[var(--cad-blue)]/8'
-                  : 'border-[var(--cad-line)] bg-white'
-              }`}
-            >
-              <span className="mt-[2px] grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full border border-[var(--cad-blue)]">
-                {option.selected === true ? (
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--cad-blue)]" />
-                ) : null}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[12.5px] font-medium text-[var(--cad-ink)]">
-                  {option.label}
+      <div className="mb-2 rounded-cad border border-[var(--cad-line)] bg-white px-2 py-2 text-[12px] text-[var(--cad-ink-3)]">
+        <div style={{ minHeight: `${String(rows * 18)}px` }}>{ownAnswerPlaceholder}</div>
+      </div>
+
+      {options.length === 0 ? null : (
+        <>
+          <div className="mb-1 font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+            Or start from one of these
+          </div>
+          <ul className="m-0 mb-2 list-none space-y-1 p-0">
+            {options.map((option) => (
+              <li
+                key={option.label}
+                className="flex items-start justify-between gap-2 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/60 p-2"
+              >
+                <span className="min-w-0">
+                  <span className="block text-[12px] font-medium text-[var(--cad-ink)]">
+                    {option.label}
+                  </span>
+                  <span className="block text-[11px] text-[var(--cad-ink-2)]">{option.detail}</span>
                 </span>
-                <span className="block text-[11px] text-[var(--cad-ink-2)]">{option.detail}</span>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
+                <span className="shrink-0 font-mono text-[10px] font-semibold text-[var(--cad-blue)]">
+                  USE THIS
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-[180px] flex-1 rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1.5 text-[11.5px] text-[var(--cad-ink-3)]">
-          {ownAnswerPlaceholder}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-[var(--cad-ink-3)]">
+          You can answer in your own words, and the agent will ask a follow up if an answer raises
+          one.
         </span>
         <Button variant="primary" size="sm">
           Answer

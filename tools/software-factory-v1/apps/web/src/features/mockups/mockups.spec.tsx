@@ -63,23 +63,24 @@ describe('planning mockup pages', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(/STEP 1 · THE QUESTIONNAIRE/)).toBeInTheDocument()
+    expect(screen.getByText(/The agent asks one question at a time/)).toBeInTheDocument()
   })
 
-  it('blocks approval while a comment is open and allows it once resolved', () => {
-    const blocked = render(
+  it('blocks approval while a comment is open and while the agent has a question about an edit', () => {
+    const withComment = render(
       <MemoryRouter initialEntries={['/__mockups/stage-flow?step=4']}>
         <StageFlowMockupsPage />
       </MemoryRouter>,
     )
     expect(screen.getByRole('button', { name: 'Approve problem definition' })).toBeDisabled()
-    blocked.unmount()
+    withComment.unmount()
 
     render(
       <MemoryRouter initialEntries={['/__mockups/stage-flow?step=5']}>
         <StageFlowMockupsPage />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('button', { name: 'Approve problem definition' })).toBeEnabled()
+    expect(screen.getByText(/cannot be approved yet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve problem definition' })).toBeDisabled()
   })
 })
