@@ -63,7 +63,7 @@ describe('planning mockup pages', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(/The agent asks one question at a time/)).toBeInTheDocument()
+    expect(screen.getByText(/answer them in any order/)).toBeInTheDocument()
   })
 
   it('blocks approval while a comment is open and while the agent has a question about an edit', () => {

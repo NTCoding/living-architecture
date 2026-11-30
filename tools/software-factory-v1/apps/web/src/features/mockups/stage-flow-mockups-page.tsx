@@ -3,28 +3,19 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Button, GlassPanel, StatusSignal } from '../../design-system/primitives'
 import { AgentQuestionBlock, MockupSection } from './mockup-artifact-blocks'
 
-const ANSWERED = [
-  {
-    question: 'Who has the problem?',
-    answer:
-      'Me. I run this repository on my own and the agents do the implementation work. There is nobody else who needs to look at the plan, so the problem is mine to carry rather than something a team shares.',
-  },
-  {
-    question: 'What is the problem?',
-    answer:
-      'Six epics are in flight at once and the state of each one lives in a file that I have to read with a command. I cannot see, from anywhere, which epic is waiting on me, so I work on whichever one I remember instead of the one that is stuck.',
-  },
-  {
-    question: 'Where and when does it happen?',
-    answer:
-      'At my desk, at the start of a session. The agents have been running overnight and I have to work out what changed, which is when I notice I have lost track.',
-  },
+const QUESTIONS = [
+  'Who has the problem?',
+  'What is the problem?',
+  'Where and when does it happen?',
+  'Why does it matter?',
 ]
 
-const OPEN_QUESTION = {
-  question: 'Which of those six epics is the one that keeps getting missed?',
-  why: 'You said you work on whichever one you remember. Name the one that gets missed and I can say what it is about it that makes it easy to forget.',
-}
+const EXAMPLE_ANSWERS = [
+  'Example answer, for layout only.',
+  'Example answer, for layout only. It runs to several sentences, because a problem and the people it affects do not fit on one line. That is the point of the box being this size.',
+  'Example answer, for layout only.',
+  'Example answer, for layout only.',
+]
 
 function EpicBadge(): ReactElement {
   return (
@@ -80,56 +71,57 @@ function StageRail(): ReactElement {
   )
 }
 
-function AnsweredAnswer({
-  question,
+function AnswerBox({
   answer,
-}: Readonly<{ readonly question: string; readonly answer: string }>): ReactElement {
+  rows,
+}: Readonly<{ readonly answer: string | undefined; readonly rows: number }>): ReactElement {
+  if (answer === undefined) {
+    return (
+      <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2 py-2 text-[12px] text-[var(--cad-ink-3)]">
+        <div style={{ minHeight: `${String(rows * 18)}px` }}>Your answer</div>
+      </div>
+    )
+  }
   return (
-    <div className="my-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 p-2.5">
-      <div className="mb-1 text-[11.5px] font-medium text-[var(--cad-ink-2)]">{question}</div>
-      <p className="m-0 whitespace-pre-line text-[12.5px] text-[var(--cad-ink)]">{answer}</p>
+    <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2 py-2 text-[12px] text-[var(--cad-ink)]">
+      <div style={{ minHeight: `${String(rows * 18)}px` }}>{answer}</div>
     </div>
   )
 }
 
-function Questionnaire({
-  answered,
-  withFollowUp,
-}: Readonly<{ readonly answered: number; readonly withFollowUp: boolean }>): ReactElement {
+function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): ReactElement {
   return (
     <>
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         Problem definition
       </h2>
       <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        The agent asks one question at a time · it writes the document once you have answered them
+        {`${String(QUESTIONS.length)} questions · ${String(answered)} answered · answer them in any order`}
       </p>
 
-      {ANSWERED.slice(0, answered).map((entry) => (
-        <AnsweredAnswer key={entry.question} question={entry.question} answer={entry.answer} />
+      {QUESTIONS.map((question, index) => (
+        <section key={question} className="mb-4 border-b border-[var(--cad-line-soft)] pb-3 last:border-b-0">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h3 className="m-0 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
+            <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
+              {index < answered ? 'ANSWERED' : 'NOT ANSWERED'}
+            </span>
+          </div>
+          <AnswerBox answer={index < answered ? EXAMPLE_ANSWERS[index] : undefined} rows={index < answered ? 3 : 2} />
+          <div className="mt-1.5 flex items-center justify-end gap-3">
+            {index < answered ? (
+              <>
+                <span className="font-mono text-[10px] text-[var(--cad-blue)]">EDIT ANSWER</span>
+                <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">CLEAR</span>
+              </>
+            ) : (
+              <Button variant="primary" size="sm">
+                Answer
+              </Button>
+            )}
+          </div>
+        </section>
       ))}
-
-      {withFollowUp ? (
-        <div className="my-2 flex items-center gap-2 rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-blue)]/6 px-2 py-1.5">
-          <StatusSignal label="FOLLOW UP" tone="cobalt" />
-          <span className="text-[11.5px] text-[var(--cad-ink-2)]">
-            Your first answer raised this one, so the questionnaire is longer than the 3 the agent
-            started with.
-          </span>
-        </div>
-      ) : null}
-
-      <AgentQuestionBlock
-        position={`QUESTION ${String(answered + 1)} · ${withFollowUp ? 'ASKED BECAUSE OF THE LAST ANSWER' : 'FROM THE STAGE'}`}
-        question={OPEN_QUESTION.question}
-        why={OPEN_QUESTION.why}
-        rows={3}
-        options={[
-          { label: 'Éclair Filters', detail: 'It is the one that sits at architecture drafting.' },
-          { label: 'Cross-Repo Graph Linking', detail: 'It never leaves problem definition.' },
-        ]}
-        ownAnswerPlaceholder="Type your answer. It can be several sentences, and it can name more than one epic."
-      />
     </>
   )
 }
@@ -141,28 +133,30 @@ function AnswersPanel({ changedSince }: Readonly<{ readonly changedSince: boolea
         <span className="font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
           What this document was built from
         </span>
-        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">5 ANSWERS</span>
+        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
+          {`${String(QUESTIONS.length)} ANSWERS`}
+        </span>
       </div>
       {changedSince ? (
         <div className="mb-2 rounded-cad border border-[var(--cad-amber)]/50 bg-[var(--cad-amber)]/6 p-2">
           <StatusSignal label="THE DOCUMENT CHANGED AFTER THESE WERE ANSWERED" tone="amber" />
           <p className="m-0 mt-1 text-[11.5px] text-[var(--cad-ink)]">
-            You rewrote section 2 an hour after answering question 2. The agent re-read the change
-            and says answer 2 no longer describes what section 2 now claims.
+            You edited section 2 after answering these. The agent re-read the edit and has asked you
+            whether one of the answers still stands.
           </p>
         </div>
       ) : null}
       <ol className="m-0 list-none space-y-1 p-0">
-        {ANSWERED.map((entry, index) => (
-          <li key={entry.question} className="flex items-start gap-2 text-[11.5px]">
+        {QUESTIONS.map((question, index) => (
+          <li key={question} className="flex items-start gap-2 text-[11.5px]">
             <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
               A{String(index + 1)}
             </span>
             <span className="text-[var(--cad-ink-2)]">
-              {entry.question}
+              {question}
               {changedSince && index === 1 ? (
                 <span className="ml-1 font-mono text-[10px] font-semibold text-[var(--cad-amber)]">
-                  OUT OF DATE
+                  NEEDS CHECKING
                 </span>
               ) : null}
             </span>
@@ -231,8 +225,8 @@ function WrittenDocument({
         <MockupSection title="3. The agent's question about your edit">
           <AgentQuestionBlock
             position="FOLLOW UP · ASKED AFTER YOUR EDIT"
-            question="Your sentence says nothing tells you which epic is waiting. Does answer 2 still describe the problem, or has it changed?"
-            why="The document and the answer now say different things, and the stage cannot be approved until they agree."
+            question="You changed section 2 after answering the questions. Does your answer to the second question still stand?"
+            why="The document and that answer may now say different things, and the stage stays blocked until they agree."
             rows={3}
             options={[
               {
@@ -278,11 +272,41 @@ export function StageFlowMockupsPage(): ReactElement {
   const step = Number(searchParams.get('step') ?? '1')
 
   const steps = [
-    { ordinal: 1, label: 'Question 1', body: <Questionnaire answered={0} withFollowUp={false} />, gate: 'The agent needs your answers', openComments: 0 },
-    { ordinal: 2, label: 'Answer, then a follow up', body: <Questionnaire answered={3} withFollowUp />, gate: 'The agent needs your answers', openComments: 0 },
-    { ordinal: 3, label: 'All answered, the agent writes', body: <Questionnaire answered={3} withFollowUp={false} />, gate: 'The agent is writing the first version', openComments: 0 },
-    { ordinal: 4, label: 'You comment, approval is blocked', body: <WrittenDocument openComments={1} changedSince={false} />, gate: 'Waiting for you: 1 open comment', openComments: 1 },
-    { ordinal: 5, label: 'You edit it, the agent re-checks', body: <WrittenDocument openComments={0} changedSince />, gate: 'The agent needs one answer about your edit', openComments: 0 },
+    {
+      ordinal: 1,
+      label: 'The questions, none answered',
+      body: <Questionnaire answered={0} />,
+      gate: 'The agent needs your answers',
+      openComments: 0,
+    },
+    {
+      ordinal: 2,
+      label: 'Two answered, two left',
+      body: <Questionnaire answered={2} />,
+      gate: 'The agent needs your answers',
+      openComments: 0,
+    },
+    {
+      ordinal: 3,
+      label: 'All answered, the agent writes',
+      body: <Questionnaire answered={4} />,
+      gate: 'The agent is writing the first version',
+      openComments: 0,
+    },
+    {
+      ordinal: 4,
+      label: 'You comment, approval is blocked',
+      body: <WrittenDocument openComments={1} changedSince={false} />,
+      gate: 'Waiting for you: 1 open comment',
+      openComments: 1,
+    },
+    {
+      ordinal: 5,
+      label: 'You edit it, the agent re-checks',
+      body: <WrittenDocument openComments={0} changedSince />,
+      gate: 'The agent needs one answer about your edit',
+      openComments: 0,
+    },
   ]
 
   const current = steps.find((candidate) => candidate.ordinal === step) ?? steps[0]
