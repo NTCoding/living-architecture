@@ -17,6 +17,13 @@ export {
   type ThreadStatus,
 } from './published-language/planning-enums'
 export {
+  parsePlanningQuestion,
+  parsePlanningStageQuestions,
+  type PlanningQuestion,
+  type PlanningQuestionOption,
+  type PlanningStageQuestions,
+} from './published-language/planning-questions'
+export {
   PLANNING_HUMAN_GATES,
   PLANNING_STAGE_RAIL_STATES,
   type PlanningHumanGate,
