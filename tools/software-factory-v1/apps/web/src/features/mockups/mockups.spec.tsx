@@ -31,11 +31,17 @@ describe('stage flow mockups', () => {
     expect(screen.getByText(/answer them in any order/)).toBeInTheDocument()
   })
 
-  it('shows the four starting questions with one save control each', () => {
+  it('saves the whole questionnaire once, and only once every question has an answer', () => {
     renderStep(1)
 
-    expect(screen.getAllByRole('button', { name: 'Save answer' })).toHaveLength(4)
-    expect(screen.getByText(/answer them in any order/)).toBeInTheDocument()
+    expect(screen.getAllByText('Your answer')).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Finish the questionnaire' })).toBeDisabled()
+  })
+
+  it('keeps the finish control disabled while a question is unanswered', () => {
+    renderStep(2)
+
+    expect(screen.getByRole('button', { name: 'Finish the questionnaire' })).toBeDisabled()
   })
 
   it('shows the agent state in one icon, and it turns green once you press it', async () => {

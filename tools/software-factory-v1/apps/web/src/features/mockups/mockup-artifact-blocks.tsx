@@ -85,14 +85,14 @@ export function MockupQuestions({
               answer={isAnswered ? 'Example answer for layout only.' : undefined}
               placeholder="Your answer"
             />
-            <div className="mt-2 flex items-center justify-end">
-              <Button variant="secondary" size="sm">
-                Save answer
-              </Button>
-            </div>
           </section>
         )
       })}
+      <div className="flex items-center justify-end">
+        <Button variant="primary" size="md" disabled={answered < questions.length}>
+          Finish the questionnaire
+        </Button>
+      </div>
     </>
   )
 }

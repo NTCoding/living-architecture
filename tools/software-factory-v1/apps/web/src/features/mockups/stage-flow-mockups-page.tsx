@@ -92,14 +92,14 @@ function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): R
           <section key={question} className="mb-7 last:mb-0">
             <h3 className="m-0 mb-2 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
             <AnswerBox answer={isAnswered ? answer : undefined} placeholder="Your answer" />
-            <div className="mt-2 flex items-center justify-end">
-              <Button variant="secondary" size="sm">
-                Save answer
-              </Button>
-            </div>
           </section>
         )
       })}
+      <div className="flex items-center justify-end">
+        <Button variant="primary" size="md" disabled={answered < QUESTIONS.length}>
+          Finish the questionnaire
+        </Button>
+      </div>
     </>
   )
 }
