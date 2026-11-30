@@ -147,11 +147,6 @@ export function EpicStageDocsPanel({
         {selectedRailRow === undefined ? null : (
           <StageGateBar
             row={selectedRailRow}
-            nextStageLabel={
-              workspace.stageRail.find(
-                (candidate) => candidate.ordinal === selectedRailRow.ordinal + 1,
-              )?.label
-            }
             openCommentCount={openCommentCount}
             busy={busy}
             onApprove={() => {

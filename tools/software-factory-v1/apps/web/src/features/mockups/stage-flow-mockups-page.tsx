@@ -204,9 +204,6 @@ export function StageFlowMockupsPage(): ReactElement {
   const steps = [
     {
       ordinal: 1,
-      theAgent: 'Asked its 4 starting questions',
-      you: 'Answer them in any order',
-      then: 'It writes the document from your answers',
       label: 'The 4 starting questions',
       body: <Questionnaire answered={0} />,
       threads: NO_THREADS,
@@ -214,9 +211,6 @@ export function StageFlowMockupsPage(): ReactElement {
     },
     {
       ordinal: 2,
-      theAgent: 'Asked its 4 starting questions',
-      you: 'Finish the 2 you have left',
-      then: 'It writes the document from your answers',
       label: 'Two answered, boxes grown',
       body: <Questionnaire answered={2} />,
       threads: NO_THREADS,
@@ -224,9 +218,6 @@ export function StageFlowMockupsPage(): ReactElement {
     },
     {
       ordinal: 3,
-      theAgent: 'Read all 4 answers and started writing',
-      you: 'Nothing',
-      then: 'The first version appears, with its comments',
       label: 'All answered, the agent writes',
       body: <WritingState />,
       threads: NO_THREADS,
@@ -234,9 +225,6 @@ export function StageFlowMockupsPage(): ReactElement {
     },
     {
       ordinal: 4,
-      theAgent: 'Wrote the first version and commented on section 2',
-      you: 'Read it and answer its comment',
-      then: 'Approval needs every comment resolved',
       label: 'The agent proposes in a comment',
       body: <WrittenDocument changedSinceAgentRead={false} />,
       threads: COMMENT_THREADS,
@@ -244,9 +232,6 @@ export function StageFlowMockupsPage(): ReactElement {
     },
     {
       ordinal: 5,
-      theAgent: 'Read the diff after you notified it',
-      you: 'Answer its comment about your edit',
-      then: 'Approval needs every comment resolved',
       label: 'You edit it and tell the agent',
       body: <WrittenDocument changedSinceAgentRead />,
       threads: EDIT_THREADS,
@@ -254,9 +239,6 @@ export function StageFlowMockupsPage(): ReactElement {
     },
     {
       ordinal: 6,
-      theAgent: 'Read the diff after you notified it',
-      you: 'Answer its comment in the modal',
-      then: 'Approval needs every comment resolved',
       label: 'One comment opened full size',
       body: <WrittenDocument changedSinceAgentRead />,
       threads: EDIT_THREADS,
@@ -302,9 +284,6 @@ export function StageFlowMockupsPage(): ReactElement {
       <MockupWorkspace
         ordinal={1}
         label="Problem definition"
-        theAgent={current.theAgent}
-        you={current.you}
-        then={current.then}
         openComments={current.openComments}
         fileName="problem-definition.md"
         threads={current.threads}

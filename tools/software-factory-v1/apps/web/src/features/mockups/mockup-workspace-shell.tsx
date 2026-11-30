@@ -1,6 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
 import { GlassPanel, StatusSignal } from '../../design-system/primitives'
-import { StageBanner } from './mockup-stage-banner'
 import { ThreadMargin, type MockupThread } from './mockup-thread-card'
 
 const STAGE_LABELS = [
@@ -140,9 +139,6 @@ function CommentsColumn({
 export function MockupWorkspace({
   ordinal,
   label,
-  theAgent,
-  you,
-  then,
   openComments,
   fileName,
   threads,
@@ -151,9 +147,6 @@ export function MockupWorkspace({
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly theAgent: string
-  readonly you: string
-  readonly then: string
   readonly openComments: number
   readonly fileName: string
   readonly threads: readonly MockupThread[]
@@ -176,7 +169,6 @@ export function MockupWorkspace({
             setCommentsOpen((previous) => !previous)
           }}
         />
-        <StageBanner theAgent={theAgent} you={you} then={then} />
         <GlassPanel elevated padding="md">
           <article className="cad-prose-measure mx-auto">{children}</article>
         </GlassPanel>

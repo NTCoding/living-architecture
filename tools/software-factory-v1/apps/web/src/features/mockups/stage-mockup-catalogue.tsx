@@ -13,9 +13,6 @@ import { MockupApproveBar, MockupWorkspace } from './mockup-workspace-shell'
 interface StageMockup {
   readonly ordinal: number
   readonly label: string
-  readonly theAgent: string
-  readonly you: string
-  readonly then: string
   readonly fileName: string
   readonly openComments: number
   readonly threads: readonly MockupThread[]
@@ -25,9 +22,6 @@ interface StageMockup {
 interface StageMockup {
   readonly ordinal: number
   readonly label: string
-  readonly theAgent: string
-  readonly you: string
-  readonly then: string
   readonly fileName: string
   readonly openComments: number
   readonly threads: readonly MockupThread[]
@@ -42,9 +36,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 2,
     label: 'Solution exploration',
-    theAgent: 'Asked its 3 starting questions',
-    you: 'Answer them in any order',
-    then: 'It writes the exploration from your answers',
     fileName: 'solution-exploration.md',
     openComments: 0,
     threads: mockupThreads('none'),
@@ -64,9 +55,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 3,
     label: 'PRD drafting',
-    theAgent: 'Drafted the PRD from the two approved artefacts',
-    you: 'Read it and comment on anything wrong',
-    then: 'It answers your comment and edits the draft',
     fileName: 'prd.md',
     openComments: 1,
     threads: mockupThreads('draft'),
@@ -94,9 +82,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 4,
     label: 'PRD approval',
-    theAgent: 'Ran the PRD checks and sent you the PRD',
-    you: 'Read it, comment, then approve',
-    then: 'Approval needs every comment resolved',
     fileName: 'prd.md',
     openComments: 1,
     threads: mockupThreads('approval'),
@@ -127,9 +112,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 5,
     label: 'Architecture drafting',
-    theAgent: 'Drafted the architecture from the approved PRD',
-    you: 'Answer the question in its comment',
-    then: 'It writes the sections that question blocks',
     fileName: 'architecture.md',
     openComments: 1,
     threads: mockupThreads('question'),
@@ -153,9 +135,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 6,
     label: 'Architecture approval',
-    theAgent: 'Ran the architecture checks and sent you the document',
-    you: 'Read it, then approve',
-    then: 'Approval needs every comment resolved',
     fileName: 'architecture.md',
     openComments: 0,
     threads: mockupThreads('none'),
@@ -184,9 +163,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 7,
     label: 'Dogfooding',
-    theAgent: 'Listed 2 blockers',
-    you: 'Name the epic that runs delivery first',
-    then: 'It clears the blocker and moves on',
     fileName: 'dogfooding.md',
     openComments: 1,
     threads: mockupThreads('blocker'),
@@ -212,9 +188,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 8,
     label: 'Delivery planning',
-    theAgent: 'Drafted M1 and is writing M2',
-    you: 'Answer the question in its comment',
-    then: 'It finishes the plan and asks you to approve',
     fileName: 'delivery.md',
     openComments: 1,
     threads: mockupThreads('delivery'),
@@ -250,9 +223,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 9,
     label: 'Task creation',
-    theAgent: 'Created 3 of 6 issues',
-    you: 'Nothing',
-    then: 'It finishes the issues and the epic is planned',
     fileName: 'no document',
     openComments: 0,
     threads: mockupThreads('none'),
@@ -293,9 +263,6 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 10,
     label: 'Planning complete',
-    theAgent: 'Finished planning',
-    you: 'Nothing',
-    then: 'Implementation runs per issue',
     fileName: 'milestone tickets',
     openComments: 0,
     threads: mockupThreads('none'),
@@ -335,9 +302,6 @@ export function StageMockupCatalogue({
     <MockupWorkspace
       ordinal={mockup.ordinal}
       label={mockup.label}
-      theAgent={mockup.theAgent}
-      you={mockup.you}
-      then={mockup.then}
       openComments={mockup.openComments}
       fileName={mockup.fileName}
       threads={mockup.threads}
