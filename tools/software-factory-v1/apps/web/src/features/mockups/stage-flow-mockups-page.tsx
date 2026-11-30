@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { Button, GlassPanel } from '../../design-system/primitives'
 import { AnswerBox, MockupSection } from './mockup-artifact-blocks'
 import { ThreadModal, type MockupThread } from './mockup-thread-card'
-import { MockupChrome } from './mockup-chrome'
 import { MockupEpicBadge, MockupWorkspace } from './mockup-workspace-shell'
 
 const QUESTIONS = [
@@ -254,15 +253,6 @@ export function StageFlowMockupsPage(): ReactElement {
 
   return (
     <section aria-label="Stage flow mockups" className="space-y-3">
-      <MockupChrome
-        path="/__mockups/stage-flow"
-        paramName="step"
-        activeValue={String(current.ordinal)}
-        links={steps.map((candidate) => ({
-          value: String(candidate.ordinal),
-          label: `${String(candidate.ordinal)} · ${candidate.label}`,
-        }))}
-      />
 
       <div className="flex items-center gap-2.5">
         <MockupEpicBadge />

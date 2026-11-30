@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MockupChrome } from './mockup-chrome'
 import { StageMockupCatalogue, StageThread } from './stage-mockup-catalogue'
 import { MockupEpicBadge } from './mockup-workspace-shell'
 
@@ -18,15 +17,6 @@ export function AllStagesMockupsPage(): ReactElement {
 
   return (
     <section aria-label="All stages mockups" className="space-y-3">
-      <MockupChrome
-        path="/__mockups/all-stages"
-        paramName="stage"
-        activeValue={String(stage)}
-        links={STAGE_NUMBERS.map((ordinal) => ({
-          value: String(ordinal),
-          label: String(ordinal),
-        }))}
-      />
       <div className="flex items-center gap-2.5">
         <MockupEpicBadge />
         <h1 className="m-0 font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
