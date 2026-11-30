@@ -97,7 +97,45 @@ function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): R
       })}
       <div className="flex items-center justify-end">
         <Button variant="primary" size="md" disabled={answered < QUESTIONS.length}>
-          Finish the questionnaire
+          Send the answers
+        </Button>
+      </div>
+    </>
+  )
+}
+
+const FOLLOW_UP_QUESTIONS = [
+  'Who signs off a change to this repository?',
+  'How often do the 6 epics change stage in a week?',
+]
+
+function FollowUpRound(): ReactElement {
+  return (
+    <>
+      <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
+        Problem definition
+      </h2>
+      <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        Round 2 · the agent needs 2 more answers before it writes the draft
+      </p>
+
+      <div className="mb-6 flex items-center justify-between gap-3 rounded-cad border border-[var(--cad-line-soft)] px-3 py-2">
+        <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
+          Round 1 · 4 answers sent
+        </span>
+        <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">▸</span>
+      </div>
+
+      {FOLLOW_UP_QUESTIONS.map((question) => (
+        <section key={question} className="mb-6 last:mb-0">
+          <h3 className="m-0 mb-2 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
+          <AnswerBox answer={undefined} placeholder="Your answer" />
+        </section>
+      ))}
+
+      <div className="flex items-center justify-end">
+        <Button variant="primary" size="md" disabled>
+          Send the answers
         </Button>
       </div>
     </>
@@ -113,8 +151,8 @@ function WritingState(): ReactElement {
       <div className="rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-blue)]/6 p-3">
         <WorkingIndicator label="Writing the draft" />
         <p className="m-0 mt-2 text-[12px] leading-relaxed text-[var(--cad-ink-2)]">
-          The draft is written from your 4 answers. Anything the agent has to interpret comes back to
-          you as a comment on that passage.
+          The agent has what it needs, so it writes the draft. Anything it had to interpret comes
+          back to you as a comment on that passage.
         </p>
       </div>
     </>
@@ -128,7 +166,7 @@ function WrittenDocument(): ReactElement {
         Problem definition
       </h2>
       <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        Written from your 4 answers
+        Written from your 6 answers
       </p>
 
       <MockupSection title="1. Who has the problem">
@@ -167,45 +205,43 @@ export function StageFlowMockupsPage(): ReactElement {
   const steps = [
     {
       ordinal: 1,
-      label: 'The 4 starting questions',
       body: <Questionnaire answered={0} />,
       threads: NO_THREADS,
-      openComments: 0,
     },
     {
       ordinal: 2,
-      label: 'Two answered, boxes grown',
       body: <Questionnaire answered={2} />,
       threads: NO_THREADS,
-      openComments: 0,
     },
     {
       ordinal: 3,
-      label: 'All answered, the agent writes',
-      body: <WritingState />,
+      body: <Questionnaire answered={4} />,
       threads: NO_THREADS,
-      openComments: 0,
     },
     {
       ordinal: 4,
-      label: 'The agent proposes in a comment',
-      body: <WrittenDocument />,
-      threads: COMMENT_THREADS,
-      openComments: 0,
+      body: <FollowUpRound />,
+      threads: NO_THREADS,
     },
     {
       ordinal: 5,
-      label: 'You edit it and tell the agent',
-      body: <WrittenDocument />,
-      threads: EDIT_THREADS,
-      openComments: 0,
+      body: <WritingState />,
+      threads: NO_THREADS,
     },
     {
       ordinal: 6,
-      label: 'One comment opened full size',
+      body: <WrittenDocument />,
+      threads: COMMENT_THREADS,
+    },
+    {
+      ordinal: 7,
       body: <WrittenDocument />,
       threads: EDIT_THREADS,
-      openComments: 0,
+    },
+    {
+      ordinal: 8,
+      body: <WrittenDocument />,
+      threads: EDIT_THREADS,
     },
   ]
 
@@ -215,7 +251,7 @@ export function StageFlowMockupsPage(): ReactElement {
   }
 
   const notifyState: NotifyAgentState =
-    current.ordinal === 5 && !notifyPressed ? 'waiting' : 'read'
+    current.ordinal === 7 && !notifyPressed ? 'waiting' : 'read'
 
   return (
     <section aria-label="Stage flow mockups" className="space-y-3">
@@ -231,7 +267,7 @@ export function StageFlowMockupsPage(): ReactElement {
         ordinal={1}
         label="Problem definition"
         notify={
-          current.ordinal < 4 ? undefined : (
+          current.ordinal < 6 ? undefined : (
             <NotifyAgentButton state={notifyState} onNotify={() => { setNotifyPressed(true) }} />
           )
         }
@@ -242,7 +278,7 @@ export function StageFlowMockupsPage(): ReactElement {
         {current.body}
       </MockupWorkspace>
 
-      {current.ordinal !== 6 || current.threads[0] === undefined ? null : (
+      {current.ordinal !== 8 || current.threads[0] === undefined ? null : (
         <ThreadModal thread={current.threads[0]} open onOpenChange={() => undefined} />
       )}
     </section>
