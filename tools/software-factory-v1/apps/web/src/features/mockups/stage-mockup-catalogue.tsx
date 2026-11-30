@@ -4,94 +4,18 @@ import {
   AgentDiagramBlock,
   MockupQuestions,
   MockupSection,
-  SectionApprovalRow,
 } from './mockup-artifact-blocks'
+import { mockupThreads } from './mockup-stage-threads'
 import type { MockupThread } from './mockup-thread-card'
-import { MockupApproveBar, MockupWorkspace } from './mockup-workspace-shell'
 import { ThreadModal } from './mockup-thread-card'
-
-const NO_THREADS: readonly MockupThread[] = []
-
-/** @riviere-role ui-component */
-const DRAFT_THREAD: readonly MockupThread[] = [
-  {
-    id: 'C-01',
-    anchor: 'section 2',
-    status: 'open',
-    you: 'That sentence is a claim about the product. Say what I cannot do instead.',
-    agent: 'Rewritten. Take it or pick the other wording.',
-    options: [
-      { label: 'Nothing tells me which epic is waiting', detail: 'Names what you cannot do.' },
-      { label: 'I run a command per epic', detail: 'Names the cost instead.' },
-    ],
-  },
-]
-
-/** @riviere-role ui-component */
-const APPROVAL_THREAD: readonly MockupThread[] = [
-  {
-    id: 'C-04',
-    anchor: 'requirement 3',
-    status: 'open',
-    you: 'Recording who approved a stage is an audit trail, not a requirement.',
-    agent: 'You asked for approvals to be visible to someone else, and that needs a record. Say if you would rather drop it and I will take the requirement out.',
-  },
-  {
-    id: 'C-03',
-    anchor: 'problem summary',
-    status: 'resolved',
-    you: 'Six epics is an example, not a number in the problem.',
-    agent: 'Removed the number.',
-  },
-]
-
-/** @riviere-role ui-component */
-const QUESTION_THREAD: readonly MockupThread[] = [
-  {
-    id: 'C-01',
-    anchor: 'section 3',
-    status: 'open',
-    you: 'Why does the stage machine live in the planning packages?',
-    agent: 'Because the web app and the CLI both read it. I cannot write the rest of this section until you answer the question below.',
-    options: [
-      { label: 'Yes, the BFF may run the agent', detail: 'Then the stage machine only serves reads.' },
-      { label: 'No, the BFF only queues work', detail: 'Then it needs a queue and a runner.' },
-    ],
-  },
-]
-
-/** @riviere-role ui-component */
-const BLOCKER_THREAD: readonly MockupThread[] = [
-  {
-    id: 'C-01',
-    anchor: 'blocker 1',
-    status: 'open',
-    you: 'Éclair Filters runs delivery first.',
-    agent: 'Noted. That clears blocker 1, and blocker 2 clears itself when task creation runs on a page for the first time.',
-  },
-]
-
-/** @riviere-role ui-component */
-const DELIVERY_THREAD: readonly MockupThread[] = [
-  {
-    id: 'C-01',
-    anchor: 'M1',
-    status: 'open',
-    you: 'M1 and M2 ships as two releases, not one.',
-    agent: 'Split. I need one more answer before the plan is whole.',
-    options: [
-      { label: 'Two releases', detail: 'M1 ships when the rail works.' },
-      { label: 'One release', detail: 'Nothing ships until the comments work too.' },
-    ],
-  },
-]
-
-
+import { MockupApproveBar, MockupWorkspace } from './mockup-workspace-shell'
 
 interface StageMockup {
   readonly ordinal: number
   readonly label: string
-  readonly gate: string
+  readonly theAgent: string
+  readonly you: string
+  readonly then: string
   readonly fileName: string
   readonly openComments: number
   readonly threads: readonly MockupThread[]
@@ -101,7 +25,9 @@ interface StageMockup {
 interface StageMockup {
   readonly ordinal: number
   readonly label: string
-  readonly gate: string
+  readonly theAgent: string
+  readonly you: string
+  readonly then: string
   readonly fileName: string
   readonly openComments: number
   readonly threads: readonly MockupThread[]
@@ -116,10 +42,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 2,
     label: 'Solution exploration',
-    gate: 'The agent needs your answers',
+    theAgent: 'Asked its 3 starting questions',
+    you: 'Answer them in any order',
+    then: 'It writes the exploration from your answers',
     fileName: 'solution-exploration.md',
     openComments: 0,
-    threads: NO_THREADS,
+    threads: mockupThreads('none'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
@@ -136,10 +64,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 3,
     label: 'PRD drafting',
-    gate: 'The agent is drafting, 1 open comment',
+    theAgent: 'Drafted the PRD from the two approved artefacts',
+    you: 'Read it and comment on anything wrong',
+    then: 'It answers your comment and edits the draft',
     fileName: 'prd.md',
     openComments: 1,
-    threads: DRAFT_THREAD,
+    threads: mockupThreads('draft'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">PRD</h2>
@@ -164,20 +94,22 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 4,
     label: 'PRD approval',
-    gate: 'Waiting for you: 1 open comment on a requirement',
+    theAgent: 'Ran the PRD checks and sent you the PRD',
+    you: 'Read it, comment, then approve',
+    then: 'Approval needs every comment resolved',
     fileName: 'prd.md',
     openComments: 1,
-    threads: APPROVAL_THREAD,
+    threads: mockupThreads('approval'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">PRD</h2>
-        <MockupSection title="1. Problem summary" approval={<SectionApprovalRow approved />}>
+        <MockupSection title="1. Problem summary">
           <p className="m-0">
             Planning state is invisible outside a terminal, so a maintainer running several epics
             cannot tell which one is waiting on them.
           </p>
         </MockupSection>
-        <MockupSection title="3. Requirements" approval={<SectionApprovalRow approved={false} />}>
+        <MockupSection title="3. Requirements">
           <ul className="m-0 list-disc space-y-1 pl-4">
             <li>The page states the stage the epic is in and what it waits for.</li>
             <li>A comment on a passage is the only thing you answer.</li>
@@ -195,10 +127,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 5,
     label: 'Architecture drafting',
-    gate: 'The agent is drafting, 1 open comment',
+    theAgent: 'Drafted the architecture from the approved PRD',
+    you: 'Answer the question in its comment',
+    then: 'It writes the sections that question blocks',
     fileName: 'architecture.md',
     openComments: 1,
-    threads: QUESTION_THREAD,
+    threads: mockupThreads('question'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
@@ -219,22 +153,24 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 6,
     label: 'Architecture approval',
-    gate: 'Waiting for you to approve the architecture',
+    theAgent: 'Ran the architecture checks and sent you the document',
+    you: 'Read it, then approve',
+    then: 'Approval needs every comment resolved',
     fileName: 'architecture.md',
     openComments: 0,
-    threads: NO_THREADS,
+    threads: mockupThreads('none'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
           Architecture
         </h2>
-        <MockupSection title="1. Where the pieces sit" approval={<SectionApprovalRow approved />}>
+        <MockupSection title="1. Where the pieces sit">
           <p className="m-0">
             The stage machine lives in the planning packages. The BFF is the only process that reads
             them for the page.
           </p>
         </MockupSection>
-        <MockupSection title="2. What this rules out" approval={<SectionApprovalRow approved />}>
+        <MockupSection title="2. What this rules out">
           <p className="m-0">Queueing answers for another process, because the page answers you.</p>
         </MockupSection>
         <MockupApproveBar
@@ -248,10 +184,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 7,
     label: 'Dogfooding',
-    gate: 'The agent needs your answers',
+    theAgent: 'Listed 2 blockers',
+    you: 'Name the epic that runs delivery first',
+    then: 'It clears the blocker and moves on',
     fileName: 'dogfooding.md',
     openComments: 1,
-    threads: BLOCKER_THREAD,
+    threads: mockupThreads('blocker'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
@@ -274,10 +212,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 8,
     label: 'Delivery planning',
-    gate: 'The agent is drafting M2, 1 open comment',
+    theAgent: 'Drafted M1 and is writing M2',
+    you: 'Answer the question in its comment',
+    then: 'It finishes the plan and asks you to approve',
     fileName: 'delivery.md',
     openComments: 1,
-    threads: DELIVERY_THREAD,
+    threads: mockupThreads('delivery'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
@@ -310,10 +250,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 9,
     label: 'Task creation',
-    gate: 'The agent is creating the 4th of 6 issues',
+    theAgent: 'Created 3 of 6 issues',
+    you: 'Nothing',
+    then: 'It finishes the issues and the epic is planned',
     fileName: 'no document',
     openComments: 0,
-    threads: NO_THREADS,
+    threads: mockupThreads('none'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
@@ -351,10 +293,12 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 10,
     label: 'Planning complete',
-    gate: 'Planning is finished',
+    theAgent: 'Finished planning',
+    you: 'Nothing',
+    then: 'Implementation runs per issue',
     fileName: 'milestone tickets',
     openComments: 0,
-    threads: NO_THREADS,
+    threads: mockupThreads('none'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
@@ -391,7 +335,9 @@ export function StageMockupCatalogue({
     <MockupWorkspace
       ordinal={mockup.ordinal}
       label={mockup.label}
-      gate={mockup.gate}
+      theAgent={mockup.theAgent}
+      you={mockup.you}
+      then={mockup.then}
       openComments={mockup.openComments}
       fileName={mockup.fileName}
       threads={mockup.threads}

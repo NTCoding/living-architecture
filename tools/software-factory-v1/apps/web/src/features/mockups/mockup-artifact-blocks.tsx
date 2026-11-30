@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { Button, StatusSignal } from '../../design-system/primitives'
+import { Button } from '../../design-system/primitives'
 
 /** @riviere-role ui-component */
 export function MockupSection({
@@ -19,27 +19,6 @@ export function MockupSection({
       </div>
       <div className="text-[12.5px] leading-relaxed text-[var(--cad-ink)]">{children}</div>
     </section>
-  )
-}
-
-/** @riviere-role ui-component */
-export function SectionApprovalRow({
-  approved,
-  approvedBy,
-}: Readonly<{
-  readonly approved: boolean
-  readonly approvedBy?: string
-}>): ReactElement {
-  if (approved) {
-    return <StatusSignal label={`APPROVED · ${approvedBy ?? 'YOU'}`} tone="teal" />
-  }
-  return (
-    <div className="flex items-center gap-2">
-      <StatusSignal label="NOT APPROVED" tone="amber" />
-      <Button variant="secondary" size="sm">
-        Approve section
-      </Button>
-    </div>
   )
 }
 

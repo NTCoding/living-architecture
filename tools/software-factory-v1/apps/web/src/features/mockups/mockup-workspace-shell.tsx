@@ -1,5 +1,6 @@
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { GlassPanel, StatusSignal } from '../../design-system/primitives'
+import { StageBanner } from './mockup-stage-banner'
 import { ThreadMargin, type MockupThread } from './mockup-thread-card'
 
 const STAGE_LABELS = [
@@ -82,15 +83,17 @@ export function MockupStageRail({
 export function MockupStageBar({
   ordinal,
   label,
-  gate,
   openComments,
   fileName,
+  commentsOpen,
+  onToggleComments,
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly gate: string
   readonly openComments: number
   readonly fileName: string
+  readonly commentsOpen: boolean
+  readonly onToggleComments: () => void
 }>): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
@@ -99,24 +102,47 @@ export function MockupStageBar({
           label={`STAGE ${String(ordinal)} OF 10 · ${label.toUpperCase()}`}
           tone="amber"
         />
-        <span className="text-[12px] text-[var(--cad-ink-2)]">{gate}</span>
       </div>
       <div className="flex items-center gap-2">
-        <StatusSignal
-          label={`${String(openComments)} OPEN COMMENTS`}
-          tone={openComments === 0 ? 'teal' : 'amber'}
-        />
+        <button
+          type="button"
+          onClick={onToggleComments}
+          className="cursor-pointer rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-1 font-mono text-[9.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+        >
+          {`${commentsOpen ? 'Hide' : 'Show'} comments · ${String(openComments)} open`}
+        </button>
         <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{fileName}</span>
       </div>
     </div>
   )
 }
 
+function CommentsColumn({
+  threads,
+  emptyMargin,
+}: Readonly<{
+  readonly threads: readonly MockupThread[]
+  readonly emptyMargin: string
+}>): ReactElement {
+  if (threads.length === 0) {
+    return (
+      <div className="w-[260px] shrink-0">
+        <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink-3)]">
+          {emptyMargin}
+        </div>
+      </div>
+    )
+  }
+  return <ThreadMargin threads={threads} />
+}
+
 /** @riviere-role ui-component */
 export function MockupWorkspace({
   ordinal,
   label,
-  gate,
+  theAgent,
+  you,
+  then,
   openComments,
   fileName,
   threads,
@@ -125,13 +151,16 @@ export function MockupWorkspace({
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly gate: string
+  readonly theAgent: string
+  readonly you: string
+  readonly then: string
   readonly openComments: number
   readonly fileName: string
   readonly threads: readonly MockupThread[]
   readonly emptyMargin: string
   readonly children: ReactNode
 }>): ReactElement {
+  const [commentsOpen, setCommentsOpen] = useState(true)
   return (
     <div className="flex items-start gap-3">
       <MockupStageRail selectedOrdinal={ordinal} />
@@ -140,24 +169,20 @@ export function MockupWorkspace({
         <MockupStageBar
           ordinal={ordinal}
           label={label}
-          gate={gate}
           openComments={openComments}
           fileName={fileName}
+          commentsOpen={commentsOpen}
+          onToggleComments={() => {
+            setCommentsOpen((previous) => !previous)
+          }}
         />
+        <StageBanner theAgent={theAgent} you={you} then={then} />
         <GlassPanel elevated padding="md">
           <article className="cad-prose-measure mx-auto">{children}</article>
         </GlassPanel>
       </div>
 
-      {threads.length === 0 ? (
-        <div className="w-[260px] shrink-0">
-          <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink-3)]">
-            {emptyMargin}
-          </div>
-        </div>
-      ) : (
-        <ThreadMargin threads={threads} />
-      )}
+      {commentsOpen ? <CommentsColumn threads={threads} emptyMargin={emptyMargin} /> : null}
     </div>
   )
 }

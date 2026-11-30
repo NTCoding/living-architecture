@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, GlassPanel, StatusSignal } from '../../design-system/primitives'
-import { AnswerBox, MockupSection, SectionApprovalRow } from './mockup-artifact-blocks'
-import { ThreadMargin, ThreadModal, type MockupThread } from './mockup-thread-card'
+import { Button, GlassPanel } from '../../design-system/primitives'
+import { AnswerBox, MockupSection } from './mockup-artifact-blocks'
+import { ThreadModal, type MockupThread } from './mockup-thread-card'
+import { MockupEpicBadge, MockupWorkspace } from './mockup-workspace-shell'
 
 const QUESTIONS = [
   'Who has the problem?',
@@ -56,59 +57,7 @@ const EDIT_THREADS: readonly MockupThread[] = [
   },
 ]
 
-function EpicBadge(): ReactElement {
-  return (
-    <span className="flex items-center gap-1 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--cad-navy)]">
-      EP-15
-      <span className="text-[var(--cad-ink-3)]">▾</span>
-    </span>
-  )
-}
 
-function StageRail(): ReactElement {
-  const rows = [
-    'Problem definition',
-    'Solution exploration',
-    'PRD drafting',
-    'PRD approval',
-    'Architecture drafting',
-    'Architecture approval',
-    'Dogfooding',
-    'Delivery planning',
-    'Task creation',
-    'Planning complete',
-  ]
-  return (
-    <nav
-      aria-label="Mockup stage rail"
-      className="w-[210px] shrink-0 overflow-hidden rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] shadow-xs"
-    >
-      <div className="flex h-9 items-center border-b border-[var(--cad-line-soft)] px-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
-        Stages (10)
-      </div>
-      <ol className="m-0 list-none p-0">
-        {rows.map((label, index) => (
-          <li
-            key={label}
-            className={`flex items-center justify-between border-b border-[var(--cad-line-soft)] px-2.5 py-2 text-[12px] last:border-b-0 ${
-              index === 0
-                ? 'bg-[var(--cad-blue)]/8 font-semibold text-[var(--cad-blue)]'
-                : 'text-[var(--cad-ink-3)]'
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              {label}
-            </span>
-            <span className="font-mono text-[10.5px]">{index === 0 ? '▶' : '·'}</span>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  )
-}
 
 function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): ReactElement {
   return (
@@ -205,7 +154,7 @@ function WrittenDocument({
         </div>
       ) : null}
 
-      <MockupSection title="1. Who has the problem" approval={<SectionApprovalRow approved />}>
+      <MockupSection title="1. Who has the problem">
         <p className="m-0">
           The maintainer who runs this repository alone, with AI agents doing the implementation
           work.
@@ -255,48 +204,60 @@ export function StageFlowMockupsPage(): ReactElement {
   const steps = [
     {
       ordinal: 1,
+      theAgent: 'Asked its 4 starting questions',
+      you: 'Answer them in any order',
+      then: 'It writes the document from your answers',
       label: 'The 4 starting questions',
-      gate: 'The agent needs your answers',
       body: <Questionnaire answered={0} />,
       threads: NO_THREADS,
       openComments: 0,
     },
     {
       ordinal: 2,
+      theAgent: 'Asked its 4 starting questions',
+      you: 'Finish the 2 you have left',
+      then: 'It writes the document from your answers',
       label: 'Two answered, boxes grown',
-      gate: 'The agent needs your answers',
       body: <Questionnaire answered={2} />,
       threads: NO_THREADS,
       openComments: 0,
     },
     {
       ordinal: 3,
+      theAgent: 'Read all 4 answers and started writing',
+      you: 'Nothing',
+      then: 'The first version appears, with its comments',
       label: 'All answered, the agent writes',
-      gate: 'The agent is writing the first version',
       body: <WritingState />,
       threads: NO_THREADS,
       openComments: 0,
     },
     {
       ordinal: 4,
+      theAgent: 'Wrote the first version and commented on section 2',
+      you: 'Read it and answer its comment',
+      then: 'Approval needs every comment resolved',
       label: 'The agent proposes in a comment',
-      gate: 'Waiting for you: 1 open comment',
       body: <WrittenDocument changedSinceAgentRead={false} />,
       threads: COMMENT_THREADS,
       openComments: 1,
     },
     {
       ordinal: 5,
+      theAgent: 'Read the diff after you notified it',
+      you: 'Answer its comment about your edit',
+      then: 'Approval needs every comment resolved',
       label: 'You edit it and tell the agent',
-      gate: 'Waiting for you: the agent asked about your edit',
       body: <WrittenDocument changedSinceAgentRead />,
       threads: EDIT_THREADS,
       openComments: 1,
     },
     {
       ordinal: 6,
+      theAgent: 'Read the diff after you notified it',
+      you: 'Answer its comment in the modal',
+      then: 'Approval needs every comment resolved',
       label: 'One comment opened full size',
-      gate: 'Waiting for you: the agent asked about your edit',
       body: <WrittenDocument changedSinceAgentRead />,
       threads: EDIT_THREADS,
       openComments: 1,
@@ -312,7 +273,7 @@ export function StageFlowMockupsPage(): ReactElement {
     <section aria-label="Stage flow mockups" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <EpicBadge />
+          <MockupEpicBadge />
           <h1 className="m-0 font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
             Software Factory UX
           </h1>
@@ -338,41 +299,19 @@ export function StageFlowMockupsPage(): ReactElement {
         </div>
       </div>
 
-      <div className="flex items-start gap-3">
-        <StageRail />
-
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusSignal label="STAGE 1 OF 10 · PROBLEM DEFINITION" tone="amber" />
-              <span className="text-[12px] text-[var(--cad-ink-2)]">{current.gate}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <StatusSignal
-                label={`${String(current.openComments)} OPEN COMMENTS`}
-                tone={current.openComments === 0 ? 'teal' : 'amber'}
-              />
-              <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
-                problem-definition.md
-              </span>
-            </div>
-          </div>
-
-          <GlassPanel elevated padding="md">
-            <article className="cad-prose-measure mx-auto">{current.body}</article>
-          </GlassPanel>
-        </div>
-
-        {current.threads.length === 0 ? (
-          <div className="w-[260px] shrink-0">
-            <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink-3)]">
-              NO COMMENTS YET. SELECT ANY TEXT ON THE PAGE TO START ONE.
-            </div>
-          </div>
-        ) : (
-          <ThreadMargin threads={current.threads} />
-        )}
-      </div>
+      <MockupWorkspace
+        ordinal={1}
+        label="Problem definition"
+        theAgent={current.theAgent}
+        you={current.you}
+        then={current.then}
+        openComments={current.openComments}
+        fileName="problem-definition.md"
+        threads={current.threads}
+        emptyMargin="NO COMMENTS YET. SELECT ANY TEXT ON THE PAGE TO START ONE."
+      >
+        {current.body}
+      </MockupWorkspace>
 
       {current.ordinal !== 6 || current.threads[0] === undefined ? null : (
         <ThreadModal thread={current.threads[0]} open onOpenChange={() => undefined} />
