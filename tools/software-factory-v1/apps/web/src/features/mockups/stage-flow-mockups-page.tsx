@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, GlassPanel, StatusSignal } from '../../design-system/primitives'
-import { AgentQuestionBlock, MockupSection } from './mockup-artifact-blocks'
+import { AnswerBox, MockupSection, SectionApprovalRow } from './mockup-artifact-blocks'
+import { ThreadMargin, type MockupThread } from './mockup-thread-card'
 
 const QUESTIONS = [
   'Who has the problem?',
@@ -11,10 +12,48 @@ const QUESTIONS = [
 ]
 
 const EXAMPLE_ANSWERS = [
-  'Example answer, for layout only.',
-  'Example answer, for layout only. It runs to several sentences, because a problem and the people it affects do not fit on one line. That is the point of the box being this size.',
-  'Example answer, for layout only.',
-  'Example answer, for layout only.',
+  'Example answer for layout only. It runs to 3 lines, because the box grows with what you write and a problem statement rarely fits in one sentence.',
+  'Example answer for layout only. A long answer takes the box to 5 or 6 lines, and the box grows as you type rather than scrolling inside a fixed height.',
+  undefined,
+  undefined,
+]
+
+const COMMENT_THREADS: readonly MockupThread[] = [
+  {
+    id: 'C-01',
+    anchor: 'section 2',
+    status: 'open',
+    you: 'That sentence is a claim about the product. Say what I cannot do instead.',
+    agent: 'Changed to what you cannot do. I also want your ruling on the wording before I touch the section again.',
+    options: [
+      { label: 'Nothing tells me which epic is waiting', detail: 'Names the thing you cannot do.' },
+      { label: 'I have to run a command per epic', detail: 'Names the cost instead.' },
+    ],
+  },
+  {
+    id: 'C-02',
+    anchor: 'section 1',
+    status: 'resolved',
+    you: 'Name the person, not the role.',
+    agent: 'Named. Resolve this when you are happy.',
+  },
+]
+
+const NO_THREADS: readonly MockupThread[] = []
+
+const EDIT_THREADS: readonly MockupThread[] = [
+  {
+    id: 'C-03',
+    anchor: 'your edit to section 2',
+    status: 'open',
+    you: 'Notify the agent about the 3 changes on this page.',
+    agent:
+      'I read the diff. Section 2 no longer says what your second answer says. Does that answer still stand?',
+    options: [
+      { label: 'The answer still stands', detail: 'The edit was only wording.' },
+      { label: 'The answer is out of date', detail: 'Ask the question again.' },
+    ],
+  },
 ]
 
 function EpicBadge(): ReactElement {
@@ -71,117 +110,102 @@ function StageRail(): ReactElement {
   )
 }
 
-function AnswerBox({
-  answer,
-  rows,
-}: Readonly<{ readonly answer: string | undefined; readonly rows: number }>): ReactElement {
-  if (answer === undefined) {
-    return (
-      <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2 py-2 text-[12px] text-[var(--cad-ink-3)]">
-        <div style={{ minHeight: `${String(rows * 18)}px` }}>Your answer</div>
-      </div>
-    )
-  }
-  return (
-    <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2 py-2 text-[12px] text-[var(--cad-ink)]">
-      <div style={{ minHeight: `${String(rows * 18)}px` }}>{answer}</div>
-    </div>
-  )
-}
-
 function Questionnaire({ answered }: Readonly<{ readonly answered: number }>): ReactElement {
   return (
     <>
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         Problem definition
       </h2>
-      <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+      <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
         {`${String(QUESTIONS.length)} questions · ${String(answered)} answered · answer them in any order`}
       </p>
 
-      {QUESTIONS.map((question, index) => (
-        <section key={question} className="mb-4 border-b border-[var(--cad-line-soft)] pb-3 last:border-b-0">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h3 className="m-0 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
-            <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
-              {index < answered ? 'ANSWERED' : 'NOT ANSWERED'}
-            </span>
-          </div>
-          <AnswerBox answer={index < answered ? EXAMPLE_ANSWERS[index] : undefined} rows={index < answered ? 3 : 2} />
-          <div className="mt-1.5 flex items-center justify-end gap-3">
-            {index < answered ? (
-              <>
-                <span className="font-mono text-[10px] text-[var(--cad-blue)]">EDIT ANSWER</span>
-                <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">CLEAR</span>
-              </>
-            ) : (
-              <Button variant="primary" size="sm">
-                Answer
-              </Button>
-            )}
-          </div>
-        </section>
-      ))}
+      {QUESTIONS.map((question, index) => {
+        const answer = EXAMPLE_ANSWERS[index]
+        const isAnswered = index < answered && answer !== undefined
+        return (
+          <section key={question} className="mb-7 last:mb-0">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="m-0 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</h3>
+              <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
+                {isAnswered ? 'ANSWERED' : 'NOT ANSWERED'}
+              </span>
+            </div>
+            <AnswerBox answer={isAnswered ? answer : undefined} placeholder="Your answer" />
+            <div className="mt-2 flex items-center justify-end gap-3">
+              {isAnswered ? (
+                <>
+                  <span className="font-mono text-[10px] text-[var(--cad-blue)]">EDIT ANSWER</span>
+                  <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">CLEAR</span>
+                </>
+              ) : (
+                <Button variant="primary" size="sm">
+                  Answer
+                </Button>
+              )}
+            </div>
+          </section>
+        )
+      })}
     </>
   )
 }
 
-function AnswersPanel({ changedSince }: Readonly<{ readonly changedSince: boolean }>): ReactElement {
+function WritingState(): ReactElement {
   return (
-    <div className="mt-4 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-          What this document was built from
-        </span>
-        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
-          {`${String(QUESTIONS.length)} ANSWERS`}
-        </span>
-      </div>
-      {changedSince ? (
-        <div className="mb-2 rounded-cad border border-[var(--cad-amber)]/50 bg-[var(--cad-amber)]/6 p-2">
-          <StatusSignal label="THE DOCUMENT CHANGED AFTER THESE WERE ANSWERED" tone="amber" />
-          <p className="m-0 mt-1 text-[11.5px] text-[var(--cad-ink)]">
-            You edited section 2 after answering these. The agent re-read the edit and has asked you
-            whether one of the answers still stands.
-          </p>
+    <>
+      <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
+        Problem definition
+      </h2>
+      <p className="m-0 mb-6 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+        4 questions answered · the agent is writing the first version
+      </p>
+      <div className="rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-blue)]/6 p-3">
+        <div className="flex items-center gap-2">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--cad-blue)]" />
+          <span className="text-[12.5px] font-semibold text-[var(--cad-ink)]">
+            Writing section 2 of 4
+          </span>
         </div>
-      ) : null}
-      <ol className="m-0 list-none space-y-1 p-0">
-        {QUESTIONS.map((question, index) => (
-          <li key={question} className="flex items-start gap-2 text-[11.5px]">
-            <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
-              A{String(index + 1)}
-            </span>
-            <span className="text-[var(--cad-ink-2)]">
-              {question}
-              {changedSince && index === 1 ? (
-                <span className="ml-1 font-mono text-[10px] font-semibold text-[var(--cad-amber)]">
-                  NEEDS CHECKING
-                </span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
+        <p className="m-0 mt-2 text-[12px] text-[var(--cad-ink-2)]">
+          The document is written from your 4 answers and nothing else. When it is done you get a
+          comment from the agent on anything it had to interpret.
+        </p>
+      </div>
+    </>
   )
 }
 
 function WrittenDocument({
-  openComments,
-  changedSince,
-}: Readonly<{ readonly openComments: number; readonly changedSince: boolean }>): ReactElement {
-  const blocked = openComments > 0 || changedSince
+  changedSinceAgentRead,
+}: Readonly<{ readonly changedSinceAgentRead: boolean }>): ReactElement {
+  const threads = changedSinceAgentRead ? EDIT_THREADS : COMMENT_THREADS
+  const openCount = threads.filter((thread) => thread.status === 'open').length
+  const blocked = openCount > 0
+
   return (
     <>
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         Problem definition
       </h2>
       <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        Written by the agent from your answers · you can edit it, and it notices when you do
+        {changedSinceAgentRead
+          ? '3 changes since the agent last read this'
+          : 'Written from your 4 answers · first version'}
       </p>
 
-      <MockupSection title="1. Who has the problem">
+      {changedSinceAgentRead ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-amber)]/50 bg-[var(--cad-amber)]/6 px-3 py-2">
+          <span className="text-[12px] text-[var(--cad-ink)]">
+            The agent does not watch this page. Tell it when you have finished changing it.
+          </span>
+          <Button variant="secondary" size="sm">
+            Notify the agent
+          </Button>
+        </div>
+      ) : null}
+
+      <MockupSection title="1. Who has the problem" approval={<SectionApprovalRow approved />}>
         <p className="m-0">
           The maintainer who runs this repository alone, with AI agents doing the implementation
           work.
@@ -196,63 +220,22 @@ function WrittenDocument({
             Nothing in the repository says which epic is waiting on the maintainer.
           </span>
         </p>
-        {changedSince ? (
-          <p className="m-0 mt-2 rounded-cad border border-[var(--cad-amber)]/50 bg-[var(--cad-amber)]/6 px-2 py-1.5 text-[11.5px] text-[var(--cad-ink)]">
-            You wrote this sentence after answering the questionnaire. The agent has read it and
-            asked about it in section 3.
-          </p>
-        ) : null}
-        {openComments === 0 ? null : (
-          <div className="mt-2 rounded-cad border border-[var(--cad-amber)]/50 bg-[var(--cad-amber)]/6 p-2">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="font-mono text-[10px] font-semibold text-[var(--cad-amber)]">
-                C-01 · ON THE HIGHLIGHTED SENTENCE
-              </span>
-              <StatusSignal label="OPEN" tone="amber" />
-            </div>
-            <p className="m-0 mb-1 text-[11.5px] text-[var(--cad-ink)]">
-              <b>You:</b> That is a claim about the product. Say what I cannot do instead.
-            </p>
-            <p className="m-0 text-[11.5px] text-[var(--cad-ink-2)]">
-              <b>Agent:</b> Changed to what you cannot do. Resolve this when you are happy with the
-              sentence.
-            </p>
-          </div>
-        )}
       </MockupSection>
 
-      {changedSince ? (
-        <MockupSection title="3. The agent's question about your edit">
-          <AgentQuestionBlock
-            position="FOLLOW UP · ASKED AFTER YOUR EDIT"
-            question="You changed section 2 after answering the questions. Does your answer to the second question still stand?"
-            why="The document and that answer may now say different things, and the stage stays blocked until they agree."
-            rows={3}
-            options={[
-              {
-                label: 'Answer 2 still stands',
-                detail: 'I am saying the same thing in different words.',
-              },
-              {
-                label: 'Answer 2 is out of date',
-                detail: 'Ask me the question again and I will answer it properly.',
-              },
-            ]}
-            ownAnswerPlaceholder="Type your answer."
-          />
-        </MockupSection>
-      ) : null}
+      <MockupSection title="3. Where and when it happens">
+        <p className="m-0">
+          At the maintainer's desk, at the start of a session, after the agents have run overnight.
+        </p>
+      </MockupSection>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 px-3 py-2">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 px-3 py-2.5">
         <div>
           <div className="text-[12.5px] font-semibold text-[var(--cad-ink)]">
-            {blocked
-              ? 'This stage cannot be approved yet.'
-              : 'Every comment is resolved and the document matches your answers.'}
+            {blocked ? 'This stage cannot be approved yet.' : 'This stage can be approved.'}
           </div>
           <div className="text-[11px] text-[var(--cad-ink-2)]">
             {blocked
-              ? 'The domain refuses the approval while a comment is open or the agent has an unanswered question.'
+              ? `${String(openCount)} open comment. The domain refuses the approval while one is open.`
               : 'Approving records who approved it and moves the epic to stage 2.'}
           </div>
         </div>
@@ -260,8 +243,6 @@ function WrittenDocument({
           Approve problem definition
         </Button>
       </div>
-
-      <AnswersPanel changedSince={changedSince} />
     </>
   )
 }
@@ -274,38 +255,43 @@ export function StageFlowMockupsPage(): ReactElement {
   const steps = [
     {
       ordinal: 1,
-      label: 'The questions, none answered',
-      body: <Questionnaire answered={0} />,
+      label: 'The 4 starting questions',
       gate: 'The agent needs your answers',
+      body: <Questionnaire answered={0} />,
+      threads: NO_THREADS,
       openComments: 0,
     },
     {
       ordinal: 2,
-      label: 'Two answered, two left',
-      body: <Questionnaire answered={2} />,
+      label: 'Two answered, boxes grown',
       gate: 'The agent needs your answers',
+      body: <Questionnaire answered={2} />,
+      threads: NO_THREADS,
       openComments: 0,
     },
     {
       ordinal: 3,
       label: 'All answered, the agent writes',
-      body: <Questionnaire answered={4} />,
       gate: 'The agent is writing the first version',
+      body: <WritingState />,
+      threads: NO_THREADS,
       openComments: 0,
     },
     {
       ordinal: 4,
-      label: 'You comment, approval is blocked',
-      body: <WrittenDocument openComments={1} changedSince={false} />,
+      label: 'The agent proposes in a comment',
       gate: 'Waiting for you: 1 open comment',
+      body: <WrittenDocument changedSinceAgentRead={false} />,
+      threads: COMMENT_THREADS,
       openComments: 1,
     },
     {
       ordinal: 5,
-      label: 'You edit it, the agent re-checks',
-      body: <WrittenDocument openComments={0} changedSince />,
-      gate: 'The agent needs one answer about your edit',
-      openComments: 0,
+      label: 'You edit it and tell the agent',
+      gate: 'Waiting for you: the agent asked about your edit',
+      body: <WrittenDocument changedSinceAgentRead />,
+      threads: EDIT_THREADS,
+      openComments: 1,
     },
   ]
 
@@ -368,6 +354,16 @@ export function StageFlowMockupsPage(): ReactElement {
             <article className="cad-prose-measure mx-auto">{current.body}</article>
           </GlassPanel>
         </div>
+
+        {current.threads.length === 0 ? (
+          <div className="w-[260px] shrink-0">
+            <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink-3)]">
+              NO COMMENTS YET. SELECT ANY TEXT ON THE PAGE TO START ONE.
+            </div>
+          </div>
+        ) : (
+          <ThreadMargin threads={current.threads} expandedId={current.threads[0]?.id} />
+        )}
       </div>
     </section>
   )
