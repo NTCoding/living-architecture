@@ -8,9 +8,10 @@ import {
   type NotifyAgentState,
   WorkingIndicator,
 } from '../../design-system/primitives'
-import { AnswerBox, MockupSection } from './mockup-artifact-blocks'
+import { AnswerBox } from './mockup-artifact-blocks'
 import { ThreadModal, type MockupThread } from './mockup-thread-card'
 import { MockupEpicBadge, MockupWorkspace } from './mockup-workspace-shell'
+import { MockupWrittenDocument } from './mockup-written-document'
 
 const QUESTIONS = [
   'Who has the problem?',
@@ -159,43 +160,6 @@ function WritingState(): ReactElement {
   )
 }
 
-function WrittenDocument(): ReactElement {
-  return (
-    <>
-      <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
-        Problem definition
-      </h2>
-      <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        Written from your 6 answers
-      </p>
-
-      <MockupSection title="1. Who has the problem">
-        <p className="m-0">
-          The maintainer who runs this repository alone, with AI agents doing the implementation
-          work.
-        </p>
-      </MockupSection>
-
-      <MockupSection title="2. What is the problem">
-        <p className="m-0">
-          Six epics are in flight at once and the state of each one lives in a file that only a
-          command can read.{' '}
-          <span className="rounded-cad bg-[var(--cad-blue)]/12 px-0.5">
-            Nothing in the repository says which epic is waiting on the maintainer.
-          </span>
-        </p>
-      </MockupSection>
-
-      <MockupSection title="3. Where and when it happens">
-        <p className="m-0">
-          At the maintainer's desk, at the start of a session, after the agents have run overnight.
-        </p>
-      </MockupSection>
-
-    </>
-  )
-}
-
 /** @riviere-role ui-page */
 export function StageFlowMockupsPage(): ReactElement {
   const [searchParams] = useSearchParams()
@@ -230,17 +194,17 @@ export function StageFlowMockupsPage(): ReactElement {
     },
     {
       ordinal: 6,
-      body: <WrittenDocument />,
+      body: <MockupWrittenDocument />,
       threads: COMMENT_THREADS,
     },
     {
       ordinal: 7,
-      body: <WrittenDocument />,
+      body: <MockupWrittenDocument />,
       threads: EDIT_THREADS,
     },
     {
       ordinal: 8,
-      body: <WrittenDocument />,
+      body: <MockupWrittenDocument />,
       threads: EDIT_THREADS,
     },
   ]
