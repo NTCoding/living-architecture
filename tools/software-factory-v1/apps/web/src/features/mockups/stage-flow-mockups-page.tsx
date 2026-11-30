@@ -1,6 +1,12 @@
 import type { ReactElement } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, GlassPanel } from '../../design-system/primitives'
+import {
+  Button,
+  GlassPanel,
+  NotifyAgentButton,
+  type NotifyAgentState,
+} from '../../design-system/primitives'
 import { AnswerBox, MockupSection } from './mockup-artifact-blocks'
 import { ThreadModal, type MockupThread } from './mockup-thread-card'
 import { MockupEpicBadge, MockupWorkspace } from './mockup-workspace-shell'
@@ -47,7 +53,7 @@ const EDIT_THREADS: readonly MockupThread[] = [
     id: 'C-03',
     anchor: 'your edit to section 2',
     status: 'open',
-    you: 'Notify the agent about the 3 changes on this page.',
+    you: 'I edited section 2. Read the diff.',
     agent:
       'I read the diff. Section 2 no longer says what your second answer says. Does that answer still stand?',
     options: [
@@ -117,38 +123,23 @@ function WritingState(): ReactElement {
           </span>
         </div>
         <p className="m-0 mt-2 text-[12px] text-[var(--cad-ink-2)]">
-          The document is written from your 4 answers and nothing else. When it is done you get a
-          comment from the agent on anything it had to interpret.
+          The agent writes the document from your 4 answers. Anything it has to interpret comes back
+          to you as a comment on that passage once the draft is ready.
         </p>
       </div>
     </>
   )
 }
 
-function WrittenDocument({
-  changedSinceAgentRead,
-}: Readonly<{ readonly changedSinceAgentRead: boolean }>): ReactElement {
-  const threads = changedSinceAgentRead ? EDIT_THREADS : COMMENT_THREADS
-  const openCount = threads.filter((thread) => thread.status === 'open').length
-  const blocked = openCount > 0
-  void blocked
-
+function WrittenDocument(): ReactElement {
   return (
     <>
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         Problem definition
       </h2>
       <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        {changedSinceAgentRead ? 'Edited since the agent last read it' : 'Written from your 4 answers'}
+        Written from your 4 answers
       </p>
-
-      {changedSinceAgentRead ? (
-        <div className="mb-4 flex items-center justify-end">
-          <Button variant="primary" size="sm">
-            Notify the agent
-          </Button>
-        </div>
-      ) : null}
 
       <MockupSection title="1. Who has the problem">
         <p className="m-0">
@@ -181,6 +172,7 @@ function WrittenDocument({
 export function StageFlowMockupsPage(): ReactElement {
   const [searchParams] = useSearchParams()
   const step = Number(searchParams.get('step') ?? '1')
+  const [notifyPressed, setNotifyPressed] = useState(false)
 
   const steps = [
     {
@@ -212,23 +204,23 @@ export function StageFlowMockupsPage(): ReactElement {
       ordinal: 4,
       label: 'The agent proposes in a comment',
       waiting: '1 open comment on section 2',
-      body: <WrittenDocument changedSinceAgentRead={false} />,
+      body: <WrittenDocument />,
       threads: COMMENT_THREADS,
       openComments: 0,
     },
     {
       ordinal: 5,
       label: 'You edit it and tell the agent',
-      waiting: 'The agent has not read your edit',
-      body: <WrittenDocument changedSinceAgentRead />,
+      waiting: 'You are editing the document',
+      body: <WrittenDocument />,
       threads: EDIT_THREADS,
       openComments: 0,
     },
     {
       ordinal: 6,
       label: 'One comment opened full size',
-      waiting: 'The agent has not read your edit',
-      body: <WrittenDocument changedSinceAgentRead />,
+      waiting: 'You are editing the document',
+      body: <WrittenDocument />,
       threads: EDIT_THREADS,
       openComments: 0,
     },
@@ -238,6 +230,9 @@ export function StageFlowMockupsPage(): ReactElement {
   if (current === undefined) {
     return <GlassPanel padding="md">No step</GlassPanel>
   }
+
+  const notifyState: NotifyAgentState =
+    current.ordinal === 5 && !notifyPressed ? 'waiting' : 'read'
 
   return (
     <section aria-label="Stage flow mockups" className="space-y-3">
@@ -254,6 +249,9 @@ export function StageFlowMockupsPage(): ReactElement {
         label="Problem definition"
         waiting={current.waiting}
         working={current.working ?? false}
+        notify={
+          <NotifyAgentButton state={notifyState} onNotify={() => { setNotifyPressed(true) }} />
+        }
         fileName="problem-definition.md"
         threads={current.threads}
         emptyMargin="NO COMMENTS YET. SELECT ANY TEXT ON THE PAGE TO START ONE."

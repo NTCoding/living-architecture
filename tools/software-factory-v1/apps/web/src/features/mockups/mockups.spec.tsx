@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { StageFlowMockupsPage } from './stage-flow-mockups-page'
@@ -36,23 +37,21 @@ describe('stage flow mockups', () => {
     expect(screen.getAllByText('NOT ANSWERED')).toHaveLength(4)
   })
 
-  it('keeps the agent out of the loop until it is told about an edit', () => {
-    const beforeEdit = render(
-      <MemoryRouter initialEntries={['/__mockups/stage-flow?step=4']}>
-        <StageFlowMockupsPage />
-      </MemoryRouter>,
-    )
-    expect(screen.queryByRole('button', { name: 'Notify the agent' })).not.toBeInTheDocument()
-    beforeEdit.unmount()
-
+  it('shows the agent state in one icon, and it turns green once you press it', async () => {
     renderStep(5)
-    expect(screen.getByRole('button', { name: 'Notify the agent' })).toBeInTheDocument()
+
+    const notify = screen.getByRole('button', { name: 'Notify the agent' })
+    expect(notify).toBeEnabled()
+
+    await userEvent.click(notify)
+
+    expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
   })
 
-  it('shows one Notify the agent control once the page has been edited', () => {
-    renderStep(5)
+  it('says the agent has read the page while nothing has been edited', () => {
+    renderStep(4)
 
-    expect(screen.getByRole('button', { name: 'Notify the agent' })).toBeInTheDocument()
-    expect(screen.getByText('Edited since the agent last read it')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Notify the agent' })).not.toBeInTheDocument()
   })
 })

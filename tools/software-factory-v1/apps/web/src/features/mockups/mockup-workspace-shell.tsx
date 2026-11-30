@@ -87,6 +87,7 @@ export function MockupStageBar({
   label,
   waiting,
   working,
+  notify,
   fileName,
   action,
 }: Readonly<{
@@ -94,6 +95,7 @@ export function MockupStageBar({
   readonly label: string
   readonly waiting: string
   readonly working?: boolean | undefined
+  readonly notify?: ReactElement | undefined
   readonly fileName: string
   readonly action?: ReactElement | undefined
 }>): ReactElement {
@@ -109,6 +111,7 @@ export function MockupStageBar({
       </div>
       <div className="flex items-center gap-2">
         <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{fileName}</span>
+        {notify}
         {action}
       </div>
     </div>
@@ -141,6 +144,7 @@ export function MockupWorkspace({
   waiting,
   working,
   action,
+  notify,
   fileName,
   threads,
   emptyMargin,
@@ -151,6 +155,7 @@ export function MockupWorkspace({
   readonly waiting: string
   readonly working?: boolean | undefined
   readonly action?: ReactElement | undefined
+  readonly notify?: ReactElement | undefined
   readonly fileName: string
   readonly threads: readonly MockupThread[]
   readonly emptyMargin: string
@@ -167,6 +172,7 @@ export function MockupWorkspace({
           label={label}
           waiting={waiting}
           working={working}
+          notify={notify}
           fileName={fileName}
           action={action}
         />

@@ -15,6 +15,11 @@ export { GlassPanel, type GlassPanelProps } from './glass-panel'
 export { LayerRail, type LayerRailNavItem, type LayerRailProps } from './layer-rail'
 export { Modal, type ModalProps } from './modal'
 export {
+  NotifyAgentButton,
+  type NotifyAgentButtonProps,
+  type NotifyAgentState,
+} from './notify-agent-button'
+export {
   SegmentedControl,
   type SegmentedControlOption,
   type SegmentedControlProps,
