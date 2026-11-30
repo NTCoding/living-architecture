@@ -8,13 +8,14 @@ import {
 import { mockupThreads } from './mockup-stage-threads'
 import type { MockupThread } from './mockup-thread-card'
 import { ThreadModal } from './mockup-thread-card'
-import { MockupApproveBar, MockupWorkspace } from './mockup-workspace-shell'
+import { MockupApproveButton, MockupWorkspace } from './mockup-workspace-shell'
 
 interface StageMockup {
   readonly ordinal: number
   readonly label: string
   readonly fileName: string
-  readonly openComments: number
+  readonly waiting: string
+  readonly approve: 'none' | 'blocked' | 'ready'
   readonly threads: readonly MockupThread[]
   readonly body: ReactElement
 }
@@ -23,7 +24,8 @@ interface StageMockup {
   readonly ordinal: number
   readonly label: string
   readonly fileName: string
-  readonly openComments: number
+  readonly waiting: string
+  readonly approve: 'none' | 'blocked' | 'ready'
   readonly threads: readonly MockupThread[]
   readonly body: ReactElement
 }
@@ -36,8 +38,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 2,
     label: 'Solution exploration',
+    waiting: 'The agent needs your answers',
+    approve: 'none',
     fileName: 'solution-exploration.md',
-    openComments: 0,
     threads: mockupThreads('none'),
     body: (
       <>
@@ -55,8 +58,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 3,
     label: 'PRD drafting',
+    waiting: '1 open comment on section 2',
+    approve: 'none',
     fileName: 'prd.md',
-    openComments: 1,
     threads: mockupThreads('draft'),
     body: (
       <>
@@ -82,8 +86,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 4,
     label: 'PRD approval',
+    waiting: '1 open comment on a requirement',
+    approve: 'blocked',
     fileName: 'prd.md',
-    openComments: 1,
     threads: mockupThreads('approval'),
     body: (
       <>
@@ -101,19 +106,15 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
             <li>Approving a stage records who approved it and when.</li>
           </ul>
         </MockupSection>
-        <MockupApproveBar
-          blocked
-          approveLabel="Approve PRD"
-          reason="1 open comment. The domain refuses the approval while one is open."
-        />
       </>
     ),
   },
   {
     ordinal: 5,
     label: 'Architecture drafting',
+    waiting: '1 open comment on section 3',
+    approve: 'none',
     fileName: 'architecture.md',
-    openComments: 1,
     threads: mockupThreads('question'),
     body: (
       <>
@@ -135,8 +136,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 6,
     label: 'Architecture approval',
+    waiting: 'No open comments',
+    approve: 'ready',
     fileName: 'architecture.md',
-    openComments: 0,
     threads: mockupThreads('none'),
     body: (
       <>
@@ -152,19 +154,15 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         <MockupSection title="2. What this rules out">
           <p className="m-0">Queueing answers for another process, because the page answers you.</p>
         </MockupSection>
-        <MockupApproveBar
-          blocked={false}
-          approveLabel="Approve Architecture"
-          reason="No open comments. Approving moves the epic to dogfooding."
-        />
       </>
     ),
   },
   {
     ordinal: 7,
     label: 'Dogfooding',
+    waiting: '1 blocker needs you',
+    approve: 'none',
     fileName: 'dogfooding.md',
-    openComments: 1,
     threads: mockupThreads('blocker'),
     body: (
       <>
@@ -188,8 +186,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 8,
     label: 'Delivery planning',
+    waiting: '1 open comment on M1',
+    approve: 'none',
     fileName: 'delivery.md',
-    openComments: 1,
     threads: mockupThreads('delivery'),
     body: (
       <>
@@ -223,8 +222,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 9,
     label: 'Task creation',
+    waiting: 'Creating the 4th of 6 issues',
+    approve: 'none',
     fileName: 'no document',
-    openComments: 0,
     threads: mockupThreads('none'),
     body: (
       <>
@@ -263,8 +263,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 10,
     label: 'Planning complete',
+    waiting: 'Planning is finished',
+    approve: 'none',
     fileName: 'milestone tickets',
-    openComments: 0,
     threads: mockupThreads('none'),
     body: (
       <>
@@ -302,7 +303,12 @@ export function StageMockupCatalogue({
     <MockupWorkspace
       ordinal={mockup.ordinal}
       label={mockup.label}
-      openComments={mockup.openComments}
+      waiting={mockup.waiting}
+      action={
+        mockup.approve === 'none' ? undefined : (
+          <MockupApproveButton blocked={mockup.approve === 'blocked'} approveLabel="APPROVE" />
+        )
+      }
       fileName={mockup.fileName}
       threads={mockup.threads}
       emptyMargin="NO OPEN COMMENTS ON THIS PAGE."

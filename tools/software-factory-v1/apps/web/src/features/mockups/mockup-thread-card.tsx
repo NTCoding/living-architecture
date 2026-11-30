@@ -36,7 +36,7 @@ export function ThreadSummary({
           tone={thread.status === 'open' ? 'amber' : 'teal'}
         />
       </div>
-      <p className="m-0 truncate text-[11px] text-[var(--cad-ink-2)]">{thread.you}</p>
+      <p className="m-0 text-[11.5px] leading-relaxed text-[var(--cad-ink-2)]">{thread.you}</p>
       <div className="mt-1 flex items-center justify-between">
         <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
           {thread.options === undefined ? '2 MESSAGES' : '2 MESSAGES · 2 OPTIONS'}
@@ -112,13 +112,13 @@ export function ThreadMargin({
 }: Readonly<{ readonly threads: readonly MockupThread[] }>): ReactElement {
   const openCount = threads.filter((thread) => thread.status === 'open').length
   return (
-    <aside aria-label="Comments on this page" className="w-[260px] shrink-0 space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-          Comments on this page
+    <aside aria-label="Comments on this page" className="w-[300px] shrink-0 space-y-2">
+      <div className="flex items-center justify-between rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2.5 py-1.5">
+        <span className="font-mono text-[9.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
+          {`Comments · ${String(openCount)} open`}
         </span>
-        <span className="font-mono text-[9.5px] text-[var(--cad-ink-3)]">
-          {`${String(openCount)} OPEN`}
+        <span className="grid h-[20px] w-[20px] place-items-center rounded-cad border border-[var(--cad-line)] text-[10px] text-[var(--cad-ink-2)]">
+          ›
         </span>
       </div>
       {threads.map((thread) => (

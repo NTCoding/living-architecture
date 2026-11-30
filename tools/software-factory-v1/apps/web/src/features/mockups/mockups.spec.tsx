@@ -49,10 +49,10 @@ describe('stage flow mockups', () => {
     expect(screen.getByRole('button', { name: 'Notify the agent' })).toBeInTheDocument()
   })
 
-  it('blocks approval while a comment is open', () => {
-    renderStep(4)
+  it('shows one Notify the agent control once the page has been edited', () => {
+    renderStep(5)
 
-    expect(screen.getByRole('button', { name: 'Approve problem definition' })).toBeDisabled()
-    expect(screen.getByText(/cannot be approved yet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Notify the agent' })).toBeInTheDocument()
+    expect(screen.getByText('Edited since the agent last read it')).toBeInTheDocument()
   })
 })

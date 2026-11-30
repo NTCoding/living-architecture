@@ -131,6 +131,7 @@ function WrittenDocument({
   const threads = changedSinceAgentRead ? EDIT_THREADS : COMMENT_THREADS
   const openCount = threads.filter((thread) => thread.status === 'open').length
   const blocked = openCount > 0
+  void blocked
 
   return (
     <>
@@ -138,17 +139,12 @@ function WrittenDocument({
         Problem definition
       </h2>
       <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        {changedSinceAgentRead
-          ? '3 changes since the agent last read this'
-          : 'Written from your 4 answers · first version'}
+        {changedSinceAgentRead ? 'Edited since the agent last read it' : 'Written from your 4 answers'}
       </p>
 
       {changedSinceAgentRead ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-amber)]/50 bg-[var(--cad-amber)]/6 px-3 py-2">
-          <span className="text-[12px] text-[var(--cad-ink)]">
-            The agent does not watch this page. Tell it when you have finished changing it.
-          </span>
-          <Button variant="secondary" size="sm">
+        <div className="mb-4 flex items-center justify-end">
+          <Button variant="primary" size="sm">
             Notify the agent
           </Button>
         </div>
@@ -177,21 +173,6 @@ function WrittenDocument({
         </p>
       </MockupSection>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 px-3 py-2.5">
-        <div>
-          <div className="text-[12.5px] font-semibold text-[var(--cad-ink)]">
-            {blocked ? 'This stage cannot be approved yet.' : 'This stage can be approved.'}
-          </div>
-          <div className="text-[11px] text-[var(--cad-ink-2)]">
-            {blocked
-              ? `${String(openCount)} open comment. The domain refuses the approval while one is open.`
-              : 'Approving records who approved it and moves the epic to stage 2.'}
-          </div>
-        </div>
-        <Button variant="primary" size="sm" disabled={blocked}>
-          Approve problem definition
-        </Button>
-      </div>
     </>
   )
 }
@@ -205,6 +186,7 @@ export function StageFlowMockupsPage(): ReactElement {
     {
       ordinal: 1,
       label: 'The 4 starting questions',
+      waiting: 'The agent needs your answers',
       body: <Questionnaire answered={0} />,
       threads: NO_THREADS,
       openComments: 0,
@@ -212,6 +194,7 @@ export function StageFlowMockupsPage(): ReactElement {
     {
       ordinal: 2,
       label: 'Two answered, boxes grown',
+      waiting: '2 questions left',
       body: <Questionnaire answered={2} />,
       threads: NO_THREADS,
       openComments: 0,
@@ -219,6 +202,7 @@ export function StageFlowMockupsPage(): ReactElement {
     {
       ordinal: 3,
       label: 'All answered, the agent writes',
+      waiting: 'Writing the first version',
       body: <WritingState />,
       threads: NO_THREADS,
       openComments: 0,
@@ -226,23 +210,26 @@ export function StageFlowMockupsPage(): ReactElement {
     {
       ordinal: 4,
       label: 'The agent proposes in a comment',
+      waiting: '1 open comment on section 2',
       body: <WrittenDocument changedSinceAgentRead={false} />,
       threads: COMMENT_THREADS,
-      openComments: 1,
+      openComments: 0,
     },
     {
       ordinal: 5,
       label: 'You edit it and tell the agent',
+      waiting: 'The agent has not read your edit',
       body: <WrittenDocument changedSinceAgentRead />,
       threads: EDIT_THREADS,
-      openComments: 1,
+      openComments: 0,
     },
     {
       ordinal: 6,
       label: 'One comment opened full size',
+      waiting: 'The agent has not read your edit',
       body: <WrittenDocument changedSinceAgentRead />,
       threads: EDIT_THREADS,
-      openComments: 1,
+      openComments: 0,
     },
   ]
 
@@ -264,7 +251,7 @@ export function StageFlowMockupsPage(): ReactElement {
       <MockupWorkspace
         ordinal={1}
         label="Problem definition"
-        openComments={current.openComments}
+        waiting={current.waiting}
         fileName="problem-definition.md"
         threads={current.threads}
         emptyMargin="NO COMMENTS YET. SELECT ANY TEXT ON THE PAGE TO START ONE."

@@ -41,8 +41,11 @@ export function MockupStageRail({
       aria-label="Mockup stage rail"
       className="w-[210px] shrink-0 overflow-hidden rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] shadow-xs"
     >
-      <div className="flex h-9 items-center border-b border-[var(--cad-line-soft)] px-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
-        Stages (10)
+      <div className="flex h-9 items-center justify-between border-b border-[var(--cad-line-soft)] pr-2 pl-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
+        <span>Stages (10)</span>
+        <span className="grid h-[22px] w-[22px] place-items-center rounded-cad border border-[var(--cad-line)] text-[var(--cad-ink-2)]">
+          ‹
+        </span>
       </div>
       <ol className="m-0 list-none p-0">
         {STAGE_LABELS.map((label, index) => {
@@ -82,17 +85,15 @@ export function MockupStageRail({
 export function MockupStageBar({
   ordinal,
   label,
-  openComments,
+  waiting,
   fileName,
-  commentsOpen,
-  onToggleComments,
+  action,
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly openComments: number
+  readonly waiting: string
   readonly fileName: string
-  readonly commentsOpen: boolean
-  readonly onToggleComments: () => void
+  readonly action?: ReactElement | undefined
 }>): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
@@ -101,16 +102,11 @@ export function MockupStageBar({
           label={`STAGE ${String(ordinal)} OF 10 · ${label.toUpperCase()}`}
           tone="amber"
         />
+        <span className="text-[12px] text-[var(--cad-ink-2)]">{waiting}</span>
       </div>
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onToggleComments}
-          className="cursor-pointer rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-1 font-mono text-[9.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
-        >
-          {`${commentsOpen ? 'Hide' : 'Show'} comments · ${String(openComments)} open`}
-        </button>
         <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{fileName}</span>
+        {action}
       </div>
     </div>
   )
@@ -125,7 +121,7 @@ function CommentsColumn({
 }>): ReactElement {
   if (threads.length === 0) {
     return (
-      <div className="w-[260px] shrink-0">
+      <div className="w-[300px] shrink-0">
         <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink-3)]">
           {emptyMargin}
         </div>
@@ -139,7 +135,8 @@ function CommentsColumn({
 export function MockupWorkspace({
   ordinal,
   label,
-  openComments,
+  waiting,
+  action,
   fileName,
   threads,
   emptyMargin,
@@ -147,13 +144,14 @@ export function MockupWorkspace({
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
-  readonly openComments: number
+  readonly waiting: string
+  readonly action?: ReactElement | undefined
   readonly fileName: string
   readonly threads: readonly MockupThread[]
   readonly emptyMargin: string
   readonly children: ReactNode
 }>): ReactElement {
-  const [commentsOpen, setCommentsOpen] = useState(true)
+  const [commentsOpen] = useState(true)
   return (
     <div className="flex items-start gap-3">
       <MockupStageRail selectedOrdinal={ordinal} />
@@ -162,12 +160,9 @@ export function MockupWorkspace({
         <MockupStageBar
           ordinal={ordinal}
           label={label}
-          openComments={openComments}
+          waiting={waiting}
           fileName={fileName}
-          commentsOpen={commentsOpen}
-          onToggleComments={() => {
-            setCommentsOpen((previous) => !previous)
-          }}
+          action={action}
         />
         <GlassPanel elevated padding="md">
           <article className="cad-prose-measure mx-auto">{children}</article>
@@ -180,24 +175,22 @@ export function MockupWorkspace({
 }
 
 /** @riviere-role ui-component */
-export function MockupApproveBar({
+export function MockupApproveButton({
   blocked,
-  reason,
   approveLabel,
 }: Readonly<{
   readonly blocked: boolean
-  readonly reason: string
   readonly approveLabel: string
 }>): ReactElement {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 px-3 py-2.5">
-      <div>
-        <div className="text-[12.5px] font-semibold text-[var(--cad-ink)]">
-          {blocked ? 'This stage cannot be approved yet.' : 'This stage can be approved.'}
-        </div>
-        <div className="text-[11px] text-[var(--cad-ink-2)]">{reason}</div>
-      </div>
-      <StatusSignal label={blocked ? 'APPROVE BLOCKED' : approveLabel} tone={blocked ? 'amber' : 'teal'} />
-    </div>
+    <span
+      className={`rounded-cad px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase ${
+        blocked
+          ? 'bg-[var(--cad-line)] text-[var(--cad-ink-3)]'
+          : 'bg-[var(--cad-navy)] text-white'
+      }`}
+    >
+      {blocked ? 'APPROVE BLOCKED' : approveLabel}
+    </span>
   )
 }
