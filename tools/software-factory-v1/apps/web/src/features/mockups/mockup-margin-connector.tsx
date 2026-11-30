@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
-import { ThreadCounts, ThreadFoot, ThreadStatusLabel } from './mockup-margin-shared'
+import { ThreadBody, ThreadCounts, ThreadIdLabel } from './mockup-margin-shared'
 import type { MockupThread } from './mockup-thread-card'
 import { MockupDocumentColumn } from './mockup-written-document'
 
-const CARD_ANCHOR_INSET = 10
-const ELBOW_INSET = 14
-const NODE_SIZE = 4
+const CARD_ANCHOR_INSET = 12
+const ELBOW_INSET = 16
+const NODE_SIZE = 5
 const PASSAGE_NODE_OFFSET = 4
 const THREAD_ANCHOR_ATTRIBUTE = 'data-thread-anchor'
 const DOCUMENT_COLUMN_SELECTOR = '[data-document-column]'
@@ -113,34 +113,24 @@ export function ConnectorMargin({
   const rowRef = useRef<HTMLDivElement | null>(null)
   const links = useConnectorLinks(rowRef)
   return (
-    <div ref={rowRef} className="relative flex items-stretch gap-6">
+    <div ref={rowRef} className="relative flex items-stretch gap-4">
       <MockupDocumentColumn />
-      <aside aria-label="Comments on this page" className="w-[320px] shrink-0 self-stretch">
-        <div className="mb-2 flex items-center justify-between gap-3 border-b border-[var(--cad-line)] pb-1.5">
+      <aside
+        aria-label="Comments on this page"
+        className="w-[400px] shrink-0 self-stretch px-3 py-2"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--cad-line)] pb-2">
           <ThreadCounts threads={threads} />
         </div>
-        <div className="space-y-4">
+        <div>
           {threads.map((thread) => (
             <article
               key={thread.id}
               data-thread-anchor={thread.id}
-              className={`border-t border-[var(--cad-line)] pt-2 pl-2 ${
-                thread.status === 'resolved' ? 'opacity-70' : ''
-              }`}
+              className="border-b border-[var(--cad-line)] py-3 last:border-b-0"
             >
-              <div className="flex items-start justify-between gap-3">
-                <span className="font-mono text-[9.5px] tracking-[0.16em] text-[var(--cad-ink-3)] uppercase">
-                  {`${thread.id} · you`}
-                </span>
-                <ThreadStatusLabel thread={thread} />
-              </div>
-              <p className="m-0 mt-1.5 text-[12.5px] leading-relaxed text-[var(--cad-ink)]">
-                {thread.you}
-              </p>
-              <p className="m-0 mt-2 font-mono text-[10px] leading-relaxed text-[var(--cad-ink-3)]">
-                {`“${thread.quote}”`}
-              </p>
-              <ThreadFoot thread={thread} onOpenThread={onOpenThread} />
+              <ThreadIdLabel thread={thread} />
+              <ThreadBody thread={thread} face="sans" onOpenThread={onOpenThread} />
             </article>
           ))}
         </div>

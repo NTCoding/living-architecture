@@ -47,7 +47,7 @@ const COMMENT_MARGIN_SHOWCASES: Readonly<Record<CommentMarginTreatment, CommentM
     ordinal: '01',
     name: 'Vellum',
     difference:
-      'The column has its own warm paper and one hairline on its left edge, so it reads as a different sheet rather than a stack of cards.',
+      'The column is a warm second sheet with one hairline on its left edge and flat ruled entries, so it reads as another sheet of paper rather than another card.',
   },
   floating: {
     ordinal: '02',
@@ -77,7 +77,7 @@ const COMMENT_MARGIN_SHOWCASES: Readonly<Record<CommentMarginTreatment, CommentM
     ordinal: '06',
     name: 'Drafting Layer',
     difference:
-      'The column sits on a tinted band with no cards inside it, so it reads as a layer under the document instead of a column beside it.',
+      'The column is a tinted band with no cards, and each entry leads with the passage it marks, so it reads as a layer under the document instead of a column beside it.',
   },
   slips: {
     ordinal: '07',
@@ -106,7 +106,7 @@ export function CommentSectionMockupsPage(): ReactElement {
         </h1>
       </div>
 
-      <p className="m-0 max-w-[680px] text-[12.5px] leading-relaxed text-[var(--cad-ink-2)]">
+      <p className="m-0 max-w-[680px] text-[13px] leading-normal text-[var(--cad-ink-2)]">
         Eight options for the comment column in the epic workspace. Every option holds the same two
         comments against the same document, and every option keeps the unread reply marker on the
         comment that has one. Compare the eight at 1440 wide, and read how each column separates
@@ -122,13 +122,13 @@ export function CommentSectionMockupsPage(): ReactElement {
             className="space-y-2"
           >
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span className="font-mono text-[26px] leading-none font-semibold text-[var(--cad-blue)]">
+              <span className="font-mono text-[26px] leading-none font-semibold text-[var(--cad-blue-ink)]">
                 {showcase.ordinal}
               </span>
               <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
                 {showcase.name}
               </h2>
-              <p className="m-0 max-w-[720px] text-[12px] leading-relaxed text-[var(--cad-ink-2)]">
+              <p className="m-0 max-w-[720px] text-[13px] leading-normal text-[var(--cad-ink-2)]">
                 {showcase.difference}
               </p>
             </div>

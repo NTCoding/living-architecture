@@ -1,5 +1,11 @@
 import type { ReactElement } from 'react'
-import { OpenThreadControl, ThreadReplyMeta, UnreadReplyBadge } from './mockup-margin-shared'
+import {
+  ThreadBody,
+  ThreadIdLabel,
+  ThreadReplyMeta,
+  ThreadStatusLabel,
+  UnreadReplyBadge,
+} from './mockup-margin-shared'
 import type { MockupThread } from './mockup-thread-card'
 import { MockupDocumentColumn, mockupPassageThreadId } from './mockup-written-document'
 
@@ -23,11 +29,11 @@ function ThreadMarker({
       onClick={() => {
         onOpenThread(thread.id)
       }}
-      className="ml-1 inline-flex cursor-pointer items-center gap-1 rounded-cad border border-[var(--cad-blue)] bg-[var(--cad-glass-hi)] px-1 align-middle font-mono text-[9.5px] leading-none font-semibold text-[var(--cad-blue)]"
+      className="mx-1 inline-flex cursor-pointer items-center gap-1 rounded-cad border border-[var(--cad-ink-2)] bg-[var(--cad-glass-hi)] px-1.5 py-px align-middle font-mono text-[10.5px] leading-none font-semibold text-[var(--cad-ink)]"
     >
       {String(ordinal)}
       {thread.unread === 0 ? null : (
-        <span className="inline-block h-[5px] w-[5px] rounded-full bg-[var(--cad-blue)]" />
+        <span className="inline-block h-[5px] w-[5px] rounded-cad bg-[var(--cad-blue-ink)]" />
       )}
     </button>
   )
@@ -43,23 +49,14 @@ function PassageThreadCard({
   readonly onOpenThread: (threadId: string) => void
 }>): ReactElement {
   return (
-    <div className="mt-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] p-2.5">
-      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[var(--cad-line-soft)] pb-1.5">
-        <span className="font-mono text-[9.5px] tracking-[0.16em] text-[var(--cad-ink-2)] uppercase">
+    <div className="mt-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3.5 py-3">
+      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cad-line-soft)] pb-2">
+        <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink)] uppercase">
           {`Marker ${String(ordinal)} · ${thread.status}`}
         </span>
-        {thread.unread === 0 ? null : <UnreadReplyBadge unread={thread.unread} />}
+        <ThreadIdLabel thread={thread} />
       </div>
-      <div className="font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-        You
-      </div>
-      <p className="m-0 text-[12.5px] leading-relaxed text-[var(--cad-ink)]">{thread.you}</p>
-      <p className="m-0 mt-1.5 font-mono text-[10px] leading-relaxed text-[var(--cad-ink-3)]">
-        {`“${thread.quote}”`}
-      </p>
-      <div className="mt-1.5 flex justify-end">
-        <OpenThreadControl thread={thread} onOpenThread={onOpenThread} />
-      </div>
+      <ThreadBody thread={thread} face="sans" onOpenThread={onOpenThread} />
     </div>
   )
 }
@@ -77,7 +74,7 @@ export function MarkerMargin({
     (thread) => thread.id === mockupPassageThreadId('maintainer'),
   )
   return (
-    <div className="flex items-stretch gap-3">
+    <div className="flex items-stretch gap-4">
       <MockupDocumentColumn
         maintainerMarker={
           maintainerThread === undefined ? undefined : (
@@ -107,21 +104,24 @@ export function MarkerMargin({
           )
         }
       />
-      <aside aria-label="Comments on this page" className="w-[320px] shrink-0 self-stretch">
-        <div className="mb-2 border-b border-[var(--cad-line)] pb-1.5 font-mono text-[10px] tracking-wider text-[var(--cad-ink-2)] uppercase">
+      <aside
+        aria-label="Comments on this page"
+        className="w-[340px] shrink-0 self-stretch px-3 py-2"
+      >
+        <div className="border-b border-[var(--cad-line)] pb-2 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink)] uppercase">
           Markers on this page
         </div>
-        <div className="space-y-1.5">
+        <div>
           {threads.map((thread, index) => (
             <div
               key={thread.id}
-              className="flex items-center justify-between gap-2 rounded-cad border border-[var(--cad-line)] px-2 py-1.5"
+              className="flex items-center justify-between gap-2 border-b border-[var(--cad-line)] py-2.5 last:border-b-0"
             >
-              <span className="flex items-center gap-2 font-mono text-[10px] text-[var(--cad-ink-2)]">
-                <span className="grid h-[16px] w-[16px] place-items-center rounded-cad border border-[var(--cad-blue)] font-semibold text-[var(--cad-blue)]">
+              <span className="flex items-center gap-2">
+                <span className="grid h-[18px] w-[18px] place-items-center rounded-cad border border-[var(--cad-ink-2)] font-mono text-[10.5px] font-semibold text-[var(--cad-ink)]">
                   {String(index + 1)}
                 </span>
-                {thread.status}
+                <ThreadStatusLabel thread={thread} />
               </span>
               {thread.unread > 0 ? (
                 <UnreadReplyBadge unread={thread.unread} />

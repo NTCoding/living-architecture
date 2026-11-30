@@ -20,6 +20,16 @@ const DOCUMENT_SECTIONS = [
   '3. Where and when it happens',
 ]
 
+const TEXT_SIZE_PATTERN = /text-\[(?<pixels>\d+(?:\.\d+)?)px\]/g
+
+function declaredTextSizes(panel: HTMLElement): readonly number[] {
+  return Array.from(panel.querySelectorAll('[class]')).flatMap((element) =>
+    Array.from(element.getAttribute('class')?.matchAll(TEXT_SIZE_PATTERN) ?? []).map((match) =>
+      Number(match.groups?.['pixels']),
+    ),
+  )
+}
+
 function optionPanel(ordinal: string, name: string): HTMLElement {
   return screen.getByRole('article', { name: `Option ${ordinal} ${name}` })
 }
@@ -116,5 +126,16 @@ describe('comment section mockups', () => {
 
     expect(within(optionPanel('05', 'Spine')).getByText('Comments · 1 open')).toBeInTheDocument()
     expect(within(optionPanel('08', 'Log')).getByText('comments.log')).toBeInTheDocument()
+  })
+
+  it('keeps every option off the muted grey and above the 10.5px text floor', () => {
+    render(<CommentSectionMockupsPage />)
+
+    for (const option of EXPECTED_OPTIONS) {
+      const panel = optionPanel(option.ordinal, option.name)
+
+      expect(panel.outerHTML).not.toContain('cad-ink-3')
+      expect(Math.min(...declaredTextSizes(panel))).toBeGreaterThanOrEqual(10.5)
+    }
   })
 })

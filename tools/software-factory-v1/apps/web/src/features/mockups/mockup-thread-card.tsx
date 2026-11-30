@@ -83,16 +83,16 @@ export function ThreadModal({
     >
       <div className="space-y-2">
         <div className="rounded-cad border border-[var(--cad-line)] bg-white p-2.5">
-          <div className="mb-1 font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+          <div className="mb-1 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
             You
           </div>
-          <p className="m-0 text-[12.5px] text-[var(--cad-ink)]">{thread.you}</p>
+          <p className="m-0 text-[14px] leading-normal text-[var(--cad-ink)]">{thread.you}</p>
         </div>
         <div className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper)]/70 p-2.5">
-          <div className="mb-1 font-mono text-[9.5px] tracking-wider text-[var(--cad-ink-3)] uppercase">
+          <div className="mb-1 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
             Agent
           </div>
-          <p className="m-0 text-[12.5px] text-[var(--cad-ink-2)]">{thread.agent}</p>
+          <p className="m-0 text-[14px] leading-normal text-[var(--cad-ink)]">{thread.agent}</p>
           {thread.options === undefined ? null : (
             <ul className="m-0 mt-2 list-none space-y-1 p-0">
               {thread.options.map((option) => (
@@ -100,14 +100,14 @@ export function ThreadModal({
                   key={option.label}
                   className="rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1.5"
                 >
-                  <div className="text-[12px] font-medium text-[var(--cad-ink)]">{option.label}</div>
-                  <div className="text-[11px] text-[var(--cad-ink-2)]">{option.detail}</div>
+                  <div className="text-[13px] font-medium text-[var(--cad-ink)]">{option.label}</div>
+                  <div className="text-[12px] text-[var(--cad-ink-2)]">{option.detail}</div>
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2.5 py-3 text-[12px] text-[var(--cad-ink-3)]">
+        <div className="rounded-cad border border-[var(--cad-line)] bg-white px-2.5 py-3 text-[12.5px] text-[var(--cad-ink-2)]">
           <div style={{ minHeight: '96px' }}>Reply. This box grows and you can paste into it.</div>
         </div>
         <div className="flex items-center justify-end gap-2">

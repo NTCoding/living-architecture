@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { OpenThreadControl, UnreadReplyBadge } from './mockup-margin-shared'
+import { ThreadBody } from './mockup-margin-shared'
 import type { MockupThread } from './mockup-thread-card'
 import { MockupDocumentColumn } from './mockup-written-document'
 
@@ -13,36 +13,29 @@ export function LogMargin({
 }>): ReactElement {
   const openCount = threads.filter((thread) => thread.status === 'open').length
   return (
-    <div className="flex items-stretch gap-3">
+    <div className="flex items-stretch gap-4">
       <MockupDocumentColumn />
-      <aside aria-label="Comments on this page" className="w-[356px] shrink-0 self-stretch">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--cad-line)] pb-1.5 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-          <span>comments.log</span>
-          <span>{`${String(openCount)} open`}</span>
+      <aside
+        aria-label="Comments on this page"
+        className="w-[400px] shrink-0 self-stretch px-3 py-2"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--cad-line)] pb-2 font-mono text-[10.5px] tracking-wider uppercase">
+          <span className="font-semibold text-[var(--cad-ink)]">comments.log</span>
+          <span className="text-[var(--cad-ink-2)]">{`${String(openCount)} open`}</span>
         </div>
         {threads.map((thread) => (
           <article
             key={thread.id}
-            className={`border-b border-[var(--cad-line-soft)] py-2 font-mono text-[10.5px] leading-relaxed ${
-              thread.status === 'resolved' ? 'opacity-70' : ''
-            }`}
+            className="border-b border-[var(--cad-line)] py-3 last:border-b-0"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[var(--cad-ink-2)]">
-                <span className="text-[var(--cad-blue)]">{'>'}</span>
+            <div className="flex items-baseline justify-between gap-2 font-mono text-[10.5px] tracking-wider uppercase">
+              <span className="text-[var(--cad-ink)]">
+                <span className="font-semibold text-[var(--cad-blue-ink)]">{'>'}</span>
                 {` ${thread.id} ${thread.status}`}
               </span>
-              {thread.unread > 0 ? (
-                <UnreadReplyBadge unread={thread.unread} />
-              ) : (
-                <span className="text-[var(--cad-ink-3)]">seen</span>
-              )}
+              <span className="text-[var(--cad-ink-2)]">{thread.lastReply.toLowerCase()}</span>
             </div>
-            <p className="m-0 mt-1 pl-3 text-[var(--cad-ink)]">{thread.you}</p>
-            <p className="m-0 pl-3 text-[var(--cad-ink-3)]">{`on “${thread.quote}”`}</p>
-            <div className="mt-1 flex justify-end">
-              <OpenThreadControl thread={thread} onOpenThread={onOpenThread} />
-            </div>
+            <ThreadBody thread={thread} face="mono" onOpenThread={onOpenThread} />
           </article>
         ))}
       </aside>

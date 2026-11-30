@@ -20,7 +20,7 @@ export function MockupEpicBadge(): ReactElement {
   return (
     <span className="flex items-center gap-1 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--cad-navy)]">
       EP-15
-      <span className="text-[var(--cad-ink-3)]">▾</span>
+      <span className="text-[var(--cad-ink-2)]">▾</span>
     </span>
   )
 }
