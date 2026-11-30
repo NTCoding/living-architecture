@@ -76,7 +76,7 @@ describe('the factory web app on the live BFF', () => {
 
   it('opens an epic workspace with its planning documents and tickets', async () => {
     await open(`/epics/${EPIC}`)
-    expect(await waitForText('Docs (6)')).toContain('PLANNING DOCS')
+    expect(await waitForText('Stages (10)')).toContain('PLANNING STAGES')
 
     await page.getByRole('tab', { name: /tickets/i }).click()
 
@@ -128,7 +128,7 @@ describe('the factory web app on the live BFF', () => {
       {
         name: 'epic-workspace',
         path: `/epics/${EPIC}`,
-        ready: 'Docs (6)',
+        ready: 'Stages (10)',
       },
       { name: 'execution-board', path: '/in-progress', ready: '#409' },
       { name: 'run-details', path: '/in-progress/issue-409-1', ready: 'Step Duration Timeline' },
