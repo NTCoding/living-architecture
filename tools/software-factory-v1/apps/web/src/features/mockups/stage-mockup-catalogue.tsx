@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { StatusSignal } from '../../design-system/primitives'
 import {
   AgentDiagramBlock,
@@ -8,6 +8,7 @@ import {
 } from './mockup-artifact-blocks'
 import type { MockupThread } from './mockup-thread-card'
 import { MockupApproveBar, MockupWorkspace } from './mockup-workspace-shell'
+import { ThreadModal } from './mockup-thread-card'
 
 const NO_THREADS: readonly MockupThread[] = []
 
@@ -204,16 +205,13 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           Architecture
         </h2>
         <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-          Written from the approved PRD · no approval at this stage
+          From the approved PRD · no approval here
         </p>
         <MockupSection title="1. Where the pieces sit">
           <AgentDiagramBlock caption="The page asks the BFF, the BFF reads the planning packages, and the packages read the git files." />
         </MockupSection>
         <MockupSection title="3. The question this section cannot answer">
-          <p className="m-0">
-            Whether the BFF may run the agent is a product decision, so it sits here as a comment on
-            this section until you answer it.
-          </p>
+          <p className="m-0">Whether the BFF may run the agent is a comment on this section.</p>
         </MockupSection>
       </>
     ),
@@ -237,10 +235,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           </p>
         </MockupSection>
         <MockupSection title="2. What this rules out" approval={<SectionApprovalRow approved />}>
-          <p className="m-0">
-            Queueing answers for another process, because the page has to answer you before you
-            leave it.
-          </p>
+          <p className="m-0">Queueing answers for another process, because the page answers you.</p>
         </MockupSection>
         <MockupApproveBar
           blocked={false}
@@ -267,14 +262,11 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         </p>
         <MockupSection title="Blocker 1">
           <p className="m-0">
-            The delivery stage has never run on a page. Name the epic that runs it first, and the
-            agent records it in the comment on this section.
+            The delivery stage has never run on a page. Name the epic that runs it first.
           </p>
         </MockupSection>
         <MockupSection title="Blocker 2">
-          <p className="m-0 text-[var(--cad-ink-2)]">
-            Task creation had no page of its own. It does now, so this clears when it runs.
-          </p>
+          <p className="m-0 text-[var(--cad-ink-2)]">Task creation has a page now, so this clears when it runs.</p>
         </MockupSection>
       </>
     ),
@@ -310,10 +302,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           </div>
         </MockupSection>
         <MockupSection title="M2 · You can answer on the page">
-          <p className="m-0 flex items-center gap-2 text-[var(--cad-ink-3)]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--cad-blue)]" />
-            The agent is writing this milestone now.
-          </p>
+          <p className="m-0 text-[var(--cad-ink-3)]">The agent is writing this milestone now.</p>
         </MockupSection>
       </>
     ),
@@ -331,7 +320,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           Task creation
         </h2>
         <p className="m-0 mb-4 font-mono text-[10px] tracking-wider text-[var(--cad-ink-3)] uppercase">
-          Milestone software-factory-ux · label software-factory
+          Milestone software-factory-ux
         </p>
         <div className="space-y-1">
           {[
@@ -355,9 +344,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
             </div>
           ))}
         </div>
-        <p className="m-0 mt-3 text-[11.5px] text-[var(--cad-ink-3)]">
-          Nothing is needed from you. The issues are the record.
-        </p>
+        <p className="m-0 mt-3 text-[11.5px] text-[var(--cad-ink-3)]">Nothing is needed from you.</p>
       </>
     ),
   },
@@ -385,9 +372,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
           <StatusSignal label="6 ISSUES CREATED" tone="teal" />
         </div>
         <MockupSection title="M1 · You can see where an epic is">
-          <p className="m-0 text-[var(--cad-ink-2)]">
-            D1.1 and D1.2 are merged. M2 is open and waiting on implementation.
-          </p>
+          <p className="m-0 text-[var(--cad-ink-2)]">D1.1 and D1.2 are merged.</p>
         </MockupSection>
       </>
     ),
@@ -410,10 +395,22 @@ export function StageMockupCatalogue({
       openComments={mockup.openComments}
       fileName={mockup.fileName}
       threads={mockup.threads}
-      expandedId={mockup.threads[0]?.id}
       emptyMargin="NO OPEN COMMENTS ON THIS PAGE."
     >
       {mockup.body}
     </MockupWorkspace>
   )
+}
+
+/** @riviere-role ui-component */
+export function StageThread({
+  stage,
+  open,
+}: Readonly<{ readonly stage: number; readonly open: boolean }>): ReactElement {
+  const mockup = STAGE_MOCKUPS.find((candidate) => candidate.ordinal === stage)
+  const thread = mockup?.threads[0]
+  if (thread === undefined) {
+    return <Fragment />
+  }
+  return <ThreadModal thread={thread} open={open} onOpenChange={() => undefined} />
 }

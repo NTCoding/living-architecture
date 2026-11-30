@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { StageMockupCatalogue } from './stage-mockup-catalogue'
+import { StageMockupCatalogue, StageThread } from './stage-mockup-catalogue'
 import { MockupEpicBadge } from './mockup-workspace-shell'
 
 const STAGE_NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -46,6 +46,7 @@ export function AllStagesMockupsPage(): ReactElement {
       </div>
 
       <StageMockupCatalogue stage={stage} />
+      <StageThread stage={stage} open={searchParams.get('comment') === 'open'} />
     </section>
   )
 }

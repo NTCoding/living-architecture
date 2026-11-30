@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, GlassPanel, StatusSignal } from '../../design-system/primitives'
 import { AnswerBox, MockupSection, SectionApprovalRow } from './mockup-artifact-blocks'
-import { ThreadMargin, type MockupThread } from './mockup-thread-card'
+import { ThreadMargin, ThreadModal, type MockupThread } from './mockup-thread-card'
 
 const QUESTIONS = [
   'Who has the problem?',
@@ -293,6 +293,14 @@ export function StageFlowMockupsPage(): ReactElement {
       threads: EDIT_THREADS,
       openComments: 1,
     },
+    {
+      ordinal: 6,
+      label: 'One comment opened full size',
+      gate: 'Waiting for you: the agent asked about your edit',
+      body: <WrittenDocument changedSinceAgentRead />,
+      threads: EDIT_THREADS,
+      openComments: 1,
+    },
   ]
 
   const current = steps.find((candidate) => candidate.ordinal === step) ?? steps[0]
@@ -362,9 +370,13 @@ export function StageFlowMockupsPage(): ReactElement {
             </div>
           </div>
         ) : (
-          <ThreadMargin threads={current.threads} expandedId={current.threads[0]?.id} />
+          <ThreadMargin threads={current.threads} />
         )}
       </div>
+
+      {current.ordinal !== 6 || current.threads[0] === undefined ? null : (
+        <ThreadModal thread={current.threads[0]} open onOpenChange={() => undefined} />
+      )}
     </section>
   )
 }

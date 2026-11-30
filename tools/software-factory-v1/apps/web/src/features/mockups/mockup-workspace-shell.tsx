@@ -120,7 +120,6 @@ export function MockupWorkspace({
   openComments,
   fileName,
   threads,
-  expandedId,
   emptyMargin,
   children,
 }: Readonly<{
@@ -130,7 +129,6 @@ export function MockupWorkspace({
   readonly openComments: number
   readonly fileName: string
   readonly threads: readonly MockupThread[]
-  readonly expandedId?: string | undefined
   readonly emptyMargin: string
   readonly children: ReactNode
 }>): ReactElement {
@@ -158,7 +156,7 @@ export function MockupWorkspace({
           </div>
         </div>
       ) : (
-        <ThreadMargin threads={threads} expandedId={expandedId} />
+        <ThreadMargin threads={threads} />
       )}
     </div>
   )
