@@ -212,6 +212,16 @@ describe('HttpSseFactoryClient reads', () => {
     expect(inbox.unreadCount).toBe(0)
   })
 
+  it('reads the runtime environment and rejects invalid payloads', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() => jsonResponse({ environment: 'sandbox', readOnly: false }))
+    expect(await client.getRuntimeEnvironment()).toBe('sandbox')
+
+    stubFetch(() => jsonResponse({ environment: 'unknown' }))
+    await expect(client.getRuntimeEnvironment()).rejects.toThrow(FactoryHttpError)
+  })
+
   it('reads the workspace of an epic', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -250,6 +260,7 @@ describe('HttpSseFactoryClient reads', () => {
       jsonResponse({
         epicSlug: 'epic-a',
         availability: { status: 'available' },
+        deliveryPlan: 'missing',
         milestones: [],
         unassignedTickets: [],
         changeRequests: [],
@@ -469,12 +480,16 @@ describe('HttpSseFactoryClient subscription', () => {
     const unsubscribe = client.subscribe((event) => received.push(event))
     listeners.get('planning-changed')?.()
     listeners.get('telemetry-changed')?.()
+    listeners.get('error')?.()
+    listeners.get('open')?.()
     unsubscribe()
 
     expect(received).toStrictEqual([
       'http://127.0.0.1:4848/api/events',
       'planning-changed',
       'telemetry-changed',
+      'connection-lost',
+      'connection-restored',
     ])
     expect(state.closed).toBe(true)
   })

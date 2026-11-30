@@ -9,6 +9,7 @@ import {
   Button,
   CadCard,
   EmptyState,
+  ErrorNotice,
   FlowNodeStrip,
   type FlowNodeItem,
   GlassPanel,
@@ -40,19 +41,6 @@ const STAGE_TO_NODE_INDEX: Readonly<Record<PlanningStage, number>> = {
   'planning-complete': 6,
 }
 
-const STAGE_DISPLAY: Readonly<Record<PlanningStage, string>> = {
-  'problem-definition': 'STAGE 1/10 · PROBLEM',
-  'solution-exploration': 'STAGE 2/10 · EXPLORATION',
-  'prd-drafting': 'STAGE 3/10 · PRD DRAFT',
-  'prd-approval': 'STAGE 4/10 · PRD APPROVAL',
-  'architecture-drafting': 'STAGE 5/10 · ARCH DRAFT',
-  'architecture-approval': 'STAGE 6/10 · ARCH APPROVAL',
-  dogfooding: 'STAGE 7/10 · DOGFOODING',
-  'delivery-planning': 'STAGE 8/10 · DELIVERY',
-  'task-creation': 'STAGE 9/10 · TASKS',
-  'planning-complete': 'STAGE 10/10 · COMPLETE',
-}
-
 function buildCardFlowNodes(card: AllEpicsCard): readonly FlowNodeItem[] {
   if (card.column === 'in-progress') {
     return [
@@ -76,22 +64,16 @@ function buildCardFlowNodes(card: AllEpicsCard): readonly FlowNodeItem[] {
   })
 }
 
-function resolveCardStatusLabel(card: AllEpicsCard): string {
+function resolveCardStatusLabel(card: AllEpicsCard): string | undefined {
   if (card.column === 'in-progress') {
     return card.anomalyLabel ?? `${String(card.activeRunCount)} ACTIVE`
   }
-  if (card.column === 'backlog') {
-    return `READY · ${String(card.totalTicketCount)} ISSUES`
-  }
-  return STAGE_DISPLAY[card.stage]
+  return undefined
 }
 
 function resolveCardStatusTone(card: AllEpicsCard): SignalTone {
   if (card.hasAnomaly) {
     return 'crimson'
-  }
-  if (card.column === 'backlog') {
-    return 'teal'
   }
   return 'cobalt'
 }
@@ -103,10 +85,13 @@ function renderCard(card: AllEpicsCard, onOpen: () => void): ReactElement {
     card.column === 'planning'
       ? `${String(card.openThreadCount)} open threads`
       : `${String(card.mergedTicketCount)}/${String(card.totalTicketCount)} merged`
+  const updatedDate = card.updatedAt.slice(0, 10)
   const footerRight =
-    card.column === 'in-progress'
-      ? `${String(card.activeRunCount)} active runs`
-      : card.updatedAt.slice(0, 10)
+    card.column === 'in-progress' ? (
+      `${String(card.activeRunCount)} active runs`
+    ) : (
+      <span title={`Last updated ${updatedDate}`}>{`Updated ${updatedDate}`}</span>
+    )
 
   return (
     <CadCard
@@ -146,7 +131,7 @@ function BoardColumn({
   return (
     <GlassPanel padding="sm">
       <div
-        className={`mb-2.5 flex items-center justify-between border-b-2 pb-2 font-[var(--cad-font-mono)] text-[11px] font-semibold uppercase ${accentClass}`}
+        className={`mb-2.5 flex items-center justify-between border-b-2 pb-2 font-mono text-[11px] font-semibold uppercase ${accentClass}`}
       >
         <span>{title}</span>
         <span>{cards.length}</span>
@@ -160,11 +145,69 @@ function BoardColumn({
   )
 }
 
+function renderBoardBody(
+  board: AllEpicsBoard | null,
+  loadError: string | undefined,
+  onRetry: () => void,
+  onSelectCard: (card: AllEpicsCard) => void,
+): ReactElement {
+  if (loadError !== undefined && board === null) {
+    return (
+      <ErrorNotice
+        title="All Epics board failed to load"
+        message={loadError}
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+  if (board === null) {
+    return (
+      <GlassPanel elevated padding="md">
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
+          Loading active epics…
+        </span>
+      </GlassPanel>
+    )
+  }
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      <BoardColumn
+        title="01 · Planning"
+        accentClass="border-b-[var(--cad-navy)]"
+        cards={board.planning}
+        emptyMessage="Start a new epic from planning."
+        onSelectCard={onSelectCard}
+      />
+      <BoardColumn
+        title="02 · Backlog"
+        accentClass="border-b-[var(--cad-blue)]"
+        cards={board.backlog}
+        emptyMessage="Epics with completed specs appear here."
+        onSelectCard={onSelectCard}
+      />
+      <BoardColumn
+        title="03 · In Progress"
+        accentClass="border-b-[var(--cad-teal)]"
+        cards={board.inProgress}
+        emptyMessage="No active Mastra execution runs."
+        onSelectCard={onSelectCard}
+      />
+    </div>
+  )
+}
+
 /** @riviere-role ui-page */
 export function EpicsBoardPage(): ReactElement {
-  const { client, refreshTick, notifyMutation } = useFactoryRuntime()
+  const { client, refreshTick, notifyMutation, markServerOffline, markServerOnline } =
+    useFactoryRuntime()
   const navigate = useNavigate()
   const [board, setBoard] = useState<AllEpicsBoard | null>(null)
+  const [loadError, setLoadError] = useState<string | undefined>(undefined)
+  const [reloadTick, setReloadTick] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
@@ -173,15 +216,25 @@ export function EpicsBoardPage(): ReactElement {
 
   useEffect(() => {
     const tracker = { cancelled: false }
-    void client.getAllEpicsBoard().then((nextBoard) => {
-      if (!tracker.cancelled) {
-        setBoard(nextBoard)
-      }
-    })
+    void client
+      .getAllEpicsBoard()
+      .then((nextBoard) => {
+        if (!tracker.cancelled) {
+          setBoard(nextBoard)
+          setLoadError(undefined)
+          markServerOnline()
+        }
+      })
+      .catch((error: unknown) => {
+        if (!tracker.cancelled) {
+          setLoadError(error instanceof Error ? error.message : 'Unable to load epics board.')
+          markServerOffline()
+        }
+      })
     return () => {
       tracker.cancelled = true
     }
-  }, [client, refreshTick])
+  }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick])
 
   async function handleCreateEpic(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -214,22 +267,11 @@ export function EpicsBoardPage(): ReactElement {
     <section aria-label="All Epics">
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-navy)]">
-            VIEW // 01
-          </span>
-          <h1 className="font-[var(--cad-font-head)] text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
             All Epics
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void navigate('/in-progress')
-            }}
-          >
-            Execution Timelines
-          </Button>
           <Button
             variant="primary"
             onClick={() => {
@@ -242,42 +284,16 @@ export function EpicsBoardPage(): ReactElement {
         </div>
       </div>
 
-      {board === null ? (
-        <GlassPanel elevated padding="md">
-          <span className="font-[var(--cad-font-mono)] text-[11px] text-[var(--cad-ink-2)]">
-            Loading active epics…
-          </span>
-        </GlassPanel>
-      ) : (
-        <div className="grid grid-cols-3 gap-3">
-          <BoardColumn
-            title="01 · Planning"
-            accentClass="border-b-[var(--cad-navy)]"
-            cards={board.planning}
-            emptyMessage="Start a new epic from planning."
-            onSelectCard={(card) => {
-              void navigate(`/epics/${card.slug}`)
-            }}
-          />
-          <BoardColumn
-            title="02 · Backlog"
-            accentClass="border-b-[var(--cad-blue)]"
-            cards={board.backlog}
-            emptyMessage="Epics with completed specs appear here."
-            onSelectCard={(card) => {
-              void navigate(`/epics/${card.slug}`)
-            }}
-          />
-          <BoardColumn
-            title="03 · In Progress"
-            accentClass="border-b-[var(--cad-teal)]"
-            cards={board.inProgress}
-            emptyMessage="No active Mastra execution runs."
-            onSelectCard={() => {
-              void navigate('/in-progress')
-            }}
-          />
-        </div>
+      {renderBoardBody(
+        board,
+        loadError,
+        () => {
+          setLoadError(undefined)
+          setReloadTick((previous) => previous + 1)
+        },
+        (card) => {
+          void navigate(card.column === 'in-progress' ? '/in-progress' : `/epics/${card.slug}`)
+        },
       )}
 
       <Modal
@@ -290,7 +306,7 @@ export function EpicsBoardPage(): ReactElement {
           <div>
             <label
               htmlFor="new-epic-title"
-              className="mb-1 block font-[var(--cad-font-mono)] text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase"
+              className="mb-1 block font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase"
             >
               Title
             </label>
@@ -307,7 +323,7 @@ export function EpicsBoardPage(): ReactElement {
           <div>
             <label
               htmlFor="new-epic-summary"
-              className="mb-1 block font-[var(--cad-font-mono)] text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase"
+              className="mb-1 block font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase"
             >
               Summary
             </label>
@@ -323,7 +339,7 @@ export function EpicsBoardPage(): ReactElement {
             />
           </div>
           {formError === null ? null : (
-            <div className="font-[var(--cad-font-mono)] text-[11px] font-semibold text-[var(--cad-crimson)]">
+            <div className="font-mono text-[11px] font-semibold text-[var(--cad-crimson)]">
               {formError}
             </div>
           )}

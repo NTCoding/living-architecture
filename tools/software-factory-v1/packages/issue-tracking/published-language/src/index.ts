@@ -1,5 +1,6 @@
 export {
   CHANGE_REQUEST_STATES,
+  DELIVERY_PLAN_PRESENCE,
   IssueTrackerUnavailableError,
   REVIEW_DECISIONS,
   TICKET_STATES,
@@ -8,6 +9,7 @@ export {
   parseTrackedTicket,
   type ChangeRequest,
   type ChangeRequestState,
+  type DeliveryPlanPresence,
   type IssueTrackerAvailability,
   type MilestoneTicketGroup,
   type MilestoneTicketItem,

@@ -15,10 +15,26 @@ describe('issue-tracking use cases', () => {
       deliveryMarkdown: '### M1: Shell\n\n#### D1.1: Shell (#501)\n',
     })
 
-    expect(result.availability.status).toBe('available')
+    expect(result.deliveryPlan).toBe('present')
     expect(result.milestones).toHaveLength(1)
     expect(result.milestones[0]?.mergedCount).toBe(1)
     expect(result.unassignedTickets).toHaveLength(3)
+  })
+
+  it('reports a missing delivery plan when the epic has no delivery document', async () => {
+    const adapter = new FixtureIssueTrackerAdapter()
+    const query = new GetEpicMilestoneTickets(adapter)
+
+    const result = await query.execute({
+      epicSlug: 'software-factory-ux',
+      githubMilestone: 'software-factory-ux',
+      githubIssueNumbers: [501, 502],
+    })
+
+    expect(result.deliveryPlan).toBe('missing')
+    expect(result.availability.status).toBe('available')
+    expect(result.milestones).toStrictEqual([])
+    expect(result.unassignedTickets).toHaveLength(4)
   })
 
   it('queries by issue numbers when no milestone is configured', async () => {
@@ -56,6 +72,27 @@ describe('issue-tracking use cases', () => {
 
     expect(result.availability.status).toBe('unavailable')
     expect(result.milestones[0]?.totalCount).toBe(1)
+  })
+
+  it('degrades gracefully with no delivery plan and no tickets', async () => {
+    const offlineTracker: IssueTrackerPort = {
+      listTicketsByMilestone: async () => {
+        throw new IssueTrackerUnavailableError('gh auth expired')
+      },
+      listTicketsByNumbers: async () => {
+        throw new IssueTrackerUnavailableError('gh auth expired')
+      },
+      listOpenChangeRequests: async () => [],
+      listChangeRequestsForTickets: async () => [],
+    }
+
+    const result = await new GetEpicMilestoneTickets(offlineTracker).execute({
+      epicSlug: 'software-factory-ux',
+      githubIssueNumbers: [],
+    })
+
+    expect(result.deliveryPlan).toBe('missing')
+    expect(result.milestones).toStrictEqual([])
   })
 
   it('rethrows unexpected non-tracker errors', async () => {

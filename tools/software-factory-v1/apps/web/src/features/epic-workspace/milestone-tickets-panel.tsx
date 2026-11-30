@@ -58,7 +58,7 @@ function resolveTicketLabel(
 function renderPullRequestBadges(changeRequests: readonly ChangeRequest[]): ReactElement {
   if (changeRequests.length === 0) {
     return (
-      <span className="font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-3)]">—</span>
+      <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">—</span>
     )
   }
   return (
@@ -96,10 +96,21 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
       primary: (
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-blue)]">
+            <span className="font-mono text-[10px] font-semibold text-[var(--cad-blue)]">
               {item.code}
             </span>
-            <span className="text-[12.5px] font-medium text-[var(--cad-ink)]">{item.title}</span>
+            {item.ticket === undefined ? (
+              <span className="text-[12.5px] font-medium text-[var(--cad-ink)]">{item.title}</span>
+            ) : (
+              <a
+                href={item.ticket.url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[12.5px] font-medium text-[var(--cad-ink)] no-underline hover:text-[var(--cad-blue)] hover:underline"
+              >
+                {item.title}
+              </a>
+            )}
           </div>
         </div>
       ),
@@ -110,12 +121,12 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
               href={item.ticket.url}
               target="_blank"
               rel="noreferrer"
-              className="font-[var(--cad-font-mono)] text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
+              className="font-mono text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
             >
               #{String(item.ticket.number)}
             </a>
           ) : (
-            <span className="font-[var(--cad-font-mono)] text-[11px] text-[var(--cad-ink-3)]">
+            <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">
               {item.ticketNumber === undefined ? '—' : `#${String(item.ticketNumber)}`}
             </span>
           )}
@@ -136,7 +147,7 @@ function buildUnassignedRows(tickets: readonly TrackedTicket[]): readonly DataTa
           href={ticket.url}
           target="_blank"
           rel="noreferrer"
-          className="font-[var(--cad-font-mono)] text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
+          className="font-mono text-[11px] font-semibold text-[var(--cad-blue)] no-underline hover:underline"
         >
           #{String(ticket.number)}
         </a>
@@ -149,7 +160,7 @@ function buildUnassignedRows(tickets: readonly TrackedTicket[]): readonly DataTa
           label={ticket.state.toUpperCase()}
           tone={ticket.state === 'closed' ? 'teal' : 'cobalt'}
         />
-        <span className="font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-3)]">
+        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">
           {ticket.milestoneTitle ?? 'Unassigned'}
         </span>
       </div>
@@ -165,7 +176,7 @@ export function MilestoneTicketsPanel({
   if (loading && data === undefined) {
     return (
       <GlassPanel elevated padding="md">
-        <div className="font-[var(--cad-font-mono)] text-[11px] text-[var(--cad-ink-3)]">
+        <div className="font-mono text-[11px] text-[var(--cad-ink-3)]">
           LOADING GITHUB MILESTONES & ISSUES…
         </div>
       </GlassPanel>
@@ -188,7 +199,7 @@ export function MilestoneTicketsPanel({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-2)]">
+        <div className="flex items-center gap-2 font-mono text-[10px] text-[var(--cad-ink-2)]">
           <StatusSignal
             label={isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'}
             tone={isTrackerAvailable ? 'teal' : 'amber'}
@@ -211,8 +222,16 @@ export function MilestoneTicketsPanel({
 
       {data.milestones.length === 0 ? (
         <EmptyState
-          title="No delivery milestones parsed yet"
-          description="Add ## M1: Milestone sections with deliverable tickets in 06 · Delivery Plan to link issues and pull requests."
+          title={
+            data.deliveryPlan === 'missing'
+              ? 'This epic has no delivery plan yet'
+              : 'The delivery plan has no milestones in it'
+          }
+          description={
+            data.deliveryPlan === 'missing'
+              ? 'Delivery planning is stage 8 of 10. Until that stage writes the plan there are no milestones to group tickets under, so this tab stays empty.'
+              : 'The plan exists but no deliverable is written as a milestone with its own tickets, so there is nothing to group.'
+          }
         />
       ) : (
         data.milestones.map((group) => (

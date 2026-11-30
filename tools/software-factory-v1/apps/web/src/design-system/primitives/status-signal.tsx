@@ -22,7 +22,7 @@ export function StatusSignal({
 }: Readonly<StatusSignalProps>): ReactElement {
   return (
     <span
-      className={`font-[var(--cad-font-mono)] text-[10.5px] font-semibold tracking-tight whitespace-nowrap ${TONE_CLASSES[tone]}`}
+      className={`font-mono text-[10.5px] font-semibold tracking-tight whitespace-nowrap ${TONE_CLASSES[tone]}`}
     >
       {label}
     </span>

@@ -1,15 +1,31 @@
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { SANDBOX_ARTIFACTS_DIRECTORY, SANDBOX_DATABASE_PATH, seedSandbox } from './seed-sandbox'
 
+const requireFromHere = createRequire(import.meta.url)
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 const BFF_ENTRYPOINT = path.join(FACTORY_ROOT, 'apps', 'bff', 'src', 'shell', 'main.ts')
 const PORT = '4848'
 
+function nxCliPath(): string {
+  return requireFromHere.resolve('nx/bin/nx.js')
+}
+
+function buildWebAppInBffMode(): void {
+  execFileSync(process.execPath, [nxCliPath(), 'build', '@software-factory/web'], {
+    cwd: path.resolve(FACTORY_ROOT, '../..'),
+    env: { ...process.env, VITE_FACTORY_MODE: 'bff' },
+    stdio: 'inherit',
+  })
+}
+
 if (!existsSync(SANDBOX_ARTIFACTS_DIRECTORY)) {
   seedSandbox()
 }
+
+buildWebAppInBffMode()
 
 const server = spawn(
   process.execPath,

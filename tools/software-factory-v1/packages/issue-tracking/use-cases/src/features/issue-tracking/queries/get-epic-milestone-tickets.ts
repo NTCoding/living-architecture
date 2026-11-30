@@ -5,6 +5,7 @@ import {
 import {
   IssueTrackerUnavailableError,
   type ChangeRequest,
+  type DeliveryPlanPresence,
   type IssueTrackerAvailability,
   type MilestoneTicketGroup,
   type TrackedTicket,
@@ -13,7 +14,7 @@ import {
 /** @riviere-role query-model-use-case-input */
 export interface GetEpicMilestoneTicketsInput {
   readonly epicSlug: string
-  readonly deliveryMarkdown: string
+  readonly deliveryMarkdown?: string | undefined
   readonly githubMilestone?: string | undefined
   readonly githubIssueNumbers: readonly number[]
 }
@@ -21,6 +22,7 @@ export interface GetEpicMilestoneTicketsInput {
 /** @riviere-role query-model */
 export interface EpicMilestoneTicketsQueryModel {
   readonly epicSlug: string
+  readonly deliveryPlan: DeliveryPlanPresence
   readonly availability: IssueTrackerAvailability
   readonly milestones: readonly MilestoneTicketGroup[]
   readonly unassignedTickets: readonly TrackedTicket[]
@@ -40,11 +42,14 @@ export class GetEpicMilestoneTickets {
         new Set([...input.githubIssueNumbers, ...tickets.map((ticket) => ticket.number)]),
       )
       const changeRequests = await this.tracker.listChangeRequestsForTickets(allIssueNumbers)
-      const milestones = parseDeliveryMilestones({
-        deliveryMarkdown: input.deliveryMarkdown,
-        tickets,
-        changeRequests,
-      })
+      const milestones =
+        input.deliveryMarkdown === undefined
+          ? []
+          : parseDeliveryMilestones({
+              deliveryMarkdown: input.deliveryMarkdown,
+              tickets,
+              changeRequests,
+            })
       const assignedNumbers = new Set(
         milestones.flatMap((group) =>
           group.deliverables.flatMap((item) =>
@@ -55,6 +60,7 @@ export class GetEpicMilestoneTickets {
       const unassignedTickets = tickets.filter((ticket) => !assignedNumbers.has(ticket.number))
       return {
         epicSlug: input.epicSlug,
+        deliveryPlan: input.deliveryMarkdown === undefined ? 'missing' : 'present',
         availability: { status: 'available' },
         milestones,
         unassignedTickets,
@@ -64,12 +70,16 @@ export class GetEpicMilestoneTickets {
       if (error instanceof IssueTrackerUnavailableError) {
         return {
           epicSlug: input.epicSlug,
+          deliveryPlan: input.deliveryMarkdown === undefined ? 'missing' : 'present',
           availability: { status: 'unavailable', reason: error.message },
-          milestones: parseDeliveryMilestones({
-            deliveryMarkdown: input.deliveryMarkdown,
-            tickets: [],
-            changeRequests: [],
-          }),
+          milestones:
+            input.deliveryMarkdown === undefined
+              ? []
+              : parseDeliveryMilestones({
+                  deliveryMarkdown: input.deliveryMarkdown,
+                  tickets: [],
+                  changeRequests: [],
+                }),
           unassignedTickets: [],
           changeRequests: [],
         }

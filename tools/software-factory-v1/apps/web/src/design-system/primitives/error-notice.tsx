@@ -28,7 +28,7 @@ export function ErrorNotice({
       <div className="flex items-start gap-2.5">
         <AlertTriangle size={16} className="mt-0.5 shrink-0" />
         <div>
-          <div className="font-[var(--cad-font-mono)] text-[11px] font-semibold uppercase">
+          <div className="font-mono text-[11px] font-semibold uppercase">
             {title}
           </div>
           <div className="text-[12.5px] text-[var(--cad-ink)]">{message}</div>

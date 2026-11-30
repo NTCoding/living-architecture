@@ -39,7 +39,7 @@ export function SegmentedControl<TValue extends string>({
             onClick={() => {
               onValueChange(option.value)
             }}
-            className={`h-[26px] cursor-pointer rounded-[var(--cad-radius-inner)] px-2.5 font-[var(--cad-font-mono)] text-[10.5px] ${buttonClasses}`}
+            className={`h-[26px] cursor-pointer rounded-[var(--cad-radius-inner)] px-2.5 font-mono text-[10.5px] ${buttonClasses}`}
           >
             {option.label}
           </button>

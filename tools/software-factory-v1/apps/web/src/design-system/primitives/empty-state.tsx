@@ -17,7 +17,7 @@ export function EmptyState({
   return (
     <GlassPanel elevated padding="md">
       <div className="flex flex-col items-start gap-2 py-4">
-        <h3 className="font-[var(--cad-font-head)] text-[14px] font-bold text-[var(--cad-ink)]">
+        <h3 className="font-head text-[14px] font-bold text-[var(--cad-ink)]">
           {title}
         </h3>
         <p className="text-[12.5px] text-[var(--cad-ink-2)]">{description}</p>

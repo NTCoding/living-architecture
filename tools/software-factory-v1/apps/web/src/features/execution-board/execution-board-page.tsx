@@ -1,7 +1,10 @@
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type { ExecutionBoard } from '@software-factory/kanban-boards-published-language'
+import type {
+  ExecutionBoard,
+  ExecutionBoardColumnGroup,
+} from '@software-factory/kanban-boards-published-language'
 import { Fragment, useEffect, useState, type ReactElement } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Button,
   CadCard,
@@ -9,15 +12,30 @@ import {
   ErrorNotice,
   GlassPanel,
   SegmentedControl,
+  StatusSignal,
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
-import { TimelineRunCard } from './timeline-run-card'
+import { formatDuration } from './timeline-scale'
 
-type ExecutionViewMode = 'timelines' | 'board'
+type ExecutionViewMode = 'board' | 'list'
 
-function resolveBoardCardTone(run: ExecutionRunSummary): SignalTone {
-  if (run.status === 'suspended' || run.hasAnomaly) {
+const COLUMN_ACCENT_BY_KEY: Readonly<Record<ExecutionBoardColumnGroup['column'], string>> = {
+  queued: 'border-b-[var(--cad-navy)]',
+  implementing: 'border-b-[var(--cad-blue)]',
+  'ai-review': 'border-b-[var(--cad-crimson)]',
+  'human-review': 'border-b-[var(--cad-teal)]',
+}
+
+const COLUMN_LABEL_BY_KEY: Readonly<Record<ExecutionBoardColumnGroup['column'], string>> = {
+  queued: 'Queued',
+  implementing: 'Implementing',
+  'ai-review': 'AI Review',
+  'human-review': 'Human Review',
+}
+
+function resolveRunTone(run: ExecutionRunSummary): SignalTone {
+  if (run.status === 'suspended' || run.status === 'failed' || run.hasAnomaly) {
     return 'crimson'
   }
   if (run.status === 'completed') {
@@ -26,7 +44,7 @@ function resolveBoardCardTone(run: ExecutionRunSummary): SignalTone {
   return 'cobalt'
 }
 
-function resolveBoardCardStatusLabel(run: ExecutionRunSummary): string {
+function resolveRunStatusLabel(run: ExecutionRunSummary): string {
   if (run.status === 'suspended') {
     return 'SUSPENDED'
   }
@@ -38,10 +56,10 @@ function resolveBoardCardStatusLabel(run: ExecutionRunSummary): string {
 
 function ExecutionBoardColumns({
   board,
-  onFocusIssue,
+  onOpenRun,
 }: Readonly<{
   readonly board: ExecutionBoard | undefined
-  readonly onFocusIssue: (issueNumber: number) => void
+  readonly onOpenRun: (runId: string) => void
 }>): ReactElement {
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
@@ -51,12 +69,14 @@ function ExecutionBoardColumns({
           aria-label={column.label}
           className="cad-glass-panel space-y-2.5 p-3"
         >
-          <div className="flex items-center justify-between border-b border-[var(--cad-line-soft)] pb-2 font-[var(--cad-font-mono)] text-[11px] font-semibold text-[var(--cad-ink)]">
+          <div
+            className={`flex items-center justify-between border-b-2 pb-2 font-mono text-[11px] font-semibold uppercase ${COLUMN_ACCENT_BY_KEY[column.column]}`}
+          >
             <span>{column.label}</span>
-            <span className="text-[var(--cad-blue)]">{String(column.runs.length)}</span>
+            <span>{String(column.runs.length)}</span>
           </div>
           {column.runs.length === 0 ? (
-            <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-3)]">
+            <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10px] text-[var(--cad-ink-3)]">
               0 runs
             </div>
           ) : (
@@ -65,13 +85,13 @@ function ExecutionBoardColumns({
                 <CadCard
                   key={run.runId}
                   code={`#${String(run.issueNumber)} · ${run.epicSlug ?? 'no epic yet'}`}
-                  statusLabel={resolveBoardCardStatusLabel(run)}
-                  statusTone={resolveBoardCardTone(run)}
+                  statusLabel={resolveRunStatusLabel(run)}
+                  statusTone={resolveRunTone(run)}
                   title={run.title ?? run.runId}
                   footerLeft={run.prNumber === undefined ? 'No PR' : `PR #${String(run.prNumber)}`}
-                  footerRight="Inspect Timeline →"
+                  footerRight="Details →"
                   onClick={() => {
-                    onFocusIssue(run.issueNumber)
+                    onOpenRun(run.runId)
                   }}
                 />
               ))}
@@ -81,6 +101,76 @@ function ExecutionBoardColumns({
       ))}
     </div>
   )
+}
+
+function CollapsedRunList({
+  runs,
+  onOpenRun,
+}: Readonly<{
+  readonly runs: readonly ExecutionRunSummary[]
+  readonly onOpenRun: (runId: string) => void
+}>): ReactElement {
+  return (
+    <div className="overflow-hidden rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] shadow-xs">
+      <div className="flex items-center justify-between border-b border-[var(--cad-line-soft)] bg-[var(--cad-glass)] px-3.5 py-2 font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase">
+        <span>Active &amp; Recent Runs</span>
+        <span>{String(runs.length)} runs</span>
+      </div>
+      <div className="divide-y divide-[var(--cad-line-soft)]">
+        {runs.map((run) => (
+          <button
+            key={run.runId}
+            type="button"
+            data-testid={`list-run-${String(run.issueNumber)}`}
+            onClick={() => {
+              onOpenRun(run.runId)
+            }}
+            className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-white/90"
+          >
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+              <span className="font-mono text-[11px] font-bold text-[var(--cad-blue)]">
+                #{String(run.issueNumber)}
+              </span>
+              <span className="font-head text-[13.5px] font-bold text-[var(--cad-ink)]">
+                {run.title ?? run.runId}
+              </span>
+              {run.epicSlug === undefined ? null : (
+                <span className="font-mono text-[10.5px] text-[var(--cad-ink-3)]">
+                  {run.epicSlug}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 font-mono text-[10.5px]">
+              <span className="text-[var(--cad-ink-2)]">
+                {COLUMN_LABEL_BY_KEY[run.boardColumn]}
+              </span>
+              <span className="text-[var(--cad-ink-2)]">
+                {formatDuration(run.totalDurationSeconds)}
+              </span>
+              <StatusSignal label={resolveRunStatusLabel(run)} tone={resolveRunTone(run)} />
+              <span className="text-[var(--cad-blue)]">Details →</span>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function renderRunsView(
+  runs: readonly ExecutionRunSummary[],
+  board: ExecutionBoard | undefined,
+  viewMode: ExecutionViewMode,
+  onOpenRun: (runId: string) => void,
+): ReactElement {
+  if (runs.length === 0) {
+    return <Fragment />
+  }
+  if (viewMode === 'board') {
+    return <ExecutionBoardColumns board={board} onOpenRun={onOpenRun} />
+  }
+  return <CollapsedRunList runs={runs} onOpenRun={onOpenRun} />
 }
 
 function EpicFilter({
@@ -99,7 +189,7 @@ function EpicFilter({
       onChange={(event) => {
         onChange(event.target.value)
       }}
-      className="h-[30px] rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2.5 font-[var(--cad-font-mono)] text-[11px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+      className="h-[30px] rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2.5 font-mono text-[11px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
     >
       <option value="">All Epics ({String(epicSlugs.length)})</option>
       {epicSlugs.map((slug) => (
@@ -113,9 +203,10 @@ function EpicFilter({
 
 /** @riviere-role ui-page */
 export function ExecutionBoardPage(): ReactElement {
-  const { client, refreshTick } = useFactoryRuntime()
+  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [viewMode, setViewMode] = useState<ExecutionViewMode>('timelines')
+  const [viewMode, setViewMode] = useState<ExecutionViewMode>('board')
   const [runs, setRuns] = useState<readonly ExecutionRunSummary[]>([])
   const [board, setBoard] = useState<ExecutionBoard | undefined>(undefined)
   const [allEpicSlugs, setAllEpicSlugs] = useState<readonly string[]>([])
@@ -125,7 +216,7 @@ export function ExecutionBoardPage(): ReactElement {
 
   const epicFilter = searchParams.get('epic') ?? undefined
   const issueParam = searchParams.get('issue')
-  const focusedIssueNumber = issueParam === null ? undefined : Number(issueParam)
+  const deepLinkIssueNumber = issueParam === null ? undefined : Number(issueParam)
 
   useEffect(() => {
     const tracker = { cancelled: false }
@@ -147,12 +238,20 @@ export function ExecutionBoardPage(): ReactElement {
         setBoard(loadedBoard)
         setRuns(filteredRuns)
         setErrorMessage(undefined)
+        markServerOnline()
+        if (deepLinkIssueNumber !== undefined) {
+          const matched = allRuns.find((run) => run.issueNumber === deepLinkIssueNumber)
+          if (matched !== undefined) {
+            void navigate(`/in-progress/${encodeURIComponent(matched.runId)}`, { replace: true })
+          }
+        }
       })
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
           setErrorMessage(
-            error instanceof Error ? error.message : 'Failed to load execution telemetry.',
+            error instanceof Error ? error.message : 'Failed to load active runs.',
           )
+          markServerOffline()
         }
       })
       .finally(() => {
@@ -163,72 +262,66 @@ export function ExecutionBoardPage(): ReactElement {
     return () => {
       tracker.cancelled = true
     }
-  }, [client, epicFilter, refreshTick, reloadTick])
+  }, [
+    client,
+    deepLinkIssueNumber,
+    epicFilter,
+    markServerOffline,
+    markServerOnline,
+    navigate,
+    refreshTick,
+    reloadTick,
+  ])
 
-  function updateParams(update: (nextParams: URLSearchParams) => void): void {
+  function handleEpicFilterChange(nextSlug: string): void {
     const nextParams = new URLSearchParams(searchParams)
-    update(nextParams)
+    if (nextSlug === '') {
+      nextParams.delete('epic')
+    } else {
+      nextParams.set('epic', nextSlug)
+    }
     setSearchParams(nextParams)
   }
 
-  function handleEpicFilterChange(nextSlug: string): void {
-    updateParams((nextParams) => {
-      if (nextSlug === '') {
-        nextParams.delete('epic')
-        return
-      }
-      nextParams.set('epic', nextSlug)
-    })
-  }
-
-  function focusIssueInTimeline(issueNumber: number): void {
-    updateParams((nextParams) => {
-      nextParams.set('issue', String(issueNumber))
-    })
-    setViewMode('timelines')
+  function openRunDetails(runId: string): void {
+    void navigate(`/in-progress/${encodeURIComponent(runId)}`)
   }
 
   return (
     <div className="space-y-4">
-      <GlassPanel elevated padding="md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="font-[var(--cad-font-mono)] text-[10px] tracking-widest text-[var(--cad-ink-3)] uppercase">
-              VIEW // 03 · MASTRA TELEMETRY
-            </div>
-            <h1 className="font-[var(--cad-font-head)] text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-              In Progress
-            </h1>
-            <p className="text-[12.5px] text-[var(--cad-ink-2)]">
-              Read-only workflow pipeline timelines, reviewer verdicts, and on-demand Mastra trace
-              drawers.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <EpicFilter
-              epicSlugs={allEpicSlugs}
-              selectedSlug={epicFilter}
-              onChange={handleEpicFilterChange}
-            />
-            <SegmentedControl
-              ariaLabel="Execution view mode"
-              options={[
-                { value: 'timelines', label: 'TIMELINES' },
-                { value: 'board', label: 'BOARD' },
-              ]}
-              value={viewMode}
-              onValueChange={setViewMode}
-            />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+            In Progress
+          </h1>
+          <p className="text-[12.5px] text-[var(--cad-ink-2)]">
+            Track automated implementation runs across your open tickets.
+          </p>
         </div>
-      </GlassPanel>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <EpicFilter
+            epicSlugs={allEpicSlugs}
+            selectedSlug={epicFilter}
+            onChange={handleEpicFilterChange}
+          />
+          <SegmentedControl
+            ariaLabel="Execution view mode"
+            options={[
+              { value: 'board', label: 'BOARD' },
+              { value: 'list', label: 'LIST' },
+            ]}
+            value={viewMode}
+            onValueChange={setViewMode}
+          />
+        </div>
+      </div>
 
       {errorMessage === undefined ? (
         <Fragment />
       ) : (
         <ErrorNotice
-          title="Telemetry load failed"
+          title="In Progress failed to load"
           message={errorMessage}
           action={
             <Button
@@ -246,35 +339,25 @@ export function ExecutionBoardPage(): ReactElement {
       )}
 
       {loading && runs.length === 0 ? (
-        <div className="font-[var(--cad-font-mono)] text-[11px] text-[var(--cad-ink-3)]">
-          LOADING ACTIVE WORKFLOW RUNS…
-        </div>
+        <GlassPanel elevated padding="md">
+          <span className="font-mono text-[11px] text-[var(--cad-ink-3)]">
+            LOADING ACTIVE WORKFLOW RUNS…
+          </span>
+        </GlassPanel>
       ) : (
         <Fragment />
       )}
 
-      {!loading && runs.length === 0 ? (
+      {!loading && errorMessage === undefined && runs.length === 0 ? (
         <EmptyState
           title="No active workflow runs"
-          description="Clear the epic filter or kick off an issue workflow to see Mastra execution telemetry."
+          description="Clear the epic filter or start an issue workflow to track progress here."
         />
       ) : (
         <Fragment />
       )}
 
-      {viewMode === 'timelines' ? (
-        <div className="space-y-3">
-          {runs.map((run) => (
-            <TimelineRunCard
-              key={run.runId}
-              run={run}
-              focused={focusedIssueNumber === run.issueNumber}
-            />
-          ))}
-        </div>
-      ) : (
-        <ExecutionBoardColumns board={board} onFocusIssue={focusIssueInTimeline} />
-      )}
+      {renderRunsView(runs, board, viewMode, openRunDetails)}
     </div>
   )
 }

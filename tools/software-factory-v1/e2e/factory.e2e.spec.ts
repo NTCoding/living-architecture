@@ -71,35 +71,34 @@ describe('the factory web app on the live BFF', () => {
 
     await page.getByRole('button', { name: /ALL 10 STAGES/i }).click()
 
-    expect(await waitForText('04 PRD A')).toContain('01 Prob')
+    expect(await waitForText('04 PRD Approval')).toContain('01 Problem')
   })
 
   it('opens an epic workspace with its planning documents and tickets', async () => {
     await open(`/epics/${EPIC}`)
-    expect(await waitForText('Product Requirements Document')).toContain('Planning Docs')
+    expect(await waitForText('Docs (6)')).toContain('PLANNING DOCS')
 
     await page.getByRole('tab', { name: /tickets/i }).click()
 
     expect(await waitForText('Milestone Tickets')).toContain('Milestone Tickets')
   })
 
-  it('switches the in progress board between timelines and columns', async () => {
+  it('switches the in progress board between board and list, and opens run details', async () => {
     await open('/in-progress')
-    expect(await waitForText('In Progress')).toContain('TIMELINES')
-
-    await page.getByRole('button', { name: /^BOARD$/i }).click()
-
     expect(await waitForText('Human Review')).toContain('Implementing')
+
+    await page.getByRole('button', { name: /^LIST$/i }).click()
+    await page.getByTestId('list-run-409').waitFor({ state: 'visible', timeout: 20000 })
+    await page.getByTestId('list-run-409').click()
+
+    expect(await waitForText('Step Duration Timeline')).toContain('#409')
   })
 
-  it('loads the telemetry drawers of a run', async () => {
-    await open('/in-progress')
-    await waitForText('TIMELINES')
+  it('loads the telemetry tabs on the run details page', async () => {
+    await open('/in-progress/issue-409-1')
+    await waitForText('Step Duration Timeline')
 
-    await page
-      .getByRole('button', { name: /Inspect Spans & Tokens/i })
-      .first()
-      .click()
+    await page.getByRole('tab', { name: /Spans & Tokens/i }).click()
 
     expect(await waitForText('Total Tokens:')).toContain('Total Tokens:')
   })
@@ -129,9 +128,10 @@ describe('the factory web app on the live BFF', () => {
       {
         name: 'epic-workspace',
         path: `/epics/${EPIC}`,
-        ready: 'Product Requirements Document',
+        ready: 'Docs (6)',
       },
       { name: 'execution-board', path: '/in-progress', ready: '#409' },
+      { name: 'run-details', path: '/in-progress/issue-409-1', ready: 'Step Duration Timeline' },
       { name: 'shipped-archive', path: '/shipped', ready: 'Phase 12' },
       { name: 'inbox', path: '/inbox', ready: 'URGENCY' },
       { name: 'design-system', path: '/__design-system', ready: 'Living CAD' },

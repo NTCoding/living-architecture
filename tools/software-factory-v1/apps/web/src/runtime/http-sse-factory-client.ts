@@ -96,6 +96,7 @@ const epicWorkspaceSchema = z.object({
 
 const milestoneTicketsSchema = z.object({
   epicSlug: z.string().min(1),
+  deliveryPlan: z.enum(['present', 'missing']),
   availability: ticketAvailabilitySchema,
   milestones: z.array(z.unknown()),
   unassignedTickets: z.array(z.unknown()),
@@ -110,6 +111,10 @@ const savedDocumentSchema = z.object({
 
 const conflictSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
+})
+
+const runtimeEnvironmentSchema = z.object({
+  environment: z.enum(['sandbox', 'repository']),
 })
 
 function unwrap<T>(parsed: Parsed<T>, path: string): T {
@@ -195,7 +200,7 @@ export class HttpSseFactoryClient implements FactoryClient {
 
   async getMilestoneTickets(input: {
     readonly epicSlug: string
-    readonly deliveryMarkdown: string
+    readonly deliveryMarkdown?: string | undefined
     readonly githubMilestone?: string | undefined
     readonly githubIssueNumbers: readonly number[]
   }): Promise<FactoryMilestoneTicketsData> {
@@ -207,6 +212,7 @@ export class HttpSseFactoryClient implements FactoryClient {
     }
     return {
       epicSlug: parsed.data.epicSlug,
+      deliveryPlan: parsed.data.deliveryPlan,
       availability: parsed.data.availability,
       milestones: parsed.data.milestones.map((group) =>
         unwrap(parseMilestoneTicketGroup(group), 'milestone group'),
@@ -334,6 +340,14 @@ export class HttpSseFactoryClient implements FactoryClient {
     return unwrap(parseAgentEditNoticeSnapshot(body), 'agent edit notice')
   }
 
+  async getRuntimeEnvironment(): Promise<'sandbox' | 'repository'> {
+    const parsed = runtimeEnvironmentSchema.safeParse(await this.readJson('/api/runtime'))
+    if (!parsed.success) {
+      throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
+    }
+    return parsed.data.environment
+  }
+
   subscribe(listener: (eventName: string) => void): () => void {
     const createEventSource = this.options.eventSourceFactory ?? defaultEventSource
     const source = createEventSource(this.urlOf(EVENTS_PATH))
@@ -342,6 +356,12 @@ export class HttpSseFactoryClient implements FactoryClient {
     })
     source.addEventListener('telemetry-changed', () => {
       listener('telemetry-changed')
+    })
+    source.addEventListener('error', () => {
+      listener('connection-lost')
+    })
+    source.addEventListener('open', () => {
+      listener('connection-restored')
     })
     return () => {
       source.close()

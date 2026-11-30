@@ -12,14 +12,6 @@ class MissingElementError extends Error {
   }
 }
 
-function mustFirst(elements: readonly HTMLElement[], description: string): HTMLElement {
-  const first = elements.at(0)
-  if (first === undefined) {
-    throw new MissingElementError(description)
-  }
-  return first
-}
-
 function mustBar(bars: readonly HTMLElement[], labelPrefix: string): HTMLElement {
   const bar = bars.find(
     (candidate) => candidate.getAttribute('aria-label')?.startsWith(labelPrefix) === true,
@@ -43,8 +35,8 @@ function createMemoryStorage(): KeyValueStorage {
   }
 }
 
-describe('In Progress Execution Board and lazy telemetry drawers', () => {
-  it('renders #409 anomaly and #411 suspended read-only notice with zero eager telemetry calls', async () => {
+describe('In Progress Board, collapsed List, and Run Details page', () => {
+  it('defaults to the four-column BOARD view with zero eager telemetry calls', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
     const toolsSpy = vi.spyOn(client, 'getRunToolCalls')
@@ -52,8 +44,10 @@ describe('In Progress Execution Board and lazy telemetry drawers', () => {
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
 
-    expect(await screen.findByTestId('timeline-run-409')).toBeInTheDocument()
-    expect(screen.getByText(/Suspended workflow — Read-only telemetry view/i)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'AI Review' })).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('region').map((column) => column.getAttribute('aria-label')),
+    ).toStrictEqual(expect.arrayContaining(['Queued', 'Implementing', 'AI Review', 'Human Review']))
     expect([
       spansSpy.mock.calls.length,
       toolsSpy.mock.calls.length,
@@ -61,7 +55,23 @@ describe('In Progress Execution Board and lazy telemetry drawers', () => {
     ]).toStrictEqual([0, 0, 0])
   })
 
-  it('fetches spans, tool calls, and transcripts lazily when drawer buttons are clicked', async () => {
+  it('switches to collapsed LIST view and navigates to Run Details on click', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
+    await screen.findByRole('region', { name: 'AI Review' })
+
+    await user.click(screen.getByRole('button', { name: 'LIST' }))
+    const row = await screen.findByTestId('list-run-409')
+    expect(screen.queryByTestId('time-scale-409')).toBeNull()
+
+    await user.click(row)
+    expect(await screen.findByTestId('run-details-409')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back to In Progress/i })).toBeInTheDocument()
+  })
+
+  it('opens Run Details from a Board card and lazy-loads telemetry tabs on click', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
@@ -69,44 +79,34 @@ describe('In Progress Execution Board and lazy telemetry drawers', () => {
     const transcriptsSpy = vi.spyOn(client, 'getRunTranscripts')
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByTestId('timeline-run-409')
+    const column = await screen.findByRole('region', { name: 'AI Review' })
+    await user.click(within(column).getByRole('button', { name: /#409/ }))
 
-    await user.click(
-      mustFirst(
-        screen.getAllByRole('button', { name: 'Inspect Spans & Tokens' }),
-        'the spans drawer button',
-      ),
-    )
+    expect(await screen.findByTestId('run-details-409')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Spans & Tokens' }))
     await waitFor(() => {
       expect(spansSpy).toHaveBeenCalledTimes(1)
     })
 
-    await user.click(
-      mustFirst(
-        screen.getAllByRole('button', { name: 'Load Tool Calls' }),
-        'the tool calls button',
-      ),
-    )
+    await user.click(screen.getByRole('tab', { name: 'Tool Calls' }))
     await waitFor(() => {
       expect(toolsSpy).toHaveBeenCalledTimes(1)
     })
 
-    await user.click(
-      mustFirst(
-        screen.getAllByRole('button', { name: 'Load Agent Transcripts' }),
-        'the transcripts button',
-      ),
-    )
+    await user.click(screen.getByRole('tab', { name: 'Agent Transcripts' }))
     await waitFor(() => {
       expect(transcriptsSpy).toHaveBeenCalledTimes(1)
     })
   })
 
-  it('draws a time scale ruler and grows each bar in proportion to its duration', async () => {
+  it('draws a time scale ruler and proportional Gantt bars on Run Details', async () => {
+    const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByTestId('timeline-run-409')
+    const column = await screen.findByRole('region', { name: 'AI Review' })
+    await user.click(within(column).getByRole('button', { name: /#409/ }))
+    await screen.findByTestId('run-details-409')
 
     const ruler = screen.getByTestId('time-scale-409')
     const bars = within(
@@ -125,51 +125,55 @@ describe('In Progress Execution Board and lazy telemetry drawers', () => {
     expect(setupBar.getAttribute('data-tone')).toBe('teal')
   })
 
-  it('toggles between the TIMELINES ruler and the four BOARD columns', async () => {
+  it('renders suspended run notice on Run Details and supports ?issue= deep links and epic filter', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByTestId('timeline-run-409')
-
-    await user.click(screen.getByRole('button', { name: 'BOARD' }))
-
-    expect(
-      screen.getAllByRole('region').map((column) => column.getAttribute('aria-label')),
-    ).toStrictEqual(expect.arrayContaining(['Queued', 'Implementing', 'AI Review', 'Human Review']))
-  })
-
-  it('narrows the runs to one epic when the epic filter changes', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const deepLinkView = render(
+      <FactoryApp client={client} initialEntries={['/in-progress?issue=411']} />,
+    )
+    expect(await screen.findByText(/Run waiting for input/i)).toBeInTheDocument()
+    deepLinkView.unmount()
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByTestId('timeline-run-409')
-
+    await screen.findByRole('region', { name: 'AI Review' })
     await user.selectOptions(
       screen.getByLabelText('Filter by epic'),
       'riviere-extraction-workflows-v1',
     )
-    await user.click(screen.getByRole('button', { name: 'TIMELINES' }))
-
-    expect(await screen.findByTestId('timeline-run-409')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /#409/ })).toBeInTheDocument()
   })
 
-  it('opens the timeline for the issue of a board card', async () => {
-    const user = userEvent.setup()
+  it('names a queued run after its ticket and says it has not started', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByTestId('timeline-run-409')
+    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
 
-    await user.click(screen.getByRole('button', { name: 'BOARD' }))
-    const column = await screen.findByRole('region', { name: 'AI Review' })
-    await user.click(within(column).getByRole('button', { name: /#409/ }))
+    expect(await screen.findByText('Reject invalid workflows')).toBeInTheDocument()
+    expect(await screen.findByText('This run is queued')).toBeInTheDocument()
+    expect(
+      await screen.findByText('The workflow has not started this ticket yet, so there is nothing to time. The steps appear here once it runs.'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('EP-13 · Extraction Workflows V1')).toBeInTheDocument()
+  })
 
-    expect(screen.getByRole('button', { name: 'TIMELINES' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByTestId('timeline-run-409')).toBeInTheDocument()
+  it('handles run not found, load errors, and Retry recovery on In Progress and Run Details', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const originalList = client.listExecutionRuns.bind(client)
+    vi.spyOn(client, 'listExecutionRuns')
+      .mockRejectedValueOnce(new MissingElementError('runs unavailable'))
+      .mockRejectedValueOnce(new MissingElementError('runs unavailable'))
+      .mockRejectedValueOnce(new MissingElementError('runs unavailable'))
+      .mockImplementation(originalList)
+
+    const boardView = render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
+    expect(await screen.findByText('In Progress failed to load')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('region', { name: 'AI Review' })).toBeInTheDocument()
+    boardView.unmount()
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/missing-run']} />)
+    expect(await screen.findByText('Run not found')).toBeInTheDocument()
   })
 })

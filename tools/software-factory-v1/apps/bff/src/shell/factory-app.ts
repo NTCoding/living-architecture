@@ -71,6 +71,7 @@ import {
   createRunTranscriptsEntrypoint,
   createRunsListEntrypoint,
 } from '../features/runs/entrypoint/runs/entrypoint'
+import { createRuntimeEntrypoint } from '../features/runtime/entrypoint/runtime/entrypoint'
 import {
   createThreadCreateEntrypoint,
   createThreadReopenEntrypoint,
@@ -110,6 +111,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const telemetry = new AttributedTelemetryAdapter(
     new MastraSqliteTelemetryAdapter(new MastraSqliteClient(options.telemetryDatabasePath)),
     listEpics,
+    issueTracker,
   )
   const listExecutionRuns = new ListExecutionRuns(telemetry)
   const boardSource = new LiveBoardSourceAdapter(listEpics, listExecutionRuns, issueTracker)
@@ -138,6 +140,11 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   app.get('/api/boards/shipped', createShippedArchiveEntrypoint(boards))
   app.get('/api/inbox', createInboxEntrypoint({ getInbox: new GetInbox(attentionFeed) }))
   app.get('/api/events', createEventsEntrypoint({ watcher }))
+  const environment =
+    options.issueTracker === 'fixture' || options.artifactsDirectory.includes('.test-sandbox')
+      ? 'sandbox'
+      : 'repository'
+  app.get('/api/runtime', createRuntimeEntrypoint({ environment, readOnly: options.readOnly }))
   registerEpicRoutes(
     app,
     options,

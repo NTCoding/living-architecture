@@ -1,33 +1,19 @@
 import {
   PLANNING_DOCUMENT_TYPES,
   type CommentThreadSnapshot,
-  type DocumentStatus,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
 } from '@software-factory/planning-published-language'
-import { Fragment, type ReactElement } from 'react'
-import { GlassPanel, StatusSignal } from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+import { ChevronLeft } from 'lucide-react'
+import type { ReactElement } from 'react'
 
-const DOC_META: Readonly<
-  Record<PlanningDocumentType, { readonly code: string; readonly label: string }>
-> = {
-  'problem-definition': { code: '01', label: 'Problem Definition' },
-  'solution-exploration': { code: '02', label: 'Solution Exploration' },
-  prd: { code: '03', label: 'PRD' },
-  architecture: { code: '04', label: 'Architecture' },
-  dogfooding: { code: '05', label: 'Dogfooding' },
-  delivery: { code: '06', label: 'Delivery Plan' },
-}
-
-function resolveDocStatusTone(status: DocumentStatus): SignalTone {
-  if (status === 'approved') {
-    return 'teal'
-  }
-  if (status === 'in-review') {
-    return 'amber'
-  }
-  return 'neutral'
+const DOC_META: Readonly<Record<PlanningDocumentType, string>> = {
+  'problem-definition': '01 Problem',
+  'solution-exploration': '02 Exploration',
+  prd: '03 PRD.md',
+  architecture: '04 Architecture',
+  dogfooding: '05 Dogfooding',
+  delivery: '06 Delivery',
 }
 
 function countOpenThreads(
@@ -37,12 +23,30 @@ function countOpenThreads(
   return threads.filter((thread) => thread.docType === docType && thread.status === 'open').length
 }
 
+function renderDocIndicator(
+  openThreads: number,
+  doc: PlanningDocumentSnapshot | undefined,
+): ReactElement {
+  if (openThreads > 0) {
+    return (
+      <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-blue)]">
+        {String(openThreads)}
+      </span>
+    )
+  }
+  if (doc?.status === 'approved') {
+    return <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-teal)]">✓</span>
+  }
+  return <span className="font-mono text-[10.5px] text-[var(--cad-ink-3)]">—</span>
+}
+
 /** @riviere-role ui-component */
 export interface EpicDocsRailProps {
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly activeDocType: PlanningDocumentType
   readonly onSelectDoc: (docType: PlanningDocumentType) => void
+  readonly onCollapse: () => void
 }
 
 /** @riviere-role ui-component */
@@ -51,62 +55,51 @@ export function EpicDocsRail({
   threads,
   activeDocType,
   onSelectDoc,
+  onCollapse,
 }: Readonly<EpicDocsRailProps>): ReactElement {
   return (
-    <nav aria-label="Epic planning documents" className="lg:col-span-3">
-      <GlassPanel elevated padding="sm">
-        <div className="space-y-1.5">
-          <div className="font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-ink-3)] uppercase">
-            6 Canonical Docs
-          </div>
-          {PLANNING_DOCUMENT_TYPES.map((docType) => {
-            const meta = DOC_META[docType]
-            const doc = documents.find((entry) => entry.docType === docType)
-            const openThreads = countOpenThreads(threads, docType)
-            const isSelected = docType === activeDocType
-            return (
-              <button
-                key={docType}
-                type="button"
-                onClick={() => {
-                  onSelectDoc(docType)
-                }}
-                className={
-                  isSelected
-                    ? 'flex w-full cursor-pointer flex-col gap-1 rounded-cad border border-[var(--cad-blue)] bg-[var(--cad-blue)]/10 px-2.5 py-2 text-left'
-                    : 'flex w-full cursor-pointer flex-col gap-1 rounded-cad border border-[var(--cad-line)] bg-white/70 px-2.5 py-2 text-left hover:border-[var(--cad-blue)]'
-                }
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-[var(--cad-font-mono)] text-[11px] font-semibold text-[var(--cad-ink)]">
-                    {meta.code} · {meta.label}
-                  </span>
-                  {openThreads > 0 ? (
-                    <span className="rounded-cad bg-[var(--cad-blue)]/15 px-1.5 py-0.5 font-[var(--cad-font-mono)] text-[9px] font-semibold text-[var(--cad-blue)]">
-                      {String(openThreads)}
-                    </span>
-                  ) : (
-                    <Fragment />
-                  )}
-                </div>
-                {doc ? (
-                  <div className="flex items-center justify-between">
-                    <StatusSignal
-                      label={doc.status.toUpperCase()}
-                      tone={resolveDocStatusTone(doc.status)}
-                    />
-                    <span className="font-[var(--cad-font-mono)] text-[9px] text-[var(--cad-ink-3)]">
-                      {doc.revision}
-                    </span>
-                  </div>
-                ) : (
-                  <Fragment />
-                )}
-              </button>
-            )
-          })}
-        </div>
-      </GlassPanel>
+    <nav
+      aria-label="Epic planning documents"
+      className="w-[184px] shrink-0 overflow-hidden rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] shadow-xs"
+    >
+      <div className="flex h-9 items-center justify-between border-b border-[var(--cad-line-soft)] pr-2 pl-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
+        <span>Docs (6)</span>
+        <button
+          type="button"
+          onClick={onCollapse}
+          aria-label="Collapse docs rail"
+          title="Collapse docs"
+          className="grid h-[22px] w-[22px] cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+        >
+          <ChevronLeft size={13} />
+        </button>
+      </div>
+
+      <div>
+        {PLANNING_DOCUMENT_TYPES.map((docType) => {
+          const label = DOC_META[docType]
+          const doc = documents.find((entry) => entry.docType === docType)
+          const openThreads = countOpenThreads(threads, docType)
+          const isSelected = docType === activeDocType
+          const rowClasses = isSelected
+            ? 'bg-[var(--cad-blue)]/8 text-[var(--cad-blue)] font-semibold'
+            : 'text-[var(--cad-ink-2)] hover:bg-[var(--cad-paper)]/60 hover:text-[var(--cad-ink)]'
+
+          return (
+            <button
+              key={docType}
+              type="button"
+              onClick={() => {
+                onSelectDoc(docType)
+              }}
+              className={`flex w-full cursor-pointer items-center justify-between border-b border-[var(--cad-line-soft)] px-2.5 py-2 text-left text-[12px] whitespace-nowrap last:border-b-0 ${rowClasses}`}
+            >
+              <span>{label}</span>
+              {renderDocIndicator(openThreads, doc)}
+            </button>
+          )
+        })}
+      </div>
     </nav>
   )
 }

@@ -30,7 +30,7 @@ export function createTicketsEntrypoint(
       const delivery = workspace.documents.find((document) => document.docType === 'delivery')
       const result = await input.getEpicMilestoneTickets.execute({
         epicSlug: slug.value,
-        deliveryMarkdown: delivery === undefined ? '' : delivery.markdown,
+        ...(delivery === undefined ? {} : { deliveryMarkdown: delivery.markdown }),
         ...(workspace.epic.githubMilestone === undefined
           ? {}
           : { githubMilestone: workspace.epic.githubMilestone }),
@@ -38,6 +38,7 @@ export function createTicketsEntrypoint(
       })
       return okResponse(context, {
         epicSlug: result.epicSlug,
+        deliveryPlan: result.deliveryPlan,
         availability: result.availability,
         milestones: result.milestones,
         unassignedTickets: result.unassignedTickets,

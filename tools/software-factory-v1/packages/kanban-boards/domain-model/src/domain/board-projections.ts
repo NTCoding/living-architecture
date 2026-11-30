@@ -25,16 +25,16 @@ import {
 } from '@software-factory/planning-published-language'
 
 const STAGE_LABELS: Readonly<Record<PlanningStage, string>> = {
-  'problem-definition': '01 Prob',
-  'solution-exploration': '02 Expl',
-  'prd-drafting': '03 PRD D',
-  'prd-approval': '04 PRD A',
-  'architecture-drafting': '05 Arch D',
-  'architecture-approval': '06 Arch A',
-  dogfooding: '07 Dogf',
-  'delivery-planning': '08 Deliv',
-  'task-creation': '09 Tasks',
-  'planning-complete': '10 Done',
+  'problem-definition': '01 Problem',
+  'solution-exploration': '02 Exploration',
+  'prd-drafting': '03 PRD Draft',
+  'prd-approval': '04 PRD Approval',
+  'architecture-drafting': '05 Architecture Draft',
+  'architecture-approval': '06 Architecture Approval',
+  dogfooding: '07 Dogfooding',
+  'delivery-planning': '08 Delivery Plan',
+  'task-creation': '09 Task Creation',
+  'planning-complete': '10 Planning Complete',
 }
 
 const GROUPED_DEFINITIONS: readonly {

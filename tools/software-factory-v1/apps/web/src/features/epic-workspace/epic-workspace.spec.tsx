@@ -71,15 +71,15 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(htmlToMarkdown('<p>Line 1<br>Line 2</p>')).toContain('Line 1\nLine 2')
   })
 
-  it('renders 6 docs rail, inline T-01, detached T-02, and unread notice E-01', async () => {
+  it('renders 6 docs rail, inline T-01, detached T-02, and inline unread notice E-01', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     expect(await screen.findByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
-    expect(screen.getByText('T-01')).toBeInTheDocument()
-    expect(screen.getByText('T-02')).toBeInTheDocument()
+    expect(screen.getByText('Docs (6)')).toBeInTheDocument()
+    expect(screen.getByText(/T-01/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Acknowledge' }))
     await waitFor(() => {
@@ -104,7 +104,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => {
-      expect(screen.getByText('SAVED')).toBeInTheDocument()
+      expect(screen.getByText('EDITABLE · SAVED')).toBeInTheDocument()
     })
     view.unmount()
 
@@ -124,7 +124,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    await screen.findByText('T-01')
+    await screen.findByText(/T-01/)
     await user.click(screen.getByRole('button', { name: '+ Comment' }))
     await user.type(screen.getByLabelText('New comment body'), 'Check CAD ruler ticks.')
     await user.click(screen.getByRole('button', { name: 'Create Thread' }))
@@ -178,36 +178,46 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(await screen.findByText(/M1 ·/i)).toBeInTheDocument()
   })
 
-  it('collapses inner 6-document rail independently without collapsing shell rail', async () => {
+  it('collapses docs rail and threads panel independently and switches epics via header', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    await screen.findByText('6 Canonical Docs')
-    await user.click(screen.getByRole('button', { name: 'Hide Docs Rail' }))
-    expect(screen.queryByText('6 Canonical Docs')).not.toBeInTheDocument()
-    expect(screen.getByRole('complementary', { name: 'Primary work layers' })).toBeInTheDocument()
+    await screen.findByText('Docs (6)')
+    await user.click(screen.getByRole('button', { name: 'Collapse docs rail' }))
+    expect(screen.queryByText('Docs (6)')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
+    expect(screen.queryByRole('complementary', { name: 'Document margin threads' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Expand docs rail' }))
+    await user.click(screen.getByRole('button', { name: 'Expand threads panel' }))
+    expect(screen.getByText('Docs (6)')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Switch epic'), 'eclair-filters')
+    expect(await screen.findByRole('heading', { name: 'Éclair Filters' })).toBeInTheDocument()
   })
 
-  it('resolves and reopens threads, switches docs, uses rich toolbar, and advances stage', async () => {
+  it('resolves and reopens threads, switches docs, and advances stage', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    await screen.findByText('T-01')
+    await screen.findByText(/T-01/)
     const resolveButtons = screen.getAllByRole('button', { name: 'Resolve' })
     await user.click(must(resolveButtons[0], 'Resolve button for T-01'))
     expect(await screen.findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Reopen' }))
-    await user.click(screen.getByRole('button', { name: 'H2' }))
     await user.click(screen.getByRole('button', { name: 'Approve PRD' }))
-    expect(await screen.findByText('STAGE 5/10 · ARCH DRAFT')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Approve Architecture' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /01 · Problem Definition/ }))
-    expect(await screen.findByRole('heading', { name: 'Problem Definition' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /01 Problem/ }))
+    expect(
+      await screen.findByText('artifacts/planning/PRDs/software-factory-ux/problem.md'),
+    ).toBeInTheDocument()
   })
 
   it('renders degraded GitHub notice, loading skeleton, and unassigned tickets in MilestoneTicketsPanel', () => {
@@ -220,6 +230,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
         loading={false}
         data={{
           epicSlug: 'demo',
+          deliveryPlan: 'present',
           availability: { status: 'unavailable', reason: 'gh auth required' },
           milestones: [],
           changeRequests: [
@@ -249,7 +260,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent('gh auth required')
-    expect(screen.getByText('No delivery milestones parsed yet')).toBeInTheDocument()
+    expect(screen.getByText('The delivery plan has no milestones in it')).toBeInTheDocument()
     expect(screen.getByText('Orphan issue')).toBeInTheDocument()
   })
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { createFactoryApp } from './factory-app'
 import {
   createFactoryFixture,
   parseJsonBody,
@@ -123,5 +124,24 @@ describe('factory board and inbox routes', () => {
 
     expect(response.status).toBe(200)
     expect(await response.text()).toContain('factory')
+  })
+
+  it('reports sandbox and repository runtime environment on /api/runtime', async () => {
+    const created = await fixture(true)
+    const sandboxResponse = await created.running.app.request('/api/runtime')
+    expect(sandboxResponse.status).toBe(200)
+    expect(await sandboxResponse.json()).toStrictEqual({ environment: 'sandbox', readOnly: true })
+
+    const repoRunning = createFactoryApp({ ...created.options, issueTracker: 'github' })
+    try {
+      const repoResponse = await repoRunning.app.request('/api/runtime')
+      expect(repoResponse.status).toBe(200)
+      expect(await repoResponse.json()).toStrictEqual({
+        environment: 'repository',
+        readOnly: true,
+      })
+    } finally {
+      repoRunning.watcher.stop()
+    }
   })
 })

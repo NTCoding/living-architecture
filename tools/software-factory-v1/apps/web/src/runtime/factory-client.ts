@@ -40,6 +40,7 @@ export interface FactoryEpicWorkspaceData {
 /** @riviere-role ui-client */
 export interface FactoryMilestoneTicketsData {
   readonly epicSlug: string
+  readonly deliveryPlan: 'present' | 'missing'
   readonly availability: IssueTrackerAvailability
   readonly milestones: readonly MilestoneTicketGroup[]
   readonly unassignedTickets: readonly TrackedTicket[]
@@ -106,7 +107,7 @@ export interface FactoryClient {
   ): Promise<PlanningDocumentSnapshot>
   getMilestoneTickets(input: {
     readonly epicSlug: string
-    readonly deliveryMarkdown: string
+    readonly deliveryMarkdown?: string | undefined
     readonly githubMilestone?: string | undefined
     readonly githubIssueNumbers: readonly number[]
   }): Promise<FactoryMilestoneTicketsData>
@@ -134,6 +135,7 @@ export interface FactoryClient {
     readonly epicSlug: string
     readonly noticeId: string
   }): Promise<AgentEditNoticeSnapshot>
+  getRuntimeEnvironment?: (() => Promise<'sandbox' | 'repository'>) | undefined
   resetDemoData?: (() => Promise<void>) | undefined
   subscribe?: ((listener: (eventName: string) => void) => () => void) | undefined
 }

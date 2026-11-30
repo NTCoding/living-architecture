@@ -91,7 +91,7 @@ export function FlowNodeStrip({ nodes }: Readonly<FlowNodeStripProps>): ReactEle
           return renderNodeCircle(cx, node.state, node.label)
         })}
       </svg>
-      <div className="flex justify-between font-[var(--cad-font-mono)] text-[9.5px]">
+      <div className="flex justify-between font-mono text-[9.5px]">
         {visibleNodes.map((node) => (
           <span key={node.label} className={getLabelColorClass(node.state)}>
             {node.label}

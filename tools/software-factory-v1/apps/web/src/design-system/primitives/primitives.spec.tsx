@@ -68,8 +68,11 @@ describe('living-cad design system primitives', () => {
     render(
       <div>
         <CommandBar
-          runtimeMode="bff"
-          activeRunCount={2}
+          statusPill={{
+            label: 'SANDBOX',
+            tooltip: 'Using disposable test data in .test-sandbox.',
+            tone: 'amber',
+          }}
           inboxUnreadCount={0}
           inboxActive
           onToggleRail={onToggle}
@@ -77,21 +80,13 @@ describe('living-cad design system primitives', () => {
           onResetDemoData={onReset}
         />
         <CoordinateRuler />
-        <LayerRail
-          collapsed
-          onCollapse={onToggle}
-          workItems={[]}
-          futureItems={[]}
-          footerText="SOURCE: hidden"
-        />
+        <LayerRail collapsed workItems={[]} futureItems={[]} />
         <LayerRail
           collapsed={false}
-          onCollapse={onToggle}
           workItems={[
             { id: 'epics', label: 'All Epics', count: 5, active: true, onSelect: onToggle },
           ]}
           futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true }]}
-          footerText="SOURCE: test"
         />
         <SegmentedControl
           ariaLabel="Grouping"
@@ -120,7 +115,10 @@ describe('living-cad design system primitives', () => {
     expect(onSegmentChange).toHaveBeenCalledWith('b')
     expect(onToggle).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toBeInTheDocument()
-    expect(screen.getByText('LIVE · BFF')).toBeInTheDocument()
+    expect(screen.getByText('SANDBOX')).toHaveAttribute(
+      'title',
+      'Using disposable test data in .test-sandbox.',
+    )
   })
 
   it('renders accessible modal dialog primitive', async () => {

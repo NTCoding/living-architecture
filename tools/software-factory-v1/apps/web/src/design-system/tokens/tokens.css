@@ -172,6 +172,19 @@ body,
   max-width: 680px;
 }
 
+.cad-paper-surface {
+  overflow: hidden;
+  border-radius: var(--cad-radius);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  background: var(--cad-paper-card);
+  box-shadow: 0 6px 22px rgba(9, 21, 38, 0.07);
+}
+
+.cad-paper-bar {
+  border-bottom: 1px solid var(--cad-line-soft);
+  background: rgba(243, 247, 252, 0.92);
+}
+
 .cad-inline-thread-highlight {
   border-bottom: 2px solid var(--cad-blue);
   background: rgba(0, 102, 255, 0.08);

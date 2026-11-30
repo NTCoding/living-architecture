@@ -2,10 +2,15 @@ import { Inbox, PanelLeft, RotateCcw } from 'lucide-react'
 import type { ReactElement } from 'react'
 
 /** @riviere-role ui-design-system-primitive */
+export interface CommandBarStatusPill {
+  readonly label: string
+  readonly tooltip: string
+  readonly tone: 'amber' | 'crimson'
+}
+
+/** @riviere-role ui-design-system-primitive */
 export interface CommandBarProps {
-  readonly runtimeMode: 'local' | 'bff'
-  readonly activeRunCount: number
-  readonly anomalyText?: string | undefined
+  readonly statusPill?: CommandBarStatusPill | undefined
   readonly inboxUnreadCount: number
   readonly inboxActive?: boolean | undefined
   readonly onToggleRail: () => void
@@ -13,18 +18,20 @@ export interface CommandBarProps {
   readonly onResetDemoData?: (() => void) | undefined
 }
 
+const STATUS_PILL_TONE_CLASSES: Readonly<Record<CommandBarStatusPill['tone'], string>> = {
+  amber: 'border-[var(--cad-amber)]/50 bg-[var(--cad-navy-elevated)] text-[#FBBF24]',
+  crimson: 'border-[var(--cad-crimson)]/60 bg-[var(--cad-navy-elevated)] text-[#FB7185]',
+}
+
 /** @riviere-role ui-design-system-primitive */
 export function CommandBar({
-  runtimeMode,
-  activeRunCount,
-  anomalyText,
+  statusPill,
   inboxUnreadCount,
   inboxActive = false,
   onToggleRail,
   onOpenInbox,
   onResetDemoData,
 }: Readonly<CommandBarProps>): ReactElement {
-  const runtimeBadge = runtimeMode === 'local' ? 'LIVE · LOCAL' : 'LIVE · BFF'
   const inboxButtonTone = inboxActive
     ? 'border-[var(--cad-blue)] bg-[var(--cad-blue)] text-white'
     : 'border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]'
@@ -42,32 +49,29 @@ export function CommandBar({
           <PanelLeft size={15} />
         </button>
 
-        <div className="inline-flex h-[26px] items-center gap-2 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] px-2.5 font-[var(--cad-font-mono)] text-[10.5px] text-[var(--cad-navy-muted)]">
-          <span className="font-semibold text-[var(--cad-teal)]">{runtimeBadge}</span>
-          <span>·</span>
-          <span>MASTRA-V3</span>
-          <span>·</span>
-          <span>{`${String(activeRunCount)} ACTIVE RUNS`}</span>
-          {anomalyText === undefined ? null : (
-            <>
-              <span>·</span>
-              <span className="font-semibold text-[var(--cad-crimson)]">{anomalyText}</span>
-            </>
-          )}
-        </div>
+        {statusPill === undefined ? null : (
+          <div
+            title={statusPill.tooltip}
+            aria-label={statusPill.label}
+            className={`inline-flex h-[26px] items-center rounded-cad border px-2.5 font-mono text-[10.5px] font-semibold tracking-tight ${STATUS_PILL_TONE_CLASSES[statusPill.tone]}`}
+          >
+            {statusPill.label}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-3">
-        {runtimeMode === 'local' && onResetDemoData !== undefined ? (
+        {onResetDemoData === undefined ? null : (
           <button
             type="button"
             onClick={onResetDemoData}
-            className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] px-2.5 font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]"
+            title="Reset browser demo data back to initial examples"
+            className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] px-2.5 font-mono text-[10px] font-semibold text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]"
           >
             <RotateCcw size={12} />
             RESET DEMO DATA
           </button>
-        ) : null}
+        )}
 
         <button
           type="button"
@@ -78,7 +82,7 @@ export function CommandBar({
         >
           <Inbox size={15} />
           {inboxUnreadCount > 0 ? (
-            <span className="absolute -top-1.5 -right-1.5 rounded-[4px] border border-[var(--cad-navy)] bg-[var(--cad-crimson)] px-1 font-[var(--cad-font-mono)] text-[9.5px] leading-tight font-bold text-white">
+            <span className="absolute -top-1.5 -right-1.5 rounded-[4px] border border-[var(--cad-navy)] bg-[var(--cad-crimson)] px-1 font-mono text-[9.5px] leading-tight font-bold text-white">
               {inboxUnreadCount}
             </span>
           ) : null}
@@ -104,7 +108,7 @@ export function CommandBar({
               strokeWidth="1.5"
             />
           </svg>
-          <span className="font-[var(--cad-font-head)] text-[13.5px] font-bold tracking-tight text-white">
+          <span className="font-head text-[13.5px] font-bold tracking-tight text-white">
             Living Architecture
           </span>
         </div>

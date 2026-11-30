@@ -1,6 +1,8 @@
 import type {
+  AgentEditNoticeSnapshot,
   CommentThreadSnapshot,
   PlanningDocumentSnapshot,
+  PlanningDocumentType,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
@@ -10,16 +12,18 @@ import StarterKit from '@tiptap/starter-kit'
 
 type TipTapEditor = NonNullable<ReturnType<typeof useEditor>>
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import {
-  Button,
-  ErrorNotice,
-  GlassPanel,
-  SegmentedControl,
-  StatusSignal,
-} from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+import { Button, ErrorNotice, SegmentedControl } from '../../design-system/primitives'
 import { copyDraftToClipboard } from './clipboard'
 import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
+
+const DOC_FILENAMES: Readonly<Record<PlanningDocumentType, string>> = {
+  'problem-definition': 'problem.md',
+  'solution-exploration': 'exploration.md',
+  prd: 'prd.md',
+  architecture: 'architecture.md',
+  dogfooding: 'dogfooding.md',
+  delivery: 'delivery.md',
+}
 
 /** @riviere-role ui-component */
 export type DocumentSaveState = 'saved' | 'dirty' | 'saving' | 'conflict'
@@ -28,14 +32,18 @@ export type DocumentSaveState = 'saved' | 'dirty' | 'saving' | 'conflict'
 export interface PlanningDocEditorProps {
   readonly document: PlanningDocumentSnapshot
   readonly inlineThreads: readonly CommentThreadSnapshot[]
+  readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly selectedThreadId: string | undefined
   readonly saveState: DocumentSaveState
   readonly conflictMessage: string | undefined
+  readonly expanded: boolean
+  readonly busy: boolean
   readonly onMarkDirty: () => void
   readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<void>
   readonly onReloadLatest: () => Promise<void>
   readonly onStartCommentThread: (anchor: TextPassageAnchor) => void
   readonly onSelectThread: (threadId: string) => void
+  readonly onAcknowledgeEdit: (noticeId: string) => Promise<void>
 }
 
 interface HighlightConfig {
@@ -152,25 +160,12 @@ function extractSelectionAnchor(
   return extractFallbackAnchorFromMarkdown(markdown)
 }
 
-function resolveSaveTone(saveState: DocumentSaveState): SignalTone {
-  if (saveState === 'conflict') {
-    return 'crimson'
-  }
-  if (saveState === 'saving') {
-    return 'amber'
-  }
-  if (saveState === 'dirty') {
-    return 'cobalt'
-  }
-  return 'teal'
-}
-
 function resolveSaveLabel(saveState: DocumentSaveState): string {
   if (saveState === 'conflict') {
     return 'CONFLICT'
   }
   if (saveState === 'saving') {
-    return 'SAVING'
+    return 'SAVING…'
   }
   if (saveState === 'dirty') {
     return 'MODIFIED'
@@ -182,14 +177,18 @@ function resolveSaveLabel(saveState: DocumentSaveState): string {
 export function PlanningDocEditor({
   document,
   inlineThreads,
+  agentEdits,
   selectedThreadId,
   saveState,
   conflictMessage,
+  expanded,
+  busy,
   onMarkDirty,
   onSaveMarkdown,
   onReloadLatest,
   onStartCommentThread,
   onSelectThread,
+  onAcknowledgeEdit,
 }: Readonly<PlanningDocEditorProps>): ReactElement {
   const [mode, setMode] = useState<'rich' | 'source'>('rich')
   const [draftMarkdown, setDraftMarkdown] = useState(document.markdown)
@@ -273,6 +272,12 @@ export function PlanningDocEditor({
     void onSaveMarkdown(draftMarkdown, document.revision)
   }
 
+  const unreadEdits = agentEdits.filter(
+    (notice) => !notice.acknowledged && notice.docType === document.docType,
+  )
+  const docPath = `artifacts/planning/PRDs/${document.epicSlug}/${DOC_FILENAMES[document.docType]}`
+  const widthClass = expanded ? 'w-full' : 'cad-prose-measure'
+
   return (
     <div className="space-y-3">
       {conflictMessage === undefined ? (
@@ -308,121 +313,99 @@ export function PlanningDocEditor({
         />
       )}
 
-      <GlassPanel elevated padding="md">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cad-line)] pb-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-[var(--cad-font-head)] text-[16px] font-semibold text-[var(--cad-ink)]">
-                {document.title}
-              </h2>
-              <span className="rounded-cad border border-[var(--cad-line)] bg-white/80 px-1.5 py-0.5 font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-3)]">
-                {document.revision}
-              </span>
-              <StatusSignal label={resolveSaveLabel(saveState)} tone={resolveSaveTone(saveState)} />
-            </div>
+      <div className={`${widthClass} cad-paper-surface`}>
+        <div className="cad-paper-bar flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+          <span className="truncate">{docPath}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span>EDITABLE · {resolveSaveLabel(saveState)}</span>
+            <SegmentedControl
+              ariaLabel="Document editor mode"
+              options={[
+                { value: 'rich', label: 'Rich' },
+                { value: 'source', label: 'Source Markdown' },
+              ]}
+              value={mode}
+              onValueChange={handleModeChange}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                onStartCommentThread(extractSelectionAnchor(editor, draftMarkdown, mode))
+              }}
+            >
+              + Comment
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={saveState === 'saving'}
+              onClick={handleManualSave}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl
-                ariaLabel="Document editor mode"
-                options={[
-                  { value: 'rich', label: 'Rich' },
-                  { value: 'source', label: 'Source Markdown' },
-                ]}
-                value={mode}
-                onValueChange={handleModeChange}
-              />
+        <div className="px-6 py-5">
+          {unreadEdits.map((notice) => (
+            <div
+              key={notice.id}
+              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cad border border-[var(--cad-teal)]/35 bg-[var(--cad-teal)]/6 px-3 py-2.5 text-[12.5px]"
+            >
+              <div className="min-w-0 flex-1">
+                <b className="block font-mono text-[10px] text-[var(--cad-teal)] uppercase">
+                  {notice.kind === 'applied' ? 'Agent edit applied' : 'Agent edit proposed'}
+                </b>
+                <span className="text-[var(--cad-ink)]">{notice.summary}</span>
+              </div>
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
+                disabled={busy}
                 onClick={() => {
-                  onStartCommentThread(extractSelectionAnchor(editor, draftMarkdown, mode))
+                  void onAcknowledgeEdit(notice.id)
                 }}
               >
-                + Comment
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                disabled={saveState === 'saving'}
-                onClick={handleManualSave}
-              >
-                Save
+                Acknowledge
               </Button>
             </div>
-          </div>
+          ))}
 
           {mode === 'rich' ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-1 border-b border-[var(--cad-line-soft)] pb-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-                >
-                  H2
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => editor?.chain().focus().toggleBold().run()}
-                >
-                  Bold
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => editor?.chain().focus().toggleBulletList().run()}
-                >
-                  List
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
-                >
-                  Code
-                </Button>
-              </div>
-
-              <div
-                className="cad-prose-measure cad-tiptap-editor rounded-cad border border-[var(--cad-line)] bg-white p-5"
-                onClick={(event) => {
-                  const target = event.target
-                  if (!(target instanceof HTMLElement)) {
-                    return
-                  }
-                  const threadTarget = target.closest('[data-thread-id]')
-                  const threadId = threadTarget?.getAttribute('data-thread-id')
-                  if (threadId) {
-                    onSelectThread(threadId)
-                  }
-                }}
-              >
-                <EditorContent editor={editor} />
-              </div>
+            <div
+              className="cad-tiptap-editor"
+              onClick={(event) => {
+                const target = event.target
+                if (!(target instanceof HTMLElement)) {
+                  return
+                }
+                const threadTarget = target.closest('[data-thread-id]')
+                const threadId = threadTarget?.getAttribute('data-thread-id')
+                if (threadId) {
+                  onSelectThread(threadId)
+                }
+              }}
+            >
+              <EditorContent editor={editor} />
             </div>
           ) : (
-            <div className="cad-prose-measure">
-              <textarea
-                aria-label="Source Markdown"
-                rows={18}
-                value={draftMarkdown}
-                onChange={(event) => {
-                  setDraftMarkdown(event.target.value)
-                  onMarkDirty()
-                }}
-                className="w-full rounded-cad border border-[var(--cad-line)] bg-white p-4 font-[var(--cad-font-mono)] text-[12px] leading-relaxed text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
-              />
-            </div>
+            <textarea
+              aria-label="Source Markdown"
+              rows={20}
+              value={draftMarkdown}
+              onChange={(event) => {
+                setDraftMarkdown(event.target.value)
+                onMarkDirty()
+              }}
+              className="w-full rounded-cad border border-[var(--cad-line)] bg-white p-3 font-mono text-[12px] leading-relaxed text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+            />
           )}
         </div>
-      </GlassPanel>
+      </div>
     </div>
   )
 }

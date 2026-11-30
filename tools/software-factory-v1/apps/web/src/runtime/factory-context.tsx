@@ -14,7 +14,10 @@ import type { FactoryClient } from './factory-client'
 export interface FactoryRuntimeContextValue {
   readonly client: FactoryClient
   readonly refreshTick: number
+  readonly serverOffline: boolean
   readonly notifyMutation: () => void
+  readonly markServerOffline: () => void
+  readonly markServerOnline: () => void
 }
 
 const FactoryRuntimeContext = createContext<FactoryRuntimeContextValue | null>(null)
@@ -31,16 +34,33 @@ export function FactoryClientProvider({
   children,
 }: Readonly<FactoryClientProviderProps>): ReactElement {
   const [refreshTick, setRefreshTick] = useState(0)
+  const [serverOffline, setServerOffline] = useState(false)
 
   const notifyMutation = useCallback(() => {
     setRefreshTick((previous) => previous + 1)
+  }, [])
+
+  const markServerOffline = useCallback(() => {
+    setServerOffline(true)
+  }, [])
+
+  const markServerOnline = useCallback(() => {
+    setServerOffline(false)
   }, [])
 
   useEffect(() => {
     if (client.subscribe === undefined) {
       return undefined
     }
-    return client.subscribe(() => {
+    return client.subscribe((eventName) => {
+      if (eventName === 'connection-lost') {
+        setServerOffline(true)
+        return
+      }
+      setServerOffline(false)
+      if (eventName === 'connection-restored') {
+        return
+      }
       setRefreshTick((previous) => previous + 1)
     })
   }, [client])
@@ -49,9 +69,12 @@ export function FactoryClientProvider({
     () => ({
       client,
       refreshTick,
+      serverOffline,
       notifyMutation,
+      markServerOffline,
+      markServerOnline,
     }),
-    [client, notifyMutation, refreshTick],
+    [client, markServerOffline, markServerOnline, notifyMutation, refreshTick, serverOffline],
   )
 
   return <FactoryRuntimeContext.Provider value={value}>{children}</FactoryRuntimeContext.Provider>

@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createCanonicalTelemetryFixtures } from '@software-factory/execution-telemetry-use-cases'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
@@ -137,7 +138,7 @@ function seedTelemetry(): void {
         .run(
           `trace-${runId}`,
           `${runId}-step-${String(index)}`,
-          `workflow step: '${WORKFLOW_STEP_BY_EXECUTION_STEP[step.step] ?? step.step}'`,
+          `workflow step: '${WORKFLOW_STEP_BY_EXECUTION_STEP[step.step.step] ?? step.step.step}'`,
           'workflow_step',
           new Date(step.startMillis).toISOString(),
           runStillOpen && index === stepTimeline.length - 1
@@ -174,5 +175,10 @@ export function seedSandbox(): void {
   seedMockGitHub()
 }
 
-seedSandbox()
-process.stdout.write(`Seeded the factory sandbox at ${SANDBOX_DIRECTORY}\n`)
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+) {
+  seedSandbox()
+  process.stdout.write(`Seeded the factory sandbox at ${SANDBOX_DIRECTORY}\n`)
+}

@@ -31,7 +31,7 @@ function CardBody({
   return (
     <>
       {hasHeader ? (
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--cad-line-soft)] px-3 py-1.5 font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-2)]">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--cad-line-soft)] px-3 py-1.5 font-mono text-[10px] text-[var(--cad-ink-2)]">
           <span>{code}</span>
           {statusLabel === undefined ? null : (
             <StatusSignal tone={statusTone} label={statusLabel} />
@@ -40,7 +40,7 @@ function CardBody({
       ) : null}
       <div className="px-3 py-2.5">
         {title === undefined ? null : (
-          <div className="mb-1 font-[var(--cad-font-head)] text-[13.5px] font-bold text-[var(--cad-ink)]">
+          <div className="mb-1 font-head text-[13.5px] font-bold text-[var(--cad-ink)]">
             {title}
           </div>
         )}
@@ -49,7 +49,7 @@ function CardBody({
         )}
         {children}
         {hasFooter ? (
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-dashed border-[var(--cad-line)] pt-2 font-[var(--cad-font-mono)] text-[10.5px] text-[var(--cad-ink-2)]">
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-dashed border-[var(--cad-line)] pt-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
             <span>{footerLeft}</span>
             <span>{footerRight}</span>
           </div>

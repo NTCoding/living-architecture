@@ -25,10 +25,10 @@ export function DesignSystemWorkbenchPage(): ReactElement {
     <section className="space-y-4" aria-label="Living CAD Design System Workbench">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-navy)]">
+          <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--cad-navy)]">
             DS // 13 PRIMITIVES
           </span>
-          <h1 className="font-[var(--cad-font-head)] text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
             Living CAD Component Workbench
           </h1>
         </div>
@@ -43,14 +43,16 @@ export function DesignSystemWorkbenchPage(): ReactElement {
       </div>
 
       <GlassPanel elevated padding="md">
-        <div className="mb-2 font-[var(--cad-font-mono)] text-[10px] font-semibold uppercase text-[var(--cad-ink-2)]">
+        <div className="mb-2 font-mono text-[10px] font-semibold uppercase text-[var(--cad-ink-2)]">
           CommandBar + CoordinateRuler + LayerRail
         </div>
         <div className="overflow-hidden rounded-cad border border-[var(--cad-line)]">
           <CommandBar
-            runtimeMode="local"
-            activeRunCount={2}
-            anomalyText="#409 REVIEW 30m"
+            statusPill={{
+              label: 'DEMO DATA',
+              tooltip: 'Preview pill shown only in sandbox/demo mode or when server is offline.',
+              tone: 'amber',
+            }}
             inboxUnreadCount={4}
             onToggleRail={() => {
               setRailCollapsed((prev) => !prev)
@@ -62,15 +64,11 @@ export function DesignSystemWorkbenchPage(): ReactElement {
           <div className="p-3">
             <LayerRail
               collapsed={railCollapsed}
-              onCollapse={() => {
-                setRailCollapsed(true)
-              }}
               workItems={[
                 { id: 'all', label: 'All Epics', count: 5, active: true },
                 { id: 'plan', label: 'Planning', count: 3 },
               ]}
               futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true }]}
-              footerText="SOURCE: workbench\nRUNTIME: demo"
             />
           </div>
         </div>

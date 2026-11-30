@@ -195,18 +195,19 @@ export class LocalFactoryClient implements FactoryClient {
 
   async getMilestoneTickets(input: {
     readonly epicSlug: string
-    readonly deliveryMarkdown: string
+    readonly deliveryMarkdown?: string | undefined
     readonly githubMilestone?: string | undefined
     readonly githubIssueNumbers: readonly number[]
   }): Promise<FactoryMilestoneTicketsData> {
     const result = await new GetEpicMilestoneTickets(this.issueTracker).execute({
       epicSlug: input.epicSlug,
-      deliveryMarkdown: input.deliveryMarkdown,
       githubIssueNumbers: input.githubIssueNumbers,
+      ...(input.deliveryMarkdown === undefined ? {} : { deliveryMarkdown: input.deliveryMarkdown }),
       ...(input.githubMilestone === undefined ? {} : { githubMilestone: input.githubMilestone }),
     })
     return {
       epicSlug: result.epicSlug,
+      deliveryPlan: result.deliveryPlan,
       availability: result.availability,
       milestones: result.milestones,
       unassignedTickets: result.unassignedTickets,

@@ -1,18 +1,16 @@
 import type {
-  AgentEditNoticeSnapshot,
   CommentThreadSnapshot,
   PlanningDocumentType,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
+import { ChevronRight } from 'lucide-react'
 import { Fragment, useState, type ReactElement, type SyntheticEvent } from 'react'
-import { Button, CadCard, EmptyState, GlassPanel } from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+import { Button } from '../../design-system/primitives'
 
 /** @riviere-role ui-component */
 export interface CommentThreadsMarginProps {
   readonly docType: PlanningDocumentType
   readonly threads: readonly CommentThreadSnapshot[]
-  readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly selectedThreadId: string | undefined
   readonly draftAnchor: TextPassageAnchor | undefined
   readonly busy: boolean
@@ -22,10 +20,10 @@ export interface CommentThreadsMarginProps {
   readonly onReplyThread: (threadId: string, body: string) => Promise<void>
   readonly onResolveThread: (threadId: string) => Promise<void>
   readonly onReopenThread: (threadId: string) => Promise<void>
-  readonly onAcknowledgeEdit: (noticeId: string) => Promise<void>
+  readonly onCollapse: () => void
 }
 
-interface ThreadCardProps {
+interface ThreadItemProps {
   readonly thread: CommentThreadSnapshot
   readonly selected: boolean
   readonly busy: boolean
@@ -35,25 +33,17 @@ interface ThreadCardProps {
   readonly onReopen: () => Promise<void>
 }
 
-function resolveThreadStatusLabel(isDetached: boolean, isResolved: boolean): string {
-  const resolutionLabel = isResolved ? 'RESOLVED' : 'OPEN'
+function renderThreadStatusTag(isDetached: boolean, isResolved: boolean): ReactElement | null {
   if (isDetached) {
-    return `DETACHED · ${resolutionLabel}`
-  }
-  return resolutionLabel
-}
-
-function resolveThreadStatusTone(isDetached: boolean, isResolved: boolean): SignalTone {
-  if (isDetached) {
-    return 'amber'
+    return <span className="font-semibold text-[var(--cad-amber)]">DETACHED</span>
   }
   if (isResolved) {
-    return 'teal'
+    return <span className="font-semibold text-[var(--cad-teal)]">RESOLVED</span>
   }
-  return 'cobalt'
+  return null
 }
 
-function ThreadCard({
+function ThreadItem({
   thread,
   selected,
   busy,
@@ -61,12 +51,11 @@ function ThreadCard({
   onReply,
   onResolve,
   onReopen,
-}: Readonly<ThreadCardProps>): ReactElement {
+}: Readonly<ThreadItemProps>): ReactElement {
   const [replyBody, setReplyBody] = useState('')
   const isDetached = thread.anchorState === 'detached'
   const isResolved = thread.status === 'resolved'
-  const statusLabel = resolveThreadStatusLabel(isDetached, isResolved)
-  const statusTone = resolveThreadStatusTone(isDetached, isResolved)
+  const borderClass = selected ? 'ring-1 ring-[var(--cad-blue)] border-[var(--cad-blue)]' : 'border-white/95'
 
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -80,108 +69,79 @@ function ThreadCard({
   }
 
   return (
-    <div className={selected ? 'rounded-cad ring-2 ring-[var(--cad-blue)]' : undefined}>
-      <CadCard
-        code={thread.id}
-        statusLabel={statusLabel}
-        statusTone={statusTone}
-        testId={`thread-card-${thread.id}`}
+    <div
+      data-testid={`thread-card-${thread.id}`}
+      onClick={onSelect}
+      className={`rounded-cad border bg-[var(--cad-glass-hi)] p-3 text-[12px] shadow-xs ${borderClass}`}
+    >
+      <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px]">
+        <span className="font-semibold text-[var(--cad-blue)]">THREAD // {thread.id}</span>
+        {renderThreadStatusTag(isDetached, isResolved)}
+      </div>
+
+      <p className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] leading-snug text-[var(--cad-ink-2)]">
+        {thread.anchor.quote}
+      </p>
+
+      <div className="mb-2.5 space-y-1.5">
+        {thread.messages.map((message) => (
+          <p key={message.id} className="leading-snug whitespace-pre-wrap text-[var(--cad-ink)]">
+            <b className="mr-1 capitalize">
+              {message.author === 'agent' ? 'Agent:' : 'Nick:'}
+            </b>
+            {message.body}
+          </p>
+        ))}
+      </div>
+
+      <form
+        className="space-y-1.5"
+        onClick={(event) => {
+          event.stopPropagation()
+        }}
+        onSubmit={handleSubmit}
       >
-        <div className="space-y-2.5">
-          <div className="flex justify-end">
-            <Button type="button" size="sm" variant="ghost" onClick={onSelect}>
-              {selected ? 'Selected Thread' : 'Open Thread'}
-            </Button>
-          </div>
-          <div className="rounded-cad border border-[var(--cad-line)] bg-white/80 p-2">
-            <div className="font-[var(--cad-font-mono)] text-[9px] font-semibold text-[var(--cad-ink-3)]">
-              § {thread.anchor.headingPath}
-            </div>
-            <p className="mt-1 text-[11px] leading-snug text-[var(--cad-ink-2)]">
-              <span>{thread.anchor.prefix}</span>
-              <mark
-                className={
-                  isDetached
-                    ? 'bg-[var(--cad-amber)]/15 px-0.5 text-[var(--cad-ink)] underline'
-                    : 'bg-[var(--cad-blue)]/10 px-0.5 text-[var(--cad-ink)] underline'
-                }
-              >
-                {thread.anchor.quote}
-              </mark>
-              <span>{thread.anchor.suffix}</span>
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            {thread.messages.map((message) => (
-              <div key={message.id} className="rounded-cad bg-white/70 px-2 py-1.5 text-[11px]">
-                <div className="flex items-center justify-between gap-2 font-[var(--cad-font-mono)] text-[9px]">
-                  <span
-                    className={
-                      message.author === 'agent'
-                        ? 'font-semibold text-[var(--cad-teal)] uppercase'
-                        : 'font-semibold text-[var(--cad-blue)] uppercase'
-                    }
-                  >
-                    {message.author}
-                  </span>
-                  <span className="text-[var(--cad-ink-3)]">{message.createdAt.slice(0, 10)}</span>
-                </div>
-                <p className="mt-0.5 whitespace-pre-wrap text-[var(--cad-ink)]">{message.body}</p>
-              </div>
-            ))}
-          </div>
-
-          <form
-            className="space-y-1.5"
-            onClick={(event) => {
-              event.stopPropagation()
-            }}
-            onSubmit={handleSubmit}
-          >
-            <input
-              type="text"
-              aria-label={`Reply to ${thread.id}`}
-              value={replyBody}
-              onChange={(event) => {
-                setReplyBody(event.target.value)
+        <input
+          type="text"
+          aria-label={`Reply to ${thread.id}`}
+          value={replyBody}
+          onChange={(event) => {
+            setReplyBody(event.target.value)
+          }}
+          placeholder="Reply in thread…"
+          className="w-full rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1 text-[11px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+        />
+        <div className="flex items-center gap-1.5">
+          <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+            Reply
+          </Button>
+          {isResolved ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                void onReopen()
               }}
-              placeholder="Reply in thread…"
-              className="w-full rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1 text-[11px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
-            />
-            <div className="flex items-center justify-between gap-2">
-              <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-                Reply
-              </Button>
-              {isResolved ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    void onReopen()
-                  }}
-                >
-                  Reopen
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    void onResolve()
-                  }}
-                >
-                  Resolve
-                </Button>
-              )}
-            </div>
-          </form>
+            >
+              Reopen
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                void onResolve()
+              }}
+            >
+              Resolve
+            </Button>
+          )}
         </div>
-      </CadCard>
+      </form>
     </div>
   )
 }
@@ -190,7 +150,6 @@ function ThreadCard({
 export function CommentThreadsMargin({
   docType,
   threads,
-  agentEdits,
   selectedThreadId,
   draftAnchor,
   busy,
@@ -200,13 +159,10 @@ export function CommentThreadsMargin({
   onReplyThread,
   onResolveThread,
   onReopenThread,
-  onAcknowledgeEdit,
+  onCollapse,
 }: Readonly<CommentThreadsMarginProps>): ReactElement {
   const [newThreadBody, setNewThreadBody] = useState('')
   const docThreads = threads.filter((thread) => thread.docType === docType)
-  const inlineThreads = docThreads.filter((thread) => thread.anchorState === 'attached')
-  const detachedThreads = docThreads.filter((thread) => thread.anchorState === 'detached')
-  const unreadEdits = agentEdits.filter((notice) => !notice.acknowledged)
 
   function handleCreateSubmit(event: SyntheticEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -220,138 +176,75 @@ export function CommentThreadsMargin({
   }
 
   return (
-    <aside className="space-y-4" aria-label="Document margin threads and agent notices">
+    <aside className="w-[256px] shrink-0 space-y-2.5" aria-label="Document margin threads">
+      <div className="flex h-9 items-center justify-between rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] pr-2 pl-3 font-mono text-[10px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase shadow-xs">
+        <span>Threads ({String(docThreads.length)})</span>
+        <button
+          type="button"
+          onClick={onCollapse}
+          aria-label="Collapse threads panel"
+          title="Hide threads"
+          className="grid h-[22px] w-[22px] cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
+        >
+          <ChevronRight size={13} />
+        </button>
+      </div>
+
       {draftAnchor === undefined ? (
         <Fragment />
       ) : (
-        <CadCard
-          code="NEW INLINE THREAD"
-          statusLabel={`§ ${draftAnchor.headingPath}`}
-          statusTone="cobalt"
-        >
-          <div className="space-y-2">
-            <blockquote className="rounded-cad border border-[var(--cad-blue)]/25 bg-[var(--cad-blue)]/5 p-2 text-[11px] text-[var(--cad-ink)]">
-              {draftAnchor.quote}
-            </blockquote>
-            <form className="space-y-2" onSubmit={handleCreateSubmit}>
-              <textarea
-                aria-label="New comment body"
-                rows={3}
-                value={newThreadBody}
-                onChange={(event) => {
-                  setNewThreadBody(event.target.value)
-                }}
-                placeholder="Write comment for inline thread…"
-                className="w-full rounded-cad border border-[var(--cad-line)] bg-white p-2 text-[11px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
-              />
-              <div className="flex items-center justify-end gap-2">
-                <Button type="button" size="sm" variant="ghost" onClick={onCancelDraftThread}>
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" variant="primary" disabled={busy}>
-                  Create Thread
-                </Button>
-              </div>
-            </form>
+        <div className="rounded-cad border border-[var(--cad-blue)]/40 bg-[var(--cad-glass-hi)] p-3 text-[12px] shadow-xs">
+          <div className="mb-1.5 font-mono text-[10px] font-semibold text-[var(--cad-blue)]">
+            NEW THREAD · § {draftAnchor.headingPath}
           </div>
-        </CadCard>
-      )}
-
-      {unreadEdits.length === 0 ? (
-        <Fragment />
-      ) : (
-        <section className="space-y-2" aria-label="Agent edit notices">
-          <div className="flex items-center justify-between font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-teal)] uppercase">
-            <span>Agent Edit Notices</span>
-            <span>{String(unreadEdits.length)} unread</span>
-          </div>
-          {unreadEdits.map((notice) => (
-            <CadCard
-              key={notice.id}
-              code={notice.id}
-              statusLabel={notice.kind === 'applied' ? 'Agent edit applied' : 'Agent edit proposed'}
-              statusTone="teal"
-              footerLeft={notice.docType}
-              footerRight={
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    void onAcknowledgeEdit(notice.id)
-                  }}
-                >
-                  Acknowledge
-                </Button>
-              }
-            >
-              <p className="text-[11.5px] leading-snug text-[var(--cad-ink)]">{notice.summary}</p>
-            </CadCard>
-          ))}
-        </section>
-      )}
-
-      <section className="space-y-2" aria-label="Inline threads">
-        <div className="flex items-center justify-between font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-ink-2)] uppercase">
-          <span>Inline Threads</span>
-          <span>{String(inlineThreads.length)}</span>
-        </div>
-        {inlineThreads.length === 0 ? (
-          <EmptyState
-            title="No inline threads"
-            description="Select text in the document and click + Comment to start a passage thread."
-          />
-        ) : (
-          <div className="space-y-2">
-            {inlineThreads.map((thread) => (
-              <ThreadCard
-                key={thread.id}
-                thread={thread}
-                selected={thread.id === selectedThreadId}
-                busy={busy}
-                onSelect={() => {
-                  onSelectThread(thread.id)
-                }}
-                onReply={(body) => onReplyThread(thread.id, body)}
-                onResolve={() => onResolveThread(thread.id)}
-                onReopen={() => onReopenThread(thread.id)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-2" aria-label="Detached threads">
-        <div className="flex items-center justify-between font-[var(--cad-font-mono)] text-[10px] font-semibold text-[var(--cad-amber)] uppercase">
-          <span>Detached threads</span>
-          <span>{String(detachedThreads.length)}</span>
-        </div>
-        {detachedThreads.length === 0 ? (
-          <GlassPanel padding="sm">
-            <div className="font-[var(--cad-font-mono)] text-[10px] text-[var(--cad-ink-3)]">
-              No detached threads on this document.
+          <blockquote className="mb-2 border-l-2 border-[var(--cad-blue)]/40 pl-2 text-[11px] text-[var(--cad-ink-2)]">
+            {draftAnchor.quote}
+          </blockquote>
+          <form className="space-y-2" onSubmit={handleCreateSubmit}>
+            <textarea
+              aria-label="New comment body"
+              rows={3}
+              value={newThreadBody}
+              onChange={(event) => {
+                setNewThreadBody(event.target.value)
+              }}
+              placeholder="Write comment for inline thread…"
+              className="w-full rounded-cad border border-[var(--cad-line)] bg-white p-2 text-[11px] text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+            />
+            <div className="flex items-center justify-end gap-1.5">
+              <Button type="button" size="sm" variant="ghost" onClick={onCancelDraftThread}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" variant="primary" disabled={busy}>
+                Create Thread
+              </Button>
             </div>
-          </GlassPanel>
-        ) : (
-          <div className="space-y-2">
-            {detachedThreads.map((thread) => (
-              <ThreadCard
-                key={thread.id}
-                thread={thread}
-                selected={thread.id === selectedThreadId}
-                busy={busy}
-                onSelect={() => {
-                  onSelectThread(thread.id)
-                }}
-                onReply={(body) => onReplyThread(thread.id, body)}
-                onResolve={() => onResolveThread(thread.id)}
-                onReopen={() => onReopenThread(thread.id)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          </form>
+        </div>
+      )}
+
+      {docThreads.length === 0 ? (
+        <div className="rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] p-3 text-[11.5px] text-[var(--cad-ink-2)] shadow-xs">
+          Select text in the document and click <strong>+ Comment</strong> to start a thread.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {docThreads.map((thread) => (
+            <ThreadItem
+              key={thread.id}
+              thread={thread}
+              selected={thread.id === selectedThreadId}
+              busy={busy}
+              onSelect={() => {
+                onSelectThread(thread.id)
+              }}
+              onReply={(body) => onReplyThread(thread.id, body)}
+              onResolve={() => onResolveThread(thread.id)}
+              onReopen={() => onReopenThread(thread.id)}
+            />
+          ))}
+        </div>
+      )}
     </aside>
   )
 }

@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
 /** @riviere-role published-language-enumeration */
+export const DELIVERY_PLAN_PRESENCE = ['present', 'missing'] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type DeliveryPlanPresence = (typeof DELIVERY_PLAN_PRESENCE)[number]
+
+/** @riviere-role published-language-enumeration */
 export const TICKET_STATES = ['open', 'closed'] as const
 
 /** @riviere-role published-language-enumeration-type */

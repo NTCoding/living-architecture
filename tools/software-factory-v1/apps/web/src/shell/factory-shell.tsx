@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   CommandBar,
+  type CommandBarStatusPill,
   CoordinateRuler,
   LayerRail,
   type LayerRailNavItem,
@@ -14,8 +15,6 @@ interface ShellCounts {
   readonly planningCount: number
   readonly inProgressCount: number
   readonly shippedCount: number
-  readonly activeRunCount: number
-  readonly anomalyText?: string | undefined
   readonly inboxUnreadCount: number
 }
 
@@ -24,51 +23,90 @@ const INITIAL_COUNTS: ShellCounts = {
   planningCount: 0,
   inProgressCount: 0,
   shippedCount: 0,
-  activeRunCount: 0,
   inboxUnreadCount: 0,
+}
+
+function resolveStatusPill(
+  serverOffline: boolean,
+  runtimeMode: 'local' | 'bff',
+  runtimeEnvironment: 'sandbox' | 'repository',
+): CommandBarStatusPill | undefined {
+  if (serverOffline) {
+    return {
+      label: 'SERVER OFFLINE',
+      tooltip: 'The local factory server stopped responding. Restart it and refresh.',
+      tone: 'crimson',
+    }
+  }
+  if (runtimeMode === 'local') {
+    return {
+      label: 'DEMO DATA',
+      tooltip: 'Using browser demo data. Edits are stored locally in this browser, not in your repository.',
+      tone: 'amber',
+    }
+  }
+  if (runtimeEnvironment === 'sandbox') {
+    return {
+      label: 'SANDBOX',
+      tooltip: 'Using disposable test data in .test-sandbox. Edits will not touch your repository.',
+      tone: 'amber',
+    }
+  }
+  return undefined
 }
 
 /** @riviere-role ui-shell */
 export function FactoryShell(): ReactElement {
-  const { client, refreshTick, notifyMutation } = useFactoryRuntime()
+  const { client, refreshTick, serverOffline, notifyMutation, markServerOffline, markServerOnline } =
+    useFactoryRuntime()
   const navigate = useNavigate()
   const location = useLocation()
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [counts, setCounts] = useState<ShellCounts>(INITIAL_COUNTS)
+  const [runtimeEnvironment, setRuntimeEnvironment] = useState<'sandbox' | 'repository'>(
+    'repository',
+  )
 
   useEffect(() => {
     const tracker = { cancelled: false }
     async function loadCounts(): Promise<void> {
-      const [allEpics, runs, shipped, inbox] = await Promise.all([
-        client.getAllEpicsBoard(),
-        client.listExecutionRuns(),
-        client.getShippedArchive(),
-        client.getInbox(),
-      ])
-      if (tracker.cancelled) {
-        return
+      try {
+        const [allEpics, runs, shipped, inbox, environment] = await Promise.all([
+          client.getAllEpicsBoard(),
+          client.listExecutionRuns(),
+          client.getShippedArchive(),
+          client.getInbox(),
+          client.getRuntimeEnvironment === undefined
+            ? Promise.resolve<'sandbox' | 'repository'>('repository')
+            : client.getRuntimeEnvironment(),
+        ])
+        if (tracker.cancelled) {
+          return
+        }
+        const activeRuns = runs.filter(
+          (run) => run.status === 'running' || run.status === 'suspended',
+        )
+        setCounts({
+          allEpicsCount:
+            allEpics.planning.length + allEpics.backlog.length + allEpics.inProgress.length,
+          planningCount: allEpics.planning.length,
+          inProgressCount: activeRuns.length,
+          shippedCount: shipped.epics.length,
+          inboxUnreadCount: inbox.unreadCount,
+        })
+        setRuntimeEnvironment(environment)
+        markServerOnline()
+      } catch {
+        if (!tracker.cancelled) {
+          markServerOffline()
+        }
       }
-      const activeRuns = runs.filter(
-        (run) => run.status === 'running' || run.status === 'suspended',
-      )
-      const anomalyRun = runs.find((run) => run.hasAnomaly)
-      setCounts({
-        allEpicsCount:
-          allEpics.planning.length + allEpics.backlog.length + allEpics.inProgress.length,
-        planningCount: allEpics.planning.length,
-        inProgressCount: activeRuns.length,
-        shippedCount: shipped.epics.length,
-        activeRunCount: activeRuns.length,
-        anomalyText:
-          anomalyRun === undefined ? undefined : `#${String(anomalyRun.issueNumber)} ANOMALY`,
-        inboxUnreadCount: inbox.unreadCount,
-      })
     }
     void loadCounts()
     return () => {
       tracker.cancelled = true
     }
-  }, [client, refreshTick])
+  }, [client, markServerOffline, markServerOnline, refreshTick])
 
   const workItems: readonly LayerRailNavItem[] = [
     {
@@ -96,7 +134,7 @@ export function FactoryShell(): ReactElement {
       label: 'In Progress',
       icon: <Activity size={14} />,
       count: counts.inProgressCount,
-      active: location.pathname === '/in-progress',
+      active: location.pathname.startsWith('/in-progress'),
       onSelect: () => {
         void navigate('/in-progress')
       },
@@ -140,9 +178,7 @@ export function FactoryShell(): ReactElement {
   return (
     <div className="min-h-screen">
       <CommandBar
-        runtimeMode={client.runtimeMode}
-        activeRunCount={counts.activeRunCount}
-        anomalyText={counts.anomalyText}
+        statusPill={resolveStatusPill(serverOffline, client.runtimeMode, runtimeEnvironment)}
         inboxUnreadCount={counts.inboxUnreadCount}
         inboxActive={location.pathname === '/inbox'}
         onToggleRail={() => {
@@ -158,12 +194,8 @@ export function FactoryShell(): ReactElement {
         <div className="flex min-h-[calc(100vh-94px)] gap-3">
           <LayerRail
             collapsed={railCollapsed}
-            onCollapse={() => {
-              setRailCollapsed(true)
-            }}
             workItems={workItems}
             futureItems={futureItems}
-            footerText={`SOURCE: ${client.sourceLabel}\nMODE: ${client.runtimeMode.toUpperCase()}`}
           />
           <main className="min-w-0 flex-1 overflow-x-auto px-1.5 py-1">
             <Outlet />

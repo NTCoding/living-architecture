@@ -1,5 +1,5 @@
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { FactoryClient } from '../runtime/factory-client'
@@ -20,6 +20,13 @@ function createMemoryStorage(): KeyValueStorage {
   }
 }
 
+class TestNetworkError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TestNetworkError'
+  }
+}
+
 function OutsideRuntimeConsumer(): null {
   useFactoryRuntime()
   return null
@@ -28,9 +35,13 @@ function OutsideRuntimeConsumer(): null {
 function withSubscription(
   inner: FactoryClient,
   subscribe: FactoryClient['subscribe'],
+  overrides?: {
+    readonly runtimeMode?: 'local' | 'bff'
+    readonly getRuntimeEnvironment?: () => Promise<'sandbox' | 'repository'>
+  },
 ): FactoryClient {
   return {
-    runtimeMode: inner.runtimeMode,
+    runtimeMode: overrides?.runtimeMode ?? inner.runtimeMode,
     sourceLabel: inner.sourceLabel,
     getAllEpicsBoard: () => inner.getAllEpicsBoard(),
     getPlanningBoard: (g) => inner.getPlanningBoard(g),
@@ -52,6 +63,9 @@ function withSubscription(
     resolveCommentThread: (i) => inner.resolveCommentThread(i),
     reopenCommentThread: (i) => inner.reopenCommentThread(i),
     acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
+    ...(overrides?.getRuntimeEnvironment === undefined
+      ? {}
+      : { getRuntimeEnvironment: overrides.getRuntimeEnvironment }),
     resetDemoData: () =>
       inner.resetDemoData === undefined ? Promise.resolve() : inner.resetDemoData(),
     subscribe,
@@ -116,6 +130,61 @@ describe('software-factory web app shell and design system workbench', () => {
     const [toggleButton] = screen.getAllByRole('button', { name: 'Toggle navigation rail' })
     await user.click(toggleButton ?? screen.getByRole('button', { name: 'Toggle navigation rail' }))
     expect(screen.queryByRole('complementary', { name: 'Primary work layers' })).toBeNull()
+  })
+
+  it('shows DEMO DATA pill without duplicate left-rail collapse button', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('DEMO DATA')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Collapse navigation rail' })).toBeNull()
+  })
+
+  it('shows SANDBOX and SERVER OFFLINE command bar pills and omits pill for online repository mode', async () => {
+    const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const listenerRef: { emit?: (eventName: string) => void } = {}
+    const sandboxClient = withSubscription(
+      baseClient,
+      (cb) => {
+        listenerRef.emit = cb
+        return () => undefined
+      },
+      {
+        runtimeMode: 'bff',
+        getRuntimeEnvironment: async () => 'sandbox',
+      },
+    )
+
+    const sandboxView = render(<FactoryApp client={sandboxClient} initialEntries={['/']} />)
+    expect(await screen.findByText('SANDBOX')).toBeInTheDocument()
+    act(() => {
+      listenerRef.emit?.('connection-lost')
+    })
+    expect(await screen.findByText('SERVER OFFLINE')).toBeInTheDocument()
+    act(() => {
+      listenerRef.emit?.('connection-restored')
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('SERVER OFFLINE')).toBeNull()
+    })
+    sandboxView.unmount()
+
+    const repoClient = withSubscription(baseClient, () => () => undefined, {
+      runtimeMode: 'bff',
+      getRuntimeEnvironment: async () => 'repository',
+    })
+    render(<FactoryApp client={repoClient} initialEntries={['/']} />)
+    expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
+    expect(screen.queryByText('SANDBOX')).toBeNull()
+  })
+
+  it('marks SERVER OFFLINE when initial shell count load fails', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockRejectedValue(new TestNetworkError('Network down'))
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('SERVER OFFLINE')).toBeInTheDocument()
   })
 
   it('exercises LocalFactoryClient creation, revision save/conflict, and missing runtime error', async () => {

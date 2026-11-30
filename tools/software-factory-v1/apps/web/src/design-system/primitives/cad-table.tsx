@@ -23,7 +23,7 @@ export function DataTable({
 }: Readonly<DataTableProps>): ReactElement {
   return (
     <div className="mb-3 overflow-hidden rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)]">
-      <div className="flex items-center justify-between border-b border-[var(--cad-line-soft)] bg-[var(--cad-glass)] px-3.5 py-2 font-[var(--cad-font-mono)] text-[11px] font-semibold">
+      <div className="flex items-center justify-between border-b border-[var(--cad-line-soft)] bg-[var(--cad-glass)] px-3.5 py-2 font-mono text-[11px] font-semibold">
         <span>{headerLeft}</span>
         {headerRight === undefined ? null : <span>{headerRight}</span>}
       </div>

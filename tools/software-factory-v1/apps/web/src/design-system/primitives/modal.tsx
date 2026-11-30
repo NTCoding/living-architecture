@@ -26,7 +26,7 @@ export function Modal({
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper-card)] p-5 shadow-xl focus:outline-none">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <Dialog.Title className="font-[var(--cad-font-head)] text-[17px] font-bold text-[var(--cad-ink)]">
+              <Dialog.Title className="font-head text-[17px] font-bold text-[var(--cad-ink)]">
                 {title}
               </Dialog.Title>
               {description === undefined ? null : (

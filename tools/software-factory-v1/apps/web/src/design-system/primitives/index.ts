@@ -1,7 +1,7 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './button'
 export { CadCard, type CadCardProps } from './cad-card'
 export { DataTable, type DataTableProps, type DataTableRow } from './cad-table'
-export { CommandBar, type CommandBarProps } from './command-bar'
+export { CommandBar, type CommandBarProps, type CommandBarStatusPill } from './command-bar'
 export { CoordinateRuler, type CoordinateRulerProps } from './coordinate-ruler'
 export { EmptyState, type EmptyStateProps } from './empty-state'
 export { ErrorNotice, type ErrorNoticeProps } from './error-notice'
