@@ -34,12 +34,12 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
-  PlanningQuestion,
+  PlanningQuestionAnswer,
+  PlanningStage,
+  PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 import {
   AcknowledgeAgentEdit,
-  AnswerPlanningQuestion,
-  ClearPlanningQuestionAnswer,
   CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
@@ -56,6 +56,7 @@ import {
   ReopenCommentThread,
   ReplyToCommentThread,
   ResolveCommentThread,
+  SendPlanningStageAnswers,
   TransitionEpicStage,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
@@ -185,21 +186,13 @@ export class LocalFactoryClient implements FactoryClient {
     return new GetEpicWorkspace(this.epicWorkspaceLoader).execute({ epicSlug })
   }
 
-  async answerPlanningQuestion(input: {
+  async sendPlanningStageAnswers(input: {
     readonly epicSlug: string
-    readonly questionId: string
-    readonly answer: string
-  }): Promise<PlanningQuestion> {
-    const result = await new AnswerPlanningQuestion(this.epicRepository).execute(input)
-    return result.question
-  }
-
-  async clearPlanningQuestionAnswer(input: {
-    readonly epicSlug: string
-    readonly questionId: string
-  }): Promise<PlanningQuestion> {
-    const result = await new ClearPlanningQuestionAnswer(this.epicRepository).execute(input)
-    return result.question
+    readonly stage: PlanningStage
+    readonly answers: readonly PlanningQuestionAnswer[]
+  }): Promise<PlanningStageQuestions> {
+    const result = await new SendPlanningStageAnswers(this.epicRepository).execute(input)
+    return result.stageQuestions
   }
 
   async readPlanningDocument(

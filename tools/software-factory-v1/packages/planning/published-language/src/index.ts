@@ -20,6 +20,7 @@ export {
   parsePlanningQuestion,
   parsePlanningStageQuestions,
   type PlanningQuestion,
+  type PlanningQuestionAnswer,
   type PlanningQuestionOption,
   type PlanningStageQuestions,
 } from './published-language/planning-questions'

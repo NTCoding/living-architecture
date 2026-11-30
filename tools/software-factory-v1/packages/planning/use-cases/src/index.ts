@@ -4,16 +4,6 @@ export {
   type AcknowledgeAgentEditResult,
 } from './features/planning/commands/acknowledge-agent-edit'
 export {
-  AnswerPlanningQuestion,
-  type AnswerPlanningQuestionInput,
-  type AnswerPlanningQuestionResult,
-} from './features/planning/commands/answer-planning-question'
-export {
-  ClearPlanningQuestionAnswer,
-  type ClearPlanningQuestionAnswerInput,
-  type ClearPlanningQuestionAnswerResult,
-} from './features/planning/commands/clear-planning-question-answer'
-export {
   CreateCommentThread,
   type CreateCommentThreadInput,
   type CreateCommentThreadResult,
@@ -43,6 +33,11 @@ export {
   type ResolveCommentThreadInput,
   type ResolveCommentThreadResult,
 } from './features/planning/commands/resolve-comment-thread'
+export {
+  SendPlanningStageAnswers,
+  type SendPlanningStageAnswersInput,
+  type SendPlanningStageAnswersResult,
+} from './features/planning/commands/send-planning-stage-answers'
 export {
   TransitionEpicStage,
   type TransitionEpicStageInput,

@@ -201,17 +201,15 @@ export function EpicStageDocsPanel({
           })
         ) : (
           <QuestionnairePanel
-            questions={questionnaire}
+            questionnaire={questionnaire}
             busy={busy}
-            onAnswer={async (questionId, answer) => {
+            onSendAnswers={async (answers) => {
               await runBusyAction(async () => {
-                await client.answerPlanningQuestion({ epicSlug, questionId, answer })
-                await reloadWorkspace()
-              })
-            }}
-            onClear={async (questionId) => {
-              await runBusyAction(async () => {
-                await client.clearPlanningQuestionAnswer({ epicSlug, questionId })
+                await client.sendPlanningStageAnswers({
+                  epicSlug,
+                  stage: questionnaire.stage,
+                  answers,
+                })
                 await reloadWorkspace()
               })
             }}

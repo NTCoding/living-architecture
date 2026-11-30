@@ -11,4 +11,5 @@ export {
   InvalidStageTransitionError,
   PlanningDocumentNotFoundError,
   PlanningQuestionNotFoundError,
+  PlanningStageQuestionsNotFoundError,
 } from './domain/planning-errors'

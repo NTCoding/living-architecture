@@ -6,7 +6,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { QuestionnairePanel } from './questionnaire-panel'
-import { resolveQuestionnaireView } from './questionnaire-view'
+import { resolveQuestionnaireView, type QuestionnaireView } from './questionnaire-view'
 
 const QUESTIONS: PlanningStageQuestions = {
   epicSlug: 'epic-a',
@@ -14,151 +14,177 @@ const QUESTIONS: PlanningStageQuestions = {
   updatedAt: '2026-11-30T10:00:00.000Z',
   questions: [
     { id: 'q-who', question: 'Who has the problem?', why: 'It sets the scope.' },
-    { id: 'q-why', question: 'Why does it matter?', answer: 'It costs a day.' },
+    { id: 'q-why', question: 'Why does it matter?' },
   ],
 }
 
+const CURRENT_ROUND: QuestionnaireView = {
+  stage: 'problem-definition',
+  stageLabel: 'Problem definition',
+  sentRounds: [],
+  currentRound: { ordinal: 1, questions: QUESTIONS.questions },
+}
+
+const SENT_ROUND: QuestionnaireView = {
+  stage: 'problem-definition',
+  stageLabel: 'Problem definition',
+  sentRounds: [
+    {
+      ordinal: 1,
+      answers: [
+        {
+          id: 'q-who',
+          question: 'Who has the problem?',
+          answer: 'A maintainer who runs the repository alone.',
+          answeredAt: '2026-11-30T09:00:00.000Z',
+        },
+      ],
+    },
+  ],
+  currentRound: {
+    ordinal: 2,
+    questions: [{ id: 'q-why', question: 'Why does it matter?' }],
+  },
+}
+
 describe('QuestionnairePanel', () => {
-  it('counts the questions and shows which one is answered', () => {
+  it('heads the panel with the stage and counts the questions of its round', () => {
     render(
       <QuestionnairePanel
-        questions={QUESTIONS}
+        questionnaire={CURRENT_ROUND}
         busy={false}
-        onAnswer={vi.fn()}
-        onClear={vi.fn()}
+        onSendAnswers={vi.fn(async () => undefined)}
       />,
     )
+
+    expect(screen.getByRole('heading', { name: 'Problem definition' })).toBeVisible()
+    expect(screen.getByText('2 questions · 0 answered · answer them in any order')).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Why does it matter?' })).toBeVisible()
+  })
+
+  it('counts a box as answered as soon as it holds text', async () => {
+    const user = userEvent.setup()
+    render(
+      <QuestionnairePanel
+        questionnaire={CURRENT_ROUND}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    await user.type(screen.getByRole('textbox', { name: 'Who has the problem?' }), 'A maintainer.')
 
     expect(screen.getByText('2 questions · 1 answered · answer them in any order')).toBeVisible()
-    expect(screen.getByText('ANSWERED')).toBeVisible()
-    expect(screen.getByText('NOT ANSWERED')).toBeVisible()
-    expect(screen.getByText('It sets the scope.')).toBeVisible()
   })
 
-  it('answers a question through the box', async () => {
+  it('grows the box with what you type', async () => {
     const user = userEvent.setup()
-    const onAnswer = vi.fn(async () => undefined)
     render(
       <QuestionnairePanel
-        questions={QUESTIONS}
+        questionnaire={CURRENT_ROUND}
         busy={false}
-        onAnswer={onAnswer}
-        onClear={vi.fn()}
+        onSendAnswers={vi.fn(async () => undefined)}
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Answer' }))
-    await user.type(screen.getByLabelText('Your answer'), 'A maintainer.')
-    await user.click(screen.getByRole('button', { name: 'Save answer' }))
+    const box = screen.getByRole('textbox', { name: 'Who has the problem?' })
+    expect(box).toHaveAttribute('rows', '4')
+
+    await user.click(box)
+    await user.paste('A'.repeat(400))
+
+    expect(box).toHaveAttribute('rows', '8')
+  })
+
+  it('keeps Send the answers disabled while any box of the round is empty', async () => {
+    const user = userEvent.setup()
+    render(
+      <QuestionnairePanel
+        questionnaire={CURRENT_ROUND}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    const send = screen.getByRole('button', { name: 'Send the answers' })
+    expect(send).toBeDisabled()
+
+    await user.type(screen.getByRole('textbox', { name: 'Who has the problem?' }), 'A maintainer.')
+
+    expect(send).toBeDisabled()
+  })
+
+  it('sends every answer of the round in one press', async () => {
+    const user = userEvent.setup()
+    const onSendAnswers = vi.fn(async () => undefined)
+    render(
+      <QuestionnairePanel
+        questionnaire={CURRENT_ROUND}
+        busy={false}
+        onSendAnswers={onSendAnswers}
+      />,
+    )
+
+    await user.type(screen.getByRole('textbox', { name: 'Who has the problem?' }), 'A maintainer.')
+    await user.type(screen.getByRole('textbox', { name: 'Why does it matter?' }), 'It costs a day.')
+    await user.click(screen.getByRole('button', { name: 'Send the answers' }))
 
     await waitFor(() => {
-      expect(onAnswer).toHaveBeenCalledWith('q-who', 'A maintainer.')
+      expect(onSendAnswers).toHaveBeenCalledWith([
+        { questionId: 'q-who', answer: 'A maintainer.' },
+        { questionId: 'q-why', answer: 'It costs a day.' },
+      ])
     })
   })
 
-  it('edits an answer that already exists', async () => {
-    const user = userEvent.setup()
-    const onAnswer = vi.fn(async () => undefined)
+  it('refuses to send the round while the panel is busy', () => {
     render(
       <QuestionnairePanel
-        questions={QUESTIONS}
-        busy={false}
-        onAnswer={onAnswer}
-        onClear={vi.fn()}
+        questionnaire={CURRENT_ROUND}
+        busy
+        onSendAnswers={vi.fn(async () => undefined)}
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Edit answer' }))
-    expect(screen.getByLabelText('Your answer')).toHaveValue('It costs a day.')
-    await user.type(screen.getByLabelText('Your answer'), ' More.')
-    await user.click(screen.getByRole('button', { name: 'Save answer' }))
-
-    await waitFor(() => {
-      expect(onAnswer).toHaveBeenCalledWith('q-why', 'It costs a day. More.')
-    })
+    expect(screen.getByRole('button', { name: 'Send the answers' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toBeDisabled()
   })
 
-  it('clears an answer', async () => {
-    const user = userEvent.setup()
-    const onClear = vi.fn(async () => undefined)
-    render(
-      <QuestionnairePanel
-        questions={QUESTIONS}
-        busy={false}
-        onAnswer={vi.fn()}
-        onClear={onClear}
-      />,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Clear' }))
-
-    await waitFor(() => {
-      expect(onClear).toHaveBeenCalledWith('q-why')
-    })
-  })
-
-  it('cancels an edit without saving it', async () => {
-    const user = userEvent.setup()
-    const onAnswer = vi.fn(async () => undefined)
-    render(
-      <QuestionnairePanel
-        questions={QUESTIONS}
-        busy={false}
-        onAnswer={onAnswer}
-        onClear={vi.fn()}
-      />,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Answer' }))
-    await user.type(screen.getByLabelText('Your answer'), 'Not saved.')
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
-    expect(onAnswer).not.toHaveBeenCalled()
-  })
-
-  it('refuses to save an empty answer', async () => {
-    const user = userEvent.setup()
-    const onAnswer = vi.fn(async () => undefined)
-    render(
-      <QuestionnairePanel
-        questions={QUESTIONS}
-        busy={false}
-        onAnswer={onAnswer}
-        onClear={vi.fn()}
-      />,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Answer' }))
-    await user.type(screen.getByLabelText('Your answer'), '   ')
-    await user.click(screen.getByRole('button', { name: 'Save answer' }))
-
-    expect(onAnswer).not.toHaveBeenCalled()
-  })
-
-  it('says the agent is writing once every question has an answer', async () => {
+  it('shows a round that was already sent as one row that opens to its answers', async () => {
     const user = userEvent.setup()
     render(
       <QuestionnairePanel
-        questions={{
-          ...QUESTIONS,
-          questions: [
-            { id: 'q-who', question: 'Who has the problem?', answer: 'A maintainer.' },
-            { id: 'q-why', question: 'Why does it matter?', answer: 'It costs a day.' },
-          ],
-        }}
+        questionnaire={SENT_ROUND}
         busy={false}
-        onAnswer={vi.fn()}
-        onClear={vi.fn()}
+        onSendAnswers={vi.fn(async () => undefined)}
       />,
     )
 
+    const sentRow = screen.getByRole('button', { name: /Round 1 · 1 answer sent/ })
+    expect(sentRow).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.getByText('2 questions answered · the agent is writing the first version'),
-    ).toBeVisible()
+      screen.queryByText('A maintainer who runs the repository alone.'),
+    ).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Edit answer to: Who has the problem?' }))
-    expect(screen.getByLabelText('Your answer')).toHaveValue('A maintainer.')
+    await user.click(sentRow)
+
+    expect(sentRow).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('A maintainer who runs the repository alone.')).toBeVisible()
+  })
+
+  it('shows no boxes once every round of the stage was sent', () => {
+    render(
+      <QuestionnairePanel
+        questionnaire={{ ...SENT_ROUND, currentRound: undefined }}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Send the answers' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Round 1 · 1 answer sent/ })).toBeVisible()
   })
 })
 
@@ -185,7 +211,90 @@ describe('resolveQuestionnaireView', () => {
     updatedAt: '2026-11-30T10:00:00.000Z',
   }
 
-  it('shows the questionnaire of the stage the reader is on while a question is unanswered', () => {
+  const ASKED_AGAIN: PlanningStageQuestions = {
+    ...QUESTIONS,
+    questions: [
+      {
+        id: 'q-who',
+        question: 'Who has the problem?',
+        answer: 'A maintainer.',
+        answeredAt: '2026-11-30T09:00:00.000Z',
+      },
+      {
+        id: 'q-why',
+        question: 'Why does it matter?',
+        answer: 'It costs a day.',
+        answeredAt: '2026-11-30T09:00:00.000Z',
+      },
+      { id: 'q-when', question: 'When does it happen?' },
+    ],
+  }
+
+  it('names the stage the reader is on and the round it is asking', () => {
+    expect(
+      resolveQuestionnaireView({
+        questions: [ASKED_AGAIN],
+        epicStage: 'problem-definition',
+        selectedRailRow: ROW,
+        activeDocument: undefined,
+      }),
+    ).toStrictEqual({
+      stage: 'problem-definition',
+      stageLabel: 'Problem definition',
+      sentRounds: [
+        {
+          ordinal: 1,
+          answers: [
+            {
+              id: 'q-who',
+              question: 'Who has the problem?',
+              answer: 'A maintainer.',
+              answeredAt: '2026-11-30T09:00:00.000Z',
+            },
+            {
+              id: 'q-why',
+              question: 'Why does it matter?',
+              answer: 'It costs a day.',
+              answeredAt: '2026-11-30T09:00:00.000Z',
+            },
+          ],
+        },
+      ],
+      currentRound: { ordinal: 2, questions: [{ id: 'q-when', question: 'When does it happen?' }] },
+    })
+  })
+
+  it('keeps answers sent at different times in the rounds they were sent in', () => {
+    const view = resolveQuestionnaireView({
+      questions: [
+        {
+          ...QUESTIONS,
+          questions: [
+            {
+              id: 'q-who',
+              question: 'Who has the problem?',
+              answer: 'A maintainer.',
+              answeredAt: '2026-11-30T09:00:00.000Z',
+            },
+            {
+              id: 'q-why',
+              question: 'Why does it matter?',
+              answer: 'It costs a day.',
+              answeredAt: '2026-11-30T10:00:00.000Z',
+            },
+          ],
+        },
+      ],
+      epicStage: 'problem-definition',
+      selectedRailRow: ROW,
+      activeDocument: undefined,
+    })
+
+    expect(view?.sentRounds.map((round) => round.ordinal)).toStrictEqual([1, 2])
+    expect(view?.currentRound).toBeUndefined()
+  })
+
+  it('asks the round of the stage the reader is on while a question is unanswered', () => {
     expect(
       resolveQuestionnaireView({
         questions: [QUESTIONS],
@@ -193,7 +302,12 @@ describe('resolveQuestionnaireView', () => {
         selectedRailRow: ROW,
         activeDocument: undefined,
       }),
-    ).toBe(QUESTIONS)
+    ).toStrictEqual({
+      stage: 'problem-definition',
+      stageLabel: 'Problem definition',
+      sentRounds: [],
+      currentRound: { ordinal: 1, questions: QUESTIONS.questions },
+    })
   })
 
   it('keeps asking while a question is unanswered even when the document is open', () => {
@@ -204,7 +318,7 @@ describe('resolveQuestionnaireView', () => {
         selectedRailRow: ROW,
         activeDocument: DOCUMENT,
       }),
-    ).toBe(QUESTIONS)
+    ).not.toBeUndefined()
   })
 
   it('hides the questionnaire once the document exists and every question is answered', () => {

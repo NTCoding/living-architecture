@@ -15,8 +15,6 @@ import {
 } from '@software-factory/kanban-boards-use-cases'
 import {
   AcknowledgeAgentEdit,
-  AnswerPlanningQuestion,
-  ClearPlanningQuestionAnswer,
   CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
@@ -31,6 +29,7 @@ import {
   ReopenCommentThread,
   ReplyToCommentThread,
   ResolveCommentThread,
+  SendPlanningStageAnswers,
   TransitionEpicStage,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
@@ -73,10 +72,7 @@ import {
   createRunTranscriptsEntrypoint,
   createRunsListEntrypoint,
 } from '../features/runs/entrypoint/runs/entrypoint'
-import {
-  createQuestionAnswerEntrypoint,
-  createQuestionClearEntrypoint,
-} from '../features/questions/entrypoint/questions/entrypoint'
+import { createSendStageAnswersEntrypoint } from '../features/questions/entrypoint/questions/entrypoint'
 import { createRuntimeEntrypoint } from '../features/runtime/entrypoint/runtime/entrypoint'
 import {
   createThreadCreateEntrypoint,
@@ -228,16 +224,13 @@ function registerQuestionRoutes(
   options: FactoryServerOptions,
   epics: EpicRepository,
 ): void {
-  const questions = {
-    answerPlanningQuestion: new AnswerPlanningQuestion(epics),
-    clearPlanningQuestionAnswer: new ClearPlanningQuestionAnswer(epics),
-    readOnly: options.readOnly,
-  }
   app.post(
-    '/api/epics/:slug/questions/:questionId/answer',
-    createQuestionAnswerEntrypoint(questions),
+    '/api/epics/:slug/questions/answers',
+    createSendStageAnswersEntrypoint({
+      sendPlanningStageAnswers: new SendPlanningStageAnswers(epics),
+      readOnly: options.readOnly,
+    }),
   )
-  app.post('/api/epics/:slug/questions/:questionId/clear', createQuestionClearEntrypoint(questions))
 }
 
 function registerDocumentRoutes(

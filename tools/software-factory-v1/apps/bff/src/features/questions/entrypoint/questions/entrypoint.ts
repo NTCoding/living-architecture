@@ -1,74 +1,60 @@
-import type {
-  AnswerPlanningQuestion,
-  ClearPlanningQuestionAnswer,
-} from '@software-factory/planning-use-cases'
+import {
+  PLANNING_STAGES,
+  type PlanningStageQuestions,
+} from '@software-factory/planning-published-language'
+import type { SendPlanningStageAnswers } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { z } from 'zod'
 import {
   okResponse,
   readOnlyResponse,
+  readRequiredParameter,
   readValidatedBody,
 } from '../../../../infra/http/http-responses'
-import { questionFailureResponse, readQuestionParameters } from './question-responses'
+import { questionFailureResponse } from './question-responses'
 
 /** @riviere-role command-use-case-input */
-export interface QuestionsEntrypointInput {
-  readonly answerPlanningQuestion: AnswerPlanningQuestion
-  readonly clearPlanningQuestionAnswer: ClearPlanningQuestionAnswer
+export interface SendStageAnswersEntrypointInput {
+  readonly sendPlanningStageAnswers: SendPlanningStageAnswers
   readonly readOnly: boolean
 }
 
-const answerBodySchema = z.object({
-  answer: z.string().trim().min(1),
+const answersBodySchema = z.object({
+  stage: z.enum(PLANNING_STAGES),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().trim().min(1),
+        answer: z.string().trim().min(1),
+      }),
+    )
+    .min(1),
 })
 
 /** @riviere-role http-entrypoint */
-export function createQuestionAnswerEntrypoint(
-  input: QuestionsEntrypointInput,
+export function createSendStageAnswersEntrypoint(
+  input: SendStageAnswersEntrypointInput,
 ): (context: Context) => Promise<Response> {
   return async (context) => {
     if (input.readOnly) {
       return readOnlyResponse(context)
     }
-    const parameters = readQuestionParameters(context)
-    if (!parameters.found) {
-      return parameters.response
+    const slug = readRequiredParameter(context, 'slug')
+    if (!slug.found) {
+      return slug.response
     }
-    const body = await readValidatedBody(context, answerBodySchema)
+    const body = await readValidatedBody(context, answersBodySchema)
     if (!body.valid) {
       return body.response
     }
     try {
-      const result = await input.answerPlanningQuestion.execute({
-        epicSlug: parameters.slug,
-        questionId: parameters.questionId,
-        answer: body.value.answer,
+      const result = await input.sendPlanningStageAnswers.execute({
+        epicSlug: slug.value,
+        stage: body.value.stage,
+        answers: body.value.answers,
       })
-      return okResponse(context, result.question)
-    } catch (error) {
-      return questionFailureResponse(context, error)
-    }
-  }
-}
-
-/** @riviere-role http-entrypoint */
-export function createQuestionClearEntrypoint(
-  input: QuestionsEntrypointInput,
-): (context: Context) => Promise<Response> {
-  return async (context) => {
-    if (input.readOnly) {
-      return readOnlyResponse(context)
-    }
-    const parameters = readQuestionParameters(context)
-    if (!parameters.found) {
-      return parameters.response
-    }
-    try {
-      const result = await input.clearPlanningQuestionAnswer.execute({
-        epicSlug: parameters.slug,
-        questionId: parameters.questionId,
-      })
-      return okResponse(context, result.question)
+      const stageQuestions: PlanningStageQuestions = result.stageQuestions
+      return okResponse(context, stageQuestions)
     } catch (error) {
       return questionFailureResponse(context, error)
     }

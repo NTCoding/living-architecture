@@ -25,7 +25,7 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
-  PlanningQuestion,
+  PlanningQuestionAnswer,
   PlanningStage,
   PlanningStageQuestions,
   PlanningStageRailRow,
@@ -136,15 +136,11 @@ export interface FactoryClient {
     readonly epicSlug: string
     readonly threadId: string
   }): Promise<CommentThreadSnapshot>
-  answerPlanningQuestion(input: {
+  sendPlanningStageAnswers(input: {
     readonly epicSlug: string
-    readonly questionId: string
-    readonly answer: string
-  }): Promise<PlanningQuestion>
-  clearPlanningQuestionAnswer(input: {
-    readonly epicSlug: string
-    readonly questionId: string
-  }): Promise<PlanningQuestion>
+    readonly stage: PlanningStage
+    readonly answers: readonly PlanningQuestionAnswer[]
+  }): Promise<PlanningStageQuestions>
   acknowledgeAgentEdit(input: {
     readonly epicSlug: string
     readonly noticeId: string

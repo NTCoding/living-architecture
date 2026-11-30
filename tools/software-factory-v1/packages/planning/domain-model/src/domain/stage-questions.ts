@@ -1,5 +1,6 @@
 import type {
   PlanningQuestion,
+  PlanningQuestionAnswer,
   PlanningStage,
   PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
@@ -15,38 +16,21 @@ export class StageQuestions {
     return new StageQuestions(snapshot)
   }
 
-  answer(input: {
-    readonly questionId: string
-    readonly answer: string
+  sendAnswers(input: {
+    readonly answers: readonly PlanningQuestionAnswer[]
     readonly nowIso: string
-  }): { readonly questions: StageQuestions; readonly question: PlanningQuestion } {
-    const current = this.requireQuestion(input.questionId)
-    const answered: PlanningQuestion = {
-      ...current,
-      answer: input.answer,
-      answeredAt: input.nowIso,
-    }
-    return {
-      questions: this.replaced(input.questionId, answered, input.nowIso),
-      question: answered,
-    }
-  }
-
-  clearAnswer(input: { readonly questionId: string; readonly nowIso: string }): {
-    readonly questions: StageQuestions
-    readonly question: PlanningQuestion
-  } {
-    const current = this.requireQuestion(input.questionId)
-    const cleared: PlanningQuestion = {
-      id: current.id,
-      question: current.question,
-      ...(current.why === undefined ? {} : { why: current.why }),
-      ...(current.options === undefined ? {} : { options: current.options }),
-    }
-    return {
-      questions: this.replaced(input.questionId, cleared, input.nowIso),
-      question: cleared,
-    }
+  }): StageQuestions {
+    const answered = input.answers.map((answer) => this.answeredQuestion(answer, input.nowIso))
+    const answeredById = new Map(
+      answered.map((question): readonly [string, PlanningQuestion] => [question.id, question]),
+    )
+    return new StageQuestions({
+      ...this.snapshot,
+      updatedAt: input.nowIso,
+      questions: this.snapshot.questions.map(
+        (question) => answeredById.get(question.id) ?? question,
+      ),
+    })
   }
 
   unansweredCount(): number {
@@ -61,21 +45,15 @@ export class StageQuestions {
     return this.snapshot
   }
 
-  private requireQuestion(questionId: string): PlanningQuestion {
-    const current = this.snapshot.questions.find((question) => question.id === questionId)
+  private answeredQuestion(answer: PlanningQuestionAnswer, nowIso: string): PlanningQuestion {
+    const current = this.snapshot.questions.find((question) => question.id === answer.questionId)
     if (current === undefined) {
-      throw new PlanningQuestionNotFoundError(questionId)
+      throw new PlanningQuestionNotFoundError(answer.questionId)
     }
-    return current
-  }
-
-  private replaced(questionId: string, next: PlanningQuestion, nowIso: string): StageQuestions {
-    return new StageQuestions({
-      ...this.snapshot,
-      updatedAt: nowIso,
-      questions: this.snapshot.questions.map((question) =>
-        question.id === questionId ? next : question,
-      ),
-    })
+    return {
+      ...current,
+      answer: answer.answer,
+      answeredAt: nowIso,
+    }
   }
 }

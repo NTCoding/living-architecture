@@ -31,7 +31,9 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
-  PlanningQuestion,
+  PlanningQuestionAnswer,
+  PlanningStage,
+  PlanningStageQuestions,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import {
@@ -39,7 +41,6 @@ import {
   parseCommentThreadSnapshot,
   parseEpicSnapshot,
   parsePlanningDocumentSnapshot,
-  parsePlanningQuestion,
   parsePlanningStageQuestions,
   parsePlanningStageRailRow,
 } from '@software-factory/planning-published-language'
@@ -118,8 +119,8 @@ type Parsed<T> =
   | { readonly success: true; readonly data: T }
   | { readonly success: false; readonly issues: readonly string[] }
 
-function questionPath(epicSlug: string, questionId: string, action: string): string {
-  return `/api/epics/${encodeURIComponent(epicSlug)}/questions/${encodeURIComponent(questionId)}/${action}`
+function answersPath(epicSlug: string): string {
+  return `/api/epics/${encodeURIComponent(epicSlug)}/questions/answers`
 }
 
 function unwrap<T>(parsed: Parsed<T>, path: string): T {
@@ -201,26 +202,16 @@ export class HttpSseFactoryClient implements FactoryClient {
     }
   }
 
-  async answerPlanningQuestion(input: {
+  async sendPlanningStageAnswers(input: {
     readonly epicSlug: string
-    readonly questionId: string
-    readonly answer: string
-  }): Promise<PlanningQuestion> {
-    const path = questionPath(input.epicSlug, input.questionId, 'answer')
-    const body = await this.readJson(path, {
+    readonly stage: PlanningStage
+    readonly answers: readonly PlanningQuestionAnswer[]
+  }): Promise<PlanningStageQuestions> {
+    const body = await this.readJson(answersPath(input.epicSlug), {
       method: 'POST',
-      body: JSON.stringify({ answer: input.answer }),
+      body: JSON.stringify({ stage: input.stage, answers: input.answers }),
     })
-    return unwrap(parsePlanningQuestion(body), 'planning question')
-  }
-
-  async clearPlanningQuestionAnswer(input: {
-    readonly epicSlug: string
-    readonly questionId: string
-  }): Promise<PlanningQuestion> {
-    const path = questionPath(input.epicSlug, input.questionId, 'clear')
-    const body = await this.readJson(path, { method: 'POST' })
-    return unwrap(parsePlanningQuestion(body), 'planning question')
+    return unwrap(parsePlanningStageQuestions(body), 'planning questions')
   }
 
   async readPlanningDocument(

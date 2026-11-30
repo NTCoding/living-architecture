@@ -10,7 +10,7 @@ import {
   type PlanningAuthorRole,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
-  type PlanningQuestion,
+  type PlanningQuestionAnswer,
   type PlanningStage,
   type PlanningStageQuestions,
   type TextPassageAnchor,
@@ -24,7 +24,7 @@ import {
   CommentThreadNotFoundError,
   InvalidStageTransitionError,
   PlanningDocumentNotFoundError,
-  PlanningQuestionNotFoundError,
+  PlanningStageQuestionsNotFoundError,
 } from './planning-errors'
 
 const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
@@ -353,35 +353,19 @@ export class Epic {
     return updated.toSnapshot()
   }
 
-  answerQuestion(input: {
-    readonly questionId: string
-    readonly answer: string
+  sendStageAnswers(input: {
+    readonly stage: PlanningStage
+    readonly answers: readonly PlanningQuestionAnswer[]
     readonly nowIso: string
-  }): PlanningQuestion {
-    const answered = this.requireQuestionStage(input.questionId).answer(input)
-    this.questions = replaceStageQuestions(this.questions, answered.questions)
-    this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
-    return answered.question
-  }
-
-  clearQuestionAnswer(input: {
-    readonly questionId: string
-    readonly nowIso: string
-  }): PlanningQuestion {
-    const cleared = this.requireQuestionStage(input.questionId).clearAnswer(input)
-    this.questions = replaceStageQuestions(this.questions, cleared.questions)
-    this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
-    return cleared.question
-  }
-
-  private requireQuestionStage(questionId: string): StageQuestions {
-    const questions = this.questions.find((candidate) =>
-      candidate.toSnapshot().questions.some((question) => question.id === questionId),
-    )
-    if (questions === undefined) {
-      throw new PlanningQuestionNotFoundError(questionId)
+  }): PlanningStageQuestions {
+    const current = this.questions.find((candidate) => candidate.stage === input.stage)
+    if (current === undefined) {
+      throw new PlanningStageQuestionsNotFoundError(this.snapshot.slug, input.stage)
     }
-    return questions
+    const answered = current.sendAnswers({ answers: input.answers, nowIso: input.nowIso })
+    this.questions = replaceStageQuestions(this.questions, answered)
+    this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
+    return answered.toSnapshot()
   }
 
   private requireThread(threadId: string): CommentThread {

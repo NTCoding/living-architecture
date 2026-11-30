@@ -38,6 +38,12 @@ export interface PlanningQuestion {
   readonly answeredAt?: string | undefined
 }
 
+/** @riviere-role published-language-data-structure */
+export interface PlanningQuestionAnswer {
+  readonly questionId: string
+  readonly answer: string
+}
+
 /** @riviere-role published-language-schema */
 export interface PlanningStageQuestions {
   readonly epicSlug: string

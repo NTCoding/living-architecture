@@ -42,6 +42,14 @@ export class PlanningQuestionNotFoundError extends Error {
 }
 
 /** @riviere-role domain-error */
+export class PlanningStageQuestionsNotFoundError extends Error {
+  constructor(slug: string, stage: string) {
+    super(`Planning questions for stage '${stage}' of epic '${slug}' were not found.`)
+    this.name = 'PlanningStageQuestionsNotFoundError'
+  }
+}
+
+/** @riviere-role domain-error */
 export class AgentEditNoticeNotFoundError extends Error {
   constructor(noticeId: string) {
     super(`Agent edit notice '${noticeId}' was not found.`)
