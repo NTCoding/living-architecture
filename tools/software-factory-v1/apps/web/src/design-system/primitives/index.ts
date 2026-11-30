@@ -25,4 +25,9 @@ export {
   type SegmentedControlProps,
 } from './segmented-control'
 export { StatusSignal, type StatusSignalProps } from './status-signal'
-export { WorkingIndicator, type WorkingIndicatorProps } from './working-indicator'
+export {
+  WORKING_INDICATOR_VARIANTS,
+  WorkingIndicator,
+  type WorkingIndicatorProps,
+  type WorkingIndicatorVariant,
+} from './working-indicator'

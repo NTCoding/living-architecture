@@ -37,5 +37,8 @@ Use closed-variant primitives from `src/design-system/primitives/` or CSS variab
 | `Modal` | Accessible Radix Dialog modal | Title, description, open/close state |
 | `EmptyState` | Calm placeholder when lists are empty | Title, description, optional action |
 | `ErrorNotice` | Explicit offline / conflict notice | `warning` / `error` severity, action callback |
+| `WorkingIndicator` | Agent working signal: label plus one moving figure | `variant`: `orbit`, `lathe`, `conveyor`, `mercury`, `plotter`, `cube`, `scan`, `gear-train` |
 
-Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`.
+Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`. Compare the eight `WorkingIndicator` variants side by side at `/__mockups/working-indicator`.
+
+The `WorkingIndicator` variants cycle in 1 to 1.8 seconds. That speed is deliberate: the panel has to read as busy from a metre away. Every variant also holds a still frame under `prefers-reduced-motion: reduce`, so a reduced-motion user still sees that a job is running.

@@ -33,9 +33,9 @@ This directory (`/tools/software-factory-v1`) contains Living Architecture's sta
 Read `apps/web/src/design-system/DESIGN-SYSTEM.md` (created in Task 2.1) before adding or modifying any UI feature.
 
 - **Visual identity**: Living CAD — Navy Command Frame (`#091526`) + X-Axis Coordinate Ruler over luminous daylight drafting canvas (`#F3F7FC`, `21px` minor / `84px` major grid) with frosted glass surfaces (`backdrop-filter: blur(20px)`).
-- **Zero continuous animations**: never add `@keyframes`, pulsing dots, or moving dashes anywhere in `apps/web`.
+- **Motion means a job is running**: nothing on the page moves for decoration. The only motion is the `WorkingIndicator` primitive: its `@keyframes` live in `apps/web/src/design-system/tokens/tokens.css` and its eight variants live beside it in `apps/web/src/design-system/primitives/working-indicator*.tsx`. Never add `@keyframes`, animation classes, or moving dashes anywhere else in `apps/web`.
 - **Uniform `5px` technical corners** (`--radius-technical`) everywhere. No rounded-full pills, no left-edge accent stripes on cards or menus, no pastel background fills behind text labels.
-- **Anti-drift enforcement**: never write raw hex/rgb literals, `@keyframes`, or arbitrary border-radius overrides inside `apps/web/src/features/**`. Always import closed-variant primitives from `apps/web/src/design-system/` (`CommandBar`, `CoordinateRuler`, `LayerRail`, `GlassPanel`, `CadCard`, `FlowNodeStrip`, `SegmentedControl`, `Button`, `StatusSignal`, `DataTable`, `Modal`, `EmptyState`, `ErrorNotice`).
+- **Anti-drift enforcement**: never write raw hex/rgb literals, `@keyframes`, or arbitrary border-radius overrides inside `apps/web/src/features/**`. Always import closed-variant primitives from `apps/web/src/design-system/` (`CommandBar`, `CoordinateRuler`, `LayerRail`, `GlassPanel`, `CadCard`, `FlowNodeStrip`, `SegmentedControl`, `Button`, `StatusSignal`, `DataTable`, `Modal`, `EmptyState`, `ErrorNotice`, `WorkingIndicator`).
 - **Feature isolation**: features under `apps/web/src/features/` must never import each other and must never call `fetch`, `localStorage`, or Node APIs directly — all I/O flows through `apps/web/src/runtime/` (`FactoryClient`).
 - **Desktop wide (`1440×900`) and laptop (`1280×800`) viewports only**.
 
