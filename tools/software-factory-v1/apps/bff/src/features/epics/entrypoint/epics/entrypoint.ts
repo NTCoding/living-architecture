@@ -62,6 +62,7 @@ export function createEpicDetailEntrypoint(
         documents: workspace.documents,
         threads: workspace.threads,
         agentEdits: workspace.agentEdits,
+        questions: workspace.questions,
       })
     } catch (error) {
       if (error instanceof EpicNotFoundError) {

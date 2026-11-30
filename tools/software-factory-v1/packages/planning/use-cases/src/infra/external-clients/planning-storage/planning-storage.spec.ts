@@ -99,7 +99,7 @@ describe('planning storage external clients', () => {
 
     kv.setItem(
       'sf-v1:planning',
-      JSON.stringify({ epics: [], documents: [], threads: [], agentEdits: [] }),
+      JSON.stringify({ epics: [], documents: [], threads: [], agentEdits: [], questions: [] }),
     )
     const emptyClient = new LocalStoragePlanningStorageClient(kv)
     expect(await emptyClient.listEpicRecords()).toHaveLength(0)

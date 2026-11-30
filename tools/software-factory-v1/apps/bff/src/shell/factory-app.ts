@@ -15,6 +15,8 @@ import {
 } from '@software-factory/kanban-boards-use-cases'
 import {
   AcknowledgeAgentEdit,
+  AnswerPlanningQuestion,
+  ClearPlanningQuestionAnswer,
   CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
@@ -71,6 +73,10 @@ import {
   createRunTranscriptsEntrypoint,
   createRunsListEntrypoint,
 } from '../features/runs/entrypoint/runs/entrypoint'
+import {
+  createQuestionAnswerEntrypoint,
+  createQuestionClearEntrypoint,
+} from '../features/questions/entrypoint/questions/entrypoint'
 import { createRuntimeEntrypoint } from '../features/runtime/entrypoint/runtime/entrypoint'
 import {
   createThreadCreateEntrypoint,
@@ -200,6 +206,7 @@ function registerEpicRoutes(
   )
   registerDocumentRoutes(app, options, epics, documentLoader)
   registerThreadRoutes(app, options, epics, threadListLoader)
+  registerQuestionRoutes(app, options, epics)
   app.post(
     '/api/epics/:slug/agent-edits/:noticeId/acknowledge',
     createAcknowledgeAgentEditEntrypoint({
@@ -214,6 +221,23 @@ function registerEpicRoutes(
       epicWorkspaceLoader,
     }),
   )
+}
+
+function registerQuestionRoutes(
+  app: Hono,
+  options: FactoryServerOptions,
+  epics: EpicRepository,
+): void {
+  const questions = {
+    answerPlanningQuestion: new AnswerPlanningQuestion(epics),
+    clearPlanningQuestionAnswer: new ClearPlanningQuestionAnswer(epics),
+    readOnly: options.readOnly,
+  }
+  app.post(
+    '/api/epics/:slug/questions/:questionId/answer',
+    createQuestionAnswerEntrypoint(questions),
+  )
+  app.post('/api/epics/:slug/questions/:questionId/clear', createQuestionClearEntrypoint(questions))
 }
 
 function registerDocumentRoutes(

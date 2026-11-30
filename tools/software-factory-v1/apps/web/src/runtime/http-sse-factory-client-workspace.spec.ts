@@ -28,7 +28,14 @@ function stubWorkspace(stageRail: readonly unknown[]): void {
   vi.stubGlobal('fetch', () =>
     Promise.resolve(
       new Response(
-        JSON.stringify({ epic: EPIC, stageRail, documents: [], threads: [], agentEdits: [] }),
+        JSON.stringify({
+          epic: EPIC,
+          stageRail,
+          documents: [],
+          threads: [],
+          agentEdits: [],
+          questions: [],
+        }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
     ),

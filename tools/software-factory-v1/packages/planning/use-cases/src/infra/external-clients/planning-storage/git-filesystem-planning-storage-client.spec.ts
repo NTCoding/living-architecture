@@ -3,6 +3,7 @@ import type {
   CommentThreadSnapshot,
   EpicSnapshot,
   PlanningDocumentSnapshot,
+  PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -57,7 +58,22 @@ function buildFixtureRecord(slug: string): StoredEpicRecord {
     documents: seed.documents.filter((document) => document.epicSlug === slug),
     threads: seed.threads.filter((thread) => thread.epicSlug === slug),
     agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === slug),
+    questions: seed.questions.filter((questions) => questions.epicSlug === slug),
   }
+}
+
+function buildQuestions(slug: string): readonly PlanningStageQuestions[] {
+  return [
+    {
+      epicSlug: slug,
+      stage: 'prd-drafting',
+      updatedAt: '2026-11-20T10:00:00.000Z',
+      questions: [
+        { id: 'q-who', question: 'Who has the problem?', answer: 'Maintainers.' },
+        { id: 'q-why', question: 'Why does it matter?' },
+      ],
+    },
+  ]
 }
 
 function buildRecord(input: { readonly slug: string }): StoredEpicRecord {
@@ -107,7 +123,13 @@ function buildRecord(input: { readonly slug: string }): StoredEpicRecord {
     createdAt: '2026-11-20T12:00:00.000Z',
     acknowledged: false,
   }
-  return { epic, documents: [document], threads: [thread], agentEdits: [agentEdit] }
+  return {
+    epic,
+    documents: [document],
+    threads: [thread],
+    agentEdits: [agentEdit],
+    questions: buildQuestions(input.slug),
+  }
 }
 
 describe('GitFilesystemPlanningStorageClient round trip', () => {

@@ -34,9 +34,12 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
+  PlanningQuestion,
 } from '@software-factory/planning-published-language'
 import {
   AcknowledgeAgentEdit,
+  AnswerPlanningQuestion,
+  ClearPlanningQuestionAnswer,
   CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
@@ -180,6 +183,23 @@ export class LocalFactoryClient implements FactoryClient {
 
   async getEpicWorkspace(epicSlug: string): Promise<FactoryEpicWorkspaceData> {
     return new GetEpicWorkspace(this.epicWorkspaceLoader).execute({ epicSlug })
+  }
+
+  async answerPlanningQuestion(input: {
+    readonly epicSlug: string
+    readonly questionId: string
+    readonly answer: string
+  }): Promise<PlanningQuestion> {
+    const result = await new AnswerPlanningQuestion(this.epicRepository).execute(input)
+    return result.question
+  }
+
+  async clearPlanningQuestionAnswer(input: {
+    readonly epicSlug: string
+    readonly questionId: string
+  }): Promise<PlanningQuestion> {
+    const result = await new ClearPlanningQuestionAnswer(this.epicRepository).execute(input)
+    return result.question
   }
 
   async readPlanningDocument(

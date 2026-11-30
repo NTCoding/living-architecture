@@ -4,6 +4,7 @@ import type {
   EpicSnapshot,
   EpicSummary,
   PlanningDocumentSnapshot,
+  PlanningStageQuestions,
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 
@@ -18,6 +19,7 @@ export interface EpicWorkspaceLoadResult {
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
 }
 
 /** @riviere-role query-model */
@@ -27,6 +29,7 @@ export interface EpicWorkspaceQueryModel {
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
 }
 
 /** @riviere-role query-model */

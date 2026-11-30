@@ -11,6 +11,7 @@ import {
 interface PlanningStageRailInput {
   readonly stage: PlanningStage
   readonly documentStatuses: Readonly<Partial<Record<PlanningDocumentType, DocumentStatus>>>
+  readonly unansweredQuestionCount: number
 }
 
 const RETURN_TO_PRD_DRAFTING: readonly PlanningStage[] = [
@@ -133,11 +134,15 @@ function definePlanningStage(stage: PlanningStage): PlanningStageDefinition {
 function resolveWaiting(
   definition: PlanningStageDefinition,
   status: DocumentStatus | undefined,
+  unansweredQuestionCount: number,
 ): PlanningStageWait {
   if (definition.produces === undefined) {
     return { status: 'nothing' }
   }
   const documentType = definition.produces
+  if (unansweredQuestionCount > 0) {
+    return { status: 'answers', documentType }
+  }
   if (status === undefined || status === 'missing') {
     return { status: 'artefact-missing', documentType }
   }
@@ -180,6 +185,7 @@ export function buildPlanningStageRail(
       waiting: resolveWaiting(
         definition,
         definition.produces === undefined ? undefined : input.documentStatuses[definition.produces],
+        input.unansweredQuestionCount,
       ),
     }
   })

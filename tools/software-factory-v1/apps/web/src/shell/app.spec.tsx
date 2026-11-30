@@ -62,6 +62,8 @@ function withSubscription(
     replyToCommentThread: (i) => inner.replyToCommentThread(i),
     resolveCommentThread: (i) => inner.resolveCommentThread(i),
     reopenCommentThread: (i) => inner.reopenCommentThread(i),
+    answerPlanningQuestion: (i) => inner.answerPlanningQuestion(i),
+    clearPlanningQuestionAnswer: (i) => inner.clearPlanningQuestionAnswer(i),
     acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
     ...(overrides?.getRuntimeEnvironment === undefined
       ? {}

@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  FactoryHttpError,
-  HttpSseFactoryClient,
-  type EventSourceLike,
-} from './http-sse-factory-client'
+import type { EventSourceLike } from './factory-event-stream'
+import { FactoryHttpError, HttpSseFactoryClient } from './http-sse-factory-client'
 
 const RUN = {
   runId: 'issue-501-35',
@@ -70,6 +67,13 @@ const NOTICE = {
   summary: 'Applied.',
   createdAt: '2026-11-29T09:00:00.000Z',
   acknowledged: false,
+}
+
+const QUESTIONS = {
+  epicSlug: 'epic-a',
+  stage: 'problem-definition',
+  updatedAt: '2026-11-29T09:00:00.000Z',
+  questions: [{ id: 'q-who', question: 'Who has the problem?' }],
 }
 
 const ALL_EPICS_CARD = {
@@ -244,6 +248,7 @@ describe('HttpSseFactoryClient reads', () => {
         documents: [DOCUMENT],
         threads: [THREAD],
         agentEdits: [NOTICE],
+        questions: [QUESTIONS],
       }),
     )
 
@@ -251,7 +256,7 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(workspace.epic.slug).toBe('epic-a')
     expect(workspace.stageRail[0]?.stage).toBe('problem-definition')
-    expect(workspace.documents[0]?.docType).toBe('prd')
+    expect(workspace.questions[0]?.questions).toHaveLength(1)
     expect(workspace.threads[0]?.id).toBe('T-01')
   })
 
@@ -470,40 +475,29 @@ describe('HttpSseFactoryClient writes', () => {
 })
 
 describe('HttpSseFactoryClient subscription', () => {
-  it('listens for planning and telemetry changes until it unsubscribes', () => {
+  it('subscribes to the event stream of the configured base url', () => {
+    const openedUrls: string[] = []
     const listeners = new Map<string, () => void>()
-    const state = { closed: false }
     const source: EventSourceLike = {
       addEventListener: (event, listener) => {
         listeners.set(event, listener)
       },
-      close: () => {
-        state.closed = true
-      },
+      close: () => undefined,
     }
     const received: string[] = []
     const client = new HttpSseFactoryClient({
       baseUrl: 'http://127.0.0.1:4848',
       eventSourceFactory: (url) => {
-        received.push(url)
+        openedUrls.push(url)
         return source
       },
     })
 
     const unsubscribe = client.subscribe((event) => received.push(event))
     listeners.get('planning-changed')?.()
-    listeners.get('telemetry-changed')?.()
-    listeners.get('error')?.()
-    listeners.get('open')?.()
     unsubscribe()
 
-    expect(received).toStrictEqual([
-      'http://127.0.0.1:4848/api/events',
-      'planning-changed',
-      'telemetry-changed',
-      'connection-lost',
-      'connection-restored',
-    ])
-    expect(state.closed).toBe(true)
+    expect(openedUrls).toStrictEqual(['http://127.0.0.1:4848/api/events'])
+    expect(received).toStrictEqual(['planning-changed'])
   })
 })

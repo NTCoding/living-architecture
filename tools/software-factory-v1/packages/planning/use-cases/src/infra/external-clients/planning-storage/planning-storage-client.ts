@@ -4,6 +4,7 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
+  PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 
 /** @riviere-role external-client-model */
@@ -12,6 +13,7 @@ export interface StoredEpicRecord {
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
 }
 
 /** @riviere-role external-client-model */

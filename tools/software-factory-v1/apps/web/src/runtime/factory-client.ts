@@ -25,7 +25,9 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
+  PlanningQuestion,
   PlanningStage,
+  PlanningStageQuestions,
   PlanningStageRailRow,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
@@ -37,6 +39,7 @@ export interface FactoryEpicWorkspaceData {
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
 }
 
 /** @riviere-role ui-client */
@@ -133,6 +136,15 @@ export interface FactoryClient {
     readonly epicSlug: string
     readonly threadId: string
   }): Promise<CommentThreadSnapshot>
+  answerPlanningQuestion(input: {
+    readonly epicSlug: string
+    readonly questionId: string
+    readonly answer: string
+  }): Promise<PlanningQuestion>
+  clearPlanningQuestionAnswer(input: {
+    readonly epicSlug: string
+    readonly questionId: string
+  }): Promise<PlanningQuestion>
   acknowledgeAgentEdit(input: {
     readonly epicSlug: string
     readonly noticeId: string

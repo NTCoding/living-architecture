@@ -84,6 +84,7 @@ export class EpicWorkspaceLoader {
       documents: orderedDocs,
       threads: record.threads,
       agentEdits: record.agentEdits,
+      questions: record.questions,
     }
   }
 }

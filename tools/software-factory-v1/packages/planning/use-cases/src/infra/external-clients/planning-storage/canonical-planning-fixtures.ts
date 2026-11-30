@@ -7,6 +7,7 @@ import {
   type EpicSnapshot,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
+  type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 
 /** @riviere-role external-client-model */
@@ -15,6 +16,7 @@ export interface PlanningFixtureSeed {
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
 }
 
 const DOC_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
@@ -375,5 +377,24 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
     },
   ]
 
-  return { epics, documents, threads, agentEdits }
+  const questions: readonly PlanningStageQuestions[] = [
+    {
+      epicSlug: 'cross-repo-graph-linking',
+      stage: 'problem-definition',
+      updatedAt: '2026-11-29T10:12:00.000Z',
+      questions: [
+        {
+          id: 'q-who',
+          question: 'Who has the problem?',
+          answer: 'Maintainers who own a flow that starts in one repository and ends in another.',
+          answeredAt: '2026-11-29T10:05:00.000Z',
+        },
+        { id: 'q-what', question: 'What is the problem?' },
+        { id: 'q-where', question: 'Where and when does it happen?' },
+        { id: 'q-why', question: 'Why does it matter?' },
+      ],
+    },
+  ]
+
+  return { epics, documents, threads, agentEdits, questions }
 }

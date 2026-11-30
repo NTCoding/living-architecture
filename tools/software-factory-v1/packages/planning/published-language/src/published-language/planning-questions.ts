@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PLANNING_STAGES } from './planning-enums'
+import { PLANNING_STAGES, type PlanningStage } from './planning-enums'
 
 const planningQuestionOptionSchema = z.object({
   label: z.string().min(1),
@@ -41,7 +41,7 @@ export interface PlanningQuestion {
 /** @riviere-role published-language-schema */
 export interface PlanningStageQuestions {
   readonly epicSlug: string
-  readonly stage: string
+  readonly stage: PlanningStage
   readonly questions: readonly PlanningQuestion[]
   readonly updatedAt: string
 }

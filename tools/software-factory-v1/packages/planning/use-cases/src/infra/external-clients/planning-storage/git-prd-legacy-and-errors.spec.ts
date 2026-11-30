@@ -65,6 +65,7 @@ function buildRecord(slug: string): StoredEpicRecord {
     documents: [document],
     threads: [],
     agentEdits: [],
+    questions: [],
   }
 }
 

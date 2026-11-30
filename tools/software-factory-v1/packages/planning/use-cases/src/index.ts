@@ -4,6 +4,16 @@ export {
   type AcknowledgeAgentEditResult,
 } from './features/planning/commands/acknowledge-agent-edit'
 export {
+  AnswerPlanningQuestion,
+  type AnswerPlanningQuestionInput,
+  type AnswerPlanningQuestionResult,
+} from './features/planning/commands/answer-planning-question'
+export {
+  ClearPlanningQuestionAnswer,
+  type ClearPlanningQuestionAnswerInput,
+  type ClearPlanningQuestionAnswerResult,
+} from './features/planning/commands/clear-planning-question-answer'
+export {
   CreateCommentThread,
   type CreateCommentThreadInput,
   type CreateCommentThreadResult,

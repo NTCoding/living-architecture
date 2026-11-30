@@ -18,6 +18,7 @@ function recordsFromSeed(seed: PlanningFixtureSeed): Map<string, StoredEpicRecor
       documents: seed.documents.filter((doc) => doc.epicSlug === epic.slug),
       threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
       agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
+      questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),
     })
   }
   return map

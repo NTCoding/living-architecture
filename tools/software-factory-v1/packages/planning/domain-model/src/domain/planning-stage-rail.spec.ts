@@ -10,6 +10,7 @@ function stateOf(stage: PlanningStage, current: PlanningStage, status?: Document
   const rail = buildPlanningStageRail({
     stage: current,
     documentStatuses: status === undefined ? {} : { [documentOf(stage)]: status },
+    unansweredQuestionCount: 0,
   })
   const row = rail.find((candidate) => candidate.stage === stage)
   if (row === undefined) {
@@ -42,6 +43,7 @@ function waitingOf(
   const rail = buildPlanningStageRail({
     stage: current,
     documentStatuses: status === undefined ? {} : { [documentOf(current)]: status },
+    unansweredQuestionCount: 0,
   })
   const row = rail.find((candidate) => candidate.stage === current)
   if (row === undefined) {
@@ -52,7 +54,11 @@ function waitingOf(
 
 describe('planning stage rail', () => {
   it('builds one row per stage in workflow order', () => {
-    const rail = buildPlanningStageRail({ stage: 'problem-definition', documentStatuses: {} })
+    const rail = buildPlanningStageRail({
+      stage: 'problem-definition',
+      documentStatuses: {},
+      unansweredQuestionCount: 0,
+    })
 
     expect(rail.map((row) => row.stage)).toStrictEqual([...PLANNING_STAGES])
     expect(rail.map((row) => row.ordinal)).toStrictEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
@@ -66,7 +72,11 @@ describe('planning stage rail', () => {
   })
 
   it('keeps the last stage current and nothing locked when planning is complete', () => {
-    const rail = buildPlanningStageRail({ stage: 'planning-complete', documentStatuses: {} })
+    const rail = buildPlanningStageRail({
+      stage: 'planning-complete',
+      documentStatuses: {},
+      unansweredQuestionCount: 0,
+    })
 
     expect(rail.filter((row) => row.state === 'locked')).toHaveLength(0)
     expect(rail[9]?.state).toBe('current')
@@ -123,7 +133,11 @@ describe('planning stage rail', () => {
   })
 
   it('carries the gate and the return targets of each stage', () => {
-    const rail = buildPlanningStageRail({ stage: 'planning-complete', documentStatuses: {} })
+    const rail = buildPlanningStageRail({
+      stage: 'planning-complete',
+      documentStatuses: {},
+      unansweredQuestionCount: 0,
+    })
 
     expect(rail[3]?.humanGate).toBe('approval')
     expect(rail[3]?.returnsTo).toStrictEqual([
@@ -133,5 +147,16 @@ describe('planning stage rail', () => {
     ])
     expect(rail[8]?.humanGate).toBe('none')
     expect(rail[9]?.documentType).toBeUndefined()
+  })
+
+  it('waits for answers while a question of the stage has no answer', () => {
+    const rail = buildPlanningStageRail({
+      stage: 'problem-definition',
+      documentStatuses: { 'problem-definition': 'approved' },
+      unansweredQuestionCount: 2,
+    })
+
+    const row = rail.find((candidate) => candidate.stage === 'problem-definition')
+    expect(row?.waiting).toStrictEqual({ status: 'answers', documentType: 'problem-definition' })
   })
 })

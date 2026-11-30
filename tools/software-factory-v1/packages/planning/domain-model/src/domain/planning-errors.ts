@@ -34,6 +34,14 @@ export class CommentThreadNotFoundError extends Error {
 }
 
 /** @riviere-role domain-error */
+export class PlanningQuestionNotFoundError extends Error {
+  constructor(questionId: string) {
+    super(`Planning question '${questionId}' was not found.`)
+    this.name = 'PlanningQuestionNotFoundError'
+  }
+}
+
+/** @riviere-role domain-error */
 export class AgentEditNoticeNotFoundError extends Error {
   constructor(noticeId: string) {
     super(`Agent edit notice '${noticeId}' was not found.`)

@@ -14,6 +14,8 @@ import { EpicStageRail } from './epic-stage-rail'
 import { StageGateBar } from './stage-gate-bar'
 import { renderActiveDocumentColumn } from './render-active-document-column'
 import type { DocumentSaveState } from './planning-doc-editor'
+import { QuestionnairePanel } from './questionnaire-panel'
+import { resolveQuestionnaireView } from './questionnaire-view'
 
 function RailExpandButton({
   ariaLabel,
@@ -88,6 +90,12 @@ export function EpicStageDocsPanel({
   const openCommentCount = workspace.threads.filter(
     (thread) => thread.docType === activeDocType && thread.status === 'open',
   ).length
+  const questionnaire = resolveQuestionnaireView({
+    questions: workspace.questions,
+    epicStage: workspace.epic.stage,
+    selectedRailRow,
+    activeDocument,
+  })
 
   function handleStartCommentThread(anchor: TextPassageAnchor): void {
     setThreadsOpen(true)
@@ -169,27 +177,46 @@ export function EpicStageDocsPanel({
             }}
           />
         )}
-        {renderActiveDocumentColumn(activeDocument, {
-          inlineThreads: docInlineThreads,
-          agentEdits: workspace.agentEdits,
-          selectedThreadId,
-          saveState,
-          conflictMessage,
-          expanded: !threadsOpen,
-          busy,
-          onMarkDirty,
-          onSaveMarkdown,
-          onReloadLatest: async () => {
-            resetDocumentFeedback()
-            await reloadWorkspace()
-          },
-          onStartCommentThread: handleStartCommentThread,
-          onSelectThread: handleSelectThread,
-          onAcknowledgeEdit: (noticeId) =>
-            runBusyAction(async () => {
-              await client.acknowledgeAgentEdit({ epicSlug, noticeId })
-            }),
-        })}
+        {questionnaire === undefined ? (
+          renderActiveDocumentColumn(activeDocument, {
+            inlineThreads: docInlineThreads,
+            agentEdits: workspace.agentEdits,
+            selectedThreadId,
+            saveState,
+            conflictMessage,
+            expanded: !threadsOpen,
+            busy,
+            onMarkDirty,
+            onSaveMarkdown,
+            onReloadLatest: async () => {
+              resetDocumentFeedback()
+              await reloadWorkspace()
+            },
+            onStartCommentThread: handleStartCommentThread,
+            onSelectThread: handleSelectThread,
+            onAcknowledgeEdit: (noticeId) =>
+              runBusyAction(async () => {
+                await client.acknowledgeAgentEdit({ epicSlug, noticeId })
+              }),
+          })
+        ) : (
+          <QuestionnairePanel
+            questions={questionnaire}
+            busy={busy}
+            onAnswer={async (questionId, answer) => {
+              await runBusyAction(async () => {
+                await client.answerPlanningQuestion({ epicSlug, questionId, answer })
+                await reloadWorkspace()
+              })
+            }}
+            onClear={async (questionId) => {
+              await runBusyAction(async () => {
+                await client.clearPlanningQuestionAnswer({ epicSlug, questionId })
+                await reloadWorkspace()
+              })
+            }}
+          />
+        )}
       </div>
 
       {threadsOpen ? (

@@ -28,6 +28,7 @@ export class EpicRepository {
           documents: epic.toDocumentSnapshots(),
           threads: epic.toThreadSnapshots(),
           agentEdits: epic.toAgentEditSnapshots(),
+          questions: epic.toQuestionSnapshots(),
         },
         { isNew: true },
       )
@@ -47,6 +48,7 @@ export class EpicRepository {
           documents: epic.toDocumentSnapshots(),
           threads: epic.toThreadSnapshots(),
           agentEdits: epic.toAgentEditSnapshots(),
+          questions: epic.toQuestionSnapshots(),
         },
         { expectedDocumentRevisions: epic.pendingDocumentRevisions() },
       )

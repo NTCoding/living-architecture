@@ -31,6 +31,7 @@ import type {
   EpicSnapshot,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
+  PlanningQuestion,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import {
@@ -38,9 +39,12 @@ import {
   parseCommentThreadSnapshot,
   parseEpicSnapshot,
   parsePlanningDocumentSnapshot,
+  parsePlanningQuestion,
+  parsePlanningStageQuestions,
   parsePlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { z } from 'zod'
+import { subscribeToFactoryEvents, type EventSourceLike } from './factory-event-stream'
 import type {
   FactoryClient,
   FactoryCreateEpicPayload,
@@ -55,34 +59,6 @@ import type {
 const EVENTS_PATH = '/api/events'
 const CONFLICT_STATUS = 409
 
-/** @riviere-role ui-client */
-export interface HttpSseFactoryClientOptions {
-  readonly baseUrl?: string | undefined
-  readonly eventSourceFactory?: ((url: string) => EventSourceLike) | undefined
-}
-
-/** @riviere-role ui-client */
-export interface EventSourceLike {
-  addEventListener(event: string, listener: () => void): void
-  close(): void
-}
-
-/** @riviere-role ui-client */
-export class FactoryHttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message)
-    this.name = 'FactoryHttpError'
-  }
-}
-
-type Parsed<T> =
-  | { readonly success: true; readonly data: T }
-  | { readonly success: false; readonly issues: readonly string[] }
-
 const ticketAvailabilitySchema = z.union([
   z.object({ status: z.literal('available') }),
   z.object({ status: z.literal('unavailable'), reason: z.string() }),
@@ -94,6 +70,7 @@ const epicWorkspaceSchema = z.object({
   documents: z.array(z.unknown()),
   threads: z.array(z.unknown()),
   agentEdits: z.array(z.unknown()),
+  questions: z.array(z.unknown()),
 })
 
 const milestoneTicketsSchema = z.object({
@@ -118,6 +95,32 @@ const conflictSchema = z.object({
 const runtimeEnvironmentSchema = z.object({
   environment: z.enum(['sandbox', 'repository']),
 })
+
+/** @riviere-role ui-client */
+export interface HttpSseFactoryClientOptions {
+  readonly baseUrl?: string | undefined
+  readonly eventSourceFactory?: ((url: string) => EventSourceLike) | undefined
+}
+
+/** @riviere-role ui-client */
+export class FactoryHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'FactoryHttpError'
+  }
+}
+
+type Parsed<T> =
+  | { readonly success: true; readonly data: T }
+  | { readonly success: false; readonly issues: readonly string[] }
+
+function questionPath(epicSlug: string, questionId: string, action: string): string {
+  return `/api/epics/${encodeURIComponent(epicSlug)}/questions/${encodeURIComponent(questionId)}/${action}`
+}
 
 function unwrap<T>(parsed: Parsed<T>, path: string): T {
   if (parsed.success) {
@@ -192,7 +195,32 @@ export class HttpSseFactoryClient implements FactoryClient {
       agentEdits: parsed.data.agentEdits.map((notice) =>
         unwrap(parseAgentEditNoticeSnapshot(notice), 'agent edit notice'),
       ),
+      questions: parsed.data.questions.map((questions) =>
+        unwrap(parsePlanningStageQuestions(questions), 'planning questions'),
+      ),
     }
+  }
+
+  async answerPlanningQuestion(input: {
+    readonly epicSlug: string
+    readonly questionId: string
+    readonly answer: string
+  }): Promise<PlanningQuestion> {
+    const path = questionPath(input.epicSlug, input.questionId, 'answer')
+    const body = await this.readJson(path, {
+      method: 'POST',
+      body: JSON.stringify({ answer: input.answer }),
+    })
+    return unwrap(parsePlanningQuestion(body), 'planning question')
+  }
+
+  async clearPlanningQuestionAnswer(input: {
+    readonly epicSlug: string
+    readonly questionId: string
+  }): Promise<PlanningQuestion> {
+    const path = questionPath(input.epicSlug, input.questionId, 'clear')
+    const body = await this.readJson(path, { method: 'POST' })
+    return unwrap(parsePlanningQuestion(body), 'planning question')
   }
 
   async readPlanningDocument(
@@ -354,23 +382,11 @@ export class HttpSseFactoryClient implements FactoryClient {
   }
 
   subscribe(listener: (eventName: string) => void): () => void {
-    const createEventSource = this.options.eventSourceFactory ?? defaultEventSource
-    const source = createEventSource(this.urlOf(EVENTS_PATH))
-    source.addEventListener('planning-changed', () => {
-      listener('planning-changed')
+    return subscribeToFactoryEvents({
+      url: this.urlOf(EVENTS_PATH),
+      eventSourceFactory: this.options.eventSourceFactory,
+      onEvent: listener,
     })
-    source.addEventListener('telemetry-changed', () => {
-      listener('telemetry-changed')
-    })
-    source.addEventListener('error', () => {
-      listener('connection-lost')
-    })
-    source.addEventListener('open', () => {
-      listener('connection-restored')
-    })
-    return () => {
-      source.close()
-    }
   }
 
   private urlOf(path: string): string {
@@ -419,8 +435,4 @@ async function readConflict(response: Response): Promise<FactoryDocumentWriteOut
     throw new FactoryHttpError(CONFLICT_STATUS, 'conflict', parsed.error.message)
   }
   return { status: 'conflict', message: parsed.data.error.message }
-}
-
-function defaultEventSource(url: string): EventSourceLike {
-  return new EventSource(url)
 }

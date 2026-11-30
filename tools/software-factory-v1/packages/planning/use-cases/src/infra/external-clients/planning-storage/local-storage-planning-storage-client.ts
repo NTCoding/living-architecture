@@ -3,6 +3,7 @@ import {
   parseCommentThreadSnapshot,
   parseEpicSnapshot,
   parsePlanningDocumentSnapshot,
+  parsePlanningStageQuestions,
   type EpicSnapshot,
 } from '@software-factory/planning-published-language'
 import {
@@ -55,10 +56,17 @@ function parseSeedSafe(raw: string | null): PlanningFixtureSeed | null {
   const documents = parseArrayItems(candidate['documents'], parsePlanningDocumentSnapshot)
   const threads = parseArrayItems(candidate['threads'], parseCommentThreadSnapshot)
   const agentEdits = parseArrayItems(candidate['agentEdits'], parseAgentEditNoticeSnapshot)
-  if (epics === null || documents === null || threads === null || agentEdits === null) {
+  const questions = parseArrayItems(candidate['questions'], parsePlanningStageQuestions)
+  if (
+    epics === null ||
+    documents === null ||
+    threads === null ||
+    agentEdits === null ||
+    questions === null
+  ) {
     return null
   }
-  return { epics, documents, threads, agentEdits }
+  return { epics, documents, threads, agentEdits, questions }
 }
 
 function loadOrSeed(storage: KeyValueStorage): PlanningFixtureSeed {
@@ -77,6 +85,7 @@ function buildRecordForEpic(epic: EpicSnapshot, seed: PlanningFixtureSeed): Stor
     documents: seed.documents.filter((doc) => doc.epicSlug === epic.slug),
     threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
     agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
+    questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),
   }
 }
 
@@ -137,6 +146,10 @@ export class LocalStoragePlanningStorageClient implements PlanningStorageClient 
       agentEdits: [
         ...state.agentEdits.filter((notice) => notice.epicSlug !== slug),
         ...record.agentEdits,
+      ],
+      questions: [
+        ...state.questions.filter((questions) => questions.epicSlug !== slug),
+        ...record.questions,
       ],
     })
   }

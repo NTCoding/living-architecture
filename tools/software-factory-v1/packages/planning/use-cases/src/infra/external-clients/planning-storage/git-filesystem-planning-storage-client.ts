@@ -30,6 +30,7 @@ import {
   writeGitPrdMarkerFile,
   type GitPrdMarkerDocument,
 } from './git-prd-marker-file'
+import { readGitPrdQuestionsFiles, writeGitPrdQuestionsFiles } from './git-prd-questions-file'
 import { readGitPrdThreadsFile, writeGitPrdThreadsFile } from './git-prd-threads-file'
 import {
   StorageDuplicateEpicError,
@@ -217,6 +218,7 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
       threads: record.threads,
       agentEdits: record.agentEdits,
     })
+    await writeGitPrdQuestionsFiles(directoryPath, record.questions)
     const existingMarker = await readGitPrdMarkerFile(directoryPath, record.epic.slug)
     await writeGitPrdMarkerFile(directoryPath, {
       slug: record.epic.slug,
@@ -286,12 +288,14 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     const marker = await readGitPrdMarkerFile(directoryPath, slug)
     const documents = await this.readDocuments(directoryPath, slug, fileNames, marker)
     const threadsFile = await readGitPrdThreadsFile(directoryPath)
+    const questions = await readGitPrdQuestionsFiles(directoryPath)
     const epic = buildEpicSnapshot({ slug, fallbackCode, marker, documents })
     return {
       epic,
       documents: documents.map((document) => document.snapshot),
       threads: threadsFile.threads,
       agentEdits: threadsFile.agentEdits,
+      questions,
     }
   }
 

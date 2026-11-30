@@ -82,5 +82,6 @@ export function buildGitPrdLegacyRecord(input: {
     ],
     threads: [],
     agentEdits: [],
+    questions: [],
   }
 }
