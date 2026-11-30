@@ -38,16 +38,8 @@
   --cad-paper-card: rgba(255, 255, 255, 0.97);
   --cad-line: rgba(11, 22, 38, 0.12);
   --cad-line-soft: rgba(11, 22, 38, 0.07);
-  --cad-vellum: #f9f2e2;
-  --cad-vellum-line: rgba(124, 96, 40, 0.3);
   --cad-float-shadow: 0 22px 42px rgba(9, 21, 38, 0.2), 0 3px 8px rgba(9, 21, 38, 0.09);
-  --cad-band: rgba(11, 22, 38, 0.055);
   --cad-band-surface: #e6ebf0;
-  --cad-band-line: rgba(11, 22, 38, 0.2);
-  --cad-slip: #fdfaf2;
-  --cad-slip-line: rgba(124, 96, 40, 0.26);
-  --cad-slip-perforation: rgba(124, 96, 40, 0.38);
-  --cad-connector-line: rgba(11, 22, 38, 0.3);
   --cad-radius: 5px;
   --cad-radius-inner: 3px;
   --cad-blur: 20px;
@@ -214,36 +206,34 @@ body,
   background: rgba(217, 119, 6, 0.16);
 }
 
-.cad-margin-vellum {
-  background: var(--cad-vellum);
+.cad-comment-sheet {
+  background: var(--cad-paper-card);
+  box-shadow:
+    0 10px 22px rgba(9, 21, 38, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
-.cad-margin-float-card {
+.cad-comment-float {
   background: var(--cad-paper-card);
   box-shadow: var(--cad-float-shadow);
 }
 
-.cad-margin-band {
+.cad-comment-drawer {
+  background: var(--cad-paper-card);
+  box-shadow: var(--cad-float-shadow);
+}
+
+.cad-comment-inset {
   background: var(--cad-band-surface);
   box-shadow:
-    inset 0 1px 0 var(--cad-band-line),
-    inset 0 -1px 0 var(--cad-band-line);
+    inset 0 2px 7px rgba(11, 22, 38, 0.16),
+    inset 2px 0 7px rgba(11, 22, 38, 0.12);
 }
 
-.cad-margin-slip {
-  background: var(--cad-slip);
-  border: 1px solid var(--cad-slip-line);
-  box-shadow: 0 8px 16px rgba(9, 21, 38, 0.06);
-}
-
-.cad-margin-connector-line {
-  fill: none;
-  stroke: var(--cad-connector-line);
-  stroke-width: 1;
-}
-
-.cad-margin-connector-node {
-  fill: var(--cad-blue);
+.cad-comment-tab {
+  background: var(--cad-paper-card);
+  border: 1px solid var(--cad-line);
+  border-bottom: 0;
 }
 
 .cad-tiptap-editor .ProseMirror {
