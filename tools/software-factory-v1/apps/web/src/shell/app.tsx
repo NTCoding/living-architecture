@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { PlanningMockupsPage } from '../features/mockups/planning-mockups-page'
 import { DesignSystemWorkbenchPage } from '../features/design-system/design-system-workbench-page'
 import { EpicsBoardPage } from '../features/epics-board/epics-board-page'
 import { EpicWorkspacePage } from '../features/epic-workspace/epic-workspace-page'
@@ -30,6 +31,7 @@ function AppRouteTree(): ReactElement {
         <Route path="/shipped" element={<ShippedArchivePage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/__design-system" element={<DesignSystemWorkbenchPage />} />
+        <Route path="/__mockups/planning" element={<PlanningMockupsPage />} />
       </Route>
     </Routes>
   )
