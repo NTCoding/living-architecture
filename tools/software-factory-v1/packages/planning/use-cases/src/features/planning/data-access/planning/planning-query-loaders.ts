@@ -13,7 +13,7 @@ import type {
 import type {
   CommentThreadListQueryModel,
   EpicListQueryModel,
-  EpicWorkspaceQueryModel,
+  EpicWorkspaceLoadResult,
   PlanningDocumentQueryModel,
 } from '../../queries/planning-query-models'
 import { EpicNotFoundError } from './epic-not-found-error'
@@ -71,7 +71,7 @@ export class EpicListLoader {
 export class EpicWorkspaceLoader {
   constructor(private readonly storage: PlanningStorageClient) {}
 
-  async load(epicSlug: string): Promise<EpicWorkspaceQueryModel> {
+  async load(epicSlug: string): Promise<EpicWorkspaceLoadResult> {
     const record = await this.storage.getEpicRecord(epicSlug)
     if (record === null) {
       throw new EpicNotFoundError(epicSlug)

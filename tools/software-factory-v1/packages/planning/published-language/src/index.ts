@@ -16,6 +16,15 @@ export {
   type ThreadAnchorState,
   type ThreadStatus,
 } from './published-language/planning-enums'
+export {
+  PLANNING_HUMAN_GATES,
+  PLANNING_STAGE_RAIL_STATES,
+  type PlanningHumanGate,
+  type PlanningStageDefinition,
+  type PlanningStageRailRow,
+  type PlanningStageRailState,
+  type PlanningStageWait,
+} from './published-language/planning-stage-definitions'
 export { DocumentRevision } from './published-language/document-revision'
 export {
   EpicCode,
@@ -28,6 +37,7 @@ export {
   parseEpicSnapshot,
   parseEpicSummary,
   parsePlanningDocumentSnapshot,
+  parsePlanningStageRailRow,
   parseTextPassageAnchor,
   type AgentEditNoticeSnapshot,
   type CommentMessageSnapshot,

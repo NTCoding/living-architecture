@@ -58,6 +58,7 @@ export function createEpicDetailEntrypoint(
       const workspace = await input.getEpicWorkspace.execute({ epicSlug: slug.value })
       return okResponse(context, {
         epic: workspace.epic,
+        stageRail: workspace.stageRail,
         documents: workspace.documents,
         threads: workspace.threads,
         agentEdits: workspace.agentEdits,

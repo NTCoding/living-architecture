@@ -1,55 +1,45 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import {
   PLANNING_DOCUMENT_TYPES,
-  type PlanningDocumentSnapshot,
+  PLANNING_STAGES,
   type PlanningDocumentType,
-  type TextPassageAnchor,
+  type PlanningStage,
+  type PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Fragment, useState, type ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, EmptyState, ErrorNotice } from '../../design-system/primitives'
 import type { FactoryEpicWorkspaceData } from '../../runtime/factory-client'
-import { useFactoryRuntime } from '../../runtime/factory-context'
-import { CommentThreadsMargin } from './comment-threads-margin'
-import { EpicDocsRail } from './epic-docs-rail'
+import { EpicStageDocsPanel } from './epic-stage-docs-panel'
 import { EpicWorkspaceHeader } from './epic-workspace-header'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
-import { PlanningDocEditor } from './planning-doc-editor'
 import { useEpicWorkspaceState } from './use-epic-workspace-state'
 
-function parseDocParam(rawDoc: string | null): PlanningDocumentType {
-  const matched = PLANNING_DOCUMENT_TYPES.find((docType) => docType === rawDoc)
-  return matched ?? 'prd'
+function parseDocParam(rawDoc: string | null): PlanningDocumentType | undefined {
+  return PLANNING_DOCUMENT_TYPES.find((docType) => docType === rawDoc)
 }
 
-type PlanningSnapshotStage = FactoryEpicWorkspaceData['epic']['stage']
-
-function resolveStageTransitionAction(stage: PlanningSnapshotStage): 'approve-current' | 'ship' {
-  return stage === 'planning-complete' ? 'ship' : 'approve-current'
+function parseStageParam(rawStage: string | null): PlanningStage | undefined {
+  return PLANNING_STAGES.find((stage) => stage === rawStage)
 }
 
-function WorkspaceExpandButton({
-  ariaLabel,
-  title,
-  direction,
-  onClick,
-}: Readonly<{
-  readonly ariaLabel: string
-  readonly title: string
-  readonly direction: 'left' | 'right'
-  readonly onClick: () => void
-}>): ReactElement {
+function resolveSelectedRow(
+  workspace: FactoryEpicWorkspaceData,
+  stageParam: PlanningStage | undefined,
+  docParam: string | null,
+): PlanningStageRailRow | undefined {
+  if (stageParam !== undefined) {
+    return workspace.stageRail.find((row) => row.stage === stageParam)
+  }
+  const currentStageRow = workspace.stageRail.find((row) => row.stage === workspace.epic.stage)
+  if (docParam === null) {
+    return currentStageRow
+  }
+  const rowsForDocument = workspace.stageRail.filter((row) => row.documentType === docParam)
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      title={title}
-      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue)]"
-    >
-      {direction === 'right' ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-    </button>
+    rowsForDocument.find((row) => row.stage === workspace.epic.stage) ??
+    rowsForDocument[0] ??
+    currentStageRow
   )
 }
 
@@ -90,37 +80,18 @@ function renderWorkspaceStateNotice(
   return undefined
 }
 
-function renderActiveDocumentColumn(
-  activeDocument: PlanningDocumentSnapshot | undefined,
-  props: Omit<Parameters<typeof PlanningDocEditor>[0], 'document'>,
-): ReactElement {
-  if (activeDocument === undefined) {
-    return (
-      <EmptyState
-        title="Document missing"
-        description="This planning document file is not seeded yet."
-      />
-    )
-  }
-  return <PlanningDocEditor document={activeDocument} {...props} />
-}
-
 /** @riviere-role ui-page */
 export function EpicWorkspacePage(): ReactElement {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { client } = useFactoryRuntime()
 
-  const activeDocType = parseDocParam(searchParams.get('doc'))
+  const docParam = searchParams.get('doc')
+  const stageParam = parseStageParam(searchParams.get('stage'))
   const selectedThreadId = searchParams.get('thread') ?? undefined
   const activeTab = searchParams.get('tab') === 'tickets' ? 'tickets' : 'docs'
 
-  const [docsRailOpen, setDocsRailOpen] = useState(true)
-  const [threadsPanelOpen, setThreadsPanelOpen] = useState(true)
-  const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
-
-  const state = useEpicWorkspaceState(slug, activeDocType)
+  const state = useEpicWorkspaceState(slug)
 
   function updateSearchParam(key: string, value: string | undefined): void {
     const nextParams = new URLSearchParams(searchParams)
@@ -132,11 +103,17 @@ export function EpicWorkspacePage(): ReactElement {
     setSearchParams(nextParams)
   }
 
-  function handleSelectDoc(docType: PlanningDocumentType): void {
+  function handleSelectStage(stage: PlanningStage): void {
+    const row = state.workspace?.stageRail.find((candidate) => candidate.stage === stage)
+    if (row === undefined) {
+      return
+    }
     const nextParams = new URLSearchParams(searchParams)
-    nextParams.set('doc', docType)
+    nextParams.set('stage', stage)
     nextParams.delete('thread')
-    setDraftAnchor(undefined)
+    if (row.documentType !== undefined) {
+      nextParams.set('doc', row.documentType)
+    }
     state.resetDocumentFeedback()
     setSearchParams(nextParams)
   }
@@ -145,12 +122,11 @@ export function EpicWorkspacePage(): ReactElement {
     if (nextSlug === slug) {
       return
     }
-    setDraftAnchor(undefined)
     state.resetDocumentFeedback()
     void navigate(`/epics/${encodeURIComponent(nextSlug)}`)
   }
 
-  const emptyOrErrorNotice = renderWorkspaceStateNotice(
+  const stateNotice = renderWorkspaceStateNotice(
     state.loading,
     state.workspace,
     state.errorMessage,
@@ -158,32 +134,22 @@ export function EpicWorkspacePage(): ReactElement {
       void state.loadWorkspace()
     },
   )
-  if (emptyOrErrorNotice !== undefined || state.workspace === undefined) {
-    return emptyOrErrorNotice ?? <Fragment />
+  if (stateNotice !== undefined || state.workspace === undefined) {
+    return stateNotice ?? <Fragment />
   }
 
   const workspace = state.workspace
+  const selectedRailRow = resolveSelectedRow(workspace, stageParam, docParam)
+  const activeDocType: PlanningDocumentType =
+    selectedRailRow?.documentType ?? parseDocParam(docParam) ?? 'prd'
   const activeDocument = workspace.documents.find((doc) => doc.docType === activeDocType)
-  const docInlineThreads = workspace.threads.filter(
-    (thread) => thread.docType === activeDocType && thread.anchorState === 'attached',
-  )
-  const milestoneCountLabel = String(state.milestones?.milestones.length ?? 0)
 
   return (
     <div className="space-y-3.5">
       <EpicWorkspaceHeader
         epic={workspace.epic}
         epics={state.switcherEpics}
-        actionBusy={state.actionBusy}
         onSwitchEpic={handleSwitchEpic}
-        onTransitionStage={() =>
-          state.runBusyAction(async () => {
-            await client.transitionEpicStage({
-              epicSlug: workspace.epic.slug,
-              action: resolveStageTransitionAction(workspace.epic.stage),
-            })
-          })
-        }
       />
 
       <Tabs.Root
@@ -201,148 +167,38 @@ export function EpicWorkspacePage(): ReactElement {
             value="docs"
             className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue)]"
           >
-            PLANNING DOCS (6)
+            PLANNING STAGES
           </Tabs.Trigger>
           <Tabs.Trigger
             value="tickets"
             className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue)]"
           >
-            MILESTONE TICKETS ({milestoneCountLabel})
+            {`MILESTONE TICKETS (${String(state.milestones?.milestones.length ?? 0)})`}
           </Tabs.Trigger>
         </Tabs.List>
 
         <Tabs.Content value="docs" className="outline-none">
-          <div className="flex items-start gap-3">
-            {docsRailOpen ? (
-              <EpicDocsRail
-                documents={workspace.documents}
-                threads={workspace.threads}
-                activeDocType={activeDocType}
-                onSelectDoc={handleSelectDoc}
-                onCollapse={() => {
-                  setDocsRailOpen(false)
-                }}
-              />
-            ) : (
-              <WorkspaceExpandButton
-                ariaLabel="Expand docs rail"
-                title="Show docs"
-                direction="right"
-                onClick={() => {
-                  setDocsRailOpen(true)
-                }}
-              />
-            )}
-
-            <div className="min-w-0 flex-1">
-              {renderActiveDocumentColumn(activeDocument, {
-                inlineThreads: docInlineThreads,
-                agentEdits: workspace.agentEdits,
-                selectedThreadId,
-                saveState: state.saveState,
-                conflictMessage: state.conflictMessage,
-                expanded: !threadsPanelOpen,
-                busy: state.actionBusy,
-                onMarkDirty: state.markDirty,
-                onSaveMarkdown: state.handleSaveMarkdown,
-                onReloadLatest: async () => {
-                  state.resetDocumentFeedback()
-                  await state.loadWorkspace()
-                },
-                onStartCommentThread: (anchor) => {
-                  setThreadsPanelOpen(true)
-                  setDraftAnchor(anchor)
-                },
-                onSelectThread: (threadId) => {
-                  setThreadsPanelOpen(true)
-                  updateSearchParam('thread', threadId)
-                },
-                onAcknowledgeEdit: (noticeId) =>
-                  state.runBusyAction(() =>
-                    client
-                      .acknowledgeAgentEdit({
-                        epicSlug: workspace.epic.slug,
-                        noticeId,
-                      })
-                      .then(() => undefined),
-                  ),
-              })}
-            </div>
-
-            {threadsPanelOpen ? (
-              <CommentThreadsMargin
-                docType={activeDocType}
-                threads={workspace.threads}
-                selectedThreadId={selectedThreadId}
-                draftAnchor={draftAnchor}
-                busy={state.actionBusy}
-                onSelectThread={(threadId) => {
-                  updateSearchParam('thread', threadId)
-                }}
-                onCreateThread={(body) =>
-                  state.runBusyAction(async () => {
-                    if (draftAnchor === undefined) {
-                      return
-                    }
-                    const created = await client.createCommentThread({
-                      epicSlug: workspace.epic.slug,
-                      docType: activeDocType,
-                      anchor: draftAnchor,
-                      body,
-                    })
-                    setDraftAnchor(undefined)
-                    updateSearchParam('thread', created.id)
-                  })
-                }
-                onCancelDraftThread={() => {
-                  setDraftAnchor(undefined)
-                }}
-                onReplyThread={(threadId, body) =>
-                  state.runBusyAction(() =>
-                    client
-                      .replyToCommentThread({
-                        epicSlug: workspace.epic.slug,
-                        threadId,
-                        body,
-                      })
-                      .then(() => undefined),
-                  )
-                }
-                onResolveThread={(threadId) =>
-                  state.runBusyAction(() =>
-                    client
-                      .resolveCommentThread({
-                        epicSlug: workspace.epic.slug,
-                        threadId,
-                      })
-                      .then(() => undefined),
-                  )
-                }
-                onReopenThread={(threadId) =>
-                  state.runBusyAction(() =>
-                    client
-                      .reopenCommentThread({
-                        epicSlug: workspace.epic.slug,
-                        threadId,
-                      })
-                      .then(() => undefined),
-                  )
-                }
-                onCollapse={() => {
-                  setThreadsPanelOpen(false)
-                }}
-              />
-            ) : (
-              <WorkspaceExpandButton
-                ariaLabel="Expand threads panel"
-                title="Show threads"
-                direction="left"
-                onClick={() => {
-                  setThreadsPanelOpen(true)
-                }}
-              />
-            )}
-          </div>
+          <EpicStageDocsPanel
+            workspace={workspace}
+            selectedRailRow={selectedRailRow}
+            activeDocType={activeDocType}
+            activeDocument={activeDocument}
+            selectedThreadId={selectedThreadId}
+            saveState={state.saveState}
+            conflictMessage={state.conflictMessage}
+            busy={state.actionBusy}
+            onSelectStage={handleSelectStage}
+            onSelectThread={(threadId) => {
+              updateSearchParam('thread', threadId)
+            }}
+            onMarkDirty={state.markDirty}
+            onSaveMarkdown={(markdown, expectedRevision) =>
+              state.handleSaveMarkdown(markdown, expectedRevision, activeDocType)
+            }
+            resetDocumentFeedback={state.resetDocumentFeedback}
+            reloadWorkspace={state.loadWorkspace}
+            runBusyAction={state.runBusyAction}
+          />
         </Tabs.Content>
 
         <Tabs.Content value="tickets" className="outline-none">

@@ -224,9 +224,7 @@ export function CommentThreadsMargin({
       )}
 
       {docThreads.length === 0 ? (
-        <div className="rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] p-3 text-[11.5px] text-[var(--cad-ink-2)] shadow-xs">
-          Select text in the document and click <strong>+ Comment</strong> to start a thread.
-        </div>
+        <Fragment />
       ) : (
         <div className="space-y-2.5">
           {docThreads.map((thread) => (

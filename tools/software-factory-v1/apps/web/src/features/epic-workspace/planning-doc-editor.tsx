@@ -276,7 +276,7 @@ export function PlanningDocEditor({
     (notice) => !notice.acknowledged && notice.docType === document.docType,
   )
   const docPath = `artifacts/planning/PRDs/${document.epicSlug}/${DOC_FILENAMES[document.docType]}`
-  const widthClass = expanded ? 'w-full' : 'cad-prose-measure'
+  const widthClass = expanded ? 'mx-auto w-full' : 'cad-prose-measure mx-auto'
 
   return (
     <div className="space-y-3">

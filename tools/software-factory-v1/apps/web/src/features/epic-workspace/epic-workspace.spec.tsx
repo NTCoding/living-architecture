@@ -78,7 +78,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     expect(await screen.findByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
-    expect(screen.getByText('Docs (6)')).toBeInTheDocument()
+    expect(screen.getByText('Stages (10)')).toBeInTheDocument()
     expect(screen.getByText(/T-01/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Acknowledge' }))
@@ -178,28 +178,28 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(await screen.findByText(/M1 ·/i)).toBeInTheDocument()
   })
 
-  it('collapses docs rail and threads panel independently and switches epics via header', async () => {
+  it('collapses the stage rail and threads panel independently and switches epics via header', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    await screen.findByText('Docs (6)')
-    await user.click(screen.getByRole('button', { name: 'Collapse docs rail' }))
-    expect(screen.queryByText('Docs (6)')).not.toBeInTheDocument()
+    await screen.findByText('Stages (10)')
+    await user.click(screen.getByRole('button', { name: 'Collapse stage rail' }))
+    expect(screen.queryByText('Stages (10)')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
     expect(screen.queryByRole('complementary', { name: 'Document margin threads' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Expand docs rail' }))
+    await user.click(screen.getByRole('button', { name: 'Expand stage rail' }))
     await user.click(screen.getByRole('button', { name: 'Expand threads panel' }))
-    expect(screen.getByText('Docs (6)')).toBeInTheDocument()
+    expect(screen.getByText('Stages (10)')).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Switch epic'), 'eclair-filters')
     expect(await screen.findByRole('heading', { name: 'Éclair Filters' })).toBeInTheDocument()
   })
 
-  it('resolves and reopens threads, switches docs, and advances stage', async () => {
+  it('resolves and reopens threads, switches stage, and approves the PRD', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -211,10 +211,13 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(await screen.findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Reopen' }))
+    expect(screen.getByRole('button', { name: 'Approve PRD' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve PRD' }))
-    expect(await screen.findByRole('button', { name: 'Approve Architecture' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Approve PRD' })).not.toBeInTheDocument()
+    })
 
-    await user.click(screen.getByRole('button', { name: /01 Problem/ }))
+    await user.click(screen.getByRole('button', { name: /01Problem definition/ }))
     expect(
       await screen.findByText('artifacts/planning/PRDs/software-factory-ux/problem.md'),
     ).toBeInTheDocument()

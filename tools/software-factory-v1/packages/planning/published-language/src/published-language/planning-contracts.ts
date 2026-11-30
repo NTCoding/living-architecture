@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import {
+  PLANNING_HUMAN_GATES,
+  PLANNING_STAGE_RAIL_STATES,
+  type PlanningStageRailRow,
+} from './planning-stage-definitions'
+import {
   AGENT_EDIT_KINDS,
   ARCHIVE_STATES,
   DOCUMENT_STATUSES,
@@ -26,6 +31,29 @@ const textPassageAnchorSchema = z.object({
   prefix: z.string(),
   suffix: z.string(),
   headingPath: z.string().min(1),
+})
+
+const planningStageWaitSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('nothing') }),
+  z.object({
+    status: z.literal('artefact-missing'),
+    documentType: z.enum(PLANNING_DOCUMENT_TYPES),
+  }),
+  z.object({ status: z.literal('answers'), documentType: z.enum(PLANNING_DOCUMENT_TYPES) }),
+  z.object({ status: z.literal('review'), documentType: z.enum(PLANNING_DOCUMENT_TYPES) }),
+  z.object({ status: z.literal('approval'), documentType: z.enum(PLANNING_DOCUMENT_TYPES) }),
+])
+
+const planningStageRailRowSchema = z.object({
+  stage: z.enum(PLANNING_STAGES),
+  ordinal: z.number().int().positive(),
+  label: z.string().min(1),
+  agentWork: z.string().min(1),
+  state: z.enum(PLANNING_STAGE_RAIL_STATES),
+  humanGate: z.enum(PLANNING_HUMAN_GATES),
+  documentType: z.enum(PLANNING_DOCUMENT_TYPES).optional(),
+  waiting: planningStageWaitSchema,
+  returnsTo: z.array(z.enum(PLANNING_STAGES)),
 })
 
 const commentMessageSchema = z.object({
@@ -234,6 +262,15 @@ export function parseCommentThreadSnapshot(
   | { readonly success: true; readonly data: CommentThreadSnapshot }
   | { readonly success: false; readonly issues: readonly string[] } {
   return parseWithSchema(commentThreadSchema, value)
+}
+
+/** @riviere-role published-language-parser */
+export function parsePlanningStageRailRow(
+  value: unknown,
+):
+  | { readonly success: true; readonly data: PlanningStageRailRow }
+  | { readonly success: false; readonly issues: readonly string[] } {
+  return parseWithSchema(planningStageRailRowSchema, value)
 }
 
 /** @riviere-role published-language-parser */

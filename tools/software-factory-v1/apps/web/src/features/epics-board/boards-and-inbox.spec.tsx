@@ -65,7 +65,7 @@ describe('All Epics, Planning Board, Shipped Archive, and Inbox screens', () => 
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
     await user.click(screen.getByText(/Phase 12/))
 
-    expect(await screen.findByText('Docs (6)')).toBeInTheDocument()
+    expect(await screen.findByText('Stages (10)')).toBeInTheDocument()
   })
 
   it('renders Inbox attention items and follows deep links to workspace and execution', async () => {

@@ -16,6 +16,7 @@ import {
   parseEpicSnapshot,
   parseEpicSummary,
   parsePlanningDocumentSnapshot,
+  parsePlanningStageRailRow,
   parseTextPassageAnchor,
 } from '../index'
 
@@ -159,5 +160,49 @@ describe('planning published-language', () => {
 
     expect(summary.success).toBe(true)
     expect(badSummary.success).toBe(false)
+  })
+
+  it('parses a stage rail row and rejects an unknown stage state', () => {
+    const row = parsePlanningStageRailRow({
+      stage: 'prd-approval',
+      ordinal: 4,
+      label: 'PRD approval',
+      agentWork: 'Runs the checks.',
+      state: 'current',
+      humanGate: 'approval',
+      documentType: 'prd',
+      waiting: { status: 'approval', documentType: 'prd' },
+      returnsTo: ['prd-drafting'],
+    })
+    const rejected = parsePlanningStageRailRow({
+      stage: 'prd-approval',
+      ordinal: 4,
+      label: 'PRD approval',
+      agentWork: 'Runs the checks.',
+      state: 'almost-done',
+      humanGate: 'approval',
+      waiting: { status: 'nothing' },
+      returnsTo: [],
+    })
+
+    expect(row.success && row.data.ordinal).toBe(4)
+    expect(row.success && row.data.waiting.status).toBe('approval')
+    expect(rejected.success).toBe(false)
+  })
+
+  it('parses a stage rail row that produces no document', () => {
+    const row = parsePlanningStageRailRow({
+      stage: 'planning-complete',
+      ordinal: 10,
+      label: 'Planning complete',
+      agentWork: 'Nothing.',
+      state: 'current',
+      humanGate: 'none',
+      waiting: { status: 'nothing' },
+      returnsTo: [],
+    })
+
+    expect(row.success).toBe(true)
+    expect(row.success && row.data.documentType).toBeUndefined()
   })
 })

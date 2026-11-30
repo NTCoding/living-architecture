@@ -26,12 +26,14 @@ import type {
   PlanningDocumentSnapshot,
   PlanningDocumentType,
   PlanningStage,
+  PlanningStageRailRow,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 
 /** @riviere-role ui-client */
 export interface FactoryEpicWorkspaceData {
   readonly epic: EpicSnapshot
+  readonly stageRail: readonly PlanningStageRailRow[]
   readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]

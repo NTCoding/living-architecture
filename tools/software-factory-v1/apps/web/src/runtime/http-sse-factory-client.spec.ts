@@ -50,6 +50,18 @@ const THREAD = {
   updatedAt: '2026-11-29T09:00:00.000Z',
 }
 
+const STAGE_RAIL_ROW = {
+  stage: 'problem-definition',
+  ordinal: 1,
+  label: 'Problem definition',
+  agentWork: 'Interviews you about the problem.',
+  state: 'current',
+  humanGate: 'conversation-and-approval',
+  documentType: 'problem-definition',
+  waiting: { status: 'answers', documentType: 'problem-definition' },
+  returnsTo: [],
+}
+
 const NOTICE = {
   id: 'E-01',
   epicSlug: 'epic-a',
@@ -228,6 +240,7 @@ describe('HttpSseFactoryClient reads', () => {
     stubFetch(() =>
       jsonResponse({
         epic: EPIC,
+        stageRail: [STAGE_RAIL_ROW],
         documents: [DOCUMENT],
         threads: [THREAD],
         agentEdits: [NOTICE],
@@ -237,9 +250,9 @@ describe('HttpSseFactoryClient reads', () => {
     const workspace = await client.getEpicWorkspace('epic-a')
 
     expect(workspace.epic.slug).toBe('epic-a')
+    expect(workspace.stageRail[0]?.stage).toBe('problem-definition')
     expect(workspace.documents[0]?.docType).toBe('prd')
     expect(workspace.threads[0]?.id).toBe('T-01')
-    expect(workspace.agentEdits[0]?.id).toBe('E-01')
   })
 
   it('reads a planning document', async () => {

@@ -22,15 +22,16 @@ export interface UseEpicWorkspaceResult {
   readonly loadWorkspace: () => Promise<void>
   readonly markDirty: () => void
   readonly resetDocumentFeedback: () => void
-  readonly handleSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<void>
+  readonly handleSaveMarkdown: (
+    markdown: string,
+    expectedRevision: string,
+    docType: PlanningDocumentType,
+  ) => Promise<void>
   readonly runBusyAction: (task: () => Promise<void>) => Promise<void>
 }
 
 /** @riviere-role ui-state-hook */
-export function useEpicWorkspaceState(
-  slug: string | undefined,
-  activeDocType: PlanningDocumentType,
-): UseEpicWorkspaceResult {
+export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspaceResult {
   const { client, refreshTick } = useFactoryRuntime()
   const [workspace, setWorkspace] = useState<FactoryEpicWorkspaceData | undefined>(undefined)
   const [switcherEpics, setSwitcherEpics] = useState<readonly EpicSwitcherItem[]>([])
@@ -94,7 +95,11 @@ export function useEpicWorkspaceState(
   }, [])
 
   const handleSaveMarkdown = useCallback(
-    async (markdown: string, expectedRevision: string): Promise<void> => {
+    async (
+      markdown: string,
+      expectedRevision: string,
+      docType: PlanningDocumentType,
+    ): Promise<void> => {
       if (!slug) {
         return
       }
@@ -102,7 +107,7 @@ export function useEpicWorkspaceState(
       try {
         const outcome = await client.writeDocument({
           epicSlug: slug,
-          docType: activeDocType,
+          docType,
           markdown,
           expectedRevision,
         })
@@ -119,7 +124,7 @@ export function useEpicWorkspaceState(
         setConflictMessage(error instanceof Error ? error.message : 'Failed to save document.')
       }
     },
-    [client, slug, activeDocType, loadWorkspace],
+    [client, slug, loadWorkspace],
   )
 
   const runBusyAction = useCallback(

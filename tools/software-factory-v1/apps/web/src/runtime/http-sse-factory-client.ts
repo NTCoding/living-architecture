@@ -38,6 +38,7 @@ import {
   parseCommentThreadSnapshot,
   parseEpicSnapshot,
   parsePlanningDocumentSnapshot,
+  parsePlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { z } from 'zod'
 import type {
@@ -89,6 +90,7 @@ const ticketAvailabilitySchema = z.union([
 
 const epicWorkspaceSchema = z.object({
   epic: z.unknown(),
+  stageRail: z.array(z.unknown()),
   documents: z.array(z.unknown()),
   threads: z.array(z.unknown()),
   agentEdits: z.array(z.unknown()),
@@ -178,6 +180,9 @@ export class HttpSseFactoryClient implements FactoryClient {
     }
     return {
       epic: unwrap(parseEpicSnapshot(parsed.data.epic), 'epic'),
+      stageRail: parsed.data.stageRail.map((row) =>
+        unwrap(parsePlanningStageRailRow(row), 'planning stage rail row'),
+      ),
       documents: parsed.data.documents.map((document) =>
         unwrap(parsePlanningDocumentSnapshot(document), 'planning document'),
       ),
