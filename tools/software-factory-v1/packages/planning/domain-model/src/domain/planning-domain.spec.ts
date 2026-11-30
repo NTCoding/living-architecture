@@ -91,6 +91,53 @@ describe('Epic aggregate', () => {
     )
   })
 
+  it('refuses to approve a stage while a comment thread is open', () => {
+    const epic = Epic.rehydrate({
+      epic: {
+        slug: 'software-factory-ux',
+        code: 'EP-15',
+        title: 'Software Factory UX',
+        summary: 'Collaborative workspace.',
+        stage: 'problem-definition',
+        archiveState: 'active',
+        githubIssueNumbers: [],
+        updatedAt: '2026-11-28T10:00:00.000Z',
+      },
+      documents: [],
+      threads: [
+        {
+          id: 'T-01',
+          epicSlug: 'software-factory-ux',
+          docType: 'problem-definition',
+          anchor: {
+            quote: 'six epics',
+            prefix: '',
+            suffix: '',
+            headingPath: '## Problem',
+          },
+          anchorState: 'attached',
+          status: 'open',
+          messages: [
+            {
+              id: 'm-1',
+              author: 'human',
+              body: 'Say which epics.',
+              createdAt: '2026-11-28T09:00:00.000Z',
+            },
+          ],
+          createdAt: '2026-11-28T09:00:00.000Z',
+          updatedAt: '2026-11-28T09:00:00.000Z',
+        },
+      ],
+      agentEdits: [],
+    })
+
+    expect(() => epic.approveCurrentStage('2026-11-28T10:01:00.000Z')).toThrow(
+      "Cannot approve stage 'problem-definition' while 1 comment thread(s) are open.",
+    )
+    expect(epic.toSnapshot().stage).toBe('problem-definition')
+  })
+
   it('writes documents with optimistic revision tracking and reconciles inline threads', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',

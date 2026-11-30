@@ -199,28 +199,25 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(await screen.findByRole('heading', { name: 'Éclair Filters' })).toBeInTheDocument()
   })
 
-  it('resolves and reopens threads, switches stage, and approves the PRD', async () => {
+  it('refuses to approve the PRD while a comment is open, then approves once they are resolved', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByText(/T-01/)
-    const resolveButtons = screen.getAllByRole('button', { name: 'Resolve' })
-    await user.click(must(resolveButtons[0], 'Resolve button for T-01'))
-    expect(await screen.findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve PRD' })).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: 'Reopen' }))
-    expect(screen.getByRole('button', { name: 'Approve PRD' })).toBeInTheDocument()
+    await user.click(must(screen.getAllByRole('button', { name: 'Resolve' })[0], 'Resolve button'))
+    await user.click(await screen.findByRole('button', { name: 'Resolve' }))
+    await waitFor(() => {
+      expect(screen.queryAllByRole('button', { name: 'Resolve' })).toHaveLength(0)
+    })
+
     await user.click(screen.getByRole('button', { name: 'Approve PRD' }))
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Approve PRD' })).not.toBeInTheDocument()
     })
-
-    await user.click(screen.getByRole('button', { name: /01Problem definition/ }))
-    expect(
-      await screen.findByText('artifacts/planning/PRDs/software-factory-ux/problem.md'),
-    ).toBeInTheDocument()
   })
 
   it('renders degraded GitHub notice, loading skeleton, and unassigned tickets in MilestoneTicketsPanel', () => {

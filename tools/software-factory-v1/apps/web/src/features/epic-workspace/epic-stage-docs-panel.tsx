@@ -80,10 +80,14 @@ export function EpicStageDocsPanel({
   const [railOpen, setRailOpen] = useState(true)
   const [threadsOpen, setThreadsOpen] = useState(true)
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
+  const [approvalRefusal, setApprovalRefusal] = useState<string | undefined>(undefined)
   const epicSlug = workspace.epic.slug
   const docInlineThreads = workspace.threads.filter(
     (thread) => thread.docType === activeDocType && thread.anchorState === 'attached',
   )
+  const openCommentCount = workspace.threads.filter(
+    (thread) => thread.docType === activeDocType && thread.status === 'open',
+  ).length
 
   function handleStartCommentThread(anchor: TextPassageAnchor): void {
     setThreadsOpen(true)
@@ -135,13 +139,23 @@ export function EpicStageDocsPanel({
       )}
 
       <div className="min-w-0 flex-1 space-y-2">
+        {approvalRefusal === undefined ? null : (
+          <p className="m-0 rounded-cad border border-[var(--cad-crimson)]/40 bg-[var(--cad-crimson)]/5 px-3 py-2 text-[11.5px] text-[var(--cad-crimson)]">
+            {approvalRefusal}
+          </p>
+        )}
         {selectedRailRow === undefined ? null : (
           <StageGateBar
             row={selectedRailRow}
+            openCommentCount={openCommentCount}
             busy={busy}
             onApprove={() => {
               void runBusyAction(async () => {
-                await client.transitionEpicStage({ epicSlug, action: 'approve-current' })
+                try {
+                  await client.transitionEpicStage({ epicSlug, action: 'approve-current' })
+                } catch (error) {
+                  setApprovalRefusal(error instanceof Error ? error.message : 'Approval refused.')
+                }
               })
             }}
             onReturn={(target) => {

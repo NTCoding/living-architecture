@@ -14,17 +14,19 @@ export function AgentQuestionBlock({
   why,
   options,
   ownAnswerPlaceholder,
+  position,
 }: Readonly<{
   readonly question: string
   readonly why: string
   readonly options: readonly MockupOption[]
   readonly ownAnswerPlaceholder: string
+  readonly position?: string
 }>): ReactElement {
   return (
     <div className="my-4 rounded-cad border-2 border-[var(--cad-blue)] bg-[var(--cad-glass-hi)] p-3">
       <div className="mb-2 flex items-center justify-between">
         <StatusSignal label="THE AGENT NEEDS ONE ANSWER" tone="cobalt" />
-        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">Q · 2 OF 5</span>
+        <span className="font-mono text-[10px] text-[var(--cad-ink-3)]">{position ?? ''}</span>
       </div>
       <p className="m-0 mb-1 text-[13px] font-semibold text-[var(--cad-ink)]">{question}</p>
       <p className="m-0 mb-3 text-[11.5px] text-[var(--cad-ink-2)]">{why}</p>

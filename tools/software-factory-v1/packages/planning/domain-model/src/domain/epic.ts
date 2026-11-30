@@ -161,6 +161,14 @@ export class Epic {
   }
 
   approveCurrentStage(nowIso: string): PlanningStage {
+    const openThreadCount = this.toThreadSnapshots().filter(
+      (thread) => thread.status === 'open',
+    ).length
+    if (openThreadCount > 0) {
+      throw new InvalidStageTransitionError(
+        `Cannot approve stage '${this.snapshot.stage}' while ${String(openThreadCount)} comment thread(s) are open.`,
+      )
+    }
     const nextStage = nextStageAfter(this.snapshot.stage, this.snapshot.archiveState)
     this.snapshot = {
       ...this.snapshot,

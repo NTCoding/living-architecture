@@ -119,9 +119,26 @@ describe('factory epic routes', () => {
     expect(response.status).toBe(400)
   })
 
-  it('approves the current stage of an epic', async () => {
+  it('refuses to approve a stage while a comment thread is open', async () => {
     const { running } = await fixture()
 
+    const response = await running.app.request(`/api/epics/${EPIC}/stage`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'approve-current' }),
+    })
+
+    expect(response.status).toBe(409)
+  })
+
+  it('approves the current stage of an epic once its threads are resolved', async () => {
+    const { running } = await fixture()
+
+    for (const threadId of ['T-01', 'T-02']) {
+      await running.app.request(`/api/epics/${EPIC}/threads/${threadId}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
+    }
     const response = await running.app.request(`/api/epics/${EPIC}/stage`, {
       method: 'POST',
       body: JSON.stringify({ action: 'approve-current' }),

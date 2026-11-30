@@ -52,6 +52,7 @@ function resolveGateTone(row: PlanningStageRailRow): SignalTone {
 /** @riviere-role ui-component */
 export interface StageGateBarProps {
   readonly row: PlanningStageRailRow
+  readonly openCommentCount: number
   readonly busy: boolean
   readonly onApprove: () => void
   readonly onReturn: (target: PlanningStage) => void
@@ -60,12 +61,14 @@ export interface StageGateBarProps {
 /** @riviere-role ui-component */
 export function StageGateBar({
   row,
+  openCommentCount,
   busy,
   onApprove,
   onReturn,
 }: Readonly<StageGateBarProps>): ReactElement {
   const waiting = describeWaiting(row.waiting, row)
-  const canApprove = row.state === 'current' && row.waiting.status === 'approval'
+  const isApprovalStage = row.state === 'current' && row.waiting.status === 'approval'
+  const canApprove = isApprovalStage && openCommentCount === 0
   const gateTone = resolveGateTone(row)
 
   return (
@@ -81,6 +84,11 @@ export function StageGateBar({
         <p className="m-0 text-[12px] text-[var(--cad-ink-2)]">
           {waiting.length > 0 ? waiting : row.agentWork}
         </p>
+        {isApprovalStage && openCommentCount > 0 ? (
+          <p className="m-0 text-[11.5px] text-[var(--cad-amber)]">
+            {`${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this stage can be approved.`}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -97,11 +105,11 @@ export function StageGateBar({
             {`Send back to ${target.replaceAll('-', ' ')}`}
           </Button>
         ))}
-        {canApprove ? (
+        {isApprovalStage ? (
           <Button
             variant="primary"
             size="sm"
-            disabled={busy}
+            disabled={busy || !canApprove}
             onClick={() => {
               onApprove()
             }}
