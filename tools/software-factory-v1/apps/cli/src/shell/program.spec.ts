@@ -81,6 +81,7 @@ async function seedEpic(): Promise<GitPrdStorageOptions> {
       threads: [createThread()],
       agentEdits: [],
       questions: [],
+      agentRequests: [],
     },
     { isNew: true },
   )

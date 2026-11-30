@@ -77,6 +77,7 @@ describe('Epic aggregate', () => {
       threads: [],
       agentEdits: [],
       questions: [],
+      agentRequests: [],
     })
 
     expect(() => epic.approveCurrentStage('2026-11-28T10:01:00.000Z')).toThrow(
@@ -132,6 +133,7 @@ describe('Epic aggregate', () => {
       ],
       agentEdits: [],
       questions: [],
+      agentRequests: [],
     })
 
     expect(() => epic.approveCurrentStage('2026-11-28T10:01:00.000Z')).toThrow(
@@ -202,6 +204,7 @@ describe('Epic aggregate', () => {
         }).toSnapshot(),
       ],
       questions: epic.toQuestionSnapshots(),
+      agentRequests: [],
     })
 
     expect(thirdWrite.detachedThreadIds).toStrictEqual([thread.id])
@@ -224,6 +227,7 @@ describe('Epic aggregate', () => {
       threads: [],
       agentEdits: [],
       questions: [],
+      agentRequests: [],
     })
 
     expect(() =>

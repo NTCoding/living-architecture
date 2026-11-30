@@ -63,6 +63,7 @@ function seedPlanningArtifacts(): void {
         threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
         agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
         questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),
+        agentRequests: seed.agentRequests[epic.slug] ?? [],
       },
       { isNew: true },
     )

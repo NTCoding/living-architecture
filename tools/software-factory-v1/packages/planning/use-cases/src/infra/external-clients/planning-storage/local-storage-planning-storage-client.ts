@@ -1,9 +1,11 @@
 import {
   parseAgentEditNoticeSnapshot,
+  parseAgentRequest,
   parseCommentThreadSnapshot,
   parseEpicSnapshot,
   parsePlanningDocumentSnapshot,
   parsePlanningStageQuestions,
+  type AgentRequestSnapshot,
   type EpicSnapshot,
 } from '@software-factory/planning-published-language'
 import {
@@ -43,6 +45,23 @@ function parseArrayItems<T>(
   return results
 }
 
+function parseAgentRequestsByEpic(
+  value: unknown,
+): Readonly<Record<string, readonly AgentRequestSnapshot[]>> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null
+  }
+  const parsedEntries: [string, readonly AgentRequestSnapshot[]][] = []
+  for (const [slug, requests] of Object.entries(value)) {
+    const parsed = parseArrayItems(requests, parseAgentRequest)
+    if (parsed === null) {
+      return null
+    }
+    parsedEntries.push([slug, parsed])
+  }
+  return Object.fromEntries(parsedEntries)
+}
+
 function parseSeedSafe(raw: string | null): PlanningFixtureSeed | null {
   if (raw === null) {
     return null
@@ -57,16 +76,18 @@ function parseSeedSafe(raw: string | null): PlanningFixtureSeed | null {
   const threads = parseArrayItems(candidate['threads'], parseCommentThreadSnapshot)
   const agentEdits = parseArrayItems(candidate['agentEdits'], parseAgentEditNoticeSnapshot)
   const questions = parseArrayItems(candidate['questions'], parsePlanningStageQuestions)
+  const agentRequests = parseAgentRequestsByEpic(candidate['agentRequests'])
   if (
     epics === null ||
     documents === null ||
     threads === null ||
     agentEdits === null ||
-    questions === null
+    questions === null ||
+    agentRequests === null
   ) {
     return null
   }
-  return { epics, documents, threads, agentEdits, questions }
+  return { epics, documents, threads, agentEdits, questions, agentRequests }
 }
 
 function loadOrSeed(storage: KeyValueStorage): PlanningFixtureSeed {
@@ -86,6 +107,7 @@ function buildRecordForEpic(epic: EpicSnapshot, seed: PlanningFixtureSeed): Stor
     threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
     agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
     questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),
+    agentRequests: seed.agentRequests[epic.slug] ?? [],
   }
 }
 
@@ -151,6 +173,7 @@ export class LocalStoragePlanningStorageClient implements PlanningStorageClient 
         ...state.questions.filter((questions) => questions.epicSlug !== slug),
         ...record.questions,
       ],
+      agentRequests: { ...state.agentRequests, [slug]: record.agentRequests },
     })
   }
 }

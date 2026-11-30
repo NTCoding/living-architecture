@@ -1,5 +1,6 @@
 import type {
   AgentEditNoticeSnapshot,
+  AgentRequestSnapshot,
   CommentThreadSnapshot,
   EpicSnapshot,
   PlanningDocumentSnapshot,
@@ -14,6 +15,7 @@ export interface StoredEpicRecord {
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
 }
 
 /** @riviere-role external-client-model */

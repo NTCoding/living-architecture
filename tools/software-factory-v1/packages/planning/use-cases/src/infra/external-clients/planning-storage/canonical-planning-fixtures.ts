@@ -2,6 +2,7 @@ import {
   DocumentRevision,
   PLANNING_DOCUMENT_TYPES,
   type AgentEditNoticeSnapshot,
+  type AgentRequestSnapshot,
   type CommentThreadSnapshot,
   type DocumentStatus,
   type EpicSnapshot,
@@ -17,6 +18,7 @@ export interface PlanningFixtureSeed {
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: Readonly<Record<string, readonly AgentRequestSnapshot[]>>
 }
 
 const DOC_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
@@ -396,5 +398,5 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
     },
   ]
 
-  return { epics, documents, threads, agentEdits, questions }
+  return { epics, documents, threads, agentEdits, questions, agentRequests: {} }
 }

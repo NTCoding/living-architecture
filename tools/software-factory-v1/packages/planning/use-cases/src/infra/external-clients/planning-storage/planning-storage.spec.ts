@@ -45,6 +45,21 @@ describe('planning storage external clients', () => {
     ).rejects.toThrow(StorageRevisionConflictError)
   })
 
+  it('reads the agent requests a seed holds for each epic', async () => {
+    const seed = createCanonicalPlanningFixtures()
+    const client = new InMemoryPlanningStorageClient({
+      ...seed,
+      agentRequests: {
+        'eclair-filters': [{ job: 'answers-sent', stage: 'architecture-drafting' }],
+      },
+    })
+
+    expect((await client.getEpicRecord('eclair-filters'))?.agentRequests).toStrictEqual([
+      { job: 'answers-sent', stage: 'architecture-drafting' },
+    ])
+    expect((await client.getEpicRecord('software-factory-ux'))?.agentRequests).toStrictEqual([])
+  })
+
   it('seeds, reloads, resets, and handles invalid storage payloads in LocalStoragePlanningStorageClient', async () => {
     const kv = createMemoryKeyValueStorage()
     kv.setItem('sf-v1:planning', JSON.stringify({ epics: 'corrupt' }))
@@ -63,6 +78,38 @@ describe('planning storage external clients', () => {
     )
     const itemFallbackClient = new LocalStoragePlanningStorageClient(kv)
     expect(await itemFallbackClient.getEpicRecord('missing-slug')).toBeNull()
+  })
+
+  it('keeps the agent requests of an epic across a save and a reload', async () => {
+    const kv = createMemoryKeyValueStorage()
+    const client = new LocalStoragePlanningStorageClient(kv)
+    const first = must((await client.listEpicRecords())[0], 'seeded first')
+
+    await client.saveEpicRecord({
+      ...first,
+      agentRequests: [{ job: 'answers-sent', stage: 'prd-drafting' }],
+    })
+
+    const reloaded = await client.getEpicRecord(first.epic.slug)
+    expect(reloaded?.agentRequests).toStrictEqual([{ job: 'answers-sent', stage: 'prd-drafting' }])
+  })
+
+  it('falls back to the canonical fixtures when the stored agent requests are unreadable', async () => {
+    const kv = createMemoryKeyValueStorage()
+    const canonical = createCanonicalPlanningFixtures()
+    const unreadableAgentRequests = [
+      null,
+      [],
+      { 'eclair-filters': [{ job: 'sing-a-song', stage: 'prd-drafting' }] },
+    ]
+
+    for (const agentRequests of unreadableAgentRequests) {
+      kv.setItem('sf-v1:planning', JSON.stringify({ ...canonical, agentRequests }))
+
+      const client = new LocalStoragePlanningStorageClient(kv)
+
+      expect(await client.listEpicRecords()).toHaveLength(canonical.epics.length)
+    }
   })
 
   it('persists document revisions and resets canonical fixtures in LocalStoragePlanningStorageClient', async () => {
@@ -99,7 +146,14 @@ describe('planning storage external clients', () => {
 
     kv.setItem(
       'sf-v1:planning',
-      JSON.stringify({ epics: [], documents: [], threads: [], agentEdits: [], questions: [] }),
+      JSON.stringify({
+        epics: [],
+        documents: [],
+        threads: [],
+        agentEdits: [],
+        questions: [],
+        agentRequests: {},
+      }),
     )
     const emptyClient = new LocalStoragePlanningStorageClient(kv)
     expect(await emptyClient.listEpicRecords()).toHaveLength(0)

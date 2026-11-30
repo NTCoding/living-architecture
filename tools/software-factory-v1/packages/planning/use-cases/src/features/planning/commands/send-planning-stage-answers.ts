@@ -29,6 +29,7 @@ export class SendPlanningStageAnswers {
       answers: input.answers,
       nowIso: input.nowIso ?? new Date().toISOString(),
     })
+    epic.requestAgentWork({ job: 'answers-sent', stage: input.stage })
     await this.epics.save(epic)
     return { stageQuestions }
   }

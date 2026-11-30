@@ -49,6 +49,27 @@ describe('SendPlanningStageAnswers', () => {
     ).toHaveLength(2)
   })
 
+  it('tells the agent about the round in the same save as the answers', async () => {
+    const { storage, epics } = setupStack()
+
+    await new SendPlanningStageAnswers(epics).execute({
+      epicSlug: EPIC_SLUG,
+      stage: 'problem-definition',
+      answers: [{ questionId: 'q-what', answer: 'A flow crosses two repositories.' }],
+      nowIso: '2026-11-30T09:00:00.000Z',
+    })
+
+    const record = await storage.getEpicRecord(EPIC_SLUG)
+    expect(record?.agentRequests).toStrictEqual([
+      { job: 'answers-sent', stage: 'problem-definition' },
+    ])
+    expect(
+      record?.questions[0]?.questions.filter(
+        (question) => question.answeredAt === '2026-11-30T09:00:00.000Z',
+      ),
+    ).toHaveLength(1)
+  })
+
   it('stamps the round with the current time when no time is given', async () => {
     const { epics } = setupStack()
 

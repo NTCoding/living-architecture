@@ -3,6 +3,8 @@ import {
   PLANNING_STAGES,
   type AgentEditKind,
   type AgentEditNoticeSnapshot,
+  type AgentRequestJob,
+  type AgentRequestSnapshot,
   type ArchiveState,
   type CommentThreadSnapshot,
   type DocumentStatus,
@@ -16,6 +18,7 @@ import {
   type TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { AgentEditNotice } from './agent-edit-notice'
+import { AgentRequest } from './agent-request'
 import { CommentThread } from './comment-thread'
 import { PlanningDocument } from './planning-document'
 import { StageQuestions } from './stage-questions'
@@ -111,6 +114,7 @@ export class Epic {
     private threads: readonly CommentThread[],
     private agentEdits: readonly AgentEditNotice[],
     private questions: readonly StageQuestions[],
+    private agentRequests: readonly AgentRequest[],
     private modifiedDocumentExpectedRevisions: ReadonlyMap<PlanningDocumentType, string>,
   ) {}
 
@@ -145,6 +149,7 @@ export class Epic {
       [],
       [],
       [],
+      [],
       new Map(),
     )
   }
@@ -155,6 +160,7 @@ export class Epic {
     readonly threads: readonly CommentThreadSnapshot[]
     readonly agentEdits: readonly AgentEditNoticeSnapshot[]
     readonly questions: readonly PlanningStageQuestions[]
+    readonly agentRequests: readonly AgentRequestSnapshot[]
   }): Epic {
     return new Epic(
       input.epic,
@@ -162,6 +168,7 @@ export class Epic {
       input.threads.map((thread) => CommentThread.fromSnapshot(thread)),
       input.agentEdits.map((notice) => AgentEditNotice.fromSnapshot(notice)),
       input.questions.map((questions) => StageQuestions.fromSnapshot(questions)),
+      input.agentRequests.map((request) => AgentRequest.fromSnapshot(request)),
       new Map(),
     )
   }
@@ -368,6 +375,15 @@ export class Epic {
     return answered.toSnapshot()
   }
 
+  requestAgentWork(input: {
+    readonly job: AgentRequestJob
+    readonly stage: PlanningStage
+  }): AgentRequestSnapshot {
+    const request = AgentRequest.fromEpicEvent({ job: input.job, stage: input.stage })
+    this.agentRequests = [...this.agentRequests, request]
+    return request.toSnapshot()
+  }
+
   private requireThread(threadId: string): CommentThread {
     const current = this.threads.find((thread) => thread.toSnapshot().id === threadId)
     if (current === undefined) {
@@ -401,6 +417,10 @@ export class Epic {
 
   toQuestionSnapshots(): readonly PlanningStageQuestions[] {
     return this.questions.map((questions) => questions.toSnapshot())
+  }
+
+  toAgentRequestSnapshots(): readonly AgentRequestSnapshot[] {
+    return this.agentRequests.map((request) => request.toSnapshot())
   }
 
   pendingDocumentRevisions(): ReadonlyMap<PlanningDocumentType, string> {

@@ -59,6 +59,7 @@ function buildFixtureRecord(slug: string): StoredEpicRecord {
     threads: seed.threads.filter((thread) => thread.epicSlug === slug),
     agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === slug),
     questions: seed.questions.filter((questions) => questions.epicSlug === slug),
+    agentRequests: seed.agentRequests[slug] ?? [],
   }
 }
 
@@ -129,11 +130,12 @@ function buildRecord(input: { readonly slug: string }): StoredEpicRecord {
     threads: [thread],
     agentEdits: [agentEdit],
     questions: buildQuestions(input.slug),
+    agentRequests: [{ job: 'answers-sent', stage: 'prd-drafting' }],
   }
 }
 
 describe('GitFilesystemPlanningStorageClient round trip', () => {
-  it('writes every document, the threads file and the marker, then reads the record back unchanged', async () => {
+  it('writes every document, the threads file, the agent requests file and the marker, then reads the record back unchanged', async () => {
     const artifactsDirectory = await createArtifactsDirectory()
     const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
     const record = buildFixtureRecord('riviere-extraction-workflows-v1')
@@ -141,7 +143,7 @@ describe('GitFilesystemPlanningStorageClient round trip', () => {
     await client.saveEpicRecord(record, { isNew: true })
 
     const writtenFileNames = await readdir(join(artifactsDirectory, record.epic.slug))
-    expect(writtenFileNames).toHaveLength(8)
+    expect(writtenFileNames).toHaveLength(9)
     expect(await client.listEpicRecords()).toStrictEqual([record])
     expect(await client.getEpicRecord(record.epic.slug)).toStrictEqual(record)
     expect(await client.getEpicRecord('absent-epic')).toBeNull()

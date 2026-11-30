@@ -63,3 +63,14 @@ export const PLANNING_AUTHOR_ROLES = ['human', 'agent'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type PlanningAuthorRole = (typeof PLANNING_AUTHOR_ROLES)[number]
+
+/** @riviere-role published-language-enumeration */
+export const AGENT_REQUEST_JOBS = [
+  'stage-moved',
+  'answers-sent',
+  'comment-raised',
+  'agent-notified',
+] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type AgentRequestJob = (typeof AGENT_REQUEST_JOBS)[number]

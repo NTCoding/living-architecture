@@ -8,6 +8,10 @@ import {
 } from '@software-factory/planning-published-language'
 import { join } from 'node:path'
 import {
+  readGitPrdAgentRequestsFile,
+  writeGitPrdAgentRequestsFile,
+} from './git-prd-agent-requests-file'
+import {
   listFilesystemDirectory,
   requireFilesystemTextFileWithTimestamp,
   writeFilesystemTextFileAtomically,
@@ -219,6 +223,7 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
       agentEdits: record.agentEdits,
     })
     await writeGitPrdQuestionsFiles(directoryPath, record.questions)
+    await writeGitPrdAgentRequestsFile(directoryPath, record.agentRequests)
     const existingMarker = await readGitPrdMarkerFile(directoryPath, record.epic.slug)
     await writeGitPrdMarkerFile(directoryPath, {
       slug: record.epic.slug,
@@ -289,6 +294,7 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     const documents = await this.readDocuments(directoryPath, slug, fileNames, marker)
     const threadsFile = await readGitPrdThreadsFile(directoryPath)
     const questions = await readGitPrdQuestionsFiles(directoryPath)
+    const agentRequests = await readGitPrdAgentRequestsFile(directoryPath)
     const epic = buildEpicSnapshot({ slug, fallbackCode, marker, documents })
     return {
       epic,
@@ -296,6 +302,7 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
       threads: threadsFile.threads,
       agentEdits: threadsFile.agentEdits,
       questions,
+      agentRequests,
     }
   }
 

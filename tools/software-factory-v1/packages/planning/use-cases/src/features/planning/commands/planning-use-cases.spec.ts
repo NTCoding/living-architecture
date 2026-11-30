@@ -255,6 +255,7 @@ describe('planning commands via EpicRepository', () => {
       threads: [],
       agentEdits: [],
       questions: [],
+      agentRequests: [],
     })
     await expect(
       new ReadPlanningDocument(documentLoader).execute({

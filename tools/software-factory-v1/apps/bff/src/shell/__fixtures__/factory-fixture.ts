@@ -112,6 +112,7 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
           threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
           agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
           questions: questions.filter((questions) => questions.epicSlug === epic.slug),
+          agentRequests: seed.agentRequests[epic.slug] ?? [],
         },
         { isNew: true },
       ),

@@ -46,6 +46,7 @@ function buildEpicWithQuestions(): Epic {
     threads: [],
     agentEdits: [],
     questions: [buildStageQuestions().toSnapshot()],
+    agentRequests: [],
   })
 }
 
@@ -169,6 +170,7 @@ describe('Epic aggregate questions', () => {
           questions: [{ id: 'q-goal', question: 'What is the goal?' }],
         },
       ],
+      agentRequests: [],
     })
 
     epic.sendStageAnswers({
