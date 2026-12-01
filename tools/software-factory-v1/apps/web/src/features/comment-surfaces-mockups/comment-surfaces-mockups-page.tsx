@@ -9,6 +9,8 @@ import { RailSurfaceComments } from './rail-surface-comments'
 import { VellumSurfaceComments } from './vellum-surface-comments'
 import { PlateSurfaceComments } from './plate-surface-comments'
 import { ReadoutSurfaceComments } from './readout-surface-comments'
+import { CardSurfaceComments } from './card-surface-comments'
+import { RollSurfaceComments } from './roll-surface-comments'
 import '../../design-system/tokens/comment-surfaces-mockups.css'
 
 /** @riviere-role ui-page */
@@ -85,6 +87,26 @@ const PHOSPHOR_READOUT_STUDY: CommentSurfaceStudy = {
   connection: 'Signal trace to the passage',
 }
 
+const PUNCHED_CARD_STUDY: CommentSurfaceStudy = {
+  ordinal: '05',
+  name: 'Punched Card in a Steel Frame',
+  difference:
+    'The comment is printed on a punched card held in a steel frame, with a column of punched holes down its edge, so it reads as a work card pulled from the machine and clipped to the job.',
+  material: 'Card stock in a steel frame',
+  construction: 'Punch column, clipped frame, stamped card id',
+  connection: 'Threaded cord to the passage',
+}
+
+const PLOTTER_ROLL_STUDY: CommentSurfaceStudy = {
+  ordinal: '06',
+  name: 'Plotter Paper Roll',
+  difference:
+    'The comment is plotted on a narrow roll of paper that unrolls down the margin from a spool at the top, ending on a torn perforation, so the note reads as machine output rather than a note.',
+  material: 'Plotter paper from a spool',
+  construction: 'Unrolling sheet, torn perforation at the foot',
+  connection: 'Tear line to the passage',
+}
+
 function StudyFacets({ study }: Readonly<{ readonly study: CommentSurfaceStudy }>): ReactElement {
   return (
     <p className="m-0 flex flex-wrap items-center gap-x-2 font-mono text-[10.5px] tracking-wider uppercase">
@@ -115,11 +137,11 @@ export function CommentSurfacesMockupsPage(): ReactElement {
         <div className="flex items-center gap-2.5">
           <StudyEpicBadge />
           <h1 className="m-0 font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Right-margin comment surfaces — four studies
+            Right-margin comment surfaces — six studies
           </h1>
         </div>
         <p className="m-0 max-w-[740px] text-[13px] leading-normal text-[var(--cad-ink)]">
-          Four ways to hold the same two comments beside the same problem-definition sheet, with the
+          Six ways to hold the same two comments beside the same problem-definition sheet, with the
           comment always on the right and only the surface changing. Click a passage in the document
           or a comment's serial to move the active mark.
         </p>
@@ -171,6 +193,38 @@ export function CommentSurfacesMockupsPage(): ReactElement {
         </div>
         <StudyFacets study={PHOSPHOR_READOUT_STUDY} />
         <ReadoutSurfaceComments slots={COMMENT_SLOTS} />
+      </article>
+
+      <article aria-label="Option 05 Punched Card in a Steel Frame" className="space-y-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="font-mono text-[26px] leading-none font-semibold text-[var(--cad-blue-ink)]">
+            {PUNCHED_CARD_STUDY.ordinal}
+          </span>
+          <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
+            {PUNCHED_CARD_STUDY.name}
+          </h2>
+          <p className="m-0 max-w-[740px] text-[13px] leading-normal text-[var(--cad-ink)]">
+            {PUNCHED_CARD_STUDY.difference}
+          </p>
+        </div>
+        <StudyFacets study={PUNCHED_CARD_STUDY} />
+        <CardSurfaceComments slots={COMMENT_SLOTS} />
+      </article>
+
+      <article aria-label="Option 06 Plotter Paper Roll" className="space-y-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="font-mono text-[26px] leading-none font-semibold text-[var(--cad-blue-ink)]">
+            {PLOTTER_ROLL_STUDY.ordinal}
+          </span>
+          <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
+            {PLOTTER_ROLL_STUDY.name}
+          </h2>
+          <p className="m-0 max-w-[740px] text-[13px] leading-normal text-[var(--cad-ink)]">
+            {PLOTTER_ROLL_STUDY.difference}
+          </p>
+        </div>
+        <StudyFacets study={PLOTTER_ROLL_STUDY} />
+        <RollSurfaceComments slots={COMMENT_SLOTS} />
       </article>
 
       <article aria-label="Option 02 Blueprint Vellum Strip" className="space-y-2.5">

@@ -2,13 +2,21 @@ import type { ReactElement } from 'react'
 import type { StudyCommentThread } from './study-pieces'
 
 /** @riviere-role ui-component */
-export type CommentSurfaceMaterial = 'machined' | 'vellum' | 'plate' | 'readout'
+export type CommentSurfaceMaterial =
+  | 'machined'
+  | 'vellum'
+  | 'plate'
+  | 'readout'
+  | 'card'
+  | 'roll'
 
 const MESSAGE_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   machined: 'cs-message cs-message-machined',
   vellum: 'cs-message cs-message-vellum',
   plate: 'cs-message cs-message-plate',
   readout: 'cs-message cs-message-readout',
+  card: 'cs-message cs-message-card',
+  roll: 'cs-message cs-message-roll',
 }
 
 const QUOTE_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
@@ -16,6 +24,8 @@ const QUOTE_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   vellum: 'cs-quote cs-quote-vellum',
   plate: 'cs-quote cs-quote-plate',
   readout: 'cs-quote cs-quote-readout',
+  card: 'cs-quote cs-quote-card',
+  roll: 'cs-quote cs-quote-roll',
 }
 
 const STATUS_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
@@ -23,6 +33,8 @@ const STATUS_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   vellum: 'cs-status-vellum',
   plate: 'cs-status-plate',
   readout: 'cs-status-readout',
+  card: 'cs-status-card',
+  roll: 'cs-status-roll',
 }
 
 const STATUS_MARK_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
@@ -30,6 +42,8 @@ const STATUS_MARK_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   vellum: 'cs-status-mark cs-status-mark-vellum',
   plate: 'cs-status-mark cs-status-mark-plate',
   readout: 'cs-status-mark cs-status-mark-readout',
+  card: 'cs-status-mark cs-status-mark-card',
+  roll: 'cs-status-mark cs-status-mark-roll',
 }
 
 const REPLY_META_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
@@ -37,6 +51,8 @@ const REPLY_META_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   vellum: 'cs-reply-meta-vellum',
   plate: 'cs-reply-meta-plate',
   readout: 'cs-reply-meta-readout',
+  card: 'cs-reply-meta-card',
+  roll: 'cs-reply-meta-roll',
 }
 
 const STATUS_WORD: Readonly<Record<StudyCommentThread['status'], string>> = {
