@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 
 /** @riviere-role external-client-error */
@@ -11,6 +11,17 @@ export class GitPrdFileContentError extends Error {
   ) {
     super(`Cannot read the planning file '${filePath}': ${reason}`)
     this.name = 'GitPrdFileContentError'
+  }
+}
+
+/** @riviere-role external-client-error */
+export class GitPrdFileRemovalError extends Error {
+  constructor(
+    readonly filePath: string,
+    readonly reason: string,
+  ) {
+    super(`Cannot remove the planning file '${filePath}': ${reason}`)
+    this.name = 'GitPrdFileRemovalError'
   }
 }
 
@@ -55,6 +66,18 @@ export async function writeFilesystemTextFileAtomically(
   await mkdir(dirname(filePath), { recursive: true })
   await writeFile(temporaryPath, content, 'utf8')
   await rename(temporaryPath, filePath)
+}
+
+/** @riviere-role external-client-service */
+export async function attemptFilesystemTextFileRemoval(
+  filePath: string,
+): Promise<GitPrdFileRemovalError | null> {
+  try {
+    await rm(filePath, { force: true })
+    return null
+  } catch (error) {
+    return new GitPrdFileRemovalError(filePath, String(error))
+  }
 }
 
 /** @riviere-role external-client-service */

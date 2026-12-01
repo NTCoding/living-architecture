@@ -161,6 +161,16 @@ function resolveWaiting(
 
 /**
  * @riviere-role domain-service
+ * @riviere-role-justification Which stages produce a written artefact is the same for every epic, so no aggregate instance owns it, and a stage workflow is a fixed process rather than a value compared by equality. The command that writes a document needs the answer before the aggregate can retire the questions of those stages.
+ */
+export function planningStagesProducingDocument(
+  documentType: PlanningDocumentType,
+): readonly PlanningStage[] {
+  return PLANNING_STAGES.filter((stage) => definePlanningStage(stage).produces === documentType)
+}
+
+/**
+ * @riviere-role domain-service
  * @riviere-role-justification The planning workflow is owned by no aggregate. This projects the epic's stage and its document statuses into the 10 workflow rows, and it must stay derived from the marker rather than stored, so that editing a document cannot leave the rail lying about what the epic is waiting for.
  */
 export function buildPlanningStageRail(

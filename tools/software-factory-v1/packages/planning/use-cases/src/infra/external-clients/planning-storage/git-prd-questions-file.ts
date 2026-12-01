@@ -8,9 +8,12 @@ import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import {
   GitPrdFileContentError,
+  attemptFilesystemTextFileRemoval,
   listFilesystemDirectory,
   requireFilesystemTextFileWithTimestamp,
   writeFilesystemTextFileAtomically,
+  type FilesystemEntry,
+  type GitPrdFileRemovalError,
 } from './git-prd-files'
 
 const QUESTIONS_DIRECTORY_NAME = 'questions'
@@ -18,6 +21,10 @@ const QUESTIONS_FILE_EXTENSION = '.yml'
 
 function resolveQuestionsDirectoryPath(directoryPath: string): string {
   return join(directoryPath, QUESTIONS_DIRECTORY_NAME)
+}
+
+function resolveQuestionsFilePath(directoryPath: string, stage: PlanningStage): string {
+  return join(resolveQuestionsDirectoryPath(directoryPath), `${stage}${QUESTIONS_FILE_EXTENSION}`)
 }
 
 function parseYamlFile(filePath: string, content: string): unknown {
@@ -91,10 +98,9 @@ export async function writeGitPrdQuestionsFiles(
   directoryPath: string,
   questions: readonly PlanningStageQuestions[],
 ): Promise<void> {
-  const questionsDirectoryPath = resolveQuestionsDirectoryPath(directoryPath)
   for (const stageQuestions of questions) {
     await writeFilesystemTextFileAtomically(
-      join(questionsDirectoryPath, `${stageQuestions.stage}${QUESTIONS_FILE_EXTENSION}`),
+      resolveQuestionsFilePath(directoryPath, stageQuestions.stage),
       stringifyYaml(
         {
           epicSlug: stageQuestions.epicSlug,
@@ -105,5 +111,39 @@ export async function writeGitPrdQuestionsFiles(
         { lineWidth: 0 },
       ),
     )
+  }
+}
+
+function listQuestionsFileStages(entries: readonly FilesystemEntry[]): readonly PlanningStage[] {
+  const stages: PlanningStage[] = []
+  for (const entry of entries) {
+    if (entry.isDirectory || !isQuestionsFileName(entry.name)) {
+      continue
+    }
+    const stage = resolveStageOfFile(entry.name)
+    if (stage !== undefined) {
+      stages.push(stage)
+    }
+  }
+  return stages
+}
+
+/** @riviere-role external-client-service */
+export async function removeGitPrdQuestionsFilesExceptStages(input: {
+  readonly directoryPath: string
+  readonly keptStages: readonly PlanningStage[]
+  readonly reportFileRemovalFailure: (error: GitPrdFileRemovalError) => void
+}): Promise<void> {
+  const entries = await listFilesystemDirectory(resolveQuestionsDirectoryPath(input.directoryPath))
+  for (const stage of listQuestionsFileStages(entries)) {
+    if (input.keptStages.includes(stage)) {
+      continue
+    }
+    const failure = await attemptFilesystemTextFileRemoval(
+      resolveQuestionsFilePath(input.directoryPath, stage),
+    )
+    if (failure !== null) {
+      input.reportFileRemovalFailure(failure)
+    }
   }
 }

@@ -1,10 +1,12 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolveGitPrdArtifactsDirectory } from './git-filesystem-planning-storage-client'
 import {
   GitPrdFileContentError,
+  GitPrdFileRemovalError,
+  attemptFilesystemTextFileRemoval,
   listFilesystemDirectory,
   readFilesystemTextFile,
   requireFilesystemTextFileWithTimestamp,
@@ -87,6 +89,30 @@ describe('git prd filesystem helpers', () => {
 
     expect(entries).toStrictEqual([{ name: 'prd.md', isDirectory: false }])
     expect(await listFilesystemDirectory(join(directory, 'absent'))).toStrictEqual([])
+  })
+
+  it('removes a file that is there and treats a file that is not there as already gone', async () => {
+    const directory = await createTemporaryDirectory()
+    const filePath = join(directory, 'notes.md')
+    await writeFile(filePath, '# Notes\n', 'utf8')
+
+    expect(await attemptFilesystemTextFileRemoval(filePath)).toBeNull()
+    expect(await attemptFilesystemTextFileRemoval(join(directory, 'absent.md'))).toBeNull()
+    expect(await listFilesystemDirectory(directory)).toStrictEqual([])
+  })
+
+  it('answers with the failure of a removal the filesystem refused', async () => {
+    const directory = await createTemporaryDirectory()
+    await writeFile(join(directory, 'notes.md'), '# Notes\n', 'utf8')
+    await chmod(directory, 0o500)
+
+    try {
+      expect(await attemptFilesystemTextFileRemoval(join(directory, 'notes.md'))).toBeInstanceOf(
+        GitPrdFileRemovalError,
+      )
+    } finally {
+      await chmod(directory, 0o700)
+    }
   })
 })
 

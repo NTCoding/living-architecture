@@ -4,7 +4,7 @@ import {
   type PlanningStage,
 } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { buildPlanningStageRail } from '../index'
+import { buildPlanningStageRail, planningStagesProducingDocument } from '../index'
 
 function stateOf(stage: PlanningStage, current: PlanningStage, status?: DocumentStatus): string {
   const rail = buildPlanningStageRail({
@@ -158,5 +158,15 @@ describe('planning stage rail', () => {
 
     const row = rail.find((candidate) => candidate.stage === 'problem-definition')
     expect(row?.waiting).toStrictEqual({ status: 'answers', documentType: 'problem-definition' })
+  })
+
+  it('names the stages whose artefact a document is, in workflow order', () => {
+    expect(planningStagesProducingDocument('prd')).toStrictEqual(['prd-drafting', 'prd-approval'])
+    expect(planningStagesProducingDocument('architecture')).toStrictEqual([
+      'architecture-drafting',
+      'architecture-approval',
+    ])
+    expect(planningStagesProducingDocument('dogfooding')).toStrictEqual(['dogfooding'])
+    expect(planningStagesProducingDocument('delivery')).toStrictEqual(['delivery-planning'])
   })
 })

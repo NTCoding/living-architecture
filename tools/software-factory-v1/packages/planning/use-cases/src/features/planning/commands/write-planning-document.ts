@@ -1,3 +1,4 @@
+import { planningStagesProducingDocument } from '@software-factory/planning-domain-model'
 import type {
   DocumentStatus,
   PlanningDocumentSnapshot,
@@ -35,6 +36,7 @@ export class WritePlanningDocument {
       ...(input.status === undefined ? {} : { status: input.status }),
       nowIso,
     })
+    epic.retireQuestionsOfStages(planningStagesProducingDocument(input.docType))
     await this.epics.save(epic)
     return outcome
   }

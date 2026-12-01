@@ -9,9 +9,17 @@ import {
   GetEpicWorkspace,
   InMemoryPlanningStorageClient,
   SendPlanningStageAnswers,
+  WritePlanningDocument,
 } from '../../../index'
 
 const EPIC_SLUG = 'cross-repo-graph-linking'
+
+function must<T>(value: T | null | undefined, label: string): T {
+  if (value === undefined || value === null) {
+    throw new RangeError(`Missing test value: ${label}`)
+  }
+  return value
+}
 
 function setupStack() {
   const storage = new InMemoryPlanningStorageClient()
@@ -115,5 +123,28 @@ describe('SendPlanningStageAnswers', () => {
     expect(workspace.questions[0]?.questions).toHaveLength(4)
     const row = workspace.stageRail.find((candidate) => candidate.stage === 'problem-definition')
     expect(row?.waiting.status).toBe('answers')
+  })
+
+  it('drops the questions of the stage once its artefact exists and says the artefact is there', async () => {
+    const { epics, workspaceLoader } = setupStack()
+    const workspace = await new GetEpicWorkspace(workspaceLoader).execute({ epicSlug: EPIC_SLUG })
+    const problemDefinition = must(
+      workspace.documents.find((candidate) => candidate.docType === 'problem-definition'),
+      'problem definition document',
+    )
+
+    await new WritePlanningDocument(epics).execute({
+      epicSlug: EPIC_SLUG,
+      docType: 'problem-definition',
+      markdown: '# Problem Definition: Cross-Repo Graph Linking',
+      expectedRevision: problemDefinition.revision,
+      status: 'in-review',
+      nowIso: '2026-11-30T12:00:00.000Z',
+    })
+
+    const written = await new GetEpicWorkspace(workspaceLoader).execute({ epicSlug: EPIC_SLUG })
+    const row = written.stageRail.find((candidate) => candidate.stage === 'problem-definition')
+    expect(written.questions).toStrictEqual([])
+    expect(row?.waiting).toStrictEqual({ status: 'review', documentType: 'problem-definition' })
   })
 })

@@ -5,10 +5,10 @@ import type {
   PlanningDocumentSnapshot,
   PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCanonicalPlanningFixtures } from './canonical-planning-fixtures'
 import { GitFilesystemPlanningStorageClient } from './git-filesystem-planning-storage-client'
 import type { StoredEpicRecord } from './planning-storage-client'
@@ -185,6 +185,79 @@ describe('GitFilesystemPlanningStorageClient round trip', () => {
       .filter((fileName) => fileName.endsWith('.md'))
       .toSorted((first, second) => first.localeCompare(second))
     expect(markdownFileNames).toStrictEqual(['ARCH.md', 'PRD.md'])
+  })
+
+  it('removes the questions of a stage whose artefact was written and keeps the questions of the other stages', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    const record = buildFixtureRecord('cross-repo-graph-linking')
+    await client.saveEpicRecord(record, { isNew: true })
+    const questionsDirectory = join(artifactsDirectory, record.epic.slug, 'questions')
+
+    await client.saveEpicRecord({
+      ...record,
+      questions: [
+        {
+          epicSlug: record.epic.slug,
+          stage: 'prd-drafting',
+          updatedAt: '2026-11-30T10:00:00.000Z',
+          questions: [{ id: 'q-goal', question: 'What is the goal?' }],
+        },
+      ],
+    })
+
+    expect(await readdir(questionsDirectory)).toStrictEqual(['prd-drafting.yml'])
+    expect(
+      await readFile(join(artifactsDirectory, record.epic.slug, 'problem-definition.md'), 'utf8'),
+    ).toContain('Problem Definition')
+  })
+
+  it('saves the document and reports the failure when a questions file cannot be removed', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const reportedFailures: string[] = []
+    const client = new GitFilesystemPlanningStorageClient({
+      artifactsDirectory,
+      reportQuestionsFileRemovalFailure: (error) => {
+        reportedFailures.push(error.filePath)
+      },
+    })
+    const record = buildFixtureRecord('cross-repo-graph-linking')
+    await client.saveEpicRecord(record, { isNew: true })
+    const questionsDirectory = join(artifactsDirectory, record.epic.slug, 'questions')
+    await chmod(questionsDirectory, 0o500)
+
+    try {
+      await client.saveEpicRecord({ ...record, questions: [] })
+    } finally {
+      await chmod(questionsDirectory, 0o700)
+    }
+
+    expect(reportedFailures).toStrictEqual([join(questionsDirectory, 'problem-definition.yml')])
+    expect(await readdir(questionsDirectory)).toStrictEqual(['problem-definition.yml'])
+    expect(
+      await readFile(join(artifactsDirectory, record.epic.slug, 'problem-definition.md'), 'utf8'),
+    ).toContain('Problem Definition')
+  })
+
+  it('reports a questions file it could not remove on stderr when no reporter is given', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    const record = buildFixtureRecord('cross-repo-graph-linking')
+    await client.saveEpicRecord(record, { isNew: true })
+    const questionsDirectory = join(artifactsDirectory, record.epic.slug, 'questions')
+    await chmod(questionsDirectory, 0o500)
+    const stderrFailure = vi.spyOn(console, 'error')
+
+    try {
+      await client.saveEpicRecord({ ...record, questions: [] })
+    } finally {
+      await chmod(questionsDirectory, 0o700)
+    }
+
+    expect(stderrFailure.mock.calls).toStrictEqual([
+      [expect.stringContaining(join(questionsDirectory, 'problem-definition.yml'))],
+    ])
+    stderrFailure.mockRestore()
   })
 })
 

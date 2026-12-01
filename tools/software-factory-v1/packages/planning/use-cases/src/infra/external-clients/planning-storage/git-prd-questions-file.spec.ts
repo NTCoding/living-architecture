@@ -1,9 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { GitPrdFileContentError } from './git-prd-files'
-import { readGitPrdQuestionsFiles, writeGitPrdQuestionsFiles } from './git-prd-questions-file'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { GitPrdFileContentError, GitPrdFileRemovalError } from './git-prd-files'
+import {
+  readGitPrdQuestionsFiles,
+  removeGitPrdQuestionsFilesExceptStages,
+  writeGitPrdQuestionsFiles,
+} from './git-prd-questions-file'
 
 const temporaryDirectories: string[] = []
 
@@ -124,5 +128,77 @@ describe('questions file', () => {
     const written = await readFile(join(directory, 'questions', 'problem-definition.yml'), 'utf8')
     expect(written).toContain('q-who')
     expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual(questions)
+  })
+
+  it('removes the questions of every stage that is not kept and keeps the others', async () => {
+    const directory = await createEpicDirectory()
+    await writeFile(
+      join(directory, 'questions', 'problem-definition.yml'),
+      PROBLEM_DEFINITION_QUESTIONS,
+    )
+    await writeFile(
+      join(directory, 'questions', 'prd-drafting.yml'),
+      'epicSlug: epic-a\nstage: prd-drafting\nupdatedAt: 2026-11-30T10:00:00.000Z\nquestions: []\n',
+    )
+    await writeFile(join(directory, 'questions', 'notes.txt'), 'not questions')
+    await writeFile(join(directory, 'questions', 'handover.yml'), 'not a stage file')
+    const reportFileRemovalFailure = vi.fn()
+
+    await removeGitPrdQuestionsFilesExceptStages({
+      directoryPath: directory,
+      keptStages: ['prd-drafting'],
+      reportFileRemovalFailure,
+    })
+
+    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([
+      {
+        epicSlug: 'epic-a',
+        stage: 'prd-drafting',
+        updatedAt: '2026-11-30T10:00:00.000Z',
+        questions: [],
+      },
+    ])
+    expect(await readFile(join(directory, 'questions', 'handover.yml'), 'utf8')).toBe(
+      'not a stage file',
+    )
+    expect(reportFileRemovalFailure).not.toHaveBeenCalled()
+  })
+
+  it('treats a questions directory with nothing left to remove as already done', async () => {
+    const directory = await createEpicDirectory()
+
+    await removeGitPrdQuestionsFilesExceptStages({
+      directoryPath: directory,
+      keptStages: [],
+      reportFileRemovalFailure: () => undefined,
+    })
+
+    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([])
+  })
+
+  it('reports a questions file the filesystem refused to remove', async () => {
+    const directory = await createEpicDirectory()
+    await writeFile(
+      join(directory, 'questions', 'problem-definition.yml'),
+      PROBLEM_DEFINITION_QUESTIONS,
+    )
+    await chmod(join(directory, 'questions'), 0o500)
+    const reportFileRemovalFailure = vi.fn()
+
+    try {
+      await removeGitPrdQuestionsFilesExceptStages({
+        directoryPath: directory,
+        keptStages: [],
+        reportFileRemovalFailure,
+      })
+    } finally {
+      await chmod(join(directory, 'questions'), 0o700)
+    }
+
+    expect(reportFileRemovalFailure).toHaveBeenCalledWith(
+      expect.objectContaining<Partial<GitPrdFileRemovalError>>({
+        filePath: join(directory, 'questions', 'problem-definition.yml'),
+      }),
+    )
   })
 })

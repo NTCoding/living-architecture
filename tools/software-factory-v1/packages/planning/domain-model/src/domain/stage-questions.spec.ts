@@ -206,4 +206,29 @@ describe('Epic aggregate questions', () => {
       }),
     ).toThrow(PlanningStageQuestionsNotFoundError)
   })
+
+  it('retires the rounds of the stages whose artefact was written and keeps the others', () => {
+    const epic = Epic.rehydrate({
+      epic: EPIC,
+      documents: [],
+      threads: [],
+      agentEdits: [],
+      questions: [
+        buildStageQuestions().toSnapshot(),
+        {
+          epicSlug: 'software-factory-ux',
+          stage: 'dogfooding',
+          updatedAt: '2026-11-28T10:00:00.000Z',
+          questions: [{ id: 'q-first-run', question: 'What will you run first?' }],
+        },
+      ],
+      agentRequests: [],
+    })
+
+    epic.retireQuestionsOfStages(['problem-definition'])
+
+    expect(epic.toQuestionSnapshots().map((questions) => questions.stage)).toStrictEqual([
+      'dogfooding',
+    ])
+  })
 })

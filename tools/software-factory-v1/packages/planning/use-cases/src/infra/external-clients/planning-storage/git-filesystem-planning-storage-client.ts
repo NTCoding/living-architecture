@@ -12,6 +12,7 @@ import {
   writeGitPrdAgentRequestsFile,
 } from './git-prd-agent-requests-file'
 import {
+  GitPrdFileRemovalError,
   listFilesystemDirectory,
   requireFilesystemTextFileWithTimestamp,
   writeFilesystemTextFileAtomically,
@@ -34,7 +35,11 @@ import {
   writeGitPrdMarkerFile,
   type GitPrdMarkerDocument,
 } from './git-prd-marker-file'
-import { readGitPrdQuestionsFiles, writeGitPrdQuestionsFiles } from './git-prd-questions-file'
+import {
+  readGitPrdQuestionsFiles,
+  removeGitPrdQuestionsFilesExceptStages,
+  writeGitPrdQuestionsFiles,
+} from './git-prd-questions-file'
 import { readGitPrdThreadsFile, writeGitPrdThreadsFile } from './git-prd-threads-file'
 import {
   StorageDuplicateEpicError,
@@ -47,6 +52,11 @@ import {
 /** @riviere-role external-client-model */
 export interface GitPrdStorageOptions {
   readonly artifactsDirectory: string
+  readonly reportQuestionsFileRemovalFailure?: ((error: GitPrdFileRemovalError) => void) | undefined
+}
+
+function reportQuestionsFileRemovalFailureToStderr(error: GitPrdFileRemovalError): void {
+  console.error(error.message)
 }
 
 interface GitPrdLegacyFile {
@@ -223,6 +233,12 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
       agentEdits: record.agentEdits,
     })
     await writeGitPrdQuestionsFiles(directoryPath, record.questions)
+    await removeGitPrdQuestionsFilesExceptStages({
+      directoryPath,
+      keptStages: record.questions.map((questions) => questions.stage),
+      reportFileRemovalFailure:
+        this.options.reportQuestionsFileRemovalFailure ?? reportQuestionsFileRemovalFailureToStderr,
+    })
     await writeGitPrdAgentRequestsFile(directoryPath, record.agentRequests)
     const existingMarker = await readGitPrdMarkerFile(directoryPath, record.epic.slug)
     await writeGitPrdMarkerFile(directoryPath, {

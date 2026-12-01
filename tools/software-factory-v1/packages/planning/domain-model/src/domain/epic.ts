@@ -39,10 +39,6 @@ const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
   delivery: 'Delivery Plan',
 }
 
-function stageIndex(stage: PlanningStage): number {
-  return PLANNING_STAGES.indexOf(stage)
-}
-
 function assertTransitionAllowed(
   current: PlanningStage,
   next: PlanningStage,
@@ -54,8 +50,8 @@ function assertTransitionAllowed(
   if (current === next) {
     throw new InvalidStageTransitionError(`Epic is already at stage '${current}'.`)
   }
-  const currentIdx = stageIndex(current)
-  const nextIdx = stageIndex(next)
+  const currentIdx = PLANNING_STAGES.indexOf(current)
+  const nextIdx = PLANNING_STAGES.indexOf(next)
   if (nextIdx > currentIdx + 1) {
     throw new InvalidStageTransitionError(
       `Cannot skip planning stages from '${current}' directly to '${next}'.`,
@@ -67,7 +63,7 @@ function nextStageAfter(current: PlanningStage, archiveState: ArchiveState): Pla
   if (archiveState === 'shipped') {
     throw new InvalidStageTransitionError('Cannot advance a shipped epic.')
   }
-  const currentIdx = stageIndex(current)
+  const currentIdx = PLANNING_STAGES.indexOf(current)
   const next = PLANNING_STAGES[currentIdx + 1]
   if (next === undefined) {
     throw new InvalidStageTransitionError(`Epic is already at final stage '${current}'.`)
@@ -373,6 +369,10 @@ export class Epic {
     this.questions = replaceStageQuestions(this.questions, answered)
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return answered.toSnapshot()
+  }
+
+  retireQuestionsOfStages(stages: readonly PlanningStage[]): void {
+    this.questions = this.questions.filter((candidate) => !stages.includes(candidate.stage))
   }
 
   requestAgentWork(input: {
