@@ -2,31 +2,41 @@ import type { ReactElement } from 'react'
 import type { StudyCommentThread } from './study-pieces'
 
 /** @riviere-role ui-component */
-export type CommentSurfaceMaterial = 'machined' | 'vellum'
+export type CommentSurfaceMaterial = 'machined' | 'vellum' | 'plate' | 'readout'
 
 const MESSAGE_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   machined: 'cs-message cs-message-machined',
   vellum: 'cs-message cs-message-vellum',
+  plate: 'cs-message cs-message-plate',
+  readout: 'cs-message cs-message-readout',
 }
 
 const QUOTE_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   machined: 'cs-quote cs-quote-machined',
   vellum: 'cs-quote cs-quote-vellum',
+  plate: 'cs-quote cs-quote-plate',
+  readout: 'cs-quote cs-quote-readout',
 }
 
 const STATUS_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   machined: 'cs-status-machined',
   vellum: 'cs-status-vellum',
+  plate: 'cs-status-plate',
+  readout: 'cs-status-readout',
 }
 
 const STATUS_MARK_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   machined: 'cs-status-mark cs-status-mark-machined',
   vellum: 'cs-status-mark cs-status-mark-vellum',
+  plate: 'cs-status-mark cs-status-mark-plate',
+  readout: 'cs-status-mark cs-status-mark-readout',
 }
 
 const REPLY_META_CLASS: Readonly<Record<CommentSurfaceMaterial, string>> = {
   machined: 'cs-reply-meta-machined',
   vellum: 'cs-reply-meta-vellum',
+  plate: 'cs-reply-meta-plate',
+  readout: 'cs-reply-meta-readout',
 }
 
 const STATUS_WORD: Readonly<Record<StudyCommentThread['status'], string>> = {

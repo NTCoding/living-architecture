@@ -7,6 +7,8 @@ import {
 } from './study-pieces'
 import { RailSurfaceComments } from './rail-surface-comments'
 import { VellumSurfaceComments } from './vellum-surface-comments'
+import { PlateSurfaceComments } from './plate-surface-comments'
+import { ReadoutSurfaceComments } from './readout-surface-comments'
 import '../../design-system/tokens/comment-surfaces-mockups.css'
 
 /** @riviere-role ui-page */
@@ -63,6 +65,26 @@ const BLUEPRINT_VELLUM_STUDY: CommentSurfaceStudy = {
   connection: 'Registration mark pinning strip to passage',
 }
 
+const RIVETED_PLATE_STUDY: CommentSurfaceStudy = {
+  ordinal: '03',
+  name: 'Riveted Inspection Plate',
+  difference:
+    'An engraved steel plate is fixed to the margin with four dome rivets and the comment is cut into the metal rather than printed on it, so the note reads as a plate bolted to the machine.',
+  material: 'Engraved steel plate',
+  construction: 'Four dome rivets, milled border, engraved serial',
+  connection: 'Witness line with an arrowhead to the passage',
+}
+
+const PHOSPHOR_READOUT_STUDY: CommentSurfaceStudy = {
+  ordinal: '04',
+  name: 'Phosphor Readout',
+  difference:
+    'A dark console bezel holds a recessed glass screen and the comment burns on it in phosphor green with a scanline, so the margin reads as a live instrument rather than a note.',
+  material: 'Phosphor glass in a dark bezel',
+  construction: 'Recessed screen, scanline, status glyph column',
+  connection: 'Signal trace to the passage',
+}
+
 function StudyFacets({ study }: Readonly<{ readonly study: CommentSurfaceStudy }>): ReactElement {
   return (
     <p className="m-0 flex flex-wrap items-center gap-x-2 font-mono text-[10.5px] tracking-wider uppercase">
@@ -93,13 +115,13 @@ export function CommentSurfacesMockupsPage(): ReactElement {
         <div className="flex items-center gap-2.5">
           <StudyEpicBadge />
           <h1 className="m-0 font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Right-margin comment surfaces — two studies
+            Right-margin comment surfaces — four studies
           </h1>
         </div>
         <p className="m-0 max-w-[740px] text-[13px] leading-normal text-[var(--cad-ink)]">
-          Two ways to hold the same two comments beside the same problem-definition sheet: a milled
-          aluminium rail on the sheet edge, and a taped blueprint vellum strip laid over the margin.
-          Click a passage in the document or a slot serial to move the active mark.
+          Four ways to hold the same two comments beside the same problem-definition sheet, with the
+          comment always on the right and only the surface changing. Click a passage in the document
+          or a comment's serial to move the active mark.
         </p>
       </div>
 
@@ -117,6 +139,38 @@ export function CommentSurfacesMockupsPage(): ReactElement {
         </div>
         <StudyFacets study={MACHINED_RAIL_STUDY} />
         <RailSurfaceComments slots={COMMENT_SLOTS} />
+      </article>
+
+      <article aria-label="Option 03 Riveted Inspection Plate" className="space-y-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="font-mono text-[26px] leading-none font-semibold text-[var(--cad-blue-ink)]">
+            {RIVETED_PLATE_STUDY.ordinal}
+          </span>
+          <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
+            {RIVETED_PLATE_STUDY.name}
+          </h2>
+          <p className="m-0 max-w-[740px] text-[13px] leading-normal text-[var(--cad-ink)]">
+            {RIVETED_PLATE_STUDY.difference}
+          </p>
+        </div>
+        <StudyFacets study={RIVETED_PLATE_STUDY} />
+        <PlateSurfaceComments slots={COMMENT_SLOTS} />
+      </article>
+
+      <article aria-label="Option 04 Phosphor Readout" className="space-y-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="font-mono text-[26px] leading-none font-semibold text-[var(--cad-blue-ink)]">
+            {PHOSPHOR_READOUT_STUDY.ordinal}
+          </span>
+          <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
+            {PHOSPHOR_READOUT_STUDY.name}
+          </h2>
+          <p className="m-0 max-w-[740px] text-[13px] leading-normal text-[var(--cad-ink)]">
+            {PHOSPHOR_READOUT_STUDY.difference}
+          </p>
+        </div>
+        <StudyFacets study={PHOSPHOR_READOUT_STUDY} />
+        <ReadoutSurfaceComments slots={COMMENT_SLOTS} />
       </article>
 
       <article aria-label="Option 02 Blueprint Vellum Strip" className="space-y-2.5">
