@@ -35,8 +35,8 @@ export class PlanningDocument {
     return PlanningDocument.fromMarkdown({
       epicSlug: input.epicSlug,
       docType: input.docType,
-      markdown: `# ${DOCUMENT_TITLES[input.docType]}: ${input.title}\n\n${input.summary}\n`,
-      status: 'draft',
+      markdown: '',
+      status: 'missing',
       updatedAt: input.nowIso,
     })
   }

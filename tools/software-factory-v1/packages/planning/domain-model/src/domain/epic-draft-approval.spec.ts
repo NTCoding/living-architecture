@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { Epic, InvalidStageTransitionError, PlanningDocument } from '../index'
+import type {
+  PlanningDocumentSnapshot,
+  PlanningDocumentType,
+} from '@software-factory/planning-published-language'
+import { Epic, InvalidStageTransitionError, PlanningDocument, PlanningProgress } from '../index'
+
+class MissingDocumentError extends Error {
+  constructor(docType: string) {
+    super(`A new epic should hold a ${docType} document.`)
+    this.name = 'MissingDocumentError'
+  }
+}
+
+function documentOf(epic: Epic, docType: PlanningDocumentType): PlanningDocumentSnapshot {
+  const document = epic.toDocumentSnapshots().find((candidate) => candidate.docType === docType)
+  if (document === undefined) {
+    throw new MissingDocumentError(docType)
+  }
+  return document
+}
 
 function newEpic(): Epic {
   return Epic.createNew({
@@ -12,9 +31,35 @@ function newEpic(): Epic {
 }
 
 describe('Epic draft approval', () => {
-  it('approves the document of the stage along with the draft', () => {
+  it('opens a new epic on the agent preparing the first draft', () => {
     const epic = newEpic()
 
+    const phase = PlanningProgress.fromSnapshots({
+      stage: epic.toSnapshot().stage,
+      documents: epic.toDocumentSnapshots(),
+      questions: [],
+    }).phase()
+
+    expect(phase).toStrictEqual({
+      status: 'preparing',
+      preparation: 'first-draft',
+      waitingOn: 'agent',
+    })
+  })
+
+  it('approves the document of the stage along with the draft', () => {
+    const epic = newEpic()
+    const unwritten = documentOf(epic, 'problem-definition')
+
+    expect(unwritten.status).toBe('missing')
+
+    epic.writeDocument({
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\nWho: maintainers running two repositories.\n',
+      expectedRevision: unwritten.revision,
+      status: 'draft',
+      nowIso: '2026-11-28T10:02:00.000Z',
+    })
     epic.approveDraft('2026-11-28T10:05:00.000Z')
 
     const problemDefinition = epic

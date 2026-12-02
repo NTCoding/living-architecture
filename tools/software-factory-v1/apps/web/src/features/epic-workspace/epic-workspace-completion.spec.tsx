@@ -1,8 +1,18 @@
+import type { PlanningDocumentType } from '@software-factory/planning-published-language'
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
+
+const STAGE_DOCUMENTS = [
+  'problem-definition',
+  'solution-exploration',
+  'prd',
+  'architecture',
+  'dogfooding',
+  'delivery',
+] as const
 
 function createMemoryStorage(): KeyValueStorage {
   const entries = new Map<string, string>()
@@ -211,19 +221,33 @@ describe('Epic Workspace planning-complete stage', () => {
     ]).toStrictEqual([null, null])
   })
 
-  // A new epic is created with every document drafted and no open threads, so each stage can be
-  // approved in turn; six approvals put the epic at task creation, the step before planning complete.
+  // A new epic holds one unwritten document per stage, so the agent's draft is written before its
+  // stage is approved. Six stages put the epic at task creation, the step before planning complete.
   async function approveSixStagesUpToTaskCreation(client: LocalFactoryClient): Promise<void> {
-    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
-    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
-    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
-    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
-    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
-    const finalApproval = await client.transitionEpicStage({
+    for (const docType of STAGE_DOCUMENTS) {
+      await writeAgentDraft(client, docType)
+      await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    }
+    const workspace = await client.getEpicWorkspace('sample-epic')
+    expect(workspace.epic.stage).toBe('task-creation')
+  }
+
+  async function writeAgentDraft(
+    client: LocalFactoryClient,
+    docType: PlanningDocumentType,
+  ): Promise<void> {
+    const workspace = await client.getEpicWorkspace('sample-epic')
+    const document = workspace.documents.find((candidate) => candidate.docType === docType)
+    if (document === undefined) {
+      throw new RangeError(`The epic holds no ${docType} document.`)
+    }
+    await client.writeDocument({
       epicSlug: 'sample-epic',
-      action: 'approve-draft',
+      docType,
+      markdown: `# ${document.title}\n\nWritten for the test.\n`,
+      expectedRevision: document.revision,
+      status: 'draft',
     })
-    expect(finalApproval.stage).toBe('task-creation')
   }
 
 })

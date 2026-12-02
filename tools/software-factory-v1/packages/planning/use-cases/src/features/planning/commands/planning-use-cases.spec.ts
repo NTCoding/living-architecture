@@ -207,6 +207,17 @@ describe('planning commands via EpicRepository', () => {
       epicSlug: created.epic.slug,
       noticeId: edit.notice.id,
     })
+    await new WritePlanningDocument(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\nWho: maintainers running two repositories.\n',
+      expectedRevision: must(
+        created.documents.find((document) => document.docType === 'problem-definition'),
+        'the problem definition of a new epic',
+      ).revision,
+      status: 'draft',
+      nowIso: '2026-11-29T10:06:30.000Z',
+    })
     await new TransitionEpicStage(epics).execute({
       epicSlug: created.epic.slug,
       action: 'approve-draft',
