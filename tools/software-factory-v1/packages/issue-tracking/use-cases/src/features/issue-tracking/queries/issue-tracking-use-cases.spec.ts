@@ -48,7 +48,7 @@ describe('issue-tracking use cases', () => {
       deliveryMarkdown: '### M1: Diff\n\n#### D1.1: Unlinked',
     })
 
-    expect(openCrs).toHaveLength(3)
+    expect(openCrs).toHaveLength(2)
     expect(result.unassignedTickets).toHaveLength(1)
     expect(result.changeRequests).toHaveLength(1)
   })

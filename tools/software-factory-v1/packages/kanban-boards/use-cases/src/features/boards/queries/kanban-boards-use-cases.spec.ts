@@ -83,4 +83,60 @@ describe('kanban-boards use cases', () => {
     expect(shippedAll.archive.epics).toHaveLength(1)
     expect(shippedLimited.archive.epics).toHaveLength(0)
   })
+
+  it('asks the issue tracker about the ticket of every run and leaves out a finished one', async () => {
+    const askedForNumbers: (readonly number[])[] = []
+    const adapter = new SnapshotBoardSourceAdapter({
+      listEpicSummaries: async () => [],
+      listExecutionRuns: async () => [
+        {
+          runId: 'run-409',
+          issueNumber: 409,
+          epicSlug: 'ep',
+          title: 'Finished',
+          status: 'completed',
+          boardColumn: 'human-review',
+          totalDurationSeconds: 10,
+          hasAnomaly: false,
+          steps: [],
+          verdicts: [],
+          updatedAt: '2026-11-28T11:30:00.000Z',
+        },
+        {
+          runId: 'run-412',
+          issueNumber: 412,
+          epicSlug: 'ep',
+          title: 'Queued',
+          status: 'queued',
+          boardColumn: 'queued',
+          totalDurationSeconds: 10,
+          hasAnomaly: false,
+          steps: [],
+          verdicts: [],
+          updatedAt: '2026-11-28T11:30:00.000Z',
+        },
+      ],
+      listTicketsByNumbers: async (numbers) => {
+        askedForNumbers.push(numbers)
+        return [
+          {
+            number: 409,
+            title: 'Finished',
+            state: 'closed',
+            url: 'https://example.test/issues/409',
+            labels: [],
+            updatedAt: '2026-11-28T11:30:00.000Z',
+          },
+        ]
+      },
+      listChangeRequestsForTickets: async () => [],
+    })
+
+    const board = await new GetExecutionBoard(adapter).execute({})
+
+    expect(askedForNumbers).toStrictEqual([[409, 412]])
+    expect(
+      board.board.columns.flatMap((column) => column.runs).map((run) => run.runId),
+    ).toStrictEqual(['run-412'])
+  })
 })

@@ -96,7 +96,7 @@ export function createCanonicalIssueFixtures(): IssueTrackerFixtureSeed {
     {
       number: 412,
       title: 'Reject invalid workflows',
-      state: 'open',
+      state: 'closed',
       url: 'https://github.com/NTCoding/living-architecture/issues/412',
       milestoneTitle: 'riviere-extraction-workflows-v1',
       labels: ['extraction'],
@@ -147,7 +147,7 @@ export function createCanonicalIssueFixtures(): IssueTrackerFixtureSeed {
     {
       number: 429,
       title: 'refactor(extract-ts): retire ExtractionProject aggregate',
-      state: 'open',
+      state: 'merged',
       isDraft: false,
       url: 'https://github.com/NTCoding/living-architecture/pull/429',
       linkedTicketNumbers: [407],

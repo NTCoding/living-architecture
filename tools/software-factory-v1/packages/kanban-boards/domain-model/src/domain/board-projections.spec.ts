@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
+import type {
+  ExecutionBoardColumn,
+  ExecutionRunSummary,
+} from '@software-factory/execution-telemetry-published-language'
+import type {
+  ChangeRequest,
+  ChangeRequestState,
+  TicketState,
+  TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import type { EpicSummary } from '@software-factory/planning-published-language'
 import { PLANNING_STAGES } from '@software-factory/planning-published-language'
 import {
@@ -120,6 +129,49 @@ const SAMPLE_RUNS: readonly ExecutionRunSummary[] = [
   },
 ]
 
+function createRun(input: {
+  readonly runId: string
+  readonly issueNumber: number
+  readonly boardColumn: ExecutionBoardColumn
+}): ExecutionRunSummary {
+  return {
+    runId: input.runId,
+    issueNumber: input.issueNumber,
+    epicSlug: 'ep-inprog',
+    title: input.runId,
+    status: 'completed',
+    boardColumn: input.boardColumn,
+    totalDurationSeconds: 10,
+    hasAnomaly: false,
+    steps: [],
+    verdicts: [],
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  }
+}
+
+function createTicket(number: number, state: TicketState): TrackedTicket {
+  return {
+    number,
+    title: `Ticket ${String(number)}`,
+    state,
+    url: `https://example.test/issues/${String(number)}`,
+    labels: [],
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  }
+}
+
+function createChangeRequest(number: number, state: ChangeRequestState): ChangeRequest {
+  return {
+    number,
+    title: `Change request ${String(number)}`,
+    state,
+    isDraft: false,
+    url: `https://example.test/pull/${String(number)}`,
+    linkedTicketNumbers: [],
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  }
+}
+
 describe('kanban-boards domain projections', () => {
   it('places active epics across Planning, Backlog, and In Progress and excludes shipped', () => {
     const board = projectAllEpicsBoard({
@@ -165,7 +217,7 @@ describe('kanban-boards domain projections', () => {
   })
 
   it('projects execution board and shipped archive', () => {
-    const execBoard = projectExecutionBoard(SAMPLE_RUNS)
+    const execBoard = projectExecutionBoard({ runs: SAMPLE_RUNS, tickets: [], changeRequests: [] })
     const archive = projectShippedArchive({
       epics: SAMPLE_EPICS,
       tickets: [
@@ -185,5 +237,40 @@ describe('kanban-boards domain projections', () => {
     expect(execBoard.columns[2]?.runs).toHaveLength(1)
     expect(archive.epics).toHaveLength(1)
     expect(archive.epics[0]?.mergedTicketCount).toBe(1)
+  })
+
+  it('leaves out a run whose pull request is merged and keeps one whose pull request is open', () => {
+    const board = projectExecutionBoard({
+      runs: [
+        createRun({ runId: 'run-merged', issueNumber: 409, boardColumn: 'human-review' }),
+        createRun({ runId: 'run-open', issueNumber: 407, boardColumn: 'human-review' }),
+      ],
+      tickets: [createTicket(409, 'open'), createTicket(407, 'open')],
+      changeRequests: [
+        { ...createChangeRequest(431, 'merged'), linkedTicketNumbers: [409] },
+        { ...createChangeRequest(429, 'open'), linkedTicketNumbers: [407] },
+      ],
+    })
+
+    expect(board.columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
+      'run-open',
+    ])
+  })
+
+  it('leaves out a run whose issue is closed and keeps one whose issue is open or unknown', () => {
+    const board = projectExecutionBoard({
+      runs: [
+        createRun({ runId: 'run-closed', issueNumber: 411, boardColumn: 'human-review' }),
+        createRun({ runId: 'run-open', issueNumber: 412, boardColumn: 'human-review' }),
+        createRun({ runId: 'run-unknown', issueNumber: 413, boardColumn: 'human-review' }),
+      ],
+      tickets: [createTicket(411, 'closed'), createTicket(412, 'open')],
+      changeRequests: [],
+    })
+
+    expect(board.columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
+      'run-open',
+      'run-unknown',
+    ])
   })
 })

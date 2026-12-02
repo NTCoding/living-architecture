@@ -175,16 +175,36 @@ export function projectPlanningBoard(
   return { grouping, columns }
 }
 
+function collectFinishedTicketNumbers(
+  tickets: readonly TrackedTicket[],
+  changeRequests: readonly ChangeRequest[],
+): ReadonlySet<number> {
+  return new Set([
+    ...tickets.filter((ticket) => ticket.state === 'closed').map((ticket) => ticket.number),
+    ...changeRequests
+      .filter((changeRequest) => changeRequest.state === 'merged')
+      .flatMap((changeRequest) => changeRequest.linkedTicketNumbers),
+  ])
+}
+
 /**
  * @riviere-role domain-service
- * @riviere-role-justification Groups execution run summaries across the 4 read-only Kanban execution columns.
+ * @riviere-role-justification Groups the execution runs whose work is still open across the 4 read-only Kanban execution columns, leaving out every run whose ticket is closed or whose pull request was merged.
  */
-export function projectExecutionBoard(runs: readonly ExecutionRunSummary[]): ExecutionBoard {
+export function projectExecutionBoard(input: {
+  readonly runs: readonly ExecutionRunSummary[]
+  readonly tickets: readonly TrackedTicket[]
+  readonly changeRequests: readonly ChangeRequest[]
+}): ExecutionBoard {
+  const finishedTicketNumbers = collectFinishedTicketNumbers(input.tickets, input.changeRequests)
+  const runsStillInProgress = input.runs.filter(
+    (run) => !finishedTicketNumbers.has(run.issueNumber),
+  )
   return {
     columns: EXECUTION_BOARD_COLUMNS.map((column) => ({
       column,
       label: EXECUTION_COLUMN_LABELS[column],
-      runs: runs.filter((run) => run.boardColumn === column),
+      runs: runsStillInProgress.filter((run) => run.boardColumn === column),
     })),
   }
 }

@@ -24,8 +24,13 @@ export class GetExecutionBoard {
       input.epicSlug === undefined
         ? allRuns
         : allRuns.filter((run) => run.epicSlug === input.epicSlug)
+    const issueNumbers = Array.from(new Set(runs.map((run) => run.issueNumber)))
+    const [tickets, changeRequests] = await Promise.all([
+      this.source.listTicketsByNumbers(issueNumbers),
+      this.source.listChangeRequestsForTickets(issueNumbers),
+    ])
     return {
-      board: projectExecutionBoard(runs),
+      board: projectExecutionBoard({ runs, tickets, changeRequests }),
     }
   }
 }
