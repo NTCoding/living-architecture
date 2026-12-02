@@ -10,6 +10,7 @@
       "@living-architecture/riviere-role-enforcement-use-cases": [
         "../../packages/riviere-role-enforcement/use-cases/src/index.ts"
       ],
+      "@software-factory/planning-domain-model": ["./packages/planning/domain-model/src/index.ts"],
       "@software-factory/planning-use-cases": ["./packages/planning/use-cases/src/index.ts"],
       "@software-factory/planning-use-cases/node": ["./packages/planning/use-cases/src/node.ts"],
       "@software-factory/planning-published-language": [

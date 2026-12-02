@@ -48,6 +48,24 @@ const server = spawn(
   },
 )
 
+const mockAgent = spawn(
+  process.execPath,
+  [
+    path.resolve(FACTORY_ROOT, '../../node_modules/tsx/dist/cli.mjs'),
+    path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts'),
+  ],
+  {
+    cwd: path.resolve(FACTORY_ROOT, '../..'),
+    env: { ...process.env, NODE_OPTIONS: '--conditions=@living-architecture/source' },
+    stdio: 'inherit',
+  },
+)
+
 server.on('exit', (code) => {
+  mockAgent.kill()
   process.exitCode = code ?? 1
+})
+
+mockAgent.on('exit', (code) => {
+  console.error(`The mock agent stopped with code ${String(code ?? 1)}.`)
 })
