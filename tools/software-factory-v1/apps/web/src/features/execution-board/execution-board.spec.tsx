@@ -163,8 +163,6 @@ describe('In Progress Board, collapsed List, and Run Details page', () => {
     const originalList = client.listExecutionRuns.bind(client)
     vi.spyOn(client, 'listExecutionRuns')
       .mockRejectedValueOnce(new MissingElementError('runs unavailable'))
-      .mockRejectedValueOnce(new MissingElementError('runs unavailable'))
-      .mockRejectedValueOnce(new MissingElementError('runs unavailable'))
       .mockImplementation(originalList)
 
     const boardView = render(<FactoryApp client={client} initialEntries={['/in-progress']} />)

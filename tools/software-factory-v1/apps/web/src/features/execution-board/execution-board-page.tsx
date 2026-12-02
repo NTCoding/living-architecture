@@ -207,7 +207,6 @@ export function ExecutionBoardPage(): ReactElement {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = useState<ExecutionViewMode>('board')
-  const [runs, setRuns] = useState<readonly ExecutionRunSummary[]>([])
   const [board, setBoard] = useState<ExecutionBoard | undefined>(undefined)
   const [allEpicSlugs, setAllEpicSlugs] = useState<readonly string[]>([])
   const [loading, setLoading] = useState(true)
@@ -221,12 +220,8 @@ export function ExecutionBoardPage(): ReactElement {
   useEffect(() => {
     const tracker = { cancelled: false }
     setLoading(true)
-    void Promise.all([
-      client.listExecutionRuns(),
-      client.getExecutionBoard(epicFilter),
-      client.listExecutionRuns(epicFilter),
-    ])
-      .then(([allRuns, loadedBoard, filteredRuns]) => {
+    void Promise.all([client.listExecutionRuns(), client.getExecutionBoard(epicFilter)])
+      .then(([allRuns, loadedBoard]) => {
         if (tracker.cancelled) {
           return
         }
@@ -236,7 +231,6 @@ export function ExecutionBoardPage(): ReactElement {
           ),
         )
         setBoard(loadedBoard)
-        setRuns(filteredRuns)
         setErrorMessage(undefined)
         markServerOnline()
         if (deepLinkIssueNumber !== undefined) {
@@ -284,6 +278,9 @@ export function ExecutionBoardPage(): ReactElement {
   function openRunDetails(runId: string): void {
     void navigate(`/in-progress/${encodeURIComponent(runId)}`)
   }
+
+  const runsOnBoard =
+    board === undefined ? [] : board.columns.flatMap((column) => column.runs)
 
   return (
     <div className="space-y-4">
@@ -338,7 +335,7 @@ export function ExecutionBoardPage(): ReactElement {
         />
       )}
 
-      {loading && runs.length === 0 ? (
+      {loading && runsOnBoard.length === 0 ? (
         <GlassPanel elevated padding="md">
           <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
             LOADING ACTIVE WORKFLOW RUNS…
@@ -348,7 +345,7 @@ export function ExecutionBoardPage(): ReactElement {
         <Fragment />
       )}
 
-      {!loading && errorMessage === undefined && runs.length === 0 ? (
+      {!loading && errorMessage === undefined && runsOnBoard.length === 0 ? (
         <EmptyState
           title="No active workflow runs"
           description="Clear the epic filter or start an issue workflow to track progress here."
@@ -357,7 +354,7 @@ export function ExecutionBoardPage(): ReactElement {
         <Fragment />
       )}
 
-      {renderRunsView(runs, board, viewMode, openRunDetails)}
+      {renderRunsView(runsOnBoard, board, viewMode, openRunDetails)}
     </div>
   )
 }
