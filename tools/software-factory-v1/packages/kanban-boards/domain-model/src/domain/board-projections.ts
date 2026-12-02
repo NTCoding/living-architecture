@@ -27,14 +27,12 @@ import {
 const STAGE_LABELS: Readonly<Record<PlanningStage, string>> = {
   'problem-definition': '01 Problem',
   'solution-exploration': '02 Exploration',
-  'prd-drafting': '03 PRD Draft',
-  'prd-approval': '04 PRD Approval',
-  'architecture-drafting': '05 Architecture Draft',
-  'architecture-approval': '06 Architecture Approval',
-  dogfooding: '07 Dogfooding',
-  'delivery-planning': '08 Delivery Plan',
-  'task-creation': '09 Task Creation',
-  'planning-complete': '10 Planning Complete',
+  prd: '03 PRD',
+  architecture: '04 Architecture',
+  dogfooding: '05 Dogfooding',
+  'delivery-planning': '06 Delivery Plan',
+  'task-creation': '07 Task Creation',
+  'planning-complete': '08 Planning Complete',
 }
 
 const GROUPED_DEFINITIONS: readonly {
@@ -43,12 +41,8 @@ const GROUPED_DEFINITIONS: readonly {
   readonly stages: readonly PlanningStage[]
 }[] = [
   { id: 'discovery', label: 'Discovery', stages: ['problem-definition', 'solution-exploration'] },
-  { id: 'prd', label: 'PRD', stages: ['prd-drafting', 'prd-approval'] },
-  {
-    id: 'architecture',
-    label: 'Architecture',
-    stages: ['architecture-drafting', 'architecture-approval'],
-  },
+  { id: 'prd', label: 'PRD', stages: ['prd'] },
+  { id: 'architecture', label: 'Architecture', stages: ['architecture'] },
   { id: 'delivery', label: 'Delivery', stages: ['dogfooding', 'delivery-planning'] },
   { id: 'tasks', label: 'Tasks', stages: ['task-creation'] },
 ]
@@ -157,7 +151,7 @@ export function projectAllEpicsBoard(input: {
 
 /**
  * @riviere-role domain-service
- * @riviere-role-justification Projects active epics into either 5 grouped columns or all 10 sequential planning stages.
+ * @riviere-role-justification Projects active epics into either 5 grouped columns or every sequential planning stage.
  */
 export function projectPlanningBoard(
   epics: readonly EpicSummary[],

@@ -9,6 +9,14 @@ export interface TextContrastViolation {
   readonly reason: 'below-minimum-contrast' | 'below-minimum-size'
 }
 
+export interface TextContrastMeasurement {
+  readonly text: string
+  readonly colour: string
+  readonly background: string
+  readonly ratio: number
+  readonly fontSizePx: number
+}
+
 export interface TextContrastRules {
   readonly minimumContrast: number
   readonly minimumFontSizePx: number
@@ -26,7 +34,7 @@ interface ColourChannels {
   readonly a: number
 }
 
-function readTextContrastViolations(rules: TextContrastRules): readonly TextContrastViolation[] {
+function readTextContrast(): readonly TextContrastMeasurement[] {
   const parseChannels = (value: string): ColourChannels => {
     const parts = value.match(/[\d.]+/g) ?? []
     const channelAt = (index: number): number => Number(parts[index] ?? '0')
@@ -106,7 +114,7 @@ function readTextContrastViolations(rules: TextContrastRules): readonly TextCont
   const formatColour = (channels: ColourChannels): string =>
     `rgb(${String(Math.round(channels.r))}, ${String(Math.round(channels.g))}, ${String(Math.round(channels.b))})`
 
-  const measure = (element: Element): readonly TextContrastViolation[] => {
+  const measure = (element: Element): readonly TextContrastMeasurement[] => {
     const text = ownText(element)
     const style = getComputedStyle(element)
     if (text === undefined || !isVisible(element, style)) {
@@ -115,30 +123,47 @@ function readTextContrastViolations(rules: TextContrastRules): readonly TextCont
     const background = surfaceBehind(element)
     const declared = parseChannels(style.color)
     const foreground = declared.a < 1 ? compositeOver(declared, background) : declared
-    const ratio = contrastRatio(foreground, background)
-    const fontSizePx = Number(style.fontSize.replace('px', ''))
-    const measured = {
-      text: text.slice(0, 60),
-      colour: formatColour(foreground),
-      background: formatColour(background),
-      ratio,
-      fontSizePx,
-    }
-    const contrastViolation: readonly TextContrastViolation[] =
-      ratio < rules.minimumContrast ? [{ ...measured, reason: 'below-minimum-contrast' }] : []
-    const sizeViolation: readonly TextContrastViolation[] =
-      fontSizePx < rules.minimumFontSizePx ? [{ ...measured, reason: 'below-minimum-size' }] : []
-    return [...contrastViolation, ...sizeViolation]
+    return [
+      {
+        text: text.slice(0, 60),
+        colour: formatColour(foreground),
+        background: formatColour(background),
+        ratio: contrastRatio(foreground, background),
+        fontSizePx: Number(style.fontSize.replace('px', '')),
+      },
+    ]
   }
 
   return Array.from(document.querySelectorAll('*')).filter(rendersOwnText).flatMap(measure)
+}
+
+function violationOf(
+  measurement: TextContrastMeasurement,
+  rules: TextContrastRules,
+): readonly TextContrastViolation[] {
+  const contrastViolation: readonly TextContrastViolation[] =
+    measurement.ratio < rules.minimumContrast
+      ? [{ ...measurement, reason: 'below-minimum-contrast' }]
+      : []
+  const sizeViolation: readonly TextContrastViolation[] =
+    measurement.fontSizePx < rules.minimumFontSizePx
+      ? [{ ...measurement, reason: 'below-minimum-size' }]
+      : []
+  return [...contrastViolation, ...sizeViolation]
+}
+
+export async function findTextContrastMeasurements(
+  page: Page,
+): Promise<readonly TextContrastMeasurement[]> {
+  return page.evaluate(readTextContrast)
 }
 
 export async function findTextContrastViolations(
   page: Page,
   rules: TextContrastRules = LIVING_CAD_TEXT_CONTRAST_RULES,
 ): Promise<readonly TextContrastViolation[]> {
-  return page.evaluate(readTextContrastViolations, rules)
+  const measurements = await findTextContrastMeasurements(page)
+  return measurements.flatMap((measurement) => violationOf(measurement, rules))
 }
 
 export function formatTextContrastViolation(

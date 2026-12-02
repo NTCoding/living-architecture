@@ -4,10 +4,7 @@ export { CommentThread } from './domain/comment-thread'
 export { Epic } from './domain/epic'
 export { PlanningDocument } from './domain/planning-document'
 export { StageQuestions } from './domain/stage-questions'
-export {
-  buildPlanningStageRail,
-  planningStagesProducingDocument,
-} from './domain/planning-stage-rail'
+export { PlanningProgress, planningStagesProducingDocument } from './domain/planning-progress'
 export {
   AgentEditNoticeNotFoundError,
   CommentThreadNotFoundError,

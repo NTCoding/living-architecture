@@ -77,7 +77,7 @@ export function DesignSystemWorkbenchPage(): ReactElement {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CadCard
           code="EP-15"
-          statusLabel="STAGE 4/10 · PRD APPROVAL"
+          statusLabel="STAGE 3 OF 8 · PRD · DRAFTING"
           statusTone="cobalt"
           title="Software Factory UX"
           summary="Collaborative PRD workspace, inline threads, and Mastra execution visibility."

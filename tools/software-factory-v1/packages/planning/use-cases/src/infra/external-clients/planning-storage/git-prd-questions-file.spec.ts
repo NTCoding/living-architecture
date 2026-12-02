@@ -53,8 +53,8 @@ describe('questions file', () => {
       PROBLEM_DEFINITION_QUESTIONS,
     )
     await writeFile(
-      join(directory, 'questions', 'prd-drafting.yml'),
-      'epicSlug: epic-a\nstage: prd-drafting\nupdatedAt: 2026-11-30T10:00:00.000Z\nquestions: []\n',
+      join(directory, 'questions', 'prd.yml'),
+      'epicSlug: epic-a\nstage: prd\nupdatedAt: 2026-11-30T10:00:00.000Z\nquestions: []\n',
     )
     await writeFile(join(directory, 'questions', 'notes.txt'), 'not questions')
     await writeFile(join(directory, 'questions', 'handover.yml'), 'not a stage file')
@@ -62,10 +62,7 @@ describe('questions file', () => {
 
     const questions = await readGitPrdQuestionsFiles(directory)
 
-    expect(questions.map((entry) => entry.stage)).toStrictEqual([
-      'problem-definition',
-      'prd-drafting',
-    ])
+    expect(questions.map((entry) => entry.stage)).toStrictEqual(['problem-definition', 'prd'])
   })
 
   it('reads the answer under a question', async () => {
@@ -104,7 +101,7 @@ describe('questions file', () => {
       join(directory, 'questions', 'problem-definition.yml'),
       PROBLEM_DEFINITION_QUESTIONS,
     )
-    await writeFile(join(directory, 'questions', 'prd-drafting.yml'), PROBLEM_DEFINITION_QUESTIONS)
+    await writeFile(join(directory, 'questions', 'prd.yml'), PROBLEM_DEFINITION_QUESTIONS)
 
     await expect(readGitPrdQuestionsFiles(directory)).rejects.toBeInstanceOf(GitPrdFileContentError)
   })
@@ -137,8 +134,8 @@ describe('questions file', () => {
       PROBLEM_DEFINITION_QUESTIONS,
     )
     await writeFile(
-      join(directory, 'questions', 'prd-drafting.yml'),
-      'epicSlug: epic-a\nstage: prd-drafting\nupdatedAt: 2026-11-30T10:00:00.000Z\nquestions: []\n',
+      join(directory, 'questions', 'prd.yml'),
+      'epicSlug: epic-a\nstage: prd\nupdatedAt: 2026-11-30T10:00:00.000Z\nquestions: []\n',
     )
     await writeFile(join(directory, 'questions', 'notes.txt'), 'not questions')
     await writeFile(join(directory, 'questions', 'handover.yml'), 'not a stage file')
@@ -146,14 +143,14 @@ describe('questions file', () => {
 
     await removeGitPrdQuestionsFilesExceptStages({
       directoryPath: directory,
-      keptStages: ['prd-drafting'],
+      keptStages: ['prd'],
       reportFileRemovalFailure,
     })
 
     expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([
       {
         epicSlug: 'epic-a',
-        stage: 'prd-drafting',
+        stage: 'prd',
         updatedAt: '2026-11-30T10:00:00.000Z',
         questions: [],
       },

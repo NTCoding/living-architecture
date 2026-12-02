@@ -99,7 +99,7 @@ describe('factory question routes', () => {
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
       method: 'POST',
       body: JSON.stringify({
-        stage: 'prd-drafting',
+        stage: 'prd',
         answers: [{ questionId: 'q-who', answer: 'Anything.' }],
       }),
     })

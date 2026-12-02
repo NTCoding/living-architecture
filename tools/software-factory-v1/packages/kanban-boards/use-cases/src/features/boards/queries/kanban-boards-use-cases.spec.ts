@@ -15,7 +15,7 @@ function createTestAdapter(): SnapshotBoardSourceAdapter {
         code: 'EP-15',
         title: 'Software Factory UX',
         summary: 'Workspace.',
-        stage: 'prd-approval',
+        stage: 'prd',
         archiveState: 'active',
         openThreadCount: 2,
         unreadAgentEditCount: 1,

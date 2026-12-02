@@ -346,6 +346,15 @@ export class HttpSseFactoryClient implements FactoryClient {
     return unwrap(parseCommentThreadSnapshot(body), 'comment thread')
   }
 
+  async markCommentThreadRead(input: {
+    readonly epicSlug: string
+    readonly threadId: string
+  }): Promise<CommentThreadSnapshot> {
+    const path = threadPath(input.epicSlug, input.threadId, 'read')
+    const body = await this.readJson(path, { method: 'POST' })
+    return unwrap(parseCommentThreadSnapshot(body), 'comment thread')
+  }
+
   async reopenCommentThread(input: {
     readonly epicSlug: string
     readonly threadId: string

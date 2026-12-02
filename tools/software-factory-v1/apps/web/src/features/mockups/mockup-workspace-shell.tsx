@@ -5,15 +5,29 @@ import { ThreadMargin, type MockupThread } from './mockup-thread-card'
 const STAGE_LABELS = [
   'Problem definition',
   'Solution exploration',
-  'PRD drafting',
-  'PRD approval',
-  'Architecture drafting',
-  'Architecture approval',
+  'PRD',
+  'Architecture',
   'Dogfooding',
   'Delivery planning',
   'Task creation',
   'Planning complete',
 ]
+
+/** @riviere-role ui-component */
+export type MockupStagePhase = 'preparing' | 'drafting'
+
+const PHASE_LABELS: Readonly<Record<MockupStagePhase, string>> = {
+  preparing: 'PREPARING',
+  drafting: 'DRAFTING',
+}
+
+function stageSignalLabel(ordinal: number, label: string, phase?: MockupStagePhase | undefined): string {
+  const step = `STAGE ${String(ordinal)} OF ${String(STAGE_LABELS.length)} · ${label.toUpperCase()}`
+  if (phase === undefined) {
+    return step
+  }
+  return `${step} · ${PHASE_LABELS[phase]}`
+}
 
 /** @riviere-role ui-component */
 export function MockupEpicBadge(): ReactElement {
@@ -42,7 +56,7 @@ export function MockupStageRail({
       className="w-[210px] shrink-0 overflow-hidden rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] shadow-xs"
     >
       <div className="flex h-9 items-center justify-between border-b border-[var(--cad-line-soft)] pr-2 pl-3 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
-        <span>Stages (10)</span>
+        <span>{`Stages (${String(STAGE_LABELS.length)})`}</span>
         <span className="grid h-[22px] w-[22px] place-items-center rounded-cad border border-[var(--cad-line)] text-[var(--cad-ink-2)]">
           ‹
         </span>
@@ -85,19 +99,21 @@ export function MockupStageRail({
 export function MockupStageBar({
   ordinal,
   label,
+  phase,
   notify,
   fileName,
   action,
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
+  readonly phase?: MockupStagePhase | undefined
   readonly notify?: ReactElement | undefined
   readonly fileName: string
   readonly action?: ReactElement | undefined
 }>): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
-      <StatusSignal label={`STAGE ${String(ordinal)} OF 10 · ${label.toUpperCase()}`} tone="amber" />
+      <StatusSignal label={stageSignalLabel(ordinal, label, phase)} tone="amber" />
       <div className="flex items-center gap-3">
         <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">{fileName}</span>
         {notify}
@@ -130,6 +146,7 @@ function CommentsColumn({
 export function MockupWorkspace({
   ordinal,
   label,
+  phase,
   action,
   notify,
   fileName,
@@ -139,6 +156,7 @@ export function MockupWorkspace({
 }: Readonly<{
   readonly ordinal: number
   readonly label: string
+  readonly phase?: MockupStagePhase | undefined
   readonly action?: ReactElement | undefined
   readonly notify?: ReactElement | undefined
   readonly fileName: string
@@ -155,6 +173,7 @@ export function MockupWorkspace({
         <MockupStageBar
           ordinal={ordinal}
           label={label}
+          phase={phase}
           notify={notify}
           fileName={fileName}
           action={action}

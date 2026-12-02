@@ -1,0 +1,229 @@
+import type { KeyValueStorage } from '@software-factory/planning-use-cases'
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { LocalFactoryClient } from '../../runtime/local-factory-client'
+import { FactoryApp } from '../../shell/app'
+
+function createMemoryStorage(): KeyValueStorage {
+  const entries = new Map<string, string>()
+  return {
+    getItem: (key) => entries.get(key) ?? null,
+    setItem: (key, value) => {
+      entries.set(key, value)
+    },
+    removeItem: (key) => {
+      entries.delete(key)
+    },
+  }
+}
+
+interface CardPlacement {
+  readonly rowAfterStageStrip: boolean
+  readonly rowAddsNoInsetOfItsOwn: boolean
+  readonly cardAtMeasure: boolean
+}
+
+// A card padded, centred or given a height by the row that places it moves off the top edge the
+// step above it ended on, and a card narrowed away from the column's left edge leaves the reading
+// line in the middle of empty space. Both are the row's doing rather than the card's, so both are
+// read from the row here.
+const CARD_INSET_CLASS_PREFIXES = [
+  'min-h-',
+  'max-h-',
+  'p-',
+  'px-',
+  'py-',
+  'pt-',
+  'pb-',
+  'm-',
+  'mx-',
+  'my-',
+  'mt-',
+  'mb-',
+  'justify-',
+  'items-',
+  'place-content-',
+]
+
+function addsInset(className: string): boolean {
+  return CARD_INSET_CLASS_PREFIXES.some((prefix) => className.startsWith(prefix))
+}
+
+function isRowAfterStageStrip(card: Element | null): boolean {
+  const row = card?.parentElement ?? null
+  if (row === null) {
+    return false
+  }
+  const column = row.parentElement
+  return column !== null && Array.from(column.children).indexOf(row) === 1
+}
+
+function readCardPlacement(card: Element | null): CardPlacement {
+  const row = card?.parentElement ?? null
+  const rowClasses = typeof row?.className === 'string' ? row.className.split(/\s+/) : []
+  return {
+    rowAfterStageStrip: isRowAfterStageStrip(card),
+    rowAddsNoInsetOfItsOwn: rowClasses.length > 0 && !rowClasses.some(addsInset),
+    cardAtMeasure: rowClasses.includes('cad-prose-measure'),
+  }
+}
+
+describe('Epic Workspace planning-complete stage', () => {
+  it('shows the completion summary and no editor on the last stage', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
+
+    const summary = within(
+      await screen.findByRole('region', { name: 'Planning completion summary' }),
+    )
+    expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
+    expect(summary.getByText('Nothing else is needed from you.')).toBeInTheDocument()
+    expect([
+      document.querySelector('[contenteditable]'),
+      document.querySelector('.ProseMirror'),
+      screen.queryByText('prd.md'),
+      screen.queryByRole('textbox'),
+      summary.queryByRole('table'),
+    ]).toStrictEqual([null, null, null, null, null])
+  })
+
+  it('stands the confirmation on the top edge a document card stands on, at the card measure', async () => {
+    const documentStep = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const documentView = render(
+      <FactoryApp
+        client={documentStep}
+        initialEntries={['/epics/role-check-incremental-cache?stage=delivery-planning']}
+      />,
+    )
+    await screen.findByText('delivery.md')
+    const documentCard = readCardPlacement(document.querySelector('.cad-paper-surface'))
+    documentView.unmount()
+
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
+
+    const summary = await screen.findByRole('region', { name: 'Planning completion summary' })
+    const confirmationCard = readCardPlacement(summary.closest('.cad-glass-panel'))
+
+    // Both cards take the row directly under the stage strip with no inset of their own, so the
+    // confirmation starts on the top edge the document card starts on; the confirmation alone is
+    // held at the card measure instead of the column's full width.
+    expect({ documentCard, confirmationCard }).toStrictEqual({
+      documentCard: {
+        rowAfterStageStrip: true,
+        rowAddsNoInsetOfItsOwn: true,
+        cardAtMeasure: false,
+      },
+      confirmationCard: {
+        rowAfterStageStrip: true,
+        rowAddsNoInsetOfItsOwn: true,
+        cardAtMeasure: true,
+      },
+    })
+  })
+
+  it('keeps the document open on every stage that writes one', async () => {
+    const stages = [
+      'problem-definition',
+      'solution-exploration',
+      'prd',
+      'architecture',
+      'dogfooding',
+      'delivery-planning',
+    ]
+
+    for (const stage of stages) {
+      const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+      const view = render(
+        <FactoryApp client={client} initialEntries={[`/epics/software-factory-ux?stage=${stage}`]} />,
+      )
+
+      await screen.findByRole('heading', { name: 'Software Factory UX' })
+      const fileName = stage === 'delivery-planning' ? 'delivery.md' : `${stage}.md`
+      expect([
+        screen.queryByRole('region', { name: 'Planning completion summary' }),
+        document.querySelector('.ProseMirror'),
+        await screen.findByText(fileName),
+      ]).toStrictEqual([null, expect.anything(), expect.anything()])
+      view.unmount()
+    }
+  })
+
+  it('turns the last stage into the summary once the previous stage is approved', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    await client.createEpic({
+      title: 'Sample Epic',
+      summary: 'A standing sample epic.',
+      slug: 'sample-epic',
+    })
+
+    await approveSixStagesUpToTaskCreation(client)
+    const beforeApproval = render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
+    expect([
+      await screen.findByText(/STAGE 7 OF 8 · TASK CREATION/),
+      await screen.findByText('GITHUB ISSUE TRACKER · CONNECTED'),
+      document.querySelector('.ProseMirror'),
+      screen.queryByRole('region', { name: 'Planning completion summary' }),
+    ]).toStrictEqual([expect.anything(), expect.anything(), null, null])
+    beforeApproval.unmount()
+
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
+
+    const summary = within(
+      await screen.findByRole('region', { name: 'Planning completion summary' }),
+    )
+    expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
+    expect([
+      document.querySelector('[contenteditable]'),
+      screen.queryByRole('textbox'),
+      screen.queryByRole('button', { name: 'APPROVE' }),
+    ]).toStrictEqual([null, null, null])
+  })
+
+  it('puts the milestone tickets on the task creation step and nowhere on the confirmation step', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    await client.createEpic({
+      title: 'Sample Epic',
+      summary: 'A standing sample epic.',
+      slug: 'sample-epic',
+    })
+    await approveSixStagesUpToTaskCreation(client)
+
+    const taskCreation = render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
+    await screen.findByText(/STAGE 7 OF 8 · TASK CREATION/)
+    expect({
+      tickets: await screen.findByText('GITHUB ISSUE TRACKER · CONNECTED'),
+      confirmation: screen.queryByRole('region', { name: 'Planning completion summary' }),
+      editor: document.querySelector('.ProseMirror'),
+    }).toStrictEqual({ tickets: expect.anything(), confirmation: null, editor: null })
+    taskCreation.unmount()
+
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
+
+    await screen.findByRole('region', { name: 'Planning completion summary' })
+    expect([
+      screen.queryByText('GITHUB ISSUE TRACKER · CONNECTED'),
+      document.getElementById('milestone-tickets'),
+    ]).toStrictEqual([null, null])
+  })
+
+  // A new epic is created with every document drafted and no open threads, so each stage can be
+  // approved in turn; six approvals put the epic at task creation, the step before planning complete.
+  async function approveSixStagesUpToTaskCreation(client: LocalFactoryClient): Promise<void> {
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    const finalApproval = await client.transitionEpicStage({
+      epicSlug: 'sample-epic',
+      action: 'approve-draft',
+    })
+    expect(finalApproval.stage).toBe('task-creation')
+  }
+
+})

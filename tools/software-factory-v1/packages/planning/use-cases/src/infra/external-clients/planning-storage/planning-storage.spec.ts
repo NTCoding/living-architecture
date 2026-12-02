@@ -50,12 +50,12 @@ describe('planning storage external clients', () => {
     const client = new InMemoryPlanningStorageClient({
       ...seed,
       agentRequests: {
-        'eclair-filters': [{ job: 'answers-sent', stage: 'architecture-drafting' }],
+        'eclair-filters': [{ job: 'answers-sent', stage: 'architecture' }],
       },
     })
 
     expect((await client.getEpicRecord('eclair-filters'))?.agentRequests).toStrictEqual([
-      { job: 'answers-sent', stage: 'architecture-drafting' },
+      { job: 'answers-sent', stage: 'architecture' },
     ])
     expect((await client.getEpicRecord('software-factory-ux'))?.agentRequests).toStrictEqual([])
   })
@@ -87,11 +87,11 @@ describe('planning storage external clients', () => {
 
     await client.saveEpicRecord({
       ...first,
-      agentRequests: [{ job: 'answers-sent', stage: 'prd-drafting' }],
+      agentRequests: [{ job: 'answers-sent', stage: 'prd' }],
     })
 
     const reloaded = await client.getEpicRecord(first.epic.slug)
-    expect(reloaded?.agentRequests).toStrictEqual([{ job: 'answers-sent', stage: 'prd-drafting' }])
+    expect(reloaded?.agentRequests).toStrictEqual([{ job: 'answers-sent', stage: 'prd' }])
   })
 
   it('falls back to the canonical fixtures when the stored agent requests are unreadable', async () => {
@@ -100,7 +100,7 @@ describe('planning storage external clients', () => {
     const unreadableAgentRequests = [
       null,
       [],
-      { 'eclair-filters': [{ job: 'sing-a-song', stage: 'prd-drafting' }] },
+      { 'eclair-filters': [{ job: 'sing-a-song', stage: 'prd' }] },
     ]
 
     for (const agentRequests of unreadableAgentRequests) {

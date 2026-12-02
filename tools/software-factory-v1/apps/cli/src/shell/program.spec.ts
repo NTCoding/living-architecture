@@ -72,7 +72,7 @@ async function seedEpic(): Promise<GitPrdStorageOptions> {
         code: 'EP-15',
         title: 'Software Factory UX',
         summary: 'One workspace for planning and delivery.',
-        stage: 'prd-approval',
+        stage: 'prd',
         archiveState: 'active',
         githubIssueNumbers: [501],
         updatedAt: '2026-11-20T10:00:00.000Z',
@@ -196,7 +196,7 @@ describe('factory-plan command output', () => {
 
     expect(exitCode).toBe(0)
     expect(stdoutLines.at(0)).toBe(
-      'software-factory-ux · EP-15 · prd-approval · active · 1 open threads · 0 unread edits',
+      'software-factory-ux · EP-15 · prd · active · 1 open threads · 0 unread edits',
     )
   })
 

@@ -14,6 +14,11 @@ export {
   type CreateEpicResult,
 } from './features/planning/commands/create-epic'
 export {
+  MarkCommentThreadRead,
+  type MarkCommentThreadReadInput,
+  type MarkCommentThreadReadResult,
+} from './features/planning/commands/mark-comment-thread-read'
+export {
   RecordAgentEdit,
   type RecordAgentEditInput,
   type RecordAgentEditResult,

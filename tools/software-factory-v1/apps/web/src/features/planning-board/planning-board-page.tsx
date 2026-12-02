@@ -1,7 +1,9 @@
-import type {
-  PlanningBoard,
-  PlanningBoardGrouping,
+import {
+  PLANNING_BOARD_GROUPINGS,
+  type PlanningBoard,
+  type PlanningBoardGrouping,
 } from '@software-factory/kanban-boards-published-language'
+import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import { useEffect, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -15,26 +17,44 @@ import {
 } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 
-const COLUMN_DESCRIPTIONS: Readonly<Record<string, string>> = {
+const STAGE_DESCRIPTIONS: Readonly<Record<PlanningStage, string>> = {
+  'problem-definition': 'Stage 1 of 8: define the user problem and constraints.',
+  'solution-exploration': 'Stage 2 of 8: compare candidate approaches.',
+  prd: 'Stage 3 of 8: draft and approve the Product Requirements Document.',
+  architecture: 'Stage 4 of 8: design and approve the technical architecture.',
+  dogfooding: 'Stage 5 of 8: validate the design with prototypes or early runs.',
+  'delivery-planning': 'Stage 6 of 8: sequence milestones and rollout steps.',
+  'task-creation': 'Stage 7 of 8: create GitHub milestone tickets from the delivery plan.',
+  'planning-complete': 'Stage 8 of 8: all planning documents approved and tickets ready.',
+}
+
+const GROUPED_DESCRIPTIONS: Readonly<Record<string, string>> = {
   discovery: 'Problem definition and solution exploration stages.',
-  prd: 'Product Requirements Document drafting and approval stages.',
-  architecture: 'Architecture drafting and approval stages.',
+  prd: 'The Product Requirements Document stage.',
+  architecture: 'The architecture stage.',
   delivery: 'Dogfooding and delivery plan stages.',
   tasks: 'Task breakdown before implementation begins.',
-  'problem-definition': 'Stage 1 of 10: define the user problem and constraints.',
-  'solution-exploration': 'Stage 2 of 10: compare candidate approaches.',
-  'prd-drafting': 'Stage 3 of 10: draft the Product Requirements Document.',
-  'prd-approval': 'Stage 4 of 10: director review and sign-off on the PRD.',
-  'architecture-drafting': 'Stage 5 of 10: design the technical architecture.',
-  'architecture-approval': 'Stage 6 of 10: director review and sign-off on the architecture.',
-  dogfooding: 'Stage 7 of 10: validate the design with prototypes or early runs.',
-  'delivery-planning': 'Stage 8 of 10: sequence milestones and rollout steps.',
-  'task-creation': 'Stage 9 of 10: create GitHub milestone tickets from the delivery plan.',
-  'planning-complete': 'Stage 10 of 10: all planning documents approved and tickets ready.',
+}
+
+function parsePlanningStage(columnId: string): PlanningStage | undefined {
+  return PLANNING_STAGES.find((stage) => stage === columnId)
+}
+
+function isPlanningBoardGrouping(value: string): value is PlanningBoardGrouping {
+  return PLANNING_BOARD_GROUPINGS.some((grouping) => grouping === value)
+}
+
+function resolveColumnDescription(grouping: string, columnId: string): string | undefined {
+  if (isPlanningBoardGrouping(grouping) && grouping === '5-grouped') {
+    return GROUPED_DESCRIPTIONS[columnId]
+  }
+  const stage = parsePlanningStage(columnId)
+  return stage === undefined ? undefined : STAGE_DESCRIPTIONS[stage]
 }
 
 function renderPlanningContent(
   board: PlanningBoard | null,
+  grouping: PlanningBoardGrouping,
   errorMessage: string | undefined,
   gridClass: string,
   onRetry: () => void,
@@ -68,7 +88,7 @@ function renderPlanningContent(
         {board.columns.map((column) => (
           <GlassPanel key={column.id} padding="sm">
             <div
-              title={COLUMN_DESCRIPTIONS[column.id]}
+              title={resolveColumnDescription(grouping, column.id)}
               className="mb-2.5 flex items-center justify-between gap-2 border-b-2 border-b-[var(--cad-navy)] pb-2 font-mono text-[11px] font-semibold uppercase"
             >
               <span>{column.label}</span>
@@ -100,7 +120,9 @@ function renderPlanningContent(
                           label={`${String(card.unreadAgentEditCount)} edits`}
                         />
                       ) : (
-                        <span title={`Last updated ${updatedDate}`}>{`Updated ${updatedDate}`}</span>
+                        <span
+                          title={`Last updated ${updatedDate}`}
+                        >{`Updated ${updatedDate}`}</span>
                       )
                     }
                     onClick={() => {
@@ -139,9 +161,7 @@ export function PlanningBoardPage(): ReactElement {
       })
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
-          setErrorMessage(
-            error instanceof Error ? error.message : 'Unable to load planning board.',
-          )
+          setErrorMessage(error instanceof Error ? error.message : 'Unable to load planning board.')
           markServerOffline()
         }
       })
@@ -157,25 +177,30 @@ export function PlanningBoardPage(): ReactElement {
 
   return (
     <section aria-label="Planning Board">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Planning Board
-          </h1>
-        </div>
-        <SegmentedControl
-          ariaLabel="Planning stage grouping"
-          value={grouping}
-          onValueChange={setGrouping}
-          options={[
-            { value: '5-grouped', label: '5 GROUPED' },
-            { value: '10-stage', label: 'ALL 10 STAGES' },
-          ]}
-        />
+      <div className="mb-3.5">
+        <GlassPanel padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+                Planning Board
+              </h1>
+            </div>
+            <SegmentedControl
+              ariaLabel="Planning stage grouping"
+              value={grouping}
+              onValueChange={setGrouping}
+              options={[
+                { value: '5-grouped', label: '5 GROUPED' },
+                { value: 'stage-by-stage', label: 'ALL STAGES' },
+              ]}
+            />
+          </div>
+        </GlassPanel>
       </div>
 
       {renderPlanningContent(
         board,
+        grouping,
         errorMessage,
         gridClass,
         () => {

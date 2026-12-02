@@ -55,9 +55,7 @@ function renderArchiveContent(
         key: entry.slug,
         primary: (
           <span>
-            <span className="mr-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
-              {entry.code}
-            </span>
+            <span className="mr-2 font-mono text-[11px] text-[var(--cad-ink-2)]">{entry.code}</span>
             <strong className="text-[var(--cad-ink)]">{entry.title}</strong>
             <span className="ml-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
               {`${String(entry.mergedTicketCount)}/${String(entry.totalTicketCount)} tickets merged`}
@@ -107,12 +105,16 @@ export function ShippedArchivePage(): ReactElement {
 
   return (
     <section aria-label="Shipped Epics">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Shipped Epics
-          </h1>
-        </div>
+      <div className="mb-3.5">
+        <GlassPanel padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+                Shipped Epics
+              </h1>
+            </div>
+          </div>
+        </GlassPanel>
       </div>
 
       {renderArchiveContent(

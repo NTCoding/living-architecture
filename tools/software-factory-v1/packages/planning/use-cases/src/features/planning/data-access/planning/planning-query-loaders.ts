@@ -1,3 +1,4 @@
+import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
   PLANNING_DOCUMENT_TYPES,
   type ArchiveState,
@@ -22,10 +23,8 @@ import { PlanningDocumentMissingError } from './planning-document-missing-error'
 const ACTIVE_DOC_BY_STAGE: Readonly<Record<PlanningStage, PlanningDocumentType>> = {
   'problem-definition': 'problem-definition',
   'solution-exploration': 'solution-exploration',
-  'prd-drafting': 'prd',
-  'prd-approval': 'prd',
-  'architecture-drafting': 'architecture',
-  'architecture-approval': 'architecture',
+  prd: 'prd',
+  architecture: 'architecture',
   dogfooding: 'dogfooding',
   'delivery-planning': 'delivery',
   'task-creation': 'delivery',
@@ -33,12 +32,18 @@ const ACTIVE_DOC_BY_STAGE: Readonly<Record<PlanningStage, PlanningDocumentType>>
 }
 
 function toSummary(record: StoredEpicRecord): EpicListQueryModel['epics'][number] {
+  const phase = PlanningProgress.fromSnapshots({
+    stage: record.epic.stage,
+    documents: record.documents,
+    questions: record.questions,
+  }).phase()
   return {
     slug: record.epic.slug,
     code: record.epic.code,
     title: record.epic.title,
     summary: record.epic.summary,
     stage: record.epic.stage,
+    ...(phase === undefined ? {} : { phase }),
     archiveState: record.epic.archiveState,
     openThreadCount: record.threads.filter((thread) => thread.status === 'open').length,
     unreadAgentEditCount: record.agentEdits.filter((edit) => !edit.acknowledged).length,

@@ -15,6 +15,7 @@ import {
   InMemoryPlanningStorageClient,
   ListCommentThreads,
   ListEpics,
+  MarkCommentThreadRead,
   PlanningDocumentLoader,
   PlanningDocumentMissingError,
   ReadPlanningDocument,
@@ -62,7 +63,7 @@ describe('planning commands via EpicRepository', () => {
       docType: 'prd',
       markdown: 'Keep cache deterministic across CI runs.',
       expectedRevision: initialPrd.document.revision,
-      status: 'in-review',
+      status: 'draft',
       nowIso: '2026-11-29T10:01:00.000Z',
     })
     const createdThread = await new CreateCommentThread(epics).execute({
@@ -103,9 +104,87 @@ describe('planning commands via EpicRepository', () => {
       status: 'open',
     })
 
-    expect(saved.document.status).toBe('in-review')
+    expect(saved.document.status).toBe('draft')
     expect(reopened.thread.status).toBe('open')
     expect(listedThreads.threads).toHaveLength(1)
+  })
+
+  it('marks a thread read through the aggregate and stores the newest message as the read mark', async () => {
+    const { epics, listLoader, workspaceLoader } = setupPlanningStack()
+
+    const created = await new CreateEpic(epics, listLoader).execute({
+      title: 'Role Cache Engine',
+      summary: 'Speeds up incremental AST checks.',
+      nowIso: '2026-11-29T10:00:00.000Z',
+    })
+    const createdThread = await new CreateCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      anchor: {
+        quote: 'deterministic across CI',
+        prefix: 'Keep cache ',
+        suffix: ' runs.',
+        headingPath: '## Cache',
+      },
+      body: 'Confirm cache key.',
+      threadId: 'T-99',
+      messageId: 'm-99',
+      nowIso: '2026-11-29T10:02:00.000Z',
+    })
+    await new ReplyToCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+      author: 'agent',
+      body: 'Key uses SHA-256.',
+      messageId: 'm-100',
+      nowIso: '2026-11-29T10:03:00.000Z',
+    })
+
+    const marked = await new MarkCommentThreadRead(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+    })
+    const workspace = await new GetEpicWorkspace(workspaceLoader).execute({
+      epicSlug: created.epic.slug,
+    })
+
+    expect(marked.thread.lastReadMessageId).toBe('m-100')
+    expect(workspace.threads[0]?.lastReadMessageId).toBe('m-100')
+  })
+
+  it('leaves the stored read mark alone when the thread is already read to its newest message', async () => {
+    const { epics, listLoader } = setupPlanningStack()
+
+    const created = await new CreateEpic(epics, listLoader).execute({
+      title: 'Role Cache Engine',
+      summary: 'Speeds up incremental AST checks.',
+      nowIso: '2026-11-29T10:00:00.000Z',
+    })
+    const createdThread = await new CreateCommentThread(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      anchor: {
+        quote: 'deterministic across CI',
+        prefix: 'Keep cache ',
+        suffix: ' runs.',
+        headingPath: '## Cache',
+      },
+      body: 'Confirm cache key.',
+      threadId: 'T-99',
+      messageId: 'm-99',
+      nowIso: '2026-11-29T10:02:00.000Z',
+    })
+    await new MarkCommentThreadRead(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+    })
+
+    const markedAgain = await new MarkCommentThreadRead(epics).execute({
+      epicSlug: created.epic.slug,
+      threadId: createdThread.thread.id,
+    })
+
+    expect(markedAgain.thread.lastReadMessageId).toBe('m-99')
   })
 
   it('records and acknowledges agent edits, transitions stages, and loads workspaces', async () => {
@@ -130,13 +209,13 @@ describe('planning commands via EpicRepository', () => {
     })
     await new TransitionEpicStage(epics).execute({
       epicSlug: created.epic.slug,
-      action: 'approve-current',
+      action: 'approve-draft',
       nowIso: '2026-11-29T10:07:00.000Z',
     })
     const setStageResult = await new TransitionEpicStage(epics).execute({
       epicSlug: created.epic.slug,
       action: 'set-stage',
-      targetStage: 'prd-drafting',
+      targetStage: 'prd',
       nowIso: '2026-11-29T10:08:00.000Z',
     })
     const workspace = await new GetEpicWorkspace(workspaceLoader).execute({
@@ -145,7 +224,7 @@ describe('planning commands via EpicRepository', () => {
     const activeEpics = await new ListEpics(listLoader).execute({ archiveState: 'active' })
 
     expect(acked.notice.acknowledged).toBe(true)
-    expect(setStageResult.epic.stage).toBe('prd-drafting')
+    expect(setStageResult.epic.stage).toBe('prd')
     expect(workspace.documents).toHaveLength(6)
     expect(activeEpics.epics.some((item) => item.slug === created.epic.slug)).toBe(true)
   })

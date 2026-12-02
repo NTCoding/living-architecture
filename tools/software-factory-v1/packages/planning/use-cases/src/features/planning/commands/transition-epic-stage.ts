@@ -5,7 +5,7 @@ import type { EpicRepository } from '../data-access/planning/epic-repository'
 /** @riviere-role command-use-case-input */
 export interface TransitionEpicStageInput {
   readonly epicSlug: string
-  readonly action: 'approve-current' | 'set-stage' | 'ship'
+  readonly action: 'approve-draft' | 'set-stage' | 'ship'
   readonly targetStage?: PlanningStage
   readonly nowIso?: string
 }
@@ -22,8 +22,8 @@ export class TransitionEpicStage {
   async execute(input: TransitionEpicStageInput): Promise<TransitionEpicStageResult> {
     const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
-    if (input.action === 'approve-current') {
-      epic.approveCurrentStage(nowIso)
+    if (input.action === 'approve-draft') {
+      epic.approveDraft(nowIso)
     } else if (input.action === 'ship') {
       epic.ship(nowIso)
     } else {

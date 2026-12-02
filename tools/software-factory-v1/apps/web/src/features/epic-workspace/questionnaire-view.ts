@@ -1,5 +1,4 @@
 import type {
-  PlanningDocumentSnapshot,
   PlanningQuestion,
   PlanningStage,
   PlanningStageQuestions,
@@ -69,32 +68,28 @@ function currentRound(
 /** @riviere-role ui-state-hook */
 export function resolveQuestionnaireView(input: {
   readonly questions: readonly PlanningStageQuestions[]
-  readonly epicStage: string
   readonly selectedRailRow: PlanningStageRailRow | undefined
-  readonly activeDocument: PlanningDocumentSnapshot | undefined
 }): QuestionnaireView | undefined {
-  const stageQuestions = input.questions.find((questions) => questions.stage === input.epicStage)
+  const row = input.selectedRailRow
+  const phase = row?.phase
+  if (row === undefined || phase === undefined) {
+    return undefined
+  }
+  if (phase.status !== 'preparing' || phase.preparation !== 'questionnaire') {
+    return undefined
+  }
+  if (phase.waitingOn !== 'you') {
+    return undefined
+  }
+  const stageQuestions = input.questions.find((questions) => questions.stage === row.stage)
   if (stageQuestions === undefined) {
-    return undefined
-  }
-  const selectedRailRow = input.selectedRailRow
-  if (selectedRailRow === undefined) {
-    return undefined
-  }
-  if (selectedRailRow.stage !== input.epicStage) {
-    return undefined
-  }
-  const hasUnansweredQuestion = stageQuestions.questions.some(
-    (question) => question.answer === undefined,
-  )
-  if (input.activeDocument !== undefined && !hasUnansweredQuestion) {
     return undefined
   }
   const rounds = roundsOfQuestions(stageQuestions.questions)
   const answeredRounds = sentRounds(rounds)
   return {
     stage: stageQuestions.stage,
-    stageLabel: selectedRailRow.label,
+    stageLabel: row.label,
     sentRounds: answeredRounds,
     currentRound: currentRound(rounds, answeredRounds.length),
   }

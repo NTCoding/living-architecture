@@ -62,6 +62,7 @@ function withSubscription(
     replyToCommentThread: (i) => inner.replyToCommentThread(i),
     resolveCommentThread: (i) => inner.resolveCommentThread(i),
     reopenCommentThread: (i) => inner.reopenCommentThread(i),
+    markCommentThreadRead: (i) => inner.markCommentThreadRead(i),
     sendPlanningStageAnswers: (i) => inner.sendPlanningStageAnswers(i),
     acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
     ...(overrides?.getRuntimeEnvironment === undefined
@@ -250,7 +251,7 @@ describe('software-factory web app shell and design system workbench', () => {
     await client.transitionEpicStage({
       epicSlug: workspace.epic.slug,
       action: 'set-stage',
-      targetStage: 'architecture-drafting',
+      targetStage: 'architecture',
     })
     const [firstEdit] = workspace.agentEdits
     const [firstRun] = await client.listExecutionRuns()

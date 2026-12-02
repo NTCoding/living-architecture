@@ -17,7 +17,7 @@ export const EPIC = {
   code: 'EP-01',
   title: 'Epic A',
   summary: 'Summary',
-  stage: 'prd-approval',
+  stage: 'prd',
   archiveState: 'active',
   githubIssueNumbers: [501],
   updatedAt: '2026-11-29T09:00:00.000Z',
@@ -51,10 +51,8 @@ export const STAGE_RAIL_ROW = {
   label: 'Problem definition',
   agentWork: 'Interviews you about the problem.',
   state: 'current',
-  humanGate: 'conversation-and-approval',
   documentType: 'problem-definition',
-  waiting: { status: 'answers', documentType: 'problem-definition' },
-  returnsTo: [],
+  phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
 }
 
 export const NOTICE = {
@@ -80,7 +78,7 @@ export const ALL_EPICS_CARD = {
   title: 'Epic A',
   summary: 'Summary',
   column: 'planning',
-  stage: 'prd-approval',
+  stage: 'prd',
   openThreadCount: 0,
   mergedTicketCount: 0,
   totalTicketCount: 0,
@@ -94,7 +92,7 @@ export const PLANNING_CARD = {
   code: 'EP-01',
   title: 'Epic A',
   summary: 'Summary',
-  stage: 'prd-approval',
+  stage: 'prd',
   openThreadCount: 0,
   unreadAgentEditCount: 0,
   updatedAt: '2026-11-29T09:00:00.000Z',

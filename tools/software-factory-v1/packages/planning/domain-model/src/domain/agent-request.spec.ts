@@ -6,7 +6,7 @@ const EPIC_SNAPSHOT = {
   code: 'EP-15',
   title: 'Software Factory UX',
   summary: 'Collaborative workspace.',
-  stage: 'prd-approval',
+  stage: 'prd',
   archiveState: 'active',
   githubIssueNumbers: [],
   updatedAt: '2026-11-30T10:00:00.000Z',
@@ -14,13 +14,13 @@ const EPIC_SNAPSHOT = {
 
 describe('AgentRequest', () => {
   it('holds the job and the stage an event asked the agent to work on', () => {
-    const request = AgentRequest.fromEpicEvent({ job: 'answers-sent', stage: 'prd-approval' })
+    const request = AgentRequest.fromEpicEvent({ job: 'answers-sent', stage: 'prd' })
 
-    expect(request.toSnapshot()).toStrictEqual({ job: 'answers-sent', stage: 'prd-approval' })
+    expect(request.toSnapshot()).toStrictEqual({ job: 'answers-sent', stage: 'prd' })
   })
 
   it('keeps a request read from the agent requests file unchanged', () => {
-    const snapshot = { job: 'comment-raised', stage: 'prd-drafting' } as const
+    const snapshot = { job: 'comment-raised', stage: 'prd' } as const
 
     expect(AgentRequest.fromSnapshot(snapshot).toSnapshot()).toStrictEqual(snapshot)
   })
@@ -32,14 +32,14 @@ describe('AgentRequest', () => {
       threads: [],
       agentEdits: [],
       questions: [],
-      agentRequests: [{ job: 'comment-raised', stage: 'prd-drafting' }],
+      agentRequests: [{ job: 'comment-raised', stage: 'prd' }],
     })
 
-    epic.requestAgentWork({ job: 'answers-sent', stage: 'prd-approval' })
+    epic.requestAgentWork({ job: 'answers-sent', stage: 'prd' })
 
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([
-      { job: 'comment-raised', stage: 'prd-drafting' },
-      { job: 'answers-sent', stage: 'prd-approval' },
+      { job: 'comment-raised', stage: 'prd' },
+      { job: 'answers-sent', stage: 'prd' },
     ])
   })
 
@@ -52,9 +52,9 @@ describe('AgentRequest', () => {
       nowIso: '2026-11-30T10:00:00.000Z',
     })
 
-    const added = epic.requestAgentWork({ job: 'agent-notified', stage: 'prd-approval' })
+    const added = epic.requestAgentWork({ job: 'agent-notified', stage: 'prd' })
 
-    expect(added).toStrictEqual({ job: 'agent-notified', stage: 'prd-approval' })
+    expect(added).toStrictEqual({ job: 'agent-notified', stage: 'prd' })
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([added])
   })
 })

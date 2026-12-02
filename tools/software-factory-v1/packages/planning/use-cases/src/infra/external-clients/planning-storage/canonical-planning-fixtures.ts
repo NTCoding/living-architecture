@@ -74,7 +74,7 @@ The Software Factory unifies collaborative planning documents, GitHub milestone 
 
 The Living Architecture Software Factory adopts **Living CAD — Navy Command Frame & X-Axis Ruler**: static precision drafting chrome paired with refractive frosted glass panels and connected flow-node topology.
 
-Click **Milestone Tickets** above to view epic-scoped GitHub issues grouped by milestone.`
+The milestone tickets for this epic are grouped at stage 8, Planning complete.`
 
 const SOFTWARE_FACTORY_DELIVERY = `# Delivery Plan: Software Factory UX
 
@@ -137,7 +137,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       title: 'Software Factory UX',
       summary:
         'Collaborative PRD workspace, inline agent threads, and Mastra execution visibility.',
-      stage: 'prd-approval',
+      stage: 'prd',
       archiveState: 'active',
       githubMilestone: 'software-factory-ux',
       githubIssueNumbers: [501, 502, 503, 504],
@@ -158,7 +158,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       code: 'EP-17',
       title: 'Éclair Filters',
       summary: 'Interactive flow filtering and subdomain slicing inside Éclair.',
-      stage: 'architecture-drafting',
+      stage: 'architecture',
       archiveState: 'active',
       githubIssueNumbers: [],
       updatedAt: '2026-11-27T14:20:00.000Z',
@@ -236,7 +236,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       'software-factory-ux',
       'Software Factory UX',
       'Collaborative PRD workspace, inline agent threads, and Mastra execution visibility.',
-      'in-review',
+      'draft',
       '2026-11-28T10:15:00.000Z',
       {
         prd: SOFTWARE_FACTORY_PRD,
@@ -258,7 +258,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       'draft',
       '2026-11-27T14:20:00.000Z',
       {},
-    ),
+    ).filter((document) => document.docType !== 'architecture'),
     ...buildStandardDocs(
       'role-check-incremental-cache',
       'Role Check Incremental Cache',

@@ -248,9 +248,7 @@ export function ExecutionBoardPage(): ReactElement {
       })
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
-          setErrorMessage(
-            error instanceof Error ? error.message : 'Failed to load active runs.',
-          )
+          setErrorMessage(error instanceof Error ? error.message : 'Failed to load active runs.')
           markServerOffline()
         }
       })
@@ -289,33 +287,35 @@ export function ExecutionBoardPage(): ReactElement {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            In Progress
-          </h1>
-          <p className="text-[12.5px] text-[var(--cad-ink)]">
-            Track automated implementation runs across your open tickets.
-          </p>
-        </div>
+      <GlassPanel padding="sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+              In Progress
+            </h1>
+            <p className="text-[12.5px] text-[var(--cad-ink)]">
+              Track automated implementation runs across your open tickets.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <EpicFilter
-            epicSlugs={allEpicSlugs}
-            selectedSlug={epicFilter}
-            onChange={handleEpicFilterChange}
-          />
-          <SegmentedControl
-            ariaLabel="Execution view mode"
-            options={[
-              { value: 'board', label: 'BOARD' },
-              { value: 'list', label: 'LIST' },
-            ]}
-            value={viewMode}
-            onValueChange={setViewMode}
-          />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <EpicFilter
+              epicSlugs={allEpicSlugs}
+              selectedSlug={epicFilter}
+              onChange={handleEpicFilterChange}
+            />
+            <SegmentedControl
+              ariaLabel="Execution view mode"
+              options={[
+                { value: 'board', label: 'BOARD' },
+                { value: 'list', label: 'LIST' },
+              ]}
+              value={viewMode}
+              onValueChange={setViewMode}
+            />
+          </div>
         </div>
-      </div>
+      </GlassPanel>
 
       {errorMessage === undefined ? (
         <Fragment />

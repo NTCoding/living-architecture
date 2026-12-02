@@ -57,7 +57,6 @@
     "@fontsource/inter": "^5.1.0",
     "@fontsource/space-grotesk": "^5.1.0",
     "@radix-ui/react-dialog": "^1.1.2",
-    "@radix-ui/react-tabs": "^1.1.1",
     "@software-factory/execution-telemetry-published-language": "workspace:*",
     "@software-factory/execution-telemetry-use-cases": "workspace:*",
     "@software-factory/inbox-published-language": "workspace:*",

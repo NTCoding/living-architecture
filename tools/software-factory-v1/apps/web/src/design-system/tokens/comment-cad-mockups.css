@@ -1,0 +1,239 @@
+:root {
+  --cad-navy-ink: #f1f6fd;
+  --cad-navy-muted-hi: #aec7e6;
+  --cad-navy-blue-ink: #7cc0ff;
+  --cad-navy-teal-ink: #5eead4;
+}
+
+/* Option 01 — Liquid Glass Prism */
+.cad-prism-card {
+  position: relative;
+  border-radius: var(--cad-radius);
+  background-color: rgba(230, 241, 255, 0.62);
+  background-image: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(222, 238, 255, 0.48) 46%,
+    rgba(202, 230, 255, 0.66) 100%
+  );
+  backdrop-filter: blur(26px) saturate(210%);
+  -webkit-backdrop-filter: blur(26px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 26px 52px -14px rgba(9, 21, 38, 0.24),
+    0 10px 22px -6px rgba(0, 102, 255, 0.16),
+    0 2px 4px rgba(9, 21, 38, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -2px 0 rgba(0, 102, 255, 0.24);
+}
+
+.cad-prism-card-active {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 1);
+  box-shadow:
+    0 34px 62px -14px rgba(9, 21, 38, 0.3),
+    0 14px 28px -6px rgba(0, 102, 255, 0.24),
+    0 0 0 1px rgba(0, 102, 255, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 0 rgba(0, 102, 255, 0.4);
+}
+
+.cad-prism-card-recessed {
+  background-color: rgba(238, 245, 254, 0.54);
+  background-image: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(228, 239, 252, 0.42) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 10px 22px -10px rgba(9, 21, 38, 0.14),
+    0 2px 6px -2px rgba(9, 21, 38, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(11, 22, 38, 0.08);
+}
+
+.cad-prism-quote-well {
+  border-radius: var(--cad-radius-inner);
+  background-color: rgba(232, 241, 252, 0.65);
+  border: 1px solid rgba(11, 22, 38, 0.08);
+  box-shadow: inset 0 1px 3px rgba(9, 21, 38, 0.07);
+}
+
+/* Option 02 — Navy Telemetry Slate */
+.cad-navy-slate {
+  position: relative;
+  border-radius: var(--cad-radius);
+  background-color: rgba(9, 21, 38, 0.94);
+  background-image: linear-gradient(
+    155deg,
+    rgba(30, 58, 95, 0.55) 0%,
+    rgba(18, 35, 59, 0.28) 42%,
+    rgba(9, 21, 38, 0.12) 100%
+  );
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(148, 178, 216, 0.24);
+  box-shadow:
+    0 28px 54px -12px rgba(9, 21, 38, 0.38),
+    0 10px 20px -6px rgba(9, 21, 38, 0.24),
+    inset 0 1px 0 rgba(148, 178, 216, 0.38),
+    inset 1px 0 0 rgba(148, 178, 216, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.cad-navy-slate-active {
+  transform: translateY(-2px);
+  border-color: rgba(124, 192, 255, 0.48);
+  box-shadow:
+    0 32px 60px -12px rgba(9, 21, 38, 0.46),
+    0 12px 26px -6px rgba(0, 102, 255, 0.24),
+    0 0 0 1px rgba(0, 102, 255, 0.45),
+    inset 0 1px 0 rgba(124, 192, 255, 0.58),
+    inset 1px 0 0 rgba(148, 178, 216, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.cad-navy-slate-recessed {
+  background-color: rgba(15, 31, 54, 0.9);
+  background-image: linear-gradient(
+    160deg,
+    rgba(30, 58, 95, 0.36) 0%,
+    rgba(15, 31, 54, 0.16) 100%
+  );
+  border-color: rgba(148, 178, 216, 0.2);
+  box-shadow:
+    0 12px 24px -10px rgba(9, 21, 38, 0.28),
+    0 3px 8px -3px rgba(9, 21, 38, 0.18),
+    inset 0 1px 0 rgba(148, 178, 216, 0.26);
+}
+
+.cad-navy-quote-well {
+  border-radius: var(--cad-radius-inner);
+  background-color: #060e1b;
+  border: 1px solid rgba(148, 178, 216, 0.16);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.cad-navy-divider {
+  border-color: rgba(148, 178, 216, 0.18);
+}
+
+/* Option 04 — Tinted Liquid Glass Dock */
+.cad-liquid-dock {
+  position: relative;
+  border-radius: var(--cad-radius);
+  background-color: rgba(232, 242, 254, 0.56);
+  background-image: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(214, 232, 255, 0.44) 55%,
+    rgba(204, 238, 244, 0.46) 100%
+  );
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 12px 32px -10px rgba(9, 21, 38, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 28px rgba(0, 102, 255, 0.06);
+}
+
+.cad-dock-ruler {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(0, 102, 255, 0.24) 0,
+    rgba(0, 102, 255, 0.24) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+}
+
+.cad-dock-extruded {
+  position: relative;
+  z-index: 10;
+  border-radius: var(--cad-radius);
+  background-color: rgba(252, 254, 255, 0.94);
+  background-image: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(238, 246, 255, 0.88) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(0, 102, 255, 0.34);
+  box-shadow:
+    -12px 16px 32px -10px rgba(9, 21, 38, 0.22),
+    0 22px 42px -12px rgba(9, 21, 38, 0.22),
+    0 6px 14px -4px rgba(0, 102, 255, 0.14),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(0, 102, 255, 0.18);
+}
+
+.cad-dock-flush {
+  border-radius: var(--cad-radius);
+  background-color: rgba(244, 249, 255, 0.62);
+  border: 1px solid rgba(11, 22, 38, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+/* Option 05 — Layered Acetate Deck */
+.cad-acetate-back {
+  border-radius: var(--cad-radius);
+  background-color: rgba(230, 240, 253, 0.72);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.65) 0%,
+    rgba(216, 232, 252, 0.55) 100%
+  );
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 26px -10px rgba(9, 21, 38, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.cad-acetate-front {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cad-radius);
+  background-color: rgba(248, 251, 255, 0.9);
+  background-image: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(236, 245, 255, 0.78) 100%
+  );
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 30px 56px -14px rgba(9, 21, 38, 0.28),
+    0 10px 22px -6px rgba(0, 102, 255, 0.14),
+    0 0 0 1px rgba(11, 22, 38, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.cad-acetate-cap {
+  background-color: var(--cad-navy);
+  background-image: linear-gradient(90deg, var(--cad-navy) 0%, var(--cad-navy-2) 100%);
+  border-bottom: 1px solid rgba(124, 192, 255, 0.34);
+}
+
+.cad-acetate-index-active {
+  border-radius: var(--cad-radius);
+  background-color: var(--cad-navy);
+  border: 1px solid var(--cad-navy-border);
+  box-shadow: 0 8px 18px -6px rgba(9, 21, 38, 0.32);
+}
+
+.cad-acetate-index-idle {
+  border-radius: var(--cad-radius);
+  background-color: rgba(243, 248, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(11, 22, 38, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}

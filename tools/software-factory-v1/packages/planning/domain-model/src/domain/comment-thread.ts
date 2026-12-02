@@ -1,4 +1,6 @@
+import { CommentThreadReading } from '@software-factory/planning-published-language'
 import type {
+  CommentMessageSnapshot,
   CommentThreadSnapshot,
   PlanningAuthorRole,
   PlanningDocumentType,
@@ -72,6 +74,18 @@ export class CommentThread {
       ],
       updatedAt: input.nowIso,
     })
+  }
+
+  markRead(): CommentThread {
+    const newestMessage = this.snapshot.messages[this.snapshot.messages.length - 1]
+    if (newestMessage === undefined || newestMessage.id === this.snapshot.lastReadMessageId) {
+      return this
+    }
+    return new CommentThread({ ...this.snapshot, lastReadMessageId: newestMessage.id })
+  }
+
+  unreadMessages(): readonly CommentMessageSnapshot[] {
+    return CommentThreadReading.fromSnapshot(this.snapshot).unreadMessages()
   }
 
   resolve(nowIso: string): CommentThread {

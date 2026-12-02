@@ -10,7 +10,7 @@ import {
 } from '../../design-system/primitives'
 import { AnswerBox } from './mockup-artifact-blocks'
 import { ThreadModal, type MockupThread } from './mockup-thread-card'
-import { MockupEpicBadge, MockupWorkspace } from './mockup-workspace-shell'
+import { MockupEpicBadge, MockupWorkspace, type MockupStagePhase } from './mockup-workspace-shell'
 import { MockupWrittenDocument } from './mockup-written-document'
 
 const QUESTIONS = [
@@ -166,44 +166,57 @@ export function StageFlowMockupsPage(): ReactElement {
   const step = Number(searchParams.get('step') ?? '1')
   const [notifyPressed, setNotifyPressed] = useState(false)
 
-  const steps = [
+  const steps: readonly {
+    readonly ordinal: number
+    readonly phase: MockupStagePhase
+    readonly body: ReactElement
+    readonly threads: readonly MockupThread[]
+  }[] = [
     {
       ordinal: 1,
+      phase: 'preparing',
       body: <Questionnaire answered={0} />,
       threads: NO_THREADS,
     },
     {
       ordinal: 2,
+      phase: 'preparing',
       body: <Questionnaire answered={2} />,
       threads: NO_THREADS,
     },
     {
       ordinal: 3,
+      phase: 'preparing',
       body: <Questionnaire answered={4} />,
       threads: NO_THREADS,
     },
     {
       ordinal: 4,
+      phase: 'preparing',
       body: <FollowUpRound />,
       threads: NO_THREADS,
     },
     {
       ordinal: 5,
+      phase: 'preparing',
       body: <WritingState />,
       threads: NO_THREADS,
     },
     {
       ordinal: 6,
+      phase: 'drafting',
       body: <MockupWrittenDocument />,
       threads: COMMENT_THREADS,
     },
     {
       ordinal: 7,
+      phase: 'drafting',
       body: <MockupWrittenDocument />,
       threads: EDIT_THREADS,
     },
     {
       ordinal: 8,
+      phase: 'drafting',
       body: <MockupWrittenDocument />,
       threads: EDIT_THREADS,
     },
@@ -230,6 +243,7 @@ export function StageFlowMockupsPage(): ReactElement {
       <MockupWorkspace
         ordinal={1}
         label="Problem definition"
+        phase={current.phase}
         notify={
           current.ordinal < 6 ? undefined : (
             <NotifyAgentButton state={notifyState} onNotify={() => { setNotifyPressed(true) }} />

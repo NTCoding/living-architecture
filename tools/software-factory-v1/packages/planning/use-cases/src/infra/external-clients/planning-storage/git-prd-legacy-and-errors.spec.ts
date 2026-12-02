@@ -57,7 +57,7 @@ function buildRecord(slug: string): StoredEpicRecord {
       code: 'EP-9',
       title: `Epic ${slug}`,
       summary: `Summary for ${slug}`,
-      stage: 'prd-drafting',
+      stage: 'prd',
       archiveState: 'active',
       githubIssueNumbers: [101],
       updatedAt: '2026-11-20T10:00:00.000Z',
@@ -201,6 +201,62 @@ describe('GitFilesystemPlanningStorageClient invalid files', () => {
     await writeFile(join(artifactsDirectory, 'broken-marker', 'marker.yml'), 'stage: [', 'utf8')
 
     await expect(client.getEpicRecord('broken-marker')).rejects.toThrow(GitPrdFileContentError)
+  })
+
+  it('reads an epic written while drafting and approval were two stages as one stage', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    await mkdir(join(artifactsDirectory, 'merged-stages'), { recursive: true })
+    await writeFile(
+      join(artifactsDirectory, 'merged-stages', 'prd.md'),
+      '# Product Requirements Document: Merged\n\nScope.\n',
+      'utf8',
+    )
+    await writeFile(
+      join(artifactsDirectory, 'merged-stages', 'marker.yml'),
+      [
+        'planningId: merged-stages',
+        'code: EP-20',
+        'stage: prd-approval',
+        'archiveState: active',
+        'documents:',
+        '  prd:',
+        '    status: in-review',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+
+    const record = await client.getEpicRecord('merged-stages')
+
+    expect(record?.epic.stage).toBe('prd')
+    expect(record?.documents[0]?.status).toBe('draft')
+  })
+
+  it('refuses a marker file whose document status the code does not know', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    await mkdir(join(artifactsDirectory, 'wrong-status'), { recursive: true })
+    await writeFile(
+      join(artifactsDirectory, 'wrong-status', 'marker.yml'),
+      'planningId: wrong-status\nstage: prd\ndocuments:\n  prd:\n    status: half-baked\n',
+      'utf8',
+    )
+
+    await expect(client.getEpicRecord('wrong-status')).rejects.toThrow(GitPrdFileContentError)
+  })
+
+  it('refuses a marker file that breaks the contract', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    await mkdir(join(artifactsDirectory, 'empty-stage'), { recursive: true })
+    await writeFile(
+      join(artifactsDirectory, 'empty-stage', 'marker.yml'),
+      'planningId: empty-stage\nstage: ""\n',
+      'utf8',
+    )
+
+    await expect(client.getEpicRecord('empty-stage')).rejects.toThrow('the marker file is invalid')
   })
 
   it('refuses a marker file whose stage is not a planning stage', async () => {

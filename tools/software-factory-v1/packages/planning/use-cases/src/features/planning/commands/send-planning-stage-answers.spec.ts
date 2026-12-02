@@ -108,7 +108,7 @@ describe('SendPlanningStageAnswers', () => {
     await expect(
       new SendPlanningStageAnswers(epics).execute({
         epicSlug: EPIC_SLUG,
-        stage: 'prd-drafting',
+        stage: 'prd',
         answers: [{ questionId: 'q-what', answer: 'x' }],
       }),
     ).rejects.toBeInstanceOf(PlanningStageQuestionsNotFoundError)
@@ -122,7 +122,11 @@ describe('SendPlanningStageAnswers', () => {
     expect(workspace.questions).toHaveLength(1)
     expect(workspace.questions[0]?.questions).toHaveLength(4)
     const row = workspace.stageRail.find((candidate) => candidate.stage === 'problem-definition')
-    expect(row?.waiting.status).toBe('answers')
+    expect(row?.phase).toStrictEqual({
+      status: 'preparing',
+      preparation: 'questionnaire',
+      waitingOn: 'you',
+    })
   })
 
   it('drops the questions of the stage once its artefact exists and says the artefact is there', async () => {
@@ -138,13 +142,13 @@ describe('SendPlanningStageAnswers', () => {
       docType: 'problem-definition',
       markdown: '# Problem Definition: Cross-Repo Graph Linking',
       expectedRevision: problemDefinition.revision,
-      status: 'in-review',
+      status: 'draft',
       nowIso: '2026-11-30T12:00:00.000Z',
     })
 
     const written = await new GetEpicWorkspace(workspaceLoader).execute({ epicSlug: EPIC_SLUG })
     const row = written.stageRail.find((candidate) => candidate.stage === 'problem-definition')
     expect(written.questions).toStrictEqual([])
-    expect(row?.waiting).toStrictEqual({ status: 'review', documentType: 'problem-definition' })
+    expect(row?.phase).toStrictEqual({ status: 'drafting' })
   })
 })

@@ -1,0 +1,78 @@
+import { screen } from '@testing-library/react'
+import type userEvent from '@testing-library/user-event'
+
+export class MissingMarginElementError extends Error {
+  constructor(label: string) {
+    super(`Expected ${label} to be present`)
+    this.name = 'MissingMarginElementError'
+  }
+}
+
+export const VISIBLE_MESSAGE_HEIGHT = 68
+export const TRUNCATED_MESSAGE_HEIGHT = 400
+export const ELEMENT_HEIGHT_DESCRIPTORS = (['scrollHeight', 'clientHeight'] as const).map(
+  (name) => [name, Object.getOwnPropertyDescriptor(Element.prototype, name)] as const,
+)
+
+export function stubBox(element: Element, top: number, height: number): void {
+  const rect = { top, height, bottom: top + height, left: 0, right: 256, width: 256, x: 0, y: top }
+  Object.defineProperty(element, 'getBoundingClientRect', { configurable: true, value: () => rect })
+}
+
+export function stubMessageHeight(
+  name: 'scrollHeight' | 'clientHeight',
+  messageHeight: number,
+): void {
+  Object.defineProperty(Element.prototype, name, { configurable: true, get: () => messageHeight })
+}
+
+export function stubTruncatedMessages(): void {
+  stubMessageHeight('scrollHeight', TRUNCATED_MESSAGE_HEIGHT)
+  stubMessageHeight('clientHeight', VISIBLE_MESSAGE_HEIGHT)
+}
+
+export function marginSurface(): Element {
+  return screen.getByRole('complementary', { name: 'Document margin threads' })
+}
+
+export function plateViewport(): Element {
+  const viewport = marginSurface().querySelector('[data-plate-viewport]')
+  if (viewport === null) {
+    throw new MissingMarginElementError('the plate viewport of the margin')
+  }
+  return viewport
+}
+
+export function plateWrapper(plateId: string): Element {
+  const wrapper = marginSurface().querySelector(`[data-plate-id="${plateId}"]`)
+  if (wrapper === null) {
+    throw new MissingMarginElementError(`the wrapper of plate ${plateId}`)
+  }
+  return wrapper
+}
+
+export function plateFrame(plateId: string): Element {
+  const frame = plateWrapper(plateId).firstElementChild
+  if (frame === null) {
+    throw new MissingMarginElementError(`the frame of plate ${plateId}`)
+  }
+  return frame
+}
+
+export function stubPlateHeights(heights: Readonly<Record<string, number>>): void {
+  stubBox(plateViewport(), 100, 800)
+  for (const [plateId, height] of Object.entries(heights)) {
+    stubBox(plateWrapper(plateId), 0, height)
+  }
+}
+
+export type TestUser = ReturnType<typeof userEvent.setup>
+
+export async function revealThread(user: TestUser, threadId: string): Promise<void> {
+  await user.click(screen.getByRole('button', { name: `Show thread ${threadId}` }))
+}
+
+export async function openFullThread(user: TestUser, threadId: string): Promise<void> {
+  await revealThread(user, threadId)
+  await user.click(screen.getByRole('button', { name: `Open ${threadId} full size` }))
+}

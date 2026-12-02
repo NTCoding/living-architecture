@@ -124,7 +124,7 @@ describe('factory epic routes', () => {
 
     const response = await running.app.request(`/api/epics/${EPIC}/stage`, {
       method: 'POST',
-      body: JSON.stringify({ action: 'approve-current' }),
+      body: JSON.stringify({ action: 'approve-draft' }),
     })
 
     expect(response.status).toBe(409)
@@ -141,11 +141,11 @@ describe('factory epic routes', () => {
     }
     const response = await running.app.request(`/api/epics/${EPIC}/stage`, {
       method: 'POST',
-      body: JSON.stringify({ action: 'approve-current' }),
+      body: JSON.stringify({ action: 'approve-draft' }),
     })
 
     expect(response.status).toBe(200)
-    expect((await parseJsonBody(epicSchema, response)).stage).toBe('architecture-drafting')
+    expect((await parseJsonBody(epicSchema, response)).stage).toBe('architecture')
   })
 
   it('answers a stage that cannot be approved with 409', async () => {
@@ -164,7 +164,7 @@ describe('factory epic routes', () => {
 
     const response = await running.app.request('/api/epics/no-such-epic/stage', {
       method: 'POST',
-      body: JSON.stringify({ action: 'approve-current' }),
+      body: JSON.stringify({ action: 'approve-draft' }),
     })
 
     expect(response.status).toBe(404)

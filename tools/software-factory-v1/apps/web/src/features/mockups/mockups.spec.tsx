@@ -80,4 +80,18 @@ describe('stage flow mockups', () => {
     expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Notify the agent' })).not.toBeInTheDocument()
   })
+
+  it('reads as one step with its phase, and turns to drafting once the draft exists', () => {
+    const preparing = render(
+      <MemoryRouter initialEntries={['/__mockups/stage-flow?step=5']}>
+        <StageFlowMockupsPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('STAGE 1 OF 8 · PROBLEM DEFINITION · PREPARING')).toBeInTheDocument()
+    preparing.unmount()
+
+    renderStep(6)
+
+    expect(screen.getByText('STAGE 1 OF 8 · PROBLEM DEFINITION · DRAFTING')).toBeInTheDocument()
+  })
 })

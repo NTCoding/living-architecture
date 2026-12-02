@@ -1,126 +1,134 @@
 import type {
-  PlanningDocumentType,
-  PlanningStage,
+  PlanningStagePhase,
   PlanningStageRailRow,
-  PlanningStageWait,
 } from '@software-factory/planning-published-language'
-import { Button, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+import { NotifyAgentButton, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
 import type { ReactElement } from 'react'
+import { resolveAgentPreparing } from './agent-preparing'
+import { planningDocumentFileName } from './planning-document-labels'
 
-const DOCUMENT_LABELS: Readonly<Record<PlanningDocumentType, string>> = {
-  'problem-definition': 'problem definition',
-  'solution-exploration': 'solution exploration',
-  prd: 'PRD',
-  architecture: 'architecture',
-  dogfooding: 'dogfooding plan',
-  delivery: 'delivery plan',
+const PHASE_LABELS: Readonly<Record<PlanningStagePhase['status'], string>> = {
+  preparing: 'PREPARING',
+  drafting: 'DRAFTING',
 }
 
-function describeWaiting(wait: PlanningStageWait, row: PlanningStageRailRow): string {
-  switch (wait.status) {
-    case 'nothing':
-      return row.state === 'current' ? 'The agent is working. Nothing is needed from you.' : ''
-    case 'artefact-missing':
-      return `The ${DOCUMENT_LABELS[wait.documentType]} is not written yet.`
-    case 'answers':
-      return `The agent is drafting the ${DOCUMENT_LABELS[wait.documentType]} and needs your answers.`
-    case 'review':
-      return `The agent has finished the ${DOCUMENT_LABELS[wait.documentType]}. Read it and comment.`
-    case 'approval':
-      return `Waiting for you to approve the ${DOCUMENT_LABELS[wait.documentType]}.`
+function stageLabel(row: PlanningStageRailRow, stageCount: number): string {
+  const step = `STAGE ${String(row.ordinal)} OF ${String(stageCount)} · ${row.label.toUpperCase()}`
+  if (row.phase === undefined) {
+    return step
   }
+  return `${step} · ${PHASE_LABELS[row.phase.status]}`
 }
 
-function approveLabel(documentType: PlanningDocumentType | undefined): string {
-  if (documentType === 'architecture') {
-    return 'Approve Architecture'
-  }
-  if (documentType === 'delivery') {
-    return 'Approve Delivery Plan'
-  }
-  return 'Approve PRD'
+function showsDraftingPhase(row: PlanningStageRailRow): boolean {
+  return row.state === 'current' && row.phase?.status === 'drafting'
 }
 
-function resolveGateTone(row: PlanningStageRailRow): SignalTone {
-  if (row.state !== 'current') {
-    return 'neutral'
+function showsWorkingIndicator(row: PlanningStageRailRow, permitted: boolean): boolean {
+  return permitted && resolveAgentPreparing(row) !== undefined
+}
+
+/**
+ * Approval is the bar's only action, so the reason it cannot be pressed belongs in its title.
+ * A permanent complaint line would tell every reader about a block that only the approver meets.
+ */
+function describeApproveBlocker(openCommentCount: number, busy: boolean): string | undefined {
+  if (openCommentCount > 0) {
+    return `${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this draft can be approved.`
   }
-  return row.waiting.status === 'approval' ? 'amber' : 'cobalt'
+  if (busy) {
+    return 'A stage transition is already running.'
+  }
+  return undefined
+}
+
+function ApproveControl({
+  blockedReason,
+  onApprove,
+}: Readonly<{
+  readonly blockedReason: string | undefined
+  readonly onApprove: () => void
+}>): ReactElement {
+  const blocked = blockedReason !== undefined
+  return (
+    <button
+      type="button"
+      disabled={blocked}
+      title={blockedReason}
+      onClick={onApprove}
+      className={`rounded-cad px-2.5 py-1 font-mono text-[10.5px] font-semibold tracking-wider uppercase ${
+        blocked
+          ? 'cursor-not-allowed bg-[var(--cad-line)] text-[var(--cad-ink-2)]'
+          : 'cursor-pointer bg-[var(--cad-navy)] text-white hover:bg-[var(--cad-blue)]'
+      }`}
+    >
+      APPROVE
+    </button>
+  )
 }
 
 /** @riviere-role ui-component */
 export interface StageGateBarProps {
   readonly row: PlanningStageRailRow
+  readonly stageCount: number
   readonly openCommentCount: number
   readonly busy: boolean
+  readonly showWorkingIndicator: boolean
+  readonly agentHasRead: boolean
+  readonly errorMessage: string | undefined
   readonly onApprove: () => void
-  readonly onReturn: (target: PlanningStage) => void
+  readonly onNotifyAgent: () => void
 }
 
 /** @riviere-role ui-component */
 export function StageGateBar({
   row,
+  stageCount,
   openCommentCount,
   busy,
+  showWorkingIndicator,
+  agentHasRead,
+  errorMessage,
   onApprove,
-  onReturn,
+  onNotifyAgent,
 }: Readonly<StageGateBarProps>): ReactElement {
-  const waiting = describeWaiting(row.waiting, row)
-  const isApprovalStage = row.state === 'current' && row.waiting.status === 'approval'
-  const canApprove = isApprovalStage && openCommentCount === 0
-  const gateTone = resolveGateTone(row)
+  const fileName =
+    row.documentType === undefined ? undefined : planningDocumentFileName(row.documentType)
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
-      <div className="min-w-0 space-y-1">
-        <div className="flex items-center gap-2">
-          <StatusSignal
-            label={`STAGE ${String(row.ordinal)} OF 10 · ${row.label.toUpperCase()}`}
-            tone={gateTone}
-          />
-          {row.state === 'locked' ? <StatusSignal label="LOCKED" tone="neutral" /> : null}
-        </div>
-        {row.state === 'current' && row.waiting.status !== 'approval' ? (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
+      <div className="flex min-w-0 items-center gap-3">
+        {/* One colour for the stage label on every stage and every epic. The mockup draws it amber
+            whether the stage is locked, preparing, drafting or waiting for approval. */}
+        <StatusSignal label={stageLabel(row, stageCount)} tone="amber" />
+        {showsWorkingIndicator(row, showWorkingIndicator) ? (
           <WorkingIndicator label="THE AGENT IS WORKING" />
-        ) : null}
-        <p className="m-0 text-[12px] text-[var(--cad-ink)]">
-          {waiting.length > 0 ? waiting : row.agentWork}
-        </p>
-        {isApprovalStage && openCommentCount > 0 ? (
-          <p className="m-0 text-[11.5px] text-[var(--cad-amber-ink)]">
-            {`${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this stage can be approved.`}
-          </p>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {row.returnsTo.map((target) => (
-          <Button
-            key={target}
-            variant="secondary"
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              onReturn(target)
-            }}
-          >
-            {`Send back to ${target.replaceAll('-', ' ')}`}
-          </Button>
-        ))}
-        {isApprovalStage ? (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={busy || !canApprove}
-            onClick={() => {
-              onApprove()
-            }}
-          >
-            {approveLabel(row.documentType)}
-          </Button>
+      <div className="flex min-w-0 items-center gap-3">
+        {fileName === undefined ? null : (
+          <>
+            <span className="truncate font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+              {fileName}
+            </span>
+            <NotifyAgentButton
+              state={agentHasRead ? 'read' : 'waiting'}
+              onNotify={onNotifyAgent}
+            />
+          </>
+        )}
+        {showsDraftingPhase(row) ? (
+          <ApproveControl
+            blockedReason={describeApproveBlocker(openCommentCount, busy)}
+            onApprove={onApprove}
+          />
         ) : null}
       </div>
+
+      {errorMessage === undefined ? null : (
+        <p className="m-0 w-full text-[11px] text-[var(--cad-crimson-ink)]">{errorMessage}</p>
+      )}
     </div>
   )
 }

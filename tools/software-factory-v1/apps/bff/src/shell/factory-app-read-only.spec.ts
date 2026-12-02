@@ -44,7 +44,7 @@ describe('read only factory routes', () => {
 
     const response = await running.app.request(`/api/epics/${EPIC}/stage`, {
       method: 'POST',
-      body: JSON.stringify({ action: 'approve-current' }),
+      body: JSON.stringify({ action: 'approve-draft' }),
     })
 
     expect((await parseJsonBody(readOnlyErrorSchema, response)).error.code).toBe('read-only')

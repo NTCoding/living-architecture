@@ -14,7 +14,7 @@ export const ALL_EPICS_COLUMNS = ['planning', 'backlog', 'in-progress'] as const
 export type AllEpicsColumn = (typeof ALL_EPICS_COLUMNS)[number]
 
 /** @riviere-role published-language-enumeration */
-export const PLANNING_BOARD_GROUPINGS = ['5-grouped', '10-stage'] as const
+export const PLANNING_BOARD_GROUPINGS = ['5-grouped', 'stage-by-stage'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type PlanningBoardGrouping = (typeof PLANNING_BOARD_GROUPINGS)[number]

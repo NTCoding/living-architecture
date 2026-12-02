@@ -89,3 +89,21 @@ contexts:
 
       - name: Golden Path
         definition: Convention-based extraction that achieves high accuracy for supported patterns.
+
+  - name: software-factory
+    domainVisionStatement: Plan an epic as one document per planning step, prepared by an agent and approved by the director, then deliver it as GitHub issues.
+    terms:
+      - name: Planning Step
+        definition: One position in the ten-step planning workflow of an epic. Each step owns exactly one planning document, and that document is edited on that step only. There is no separate approval step.
+
+      - name: Preparing Phase
+        definition: The first phase of a planning step. It is the agent's turn. The agent either does a questionnaire or just builds the first draft straight away.
+
+      - name: Drafting Phase
+        definition: The second phase of a planning step, once the first draft exists. It is your turn to edit that step's one document, and it ends when you press Approve.
+
+      - name: Draft Approval
+        definition: The action that ends the drafting phase of the current planning step. Pressing Approve marks that step's document approved and moves the epic to its next step. It is an action inside the drafting phase, never a step of its own.
+
+      - name: Questionnaire
+        definition: A round of questions the agent asks during a preparing phase, so the first draft is built from your answers instead of the agent guessing.

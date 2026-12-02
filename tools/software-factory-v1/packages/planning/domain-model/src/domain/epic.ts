@@ -21,6 +21,7 @@ import { AgentEditNotice } from './agent-edit-notice'
 import { AgentRequest } from './agent-request'
 import { CommentThread } from './comment-thread'
 import { PlanningDocument } from './planning-document'
+import { PlanningProgress } from './planning-progress'
 import { StageQuestions } from './stage-questions'
 import {
   AgentEditNoticeNotFoundError,
@@ -29,15 +30,6 @@ import {
   PlanningDocumentNotFoundError,
   PlanningStageQuestionsNotFoundError,
 } from './planning-errors'
-
-const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
-  'problem-definition': 'Problem Definition',
-  'solution-exploration': 'Solution Exploration',
-  prd: 'Product Requirements Document',
-  architecture: 'Technical Architecture',
-  dogfooding: 'Dogfooding Plan',
-  delivery: 'Delivery Plan',
-}
 
 function assertTransitionAllowed(
   current: PlanningStage,
@@ -71,37 +63,6 @@ function nextStageAfter(current: PlanningStage, archiveState: ArchiveState): Pla
   return next
 }
 
-function reconcileThreadsForDocument(
-  threads: readonly CommentThread[],
-  docType: PlanningDocumentType,
-  markdown: string,
-  nowIso: string,
-): { readonly threads: readonly CommentThread[]; readonly detachedThreadIds: readonly string[] } {
-  const detachedThreadIds: string[] = []
-  const nextThreads = threads.map((thread) => {
-    const currentSnapshot = thread.toSnapshot()
-    if (currentSnapshot.docType !== docType) {
-      return thread
-    }
-    const reconciled = thread.reconcileWithMarkdown(markdown, nowIso)
-    if (
-      currentSnapshot.anchorState !== 'detached' &&
-      reconciled.toSnapshot().anchorState === 'detached'
-    ) {
-      detachedThreadIds.push(currentSnapshot.id)
-    }
-    return reconciled
-  })
-  return { threads: nextThreads, detachedThreadIds }
-}
-
-function replaceStageQuestions(
-  questions: readonly StageQuestions[],
-  updated: StageQuestions,
-): readonly StageQuestions[] {
-  return questions.map((candidate) => (candidate.stage === updated.stage ? updated : candidate))
-}
-
 /** @riviere-role aggregate */
 export class Epic {
   private constructor(
@@ -122,12 +83,12 @@ export class Epic {
     readonly nowIso: string
   }): Epic {
     const documents = PLANNING_DOCUMENT_TYPES.map((docType) =>
-      PlanningDocument.fromMarkdown({
+      PlanningDocument.fromNewEpic({
         epicSlug: input.slug,
         docType,
-        markdown: `# ${DOCUMENT_TITLES[docType]}: ${input.title}\n\n${input.summary}\n`,
-        status: 'draft',
-        updatedAt: input.nowIso,
+        title: input.title,
+        summary: input.summary,
+        nowIso: input.nowIso,
       }),
     )
     return new Epic(
@@ -178,7 +139,14 @@ export class Epic {
     }
   }
 
-  approveCurrentStage(nowIso: string): PlanningStage {
+  approveDraft(nowIso: string): PlanningStage {
+    const nextStage = nextStageAfter(this.snapshot.stage, this.snapshot.archiveState)
+    const progress = PlanningProgress.fromSnapshots({
+      stage: this.snapshot.stage,
+      documents: this.toDocumentSnapshots(),
+      questions: this.toQuestionSnapshots(),
+    })
+    progress.requireDrafting()
     const openThreadCount = this.toThreadSnapshots().filter(
       (thread) => thread.status === 'open',
     ).length
@@ -187,7 +155,10 @@ export class Epic {
         `Cannot approve stage '${this.snapshot.stage}' while ${String(openThreadCount)} comment thread(s) are open.`,
       )
     }
-    const nextStage = nextStageAfter(this.snapshot.stage, this.snapshot.archiveState)
+    const docType = progress.documentType()
+    this.documents = this.documents.map((doc) =>
+      doc.toSnapshot().docType === docType ? doc.approve(nowIso) : doc,
+    )
     this.snapshot = {
       ...this.snapshot,
       stage: nextStage,
@@ -237,17 +208,11 @@ export class Epic {
       nextRevisions.set(input.docType, input.expectedRevision)
       this.modifiedDocumentExpectedRevisions = nextRevisions
     }
-    const reconciled = reconcileThreadsForDocument(
-      this.threads,
-      input.docType,
-      input.markdown,
-      input.nowIso,
-    )
-    this.threads = reconciled.threads
+    const detachedThreadIds = this.reconcileThreadsOfDocument(input)
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return {
       document: updatedDoc.toSnapshot(),
-      detachedThreadIds: reconciled.detachedThreadIds,
+      detachedThreadIds,
     }
   }
 
@@ -299,6 +264,16 @@ export class Epic {
     })
     this.replaceThread(updated, input.nowIso)
     return updated.toSnapshot()
+  }
+
+  markCommentThreadRead(input: { readonly threadId: string }): {
+    readonly thread: CommentThreadSnapshot
+    readonly changed: boolean
+  } {
+    const current = this.requireThread(input.threadId)
+    const marked = current.markRead()
+    this.threads = this.threads.map((thread) => (thread === current ? marked : thread))
+    return { thread: marked.toSnapshot(), changed: marked !== current }
   }
 
   resolveCommentThread(input: {
@@ -366,7 +341,9 @@ export class Epic {
       throw new PlanningStageQuestionsNotFoundError(this.snapshot.slug, input.stage)
     }
     const answered = current.sendAnswers({ answers: input.answers, nowIso: input.nowIso })
-    this.questions = replaceStageQuestions(this.questions, answered)
+    this.questions = this.questions.map((candidate) =>
+      candidate.stage === answered.toSnapshot().stage ? answered : candidate,
+    )
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return answered.toSnapshot()
   }
@@ -382,6 +359,29 @@ export class Epic {
     const request = AgentRequest.fromEpicEvent({ job: input.job, stage: input.stage })
     this.agentRequests = [...this.agentRequests, request]
     return request.toSnapshot()
+  }
+
+  private reconcileThreadsOfDocument(input: {
+    readonly docType: PlanningDocumentType
+    readonly markdown: string
+    readonly nowIso: string
+  }): readonly string[] {
+    const detachedThreadIds: string[] = []
+    this.threads = this.threads.map((thread) => {
+      const current = thread.toSnapshot()
+      if (current.docType !== input.docType) {
+        return thread
+      }
+      const reconciled = thread.reconcileWithMarkdown(input.markdown, input.nowIso)
+      if (
+        current.anchorState !== 'detached' &&
+        reconciled.toSnapshot().anchorState === 'detached'
+      ) {
+        detachedThreadIds.push(current.id)
+      }
+      return reconciled
+    })
+    return detachedThreadIds
   }
 
   private requireThread(threadId: string): CommentThread {

@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import {
-  PLANNING_HUMAN_GATES,
   PLANNING_STAGE_RAIL_STATES,
+  PLANNING_WAITING_PARTIES,
+  type PlanningStagePhase,
   type PlanningStageRailRow,
 } from './planning-stage-definitions'
 import {
@@ -33,15 +34,18 @@ const textPassageAnchorSchema = z.object({
   headingPath: z.string().min(1),
 })
 
-const planningStageWaitSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('nothing') }),
+const planningStagePhaseSchema = z.union([
   z.object({
-    status: z.literal('artefact-missing'),
-    documentType: z.enum(PLANNING_DOCUMENT_TYPES),
+    status: z.literal('preparing'),
+    preparation: z.literal('questionnaire'),
+    waitingOn: z.enum(PLANNING_WAITING_PARTIES),
   }),
-  z.object({ status: z.literal('answers'), documentType: z.enum(PLANNING_DOCUMENT_TYPES) }),
-  z.object({ status: z.literal('review'), documentType: z.enum(PLANNING_DOCUMENT_TYPES) }),
-  z.object({ status: z.literal('approval'), documentType: z.enum(PLANNING_DOCUMENT_TYPES) }),
+  z.object({
+    status: z.literal('preparing'),
+    preparation: z.literal('first-draft'),
+    waitingOn: z.literal('agent'),
+  }),
+  z.object({ status: z.literal('drafting') }),
 ])
 
 const planningStageRailRowSchema = z.object({
@@ -50,10 +54,8 @@ const planningStageRailRowSchema = z.object({
   label: z.string().min(1),
   agentWork: z.string().min(1),
   state: z.enum(PLANNING_STAGE_RAIL_STATES),
-  humanGate: z.enum(PLANNING_HUMAN_GATES),
   documentType: z.enum(PLANNING_DOCUMENT_TYPES).optional(),
-  waiting: planningStageWaitSchema,
-  returnsTo: z.array(z.enum(PLANNING_STAGES)),
+  phase: planningStagePhaseSchema.optional(),
 })
 
 const commentMessageSchema = z.object({
@@ -70,6 +72,7 @@ const commentThreadSchema = z.object({
   anchor: textPassageAnchorSchema,
   anchorState: z.enum(THREAD_ANCHOR_STATES),
   status: z.enum(THREAD_STATUSES),
+  lastReadMessageId: z.string().min(1).optional(),
   messages: z.array(commentMessageSchema),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
@@ -113,6 +116,7 @@ const epicSummarySchema = z.object({
   title: z.string().min(1),
   summary: z.string(),
   stage: z.enum(PLANNING_STAGES),
+  phase: planningStagePhaseSchema.optional(),
   archiveState: z.enum(ARCHIVE_STATES),
   openThreadCount: z.number().int().nonnegative(),
   unreadAgentEditCount: z.number().int().nonnegative(),
@@ -146,6 +150,7 @@ export interface CommentThreadSnapshot {
   readonly anchor: TextPassageAnchor
   readonly anchorState: ThreadAnchorState
   readonly status: ThreadStatus
+  readonly lastReadMessageId?: string | undefined
   readonly messages: readonly CommentMessageSnapshot[]
   readonly createdAt: string
   readonly updatedAt: string
@@ -193,6 +198,7 @@ export interface EpicSummary {
   readonly title: string
   readonly summary: string
   readonly stage: PlanningStage
+  readonly phase?: PlanningStagePhase | undefined
   readonly archiveState: ArchiveState
   readonly openThreadCount: number
   readonly unreadAgentEditCount: number

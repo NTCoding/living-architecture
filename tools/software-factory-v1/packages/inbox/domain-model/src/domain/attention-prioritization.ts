@@ -136,10 +136,10 @@ function mapStageApprovalItems(
     if (epic.archiveState !== 'active') {
       return []
     }
-    if (epic.stage !== 'prd-approval' && epic.stage !== 'architecture-approval') {
+    if (epic.phase?.status !== 'drafting') {
       return []
     }
-    const docType = epic.stage === 'prd-approval' ? 'prd' : 'architecture'
+    const docType = epic.activeDocType
     return [
       {
         id: `stage-approval:${epic.slug}`,

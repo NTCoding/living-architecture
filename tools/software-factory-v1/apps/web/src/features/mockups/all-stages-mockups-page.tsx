@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { StageMockupCatalogue, StageThread } from './stage-mockup-catalogue'
 import { MockupEpicBadge } from './mockup-workspace-shell'
 
-const STAGE_NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10]
+const STAGE_NUMBERS = [2, 3, 4, 5, 6, 7, 8]
 
 function parseStage(raw: string | null): number {
   const parsed = Number(raw)

@@ -1,8 +1,6 @@
 import {
   ARCHIVE_STATES,
-  DOCUMENT_STATUSES,
   PLANNING_DOCUMENT_TYPES,
-  PLANNING_STAGES,
   type ArchiveState,
   type DocumentStatus,
   type PlanningDocumentType,
@@ -16,6 +14,7 @@ import {
   writeFilesystemTextFileAtomically,
   GitPrdFileContentError,
 } from './git-prd-files'
+import { readStoredDocumentStatus, readStoredPlanningStage } from './git-prd-stored-stage-names'
 
 const MARKER_FILE_NAME = 'marker.yml'
 
@@ -35,7 +34,7 @@ const KNOWN_MARKER_FIELDS = [
 const markerDocumentSchema = z.object({
   file: z.string().min(1).optional(),
   title: z.string().min(1).optional(),
-  status: z.enum(DOCUMENT_STATUSES).optional(),
+  status: z.string().min(1).optional(),
   updatedAt: z.string().optional(),
 })
 
@@ -44,7 +43,7 @@ const markerSchema = z.looseObject({
   code: z.string().min(1).optional(),
   title: z.string().optional(),
   summary: z.string().optional(),
-  stage: z.enum(PLANNING_STAGES).optional(),
+  stage: z.string().min(1).optional(),
   archiveState: z.enum(ARCHIVE_STATES).optional(),
   updatedAt: z.string().min(1).optional(),
   githubMilestone: z.string().min(1).optional(),
@@ -80,7 +79,22 @@ function isKnownMarkerField(fieldName: string): boolean {
   return KNOWN_MARKER_FIELDS.some((knownField) => knownField === fieldName)
 }
 
+function readMarkerDocumentStatus(
+  filePath: string,
+  rawStatus: string | undefined,
+): DocumentStatus | undefined {
+  if (rawStatus === undefined) {
+    return undefined
+  }
+  const status = readStoredDocumentStatus(rawStatus)
+  if (status === undefined) {
+    throw new GitPrdFileContentError(filePath, `the marker file names an unknown document status.`)
+  }
+  return status
+}
+
 function parseMarkerDocument(
+  filePath: string,
   docType: PlanningDocumentType,
   value: z.infer<typeof markerDocumentSchema>,
 ): GitPrdMarkerDocument {
@@ -88,12 +102,27 @@ function parseMarkerDocument(
     docType,
     fileName: value.file ?? `${docType}.md`,
     title: value.title,
-    status: value.status,
+    status: readMarkerDocumentStatus(filePath, value.status),
     updatedAt: value.updatedAt,
   }
 }
 
+function readMarkerStage(
+  filePath: string,
+  rawStage: string | undefined,
+): PlanningStage | undefined {
+  if (rawStage === undefined) {
+    return undefined
+  }
+  const stage = readStoredPlanningStage(rawStage)
+  if (stage === undefined) {
+    throw new GitPrdFileContentError(filePath, 'the marker file names an unknown planning stage.')
+  }
+  return stage
+}
+
 function parseMarkerDocuments(
+  filePath: string,
   documents: Readonly<Record<string, z.infer<typeof markerDocumentSchema>>> | undefined,
 ): readonly GitPrdMarkerDocument[] {
   if (documents === undefined) {
@@ -103,7 +132,7 @@ function parseMarkerDocuments(
   for (const [docTypeKey, value] of Object.entries(documents)) {
     const docType = PLANNING_DOCUMENT_TYPES.find((candidate) => candidate === docTypeKey)
     if (docType !== undefined) {
-      parsedDocuments.push(parseMarkerDocument(docType, value))
+      parsedDocuments.push(parseMarkerDocument(filePath, docType, value))
     }
   }
   return parsedDocuments
@@ -148,12 +177,12 @@ export async function readGitPrdMarkerFile(
     code: record.code,
     title: record.title,
     summary: record.summary,
-    stage: record.stage,
+    stage: readMarkerStage(filePath, record.stage),
     archiveState: record.archiveState,
     updatedAt: record.updatedAt,
     githubMilestone: record.githubMilestone,
     githubIssueNumbers: record.githubIssueNumbers ?? [],
-    documents: parseMarkerDocuments(record.documents),
+    documents: parseMarkerDocuments(filePath, record.documents),
     unknownFields,
   }
 }

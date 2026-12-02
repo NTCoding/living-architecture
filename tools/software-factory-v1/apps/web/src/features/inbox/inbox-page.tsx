@@ -6,7 +6,13 @@ import type {
 import { ATTENTION_ITEM_KINDS } from '@software-factory/inbox-published-language'
 import { useEffect, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, CadCard, EmptyState, ErrorNotice, GlassPanel } from '../../design-system/primitives'
+import {
+  Button,
+  CadCard,
+  EmptyState,
+  ErrorNotice,
+  GlassPanel,
+} from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 
@@ -102,7 +108,7 @@ function renderInboxContent(
     return (
       <EmptyState
         title="Nothing of this type"
-        description={`No item of type ${activeFilterLabel ?? 'this' } is waiting. Choose All to see the ${String(inbox.items.length)} items that are.`}
+        description={`No item of type ${activeFilterLabel ?? 'this'} is waiting. Choose All to see the ${String(inbox.items.length)} items that are.`}
       />
     )
   }
@@ -173,31 +179,35 @@ export function InboxPage(): ReactElement {
 
   return (
     <section aria-label="Director Inbox">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Items Waiting on You
-          </h1>
-        </div>
+      <div className="mb-3.5">
+        <GlassPanel padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+                Items Waiting on You
+              </h1>
+            </div>
 
-        <label className="flex items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)] uppercase">
-          Type
-          <select
-            aria-label="Filter by type"
-            value={kindFilter}
-            onChange={(event) => {
-              setKindFilter(resolveKindFilter(event.target.value))
-            }}
-            className="h-[28px] cursor-pointer rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 font-mono text-[11px] text-[var(--cad-ink-2)] normal-case outline-none focus:border-[var(--cad-blue)]"
-          >
-            <option value={ALL_KINDS_FILTER}>All ({String(inbox?.items.length ?? 0)})</option>
-            {kindOptions.map((option) => (
-              <option key={option.kind} value={option.kind}>
-                {option.label} ({String(option.count)})
-              </option>
-            ))}
-          </select>
-        </label>
+            <label className="flex items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)] uppercase">
+              Type
+              <select
+                aria-label="Filter by type"
+                value={kindFilter}
+                onChange={(event) => {
+                  setKindFilter(resolveKindFilter(event.target.value))
+                }}
+                className="h-[28px] cursor-pointer rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 font-mono text-[11px] text-[var(--cad-ink-2)] normal-case outline-none focus:border-[var(--cad-blue)]"
+              >
+                <option value={ALL_KINDS_FILTER}>All ({String(inbox?.items.length ?? 0)})</option>
+                {kindOptions.map((option) => (
+                  <option key={option.kind} value={option.kind}>
+                    {option.label} ({String(option.count)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </GlassPanel>
       </div>
 
       {renderInboxContent(

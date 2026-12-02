@@ -8,7 +8,6 @@ import { Fragment, type ReactElement } from 'react'
 import {
   DataTable,
   type DataTableRow,
-  EmptyState,
   ErrorNotice,
   GlassPanel,
   StatusSignal,
@@ -184,12 +183,7 @@ export function MilestoneTicketsPanel({
   }
 
   if (data === undefined) {
-    return (
-      <EmptyState
-        title="Milestone data unavailable"
-        description="Select a planned epic to load delivery milestones and linked GitHub issues."
-      />
-    )
+    return <Fragment />
   }
 
   const isTrackerAvailable = data.availability.status === 'available'
@@ -197,44 +191,30 @@ export function MilestoneTicketsPanel({
     data.availability.status === 'unavailable' ? data.availability.reason : undefined
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+    <div id="milestone-tickets" className="space-y-3">
+      <GlassPanel elevated padding="md">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
           <StatusSignal
             label={isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'}
             tone={isTrackerAvailable ? 'teal' : 'amber'}
-          />
+          />{' '}
           <span>
             {String(data.milestones.length)} milestones · {String(data.changeRequests.length)} PRs
           </span>
         </div>
-      </div>
+      </GlassPanel>
 
       {unavailableReason === undefined ? (
         <Fragment />
       ) : (
         <ErrorNotice
           severity="warning"
-          title="GitHub issue tracker degraded"
+          title="GitHub is not answering"
           message={unavailableReason}
         />
       )}
 
-      {data.milestones.length === 0 ? (
-        <EmptyState
-          title={
-            data.deliveryPlan === 'missing'
-              ? 'This epic has no delivery plan yet'
-              : 'The delivery plan has no milestones in it'
-          }
-          description={
-            data.deliveryPlan === 'missing'
-              ? 'Delivery planning is stage 8 of 10. Until that stage writes the plan there are no milestones to group tickets under, so this tab stays empty.'
-              : 'The plan exists but no deliverable is written as a milestone with its own tickets, so there is nothing to group.'
-          }
-        />
-      ) : (
-        data.milestones.map((group) => (
+      {data.milestones.map((group) => (
           <DataTable
             key={group.code}
             headerLeft={`${group.code} · ${group.title}`}
@@ -248,14 +228,13 @@ export function MilestoneTicketsPanel({
             }
             rows={buildMilestoneRows(group)}
           />
-        ))
-      )}
+        ))}
 
       {data.unassignedTickets.length === 0 ? (
         <Fragment />
       ) : (
         <DataTable
-          headerLeft="Linked Issues Outside Delivery Checklist"
+          headerLeft="Tickets without a milestone"
           headerRight={`${String(data.unassignedTickets.length)} issues`}
           rows={buildUnassignedRows(data.unassignedTickets)}
         />

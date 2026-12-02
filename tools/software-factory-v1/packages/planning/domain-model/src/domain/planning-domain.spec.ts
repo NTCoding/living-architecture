@@ -26,7 +26,7 @@ function must<T>(value: T | undefined, label: string): T {
 }
 
 describe('Epic aggregate', () => {
-  it('creates an active epic with six draft docs and advances stages', () => {
+  it('creates an active epic with six draft docs and moves its stage', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',
       code: 'EP-15',
@@ -35,11 +35,9 @@ describe('Epic aggregate', () => {
       nowIso: '2026-11-28T10:00:00.000Z',
     })
 
-    const nextStage = epic.approveCurrentStage('2026-11-28T10:05:00.000Z')
-    epic.transitionTo('problem-definition', '2026-11-28T10:06:00.000Z')
+    epic.transitionTo('solution-exploration', '2026-11-28T10:05:00.000Z')
 
-    expect(nextStage).toBe('solution-exploration')
-    expect(epic.toSnapshot().stage).toBe('problem-definition')
+    expect(epic.toSnapshot().stage).toBe('solution-exploration')
     expect(epic.toDocumentSnapshots()).toHaveLength(6)
   })
 
@@ -55,7 +53,7 @@ describe('Epic aggregate', () => {
     expect(() => epic.transitionTo('problem-definition', '2026-11-28T10:01:00.000Z')).toThrow(
       InvalidStageTransitionError,
     )
-    expect(() => epic.transitionTo('prd-approval', '2026-11-28T10:01:00.000Z')).toThrow(
+    expect(() => epic.transitionTo('architecture', '2026-11-28T10:01:00.000Z')).toThrow(
       'Cannot skip planning stages',
     )
     expect(() => epic.ship('2026-11-28T10:01:00.000Z')).toThrow('Cannot ship epic')
@@ -80,15 +78,13 @@ describe('Epic aggregate', () => {
       agentRequests: [],
     })
 
-    expect(() => epic.approveCurrentStage('2026-11-28T10:01:00.000Z')).toThrow(
-      'already at final stage',
-    )
+    expect(() => epic.approveDraft('2026-11-28T10:01:00.000Z')).toThrow('already at final stage')
     epic.ship('2026-11-28T10:02:00.000Z')
     expect(epic.toSnapshot().archiveState).toBe('shipped')
-    expect(() => epic.transitionTo('prd-drafting', '2026-11-28T10:03:00.000Z')).toThrow(
+    expect(() => epic.transitionTo('prd', '2026-11-28T10:03:00.000Z')).toThrow(
       'Cannot transition a shipped epic',
     )
-    expect(() => epic.approveCurrentStage('2026-11-28T10:03:00.000Z')).toThrow(
+    expect(() => epic.approveDraft('2026-11-28T10:03:00.000Z')).toThrow(
       'Cannot advance a shipped epic',
     )
   })
@@ -105,7 +101,15 @@ describe('Epic aggregate', () => {
         githubIssueNumbers: [],
         updatedAt: '2026-11-28T10:00:00.000Z',
       },
-      documents: [],
+      documents: [
+        PlanningDocument.fromMarkdown({
+          epicSlug: 'software-factory-ux',
+          docType: 'problem-definition',
+          markdown: '# Problem Definition\n\nsix epics\n',
+          status: 'draft',
+          updatedAt: '2026-11-28T09:00:00.000Z',
+        }).toSnapshot(),
+      ],
       threads: [
         {
           id: 'T-01',
@@ -136,7 +140,7 @@ describe('Epic aggregate', () => {
       agentRequests: [],
     })
 
-    expect(() => epic.approveCurrentStage('2026-11-28T10:01:00.000Z')).toThrow(
+    expect(() => epic.approveDraft('2026-11-28T10:01:00.000Z')).toThrow(
       "Cannot approve stage 'problem-definition' while 1 comment thread(s) are open.",
     )
     expect(epic.toSnapshot().stage).toBe('problem-definition')
@@ -157,7 +161,7 @@ describe('Epic aggregate', () => {
       docType: 'prd',
       markdown: 'Enable collaborative review inside workspace.',
       expectedRevision: initialRev,
-      status: 'in-review',
+      status: 'draft',
       nowIso: '2026-11-28T10:01:00.000Z',
     })
     const thread = epic.addCommentThread({
@@ -356,7 +360,7 @@ describe('Planning value objects and errors', () => {
     const updated = doc.writeNextRevision({
       markdown: '# Updated',
       expectedRevision: doc.toSnapshot().revision,
-      status: 'in-review',
+      status: 'approved',
       updatedAt: '2026-11-28T10:05:00.000Z',
     })
     const keptStatus = updated.writeNextRevision({
@@ -365,7 +369,7 @@ describe('Planning value objects and errors', () => {
       updatedAt: '2026-11-28T10:06:00.000Z',
     })
 
-    expect(keptStatus.toSnapshot().status).toBe('in-review')
+    expect(keptStatus.toSnapshot().status).toBe('approved')
     expect(() =>
       updated.writeNextRevision({
         markdown: '# Conflict',

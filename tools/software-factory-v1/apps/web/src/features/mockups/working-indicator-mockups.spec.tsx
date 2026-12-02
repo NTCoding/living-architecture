@@ -20,6 +20,24 @@ const EXPECTED_FIGURES = [
   { className: 'cad-work-gear-large', count: 1 },
 ]
 
+const SHARED_TONE_CLASSES = [
+  { tone: 'cobalt', className: 'text-[var(--cad-blue-ink)]' },
+  { tone: 'teal', className: 'text-[var(--cad-teal-ink)]' },
+  { tone: 'amber', className: 'text-[var(--cad-amber-ink)]' },
+]
+
+const VERDICT_SURFACE_CLASSES = ['bg-[var(--cad-glass-hi)]']
+
+function tonesOn(verdict: HTMLElement): readonly string[] {
+  return SHARED_TONE_CLASSES.filter((tone) => verdict.classList.contains(tone.className)).map(
+    (tone) => tone.tone,
+  )
+}
+
+function surfacesOn(verdict: HTMLElement): readonly string[] {
+  return [...(verdict.parentElement?.classList ?? [])].filter((name) => name.startsWith('bg-'))
+}
+
 describe('working indicator mockups', () => {
   it('shows six numbered options side by side', () => {
     render(<WorkingIndicatorMockupsPage />)
@@ -55,6 +73,31 @@ describe('working indicator mockups', () => {
       'CHOSEN',
       'WORTH KEEPING',
       'NEEDS WORK',
+    ])
+  })
+
+  // The option panel tints the canvas, so the approved amber and teal tones need a surface of
+  // their own to stay above 4.5:1. Losing that surface is how the contrast regresses, and the
+  // tone class is the proof the verdict still uses the shared colour rather than a local one.
+  it('puts every verdict on its own painted surface and keeps the shared signal tone', () => {
+    render(<WorkingIndicatorMockupsPage />)
+
+    const verdicts = EXPECTED_OPTIONS.map((option) => {
+      const panel = screen.getByRole('article', {
+        name: `Option ${option.ordinal} ${option.name}`,
+      })
+      const verdict = within(panel).getByText(option.reviewState)
+
+      return { surface: surfacesOn(verdict), tone: tonesOn(verdict) }
+    })
+
+    expect(verdicts).toStrictEqual([
+      { surface: VERDICT_SURFACE_CLASSES, tone: ['amber'] },
+      { surface: VERDICT_SURFACE_CLASSES, tone: ['amber'] },
+      { surface: VERDICT_SURFACE_CLASSES, tone: ['teal'] },
+      { surface: VERDICT_SURFACE_CLASSES, tone: ['cobalt'] },
+      { surface: VERDICT_SURFACE_CLASSES, tone: ['teal'] },
+      { surface: VERDICT_SURFACE_CLASSES, tone: ['amber'] },
     ])
   })
 

@@ -12,7 +12,7 @@ import {
 describe('kanban-boards published-language', () => {
   it('exposes closed board column and grouping enumerations', () => {
     expect(ALL_EPICS_COLUMNS).toStrictEqual(['planning', 'backlog', 'in-progress'])
-    expect(PLANNING_BOARD_GROUPINGS).toStrictEqual(['5-grouped', '10-stage'])
+    expect(PLANNING_BOARD_GROUPINGS).toStrictEqual(['5-grouped', 'stage-by-stage'])
     expect(PLANNING_GROUPED_COLUMNS).toHaveLength(5)
   })
 })
@@ -23,7 +23,7 @@ const ALL_EPICS_CARD = {
   title: 'Epic A',
   summary: 'Summary',
   column: 'planning',
-  stage: 'prd-approval',
+  stage: 'prd',
   openThreadCount: 0,
   mergedTicketCount: 1,
   totalTicketCount: 2,
@@ -37,7 +37,7 @@ const PLANNING_CARD = {
   code: 'EP-01',
   title: 'Epic A',
   summary: 'Summary',
-  stage: 'prd-approval',
+  stage: 'prd',
   openThreadCount: 0,
   unreadAgentEditCount: 0,
   updatedAt: '2026-11-29T09:00:00.000Z',

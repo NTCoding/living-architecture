@@ -2,10 +2,8 @@
 export const PLANNING_STAGES = [
   'problem-definition',
   'solution-exploration',
-  'prd-drafting',
-  'prd-approval',
-  'architecture-drafting',
-  'architecture-approval',
+  'prd',
+  'architecture',
   'dogfooding',
   'delivery-planning',
   'task-creation',
@@ -35,7 +33,7 @@ export const ARCHIVE_STATES = ['active', 'shipped'] as const
 export type ArchiveState = (typeof ARCHIVE_STATES)[number]
 
 /** @riviere-role published-language-enumeration */
-export const DOCUMENT_STATUSES = ['draft', 'in-review', 'approved', 'missing'] as const
+export const DOCUMENT_STATUSES = ['draft', 'approved', 'missing'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number]

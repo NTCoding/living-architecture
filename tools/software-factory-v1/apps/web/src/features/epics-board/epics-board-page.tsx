@@ -31,10 +31,8 @@ const PLANNING_NODE_LABELS = [
 const STAGE_TO_NODE_INDEX: Readonly<Record<PlanningStage, number>> = {
   'problem-definition': 0,
   'solution-exploration': 1,
-  'prd-drafting': 2,
-  'prd-approval': 2,
-  'architecture-drafting': 3,
-  'architecture-approval': 3,
+  prd: 2,
+  architecture: 3,
   dogfooding: 4,
   'delivery-planning': 5,
   'task-creation': 5,
@@ -167,9 +165,7 @@ function renderBoardBody(
   if (board === null) {
     return (
       <GlassPanel elevated padding="md">
-        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-          Loading active epics…
-        </span>
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">Loading active epics…</span>
       </GlassPanel>
     )
   }
@@ -265,23 +261,27 @@ export function EpicsBoardPage(): ReactElement {
 
   return (
     <section aria-label="All Epics">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            All Epics
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            onClick={() => {
-              setFormError(null)
-              setModalOpen(true)
-            }}
-          >
-            + New Epic
-          </Button>
-        </div>
+      <div className="mb-3.5">
+        <GlassPanel padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+                All Epics
+              </h1>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setFormError(null)
+                  setModalOpen(true)
+                }}
+              >
+                + New Epic
+              </Button>
+            </div>
+          </div>
+        </GlassPanel>
       </div>
 
       {renderBoardBody(

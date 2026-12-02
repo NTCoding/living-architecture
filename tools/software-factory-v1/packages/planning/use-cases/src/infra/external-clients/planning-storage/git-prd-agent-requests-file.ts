@@ -4,13 +4,32 @@ import {
 } from '@software-factory/planning-published-language'
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
+import { z } from 'zod'
 import {
   GitPrdFileContentError,
   readFilesystemTextFile,
   writeFilesystemTextFileAtomically,
 } from './git-prd-files'
+import { readStoredPlanningStage } from './git-prd-stored-stage-names'
 
 const AGENT_REQUESTS_FILE_NAME = 'agent-requests.yml'
+
+const storedRequestsSchema = z.object({
+  requests: z.array(z.object({ job: z.string(), stage: z.string() })).optional(),
+})
+
+function withStoredStageNames(parsed: unknown): unknown {
+  const stored = storedRequestsSchema.safeParse(parsed)
+  if (!stored.success || stored.data.requests === undefined) {
+    return parsed
+  }
+  return {
+    requests: stored.data.requests.map((request) => ({
+      job: request.job,
+      stage: readStoredPlanningStage(request.stage) ?? request.stage,
+    })),
+  }
+}
 
 function parseAgentRequestsYaml(filePath: string, content: string): unknown {
   try {
@@ -32,7 +51,9 @@ export async function readGitPrdAgentRequestsFile(
   if (content === null) {
     return []
   }
-  const parsed = parseAgentRequestsFile(parseAgentRequestsYaml(filePath, content))
+  const parsed = parseAgentRequestsFile(
+    withStoredStageNames(parseAgentRequestsYaml(filePath, content)),
+  )
   if (!parsed.success) {
     throw new GitPrdFileContentError(
       filePath,

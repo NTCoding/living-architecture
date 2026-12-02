@@ -62,7 +62,7 @@ describe('inbox-contracts', () => {
           epicSlug: 'e1',
           timestamp: '2026-11-29T09:55:00.000Z',
           unread: true,
-          stage: 'prd-approval',
+          stage: 'prd',
         },
         {
           id: 'cr-review:599',

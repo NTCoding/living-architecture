@@ -83,7 +83,7 @@ export interface FactoryCreateEpicPayload {
 /** @riviere-role ui-client */
 export interface FactoryTransitionStagePayload {
   readonly epicSlug: string
-  readonly action: 'approve-current' | 'set-stage' | 'ship'
+  readonly action: 'approve-draft' | 'set-stage' | 'ship'
   readonly targetStage?: PlanningStage | undefined
 }
 
@@ -129,6 +129,10 @@ export interface FactoryClient {
     readonly body: string
   }): Promise<CommentThreadSnapshot>
   resolveCommentThread(input: {
+    readonly epicSlug: string
+    readonly threadId: string
+  }): Promise<CommentThreadSnapshot>
+  markCommentThreadRead(input: {
     readonly epicSlug: string
     readonly threadId: string
   }): Promise<CommentThreadSnapshot>

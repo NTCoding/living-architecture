@@ -5,7 +5,7 @@ describe('agent requests file', () => {
   it('parses a request for each of the four jobs the agent acts on', () => {
     const jobs = ['stage-moved', 'answers-sent', 'comment-raised', 'agent-notified'] as const
 
-    const parsed = jobs.map((job) => parseAgentRequest({ job, stage: 'prd-approval' }))
+    const parsed = jobs.map((job) => parseAgentRequest({ job, stage: 'prd' }))
 
     expect(parsed.every((entry) => entry.success)).toBe(true)
   })
@@ -13,14 +13,14 @@ describe('agent requests file', () => {
   it('reads the job and the stage of each entry of a file', () => {
     const parsed = parseAgentRequestsFile({
       requests: [
-        { job: 'answers-sent', stage: 'prd-approval' },
-        { job: 'comment-raised', stage: 'architecture-drafting' },
+        { job: 'answers-sent', stage: 'prd' },
+        { job: 'comment-raised', stage: 'architecture' },
       ],
     })
 
     expect(parsed.success && parsed.data.requests).toStrictEqual([
-      { job: 'answers-sent', stage: 'prd-approval' },
-      { job: 'comment-raised', stage: 'architecture-drafting' },
+      { job: 'answers-sent', stage: 'prd' },
+      { job: 'comment-raised', stage: 'architecture' },
     ])
   })
 
@@ -32,7 +32,7 @@ describe('agent requests file', () => {
 
   it('rejects a job name the code does not act on', () => {
     const parsed = parseAgentRequestsFile({
-      requests: [{ job: 'sing-a-song', stage: 'prd-approval' }],
+      requests: [{ job: 'sing-a-song', stage: 'prd' }],
     })
 
     expect(parsed.success).toBe(false)
@@ -50,7 +50,7 @@ describe('agent requests file', () => {
 
   it('rejects a file with no request list', () => {
     const parsed = parseAgentRequestsFile({
-      entries: [{ job: 'answers-sent', stage: 'prd-approval' }],
+      entries: [{ job: 'answers-sent', stage: 'prd' }],
     })
 
     expect(parsed.success).toBe(false)

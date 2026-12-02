@@ -24,6 +24,7 @@ import {
   GetEpicWorkspace,
   ListCommentThreads,
   ListEpics,
+  MarkCommentThreadRead,
   PlanningDocumentLoader,
   ReadPlanningDocument,
   ReopenCommentThread,
@@ -81,6 +82,7 @@ import {
   createThreadResolveEntrypoint,
   createThreadsListEntrypoint,
 } from '../features/threads/entrypoint/threads/entrypoint'
+import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threads/thread-read-entrypoint'
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
 import { FactoryChangeWatcher } from '../infra/external-clients/factory-changes/factory-change-watcher'
 import type { parseFactoryServerOptions } from './factory-server-options'
@@ -260,6 +262,7 @@ function registerThreadRoutes(
     replyToCommentThread: new ReplyToCommentThread(epics),
     resolveCommentThread: new ResolveCommentThread(epics),
     reopenCommentThread: new ReopenCommentThread(epics),
+    markCommentThreadRead: new MarkCommentThreadRead(epics),
     readOnly: options.readOnly,
   }
   app.get('/api/epics/:slug/threads', createThreadsListEntrypoint(threads))
@@ -267,6 +270,7 @@ function registerThreadRoutes(
   app.post('/api/epics/:slug/threads/:threadId/replies', createThreadReplyEntrypoint(threads))
   app.post('/api/epics/:slug/threads/:threadId/resolve', createThreadResolveEntrypoint(threads))
   app.post('/api/epics/:slug/threads/:threadId/reopen', createThreadReopenEntrypoint(threads))
+  app.post('/api/epics/:slug/threads/:threadId/read', createThreadReadEntrypoint(threads))
 }
 
 function registerRunRoutes(

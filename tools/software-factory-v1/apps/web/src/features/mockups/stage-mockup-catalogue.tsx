@@ -8,20 +8,12 @@ import {
 import { mockupThreads } from './mockup-stage-threads'
 import type { MockupThread } from './mockup-thread-card'
 import { ThreadModal } from './mockup-thread-card'
-import { MockupApproveButton, MockupWorkspace } from './mockup-workspace-shell'
+import { MockupApproveButton, MockupWorkspace, type MockupStagePhase } from './mockup-workspace-shell'
 
 interface StageMockup {
   readonly ordinal: number
   readonly label: string
-  readonly fileName: string
-  readonly approve: 'none' | 'blocked' | 'ready'
-  readonly threads: readonly MockupThread[]
-  readonly body: ReactElement
-}
-
-interface StageMockup {
-  readonly ordinal: number
-  readonly label: string
+  readonly phase?: MockupStagePhase | undefined
   readonly fileName: string
   readonly approve: 'none' | 'blocked' | 'ready'
   readonly threads: readonly MockupThread[]
@@ -36,6 +28,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   {
     ordinal: 2,
     label: 'Solution exploration',
+    phase: 'preparing',
     approve: 'none',
     fileName: 'solution-exploration.md',
     threads: mockupThreads('none'),
@@ -54,15 +47,16 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
   },
   {
     ordinal: 3,
-    label: 'PRD drafting',
-    approve: 'none',
+    label: 'PRD',
+    phase: 'drafting',
+    approve: 'blocked',
     fileName: 'prd.md',
-    threads: mockupThreads('draft'),
+    threads: mockupThreads('approval'),
     body: (
       <>
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">PRD</h2>
         <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-          Written from the two approved artefacts · no approval at this stage
+          Written from the two approved artefacts · approving this draft ends the stage
         </p>
         <MockupSection title="1. Problem summary">
           <p className="m-0">
@@ -70,31 +64,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
             cannot tell which one is waiting on them.
           </p>
         </MockupSection>
-        <MockupSection title="2. Product decision">
-          <p className="m-0">
-            Each epic gets a page. The page shows the artefact, a comment is the only thing you
-            answer, and the workflow stage sits above it.
-          </p>
-        </MockupSection>
-      </>
-    ),
-  },
-  {
-    ordinal: 4,
-    label: 'PRD approval',
-    approve: 'blocked',
-    fileName: 'prd.md',
-    threads: mockupThreads('approval'),
-    body: (
-      <>
-        <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">PRD</h2>
-        <MockupSection title="1. Problem summary">
-          <p className="m-0">
-            Planning state is invisible outside a terminal, so a maintainer running several epics
-            cannot tell which one is waiting on them.
-          </p>
-        </MockupSection>
-        <MockupSection title="3. Requirements">
+        <MockupSection title="2. Requirements">
           <ul className="m-0 list-disc space-y-1 pl-4">
             <li>The page states the stage the epic is in and what it waits for.</li>
             <li>A comment on a passage is the only thing you answer.</li>
@@ -105,31 +75,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     ),
   },
   {
-    ordinal: 5,
-    label: 'Architecture drafting',
-    approve: 'none',
-    fileName: 'architecture.md',
-    threads: mockupThreads('question'),
-    body: (
-      <>
-        <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
-          Architecture
-        </h2>
-        <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-          From the approved PRD · no approval here
-        </p>
-        <MockupSection title="1. Where the pieces sit">
-          <AgentDiagramBlock caption="The page asks the BFF, the BFF reads the planning packages, and the packages read the git files." />
-        </MockupSection>
-        <MockupSection title="3. The question this section cannot answer">
-          <p className="m-0">Whether the BFF may run the agent is a comment on this section.</p>
-        </MockupSection>
-      </>
-    ),
-  },
-  {
-    ordinal: 6,
-    label: 'Architecture approval',
+    ordinal: 4,
+    label: 'Architecture',
+    phase: 'drafting',
     approve: 'ready',
     fileName: 'architecture.md',
     threads: mockupThreads('none'),
@@ -138,11 +86,11 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
           Architecture
         </h2>
+        <p className="m-0 mb-4 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
+          From the approved PRD · approving this draft ends the stage
+        </p>
         <MockupSection title="1. Where the pieces sit">
-          <p className="m-0">
-            The stage machine lives in the planning packages. The BFF is the only process that reads
-            them for the page.
-          </p>
+          <AgentDiagramBlock caption="The page asks the BFF, the BFF reads the planning packages, and the packages read the git files." />
         </MockupSection>
         <MockupSection title="2. What this rules out">
           <p className="m-0">Queueing answers for another process, because the page answers you.</p>
@@ -151,8 +99,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     ),
   },
   {
-    ordinal: 7,
+    ordinal: 5,
     label: 'Dogfooding',
+    phase: 'drafting',
     approve: 'none',
     fileName: 'dogfooding.md',
     threads: mockupThreads('blocker'),
@@ -176,8 +125,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     ),
   },
   {
-    ordinal: 8,
+    ordinal: 6,
     label: 'Delivery planning',
+    phase: 'drafting',
     approve: 'none',
     fileName: 'delivery.md',
     threads: mockupThreads('delivery'),
@@ -189,7 +139,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         <MockupSection title="M1 · You can see where an epic is">
           <div className="space-y-1.5">
             {[
-              { code: 'D1.1', title: 'The page shows the 10 stages', criteria: 4 },
+              { code: 'D1.1', title: 'The page shows the 8 stages', criteria: 4 },
               { code: 'D1.2', title: 'A stage states what it waits for', criteria: 3 },
             ].map((row) => (
               <div
@@ -211,8 +161,9 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     ),
   },
   {
-    ordinal: 9,
+    ordinal: 7,
     label: 'Task creation',
+    phase: 'drafting',
     approve: 'none',
     fileName: 'no document',
     threads: mockupThreads('none'),
@@ -226,7 +177,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
         </p>
         <div className="space-y-1">
           {[
-            { code: 'D1.1', title: 'The page shows the 10 stages', state: 'CREATED' },
+            { code: 'D1.1', title: 'The page shows the 8 stages', state: 'CREATED' },
             { code: 'D1.2', title: 'A stage states what it waits for', state: 'CREATED' },
             { code: 'D2.1', title: 'Answering a comment on a passage', state: 'CREATED' },
             { code: 'D2.2', title: 'Notifying the agent about an edit', state: 'IN PROGRESS' },
@@ -251,7 +202,7 @@ const STAGE_MOCKUPS: readonly StageMockup[] = [
     ),
   },
   {
-    ordinal: 10,
+    ordinal: 8,
     label: 'Planning complete',
     approve: 'none',
     fileName: 'milestone tickets',
@@ -292,6 +243,7 @@ export function StageMockupCatalogue({
     <MockupWorkspace
       ordinal={mockup.ordinal}
       label={mockup.label}
+      phase={mockup.phase}
       action={
         mockup.approve === 'none' ? undefined : (
           <MockupApproveButton blocked={mockup.approve === 'blocked'} approveLabel="APPROVE" />

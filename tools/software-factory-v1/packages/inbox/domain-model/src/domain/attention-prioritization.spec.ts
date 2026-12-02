@@ -13,7 +13,8 @@ function createEpic(overrides: Partial<EpicSummary>): EpicSummary {
     code: 'E-01',
     title: 'Epic A',
     summary: 'Summary',
-    stage: 'prd-approval',
+    stage: 'prd',
+    phase: { status: 'drafting' },
     archiveState: 'active',
     openThreadCount: 0,
     unreadAgentEditCount: 0,
@@ -55,17 +56,21 @@ describe('attention-prioritization', () => {
         createEpic({
           slug: 'epic-a',
           code: 'E-01',
-          stage: 'prd-approval',
-          githubIssueNumbers: [401],
+          stage: 'prd',
         }),
         createEpic({
           slug: 'epic-b',
           code: 'E-02',
-          stage: 'architecture-approval',
+          stage: 'architecture',
+          activeDocType: 'architecture',
           updatedAt: '2026-11-29T09:05:00.000Z',
         }),
-        createEpic({ slug: 'epic-shipped', archiveState: 'shipped', stage: 'prd-approval' }),
-        createEpic({ slug: 'epic-draft', stage: 'prd-drafting' }),
+        createEpic({ slug: 'epic-shipped', archiveState: 'shipped', stage: 'prd' }),
+        createEpic({
+          slug: 'epic-draft',
+          stage: 'problem-definition',
+          phase: { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' },
+        }),
       ],
       runs: [
         createRun({
@@ -229,7 +234,9 @@ describe('attention-prioritization', () => {
     ]
 
     const snapshot = prioritizeAttentionItems({
-      epics: [createEpic({ stage: 'planning-complete', githubIssueNumbers: [401] })],
+      epics: [
+        createEpic({ stage: 'planning-complete', phase: undefined, githubIssueNumbers: [401] }),
+      ],
       runs,
       threads,
       agentEdits: [],
@@ -273,13 +280,13 @@ describe('attention-prioritization', () => {
         createEpic({
           slug: 'zeta',
           code: 'E-02',
-          stage: 'prd-approval',
+          stage: 'prd',
           updatedAt: '2026-11-29T10:00:00.000Z',
         }),
         createEpic({
           slug: 'alpha',
           code: 'E-01',
-          stage: 'prd-approval',
+          stage: 'prd',
           updatedAt: '2026-11-29T10:00:00.000Z',
         }),
       ],

@@ -35,12 +35,12 @@ describe('agent requests file', () => {
     const directory = await createEpicDirectory()
     await writeFile(
       join(directory, 'agent-requests.yml'),
-      'requests:\n  - job: answers-sent\n    stage: prd-approval\n  - job: comment-raised\n    stage: prd-drafting\n',
+      'requests:\n  - job: answers-sent\n    stage: prd\n  - job: comment-raised\n    stage: prd\n',
     )
 
     expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual([
-      { job: 'answers-sent', stage: 'prd-approval' },
-      { job: 'comment-raised', stage: 'prd-drafting' },
+      { job: 'answers-sent', stage: 'prd' },
+      { job: 'comment-raised', stage: 'prd' },
     ])
   })
 
@@ -55,8 +55,8 @@ describe('agent requests file', () => {
   it('writes the requests and reads them back unchanged', async () => {
     const directory = await createEpicDirectory()
     const requests = [
-      { job: 'answers-sent', stage: 'prd-approval' },
-      { job: 'agent-notified', stage: 'architecture-drafting' },
+      { job: 'answers-sent', stage: 'prd' },
+      { job: 'agent-notified', stage: 'architecture' },
     ] as const
 
     await writeGitPrdAgentRequestsFile(directory, [])
@@ -79,11 +79,32 @@ describe('agent requests file', () => {
     const directory = await createEpicDirectory()
     await writeFile(
       join(directory, 'agent-requests.yml'),
-      'requests:\n  - job: sing-a-song\n    stage: prd-approval\n',
+      'requests:\n  - job: sing-a-song\n    stage: prd\n',
     )
 
     await expect(readGitPrdAgentRequestsFile(directory)).rejects.toThrow(
       'requests.0.job: Invalid option: expected one of "stage-moved"|"answers-sent"|"comment-raised"|"agent-notified"',
+    )
+  })
+
+  it('reads a request written while drafting and approval were two stages as one stage', async () => {
+    const directory = await createEpicDirectory()
+    await writeFile(
+      join(directory, 'agent-requests.yml'),
+      'requests:\n  - job: answers-sent\n    stage: architecture-approval\n',
+    )
+
+    expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual([
+      { job: 'answers-sent', stage: 'architecture' },
+    ])
+  })
+
+  it('refuses an agent requests file that is not a list of requests', async () => {
+    const directory = await createEpicDirectory()
+    await writeFile(join(directory, 'agent-requests.yml'), 'requests: everything\n')
+
+    await expect(readGitPrdAgentRequestsFile(directory)).rejects.toBeInstanceOf(
+      GitPrdFileContentError,
     )
   })
 

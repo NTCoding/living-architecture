@@ -25,7 +25,7 @@
         "./packages/execution-telemetry/published-language/src/index.ts"
       ]
     },
-    "lib": ["es2023", "dom"]
+    "lib": ["es2023", "dom", "dom.iterable"]
   },
   "include": [".riviere/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts"],
   "references": [

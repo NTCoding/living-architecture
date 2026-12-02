@@ -1,29 +1,42 @@
 import type { PlanningDocumentType, PlanningStage } from './planning-enums'
 
 /** @riviere-role published-language-enumeration */
-export const PLANNING_HUMAN_GATES = [
-  'conversation-and-approval',
-  'conversation',
-  'approval',
-  'none',
-] as const
-
-/** @riviere-role published-language-enumeration-type */
-export type PlanningHumanGate = (typeof PLANNING_HUMAN_GATES)[number]
-
-/** @riviere-role published-language-enumeration */
 export const PLANNING_STAGE_RAIL_STATES = ['complete', 'current', 'locked'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type PlanningStageRailState = (typeof PLANNING_STAGE_RAIL_STATES)[number]
 
-/** @riviere-role published-language-union */
-export type PlanningStageWait =
-  | { readonly status: 'nothing' }
-  | { readonly status: 'artefact-missing'; readonly documentType: PlanningDocumentType }
-  | { readonly status: 'answers'; readonly documentType: PlanningDocumentType }
-  | { readonly status: 'review'; readonly documentType: PlanningDocumentType }
-  | { readonly status: 'approval'; readonly documentType: PlanningDocumentType }
+/** @riviere-role published-language-enumeration */
+export const PLANNING_PREPARATIONS = ['questionnaire', 'first-draft'] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type PlanningPreparation = (typeof PLANNING_PREPARATIONS)[number]
+
+/** @riviere-role published-language-enumeration */
+export const PLANNING_WAITING_PARTIES = ['you', 'agent'] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type PlanningWaitingParty = (typeof PLANNING_WAITING_PARTIES)[number]
+
+/**
+ * Every stage has a preparing phase and then a drafting phase. Preparing is the agent's turn:
+ * it either asks you a questionnaire or writes the first draft straight away. Drafting is your
+ * turn on that stage's one document, and it ends when you approve the draft.
+ *
+ * @riviere-role published-language-union
+ */
+export type PlanningStagePhase =
+  | {
+      readonly status: 'preparing'
+      readonly preparation: 'questionnaire'
+      readonly waitingOn: 'you' | 'agent'
+    }
+  | {
+      readonly status: 'preparing'
+      readonly preparation: 'first-draft'
+      readonly waitingOn: 'agent'
+    }
+  | { readonly status: 'drafting' }
 
 /** @riviere-role published-language-data-structure */
 export interface PlanningStageDefinition {
@@ -31,9 +44,7 @@ export interface PlanningStageDefinition {
   readonly ordinal: number
   readonly label: string
   readonly agentWork: string
-  readonly humanGate: PlanningHumanGate
   readonly produces: PlanningDocumentType | undefined
-  readonly returnsTo: readonly PlanningStage[]
 }
 
 /** @riviere-role published-language-schema */
@@ -43,8 +54,6 @@ export interface PlanningStageRailRow {
   readonly label: string
   readonly agentWork: string
   readonly state: PlanningStageRailState
-  readonly humanGate: PlanningHumanGate
   readonly documentType?: PlanningDocumentType | undefined
-  readonly waiting: PlanningStageWait
-  readonly returnsTo: readonly PlanningStage[]
+  readonly phase?: PlanningStagePhase | undefined
 }

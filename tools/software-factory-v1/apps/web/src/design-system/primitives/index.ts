@@ -3,6 +3,7 @@ export { CadCard, type CadCardProps } from './cad-card'
 export { DataTable, type DataTableProps, type DataTableRow } from './cad-table'
 export { CommandBar, type CommandBarProps, type CommandBarStatusPill } from './command-bar'
 export { CoordinateRuler, type CoordinateRulerProps } from './coordinate-ruler'
+export { CrystallisingSheet, type CrystallisingSheetProps } from './crystallising-sheet'
 export { EmptyState, type EmptyStateProps } from './empty-state'
 export { ErrorNotice, type ErrorNoticeProps } from './error-notice'
 export {

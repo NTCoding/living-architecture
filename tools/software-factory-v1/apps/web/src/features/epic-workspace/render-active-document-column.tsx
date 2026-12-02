@@ -16,7 +16,8 @@ export interface ActiveDocumentColumnProps {
   readonly saveState: DocumentSaveState
   readonly conflictMessage: string | undefined
   readonly expanded: boolean
-  readonly busy: boolean
+  readonly notifyRequest: number
+  readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
   readonly onMarkDirty: () => void
   readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<void>
   readonly onReloadLatest: () => Promise<void>

@@ -1,6 +1,8 @@
 import {
   PLANNING_DOCUMENT_TYPES,
+  PLANNING_STAGES,
   type PlanningDocumentType,
+  type PlanningStage,
 } from '@software-factory/planning-published-language'
 import { z } from 'zod'
 
@@ -94,7 +96,7 @@ export interface StageApprovalReadyAttentionItem {
   readonly epicSlug: string
   readonly timestamp: string
   readonly unread: boolean
-  readonly stage: 'prd-approval' | 'architecture-approval'
+  readonly stage: PlanningStage
 }
 
 /** @riviere-role published-language-data-structure */
@@ -187,7 +189,7 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     epicSlug: z.string().min(1),
     timestamp: z.string().min(1),
     unread: z.boolean(),
-    stage: z.enum(['prd-approval', 'architecture-approval']),
+    stage: z.enum(PLANNING_STAGES),
   }),
   z.object({
     id: z.string().min(1),

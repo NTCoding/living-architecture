@@ -6,7 +6,7 @@ const EPIC = {
   code: 'EP-01',
   title: 'Epic A',
   summary: 'Summary',
-  stage: 'prd-approval',
+  stage: 'prd',
   archiveState: 'active',
   githubIssueNumbers: [501],
   updatedAt: '2026-11-29T09:00:00.000Z',
@@ -18,10 +18,8 @@ const STAGE_RAIL_ROW = {
   label: 'Problem definition',
   agentWork: 'Interviews you about the problem.',
   state: 'current',
-  humanGate: 'conversation-and-approval',
   documentType: 'problem-definition',
-  waiting: { status: 'answers', documentType: 'problem-definition' },
-  returnsTo: [],
+  phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
 }
 
 function stubWorkspace(stageRail: readonly unknown[]): void {
@@ -53,7 +51,11 @@ describe('HttpSseFactoryClient workspace stage rail', () => {
     const workspace = await new HttpSseFactoryClient().getEpicWorkspace('epic-a')
 
     expect(workspace.stageRail[0]?.stage).toBe('problem-definition')
-    expect(workspace.stageRail[0]?.waiting.status).toBe('answers')
+    expect(workspace.stageRail[0]?.phase).toStrictEqual({
+      status: 'preparing',
+      preparation: 'questionnaire',
+      waitingOn: 'you',
+    })
   })
 
   it('fails with a factory http error when a stage rail row breaks the contract', async () => {

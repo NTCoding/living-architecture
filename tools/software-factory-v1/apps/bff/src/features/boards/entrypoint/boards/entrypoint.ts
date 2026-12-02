@@ -19,8 +19,8 @@ export interface BoardsEntrypointInput {
 
 /** @riviere-role http-response-formatter */
 export function parsePlanningBoardGrouping(raw: string | undefined): PlanningBoardGrouping {
-  if (raw === '10-stage') {
-    return '10-stage'
+  if (raw === 'stage-by-stage') {
+    return 'stage-by-stage'
   }
   return '5-grouped'
 }

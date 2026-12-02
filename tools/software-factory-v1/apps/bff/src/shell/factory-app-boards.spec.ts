@@ -51,14 +51,14 @@ describe('factory board and inbox routes', () => {
     ).toStrictEqual(['eclair-filters', 'software-factory-ux'])
   })
 
-  it('serves the planning board grouped by five and by ten stages', async () => {
+  it('serves the planning board grouped by five and stage by stage', async () => {
     const { running } = await fixture()
 
     const grouped = await running.app.request('/api/boards/planning?grouping=5-grouped')
-    const stagewise = await running.app.request('/api/boards/planning?grouping=10-stage')
+    const stagewise = await running.app.request('/api/boards/planning?grouping=stage-by-stage')
 
     expect((await parseJsonBody(planningBoardSchema, grouped)).grouping).toBe('5-grouped')
-    expect((await parseJsonBody(planningBoardSchema, stagewise)).grouping).toBe('10-stage')
+    expect((await parseJsonBody(planningBoardSchema, stagewise)).grouping).toBe('stage-by-stage')
   })
 
   it('treats an unknown grouping as the five grouped board', async () => {

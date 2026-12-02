@@ -1,0 +1,228 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  arePlateMeasurementsEqual,
+  type AlignedPlatePlacement,
+  plateLayerHeight,
+  plateTop,
+  readPassageTops,
+  readPlateHeights,
+  readPlateLayerTop,
+  readRenderedHeight,
+  resolveAlignedPlateTops,
+} from './passage-alignment'
+
+interface BoxGeometry {
+  readonly top: number
+  readonly height: number
+}
+
+const COLLAPSED_PLATE_HEIGHT = 63
+
+function stubGeometry(element: Element, geometry: BoxGeometry): void {
+  Object.defineProperty(element, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({ top: geometry.top, height: geometry.height }),
+  })
+}
+
+function placement(overrides: Partial<AlignedPlatePlacement> = {}): AlignedPlatePlacement {
+  return {
+    id: 'T-01',
+    passageTop: 300,
+    height: COLLAPSED_PLATE_HEIGHT,
+    ...overrides,
+  }
+}
+
+describe('comment plate alignment', () => {
+  it('sits each plate level with the passage it is about', () => {
+    const tops = resolveAlignedPlateTops(
+      [placement({ id: 'T-01', passageTop: 300 }), placement({ id: 'T-02', passageTop: 640 })],
+      44,
+    )
+
+    expect(tops).toStrictEqual({ 'T-01': 300, 'T-02': 640 })
+  })
+
+  it('stacks plates in the order of their passages, not the order they are handed over', () => {
+    const tops = resolveAlignedPlateTops(
+      [placement({ id: 'T-02', passageTop: 640 }), placement({ id: 'T-01', passageTop: 300 })],
+      44,
+    )
+
+    expect(tops).toStrictEqual({ 'T-01': 300, 'T-02': 640 })
+  })
+
+  it('slides a plate down rather than covering the plate above it', () => {
+    const tops = resolveAlignedPlateTops(
+      [placement({ id: 'T-01', passageTop: 300 }), placement({ id: 'T-02', passageTop: 320 })],
+      44,
+    )
+
+    expect(plateTop(tops, 'T-02')).toBe(300 + COLLAPSED_PLATE_HEIGHT + 14)
+  })
+
+  it('drops a second plate by the height of the plate above it', () => {
+    const tops = resolveAlignedPlateTops(
+      [
+        placement({ id: 'T-01', passageTop: 300, height: 200 }),
+        placement({ id: 'T-02', passageTop: 320 }),
+      ],
+      44,
+    )
+
+    expect(plateTop(tops, 'T-02')).toBe(514)
+  })
+
+  it('puts a plate with no passage under the plate above it, starting below the margin header', () => {
+    const tops = resolveAlignedPlateTops(
+      [
+        placement({ id: 'draft-thread', passageTop: undefined }),
+        placement({ id: 'T-02', passageTop: undefined }),
+      ],
+      44,
+    )
+
+    expect(tops).toStrictEqual({ 'draft-thread': 44, 'T-02': 121 })
+  })
+
+  it('puts a plate with no passage on a long document under the passages above it', () => {
+    const tops = resolveAlignedPlateTops(
+      [
+        placement({ id: 'T-01', passageTop: 300 }),
+        placement({ id: 'T-02', passageTop: undefined }),
+      ],
+      44,
+    )
+
+    expect(plateTop(tops, 'T-02')).toBe(377)
+  })
+
+  it('has no top for a plate it was never given', () => {
+    expect(plateTop({}, 'T-99')).toBeUndefined()
+  })
+
+  it('reads a plate top back out of the resolved tops', () => {
+    expect(plateTop({ 'T-01': 300 }, 'T-01')).toBe(300)
+  })
+
+  it('gives the plate column the height of its lowest plate plus one gap', () => {
+    const height = plateLayerHeight({ 'T-01': 300, 'T-02': 500 }, { 'T-01': 63, 'T-02': 120 })
+
+    expect(height).toBe(634)
+  })
+
+  it('counts a plate that has not been measured yet as no height at all', () => {
+    expect(plateLayerHeight({ 'T-01': 300 }, {})).toBe(314)
+  })
+
+  it('leaves the plate column with no height when there is no plate in it', () => {
+    expect(plateLayerHeight({}, {})).toBe(0)
+  })
+
+  it('compares two sets of plate measurements by their numbers, not their identity', () => {
+    expect(arePlateMeasurementsEqual({ 'T-01': 300 }, { 'T-01': 300 })).toBe(true)
+    expect(arePlateMeasurementsEqual({ 'T-01': 300 }, { 'T-01': 301 })).toBe(false)
+    expect(arePlateMeasurementsEqual({ 'T-01': 300 }, { 'T-02': 300 })).toBe(false)
+    expect(arePlateMeasurementsEqual({}, { 'T-01': 300 })).toBe(false)
+  })
+
+  it('never records a plate whose id was stripped before it could be read', () => {
+    const margin = document.createElement('aside')
+    Object.defineProperty(margin, 'querySelectorAll', {
+      value: () => [document.createElement('div')],
+    })
+
+    expect(readPlateHeights(margin)).toStrictEqual({})
+  })
+
+  it('never records a passage whose thread id was stripped before it could be read', () => {
+    const editor = document.createElement('div')
+    Object.defineProperty(editor, 'querySelectorAll', {
+      value: () => [document.createElement('span')],
+    })
+
+    expect(readPassageTops(editor)).toStrictEqual({})
+  })
+
+  it('reads the rendered height of every plate in the margin', () => {
+    const margin = document.createElement('aside')
+    const first = document.createElement('div')
+    first.setAttribute('data-plate-id', 'T-01')
+    stubGeometry(first, { top: 200, height: 63 })
+    const second = document.createElement('div')
+    second.setAttribute('data-plate-id', 'T-02')
+    stubGeometry(second, { top: 280, height: 120 })
+    const unlabelled = document.createElement('div')
+    margin.append(first, unlabelled, second)
+
+    expect(readPlateHeights(margin)).toStrictEqual({ 'T-01': 63, 'T-02': 120 })
+  })
+
+  it('reads the window top of every highlighted passage in the document', () => {
+    const editor = document.createElement('div')
+    const first = document.createElement('span')
+    first.setAttribute('data-thread-id', 'T-01')
+    stubGeometry(first, { top: 400, height: 23 })
+    const second = document.createElement('span')
+    second.setAttribute('data-thread-id', 'T-02')
+    stubGeometry(second, { top: 700, height: 46 })
+    const decorationWithoutThread = document.createElement('span')
+    decorationWithoutThread.setAttribute('data-thread-decoration', 'true')
+    editor.append(first, decorationWithoutThread, second)
+
+    expect(readPassageTops(editor)).toStrictEqual({ 'T-01': 400, 'T-02': 700 })
+  })
+
+  it('measures a passage and the plate layer in the same window, so the page cannot move them', () => {
+    const passage = document.createElement('span')
+    stubGeometry(passage, { top: 210, height: 37 })
+    const plateViewport = document.createElement('div')
+    stubGeometry(plateViewport, { top: 96, height: 500 })
+    const spin = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
+
+    const unscrolled = passage.getBoundingClientRect().top - readPlateLayerTop(plateViewport)
+    spin.mockReturnValue(960)
+
+    expect(passage.getBoundingClientRect().top - readPlateLayerTop(plateViewport)).toBe(unscrolled)
+    expect(readRenderedHeight(passage)).toBe(37)
+
+    spin.mockRestore()
+  })
+
+  it('moves the plates with their passages when the document column scrolls, not with the page', () => {
+    const column = document.createElement('div')
+    const editor = document.createElement('div')
+    const passage = document.createElement('span')
+    passage.setAttribute('data-thread-id', 'T-01')
+    editor.append(passage)
+    column.append(editor)
+    const plateViewport = document.createElement('div')
+    stubGeometry(plateViewport, { top: 96, height: 500 })
+    // The page itself never scrolls now that the column does, so its offset has no say at all.
+    const spin = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
+
+    function resolvedPlateTop(): number {
+      const passageWindowTop = readPassageTops(editor)['T-01'] ?? Number.NaN
+      const aligned = resolveAlignedPlateTops(
+        [placement({ passageTop: passageWindowTop - readPlateLayerTop(plateViewport) })],
+        44,
+      )
+      return plateTop(aligned, 'T-01') ?? Number.NaN
+    }
+
+    stubGeometry(passage, { top: 600, height: 23 })
+    const levelWithPassage = resolvedPlateTop()
+
+    // The reader scrolls the document column by 240: the passage rises that far in the window while
+    // the margin seat beside it stays put, so the plate has to rise by 240 too and leave with it.
+    const scrolledBy = 240
+    Object.defineProperty(column, 'scrollTop', { configurable: true, value: scrolledBy })
+    stubGeometry(passage, { top: 600 - scrolledBy, height: 23 })
+
+    expect(levelWithPassage).toBe(600 - 96)
+    expect(resolvedPlateTop()).toBe(levelWithPassage - scrolledBy)
+
+    spin.mockRestore()
+  })
+})

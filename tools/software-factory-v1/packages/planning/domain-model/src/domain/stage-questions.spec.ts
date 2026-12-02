@@ -165,7 +165,7 @@ describe('Epic aggregate questions', () => {
         buildStageQuestions().toSnapshot(),
         {
           epicSlug: 'software-factory-ux',
-          stage: 'prd-drafting',
+          stage: 'prd',
           updatedAt: '2026-11-28T10:00:00.000Z',
           questions: [{ id: 'q-goal', question: 'What is the goal?' }],
         },
@@ -174,7 +174,7 @@ describe('Epic aggregate questions', () => {
     })
 
     epic.sendStageAnswers({
-      stage: 'prd-drafting',
+      stage: 'prd',
       answers: [{ questionId: 'q-goal', answer: 'A workspace.' }],
       nowIso: '2026-11-28T11:00:00.000Z',
     })
@@ -200,7 +200,7 @@ describe('Epic aggregate questions', () => {
 
     expect(() =>
       epic.sendStageAnswers({
-        stage: 'prd-drafting',
+        stage: 'prd',
         answers: [{ questionId: 'q-who', answer: 'x' }],
         nowIso: '2026-11-28T11:00:00.000Z',
       }),

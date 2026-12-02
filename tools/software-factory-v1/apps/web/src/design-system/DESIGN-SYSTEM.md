@@ -18,8 +18,23 @@ ESLint enforces hard anti-drift rules across `src/features/**`:
 2. CSS animations (`@keyframes`, `animation:`, Tailwind `animate-*`) are forbidden, so that all motion lives in `src/design-system/tokens/tokens.css` and the primitives that use it, like `WorkingIndicator`.
 3. Arbitrary `rounded-[...]` Tailwind overrides are forbidden.
 4. Text below `4.5:1` against the surface behind it is forbidden. `--cad-ink-3` and `--cad-blue` are not text colours, and no text is set below `10.5px`.
+5. Text on the page background is forbidden. Every word sits in a surface, never on the drafting canvas between surfaces.
 
 Use closed-variant primitives from `src/design-system/primitives/` or CSS variables from `src/design-system/tokens/tokens.css`.
+
+### Text Lives On A Surface
+
+No text is ever written straight onto the page background. Words sit in a surface, always: a frosted `GlassPanel`, a `CadCard`, a paper surface, or a row that paints its own background or full border. Text in the gaps between cards is text on the drafting canvas, and that breaks the liquid concept, because nothing in the room floats unsupported. The guard in `src/shell/text-on-surface.spec.tsx` walks the boards, the inbox and the epic workspace and fails when a word reaches the page background without meeting a surface on the way.
+
+```tsx
+// Good: the heading and its controls sit on a frosted panel.
+<GlassPanel padding="sm">
+  <h1 className="font-head text-[20px] font-bold text-[var(--cad-ink)]">Planning Board</h1>
+</GlassPanel>
+
+// Bad: the heading is written directly on the drafting canvas.
+<h1 className="font-head text-[20px] font-bold text-[var(--cad-ink)]">Planning Board</h1>
+```
 
 ### Text Contrast
 
@@ -66,3 +81,5 @@ Nothing is set below `10.5px`. That floor covers mono captions, ruler coordinate
 Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`. Compare the six `WorkingIndicator` variants side by side at `/__mockups/working-indicator`, where each one carries the verdict from the design review: the cube is chosen, the plotter and the scan are worth keeping, and the orbit, the conveyor and the gear train need work.
 
 The `WorkingIndicator` variants cycle in 1 to 1.8 seconds. That speed is deliberate: the panel has to read as busy from a metre away. Every variant also holds a still frame under `prefers-reduced-motion: reduce`, so a reduced-motion user still sees that a job is running.
+
+A finished state is a confirmation page, never a bare sentence in a card: a success mark, the confirmation at display size, one line saying nothing more is needed, then the options that remain. The pattern and its copy rules live in [SP-004: The Confirmation Page](../../../../../docs/conventions/standard-patterns.md); follow that rather than inventing a second one.

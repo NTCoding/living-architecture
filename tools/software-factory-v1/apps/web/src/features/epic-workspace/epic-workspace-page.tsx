@@ -1,4 +1,3 @@
-import * as Tabs from '@radix-ui/react-tabs'
 import {
   PLANNING_DOCUMENT_TYPES,
   PLANNING_STAGES,
@@ -8,11 +7,10 @@ import {
 } from '@software-factory/planning-published-language'
 import { Fragment, type ReactElement } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button, EmptyState, ErrorNotice } from '../../design-system/primitives'
+import { Button, EmptyState, ErrorNotice, GlassPanel } from '../../design-system/primitives'
 import type { FactoryEpicWorkspaceData } from '../../runtime/factory-client'
 import { EpicStageDocsPanel } from './epic-stage-docs-panel'
 import { EpicWorkspaceHeader } from './epic-workspace-header'
-import { MilestoneTicketsPanel } from './milestone-tickets-panel'
 import { useEpicWorkspaceState } from './use-epic-workspace-state'
 
 function parseDocParam(rawDoc: string | null): PlanningDocumentType | undefined {
@@ -35,12 +33,7 @@ function resolveSelectedRow(
   if (docParam === null) {
     return currentStageRow
   }
-  const rowsForDocument = workspace.stageRail.filter((row) => row.documentType === docParam)
-  return (
-    rowsForDocument.find((row) => row.stage === workspace.epic.stage) ??
-    rowsForDocument[0] ??
-    currentStageRow
-  )
+  return workspace.stageRail.find((row) => row.documentType === docParam) ?? currentStageRow
 }
 
 function renderWorkspaceStateNotice(
@@ -51,9 +44,11 @@ function renderWorkspaceStateNotice(
 ): ReactElement | undefined {
   if (loading && workspace === undefined) {
     return (
-      <div className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-        LOADING EPIC WORKSPACE…
-      </div>
+      <GlassPanel padding="md">
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
+          LOADING EPIC WORKSPACE…
+        </span>
+      </GlassPanel>
     )
   }
   if (errorMessage !== undefined && workspace === undefined) {
@@ -89,7 +84,6 @@ export function EpicWorkspacePage(): ReactElement {
   const docParam = searchParams.get('doc')
   const stageParam = parseStageParam(searchParams.get('stage'))
   const selectedThreadId = searchParams.get('thread') ?? undefined
-  const activeTab = searchParams.get('tab') === 'tickets' ? 'tickets' : 'docs'
 
   const state = useEpicWorkspaceState(slug)
 
@@ -119,9 +113,6 @@ export function EpicWorkspacePage(): ReactElement {
   }
 
   function handleSwitchEpic(nextSlug: string): void {
-    if (nextSlug === slug) {
-      return
-    }
     state.resetDocumentFeedback()
     void navigate(`/epics/${encodeURIComponent(nextSlug)}`)
   }
@@ -145,66 +136,36 @@ export function EpicWorkspacePage(): ReactElement {
   const activeDocument = workspace.documents.find((doc) => doc.docType === activeDocType)
 
   return (
-    <div className="space-y-3.5">
+    <div className="flex h-full min-h-0 flex-col gap-3.5">
       <EpicWorkspaceHeader
         epic={workspace.epic}
         epics={state.switcherEpics}
         onSwitchEpic={handleSwitchEpic}
       />
 
-      <Tabs.Root
-        value={activeTab}
-        onValueChange={(nextTab) => {
-          updateSearchParam('tab', nextTab === 'tickets' ? 'tickets' : undefined)
+      <EpicStageDocsPanel
+        workspace={workspace}
+        selectedRailRow={selectedRailRow}
+        activeDocType={activeDocType}
+        activeDocument={activeDocument}
+        selectedThreadId={selectedThreadId}
+        milestones={state.milestones}
+        milestonesLoading={state.milestonesLoading}
+        saveState={state.saveState}
+        conflictMessage={state.conflictMessage}
+        busy={state.actionBusy}
+        onSelectStage={handleSelectStage}
+        onSelectThread={(threadId) => {
+          updateSearchParam('thread', threadId)
         }}
-        className="space-y-3.5"
-      >
-        <Tabs.List
-          aria-label="Workspace sections"
-          className="flex gap-5 border-b border-[var(--cad-line)]"
-        >
-          <Tabs.Trigger
-            value="docs"
-            className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue-ink)]"
-          >
-            PLANNING STAGES
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="tickets"
-            className="cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-mono text-[11.5px] font-semibold text-[var(--cad-ink-2)] data-[state=active]:border-[var(--cad-blue)] data-[state=active]:text-[var(--cad-blue-ink)]"
-          >
-            {`MILESTONE TICKETS (${String(state.milestones?.milestones.length ?? 0)})`}
-          </Tabs.Trigger>
-        </Tabs.List>
-
-        <Tabs.Content value="docs" className="outline-none">
-          <EpicStageDocsPanel
-            workspace={workspace}
-            selectedRailRow={selectedRailRow}
-            activeDocType={activeDocType}
-            activeDocument={activeDocument}
-            selectedThreadId={selectedThreadId}
-            saveState={state.saveState}
-            conflictMessage={state.conflictMessage}
-            busy={state.actionBusy}
-            onSelectStage={handleSelectStage}
-            onSelectThread={(threadId) => {
-              updateSearchParam('thread', threadId)
-            }}
-            onMarkDirty={state.markDirty}
-            onSaveMarkdown={(markdown, expectedRevision) =>
-              state.handleSaveMarkdown(markdown, expectedRevision, activeDocType)
-            }
-            resetDocumentFeedback={state.resetDocumentFeedback}
-            reloadWorkspace={state.loadWorkspace}
-            runBusyAction={state.runBusyAction}
-          />
-        </Tabs.Content>
-
-        <Tabs.Content value="tickets" className="outline-none">
-          <MilestoneTicketsPanel data={state.milestones} loading={state.milestonesLoading} />
-        </Tabs.Content>
-      </Tabs.Root>
+        onMarkDirty={state.markDirty}
+        onSaveMarkdown={(markdown, expectedRevision) =>
+          state.handleSaveMarkdown(markdown, expectedRevision, activeDocType)
+        }
+        resetDocumentFeedback={state.resetDocumentFeedback}
+        reloadWorkspace={state.loadWorkspace}
+        runBusyAction={state.runBusyAction}
+      />
     </div>
   )
 }

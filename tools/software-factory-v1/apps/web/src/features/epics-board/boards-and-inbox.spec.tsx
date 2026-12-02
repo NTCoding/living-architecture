@@ -43,16 +43,16 @@ describe('All Epics, Planning Board, Shipped Archive, and Inbox screens', () => 
     expect(await screen.findByRole('heading', { name: 'Telemetry Inspector' })).toBeInTheDocument()
   })
 
-  it('toggles Planning Board between 5 GROUPED and ALL 10 STAGES views', async () => {
+  it('toggles Planning Board between 5 GROUPED and ALL STAGES views', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/planning']} />)
 
     expect(await screen.findByText('Discovery')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'ALL 10 STAGES' }))
+    await user.click(screen.getByRole('button', { name: 'ALL STAGES' }))
 
-    expect(await screen.findByText('04 PRD Approval')).toBeInTheDocument()
+    expect(await screen.findByText('03 PRD')).toBeInTheDocument()
     expect(screen.getByText('01 Problem')).toBeInTheDocument()
   })
 
@@ -65,7 +65,7 @@ describe('All Epics, Planning Board, Shipped Archive, and Inbox screens', () => 
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
     await user.click(screen.getByText(/Phase 12/))
 
-    expect(await screen.findByText('Stages (10)')).toBeInTheDocument()
+    expect(await screen.findByText('Stages (8)')).toBeInTheDocument()
   })
 
   it('renders Inbox attention items and follows deep links to workspace and execution', async () => {

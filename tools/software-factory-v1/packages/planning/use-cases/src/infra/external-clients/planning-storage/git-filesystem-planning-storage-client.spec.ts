@@ -67,7 +67,7 @@ function buildQuestions(slug: string): readonly PlanningStageQuestions[] {
   return [
     {
       epicSlug: slug,
-      stage: 'prd-drafting',
+      stage: 'prd',
       updatedAt: '2026-11-20T10:00:00.000Z',
       questions: [
         { id: 'q-who', question: 'Who has the problem?', answer: 'Maintainers.' },
@@ -83,7 +83,7 @@ function buildRecord(input: { readonly slug: string }): StoredEpicRecord {
     code: 'EP-9',
     title: `Epic ${input.slug}`,
     summary: `Summary for ${input.slug}`,
-    stage: 'prd-drafting',
+    stage: 'prd',
     archiveState: 'active',
     githubIssueNumbers: [101],
     updatedAt: '2026-11-20T10:00:00.000Z',
@@ -130,7 +130,7 @@ function buildRecord(input: { readonly slug: string }): StoredEpicRecord {
     threads: [thread],
     agentEdits: [agentEdit],
     questions: buildQuestions(input.slug),
-    agentRequests: [{ job: 'answers-sent', stage: 'prd-drafting' }],
+    agentRequests: [{ job: 'answers-sent', stage: 'prd' }],
   }
 }
 
@@ -199,14 +199,14 @@ describe('GitFilesystemPlanningStorageClient round trip', () => {
       questions: [
         {
           epicSlug: record.epic.slug,
-          stage: 'prd-drafting',
+          stage: 'prd',
           updatedAt: '2026-11-30T10:00:00.000Z',
           questions: [{ id: 'q-goal', question: 'What is the goal?' }],
         },
       ],
     })
 
-    expect(await readdir(questionsDirectory)).toStrictEqual(['prd-drafting.yml'])
+    expect(await readdir(questionsDirectory)).toStrictEqual(['prd.yml'])
     expect(
       await readFile(join(artifactsDirectory, record.epic.slug, 'problem-definition.md'), 'utf8'),
     ).toContain('Problem Definition')

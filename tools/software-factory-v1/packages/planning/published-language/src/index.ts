@@ -33,14 +33,20 @@ export {
   type PlanningStageQuestions,
 } from './published-language/planning-questions'
 export {
-  PLANNING_HUMAN_GATES,
+  PLANNING_PREPARATIONS,
   PLANNING_STAGE_RAIL_STATES,
-  type PlanningHumanGate,
+  PLANNING_WAITING_PARTIES,
+  type PlanningPreparation,
   type PlanningStageDefinition,
+  type PlanningStagePhase,
   type PlanningStageRailRow,
   type PlanningStageRailState,
-  type PlanningStageWait,
+  type PlanningWaitingParty,
 } from './published-language/planning-stage-definitions'
+export {
+  CommentThreadReading,
+  InvalidCommentThreadReadMarkError,
+} from './published-language/comment-thread-reading'
 export { DocumentRevision } from './published-language/document-revision'
 export {
   EpicCode,

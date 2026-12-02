@@ -1,6 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 
 const requireFromHere = createRequire(import.meta.url)
@@ -21,9 +21,6 @@ export class FactoryE2eError extends Error {
 }
 
 function seedSandbox(): void {
-  if (existsSync(SANDBOX_ARTIFACTS)) {
-    return
-  }
   execFileSync(
     process.execPath,
     [tsxCliPath(), path.join(FACTORY_ROOT, 'scripts', 'seed-sandbox.ts')],

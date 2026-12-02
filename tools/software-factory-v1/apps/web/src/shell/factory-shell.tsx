@@ -176,7 +176,7 @@ export function FactoryShell(): ReactElement {
       : undefined
 
   return (
-    <div className="min-h-screen">
+    <div className="grid h-screen grid-rows-[48px_22px_minmax(0,1fr)] overflow-hidden">
       <CommandBar
         statusPill={resolveStatusPill(serverOffline, client.runtimeMode, runtimeEnvironment)}
         inboxUnreadCount={counts.inboxUnreadCount}
@@ -191,13 +191,13 @@ export function FactoryShell(): ReactElement {
       />
       <CoordinateRuler />
       <div className="cad-stage">
-        <div className="flex min-h-[calc(100vh-94px)] gap-3">
+        <div className="flex h-full min-h-0 gap-3">
           <LayerRail
             collapsed={railCollapsed}
             workItems={workItems}
             futureItems={futureItems}
           />
-          <main className="min-w-0 flex-1 overflow-x-auto px-1.5 py-1">
+          <main className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto px-1.5 py-1">
             <Outlet />
           </main>
         </div>

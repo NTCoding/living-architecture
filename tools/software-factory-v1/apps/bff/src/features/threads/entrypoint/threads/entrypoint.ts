@@ -2,6 +2,7 @@ import {
   EpicNotFoundError,
   type CreateCommentThread,
   type ListCommentThreads,
+  type MarkCommentThreadRead,
   type ReplyToCommentThread,
   type ReopenCommentThread,
   type ResolveCommentThread,
@@ -30,6 +31,7 @@ export interface ThreadsEntrypointInput {
   readonly replyToCommentThread: ReplyToCommentThread
   readonly resolveCommentThread: ResolveCommentThread
   readonly reopenCommentThread: ReopenCommentThread
+  readonly markCommentThreadRead: MarkCommentThreadRead
   readonly readOnly: boolean
 }
 

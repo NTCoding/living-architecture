@@ -51,6 +51,7 @@ import {
   ListCommentThreads,
   ListEpics,
   LocalStoragePlanningStorageClient,
+  MarkCommentThreadRead,
   PlanningDocumentLoader,
   ReadPlanningDocument,
   ReopenCommentThread,
@@ -317,6 +318,14 @@ export class LocalFactoryClient implements FactoryClient {
     readonly threadId: string
   }): Promise<CommentThreadSnapshot> {
     const result = await new ResolveCommentThread(this.epicRepository).execute(input)
+    return result.thread
+  }
+
+  async markCommentThreadRead(input: {
+    readonly epicSlug: string
+    readonly threadId: string
+  }): Promise<CommentThreadSnapshot> {
+    const result = await new MarkCommentThreadRead(this.epicRepository).execute(input)
     return result.thread
   }
 

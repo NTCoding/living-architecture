@@ -1,6 +1,6 @@
 import type {
-  PlanningDocumentSnapshot,
   PlanningStageQuestions,
+  PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -189,26 +189,14 @@ describe('QuestionnairePanel', () => {
 })
 
 describe('resolveQuestionnaireView', () => {
-  const ROW = {
+  const ROW: PlanningStageRailRow = {
     stage: 'problem-definition',
     ordinal: 1,
     label: 'Problem definition',
     agentWork: '',
-    humanGate: 'conversation-and-approval',
     documentType: 'problem-definition',
-    returnsTo: [],
     state: 'current',
-    waiting: { status: 'answers', documentType: 'problem-definition' },
-  } as const
-
-  const DOCUMENT: PlanningDocumentSnapshot = {
-    epicSlug: 'epic-a',
-    docType: 'problem-definition',
-    title: 'Problem Definition',
-    markdown: '# Problem Definition\n',
-    revision: 'a'.repeat(64),
-    status: 'in-review',
-    updatedAt: '2026-11-30T10:00:00.000Z',
+    phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
   }
 
   const ASKED_AGAIN: PlanningStageQuestions = {
@@ -234,9 +222,7 @@ describe('resolveQuestionnaireView', () => {
     expect(
       resolveQuestionnaireView({
         questions: [ASKED_AGAIN],
-        epicStage: 'problem-definition',
         selectedRailRow: ROW,
-        activeDocument: undefined,
       }),
     ).toStrictEqual({
       stage: 'problem-definition',
@@ -285,9 +271,7 @@ describe('resolveQuestionnaireView', () => {
           ],
         },
       ],
-      epicStage: 'problem-definition',
       selectedRailRow: ROW,
-      activeDocument: undefined,
     })
 
     expect(view?.sentRounds.map((round) => round.ordinal)).toStrictEqual([1, 2])
@@ -298,9 +282,7 @@ describe('resolveQuestionnaireView', () => {
     expect(
       resolveQuestionnaireView({
         questions: [QUESTIONS],
-        epicStage: 'problem-definition',
         selectedRailRow: ROW,
-        activeDocument: undefined,
       }),
     ).toStrictEqual({
       stage: 'problem-definition',
@@ -310,29 +292,23 @@ describe('resolveQuestionnaireView', () => {
     })
   })
 
-  it('keeps asking while a question is unanswered even when the document is open', () => {
+  it('hides the questionnaire once the agent is writing the draft from your answers', () => {
     expect(
       resolveQuestionnaireView({
-        questions: [QUESTIONS],
-        epicStage: 'problem-definition',
-        selectedRailRow: ROW,
-        activeDocument: DOCUMENT,
+        questions: [ASKED_AGAIN],
+        selectedRailRow: {
+          ...ROW,
+          phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' },
+        },
       }),
-    ).not.toBeUndefined()
+    ).toBeUndefined()
   })
 
-  it('hides the questionnaire once the document exists and every question is answered', () => {
+  it('hides the questionnaire once the stage is drafting', () => {
     expect(
       resolveQuestionnaireView({
-        questions: [
-          {
-            ...QUESTIONS,
-            questions: [{ id: 'q-who', question: 'Who has the problem?', answer: 'A maintainer.' }],
-          },
-        ],
-        epicStage: 'problem-definition',
-        selectedRailRow: ROW,
-        activeDocument: DOCUMENT,
+        questions: [ASKED_AGAIN],
+        selectedRailRow: { ...ROW, phase: { status: 'drafting' } },
       }),
     ).toBeUndefined()
   })
@@ -341,9 +317,7 @@ describe('resolveQuestionnaireView', () => {
     expect(
       resolveQuestionnaireView({
         questions: [QUESTIONS],
-        epicStage: 'problem-definition',
         selectedRailRow: undefined,
-        activeDocument: undefined,
       }),
     ).toBeUndefined()
   })
@@ -352,9 +326,7 @@ describe('resolveQuestionnaireView', () => {
     expect(
       resolveQuestionnaireView({
         questions: [QUESTIONS],
-        epicStage: 'problem-definition',
-        selectedRailRow: { ...ROW, stage: 'prd-drafting' },
-        activeDocument: undefined,
+        selectedRailRow: { ...ROW, stage: 'prd' },
       }),
     ).toBeUndefined()
   })
@@ -363,9 +335,7 @@ describe('resolveQuestionnaireView', () => {
     expect(
       resolveQuestionnaireView({
         questions: [],
-        epicStage: 'problem-definition',
         selectedRailRow: ROW,
-        activeDocument: undefined,
       }),
     ).toBeUndefined()
   })

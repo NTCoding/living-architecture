@@ -25,6 +25,22 @@ export class PlanningDocument {
     return new PlanningDocument(snapshot)
   }
 
+  static fromNewEpic(input: {
+    readonly epicSlug: string
+    readonly docType: PlanningDocumentType
+    readonly title: string
+    readonly summary: string
+    readonly nowIso: string
+  }): PlanningDocument {
+    return PlanningDocument.fromMarkdown({
+      epicSlug: input.epicSlug,
+      docType: input.docType,
+      markdown: `# ${DOCUMENT_TITLES[input.docType]}: ${input.title}\n\n${input.summary}\n`,
+      status: 'draft',
+      updatedAt: input.nowIso,
+    })
+  }
+
   static fromMarkdown(input: {
     readonly epicSlug: string
     readonly docType: PlanningDocumentType
@@ -61,6 +77,10 @@ export class PlanningDocument {
       status: input.status ?? this.snapshot.status,
       updatedAt: input.updatedAt,
     })
+  }
+
+  approve(updatedAt: string): PlanningDocument {
+    return new PlanningDocument({ ...this.snapshot, status: 'approved', updatedAt })
   }
 
   toSnapshot(): PlanningDocumentSnapshot {

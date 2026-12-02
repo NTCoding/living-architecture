@@ -22,10 +22,19 @@ import {
 
 describe('planning published-language', () => {
   it('exposes closed planning enumerations', () => {
-    expect(PLANNING_STAGES).toHaveLength(10)
+    expect(PLANNING_STAGES).toStrictEqual([
+      'problem-definition',
+      'solution-exploration',
+      'prd',
+      'architecture',
+      'dogfooding',
+      'delivery-planning',
+      'task-creation',
+      'planning-complete',
+    ])
     expect(PLANNING_DOCUMENT_TYPES).toHaveLength(6)
     expect(ARCHIVE_STATES).toStrictEqual(['active', 'shipped'])
-    expect(DOCUMENT_STATUSES).toStrictEqual(['draft', 'in-review', 'approved', 'missing'])
+    expect(DOCUMENT_STATUSES).toStrictEqual(['draft', 'approved', 'missing'])
   })
 
   it('exposes closed thread and edit enumerations', () => {
@@ -121,7 +130,7 @@ describe('planning published-language', () => {
       title: 'PRD',
       markdown: '# PRD',
       revision: 'abc123',
-      status: 'in-review',
+      status: 'draft',
       updatedAt: '2026-11-28T10:06:00.000Z',
     })
     const epic = parseEpicSnapshot({
@@ -129,7 +138,7 @@ describe('planning published-language', () => {
       code: 'EP-15',
       title: 'Software Factory UX',
       summary: 'Living CAD workspace.',
-      stage: 'prd-approval',
+      stage: 'prd',
       archiveState: 'active',
       githubMilestone: 'software-factory-ux',
       githubIssueNumbers: [501, 502],
@@ -148,7 +157,7 @@ describe('planning published-language', () => {
       code: 'EP-15',
       title: 'Software Factory UX',
       summary: 'Living CAD workspace.',
-      stage: 'prd-approval',
+      stage: 'prd',
       archiveState: 'active',
       openThreadCount: 2,
       unreadAgentEditCount: 1,
@@ -164,45 +173,84 @@ describe('planning published-language', () => {
 
   it('parses a stage rail row and rejects an unknown stage state', () => {
     const row = parsePlanningStageRailRow({
-      stage: 'prd-approval',
-      ordinal: 4,
-      label: 'PRD approval',
-      agentWork: 'Runs the checks.',
+      stage: 'prd',
+      ordinal: 3,
+      label: 'PRD',
+      agentWork: 'Writes the PRD from the two approved artefacts.',
       state: 'current',
-      humanGate: 'approval',
       documentType: 'prd',
-      waiting: { status: 'approval', documentType: 'prd' },
-      returnsTo: ['prd-drafting'],
+      phase: { status: 'drafting' },
     })
     const rejected = parsePlanningStageRailRow({
-      stage: 'prd-approval',
-      ordinal: 4,
-      label: 'PRD approval',
-      agentWork: 'Runs the checks.',
+      stage: 'prd',
+      ordinal: 3,
+      label: 'PRD',
+      agentWork: 'Writes the PRD from the two approved artefacts.',
       state: 'almost-done',
-      humanGate: 'approval',
-      waiting: { status: 'nothing' },
-      returnsTo: [],
+      documentType: 'prd',
+      phase: { status: 'drafting' },
     })
 
-    expect(row.success && row.data.ordinal).toBe(4)
-    expect(row.success && row.data.waiting.status).toBe('approval')
+    expect(row.success && row.data.ordinal).toBe(3)
+    expect(row.success && row.data.phase?.status).toBe('drafting')
     expect(rejected.success).toBe(false)
+  })
+
+  it('parses every preparing phase and rejects a first draft that waits on you', () => {
+    const questionnaire = parsePlanningStageRailRow({
+      stage: 'problem-definition',
+      ordinal: 1,
+      label: 'Problem definition',
+      agentWork: 'Interviews you.',
+      state: 'current',
+      documentType: 'problem-definition',
+      phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
+    })
+    const answersSent = parsePlanningStageRailRow({
+      stage: 'problem-definition',
+      ordinal: 1,
+      label: 'Problem definition',
+      agentWork: 'Interviews you.',
+      state: 'current',
+      documentType: 'problem-definition',
+      phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' },
+    })
+    const firstDraft = parsePlanningStageRailRow({
+      stage: 'problem-definition',
+      ordinal: 1,
+      label: 'Problem definition',
+      agentWork: 'Interviews you.',
+      state: 'current',
+      documentType: 'problem-definition',
+      phase: { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' },
+    })
+    const impossibleFirstDraft = parsePlanningStageRailRow({
+      stage: 'problem-definition',
+      ordinal: 1,
+      label: 'Problem definition',
+      agentWork: 'Interviews you.',
+      state: 'current',
+      documentType: 'problem-definition',
+      phase: { status: 'preparing', preparation: 'first-draft', waitingOn: 'you' },
+    })
+
+    expect(questionnaire.success).toBe(true)
+    expect(answersSent.success).toBe(true)
+    expect(firstDraft.success).toBe(true)
+    expect(impossibleFirstDraft.success).toBe(false)
   })
 
   it('parses a stage rail row that produces no document', () => {
     const row = parsePlanningStageRailRow({
       stage: 'planning-complete',
-      ordinal: 10,
+      ordinal: 8,
       label: 'Planning complete',
       agentWork: 'Nothing.',
       state: 'current',
-      humanGate: 'none',
-      waiting: { status: 'nothing' },
-      returnsTo: [],
     })
 
     expect(row.success).toBe(true)
     expect(row.success && row.data.documentType).toBeUndefined()
+    expect(row.success && row.data.phase).toBeUndefined()
   })
 })

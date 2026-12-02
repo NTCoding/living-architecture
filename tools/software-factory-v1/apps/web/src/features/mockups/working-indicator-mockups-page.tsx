@@ -103,10 +103,16 @@ export function WorkingIndicatorMockupsPage(): ReactElement {
                 <h2 className="m-0 font-head text-[15px] font-bold text-[var(--cad-ink)]">
                   {showcase.name}
                 </h2>
-                <StatusSignal
-                  label={showcase.reviewState}
-                  tone={REVIEW_STATE_TONES[showcase.reviewState]}
-                />
+                {/* The option panel tints the canvas with 6% cobalt, which drops the approved
+                    amber and teal text tones to 4.09:1 and 4.46:1. The verdict therefore carries
+                    its own glass surface, like the EP-15 badge above, so the tones keep the
+                    contrast they were approved for. */}
+                <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5">
+                  <StatusSignal
+                    label={showcase.reviewState}
+                    tone={REVIEW_STATE_TONES[showcase.reviewState]}
+                  />
+                </span>
               </div>
               <WorkingIndicator variant={variant} label="Writing the draft" />
               <p className="m-0 mt-2 text-[12px] leading-relaxed text-[var(--cad-ink)]">

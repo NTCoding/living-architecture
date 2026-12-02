@@ -6,6 +6,7 @@ import { CommentSurfacesMockupsPage } from '../features/comment-surfaces-mockups
 import { CommentSectionMockupsPage } from '../features/mockups/comment-section-mockups-page'
 import { StageFlowMockupsPage } from '../features/mockups/stage-flow-mockups-page'
 import { WorkingIndicatorMockupsPage } from '../features/mockups/working-indicator-mockups-page'
+import { WorkingAnimationCadMockupsPage } from '../features/working-cad-mockups/working-animation-cad-mockups-page'
 import { DesignSystemWorkbenchPage } from '../features/design-system/design-system-workbench-page'
 import { EpicsBoardPage } from '../features/epics-board/epics-board-page'
 import { EpicWorkspacePage } from '../features/epic-workspace/epic-workspace-page'
@@ -38,9 +39,10 @@ function AppRouteTree(): ReactElement {
         <Route path="/__design-system" element={<DesignSystemWorkbenchPage />} />
         <Route path="/__mockups/stage-flow" element={<StageFlowMockupsPage />} />
         <Route path="/__mockups/comment-section" element={<CommentSectionMockupsPage />} />
+        <Route path="/__mockups/comment-section-cad" element={<CommentSectionCadMockupsPage />} />
         <Route
-          path="/__mockups/comment-section-cad"
-          element={<CommentSectionCadMockupsPage />}
+          path="/__mockups/working-animation-cad"
+          element={<WorkingAnimationCadMockupsPage />}
         />
         <Route path="/__mockups/comment-surfaces" element={<CommentSurfacesMockupsPage />} />
         <Route path="/__mockups/working-indicator" element={<WorkingIndicatorMockupsPage />} />

@@ -29,7 +29,7 @@ const EPIC: EpicSummary = {
   code: 'EP-15',
   title: 'Software Factory UX',
   summary: 'Collaborative PRD workspace.',
-  stage: 'prd-approval',
+  stage: 'prd',
   archiveState: 'active',
   openThreadCount: 0,
   unreadAgentEditCount: 0,

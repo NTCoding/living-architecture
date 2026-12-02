@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
 import type { EpicSummary } from '@software-factory/planning-published-language'
+import { PLANNING_STAGES } from '@software-factory/planning-published-language'
 import {
   projectAllEpicsBoard,
   projectExecutionBoard,
@@ -14,7 +15,7 @@ const SAMPLE_EPICS: readonly EpicSummary[] = [
     code: 'EP-15',
     title: 'In Planning',
     summary: 'Drafting.',
-    stage: 'prd-approval',
+    stage: 'prd',
     archiveState: 'active',
     openThreadCount: 2,
     unreadAgentEditCount: 1,
@@ -153,14 +154,14 @@ describe('kanban-boards domain projections', () => {
     expect(board.inProgress[0]?.anomalyLabel).toBe('30m AI review')
   })
 
-  it('projects planning board in both 5-grouped and 10-stage modes', () => {
+  it('projects planning board in both the grouped and the stage by stage modes', () => {
     const grouped = projectPlanningBoard(SAMPLE_EPICS, '5-grouped')
-    const tenStage = projectPlanningBoard(SAMPLE_EPICS, '10-stage')
+    const everyStage = projectPlanningBoard(SAMPLE_EPICS, 'stage-by-stage')
 
     expect(grouped.columns).toHaveLength(5)
     expect(grouped.columns[1]?.cards).toHaveLength(1)
-    expect(tenStage.columns).toHaveLength(10)
-    expect(tenStage.columns[9]?.cards).toHaveLength(3)
+    expect(everyStage.columns).toHaveLength(PLANNING_STAGES.length)
+    expect(everyStage.columns.at(-1)?.cards).toHaveLength(3)
   })
 
   it('projects execution board and shipped archive', () => {

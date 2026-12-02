@@ -2,10 +2,16 @@ import type {
   CommentThreadSnapshot,
   PlanningDocumentType,
   PlanningStage,
+  PlanningStagePhase,
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { ChevronLeft } from 'lucide-react'
 import type { ReactElement } from 'react'
+
+const PHASE_LABELS: Readonly<Record<PlanningStagePhase['status'], string>> = {
+  preparing: 'PREPARING',
+  drafting: 'DRAFTING',
+}
 
 function countOpenThreadsByDocument(
   threads: readonly CommentThreadSnapshot[],
@@ -33,11 +39,11 @@ function resolveRowClasses(row: PlanningStageRailRow, isSelected: boolean): stri
 }
 
 function resolveRowMarker(row: PlanningStageRailRow): string {
+  if (row.phase !== undefined) {
+    return PHASE_LABELS[row.phase.status]
+  }
   if (row.state === 'complete') {
     return '✓'
-  }
-  if (row.state === 'current') {
-    return '▶'
   }
   return '·'
 }
@@ -67,7 +73,7 @@ export function EpicStageRail({
       className="w-[210px] shrink-0 overflow-hidden rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] shadow-xs"
     >
       <div className="flex h-9 items-center justify-between border-b border-[var(--cad-line-soft)] pr-2 pl-3 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase">
-        <span>Stages (10)</span>
+        <span>{`Stages (${String(rows.length)})`}</span>
         <button
           type="button"
           onClick={onCollapse}
@@ -104,7 +110,9 @@ export function EpicStageRail({
                 </span>
                 <span className="shrink-0 font-mono text-[10.5px]">
                   {threadCount > 0 ? (
-                    <span className="font-semibold text-[var(--cad-blue-ink)]">{String(threadCount)}</span>
+                    <span className="font-semibold text-[var(--cad-blue-ink)]">
+                      {String(threadCount)}
+                    </span>
                   ) : (
                     <span
                       className={

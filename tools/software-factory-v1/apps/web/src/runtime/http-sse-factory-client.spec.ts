@@ -36,14 +36,14 @@ describe('HttpSseFactoryClient reads', () => {
 
     const calls = stubFetch(() =>
       jsonResponse({
-        grouping: '10-stage',
+        grouping: 'stage-by-stage',
         columns: [{ id: 'discovery', label: 'Discovery', stages: [], cards: [PLANNING_CARD] }],
       }),
     )
 
-    await client.getPlanningBoard('10-stage')
+    await client.getPlanningBoard('stage-by-stage')
 
-    expect(calls[0]?.url).toBe('/api/boards/planning?grouping=10-stage')
+    expect(calls[0]?.url).toBe('/api/boards/planning?grouping=stage-by-stage')
   })
 
   it('reads the execution board of every epic', async () => {
