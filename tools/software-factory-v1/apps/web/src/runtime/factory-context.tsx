@@ -58,9 +58,6 @@ export function FactoryClientProvider({
         return
       }
       setServerOffline(false)
-      if (eventName === 'connection-restored') {
-        return
-      }
       setRefreshTick((previous) => previous + 1)
     })
   }, [client])

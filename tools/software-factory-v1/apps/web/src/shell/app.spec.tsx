@@ -181,6 +181,33 @@ describe('software-factory web app shell and design system workbench', () => {
     expect(screen.queryByText('SANDBOX')).toBeNull()
   })
 
+  it('reads the boards again when the event stream comes back after a drop', async () => {
+    const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const listenerRef: { emit?: (eventName: string) => void } = {}
+    const reconnectedClient = withSubscription(baseClient, (cb) => {
+      listenerRef.emit = cb
+      return () => undefined
+    })
+    vi.spyOn(reconnectedClient, 'getAllEpicsBoard')
+
+    render(<FactoryApp client={reconnectedClient} initialEntries={['/']} />)
+    expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
+    const readsBeforeDrop = vi.mocked(reconnectedClient.getAllEpicsBoard).mock.calls.length
+
+    act(() => {
+      listenerRef.emit?.('connection-lost')
+    })
+    act(() => {
+      listenerRef.emit?.('connection-restored')
+    })
+
+    await waitFor(() => {
+      expect(vi.mocked(reconnectedClient.getAllEpicsBoard).mock.calls.length).toBeGreaterThan(
+        readsBeforeDrop,
+      )
+    })
+  })
+
   it('marks SERVER OFFLINE when initial shell count load fails', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     vi.spyOn(client, 'getAllEpicsBoard').mockRejectedValue(new TestNetworkError('Network down'))
