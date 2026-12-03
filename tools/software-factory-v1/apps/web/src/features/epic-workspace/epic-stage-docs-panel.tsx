@@ -5,7 +5,14 @@ import type {
   PlanningStageRailRow,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react'
 import { CrystallisingSheet } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import type {
@@ -142,9 +149,7 @@ export function EpicStageDocsPanel({
   }
 
   const handlePassageTopsChange = useCallback((tops: Readonly<Record<string, number>>): void => {
-    setPassageTops((previous) =>
-      arePlateMeasurementsEqual(previous, tops) ? previous : tops,
-    )
+    setPassageTops((previous) => (arePlateMeasurementsEqual(previous, tops) ? previous : tops))
   }, [])
 
   function handleSelectThread(threadId: string): void {
@@ -174,10 +179,13 @@ export function EpicStageDocsPanel({
       setHasUnnotifiedEdits(false)
       return
     }
+    if (busy) {
+      return
+    }
     await runBusyAction(async () => {
       await client.notifyAgent({ epicSlug, stage: selectedRailRow.stage })
-      setHasUnnotifiedEdits(false)
     })
+    setHasUnnotifiedEdits(false)
   }
 
   async function handleCreateThread(body: string): Promise<void> {
@@ -259,7 +267,9 @@ export function EpicStageDocsPanel({
     })
   }
 
-  function runThreadAction(action: (threadId: string) => Promise<unknown>): (threadId: string) => Promise<void> {
+  function runThreadAction(
+    action: (threadId: string) => Promise<unknown>,
+  ): (threadId: string) => Promise<void> {
     return (threadId) =>
       runBusyAction(async () => {
         await action(threadId)
@@ -310,9 +320,15 @@ export function EpicStageDocsPanel({
             }
           })
         }}
-        onMarkThreadRead={runThreadAction((threadId) => client.markCommentThreadRead({ epicSlug, threadId }))}
-        onResolveThread={runThreadAction((threadId) => client.resolveCommentThread({ epicSlug, threadId }))}
-        onReopenThread={runThreadAction((threadId) => client.reopenCommentThread({ epicSlug, threadId }))}
+        onMarkThreadRead={runThreadAction((threadId) =>
+          client.markCommentThreadRead({ epicSlug, threadId }),
+        )}
+        onResolveThread={runThreadAction((threadId) =>
+          client.resolveCommentThread({ epicSlug, threadId }),
+        )}
+        onReopenThread={runThreadAction((threadId) =>
+          client.reopenCommentThread({ epicSlug, threadId }),
+        )}
         onCollapse={() => {
           setThreadsOpen(false)
         }}
@@ -365,9 +381,7 @@ export function EpicStageDocsPanel({
                     await client.transitionEpicStage({ epicSlug, action: 'approve-draft' })
                     setApprovalRefusal(undefined)
                   } catch (error) {
-                    setApprovalRefusal(
-                      error instanceof Error ? error.message : 'Approval refused.',
-                    )
+                    setApprovalRefusal(error instanceof Error ? error.message : 'Approval refused.')
                   }
                 })
               }}

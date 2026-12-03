@@ -33,6 +33,39 @@ function proseEditorHost(): HTMLElement {
   throw new MissingProseEditorError()
 }
 
+interface HeldWorkspaceLoad {
+  readonly waiting: Promise<void>
+  readonly release: () => void
+}
+
+function createHeldWorkspaceLoad(): HeldWorkspaceLoad {
+  const handle: { release: () => void } = { release: () => undefined }
+  const waiting = new Promise<void>((resolve) => {
+    handle.release = () => {
+      resolve()
+    }
+  })
+  return { waiting, release: handle.release }
+}
+
+interface HeldNotify {
+  readonly notifyCallCount: () => number
+  readonly release: () => void
+}
+
+function holdWorkspaceLoadsAfterNotify(client: LocalFactoryClient): HeldNotify {
+  const notifyAgent = vi.spyOn(client, 'notifyAgent')
+  const heldLoad = createHeldWorkspaceLoad()
+  const readWorkspace = client.getEpicWorkspace.bind(client)
+  vi.spyOn(client, 'getEpicWorkspace').mockImplementation(async (slug) => {
+    if (notifyAgent.mock.calls.length > 0) {
+      await heldLoad.waiting
+    }
+    return readWorkspace(slug)
+  })
+  return { notifyCallCount: () => notifyAgent.mock.calls.length, release: heldLoad.release }
+}
+
 describe('epic workspace sync control', () => {
   it('moves from synced to desynced on edit and stays desynced after autosave', async () => {
     const user = userEvent.setup()
@@ -72,6 +105,53 @@ describe('epic workspace sync control', () => {
     await waitFor(() => {
       expect(notifyAgent).toHaveBeenCalledWith({ epicSlug: 'software-factory-ux', stage: 'prd' })
     })
+    expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
+  })
+
+  it('keeps asking for the notify until the server reports the request', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const heldNotify = holdWorkspaceLoadsAfterNotify(client)
+
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByRole('button', { name: 'Agent synced' })
+    proseEditorHost().focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+
+    await waitFor(() => {
+      expect(heldNotify.notifyCallCount()).toBe(1)
+    })
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+
+    heldNotify.release()
+
+    expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
+  })
+
+  it('does not ask the agent again while the first request is still in flight', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const heldNotify = holdWorkspaceLoadsAfterNotify(client)
+
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByRole('button', { name: 'Agent synced' })
+    proseEditorHost().focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+
+    await waitFor(() => {
+      expect(heldNotify.notifyCallCount()).toBe(1)
+    })
+    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+
+    expect(heldNotify.notifyCallCount()).toBe(1)
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+
+    heldNotify.release()
+
     expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
   })
 })
