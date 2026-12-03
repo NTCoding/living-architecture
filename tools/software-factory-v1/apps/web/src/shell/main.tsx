@@ -1,6 +1,7 @@
 import '../design-system/tokens/tokens.css'
 import '../design-system/tokens/comment-cad-mockups.css'
 import '../design-system/tokens/working-cad-mockups.css'
+import '../design-system/tokens/reading-cad-mockups.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { FactoryClient } from '../runtime/factory-client'

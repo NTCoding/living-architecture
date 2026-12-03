@@ -6,7 +6,7 @@ import type {
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from 'react'
 import { CrystallisingSheet } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import type {
@@ -24,6 +24,7 @@ import type { DocumentSaveState } from './planning-doc-editor'
 import { QuestionnairePanel } from './questionnaire-panel'
 import { resolveQuestionnaireView } from './questionnaire-view'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
+import { marginFitsRow } from './margin-seat'
 import { arePlateMeasurementsEqual } from './passage-alignment'
 
 // Task creation writes no document: it creates the GitHub milestone and one issue per deliverable,
@@ -107,6 +108,8 @@ export function EpicStageDocsPanel({
   // follows it say nothing to the agent, so they may not turn the control green again.
   const [draftNotified, setDraftNotified] = useState(true)
   const [passageTops, setPassageTops] = useState<Readonly<Record<string, number>>>({})
+  const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
+  const [rowWidth, setRowWidth] = useState<number | undefined>(undefined)
   const epicSlug = workspace.epic.slug
   const docInlineThreads = workspace.threads.filter(
     (thread) => thread.docType === activeDocType && thread.anchorState === 'attached',
@@ -126,6 +129,30 @@ export function EpicStageDocsPanel({
   useEffect(() => {
     setDraftNotified(true)
   }, [epicSlug, activeDocType])
+
+  useLayoutEffect(() => {
+    if (rowElement === null) {
+      return
+    }
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setRowWidth(entry.contentRect.width)
+      }
+    })
+    observer.observe(rowElement)
+    return () => {
+      observer.disconnect()
+    }
+  }, [rowElement])
+
+  // A row too narrow for the margin gives its seat back to the prose and the reader opens it again
+  // from the row's own control. The width is what closes it, so a reader who opens it at that width
+  // keeps it open until the row is measured again.
+  useEffect(() => {
+    if (!marginFitsRow(rowWidth)) {
+      setThreadsOpen(false)
+    }
+  }, [rowWidth])
 
   function handleStartCommentThread(anchor: TextPassageAnchor): void {
     setThreadsOpen(true)
@@ -301,10 +328,12 @@ export function EpicStageDocsPanel({
 
   return (
     <div
+      ref={setRowElement}
       data-workspace-row=""
-      className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)] grid-cols-[auto_minmax(0,1fr)_auto] gap-3"
+      data-margin-open={threadsOpen ? 'true' : 'false'}
+      className="cad-workspace-row grid gap-3"
     >
-      <div className="self-start">
+      <div className="col-start-1 self-start">
         {railOpen ? (
           <EpicStageRail
             rows={workspace.stageRail}
@@ -327,36 +356,40 @@ export function EpicStageDocsPanel({
         )}
       </div>
 
-      <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto">
+      <div className="col-start-3 flex min-w-0 flex-col gap-2">
         {selectedRailRow === undefined ? null : (
-          <StageGateBar
-            row={selectedRailRow}
-            stageCount={workspace.stageRail.length}
-            openCommentCount={openCommentCount}
-            busy={busy}
-            agentHasRead={draftNotified}
-            errorMessage={approvalRefusal}
-            onNotifyAgent={() => {
-              setDraftNotified(true)
-              setNotifyRequest((request) => request + 1)
-            }}
-            onApprove={() => {
-              void runBusyAction(async () => {
-                try {
-                  await client.transitionEpicStage({ epicSlug, action: 'approve-draft' })
-                  setApprovalRefusal(undefined)
-                } catch (error) {
-                  setApprovalRefusal(error instanceof Error ? error.message : 'Approval refused.')
-                }
-              })
-            }}
-          />
+          <div className="cad-gate-bar-seat">
+            <StageGateBar
+              row={selectedRailRow}
+              stageCount={workspace.stageRail.length}
+              openCommentCount={openCommentCount}
+              busy={busy}
+              agentHasRead={draftNotified}
+              errorMessage={approvalRefusal}
+              onNotifyAgent={() => {
+                setDraftNotified(true)
+                setNotifyRequest((request) => request + 1)
+              }}
+              onApprove={() => {
+                void runBusyAction(async () => {
+                  try {
+                    await client.transitionEpicStage({ epicSlug, action: 'approve-draft' })
+                    setApprovalRefusal(undefined)
+                  } catch (error) {
+                    setApprovalRefusal(
+                      error instanceof Error ? error.message : 'Approval refused.',
+                    )
+                  }
+                })
+              }}
+            />
+          </div>
         )}
         {renderStageBody()}
       </div>
 
       {/* The margin belongs to a step that has a document to comment on, and only that step. */}
-      {renderCommentMargin()}
+      <div className="col-start-4">{renderCommentMargin()}</div>
     </div>
   )
 }

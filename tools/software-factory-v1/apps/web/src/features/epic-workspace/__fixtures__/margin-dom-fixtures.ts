@@ -35,12 +35,12 @@ export function marginSurface(): Element {
   return screen.getByRole('complementary', { name: 'Document margin threads' })
 }
 
-export function plateViewport(): Element {
-  const viewport = marginSurface().querySelector('[data-plate-viewport]')
-  if (viewport === null) {
-    throw new MissingMarginElementError('the plate viewport of the margin')
+export function plateArea(): Element {
+  const area = marginSurface().querySelector('[data-plate-area]')
+  if (area === null) {
+    throw new MissingMarginElementError('the plate area of the margin')
   }
-  return viewport
+  return area
 }
 
 export function plateWrapper(plateId: string): Element {
@@ -60,7 +60,7 @@ export function plateFrame(plateId: string): Element {
 }
 
 export function stubPlateHeights(heights: Readonly<Record<string, number>>): void {
-  stubBox(plateViewport(), 100, 800)
+  stubBox(plateArea(), 100, 800)
   for (const [plateId, height] of Object.entries(heights)) {
     stubBox(plateWrapper(plateId), 0, height)
   }

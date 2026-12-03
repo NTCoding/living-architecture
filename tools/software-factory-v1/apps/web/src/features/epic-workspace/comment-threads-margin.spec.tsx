@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   ELEMENT_HEIGHT_DESCRIPTORS,
+  marginSurface,
   openFullThread,
+  plateArea,
   plateFrame,
-  plateViewport,
   plateWrapper,
   revealThread,
   stubBox,
@@ -83,10 +84,27 @@ describe('comment threads margin', () => {
     expect(plateWrapper('draft-thread')).toHaveStyle({ top: '14px' })
   })
 
-  it('scrolls the plate column on its own so a crowded margin never grows the page', () => {
+  it('gives the plates one layer to sit on and no scroll seat of its own', () => {
     renderMargin({})
 
-    expect(plateViewport()).toHaveClass('cad-margin-viewport')
+    expect(plateArea()).toHaveAttribute('data-plate-area', 'threads')
+    expect(marginSurface().querySelector('[data-plate-viewport]')).toBeNull()
+  })
+
+  it('holds a plate level with its passage when the one scroll seat scrolls both of them', async () => {
+    const user = userEvent.setup()
+    const margin = renderMargin({ passageTops: { 'T-01': 600 } })
+    stubPlateHeights({ 'T-01': 63 })
+
+    await revealThread(user, 'T-01')
+    expect(plateWrapper('T-01')).toHaveStyle({ top: '500px' })
+
+    // The workspace scrolls once: the passage and the plate layer both rise 240px in the window, so
+    // the plate keeps the place it was given beside its passage.
+    stubBox(plateArea(), -140, 800)
+    margin.rerenderPassageTops({ 'T-01': 360 })
+
+    expect(plateWrapper('T-01')).toHaveStyle({ top: '500px' })
   })
 
   it('slides the plates below a plate that grew after it was put in place', async () => {

@@ -266,9 +266,10 @@ export function PlanningDocEditor({
       onPassageTopsChange(readPassageTops(surface))
     }
     reportPassageTops()
-    // The passages move whenever the container holding them scrolls, and that container is the
-    // document column rather than the page. A scroll does not bubble, so the report is caught on
-    // the way down to whichever element scrolled and the plates follow their passages there.
+    // The passages are measured where they sit in the window, and so is the margin's plate layer.
+    // The workspace scrolls in one seat, so a scroll moves both by the same amount: the report is
+    // what keeps the two measurements in the same frame, and a scroll does not bubble, so the
+    // report is caught on the way down to whichever element scrolled.
     window.document.addEventListener('scroll', reportPassageTops, true)
     window.addEventListener('resize', reportPassageTops)
     return () => {

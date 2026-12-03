@@ -8,6 +8,10 @@ import { CalloutPlateFrame } from './callout-plate'
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
 const MOCKUP_CSS = readFileSync(resolve('src/design-system/tokens/comment-cad-mockups.css'), 'utf8')
 
+function missingTokens(...snippets: readonly string[]): readonly string[] {
+  return snippets.filter((snippet) => !TOKENS_CSS.includes(snippet))
+}
+
 function renderPlate(children: ReactElement): void {
   render(
     <CalloutPlateFrame surface="thread" testId="callout-plate" active={false} resolved={false}>
@@ -86,10 +90,39 @@ describe('comment surface tokens', () => {
     expect(TOKENS_CSS).toContain('max-height: 8lh;')
   })
 
-  it('gives the comment margin the seat height the page shell hands it instead of a constant', () => {
-    expect(TOKENS_CSS).toContain('.cad-margin-viewport {')
-    expect(TOKENS_CSS).toContain('overflow-y: auto;')
-    expect(TOKENS_CSS).toContain('flex: 1 1 auto;\n  min-height: 0;')
-    expect(TOKENS_CSS).not.toContain('height: calc(100vh - 200px);')
+  it('gives the comment margin a plate seat beside the prose instead of a scroll seat of its own', () => {
+    expect({
+      missing: missingTokens(
+        '--cad-margin-plate-w: 320px;',
+        '--cad-margin-gap: 24px;',
+        'calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));',
+        '.cad-comment-margin-column {',
+        'width: var(--cad-margin-seat);',
+        'padding-left: var(--cad-margin-gap);',
+      ),
+      scrollSeat: TOKENS_CSS.includes('.cad-margin-viewport {'),
+    }).toStrictEqual({ missing: [], scrollSeat: false })
+  })
+
+  it('styles the scrollbar of the one scroll seat from tokens in both spellings', () => {
+    expect(
+      missingTokens(
+        'color-scheme: light;',
+        '--cad-scroll-w: 10px;',
+        '--cad-scroll-thumb: #7a8ea8;',
+        '--cad-scroll-thumb-active: #44566e;',
+        '--cad-scroll-track: transparent;',
+        'scrollbar-width: thin;',
+        'scrollbar-color: var(--cad-scroll-thumb) var(--cad-scroll-track);',
+        '::-webkit-scrollbar {',
+        '::-webkit-scrollbar-track {',
+        '::-webkit-scrollbar-corner {',
+        '::-webkit-scrollbar-thumb {',
+        '::-webkit-scrollbar-thumb:hover {',
+        '::-webkit-scrollbar-thumb:active {',
+        'border: 3px solid transparent;',
+        'min-height: 32px;',
+      ),
+    ).toStrictEqual([])
   })
 })

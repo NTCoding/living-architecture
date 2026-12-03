@@ -149,7 +149,7 @@ export function CommentThreadsMargin({
   const [openThreadIds, setOpenThreadIds] = useState<readonly string[]>([])
   const [showResolved, setShowResolved] = useState(false)
   const [, setPlateResizeCount] = useState(0)
-  const [plateViewport, setPlateViewport] = useState<HTMLDivElement | null>(null)
+  const [plateLayer, setPlateLayer] = useState<HTMLDivElement | null>(null)
   const [layout, setLayout] = useState<MarginLayout>(UNMEASURED_LAYOUT)
   const docThreads = threads.filter((thread) => thread.docType === docType)
   const resolvedThreads = docThreads.filter((thread) => !isOpenThread(thread))
@@ -157,12 +157,12 @@ export function CommentThreadsMargin({
   const shownThreads = showResolved ? [...openThreads, ...resolvedThreads] : openThreads
 
   useLayoutEffect(() => {
-    if (plateViewport === null) {
+    if (plateLayer === null) {
       return
     }
     const measured: MarginLayout = {
-      originTop: readPlateLayerTop(plateViewport),
-      plateHeights: readPlateHeights(plateViewport),
+      originTop: readPlateLayerTop(plateLayer),
+      plateHeights: readPlateHeights(plateLayer),
     }
     setLayout((previous) => (isSameLayout(previous, measured) ? previous : measured))
   })
@@ -254,60 +254,59 @@ export function CommentThreadsMargin({
         </div>
       )}
 
-      <div ref={setPlateViewport} data-plate-viewport="threads" className="cad-margin-viewport">
-        <div
-          data-plate-area="threads"
-          className="relative"
-          style={{ height: `${String(plateLayerHeight(plateTops, layout.plateHeights))}px` }}
-        >
-          {draftAnchor === undefined || draftPlateTop === undefined ? null : (
-            <div
-              data-plate-id={DRAFT_PLATE_ID}
-              className="absolute inset-x-0"
-              style={{ top: `${String(draftPlateTop)}px` }}
-            >
-              <NewThreadPlate
-                anchor={draftAnchor}
-                body={newThreadBody}
-                busy={busy}
-                onBodyChange={setNewThreadBody}
-                onSubmit={handleCreateSubmit}
-                onCancel={onCancelDraftThread}
-              />
-            </div>
-          )}
+      <div
+        ref={setPlateLayer}
+        data-plate-area="threads"
+        className="relative"
+        style={{ height: `${String(plateLayerHeight(plateTops, layout.plateHeights))}px` }}
+      >
+        {draftAnchor === undefined || draftPlateTop === undefined ? null : (
+          <div
+            data-plate-id={DRAFT_PLATE_ID}
+            className="absolute inset-x-0"
+            style={{ top: `${String(draftPlateTop)}px` }}
+          >
+            <NewThreadPlate
+              anchor={draftAnchor}
+              body={newThreadBody}
+              busy={busy}
+              onBodyChange={setNewThreadBody}
+              onSubmit={handleCreateSubmit}
+              onCancel={onCancelDraftThread}
+            />
+          </div>
+        )}
 
-          {placedThreads.map(({ thread, top }) => (
-            <div
-              key={thread.id}
-              data-plate-id={thread.id}
-              className="absolute inset-x-0"
-              style={{ top: `${String(top)}px` }}
-            >
-              <CommentThreadPlate
-                thread={thread}
-                selected={thread.id === selectedThreadId}
-                expanded={openThreadIds.includes(thread.id)}
-                busy={busy}
-                onSelect={() => {
-                  onSelectThread(thread.id)
-                }}
-                onToggleExpanded={() => {
-                  toggleThread(thread.id)
-                }}
-                onReply={(body) => onReplyThread(thread.id, body)}
-                onResolve={() => {
-                  closeThread(thread.id)
-                  return onResolveThread(thread.id)
-                }}
-                onReopen={() => onReopenThread(thread.id)}
-                onPlateResized={() => {
-                  setPlateResizeCount((count) => count + 1)
-                }}
-              />
-            </div>
-          ))}
-        </div>
+        {placedThreads.map(({ thread, top }) => (
+          <div
+            key={thread.id}
+            data-plate-id={thread.id}
+            className="absolute inset-x-0"
+            style={{ top: `${String(top)}px` }}
+          >
+            <CommentThreadPlate
+              thread={thread}
+              selected={thread.id === selectedThreadId}
+              expanded={openThreadIds.includes(thread.id)}
+              busy={busy}
+              onSelect={() => {
+                onSelectThread(thread.id)
+              }}
+              onToggleExpanded={() => {
+                toggleThread(thread.id)
+              }}
+              onReply={(body) => onReplyThread(thread.id, body)}
+              onResolve={() => {
+                closeThread(thread.id)
+                return onResolveThread(thread.id)
+              }}
+              onReopen={() => onReopenThread(thread.id)}
+              onPlateResized={() => {
+                setPlateResizeCount((count) => count + 1)
+              }}
+            />
+          </div>
+        ))}
       </div>
     </aside>
   )

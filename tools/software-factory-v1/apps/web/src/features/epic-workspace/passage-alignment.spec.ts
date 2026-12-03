@@ -177,51 +177,60 @@ describe('comment plate alignment', () => {
   it('measures a passage and the plate layer in the same window, so the page cannot move them', () => {
     const passage = document.createElement('span')
     stubGeometry(passage, { top: 210, height: 37 })
-    const plateViewport = document.createElement('div')
-    stubGeometry(plateViewport, { top: 96, height: 500 })
+    const plateLayer = document.createElement('div')
+    stubGeometry(plateLayer, { top: 96, height: 500 })
     const spin = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
 
-    const unscrolled = passage.getBoundingClientRect().top - readPlateLayerTop(plateViewport)
+    const unscrolled = passage.getBoundingClientRect().top - readPlateLayerTop(plateLayer)
     spin.mockReturnValue(960)
 
-    expect(passage.getBoundingClientRect().top - readPlateLayerTop(plateViewport)).toBe(unscrolled)
+    expect(passage.getBoundingClientRect().top - readPlateLayerTop(plateLayer)).toBe(unscrolled)
     expect(readRenderedHeight(passage)).toBe(37)
 
     spin.mockRestore()
   })
 
-  it('moves the plates with their passages when the document column scrolls, not with the page', () => {
-    const column = document.createElement('div')
+  it('reads the plate layer top in the window, without backing out a scroll the margin no longer has', () => {
+    const plateLayer = document.createElement('div')
+    stubGeometry(plateLayer, { top: 96, height: 500 })
+    Object.defineProperty(plateLayer, 'scrollTop', { configurable: true, value: 200 })
+
+    expect(readPlateLayerTop(plateLayer)).toBe(96)
+  })
+
+  it('leaves a plate level with its passage when the one scroll seat scrolls them both', () => {
+    const seat = document.createElement('div')
     const editor = document.createElement('div')
     const passage = document.createElement('span')
     passage.setAttribute('data-thread-id', 'T-01')
     editor.append(passage)
-    column.append(editor)
-    const plateViewport = document.createElement('div')
-    stubGeometry(plateViewport, { top: 96, height: 500 })
-    // The page itself never scrolls now that the column does, so its offset has no say at all.
+    const plateLayer = document.createElement('div')
+    seat.append(editor, plateLayer)
+    // The page itself never scrolls: the seat inside it does, so its offset has no say at all.
     const spin = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
 
     function resolvedPlateTop(): number {
       const passageWindowTop = readPassageTops(editor)['T-01'] ?? Number.NaN
       const aligned = resolveAlignedPlateTops(
-        [placement({ passageTop: passageWindowTop - readPlateLayerTop(plateViewport) })],
+        [placement({ passageTop: passageWindowTop - readPlateLayerTop(plateLayer) })],
         44,
       )
       return plateTop(aligned, 'T-01') ?? Number.NaN
     }
 
     stubGeometry(passage, { top: 600, height: 23 })
+    stubGeometry(plateLayer, { top: 96, height: 500 })
     const levelWithPassage = resolvedPlateTop()
 
-    // The reader scrolls the document column by 240: the passage rises that far in the window while
-    // the margin seat beside it stays put, so the plate has to rise by 240 too and leave with it.
+    // The reader scrolls the one seat by 240: the passage and the plate layer both rise that far in
+    // the window, so the difference between them — which is what places the plate — holds still.
     const scrolledBy = 240
-    Object.defineProperty(column, 'scrollTop', { configurable: true, value: scrolledBy })
+    Object.defineProperty(seat, 'scrollTop', { configurable: true, value: scrolledBy })
     stubGeometry(passage, { top: 600 - scrolledBy, height: 23 })
+    stubGeometry(plateLayer, { top: 96 - scrolledBy, height: 500 })
 
     expect(levelWithPassage).toBe(600 - 96)
-    expect(resolvedPlateTop()).toBe(levelWithPassage - scrolledBy)
+    expect(resolvedPlateTop()).toBe(levelWithPassage)
 
     spin.mockRestore()
   })

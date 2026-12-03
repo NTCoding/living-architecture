@@ -89,6 +89,7 @@ export interface RenderedMargin {
   readonly onCollapse: Mock
   readonly onCancelDraftThread: Mock
   readonly rerenderThreads: (threads: readonly CommentThreadSnapshot[]) => void
+  readonly rerenderPassageTops: (passageTops: Readonly<Record<string, number>>) => void
   readonly unmount: () => void
 }
 
@@ -117,6 +118,9 @@ export function renderMargin(overrides: Readonly<RenderMarginOverrides> = {}): R
     ...handlers,
     rerenderThreads: (threads: readonly CommentThreadSnapshot[]) => {
       view.rerender(<CommentThreadsMargin {...props} threads={threads} />)
+    },
+    rerenderPassageTops: (passageTops: Readonly<Record<string, number>>) => {
+      view.rerender(<CommentThreadsMargin {...props} passageTops={passageTops} />)
     },
     unmount: view.unmount,
   }

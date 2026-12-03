@@ -9,3 +9,21 @@ Range.prototype.getClientRects = function getClientRects(): DOMRectList {
 Range.prototype.getBoundingClientRect = function getBoundingClientRect(): DOMRect {
   return document.documentElement.getBoundingClientRect()
 }
+
+// jsdom reports no size changes at all, so a component that watches its own width must still mount.
+// This observer says nothing; a spec that cares about a width installs its own in its place.
+class SilentResizeObserver implements ResizeObserver {
+  observe(): void {
+    return undefined
+  }
+
+  unobserve(): void {
+    return undefined
+  }
+
+  disconnect(): void {
+    return undefined
+  }
+}
+
+globalThis.ResizeObserver = globalThis.ResizeObserver ?? SilentResizeObserver

@@ -10,6 +10,22 @@
 @import 'tailwindcss';
 
 :root {
+  /* The workspace draws on a daylight canvas, so the scrollbars the browser paints inside it are
+     light ones. Every scroll seat in the workspace is styled from the four tokens below. */
+  color-scheme: light;
+  --cad-scroll-w: 10px;
+  --cad-scroll-thumb: #7a8ea8;
+  --cad-scroll-thumb-active: #44566e;
+  --cad-scroll-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cad-scroll-thumb) var(--cad-scroll-track);
+  /* The document keeps one measure and the margin keeps one plate seat beside it. The seat is the
+     plate plus the air between that plate and the prose, so the air travels with the plate
+     instead of being given out by the grid gap. */
+  --cad-doc-measure: 680px;
+  --cad-margin-plate-w: 320px;
+  --cad-margin-gap: 24px;
+  --cad-margin-seat: calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));
   --cad-navy: #091526;
   --cad-navy-2: #12233b;
   --cad-navy-elevated: #12233b;
@@ -742,32 +758,83 @@ body,
   border-bottom: 1px dashed rgba(11, 22, 38, 0.16);
 }
 
-/* The margin keeps one seat beside the document. The seat is a height off the row, never a height
-   off the discussion, so opening a thread or writing a long reply scrolls inside the seat instead
-   of stretching the page the reader is reading.
-
-   The row is the page shell's: the command bar, the coordinate ruler and the stage fill the window
-   as one grid, the stage row is minmax(0, 1fr), and the workspace passes that definite height down
-   to the document column and to this column. So the seat asks for the height it was given instead
-   of subtracting a constant. A constant was hand fitted once, to the bars above the discussion, and
-   it broke the moment the document column was taller than the constant allowed: at 1024x700 the
-   page reached 810 against a 700 window. */
-/* The margin's column: the gutter it pulls back over the centre column and the width its plates
-   need. A step with no document reserves that same column empty, so the centre column keeps one
-   width from step to step. */
-.cad-comment-margin-column {
-  margin-left: -28px;
-  width: 284px;
-  flex-shrink: 0;
-  padding-left: 28px;
+/* The workspace row is five tracks: the stage rail, the air left of the prose, the prose measure,
+   the comment margin's seat, and the air right of it. Both air tracks are flexible, so at a wide
+   window the surplus is given to the blank canvas on either side of the composition rather than to
+   the centre column, and the prose never grows past its measure. */
+.cad-workspace-row {
+  --cad-margin-track: var(--cad-margin-seat);
+  grid-template-columns:
+    auto
+    minmax(0, 1fr)
+    minmax(0, var(--cad-doc-measure))
+    var(--cad-margin-track)
+    minmax(0, 1fr);
 }
 
-.cad-margin-viewport {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+/* With the margin closed its seat goes back to the composition, and the one control that opens it
+   again keeps a track wide enough for itself: the seat is gone, the control is not. */
+.cad-workspace-row[data-margin-open='false'] {
+  --cad-margin-track: auto;
+}
+
+/* The margin's column: the plate the margin holds and the air between that plate and the prose.
+   The air is the column's own left padding, so the plate keeps it whatever the row's gaps are. A
+   step with no document reserves that same column empty, so the centre column keeps one width from
+   step to step. */
+.cad-comment-margin-column {
+  box-sizing: border-box;
+  width: var(--cad-margin-seat);
+  padding-left: var(--cad-margin-gap);
+}
+
+/* The gate bar heads the document: while the seat scrolls, the bar stays at its head, tucked up
+   into the seat's own top padding so a line of type cannot slip into the sliver above it, and it
+   paints the paper canvas under itself so the type that passes beneath never shows through. */
+.cad-gate-bar-seat {
+  position: sticky;
+  top: -0.25rem;
+  z-index: 1;
+  background: var(--cad-paper);
+}
+
+/* The workspace scrolls once. The document and its margin ride in the shell's one scroll seat, so
+   a wheel at the end of the document must not hand the scroll on to anything behind it, and the
+   seat keeps its scrollbar's width whether or not the document is long enough to need one. */
+.cad-workspace-scroll {
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* The WebKit spelling of the same scrollbar, for the engines that do not read scrollbar-width and
+   scrollbar-color yet. The thumb is a pill inset three pixels inside the ten pixel track. */
+::-webkit-scrollbar {
+  width: var(--cad-scroll-w);
+  height: var(--cad-scroll-w);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cad-scroll-track);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--cad-scroll-track);
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--cad-scroll-thumb);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cad-scroll-thumb-active);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--cad-scroll-thumb-active);
 }
 
 /* A posted message is prose, not a code block: a 200 character word wraps instead of running off

@@ -55,8 +55,8 @@ export function plateTop(
 /**
  * @riviere-role ui-component
  * The plates are placed by hand, so nothing gives their column a height of its own. The comment
- * margin asks for it explicitly: that height is what lets the column scroll inside its seat
- * instead of spilling the whole stack onto the page.
+ * margin asks for it explicitly: that height is what lets the plates stack past the end of the
+ * document without being cut off by a seat they can no longer scroll inside.
  */
 export function plateLayerHeight(
   tops: Readonly<Record<string, number>>,
@@ -95,10 +95,10 @@ export function readPlateHeights(plateContainer: HTMLElement): Readonly<Record<s
 
 /**
  * @riviere-role ui-component
- * A passage is measured where it sits in the window, not where it sits in the page. The document
- * column scrolls inside its own row of the shell, so the page never scrolls and a page coordinate
- * would hold still while the passage moved; a window coordinate moves with the passage, and the
- * caller reports it again on every scroll of whatever container is doing the scrolling.
+ * A passage is measured where it sits in the window, and so is the plate layer it is aligned to.
+ * Both sit in the one scroll seat, so scrolling moves the two of them by the same amount and the
+ * difference between them — which is what places a plate — does not change with the scroll. The
+ * caller reports the passages again on every scroll of that seat.
  */
 export function readPassageTops(editorDom: HTMLElement): Readonly<Record<string, number>> {
   const tops: Record<string, number> = {}
@@ -113,13 +113,13 @@ export function readPassageTops(editorDom: HTMLElement): Readonly<Record<string,
 
 /**
  * @riviere-role ui-component
- * The top of the plate layer, which is the head of the margin's own scrolling seat. Backing out the
- * seat's scroll keeps the layer in the seat's content coordinates: scrolling the seat moves the
- * layer and this measurement together, so a plate keeps the place it was given while the threads
- * scroll under it.
+ * The top of the plate layer in the same window coordinates the passages are measured in. The
+ * margin has no scroll of its own: the document and the margin ride in the shell's one scroll
+ * seat, so the layer and the passages it is aligned to move together and their difference is what
+ * a plate is placed by. Backing out a scroll here would count the same movement twice.
  */
-export function readPlateLayerTop(plateViewport: HTMLElement): number {
-  return plateViewport.getBoundingClientRect().top - plateViewport.scrollTop
+export function readPlateLayerTop(plateLayer: HTMLElement): number {
+  return plateLayer.getBoundingClientRect().top
 }
 
 /** @riviere-role ui-component */
