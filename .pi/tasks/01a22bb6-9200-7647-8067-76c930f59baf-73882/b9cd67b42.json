@@ -1,0 +1,28 @@
+{
+  "id": "b9cd67b42",
+  "name": "Wait on stage mockups",
+  "command": "cd /Users/nicktune && scratch-pad wait --until t-57 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick on the comment modal and the 9 stage mockups",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b9cd67b42.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796042729895,
+  "endTime": 1796045940745,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 39933,
+  "bytesWritten": 1362,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

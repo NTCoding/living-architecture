@@ -1,5 +1,4 @@
 import type {
-  AgentFirstAttempt,
   PlanningQuestion,
   PlanningQuestionAnswer,
   PlanningQuestionRound,
@@ -8,11 +7,7 @@ import { useState, type ReactElement } from 'react'
 import { Button } from '../../design-system/primitives'
 import { questionnaireHeadline, type QuestionnaireView } from './questionnaire-view'
 
-// Four questions, the block above them and the send have to fit one 1440x900 window without
-// scrolling once a question's label wraps to two lines, so a fresh box is three lines tall and every
-// gap around it is a step tighter than the rest of the page. The box grows from there as the answer
-// is typed, because the three lines are there to start a real answer in, not to hold all of it.
-const MINIMUM_ANSWER_ROWS = 3
+const MINIMUM_ANSWER_ROWS = 4
 const ANSWER_LINE_LENGTH = 62
 
 function answerRows(draft: string): number {
@@ -60,39 +55,19 @@ function AnswerField({
   readonly onChange: (questionId: string, value: string) => void
 }>): ReactElement {
   return (
-    <textarea
-      aria-label={label}
-      value={draft}
-      rows={answerRows(draft)}
-      disabled={busy}
-      placeholder="Your answer"
-      onChange={(event) => {
-        onChange(questionId, event.target.value)
-      }}
-      className="w-full resize-none rounded-cad border border-[var(--cad-line)] bg-white px-3 py-1.5 text-[13px] leading-normal text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
-    />
-  )
-}
-
-function FirstAttempt({
-  attempt,
-}: Readonly<{ readonly attempt: AgentFirstAttempt }>): ReactElement {
-  return (
-    <section className="mb-2 rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-glass-hi)] px-3 py-1">
-      <p className="m-0 mb-1 font-mono text-[10px] leading-none tracking-wider text-[var(--cad-ink-2)] uppercase">
-        The agent’s first attempt
-      </p>
-      <p className="m-0 mb-0.5 text-[12.5px] leading-snug font-semibold text-[var(--cad-ink)]">
-        {attempt.title}
-      </p>
-      <ul className="m-0 list-none p-0">
-        {attempt.lines.map((line) => (
-          <li key={line} className="text-[12px] leading-snug text-[var(--cad-ink)]">
-            {line}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="cad-read-crown-answer mt-3 px-4 py-3">
+      <textarea
+        aria-label={label}
+        value={draft}
+        rows={answerRows(draft)}
+        disabled={busy}
+        placeholder="Your answer"
+        onChange={(event) => {
+          onChange(questionId, event.target.value)
+        }}
+        className="cad-read-textarea-reset cad-type-o3-answer min-h-[104px]"
+      />
+    </div>
   )
 }
 
@@ -130,44 +105,69 @@ export function QuestionnairePanel({
     setDrafts({})
   }
 
+  const eyebrow = questionnaire.needsAnotherRound
+    ? 'Follow-up questions from agent'
+    : 'Stage interview · reply inline'
+
   return (
-    <div>
-      <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
-        {questionnaire.stageLabel}
-      </h2>
-      <p className="m-0 mb-2 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-        {round === undefined ? null : countLabel(questionnaire, round, drafts)}
-      </p>
-      {round?.firstAttempt === undefined ? null : <FirstAttempt attempt={round.firstAttempt} />}
-      {round === undefined ? null : (
-        <>
-          {waitingForAnswer.map((question) => (
-            <section key={question.id} className="mb-3 last:mb-0">
-              <h3 className="m-0 mb-1 text-[13px] leading-snug font-semibold text-[var(--cad-ink)]">
-                {question.question}
-              </h3>
-              <AnswerField
-                questionId={question.id}
-                label={question.question}
-                draft={draftOf(drafts, question.id)}
-                busy={busy}
-                onChange={writeDraft}
-              />
-            </section>
-          ))}
-          <div className="flex items-center justify-end">
-            <Button
-              variant="primary"
-              size="md"
-              disabled={busy || !roundFilled}
-              onClick={() => {
-                void sendRound(round)
-              }}
-            >
-              Send the answers
-            </Button>
+    <div className="cad-read-crown-sheet">
+      <header className="cad-read-crown-head px-8 py-6">
+        <div className="cad-prose-measure mx-auto">
+          <div className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cad-navy-blue-ink)] uppercase">
+            {eyebrow}
           </div>
-        </>
+          <h2 className="cad-type-o3-h1 m-0 mt-2 text-[var(--cad-navy-ink)]">
+            {questionnaire.stageLabel}
+          </h2>
+          {round === undefined ? null : (
+            <p className="m-0 mt-2 font-mono text-[11px] text-[var(--cad-navy-muted-hi)]">
+              {countLabel(questionnaire, round, drafts)}
+            </p>
+          )}
+        </div>
+      </header>
+
+      {round === undefined ? null : (
+        <div className="px-8 py-7">
+          <div className="cad-prose-measure mx-auto space-y-4">
+            {waitingForAnswer.map((question, index) => (
+              <section key={question.id} className="cad-read-crown-q-shell p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-cad bg-[var(--cad-navy)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-navy-ink)] uppercase">
+                    {`Agent · Q${String(index + 1)}`}
+                  </span>
+                  {question.why === undefined ? null : (
+                    <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+                      {question.why}
+                    </span>
+                  )}
+                </div>
+                <h3 className="cad-type-o3-q m-0 mt-2.5 text-[var(--cad-ink)]">
+                  {question.question}
+                </h3>
+                <AnswerField
+                  questionId={question.id}
+                  label={question.question}
+                  draft={draftOf(drafts, question.id)}
+                  busy={busy}
+                  onChange={writeDraft}
+                />
+              </section>
+            ))}
+            <div className="flex items-center justify-end pt-2">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={busy || !roundFilled}
+                onClick={() => {
+                  void sendRound(round)
+                }}
+              >
+                Send the answers
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

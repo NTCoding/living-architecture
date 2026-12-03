@@ -81,13 +81,18 @@ export function arePlateMeasurementsEqual(
   )
 }
 
+function workspaceRowTop(element: HTMLElement): number {
+  const row = element.closest('[data-workspace-row]')
+  return row === null ? 0 : row.getBoundingClientRect().top
+}
+
 /** @riviere-role ui-component */
 export function readPlateHeights(plateContainer: HTMLElement): Readonly<Record<string, number>> {
   const heights: Record<string, number> = {}
   for (const element of plateContainer.querySelectorAll('[data-plate-id]')) {
     const plateId = element.getAttribute('data-plate-id')
     if (plateId !== null) {
-      heights[plateId] = element.getBoundingClientRect().height
+      heights[plateId] = Math.round(element.getBoundingClientRect().height)
     }
   }
   return heights
@@ -95,17 +100,18 @@ export function readPlateHeights(plateContainer: HTMLElement): Readonly<Record<s
 
 /**
  * @riviere-role ui-component
- * A passage is measured where it sits in the window, and so is the plate layer it is aligned to.
- * Both sit in the one scroll seat, so scrolling moves the two of them by the same amount and the
- * difference between them — which is what places a plate — does not change with the scroll. The
- * caller reports the passages again on every scroll of that seat.
+ * A passage is measured relative to its workspace row when mounted in one, and in window
+ * coordinates otherwise. Both sit in the one scroll seat, so scrolling moves the two of them by the
+ * same amount and the difference between them — which is what places a plate — does not change with
+ * the scroll.
  */
 export function readPassageTops(editorDom: HTMLElement): Readonly<Record<string, number>> {
+  const origin = workspaceRowTop(editorDom)
   const tops: Record<string, number> = {}
   for (const element of editorDom.querySelectorAll('[data-thread-id]')) {
     const threadId = element.getAttribute('data-thread-id')
-    if (threadId !== null) {
-      tops[threadId] = element.getBoundingClientRect().top
+    if (threadId !== null && tops[threadId] === undefined) {
+      tops[threadId] = Math.round(element.getBoundingClientRect().top - origin)
     }
   }
   return tops
@@ -113,13 +119,13 @@ export function readPassageTops(editorDom: HTMLElement): Readonly<Record<string,
 
 /**
  * @riviere-role ui-component
- * The top of the plate layer in the same window coordinates the passages are measured in. The
- * margin has no scroll of its own: the document and the margin ride in the shell's one scroll
- * seat, so the layer and the passages it is aligned to move together and their difference is what
- * a plate is placed by. Backing out a scroll here would count the same movement twice.
+ * The top of the plate layer in the same coordinates the passages are measured in. The margin has
+ * no scroll of its own: the document and the margin ride in the shell's one scroll seat, so the
+ * layer and the passages it is aligned to move together and their difference is what a plate is
+ * placed by. Backing out a scroll here would count the same movement twice.
  */
 export function readPlateLayerTop(plateLayer: HTMLElement): number {
-  return plateLayer.getBoundingClientRect().top
+  return Math.round(plateLayer.getBoundingClientRect().top - workspaceRowTop(plateLayer))
 }
 
 /** @riviere-role ui-component */

@@ -3,7 +3,7 @@ import type { StageQuestionCli } from './ai-cli-stage-question-answering'
 import type { StageQuestionAnswering } from './model-stage-writing'
 import { stageWritingFromEnvironment, stageWritingOf } from './stage-writings'
 import type {
-  StageDeliveryPlanBriefing,
+  StageDraftBriefing,
   StageFollowUpBriefing,
   StageQuestionBriefing,
 } from './stage-writing'
@@ -34,9 +34,7 @@ function briefing(overrides: Partial<StageQuestionBriefing> = {}): StageQuestion
   }
 }
 
-function planBriefing(
-  overrides: Partial<StageDeliveryPlanBriefing> = {},
-): StageDeliveryPlanBriefing {
+function planBriefing(overrides: Partial<StageDraftBriefing> = {}): StageDraftBriefing {
   return {
     stage: 'delivery-planning',
     objectives: '# delivery-planning\n',
@@ -185,7 +183,7 @@ describe('stageWritingOf', () => {
   })
 
   it('has the assistant write the delivery plan when the run names one', async () => {
-    const plan = [
+    const draft = [
       '# A board nobody can read',
       '',
       '### M1: The badge',
@@ -193,37 +191,37 @@ describe('stageWritingOf', () => {
       '#### D1.1: Show the waiting epic',
       '',
     ].join('\n')
-    const settings = answeringOnlyWith({ plan })
+    const settings = answeringOnlyWith({ draft })
 
     const written = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
-    }).deliveryPlan(planBriefing())
+    }).stageDraft(planBriefing())
 
     expect(settings.askedCommands).toStrictEqual(['pi'])
-    expect(written).toBe(plan)
+    expect(written).toBe(draft)
   })
 
-  it('keeps the scripted delivery plan for a stage whose objectives the briefing does not carry', async () => {
-    const settings = answeringOnlyWith({ plan: '# nothing' })
+  it('keeps the scripted stage draft for a stage whose objectives the briefing does not carry', async () => {
+    const settings = answeringOnlyWith({ draft: '# nothing' })
 
     const written = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
-    }).deliveryPlan(planBriefing({ objectives: undefined }))
+    }).stageDraft(planBriefing({ objectives: undefined }))
 
     expect(settings.askedCommands).toStrictEqual(['pi'])
     expect(written).toContain('### M1: The waiting state')
     expect(written).toContain('### M2: The badge')
   })
 
-  it('writes the delivery plan from the scripted stand-in when the run names no assistant', async () => {
-    const settings = answeringOnlyWith({ plan: '# nothing' })
+  it('writes the stage draft from the scripted stand-in when the run names no assistant', async () => {
+    const settings = answeringOnlyWith({ draft: '# nothing' })
 
     const written = await stageWritingOf({
       environment: {},
       cliAnswering: settings.answering,
-    }).deliveryPlan(planBriefing())
+    }).stageDraft(planBriefing())
 
     expect(written).toContain('### M1: The waiting state')
   })

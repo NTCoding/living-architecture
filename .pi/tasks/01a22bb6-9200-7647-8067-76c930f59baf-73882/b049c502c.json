@@ -1,0 +1,28 @@
+{
+  "id": "b049c502c",
+  "name": "Wait on mockup review",
+  "command": "cd /Users/nicktune && scratch-pad wait --until t-55 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick's review of the planning mockups",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b049c502c.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796035626255,
+  "endTime": 1796036726288,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 71929,
+  "bytesWritten": 2026,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

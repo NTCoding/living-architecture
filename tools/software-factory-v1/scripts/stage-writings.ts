@@ -14,7 +14,7 @@ export interface StageWritingSettings {
 
 /**
  * How the two adapters are chosen. A run that names an assistant in FACTORY_STAGE_QUESTION_CLI has
- * that assistant write a stage's questions and its delivery plan; every run that names none —
+ * that assistant write a stage's questions and its draft; every run that names none —
  * every test and every seeded frame — opens on the scripted stand-in, so neither needs a network, a
  * key or an assistant. Even a run with an assistant keeps the stand-in for a stage whose objectives
  * are not read from a stage file, which is task creation and planning complete: the two stages that
@@ -36,10 +36,8 @@ export function stageWritingOf(settings: StageWritingSettings): StageWriting {
       briefing.objectives === undefined
         ? scripted.followUpQuestions(briefing)
         : written.followUpQuestions(briefing),
-    deliveryPlan: async (briefing) =>
-      briefing.objectives === undefined
-        ? scripted.deliveryPlan(briefing)
-        : written.deliveryPlan(briefing),
+    stageDraft: async (briefing) =>
+      briefing.objectives === undefined ? scripted.stageDraft(briefing) : written.stageDraft(briefing),
   }
 }
 

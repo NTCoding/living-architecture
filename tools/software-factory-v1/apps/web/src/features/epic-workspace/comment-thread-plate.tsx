@@ -37,7 +37,7 @@ function messageCountLabel(count: number): string {
 }
 
 function authorLabel(author: CommentMessageSnapshot['author']): string {
-  return author === 'agent' ? 'Agent:' : 'Nick:'
+  return author === 'agent' ? 'Agent:' : 'You:'
 }
 
 function ThreadStatusWord({
@@ -47,7 +47,7 @@ function ThreadStatusWord({
   if (isDetached) {
     return (
       <span className="shrink-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-amber-ink)] uppercase">
-        DETACHED
+        PASSAGE GONE
       </span>
     )
   }
@@ -91,7 +91,7 @@ function ThreadMessage({
       <div
         ref={setMessageBody}
         data-testid={`thread-message-${message.id}`}
-        className={`text-[11.5px] leading-[1.45] text-[var(--cad-ink)] ${clampClass}`}
+        className={`text-[13px] leading-[1.55] text-[var(--cad-ink)] ${clampClass}`}
       >
         <b className="mr-1 capitalize">{authorLabel(message.author)}</b>
         {message.body}
@@ -149,7 +149,7 @@ function ReplyComposer({
         event.preventDefault()
         onSubmit()
       }}
-      className="cad-comment-composer mt-1.5 w-full rounded-cad border border-[var(--cad-line)] bg-white px-2 py-1 text-[11.5px] text-[var(--cad-ink)] outline-none placeholder:text-[var(--cad-ink-2)] focus:border-[var(--cad-blue)]"
+      className="cad-comment-composer mt-1.5 w-full rounded-cad border border-[var(--cad-line)] bg-white px-2.5 py-2 text-[13px] leading-[1.5] text-[var(--cad-ink)] outline-none placeholder:text-[var(--cad-ink-2)] focus:border-[var(--cad-blue)]"
     />
   )
 }
@@ -213,7 +213,7 @@ export function CommentThreadPlate({
     if (plateElement === null) {
       return
     }
-    const height = plateElement.getBoundingClientRect().height
+    const height = Math.round(plateElement.getBoundingClientRect().height)
     if (height === reportedHeight) {
       return
     }
@@ -323,7 +323,7 @@ export function CommentThreadPlate({
           {thread.messages.map((message) => (
             <ThreadMessage key={message.id} message={message} onPlateResized={onPlateResized} />
           ))}
-          <span className="cad-comment-prose mt-2 block border-t border-[var(--cad-line-soft)] pt-1.5 font-mono text-[11px] leading-snug text-[var(--cad-ink)]">
+          <span className="cad-comment-prose mt-2 block border-t border-[var(--cad-line-soft)] pt-1.5 font-mono text-[11.5px] leading-snug text-[var(--cad-ink)]">
             {`“${thread.anchor.quote}”`}
           </span>
         </div>
@@ -352,7 +352,7 @@ export function CommentThreadPlate({
             <ReplyComposer
               label={`Reply to ${thread.id}`}
               value={replyBody}
-              placeholder="Reply in thread… Alt+Enter sends"
+              placeholder="Reply. This box grows and you can paste into it."
               onSubmit={submitReply}
               onValueChange={setReplyBody}
             />
@@ -378,7 +378,7 @@ export function CommentThreadPlate({
               <p
                 key={message.id}
                 data-testid={`full-thread-message-${message.id}`}
-                className="cad-comment-prose m-0 min-w-0 text-[12.5px] leading-relaxed text-[var(--cad-ink)]"
+                className="cad-comment-prose m-0 min-w-0 text-[14px] leading-relaxed text-[var(--cad-ink)]"
               >
                 <b className="mr-1 capitalize">{authorLabel(message.author)}</b>
                 {message.body}
@@ -388,7 +388,7 @@ export function CommentThreadPlate({
           <ReplyComposer
             label={`Reply to ${thread.id} full size`}
             value={replyBody}
-            placeholder="Reply. The box holds a long answer. Alt+Enter sends"
+            placeholder="Reply. This box grows and you can paste into it."
             onSubmit={submitReply}
             onValueChange={setReplyBody}
           />

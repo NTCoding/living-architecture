@@ -65,6 +65,7 @@ function withSubscription(
     markCommentThreadRead: (i) => inner.markCommentThreadRead(i),
     sendPlanningStageAnswers: (i) => inner.sendPlanningStageAnswers(i),
     acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
+    notifyAgent: (i) => inner.notifyAgent(i),
     ...(overrides?.getRuntimeEnvironment === undefined
       ? {}
       : { getRuntimeEnvironment: overrides.getRuntimeEnvironment }),

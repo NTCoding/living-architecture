@@ -4,6 +4,11 @@ export {
   type AcknowledgeAgentEditResult,
 } from './features/planning/commands/acknowledge-agent-edit'
 export {
+  CompleteAgentRequest,
+  type CompleteAgentRequestInput,
+  type CompleteAgentRequestResult,
+} from './features/planning/commands/complete-agent-request'
+export {
   CreateCommentThread,
   type CreateCommentThreadInput,
   type CreateCommentThreadResult,
@@ -14,10 +19,25 @@ export {
   type CreateEpicResult,
 } from './features/planning/commands/create-epic'
 export {
+  LinkEpicGithubIssues,
+  type LinkEpicGithubIssuesInput,
+  type LinkEpicGithubIssuesResult,
+} from './features/planning/commands/link-epic-github-issues'
+export {
   MarkCommentThreadRead,
   type MarkCommentThreadReadInput,
   type MarkCommentThreadReadResult,
 } from './features/planning/commands/mark-comment-thread-read'
+export {
+  NotifyAgentOfDocumentEdits,
+  type NotifyAgentOfDocumentEditsInput,
+  type NotifyAgentOfDocumentEditsResult,
+} from './features/planning/commands/notify-agent-of-document-edits'
+export {
+  PublishPlanningStageQuestions,
+  type PublishPlanningStageQuestionsInput,
+  type PublishPlanningStageQuestionsResult,
+} from './features/planning/commands/publish-planning-stage-questions'
 export {
   RecordAgentEdit,
   type RecordAgentEditInput,
@@ -73,6 +93,12 @@ export {
   type ListCommentThreadsInput,
 } from './features/planning/queries/list-comment-threads'
 export { ListEpics, type ListEpicsInput } from './features/planning/queries/list-epics'
+export {
+  ListPendingAgentWork,
+  type ListPendingAgentWorkInput,
+  type ListPendingAgentWorkResult,
+  type PendingAgentWorkItem,
+} from './features/planning/queries/list-pending-agent-work'
 export type {
   CommentThreadListQueryModel,
   EpicListQueryModel,

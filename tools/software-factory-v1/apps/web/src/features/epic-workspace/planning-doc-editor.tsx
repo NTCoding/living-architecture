@@ -10,10 +10,18 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { EditorContent, Extension, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { Button, ErrorNotice } from '../../design-system/primitives'
+import {
+  AgentSyncControl,
+  Button,
+  ErrorNotice,
+  type AgentSyncState,
+} from '../../design-system/primitives'
 import { copyDraftToClipboard } from './clipboard'
+import { extractCrownDocumentText, serializeCrownDocumentText } from './document-crown-text'
 import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
 import { readPassageTops } from './passage-alignment'
+import { planningDocumentFileName } from './planning-document-labels'
+import { resolveInlineThreadRanges } from './resolve-inline-thread-ranges'
 
 type TipTapEditor = NonNullable<ReturnType<typeof useEditor>>
 
@@ -23,6 +31,8 @@ export type DocumentSaveState = 'saved' | 'dirty' | 'saving' | 'conflict'
 /** @riviere-role ui-component */
 export interface PlanningDocEditorProps {
   readonly document: PlanningDocumentSnapshot
+  readonly stageLabel: string
+  readonly syncState: AgentSyncState
   readonly inlineThreads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly selectedThreadId: string | undefined
@@ -30,9 +40,10 @@ export interface PlanningDocEditorProps {
   readonly conflictMessage: string | undefined
   readonly expanded: boolean
   readonly notifyRequest: number
+  readonly onNotifyAgent: () => Promise<void> | void
   readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
   readonly onMarkDirty: () => void
-  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<void>
+  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<boolean>
   readonly onReloadLatest: () => Promise<void>
   readonly onStartCommentThread: (anchor: TextPassageAnchor) => void
   readonly onSelectThread: (threadId: string) => void
@@ -68,33 +79,19 @@ function createInlineHighlightExtension(configRef: { current: HighlightConfig })
           props: {
             decorations(state) {
               const { threads, selectedThreadId } = configRef.current
-              if (threads.length === 0) {
+              const ranges = resolveInlineThreadRanges(state.doc, threads)
+              if (ranges.length === 0) {
                 return DecorationSet.empty
               }
-              const decorations: Decoration[] = []
-              state.doc.descendants((node, pos) => {
-                if (!node.isText || !node.text) {
-                  return
-                }
-                const text = node.text
-                for (const thread of threads) {
-                  const matchIndex = text.indexOf(thread.anchor.quote)
-                  if (matchIndex === -1) {
-                    continue
-                  }
-                  const from = pos + matchIndex
-                  const to = from + thread.anchor.quote.length
-                  const isActive = thread.id === selectedThreadId
-                  const className = isActive
-                    ? 'cad-inline-thread-highlight cad-inline-thread-highlight-active'
-                    : 'cad-inline-thread-highlight'
-                  decorations.push(
-                    Decoration.inline(from, to, {
-                      class: className,
-                      'data-thread-id': thread.id,
-                    }),
-                  )
-                }
+              const decorations = ranges.map((range) => {
+                const isActive = range.threadId === selectedThreadId
+                const className = isActive
+                  ? 'cad-inline-thread-highlight cad-inline-thread-highlight-active'
+                  : 'cad-inline-thread-highlight'
+                return Decoration.inline(range.from, range.to, {
+                  class: className,
+                  'data-thread-id': range.threadId,
+                })
               })
               return DecorationSet.create(state.doc, decorations)
             },
@@ -147,6 +144,8 @@ function findNearestHeadingText(doc: ProseMirrorNode, targetPos: number): string
 /** @riviere-role ui-component */
 export function PlanningDocEditor({
   document,
+  stageLabel,
+  syncState,
   inlineThreads,
   agentEdits,
   selectedThreadId,
@@ -154,6 +153,7 @@ export function PlanningDocEditor({
   conflictMessage,
   expanded,
   notifyRequest,
+  onNotifyAgent,
   onPassageTopsChange,
   onMarkDirty,
   onSaveMarkdown,
@@ -162,10 +162,16 @@ export function PlanningDocEditor({
   onSelectThread,
   onAcknowledgeEdit,
 }: Readonly<PlanningDocEditorProps>): ReactElement {
+  const crownText = useMemo(
+    () => extractCrownDocumentText(document.markdown, document.title),
+    [document.markdown, document.title],
+  )
   const [draftMarkdown, setDraftMarkdown] = useState(document.markdown)
   const [commentChip, setCommentChip] = useState<PassageCommentChip | undefined>(undefined)
   const [editorSurface, setEditorSurface] = useState<HTMLDivElement | null>(null)
   const suppressUpdateRef = useRef(false)
+  const extractedHeadingTitleRef = useRef(crownText.extractedHeadingTitle)
+  extractedHeadingTitleRef.current = crownText.extractedHeadingTitle
   const answeredNotifyRef = useRef(notifyRequest)
   const acknowledgedNoticeIdsRef = useRef(new Set<string>())
   const highlightConfigRef = useRef<HighlightConfig>({
@@ -201,13 +207,13 @@ export function PlanningDocEditor({
 
   const editor = useEditor({
     extensions,
-    content: markdownToHtml(document.markdown),
+    content: markdownToHtml(crownText.bodyMarkdown),
     onUpdate({ editor: updatedEditor }) {
       if (suppressUpdateRef.current) {
         return
       }
-      const nextMarkdown = htmlToMarkdown(updatedEditor.getHTML())
-      setDraftMarkdown(nextMarkdown)
+      const nextBody = htmlToMarkdown(updatedEditor.getHTML())
+      setDraftMarkdown(serializeCrownDocumentText(nextBody, extractedHeadingTitleRef.current))
       onMarkDirty()
     },
     onSelectionUpdate({ editor: updatedEditor }) {
@@ -226,10 +232,10 @@ export function PlanningDocEditor({
     setDraftMarkdown(document.markdown)
     if (editor !== null) {
       suppressUpdateRef.current = true
-      editor.commands.setContent(markdownToHtml(document.markdown), false)
+      editor.commands.setContent(markdownToHtml(crownText.bodyMarkdown), false)
       suppressUpdateRef.current = false
     }
-  }, [loadedDocKey, document.markdown, editor])
+  }, [loadedDocKey, document.markdown, crownText.bodyMarkdown, editor])
 
   useEffect(() => {
     highlightConfigRef.current = { threads: inlineThreads, selectedThreadId }
@@ -240,9 +246,6 @@ export function PlanningDocEditor({
 
   useEffect(() => {
     for (const notice of agentEdits) {
-      // A change the agent made needs no answer: the draft on the page is the change, so reading it
-      // retires the receipt. A proposal does need an answer, and that answer is the comment thread
-      // the agent opened on the passage, so a proposal stays open until the reader replies there.
       if (notice.kind !== 'applied') {
         continue
       }
@@ -266,10 +269,6 @@ export function PlanningDocEditor({
       onPassageTopsChange(readPassageTops(surface))
     }
     reportPassageTops()
-    // The passages are measured where they sit in the window, and so is the margin's plate layer.
-    // The workspace scrolls in one seat, so a scroll moves both by the same amount: the report is
-    // what keeps the two measurements in the same frame, and a scroll does not bubble, so the
-    // report is caught on the way down to whichever element scrolled.
     window.document.addEventListener('scroll', reportPassageTops, true)
     window.addEventListener('resize', reportPassageTops)
     return () => {
@@ -290,7 +289,6 @@ export function PlanningDocEditor({
     }
   }, [saveState, draftMarkdown, document.revision, onSaveMarkdown])
 
-  // Notifying the agent means writing the draft now instead of waiting for the autosave timer.
   useEffect(() => {
     if (notifyRequest === answeredNotifyRef.current) {
       return
@@ -302,9 +300,23 @@ export function PlanningDocEditor({
     void onSaveMarkdown(draftMarkdown, document.revision)
   }, [notifyRequest, saveState, draftMarkdown, document.revision, onSaveMarkdown])
 
-  // The paper card is the width of the centre column, as the mockup draws it, so its left edge
-  // lines up with the stage strip above it. The prose keeps its measure inside the card.
   const documentWidthClass = expanded ? 'w-full' : 'cad-prose-measure mx-auto'
+  const fileName = planningDocumentFileName(document.docType)
+  const eyebrow = `${stageLabel} · ${document.status === 'approved' ? 'Approved' : 'Draft'}`
+  const showDraftNotice = document.status === 'draft' || crownText.hadGeneratedNotice
+
+  async function handleCrownNotify(): Promise<void> {
+    if (saveState === 'conflict') {
+      return
+    }
+    if (saveState === 'dirty') {
+      const saved = await onSaveMarkdown(draftMarkdown, document.revision)
+      if (!saved) {
+        return
+      }
+    }
+    await onNotifyAgent()
+  }
 
   return (
     <div className="space-y-3">
@@ -339,8 +351,37 @@ export function PlanningDocEditor({
         />
       )}
 
-      <div className="cad-paper-surface">
-        <div className="px-6 pt-3 pb-5">
+      <div className="cad-read-crown-sheet">
+        <header className="cad-read-crown-head px-8 py-6">
+          <div className={documentWidthClass}>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cad-navy-blue-ink)] uppercase">
+                {eyebrow}
+              </div>
+              <AgentSyncControl
+                dark
+                state={syncState}
+                onNotify={() => {
+                  void handleCrownNotify()
+                }}
+              />
+            </div>
+            <h2 className="cad-type-o3-h1 m-0 mt-2 text-[var(--cad-navy-ink)]">
+              {crownText.crownTitle}
+            </h2>
+            <p className="m-0 mt-2 font-mono text-[11px] text-[var(--cad-navy-muted-hi)]">
+              {`${fileName} · ${document.status === 'approved' ? 'approved' : 'editable prose'}`}
+            </p>
+            {showDraftNotice ? (
+              <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-[var(--cad-navy-muted-hi)]">
+                This draft was composed by an agent based on the responses you provided in the
+                questionnaire.
+              </p>
+            ) : null}
+          </div>
+        </header>
+
+        <div className="px-8 py-7">
           <div
             ref={setEditorSurface}
             className={`cad-tiptap-editor relative ${documentWidthClass}`}

@@ -6,7 +6,10 @@ import {
   GitHubCliClient,
   GitHubCliIssueTrackerAdapter,
 } from '@software-factory/issue-tracking-use-cases'
-import { createGhCommandRunner } from '@software-factory/issue-tracking-use-cases/node'
+import {
+  createGhCommandRunner,
+  JsonFileIssueTrackerAdapter,
+} from '@software-factory/issue-tracking-use-cases/node'
 import {
   GetAllEpicsBoard,
   GetExecutionBoard,
@@ -16,6 +19,7 @@ import {
 import {
   AcknowledgeAgentEdit,
   CommentThreadListLoader,
+  CompleteAgentRequest,
   CreateCommentThread,
   CreateEpic,
   EpicListLoader,
@@ -24,8 +28,11 @@ import {
   GetEpicWorkspace,
   ListCommentThreads,
   ListEpics,
+  ListPendingAgentWork,
   MarkCommentThreadRead,
+  NotifyAgentOfDocumentEdits,
   PlanningDocumentLoader,
+  PublishPlanningStageQuestions,
   ReadPlanningDocument,
   ReopenCommentThread,
   ReplyToCommentThread,
@@ -48,6 +55,10 @@ import {
 import { Hono } from 'hono'
 import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
 import {
+  createAgentWaitEntrypoint,
+  createCompleteAgentRequestEntrypoint,
+} from '../features/agent/entrypoint/agent/entrypoint'
+import {
   createAllEpicsBoardEntrypoint,
   createExecutionBoardEntrypoint,
   createPlanningBoardEntrypoint,
@@ -58,6 +69,7 @@ import {
   createReadDocumentEntrypoint,
   createWriteDocumentEntrypoint,
 } from '../features/documents/entrypoint/documents/entrypoint'
+import { createNotifyAgentEntrypoint } from '../features/documents/entrypoint/documents/notify-agent-entrypoint'
 import {
   createCreateEpicEntrypoint,
   createEpicDetailEntrypoint,
@@ -74,6 +86,7 @@ import {
   createRunsListEntrypoint,
 } from '../features/runs/entrypoint/runs/entrypoint'
 import { createSendStageAnswersEntrypoint } from '../features/questions/entrypoint/questions/entrypoint'
+import { createPublishStageQuestionsEntrypoint } from '../features/questions/entrypoint/questions/publish-questions-entrypoint'
 import { createRuntimeEntrypoint } from '../features/runtime/entrypoint/runtime/entrypoint'
 import {
   createThreadCreateEntrypoint,
@@ -97,6 +110,15 @@ interface RunningFactory {
   readonly watcher: FactoryChangeWatcher
 }
 
+function createIssueTracker(options: FactoryServerOptions) {
+  if (options.issueTracker !== 'fixture') {
+    return new GitHubCliIssueTrackerAdapter(new GitHubCliClient(createGhCommandRunner()))
+  }
+  return options.issuesFilePath === undefined
+    ? new FixtureIssueTrackerAdapter()
+    : new JsonFileIssueTrackerAdapter(options.issuesFilePath)
+}
+
 /** @riviere-role main */
 export function createFactoryApp(options: FactoryServerOptions): RunningFactory {
   const storage = new GitFilesystemPlanningStorageClient({
@@ -108,10 +130,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const documentLoader = new PlanningDocumentLoader(storage)
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
-  const issueTracker =
-    options.issueTracker === 'fixture'
-      ? new FixtureIssueTrackerAdapter()
-      : new GitHubCliIssueTrackerAdapter(new GitHubCliClient(createGhCommandRunner()))
+  const issueTracker = createIssueTracker(options)
   const telemetry = new AttributedTelemetryAdapter(
     new MastraSqliteTelemetryAdapter(new MastraSqliteClient(options.telemetryDatabasePath)),
     listEpics,
@@ -149,6 +168,19 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
       ? 'sandbox'
       : 'repository'
   app.get('/api/runtime', createRuntimeEntrypoint({ environment, readOnly: options.readOnly }))
+  app.use('/api/epics/*', async (context, next) => {
+    await next()
+    if (context.req.method !== 'GET' && context.res.status < 400) {
+      watcher.notifyPlanningChanged()
+    }
+  })
+  app.get(
+    '/api/agent/wait',
+    createAgentWaitEntrypoint({
+      listPendingAgentWork: new ListPendingAgentWork(epicListLoader, epicWorkspaceLoader),
+      watcher,
+    }),
+  )
   registerEpicRoutes(
     app,
     options,
@@ -173,7 +205,10 @@ function registerEpicRoutes(
   epicWorkspaceLoader: EpicWorkspaceLoader,
   documentLoader: PlanningDocumentLoader,
   threadListLoader: CommentThreadListLoader,
-  issueTracker: GitHubCliIssueTrackerAdapter | FixtureIssueTrackerAdapter,
+  issueTracker:
+    | GitHubCliIssueTrackerAdapter
+    | FixtureIssueTrackerAdapter
+    | JsonFileIssueTrackerAdapter,
 ): void {
   app.post(
     '/api/epics',
@@ -233,6 +268,20 @@ function registerQuestionRoutes(
       readOnly: options.readOnly,
     }),
   )
+  app.put(
+    '/api/epics/:slug/questions/:stage',
+    createPublishStageQuestionsEntrypoint({
+      publishPlanningStageQuestions: new PublishPlanningStageQuestions(epics),
+      readOnly: options.readOnly,
+    }),
+  )
+  app.post(
+    '/api/epics/:slug/agent-requests/complete',
+    createCompleteAgentRequestEntrypoint({
+      completeAgentRequest: new CompleteAgentRequest(epics),
+      readOnly: options.readOnly,
+    }),
+  )
 }
 
 function registerDocumentRoutes(
@@ -248,6 +297,13 @@ function registerDocumentRoutes(
   }
   app.get('/api/epics/:slug/docs/:docType', createReadDocumentEntrypoint(documents))
   app.put('/api/epics/:slug/docs/:docType', createWriteDocumentEntrypoint(documents))
+  app.post(
+    '/api/epics/:slug/notify-agent',
+    createNotifyAgentEntrypoint({
+      notifyAgentOfDocumentEdits: new NotifyAgentOfDocumentEdits(epics),
+      readOnly: options.readOnly,
+    }),
+  )
 }
 
 function registerThreadRoutes(

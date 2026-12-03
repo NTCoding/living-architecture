@@ -1,5 +1,6 @@
 import type {
   AgentEditNoticeSnapshot,
+  AgentRequestSnapshot,
   CommentThreadSnapshot,
   EpicSnapshot,
   EpicSummary,
@@ -20,6 +21,7 @@ export interface EpicWorkspaceLoadResult {
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
 }
 
 /** @riviere-role query-model */
@@ -30,6 +32,7 @@ export interface EpicWorkspaceQueryModel {
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
 }
 
 /** @riviere-role query-model */

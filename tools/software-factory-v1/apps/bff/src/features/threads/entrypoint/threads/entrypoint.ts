@@ -8,6 +8,7 @@ import {
   type ResolveCommentThread,
 } from '@software-factory/planning-use-cases'
 import {
+  PLANNING_AUTHOR_ROLES,
   PLANNING_DOCUMENT_TYPES,
   type PlanningDocumentType,
   type TextPassageAnchor,
@@ -46,10 +47,12 @@ const createThreadBodySchema = z.object({
   docType: z.enum(PLANNING_DOCUMENT_TYPES),
   anchor: anchorSchema,
   body: z.string().min(1),
+  author: z.enum(PLANNING_AUTHOR_ROLES).optional(),
 })
 
 const replyBodySchema = z.object({
   body: z.string().min(1),
+  author: z.enum(PLANNING_AUTHOR_ROLES).optional(),
 })
 
 /** @riviere-role http-response-formatter */
@@ -119,6 +122,7 @@ export function createThreadCreateEntrypoint(
         docType: body.value.docType,
         anchor: parseThreadAnchor(body.value.anchor),
         body: body.value.body,
+        ...(body.value.author === undefined ? {} : { author: body.value.author }),
       })
       return okResponse(context, result.thread)
     } catch (error) {
@@ -151,7 +155,7 @@ export function createThreadReplyEntrypoint(
         epicSlug: parameters.slug,
         threadId: parameters.threadId,
         body: body.value.body,
-        author: 'human',
+        author: body.value.author ?? 'human',
       })
       return okResponse(context, result.thread)
     } catch (error) {

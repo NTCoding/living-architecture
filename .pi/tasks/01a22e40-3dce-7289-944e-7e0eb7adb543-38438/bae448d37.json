@@ -1,0 +1,29 @@
+{
+  "id": "bae448d37",
+  "name": "scratch-pad wait d-17",
+  "command": "scratch-pad wait --until d-17 --pad 2026-11-29-software-factory-v1-implementation",
+  "status": "failed",
+  "outputPath": ".pi/tasks/01a22e40-3dce-7289-944e-7e0eb7adb543-38438/bae448d37.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796076346044,
+  "endTime": 1796079946262,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 38751,
+  "bytesWritten": 140,
+  "isAgent": false,
+  "surviveReload": false,
+  "error": "Timed out after 3600s",
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "timeoutSeconds": 3600,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

@@ -404,8 +404,6 @@ function deliveryPlanMarkdown(input: {
   return [
     `# ${input.title}`,
     '',
-    `Written from your ${String(input.questions.length)} answers.`,
-    '',
     '## Milestones and deliverables',
     '',
     ...sections,
@@ -419,7 +417,9 @@ function answersMarkdown(input: {
   const sections = input.questions.flatMap((question) =>
     question.answer === undefined ? [] : [`## ${question.question}\n\n${question.answer}\n`],
   )
-  return `# ${input.title}\n\nWritten from your ${String(sections.length)} answers.\n\n${sections.join('\n')}`
+  return sections.length === 0
+    ? `# ${input.title}\n`
+    : `# ${input.title}\n\n${sections.join('\n')}`
 }
 
 export function draftMarkdown(input: {

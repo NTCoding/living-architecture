@@ -1,0 +1,29 @@
+{
+  "id": "bcdbfb5ec",
+  "name": "Full verify gate",
+  "command": "cd /Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan && CI=true pnpm verify 2>&1 | tail -60",
+  "description": "Full verify gate before committing the UI rounds on the first PR branch",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/bcdbfb5ec.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796032284177,
+  "endTime": 1796032308947,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 42265,
+  "bytesWritten": 3018,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "timeoutSeconds": 2400,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

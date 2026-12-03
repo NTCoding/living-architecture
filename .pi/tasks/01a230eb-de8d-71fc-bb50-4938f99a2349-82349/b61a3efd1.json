@@ -1,0 +1,28 @@
+{
+  "id": "b61a3efd1",
+  "name": "Scratch pad wait",
+  "command": "scratch-pad wait --until t-103 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Wait while the mockup diff is measured.",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a230eb-de8d-71fc-bb50-4938f99a2349-82349/b61a3efd1.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796135307081,
+  "endTime": 1796136320749,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 37555,
+  "bytesWritten": 1032,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

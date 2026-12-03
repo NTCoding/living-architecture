@@ -23,7 +23,7 @@
      plate plus the air between that plate and the prose, so the air travels with the plate
      instead of being given out by the grid gap. */
   --cad-doc-measure: 680px;
-  --cad-margin-plate-w: 320px;
+  --cad-margin-plate-w: clamp(320px, 24vw, 440px);
   --cad-margin-gap: 24px;
   --cad-margin-seat: calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));
   --cad-navy: #091526;
@@ -32,7 +32,13 @@
   --cad-navy-line: #1e3a5f;
   --cad-navy-border: #1e3a5f;
   --cad-navy-fg: #dce6f5;
+  --cad-navy-ink: #f1f6fd;
   --cad-navy-muted: #94b2d8;
+  --cad-navy-muted-hi: #aec7e6;
+  --cad-navy-blue-ink: #7cc0ff;
+  --cad-navy-teal-ink: #5eead4;
+  --cad-navy-amber-ink: #fcd34d;
+  --cad-amber-ink-deep: #92400e;
   --cad-paper: #f3f7fc;
   --cad-ink: #0b1626;
   --cad-ink-2: #44566e;
@@ -255,10 +261,10 @@ body,
 
 .cad-tiptap-editor .ProseMirror {
   outline: none;
-  min-height: 360px;
   font-family: var(--cad-font-sans);
-  font-size: 14px;
-  line-height: 1.74;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.76;
   color: var(--cad-ink);
 }
 
@@ -267,27 +273,43 @@ body,
 .cad-tiptap-editor .ProseMirror h3,
 .cad-tiptap-editor .ProseMirror h4 {
   font-family: var(--cad-font-head);
-  font-weight: 700;
   color: var(--cad-ink);
-  margin: 18px 0 8px;
 }
 
 .cad-tiptap-editor .ProseMirror h1 {
-  font-size: 22px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  margin: 0 0 12px;
 }
 
+/* A written section heads itself with a ruled row. The rule is drawn on the heading rather than
+   wrapped around it, so the heading stays one node in the document. */
 .cad-tiptap-editor .ProseMirror h2 {
-  font-size: 18px;
-}
-
-.cad-tiptap-editor .ProseMirror h3 {
-  font-size: 15px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.018em;
+  border-bottom: 1px solid var(--cad-line-soft);
+  padding-bottom: 4px;
+  margin: 24px 0 10px;
 }
 
 /* A delivery plan sets its deliverables one level under their milestone, so the fourth level
    heading is a heading on the page rather than prose that starts with hashes. */
+.cad-tiptap-editor .ProseMirror h3 {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.36;
+  margin: 16px 0 6px;
+}
+
 .cad-tiptap-editor .ProseMirror h4 {
-  font-size: 13.5px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  margin: 14px 0 6px;
 }
 
 /* The paper already pads the top of the document, so its first heading adds no margin of its own. */
@@ -296,21 +318,31 @@ body,
 }
 
 .cad-tiptap-editor .ProseMirror p {
-  margin-bottom: 11px;
+  margin: 0 0 12px;
+}
+
+.cad-tiptap-editor .ProseMirror ul,
+.cad-tiptap-editor .ProseMirror ol,
+.cad-tiptap-editor .ProseMirror blockquote {
+  font-size: 16px;
+  line-height: 1.76;
+  margin: 0 0 12px;
 }
 
 .cad-tiptap-editor .ProseMirror ul,
 .cad-tiptap-editor .ProseMirror ol {
   padding-left: 22px;
-  margin-bottom: 11px;
 }
 
 .cad-tiptap-editor .ProseMirror code {
   font-family: var(--cad-font-mono);
-  font-size: 12px;
-  padding: 1px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 1px 5px;
   border-radius: var(--cad-radius-inner);
-  background: rgba(11, 22, 38, 0.06);
+  background-color: rgba(0, 102, 255, 0.08);
+  border: 1px solid rgba(0, 102, 255, 0.14);
+  color: var(--cad-ink);
 }
 
 .cad-tiptap-editor .ProseMirror pre {
@@ -796,6 +828,7 @@ body,
   top: -0.25rem;
   z-index: 1;
   background: var(--cad-paper);
+  padding-bottom: 6.5px;
 }
 
 /* The workspace scrolls once. The document and its margin ride in the shell's one scroll seat, so
@@ -882,6 +915,159 @@ body,
   animation: cad-callout-arrive 200ms ease-out;
 }
 
+/* Option 3 — Deep Navy Crown & Daylight Paper + Agent Sync Control */
+@keyframes cad-sync-orbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.cad-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: var(--cad-radius);
+  padding: 4px 10px;
+  font-family: var(--cad-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.cad-sync-synced {
+  background-color: rgba(240, 250, 248, 0.94);
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  color: var(--cad-teal-ink);
+}
+
+.cad-sync-desynced {
+  cursor: pointer;
+  background-color: rgba(255, 251, 238, 0.96);
+  border: 1px solid rgba(217, 119, 6, 0.56);
+  color: var(--cad-amber-ink-deep);
+  box-shadow:
+    0 0 0 3px rgba(217, 119, 6, 0.12),
+    0 6px 16px -6px rgba(217, 119, 6, 0.28);
+}
+
+.cad-sync-desynced:hover {
+  background-color: rgba(255, 248, 224, 0.98);
+  border-color: rgba(180, 83, 9, 0.78);
+  box-shadow:
+    0 0 0 3px rgba(217, 119, 6, 0.2),
+    0 8px 20px -6px rgba(217, 119, 6, 0.34);
+}
+
+.cad-sync-notified {
+  background-color: rgba(238, 246, 255, 0.96);
+  border: 1px solid rgba(0, 102, 255, 0.42);
+  color: var(--cad-blue-ink);
+  box-shadow:
+    0 0 0 3px rgba(0, 102, 255, 0.1),
+    0 6px 14px -6px rgba(0, 102, 255, 0.22);
+}
+
+.cad-sync-dark-synced {
+  background-color: rgba(15, 35, 58, 0.92);
+  border: 1px solid rgba(94, 234, 212, 0.36);
+  color: var(--cad-navy-teal-ink);
+}
+
+.cad-sync-dark-desynced {
+  cursor: pointer;
+  background-color: rgba(44, 30, 10, 0.92);
+  border: 1px solid rgba(252, 211, 77, 0.58);
+  color: var(--cad-navy-amber-ink);
+  box-shadow:
+    0 0 0 3px rgba(252, 211, 77, 0.16),
+    0 8px 18px -6px rgba(0, 0, 0, 0.4);
+}
+
+.cad-sync-dark-desynced:hover {
+  border-color: rgba(252, 211, 77, 0.88);
+  box-shadow:
+    0 0 0 3px rgba(252, 211, 77, 0.24),
+    0 10px 22px -6px rgba(0, 0, 0, 0.45);
+}
+
+.cad-sync-dark-notified {
+  background-color: rgba(14, 34, 66, 0.94);
+  border: 1px solid rgba(124, 192, 255, 0.52);
+  color: var(--cad-navy-blue-ink);
+  box-shadow: 0 0 0 3px rgba(124, 192, 255, 0.16);
+}
+
+.cad-sync-ring-active {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cad-sync-orbit 2.4s linear infinite;
+}
+
+.cad-read-textarea-reset {
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-family: var(--cad-font-sans);
+  color: var(--cad-ink);
+}
+
+.cad-read-crown-sheet {
+  overflow: hidden;
+  border-radius: var(--cad-radius);
+  background-color: #fcfdfe;
+  border: 1px solid rgba(11, 22, 38, 0.12);
+  box-shadow: 0 22px 46px -18px rgba(9, 21, 38, 0.18);
+}
+
+.cad-read-crown-head {
+  position: relative;
+  background-color: #091526;
+  background-image:
+    radial-gradient(460px circle at 86% 18%, rgba(0, 102, 255, 0.34), transparent 62%),
+    radial-gradient(320px circle at 14% 110%, rgba(13, 148, 136, 0.24), transparent 60%),
+    linear-gradient(110deg, #091526 0%, #102440 60%, #0b1b33 100%);
+  border-bottom: 1px solid rgba(124, 192, 255, 0.32);
+}
+
+.cad-read-crown-q-shell {
+  border-radius: var(--cad-radius);
+  background-color: rgba(242, 247, 254, 0.85);
+  background-image: radial-gradient(320px circle at 0% 0%, rgba(0, 102, 255, 0.08), transparent 64%);
+  border: 1px solid rgba(11, 22, 38, 0.1);
+}
+
+.cad-read-crown-answer {
+  border-radius: var(--cad-radius-inner);
+  background-color: #ffffff;
+  border: 1px solid rgba(11, 22, 38, 0.12);
+  box-shadow: 0 4px 12px -6px rgba(9, 21, 38, 0.1);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.cad-read-crown-answer:focus-within {
+  border-color: rgba(0, 102, 255, 0.56);
+  box-shadow:
+    0 0 0 3px rgba(0, 102, 255, 0.12),
+    0 12px 26px -10px rgba(0, 102, 255, 0.22);
+}
+
+.cad-type-o3-measure { max-width: 680px; }
+.cad-type-o3-h1 { font-family: var(--cad-font-head); font-size: 28px; font-weight: 700; line-height: 1.16; letter-spacing: -0.03em; }
+.cad-type-o3-h2 { font-family: var(--cad-font-head); font-size: 19px; font-weight: 700; line-height: 1.28; letter-spacing: -0.018em; }
+.cad-type-o3-h3 { font-family: var(--cad-font-head); font-size: 15.5px; font-weight: 600; line-height: 1.36; }
+.cad-type-o3-body { font-family: var(--cad-font-sans); font-size: 16px; font-weight: 400; line-height: 1.76; }
+.cad-type-o3-q { font-family: var(--cad-font-head); font-size: 15px; font-weight: 600; line-height: 1.42; }
+.cad-type-o3-answer { font-family: var(--cad-font-sans); font-size: 15px; font-weight: 400; line-height: 1.7; }
+.cad-type-o3-code { font-size: 13px; font-weight: 500; }
+
 @media (prefers-reduced-motion: reduce) {
   .cad-work-orbit-dot,
   .cad-work-conveyor-part,
@@ -893,6 +1079,7 @@ body,
   .cad-work-gear-small,
   .cad-wait-crystal-line::after,
   .cad-wait-liquid-lens,
+  .cad-sync-ring-active,
   .cad-callout-arrive {
     animation: none;
   }

@@ -20,6 +20,7 @@ import type {
 } from '@software-factory/kanban-boards-published-language'
 import type {
   AgentEditNoticeSnapshot,
+  AgentRequestSnapshot,
   CommentThreadSnapshot,
   DocumentStatus,
   EpicSnapshot,
@@ -40,6 +41,7 @@ export interface FactoryEpicWorkspaceData {
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
 }
 
 /** @riviere-role ui-client */
@@ -149,6 +151,10 @@ export interface FactoryClient {
     readonly epicSlug: string
     readonly noticeId: string
   }): Promise<AgentEditNoticeSnapshot>
+  notifyAgent(input: {
+    readonly epicSlug: string
+    readonly stage: PlanningStage
+  }): Promise<readonly AgentRequestSnapshot[]>
   getRuntimeEnvironment?: (() => Promise<'sandbox' | 'repository'>) | undefined
   resetDemoData?: (() => Promise<void>) | undefined
   subscribe?: ((listener: (eventName: string) => void) => () => void) | undefined

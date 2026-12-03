@@ -1,17 +1,16 @@
 import {
   PLANNING_DOCUMENT_TYPES,
-  PLANNING_STAGES,
   type AgentEditKind,
   type AgentEditNoticeSnapshot,
   type AgentRequestJob,
   type AgentRequestSnapshot,
-  type ArchiveState,
   type CommentThreadSnapshot,
   type DocumentStatus,
   type EpicSnapshot,
   type PlanningAuthorRole,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
+  type PlanningQuestion,
   type PlanningQuestionAnswer,
   type PlanningStage,
   type PlanningStageQuestions,
@@ -19,7 +18,7 @@ import {
 } from '@software-factory/planning-published-language'
 import { AgentEditNotice } from './agent-edit-notice'
 import { AgentRequest } from './agent-request'
-import { CommentThread } from './comment-thread'
+import { CommentThread, CommentThreadCollection } from './comment-thread'
 import { PlanningDocument } from './planning-document'
 import { PlanningProgress } from './planning-progress'
 import { StageQuestions } from './stage-questions'
@@ -30,38 +29,6 @@ import {
   PlanningDocumentNotFoundError,
   PlanningStageQuestionsNotFoundError,
 } from './planning-errors'
-
-function assertTransitionAllowed(
-  current: PlanningStage,
-  next: PlanningStage,
-  archiveState: ArchiveState,
-): void {
-  if (archiveState === 'shipped') {
-    throw new InvalidStageTransitionError('Cannot transition a shipped epic.')
-  }
-  if (current === next) {
-    throw new InvalidStageTransitionError(`Epic is already at stage '${current}'.`)
-  }
-  const currentIdx = PLANNING_STAGES.indexOf(current)
-  const nextIdx = PLANNING_STAGES.indexOf(next)
-  if (nextIdx > currentIdx + 1) {
-    throw new InvalidStageTransitionError(
-      `Cannot skip planning stages from '${current}' directly to '${next}'.`,
-    )
-  }
-}
-
-function nextStageAfter(current: PlanningStage, archiveState: ArchiveState): PlanningStage {
-  if (archiveState === 'shipped') {
-    throw new InvalidStageTransitionError('Cannot advance a shipped epic.')
-  }
-  const currentIdx = PLANNING_STAGES.indexOf(current)
-  const next = PLANNING_STAGES[currentIdx + 1]
-  if (next === undefined) {
-    throw new InvalidStageTransitionError(`Epic is already at final stage '${current}'.`)
-  }
-  return next
-}
 
 /** @riviere-role aggregate */
 export class Epic {
@@ -131,21 +98,21 @@ export class Epic {
   }
 
   transitionTo(nextStage: PlanningStage, nowIso: string): void {
-    assertTransitionAllowed(this.snapshot.stage, nextStage, this.snapshot.archiveState)
-    this.snapshot = {
-      ...this.snapshot,
-      stage: nextStage,
-      updatedAt: nowIso,
-    }
+    PlanningProgress.fromSnapshots({
+      stage: this.snapshot.stage,
+      documents: [],
+      questions: [],
+    }).assertTransitionAllowed(nextStage, this.snapshot.archiveState)
+    this.snapshot = { ...this.snapshot, stage: nextStage, updatedAt: nowIso }
   }
 
   approveDraft(nowIso: string): PlanningStage {
-    const nextStage = nextStageAfter(this.snapshot.stage, this.snapshot.archiveState)
     const progress = PlanningProgress.fromSnapshots({
       stage: this.snapshot.stage,
       documents: this.toDocumentSnapshots(),
       questions: this.toQuestionSnapshots(),
     })
+    const nextStage = progress.nextStageAfter(this.snapshot.archiveState)
     progress.requireDrafting()
     const openThreadCount = this.toThreadSnapshots().filter(
       (thread) => thread.status === 'open',
@@ -208,7 +175,10 @@ export class Epic {
       nextRevisions.set(input.docType, input.expectedRevision)
       this.modifiedDocumentExpectedRevisions = nextRevisions
     }
-    const detachedThreadIds = this.reconcileThreadsOfDocument(input)
+    const { threads, detachedThreadIds } = CommentThreadCollection.fromThreads(
+      this.threads,
+    ).reconcileWithDocument(input)
+    this.threads = threads
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return {
       document: updatedDoc.toSnapshot(),
@@ -348,6 +318,24 @@ export class Epic {
     return answered.toSnapshot()
   }
 
+  publishStageQuestions(input: {
+    readonly stage: PlanningStage
+    readonly questions: readonly PlanningQuestion[]
+    readonly nowIso: string
+  }): PlanningStageQuestions {
+    const next = StageQuestions.fromSnapshot({
+      epicSlug: this.snapshot.slug,
+      stage: input.stage,
+      updatedAt: input.nowIso,
+      questions: [...input.questions],
+    })
+    this.questions = this.questions.some((candidate) => candidate.stage === input.stage)
+      ? this.questions.map((candidate) => (candidate.stage === input.stage ? next : candidate))
+      : [...this.questions, next]
+    this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
+    return next.toSnapshot()
+  }
+
   retireQuestionsOfStages(stages: readonly PlanningStage[]): void {
     this.questions = this.questions.filter((candidate) => !stages.includes(candidate.stage))
   }
@@ -356,32 +344,39 @@ export class Epic {
     readonly job: AgentRequestJob
     readonly stage: PlanningStage
   }): AgentRequestSnapshot {
-    const request = AgentRequest.fromEpicEvent({ job: input.job, stage: input.stage })
+    const existing = this.agentRequests.find((candidate) => candidate.matches(input))
+    if (existing !== undefined) {
+      return existing.toSnapshot()
+    }
+    const request = AgentRequest.fromEpicEvent(input)
     this.agentRequests = [...this.agentRequests, request]
     return request.toSnapshot()
   }
 
-  private reconcileThreadsOfDocument(input: {
-    readonly docType: PlanningDocumentType
-    readonly markdown: string
+  completeAgentRequest(input: {
+    readonly job: AgentRequestJob
+    readonly stage: PlanningStage
+  }): boolean {
+    const remaining = this.agentRequests.filter((candidate) => !candidate.matches(input))
+    if (remaining.length === this.agentRequests.length) {
+      return false
+    }
+    this.agentRequests = remaining
+    return true
+  }
+
+  linkGithubIssues(input: {
+    readonly githubMilestone: string
+    readonly githubIssueNumbers: readonly number[]
     readonly nowIso: string
-  }): readonly string[] {
-    const detachedThreadIds: string[] = []
-    this.threads = this.threads.map((thread) => {
-      const current = thread.toSnapshot()
-      if (current.docType !== input.docType) {
-        return thread
-      }
-      const reconciled = thread.reconcileWithMarkdown(input.markdown, input.nowIso)
-      if (
-        current.anchorState !== 'detached' &&
-        reconciled.toSnapshot().anchorState === 'detached'
-      ) {
-        detachedThreadIds.push(current.id)
-      }
-      return reconciled
-    })
-    return detachedThreadIds
+  }): EpicSnapshot {
+    this.snapshot = {
+      ...this.snapshot,
+      githubMilestone: input.githubMilestone,
+      githubIssueNumbers: [...input.githubIssueNumbers],
+      updatedAt: input.nowIso,
+    }
+    return this.snapshot
   }
 
   private requireThread(threadId: string): CommentThread {

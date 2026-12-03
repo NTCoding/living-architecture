@@ -107,7 +107,7 @@ describe('Epic Workspace planning-complete stage', () => {
       />,
     )
     await screen.findByText('delivery.md')
-    const documentCard = readCardPlacement(document.querySelector('.cad-paper-surface'))
+    const documentCard = readCardPlacement(document.querySelector('.cad-read-crown-sheet'))
     documentView.unmount()
 
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })

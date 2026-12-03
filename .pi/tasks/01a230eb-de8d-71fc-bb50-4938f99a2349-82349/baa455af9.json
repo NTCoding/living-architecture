@@ -1,0 +1,28 @@
+{
+  "id": "baa455af9",
+  "name": "Scratch pad wait",
+  "command": "scratch-pad wait --until t-85 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Wait for Nick's review of the callout plate.",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a230eb-de8d-71fc-bb50-4938f99a2349-82349/baa455af9.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796125382403,
+  "endTime": 1796135403359,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 82023,
+  "bytesWritten": 584,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

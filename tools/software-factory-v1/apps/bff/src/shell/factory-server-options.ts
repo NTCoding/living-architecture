@@ -11,6 +11,7 @@ const VALUE_FLAGS = [
   '--web-dist',
   '--port',
   '--issue-tracker',
+  '--issues-file',
 ] as const
 
 type FactoryIssueTrackerSource = (typeof ISSUE_TRACKER_SOURCES)[number]
@@ -21,6 +22,7 @@ interface FactoryServerOptions {
   readonly webDistDirectory: string
   readonly port: number
   readonly issueTracker: FactoryIssueTrackerSource
+  readonly issuesFilePath?: string | undefined
   readonly readOnly: boolean
 }
 
@@ -30,6 +32,7 @@ interface MutableOptions {
   webDistDirectory: string
   port: number
   issueTracker: FactoryIssueTrackerSource
+  issuesFilePath?: string | undefined
   readOnly: boolean
 }
 
@@ -148,6 +151,10 @@ function applyValueOption(
   }
   if (flag === '--issue-tracker') {
     return applyIssueTracker(values, value, nextIndex)
+  }
+  if (flag === '--issues-file') {
+    values.issuesFilePath = value
+    return { ok: true, values, nextIndex }
   }
   return { ok: false, message: `Unknown factory option '${flag}'.` }
 }

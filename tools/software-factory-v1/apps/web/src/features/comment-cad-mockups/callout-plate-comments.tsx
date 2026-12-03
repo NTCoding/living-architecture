@@ -132,8 +132,8 @@ export function CalloutPlateComments({
   const orderedSlots = cadCommentSlotOrder(slots)
 
   return (
-    <div className="relative flex items-stretch pb-3">
-      <div className="min-w-0 flex-1">
+    <div className="cad-comment-pair-grid-wired relative pb-3">
+      <div className="min-w-0">
         <CadMockupDocumentColumn
           activeAnchorId={activeId}
           onSelectAnchor={setActiveId}
@@ -151,11 +151,8 @@ export function CalloutPlateComments({
           }
         />
       </div>
-      <aside
-        aria-label="CAD callout plate comments"
-        className="relative z-10 -ml-14 w-[396px] shrink-0"
-      >
-        <div className="mb-2.5 flex items-center justify-between pr-1 pl-16">
+      <aside aria-label="CAD callout plate comments" className="relative z-10 -ml-10 min-w-0">
+        <div className="mb-2.5 flex items-center justify-between pr-1 pl-12">
           <CadCommentCounts comments={orderedSlots.map((slot) => slot.comment)} />
           <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
             OVERHANG

@@ -5,6 +5,24 @@
   --cad-navy-teal-ink: #5eead4;
 }
 
+.cad-comment-pair-grid {
+  display: grid;
+  grid-template-columns: minmax(520px, 740px) minmax(340px, 540px);
+  gap: 20px;
+  align-items: stretch;
+  width: 100%;
+  max-width: 1300px;
+}
+
+.cad-comment-pair-grid-wired {
+  display: grid;
+  grid-template-columns: minmax(520px, 740px) minmax(368px, 568px);
+  gap: 0;
+  align-items: stretch;
+  width: 100%;
+  max-width: 1308px;
+}
+
 /* Option 01 — Liquid Glass Prism */
 .cad-prism-card {
   position: relative;

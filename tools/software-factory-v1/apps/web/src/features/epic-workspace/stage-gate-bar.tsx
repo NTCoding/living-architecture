@@ -1,7 +1,6 @@
 import type { PlanningStageRailRow } from '@software-factory/planning-published-language'
-import { NotifyAgentButton, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
+import { StatusSignal } from '../../design-system/primitives'
 import type { ReactElement } from 'react'
-import { resolveAgentPreparing } from './agent-preparing'
 import { planningDocumentFileName } from './planning-document-labels'
 import { stagePhaseLabel } from './stage-phase-label'
 
@@ -13,10 +12,6 @@ function stageLabel(row: PlanningStageRailRow, stageCount: number): string {
 
 function showsDraftingPhase(row: PlanningStageRailRow): boolean {
   return row.state === 'current' && row.phase?.status === 'drafting'
-}
-
-function showsWorkingIndicator(row: PlanningStageRailRow): boolean {
-  return resolveAgentPreparing(row) !== undefined
 }
 
 /**
@@ -64,10 +59,8 @@ export interface StageGateBarProps {
   readonly stageCount: number
   readonly openCommentCount: number
   readonly busy: boolean
-  readonly agentHasRead: boolean
   readonly errorMessage: string | undefined
   readonly onApprove: () => void
-  readonly onNotifyAgent: () => void
 }
 
 /** @riviere-role ui-component */
@@ -76,10 +69,8 @@ export function StageGateBar({
   stageCount,
   openCommentCount,
   busy,
-  agentHasRead,
   errorMessage,
   onApprove,
-  onNotifyAgent,
 }: Readonly<StageGateBarProps>): ReactElement {
   const fileName =
     row.documentType === undefined ? undefined : planningDocumentFileName(row.documentType)
@@ -90,22 +81,13 @@ export function StageGateBar({
         {/* One colour for the stage label on every stage and every epic. The mockup draws it amber
             whether the stage is locked, preparing, drafting or waiting for approval. */}
         <StatusSignal label={stageLabel(row, stageCount)} tone="amber" />
-        {showsWorkingIndicator(row) ? (
-          <WorkingIndicator label="THE AGENT IS WORKING" />
-        ) : null}
       </div>
 
       <div className="flex min-w-0 items-center gap-3">
         {fileName === undefined ? null : (
-          <>
-            <span className="truncate font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-              {fileName}
-            </span>
-            <NotifyAgentButton
-              state={agentHasRead ? 'read' : 'waiting'}
-              onNotify={onNotifyAgent}
-            />
-          </>
+          <span className="truncate font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+            {fileName}
+          </span>
         )}
         {showsDraftingPhase(row) ? (
           <ApproveControl

@@ -33,6 +33,7 @@ function stubWorkspace(stageRail: readonly unknown[]): void {
           threads: [],
           agentEdits: [],
           questions: [],
+          agentRequests: [{ job: 'agent-notified', stage: 'prd' }],
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
@@ -56,6 +57,7 @@ describe('HttpSseFactoryClient workspace stage rail', () => {
       preparation: 'questionnaire',
       waitingOn: 'you',
     })
+    expect(workspace.agentRequests).toStrictEqual([{ job: 'agent-notified', stage: 'prd' }])
   })
 
   it('fails with a factory http error when a stage rail row breaks the contract', async () => {

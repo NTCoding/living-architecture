@@ -1,0 +1,27 @@
+{
+  "id": "b747b8951",
+  "name": "wait for Nick review",
+  "command": "scratch-pad wait --until t-114 --pad 2026-11-29-software-factory-v1-implementation",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a2326c-e41b-71db-bada-08dd120c40f1-93845/b747b8951.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796146681515,
+  "endTime": 1796146720147,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 53409,
+  "bytesWritten": 427,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "b4d2ae7aa",
+  "name": "Wait on design review",
+  "command": "cd /Users/nicktune && scratch-pad wait --until t-54 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick's review of the PRD walkthrough and stage machine design",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b4d2ae7aa.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796033051452,
+  "endTime": 1796033223068,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 95233,
+  "bytesWritten": 1853,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

@@ -22,13 +22,15 @@ const CODE_FENCE_MARKER = '```'
 const SECTION_HEADING_MARKER = /^#{2,3}[ \t]+/
 
 const PREPARING_SUB_LABELS: Readonly<Record<PlanningPreparation, string>> = {
-  questionnaire: 'Crystallising your answers',
-  'first-draft': 'Crystallising the first draft',
+  questionnaire: 'Reading your answers',
+  'first-draft': 'Composing the first draft',
 }
 
 const PREPARING_MESSAGES: Readonly<Record<PlanningPreparation, string>> = {
-  questionnaire: 'Reading your answers. You can leave.',
-  'first-draft': 'Writing the draft. You can leave.',
+  questionnaire:
+    'The agent is reading your answers. You can leave this page; the draft will be here when you come back.',
+  'first-draft':
+    'The agent is writing the draft. You can leave this page; the draft will be here when you come back.',
 }
 
 function readSectionTitle(trimmed: string): string | undefined {

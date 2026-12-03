@@ -24,6 +24,7 @@ export class TransitionEpicStage {
     const nowIso = input.nowIso ?? new Date().toISOString()
     if (input.action === 'approve-draft') {
       epic.approveDraft(nowIso)
+      epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
     } else if (input.action === 'ship') {
       epic.ship(nowIso)
     } else {
@@ -31,6 +32,7 @@ export class TransitionEpicStage {
         throw new InvalidStageTransitionError('targetStage is required when action is set-stage.')
       }
       epic.transitionTo(input.targetStage, nowIso)
+      epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
     }
     await this.epics.save(epic)
     return { epic: epic.toSnapshot() }

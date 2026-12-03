@@ -3,6 +3,8 @@ import { DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanonicalTelemetryFixtures } from '@software-factory/execution-telemetry-use-cases'
+import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
+import { writeIssueFixturesFile } from '@software-factory/issue-tracking-use-cases/node'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
@@ -17,6 +19,7 @@ export const SANDBOX_ARTIFACTS_DIRECTORY = path.join(
 )
 export const SANDBOX_FACTORY_DIRECTORY = path.join(SANDBOX_DIRECTORY, '.factory')
 export const SANDBOX_DATABASE_PATH = path.join(SANDBOX_FACTORY_DIRECTORY, 'mastra.db')
+export const SANDBOX_ISSUES_PATH = path.join(SANDBOX_FACTORY_DIRECTORY, 'issues.json')
 
 const SPAN_SCHEMA = `
   create table mastra_workflow_snapshot (
@@ -162,6 +165,7 @@ export function seedSandbox(): void {
   mkdirSync(SANDBOX_ARTIFACTS_DIRECTORY, { recursive: true })
   seedPlanningArtifacts()
   seedTelemetry()
+  writeIssueFixturesFile(SANDBOX_ISSUES_PATH, createCanonicalIssueFixtures())
 }
 
 if (

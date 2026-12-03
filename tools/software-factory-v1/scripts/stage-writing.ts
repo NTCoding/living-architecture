@@ -33,7 +33,7 @@ export interface StageFollowUpBriefing extends StageContext {
   readonly answeredQuestions: readonly AnsweredPlanningQuestion[]
 }
 
-export interface StageDeliveryPlanBriefing extends StageContext {
+export interface StageDraftBriefing extends StageContext {
   readonly answeredQuestions: readonly AnsweredPlanningQuestion[]
 }
 
@@ -41,8 +41,8 @@ export interface StageDeliveryPlanBriefing extends StageContext {
  * The agent thinking about one stage. A stage does not open on questions a script decided before
  * the epic existed: it opens on the questions the agent writes for this run, from the stage's
  * objectives, the artefacts approved before it and its own first attempt. Its second round comes
- * from the same place, read off the answers the person just sent, and so does the delivery plan,
- * which is written from those answers rather than assembled by position or by question id.
+ * from the same place, read off the answers the person just sent, and so does the stage's draft,
+ * which the agent writes from those answers rather than rearranging them under headings.
  */
 export interface StageWriting {
   readonly openingQuestions: (
@@ -51,5 +51,5 @@ export interface StageWriting {
   readonly followUpQuestions: (
     briefing: StageFollowUpBriefing,
   ) => Promise<readonly PlanningQuestion[]>
-  readonly deliveryPlan: (briefing: StageDeliveryPlanBriefing) => Promise<string>
+  readonly stageDraft: (briefing: StageDraftBriefing) => Promise<string>
 }

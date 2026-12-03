@@ -1,6 +1,7 @@
 import {
   PLANNING_STAGES,
   PlanningQuestionRounds,
+  type ArchiveState,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
   type PlanningStage,
@@ -111,6 +112,34 @@ export class PlanningProgress {
     readonly questions: readonly PlanningStageQuestions[]
   }): PlanningProgress {
     return new PlanningProgress(input.stage, input.documents, input.questions)
+  }
+
+  assertTransitionAllowed(next: PlanningStage, archiveState: ArchiveState): void {
+    if (archiveState === 'shipped') {
+      throw new InvalidStageTransitionError('Cannot transition a shipped epic.')
+    }
+    if (this.stage === next) {
+      throw new InvalidStageTransitionError(`Epic is already at stage '${this.stage}'.`)
+    }
+    const currentIdx = PLANNING_STAGES.indexOf(this.stage)
+    const nextIdx = PLANNING_STAGES.indexOf(next)
+    if (nextIdx > currentIdx + 1) {
+      throw new InvalidStageTransitionError(
+        `Cannot skip planning stages from '${this.stage}' directly to '${next}'.`,
+      )
+    }
+  }
+
+  nextStageAfter(archiveState: ArchiveState): PlanningStage {
+    if (archiveState === 'shipped') {
+      throw new InvalidStageTransitionError('Cannot advance a shipped epic.')
+    }
+    const currentIdx = PLANNING_STAGES.indexOf(this.stage)
+    const next = PLANNING_STAGES[currentIdx + 1]
+    if (next === undefined) {
+      throw new InvalidStageTransitionError(`Epic is already at final stage '${this.stage}'.`)
+    }
+    return next
   }
 
   definition(): PlanningStageDefinition {

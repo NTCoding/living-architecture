@@ -1,0 +1,4 @@
+$ NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-sandbox.ts
+Seeded the factory sandbox at /Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan/tools/software-factory-v1/.test-sandbox
+Software Factory BFF listening on http://127.0.0.1:4848/
+[ELIFECYCLE] Command failed with exit code 143.

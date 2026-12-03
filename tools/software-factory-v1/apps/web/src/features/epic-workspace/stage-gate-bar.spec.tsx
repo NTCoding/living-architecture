@@ -36,10 +36,8 @@ interface RenderGateBarOptions {
   readonly stageCount?: number
   readonly openCommentCount?: number
   readonly busy?: boolean
-  readonly agentHasRead?: boolean
   readonly errorMessage?: string | undefined
   readonly onApprove?: () => void
-  readonly onNotifyAgent?: () => void
 }
 
 function renderGateBar(
@@ -48,10 +46,8 @@ function renderGateBar(
     stageCount = 8,
     openCommentCount = 0,
     busy = false,
-    agentHasRead = true,
     errorMessage = undefined,
     onApprove = () => {},
-    onNotifyAgent = () => {},
   }: RenderGateBarOptions = {},
 ): void {
   render(
@@ -60,10 +56,8 @@ function renderGateBar(
       stageCount={stageCount}
       openCommentCount={openCommentCount}
       busy={busy}
-      agentHasRead={agentHasRead}
       errorMessage={errorMessage}
       onApprove={onApprove}
-      onNotifyAgent={onNotifyAgent}
     />,
   )
 }
@@ -95,12 +89,12 @@ const ALL_PHASES: readonly PlanningStagePhase[] = [
 ]
 
 describe('stage gate bar', () => {
-  it('is one row: the stage signal, the filename and the sync control', () => {
+  it('is one row: the stage signal, the filename and the approval control', () => {
     renderGateBar(railRow({ phase: DRAFTING }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · DRAFTING')).toBeInTheDocument()
     expect(screen.getByText('architecture.md')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toBeEnabled()
   })
 
   it('reads one step with the phase it is in, and counts only the stages the rail holds', () => {
@@ -138,10 +132,8 @@ describe('stage gate bar', () => {
           stageCount={8}
           openCommentCount={0}
           busy={false}
-          agentHasRead
           errorMessage={undefined}
           onApprove={() => {}}
-          onNotifyAgent={() => {}}
         />,
       )
 
@@ -152,50 +144,30 @@ describe('stage gate bar', () => {
     }
   })
 
-  it('leaves the filename, the sync control and the phase word out on a stage that produces no document', () => {
+  it('leaves the filename and the phase word out on a stage that produces no document', () => {
     renderGateBar(railRow({ phase: DRAFTING, producesNoDocument: true }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
     expect(screen.queryByText(/\.md$/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /agent/i })).not.toBeInTheDocument()
   })
 
-  it('sits the sync control after the filename and before the approval control', () => {
-    renderGateBar(railRow({ phase: DRAFTING }))
+  it('never claims the agent is working, whatever the stage is doing', () => {
+    for (const phase of [...ALL_PHASES, undefined]) {
+      const view = render(
+        <StageGateBar
+          row={railRow({ phase, state: phase === DRAFTING ? 'current' : 'locked' })}
+          stageCount={8}
+          openCommentCount={0}
+          busy={false}
+          errorMessage={undefined}
+          onApprove={() => {}}
+        />,
+      )
 
-    expect(
-      screen
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toStrictEqual(['The agent has read this page', 'APPROVE'])
-  })
-
-  it('offers the sync control while the reader has an edit the agent has not read', async () => {
-    const user = userEvent.setup()
-    const notified = vi.fn()
-
-    renderGateBar(railRow({ phase: DRAFTING }), {
-      agentHasRead: false,
-      onNotifyAgent: notified,
-    })
-
-    const notify = screen.getByRole('button', { name: 'Notify the agent' })
-
-    expect(notify).toBeEnabled()
-    await user.click(notify)
-    expect(notified).toHaveBeenCalledTimes(1)
-  })
-
-  it('claims the agent is working while it writes the first draft', () => {
-    renderGateBar(railRow({ phase: PREPARING_FIRST_DRAFT }))
-
-    expect(screen.getByText('THE AGENT IS WORKING')).toBeInTheDocument()
-  })
-
-  it('claims the agent is working while it writes the draft from your answers', () => {
-    renderGateBar(railRow({ phase: PREPARING_ANSWERS }))
-
-    expect(screen.getByText('THE AGENT IS WORKING')).toBeInTheDocument()
+      expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
+      expect(screen.queryByText(/working/iu)).not.toBeInTheDocument()
+      view.unmount()
+    }
   })
 
   it('names the phase the rail names, whatever the stage is doing', () => {
@@ -205,33 +177,13 @@ describe('stage gate bar', () => {
         stageCount={8}
         openCommentCount={0}
         busy={false}
-        agentHasRead
         errorMessage={undefined}
         onApprove={() => {}}
-        onNotifyAgent={() => {}}
       />,
     )
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
     expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
-  })
-
-  it('claims no work while the questionnaire waits on you', () => {
-    renderGateBar(railRow({ phase: PREPARING_QUESTIONNAIRE }))
-
-    expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
-  })
-
-  it('claims no work once the draft is yours to edit', () => {
-    renderGateBar(railRow({ phase: DRAFTING }))
-
-    expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
-  })
-
-  it('claims no work on a stage that is locked', () => {
-    renderGateBar(railRow({ noPhase: true, state: 'locked' }))
-
-    expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
   })
 
   it('sends the approval when you press APPROVE during the drafting phase', async () => {
@@ -255,10 +207,8 @@ describe('stage gate bar', () => {
           stageCount={8}
           openCommentCount={0}
           busy={false}
-          agentHasRead={true}
           errorMessage={undefined}
           onApprove={() => {}}
-          onNotifyAgent={() => {}}
         />,
       )
 

@@ -1,0 +1,28 @@
+{
+  "id": "b4fe1dfdd",
+  "name": "Wait on d-15",
+  "command": "cd /Users/nicktune && scratch-pad wait --until d-15 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick on the cut-down state page",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b4fe1dfdd.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796056638035,
+  "endTime": 1796057098704,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 13656,
+  "bytesWritten": 4359,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

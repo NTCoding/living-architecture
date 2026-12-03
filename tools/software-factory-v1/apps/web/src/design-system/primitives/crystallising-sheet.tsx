@@ -43,44 +43,48 @@ export function CrystallisingSheet({
       aria-live="polite"
       aria-busy={busy}
       data-busy={busy ? 'true' : 'false'}
-      className="cad-paper-surface cad-wait-crystal-sheet relative block overflow-hidden p-5"
+      className="cad-read-crown-sheet cad-wait-crystal-sheet relative block overflow-hidden"
     >
-      <div className="cad-prose-measure relative mx-auto">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
-              {heading}
-            </h3>
-            <p className="m-0 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-              {subLabel}
-            </p>
-          </div>
-
-          <div className="cad-wait-crystal-capsule flex items-center gap-3 px-3.5 py-2">
-            <span aria-hidden="true" className="cad-wait-liquid-lens" />
+      <header className="cad-read-crown-head px-8 py-6">
+        <div className="cad-prose-measure mx-auto">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-blue-ink)] uppercase">
-                {signalLabel}
+              <div className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cad-navy-blue-ink)] uppercase">
+                {subLabel}
               </div>
-              <div className="text-[12px] font-medium text-[var(--cad-ink)]">{message}</div>
+              <h3 className="cad-type-o3-h1 m-0 mt-2 text-[var(--cad-navy-ink)]">{heading}</h3>
+            </div>
+
+            <div className="cad-wait-crystal-capsule flex items-center gap-3 px-3.5 py-2">
+              <span aria-hidden="true" className="cad-wait-liquid-lens" />
+              <div>
+                <div className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-blue-ink)] uppercase">
+                  {signalLabel}
+                </div>
+                <div className="text-[12px] font-medium text-[var(--cad-ink)]">{message}</div>
+              </div>
             </div>
           </div>
         </div>
+      </header>
 
-        {sectionTitles.length === 0 ? (
-          <SkeletonLines />
-        ) : (
-          <div className="space-y-5">
-            {sectionTitles.map((title) => (
-              <section key={title}>
-                <h4 className="m-0 mb-2 border-b border-[var(--cad-line-soft)] pb-1 font-head text-[13.5px] font-semibold text-[var(--cad-ink)]">
-                  {title}
-                </h4>
-                <SkeletonLines />
-              </section>
-            ))}
-          </div>
-        )}
+      <div className="px-8 py-7">
+        <div className="cad-prose-measure relative mx-auto">
+          {sectionTitles.length === 0 ? (
+            <SkeletonLines />
+          ) : (
+            <div className="space-y-5">
+              {sectionTitles.map((title) => (
+                <section key={title}>
+                  <h4 className="m-0 mb-2 border-b border-[var(--cad-line-soft)] pb-1 font-head text-[15.5px] font-semibold text-[var(--cad-ink)]">
+                    {title}
+                  </h4>
+                  <SkeletonLines />
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </output>
   )

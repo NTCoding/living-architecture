@@ -1,0 +1,27 @@
+{
+  "id": "b81e7f911",
+  "name": "wait on read mark build",
+  "command": "scratch-pad wait --until t-101 --pad 2026-11-29-software-factory-v1-implementation",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a2326c-e41b-71db-bada-08dd120c40f1-93845/b81e7f911.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796200106378,
+  "endTime": 1796203559101,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 3562,
+  "bytesWritten": 250,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

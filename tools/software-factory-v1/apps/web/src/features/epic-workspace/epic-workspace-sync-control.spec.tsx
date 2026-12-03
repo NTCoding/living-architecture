@@ -34,31 +34,44 @@ function proseEditorHost(): HTMLElement {
 }
 
 describe('epic workspace sync control', () => {
-  it('waits for you to press it after an edit, and never turns itself green when the autosave runs', async () => {
+  it('moves from synced to desynced on edit and stays desynced after autosave', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    await screen.findByRole('button', { name: 'The agent has read this page' })
+    expect(await screen.findByRole('button', { name: 'Agent synced' })).toBeDisabled()
 
     proseEditorHost().focus()
     await user.keyboard('{Enter}')
 
-    const notify = await screen.findByRole('button', { name: 'Notify the agent' })
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
 
     await waitFor(() => {
       expect(writeDocument).toHaveBeenCalledWith(
         expect.objectContaining({ epicSlug: 'software-factory-ux', docType: 'prd' }),
       )
     })
-    expect(await screen.findByRole('button', { name: 'Notify the agent' })).toBe(notify)
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+  })
 
-    await user.click(notify)
+  it('records agent-notified when the desynced control is pressed', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const notifyAgent = vi.spyOn(client, 'notifyAgent')
 
-    expect(
-      await screen.findByRole('button', { name: 'The agent has read this page' }),
-    ).toBeInTheDocument()
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByRole('button', { name: 'Agent synced' })
+    proseEditorHost().focus()
+    await user.keyboard('{Enter}')
+
+    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+
+    await waitFor(() => {
+      expect(notifyAgent).toHaveBeenCalledWith({ epicSlug: 'software-factory-ux', stage: 'prd' })
+    })
+    expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
   })
 })

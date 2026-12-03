@@ -1,0 +1,28 @@
+{
+  "id": "b281af62a",
+  "name": "Scratch pad wait",
+  "command": "scratch-pad wait --until d-25 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Wait for Nick to close the working state decision.",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a230eb-de8d-71fc-bb50-4938f99a2349-82349/b281af62a.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796120298985,
+  "endTime": 1796120299203,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 68195,
+  "bytesWritten": 702,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

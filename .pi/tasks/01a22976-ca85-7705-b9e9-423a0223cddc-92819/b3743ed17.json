@@ -1,0 +1,29 @@
+{
+  "id": "b3743ed17",
+  "name": "Factory sandbox UI",
+  "command": "cd /Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan && pnpm factory:sandbox:serve",
+  "description": "Serving the factory UI on http://127.0.0.1:4848 against the sandbox artifacts.",
+  "status": "killed",
+  "outputPath": ".pi/tasks/01a22976-ca85-7705-b9e9-423a0223cddc-92819/b3743ed17.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1795992089308,
+  "endTime": 1795993806409,
+  "exitCode": 143,
+  "signal": null,
+  "pid": 93217,
+  "bytesWritten": 389,
+  "isAgent": false,
+  "surviveReload": false,
+  "error": "Killed during Pi session shutdown (quit)",
+  "notified": false,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

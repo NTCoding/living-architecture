@@ -83,7 +83,7 @@ export function NavySlateComments({
   const orderedSlots = cadCommentSlotOrder(slots)
 
   return (
-    <div className="flex items-stretch gap-5 pb-3">
+    <div className="cad-comment-pair-grid pb-3">
       <CadMockupDocumentColumn
         activeAnchorId={activeId}
         onSelectAnchor={setActiveId}
@@ -100,7 +100,7 @@ export function NavySlateComments({
           />
         }
       />
-      <aside aria-label="Navy telemetry slate comments" className="w-[368px] shrink-0">
+      <aside aria-label="Navy telemetry slate comments" className="min-w-0">
         <div className="mb-2.5 flex items-center justify-between px-1">
           <CadCommentCounts comments={orderedSlots.map((slot) => slot.comment)} />
           <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">

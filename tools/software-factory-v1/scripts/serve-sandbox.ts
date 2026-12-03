@@ -2,12 +2,19 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { SANDBOX_ARTIFACTS_DIRECTORY, SANDBOX_DATABASE_PATH, seedSandbox } from './seed-sandbox'
+import {
+  SANDBOX_ARTIFACTS_DIRECTORY,
+  SANDBOX_DATABASE_PATH,
+  SANDBOX_ISSUES_PATH,
+  seedSandbox,
+} from './seed-sandbox'
 
 const requireFromHere = createRequire(import.meta.url)
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 const BFF_ENTRYPOINT = path.join(FACTORY_ROOT, 'apps', 'bff', 'src', 'shell', 'main.ts')
 const PORT = '4848'
+const USE_MOCK_AGENT =
+  !process.argv.includes('--no-mock-agent') && process.env['FACTORY_NO_MOCK_AGENT'] !== '1'
 
 function nxCliPath(): string {
   return requireFromHere.resolve('nx/bin/nx.js')
@@ -38,6 +45,8 @@ const server = spawn(
     SANDBOX_DATABASE_PATH,
     '--issue-tracker',
     'fixture',
+    '--issues-file',
+    SANDBOX_ISSUES_PATH,
     '--port',
     PORT,
   ],
@@ -48,24 +57,26 @@ const server = spawn(
   },
 )
 
-const mockAgent = spawn(
-  process.execPath,
-  [
-    path.resolve(FACTORY_ROOT, '../../node_modules/tsx/dist/cli.mjs'),
-    path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts'),
-  ],
-  {
-    cwd: path.resolve(FACTORY_ROOT, '../..'),
-    env: { ...process.env, NODE_OPTIONS: '--conditions=@living-architecture/source' },
-    stdio: 'inherit',
-  },
-)
+const mockAgent = USE_MOCK_AGENT
+  ? spawn(
+      process.execPath,
+      [
+        path.resolve(FACTORY_ROOT, '../../node_modules/tsx/dist/cli.mjs'),
+        path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts'),
+      ],
+      {
+        cwd: path.resolve(FACTORY_ROOT, '../..'),
+        env: { ...process.env, NODE_OPTIONS: '--conditions=@living-architecture/source' },
+        stdio: 'inherit',
+      },
+    )
+  : undefined
 
 server.on('exit', (code) => {
-  mockAgent.kill()
+  mockAgent?.kill()
   process.exitCode = code ?? 1
 })
 
-mockAgent.on('exit', (code) => {
+mockAgent?.on('exit', (code) => {
   console.error(`The mock agent stopped with code ${String(code ?? 1)}.`)
 })

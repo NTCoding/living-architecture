@@ -229,12 +229,12 @@ describe('comment threads margin', () => {
     expect(screen.queryByLabelText('Reply to T-01')).not.toBeInTheDocument()
   })
 
-  it('names a detached thread as detached from its passage', () => {
+  it('names a detached thread as passage gone', () => {
     renderMargin({
       threads: [thread({ anchorState: 'detached', messages: [message({ id: 'M-03' })] })],
     })
 
-    expect(screen.getByText('DETACHED')).toBeInTheDocument()
+    expect(screen.getByText('PASSAGE GONE')).toBeInTheDocument()
     expect(screen.getByText('1 message')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Focus thread T-01, detached from the passage' }),
@@ -537,7 +537,7 @@ describe('comment threads margin', () => {
     expect(draftPlate.getByText('“refractive frosted glass panels”')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('New comment body'), 'Tie the ruler to the flow node.')
-    await user.click(screen.getByRole('button', { name: 'Create Thread' }))
+    await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 
     expect(handlers.onCreateThread).toHaveBeenCalledWith('Tie the ruler to the flow node.')
   })
@@ -564,7 +564,7 @@ describe('comment threads margin', () => {
     const user = userEvent.setup()
     const empty = renderMargin({ threads: [], draftAnchor: PASSAGE })
 
-    await user.click(screen.getByRole('button', { name: 'Create Thread' }))
+    await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 
     expect(empty.onCreateThread).not.toHaveBeenCalled()
 
@@ -572,7 +572,7 @@ describe('comment threads margin', () => {
     const busy = renderMargin({ threads: [], draftAnchor: PASSAGE, busy: true })
 
     await user.type(screen.getByLabelText('New comment body'), 'Written while busy.')
-    await user.click(screen.getByRole('button', { name: 'Create Thread' }))
+    await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 
     expect(busy.onCreateThread).not.toHaveBeenCalled()
   })

@@ -1,0 +1,25 @@
+5 new items in 2026-11-29-software-factory-v1-implementation
+
+[c-83] comment · pages/5.4-stage-micro-steps.md:9 · section "What happens, in order"
+  selected: "ent on a passage."
+  Nick: let's add a little progress table at the top of the page here so we can see what's approved, and what's still being worked on.
+
+[c-78] comment · pages/6-questionnaire-in-the-workspace.md · detached from lines 50-57
+  selected: "Should the last answer write the request?"
+  earlier: 2 messages (scratch-pad show --pad 2026-11-29-software-factory-v1-implementation c-78)
+  Nick: No I mean "an answer writes nothing" is invalid grammar. it makes no sense. that phrase is now banned
+  block: (the selected text isn't in pages/6-questionnaire-in-the-workspace.md any more)
+
+[c-84] comment · pages/5.4-stage-micro-steps.md:21 · section "Step 2 · 2 of the 4 questions are answered, and a box grows with what you write"
+  selected: "of the 4 questions are answered, and a box grows with what you write"
+  Nick: looks good now.
+
+[c-85] comment · pages/5.4-stage-micro-steps.md:31 · section "Step 3 · all 4 answers are in, so the round can go to the agent"
+  selected: "Step 3 · all 4 answers are in, so the round can go to the agent"
+  Nick: good
+
+[c-86] comment · pages/5.4-stage-micro-steps.md:39 · section "Step 4 · the agent asks 2 follow up questions, because 4 answers are not enough for a draft"
+  selected: "Step 4 · the agent asks 2 follow up questions, because 4 answers are not enough for a draft"
+  Nick: yes good
+
+there aren't any links because the server isn't running (scratch-pad start --pad 2026-11-29-software-factory-v1-implementation)

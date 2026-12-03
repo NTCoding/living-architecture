@@ -46,7 +46,7 @@ export function questionnaireHeadline(input: {
   if (input.needsAnotherRound) {
     return moreAnswersSentence(input.round.questions.length)
   }
-  return `${String(input.round.questions.length)} questions · ${String(input.answeredCount)} answered · answer them in any order`
+  return `${String(input.round.questions.length)} questions · ${String(input.answeredCount)} answered`
 }
 
 /** @riviere-role ui-state-hook */

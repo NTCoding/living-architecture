@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { StageThatAsksNothing, scriptedStageWriting } from './scripted-stage-writing'
 import type {
-  StageDeliveryPlanBriefing,
+  StageDraftBriefing,
   StageFollowUpBriefing,
   StageQuestionBriefing,
 } from './stage-writing'
@@ -50,7 +50,7 @@ function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
   }
 }
 
-function deliveryPlanningBriefing(): StageDeliveryPlanBriefing {
+function deliveryPlanningBriefing(): StageDraftBriefing {
   return {
     stage: 'delivery-planning',
     objectives: undefined,
@@ -169,7 +169,7 @@ describe('scriptedStageWriting', () => {
   })
 
   it('writes the delivery plan its script reads off the ids it wrote itself', async () => {
-    const plan = await scriptedStageWriting().deliveryPlan(deliveryPlanningBriefing())
+    const plan = await scriptedStageWriting().stageDraft(deliveryPlanningBriefing())
 
     expect(plan.split('\n').filter((line) => line.startsWith('### '))).toStrictEqual([
       '### M1: The waiting state',
@@ -178,20 +178,18 @@ describe('scriptedStageWriting', () => {
   })
 
   it('puts the words the person wrote under each deliverable as its acceptance criteria', async () => {
-    const plan = await scriptedStageWriting().deliveryPlan(deliveryPlanningBriefing())
+    const plan = await scriptedStageWriting().stageDraft(deliveryPlanningBriefing())
 
     expect(plan).toContain('#### D1.1: The badge agrees with the list')
     expect(plan).toContain('  - The badge agrees with the list, for a week of mornings.')
   })
 
   it('writes a delivery plan with no milestones when its script has no answers to read', async () => {
-    const plan = await scriptedStageWriting().deliveryPlan({
+    const plan = await scriptedStageWriting().stageDraft({
       ...deliveryPlanningBriefing(),
       answeredQuestions: [],
     })
 
-    expect(plan).toBe(
-      '# A board nobody can read\n\nWritten from your 0 answers.\n\n## Milestones and deliverables\n',
-    )
+    expect(plan).toBe('# A board nobody can read\n\n## Milestones and deliverables\n')
   })
 })

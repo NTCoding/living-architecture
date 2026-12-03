@@ -1,0 +1,32 @@
+{
+  "id": "investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c",
+  "name": "fusion investigate",
+  "command": "fusion_investigate",
+  "description": "{\"background\":[\"Repository: /Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan\",\"The app is a planning workspace where a director reads planning documents with comment threads in a right-h",
+  "status": "failed",
+  "outputPath": ".pi/tasks/01a2326c-e41b-71db-bada-08dd120c40f1-93845/investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796179330419,
+  "endTime": 1796181081955,
+  "exitCode": null,
+  "signal": null,
+  "bytesWritten": 907,
+  "isAgent": true,
+  "surviveReload": false,
+  "error": "Fusion failed (stage=candidate, slot=1, attempt=1): Pi child exited with code 1\nRun progress from durable attempts: candidates=incomplete (3 created, 2 completed, 1 failed, 0 cancelled, 0 slot(s) not started); evaluation=not_started (0 created, 0 completed, 0 failed, 0 cancelled); merge=not_started (0 created, 0 completed, 0 failed, 0 cancelled). Usage so far: input=111083, output=20502, cacheRead=1357696, cacheWrite=0, reasoning=7400, totalTokens=1489281, cost.input=0.016662450000000002, cost.output=0.012301199999999998, cost.cacheRead=0.004073088, cost.cacheWrite=0, cost.total=0.033036737999999996.\nArtifacts: .pi/fusion/01a2326c-e41b-71db-bada-08dd120c40f1-93845/investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c",
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "fusion": {
+    "runId": "investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c",
+    "workflow": "investigate",
+    "artifactDir": ".pi/fusion/01a2326c-e41b-71db-bada-08dd120c40f1-93845/investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c",
+    "artifactDirAbs": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan/.pi/fusion/01a2326c-e41b-71db-bada-08dd120c40f1-93845/investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c",
+    "state": "failed",
+    "usageDelivered": false,
+    "outcome": {
+      "status": "failed",
+      "error": "Fusion failed (stage=candidate, slot=1, attempt=1): Pi child exited with code 1\nRun progress from durable attempts: candidates=incomplete (3 created, 2 completed, 1 failed, 0 cancelled, 0 slot(s) not started); evaluation=not_started (0 created, 0 completed, 0 failed, 0 cancelled); merge=not_started (0 created, 0 completed, 0 failed, 0 cancelled). Usage so far: input=111083, output=20502, cacheRead=1357696, cacheWrite=0, reasoning=7400, totalTokens=1489281, cost.input=0.016662450000000002, cost.output=0.012301199999999998, cost.cacheRead=0.004073088, cost.cacheWrite=0, cost.total=0.033036737999999996.\nArtifacts: .pi/fusion/01a2326c-e41b-71db-bada-08dd120c40f1-93845/investigate-bcfe1f9a00b5b9ba83dd7afcc2e41e7c"
+    }
+  }
+}

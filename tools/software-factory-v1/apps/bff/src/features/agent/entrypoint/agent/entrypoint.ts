@@ -1,0 +1,97 @@
+import { AGENT_REQUEST_JOBS, PLANNING_STAGES } from '@software-factory/planning-published-language'
+import {
+  EpicNotFoundError,
+  type CompleteAgentRequest,
+  type ListPendingAgentWork,
+} from '@software-factory/planning-use-cases'
+import type { Context } from 'hono'
+import { z } from 'zod'
+import type { FactoryChangeWatcher } from '../../../../infra/external-clients/factory-changes/factory-change-watcher'
+import {
+  normalizeAgentWaitEpicFilter,
+  parseAgentWaitTimeoutMs,
+  waitForPendingAgentWork,
+} from '../../../../infra/external-clients/factory-changes/wait-for-pending-agent-work'
+import {
+  errorResponse,
+  notFoundResponse,
+  okResponse,
+  readOnlyResponse,
+  readRequiredParameter,
+  readValidatedBody,
+  unexpectedErrorResponse,
+} from '../../../../infra/http/http-responses'
+
+/** @riviere-role command-use-case-input */
+export interface AgentWaitEntrypointInput {
+  readonly listPendingAgentWork: ListPendingAgentWork
+  readonly watcher: FactoryChangeWatcher
+}
+
+/** @riviere-role command-use-case-input */
+export interface CompleteAgentRequestEntrypointInput {
+  readonly completeAgentRequest: CompleteAgentRequest
+  readonly readOnly: boolean
+}
+
+/** @riviere-role http-entrypoint */
+export function createAgentWaitEntrypoint(
+  input: AgentWaitEntrypointInput,
+): (context: Context) => Promise<Response> {
+  return async (context) => {
+    const timeout = parseAgentWaitTimeoutMs(context.req.query('timeoutMs'))
+    if (!timeout.valid) {
+      return errorResponse(context, 400, 'invalid-query', timeout.message)
+    }
+    const epicSlug = normalizeAgentWaitEpicFilter(context.req.query('epic'))
+    const queryInput = epicSlug === undefined ? {} : { epicSlug }
+    try {
+      const outcome = await waitForPendingAgentWork({
+        readPendingWork: async () => (await input.listPendingAgentWork.execute(queryInput)).items,
+        watcher: input.watcher,
+        timeoutMs: timeout.value,
+        signal: context.req.raw.signal,
+      })
+      return okResponse(context, outcome)
+    } catch (error) {
+      return unexpectedErrorResponse(context, error)
+    }
+  }
+}
+
+const completeRequestBodySchema = z.object({
+  job: z.enum(AGENT_REQUEST_JOBS),
+  stage: z.enum(PLANNING_STAGES),
+})
+
+/** @riviere-role http-entrypoint */
+export function createCompleteAgentRequestEntrypoint(
+  input: CompleteAgentRequestEntrypointInput,
+): (context: Context) => Promise<Response> {
+  return async (context) => {
+    if (input.readOnly) {
+      return readOnlyResponse(context)
+    }
+    const slug = readRequiredParameter(context, 'slug')
+    if (!slug.found) {
+      return slug.response
+    }
+    const body = await readValidatedBody(context, completeRequestBodySchema)
+    if (!body.valid) {
+      return body.response
+    }
+    try {
+      const result = await input.completeAgentRequest.execute({
+        epicSlug: slug.value,
+        job: body.value.job,
+        stage: body.value.stage,
+      })
+      return okResponse(context, result)
+    } catch (error) {
+      if (error instanceof EpicNotFoundError) {
+        return notFoundResponse(context, error.message)
+      }
+      return unexpectedErrorResponse(context, error)
+    }
+  }
+}

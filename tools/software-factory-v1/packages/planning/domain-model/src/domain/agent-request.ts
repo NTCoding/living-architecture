@@ -21,6 +21,13 @@ export class AgentRequest {
     return new AgentRequest({ job: input.job, stage: input.stage })
   }
 
+  matches(input: {
+    readonly job: AgentRequestJob
+    readonly stage: PlanningStage
+  }): boolean {
+    return this.snapshot.job === input.job && this.snapshot.stage === input.stage
+  }
+
   toSnapshot(): AgentRequestSnapshot {
     return this.snapshot
   }

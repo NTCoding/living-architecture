@@ -1,0 +1,28 @@
+{
+  "id": "bad035b06",
+  "name": "scratch-pad wait d-15",
+  "command": "scratch-pad wait --until d-15 --pad 2026-11-29-software-factory-v1-implementation",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22e40-3dce-7289-944e-7e0eb7adb543-38438/bad035b06.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796072948036,
+  "endTime": 1796073144988,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 45055,
+  "bytesWritten": 1648,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "timeoutSeconds": 3600,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

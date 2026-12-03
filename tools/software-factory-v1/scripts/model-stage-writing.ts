@@ -8,7 +8,7 @@ import {
 import type {
   ApprovedArtefact,
   StageContext,
-  StageDeliveryPlanBriefing,
+  StageDraftBriefing,
   StageFollowUpBriefing,
   StageQuestionBriefing,
   StageWriting,
@@ -70,6 +70,17 @@ export class UnreadableStageDeliveryPlan extends Error {
   }
 }
 
+/**
+ * The draft the model wrote does not carry a readable structure (for instance a document title or
+ * section headings), so it cannot replace the stage's artefact.
+ */
+export class UnreadableStageDraft extends Error {
+  constructor(stage: PlanningStage, reply: string) {
+    super(`The draft the model wrote for ${stage} could not be read. Its reply was:\n\n${reply}`)
+    this.name = 'UnreadableStageDraft'
+  }
+}
+
 export class StageWithoutObjectives extends Error {
   constructor(stage: PlanningStage) {
     super(
@@ -81,9 +92,9 @@ export class StageWithoutObjectives extends Error {
 
 /**
  * The model writing one stage's work: the questions it opens on, the follow-ups it asks once it has
- * read the answers, and the delivery plan it writes from them. The model names the round as the
- * round the stage is in when it asks, so nothing about the round model changes when the model
- * writes the questions instead of the script.
+ * read the answers, and the draft it writes from them. The model names the round as the round the
+ * stage is in when it asks, so nothing about the round model changes when the model writes the
+ * questions instead of the script.
  */
 export function modelStageWriting(answering: StageQuestionAnswering): StageWriting {
   return {
@@ -91,8 +102,8 @@ export function modelStageWriting(answering: StageQuestionAnswering): StageWriti
       openingQuestionsOf(await answering.answer(stageQuestionPrompt(briefing))),
     followUpQuestions: async (briefing) =>
       followUpQuestionsOf(await answering.answer(stageFollowUpPrompt(briefing))),
-    deliveryPlan: async (briefing) =>
-      deliveryPlanOf(await answering.answer(stageDeliveryPlanPrompt(briefing))),
+    stageDraft: async (briefing) =>
+      stageDraftOf(briefing.stage, await answering.answer(stageDraftPrompt(briefing))),
   }
 }
 
@@ -129,35 +140,60 @@ export function stageFollowUpPrompt(briefing: StageFollowUpBriefing): string {
   ].join('\n')
 }
 
-export function stageDeliveryPlanPrompt(briefing: StageDeliveryPlanBriefing): string {
-  return [
+export function stageDraftPrompt(briefing: StageDraftBriefing): string {
+  const shared = [
     stageOpening(briefing),
     ...approvedArtefactsSection(briefing.approvedArtefacts),
     stageInstruction(briefing),
     ...approvalChecksSection(briefing.approvalChecks),
     ...answersSection(briefing.answeredQuestions),
-    'Write the delivery plan this stage produces, from those answers and nothing else.',
+  ]
+  if (briefing.stage === 'delivery-planning') {
+    return [
+      ...shared,
+      'Write the delivery plan this stage produces, from those answers and nothing else.',
+      '',
+      'Shape it exactly like this, because the plan is read by a parser that reads these headings and no others:',
+      '',
+      '# <the epic title, as written above>',
+      '',
+      '## Milestones and deliverables',
+      '',
+      '### M1: <the name of the first milestone the person asked for>',
+      '',
+      '#### D1.1: <one deliverable that gets that milestone to its end>',
+      '',
+      '- Acceptance criteria:',
+      '  - <what the person said has to be true, in their words>',
+      '',
+      'Rules:',
+      '- One `### M<n>` heading per milestone the person named, numbered from M1 in the order they should land. If they named two, the plan has two.',
+      '- One `#### D<n>.<m>` heading per deliverable under its milestone, numbered from 1 inside that milestone.',
+      '- Every acceptance line is what the person said has to be true, in their words, not a criterion you invented.',
+      '- Name nothing the answers do not name.',
+      '- Do not add a line like "Written from your N answers."',
+      '',
+      'Answer with JSON only, in the shape {"draft":"<that markdown, with a \\n between lines>"}.',
+    ].join('\n')
+  }
+  return [
+    ...shared,
+    `Write the ${briefing.stage} planning document for this epic as clear, authoritative prose grounded strictly in the approved documents and the answers above.`,
     '',
-    'Shape it exactly like this, because the plan is read by a parser that reads these headings and no others:',
+    'Shape the document with markdown headings:',
     '',
     '# <the epic title, as written above>',
     '',
-    '## Milestones and deliverables',
+    '## <section heading matching an objective of this stage>',
     '',
-    '### M1: <the name of the first milestone the person asked for>',
-    '',
-    '#### D1.1: <one deliverable that gets that milestone to its end>',
-    '',
-    '- Acceptance criteria:',
-    '  - <what the person said has to be true, in their words>',
+    '<prose, lists or tables expressing the decision or requirement clearly>',
     '',
     'Rules:',
-    '- One `### M<n>` heading per milestone the person named, numbered from M1 in the order they should land. If they named two, the plan has two.',
-    '- One `#### D<n>.<m>` heading per deliverable under its milestone, numbered from 1 inside that milestone.',
-    '- Every acceptance line is what the person said has to be true, in their words, not a criterion you invented.',
-    '- Name nothing the answers do not name.',
+    '- Organise by the stage objectives and the subject matter — do not list Q1/Q2 interview questions as section headings.',
+    '- Do not add a preamble line like "Written from your N answers."',
+    '- Invent no facts or commitments the approved documents or answers do not support.',
     '',
-    'Answer with JSON only, in the shape {"plan":"<that markdown, with a \\n between lines>"}.',
+    'Answer with JSON only, in the shape {"draft":"<that markdown, with a \\n between lines>"}.',
   ].join('\n')
 }
 
@@ -320,28 +356,44 @@ function questionsOfAnswer(answer: unknown): readonly unknown[] {
   return questions
 }
 
-function deliveryPlanOf(answer: unknown): string {
-  const plan = planMarkdownOf(answer)
-  const milestones = parseDeliveryMilestones({
-    deliveryMarkdown: plan,
-    tickets: [],
-    changeRequests: [],
-  })
-  const deliverableCount = milestones.reduce(
-    (total, milestone) => total + milestone.deliverables.length,
-    0,
-  )
-  if (milestones.length === 0 || deliverableCount === 0) {
-    throw new UnreadableStageDeliveryPlan(plan)
-  }
-  return plan
+function hasSectionHeading(markdown: string): boolean {
+  return markdown
+    .split('\n')
+    .some((line) => line.startsWith('## ') && line.slice(3).trim().length > 0)
 }
 
-function planMarkdownOf(answer: unknown): string {
-  if (!isRecord(answer) || typeof answer['plan'] !== 'string') {
-    throw new UnreadableStageDeliveryPlan(JSON.stringify(answer))
+function stageDraftOf(stage: PlanningStage, answer: unknown): string {
+  const draft = draftMarkdownOf(stage, answer)
+  if (stage === 'delivery-planning') {
+    const milestones = parseDeliveryMilestones({
+      deliveryMarkdown: draft,
+      tickets: [],
+      changeRequests: [],
+    })
+    const deliverableCount = milestones.reduce(
+      (total, milestone) => total + milestone.deliverables.length,
+      0,
+    )
+    if (milestones.length === 0 || deliverableCount === 0) {
+      throw new UnreadableStageDeliveryPlan(draft)
+    }
+    return draft
   }
-  return answer['plan']
+  if (draft.trim().length === 0 || !hasSectionHeading(draft)) {
+    throw new UnreadableStageDraft(stage, draft)
+  }
+  return draft
+}
+
+function draftMarkdownOf(stage: PlanningStage, answer: unknown): string {
+  if (!isRecord(answer) || typeof answer['draft'] !== 'string') {
+    const raw = JSON.stringify(answer)
+    if (stage === 'delivery-planning') {
+      throw new UnreadableStageDeliveryPlan(raw)
+    }
+    throw new UnreadableStageDraft(stage, raw)
+  }
+  return answer['draft']
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

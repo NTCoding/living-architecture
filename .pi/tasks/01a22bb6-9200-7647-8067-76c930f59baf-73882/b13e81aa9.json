@@ -1,0 +1,28 @@
+{
+  "id": "b13e81aa9",
+  "name": "Sandbox UI on 4848",
+  "command": "cd /Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan && sleep 2 && pnpm factory:sandbox:serve",
+  "description": "Serving the corrected questionnaire mockups on 4848",
+  "status": "killed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b13e81aa9.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796039293325,
+  "endTime": 1796040070327,
+  "exitCode": 143,
+  "signal": null,
+  "pid": 17744,
+  "bytesWritten": 18148,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": false,
+  "notifyOnCompletion": false,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

@@ -258,8 +258,6 @@ describe('the draft the agent writes from the answers', () => {
       [
         '# Waiting On Me Queue',
         '',
-        'Written from your 1 answers.',
-        '',
         '## Which of these would sink it?',
         '',
         'The maintainer cannot find the one epic waiting on them.',
@@ -288,8 +286,6 @@ describe('the delivery plan the agent writes', () => {
     ).toBe(
       [
         '# Waiting On Me Queue',
-        '',
-        'Written from your 2 answers.',
         '',
         '## Milestones and deliverables',
         '',

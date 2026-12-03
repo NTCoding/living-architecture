@@ -74,10 +74,11 @@ describe('crystallising draft', () => {
 
     expect(draft).toStrictEqual({
       heading: 'Technical Architecture',
-      subLabel: 'Crystallising your answers',
+      subLabel: 'Reading your answers',
       signalLabel: 'PREPARING',
       sectionTitles: ['Scope', 'Ownership and boundaries', 'Confirmations', 'Consequences'],
-      message: 'Reading your answers. You can leave.',
+      message:
+        'The agent is reading your answers. You can leave this page; the draft will be here when you come back.',
     })
   })
 
@@ -89,10 +90,11 @@ describe('crystallising draft', () => {
 
     expect(draft).toStrictEqual({
       heading: 'Architecture',
-      subLabel: 'Crystallising the first draft',
+      subLabel: 'Composing the first draft',
       signalLabel: 'DRAFTING',
       sectionTitles: [],
-      message: 'Writing the draft. You can leave.',
+      message:
+        'The agent is writing the draft. You can leave this page; the draft will be here when you come back.',
     })
   })
 

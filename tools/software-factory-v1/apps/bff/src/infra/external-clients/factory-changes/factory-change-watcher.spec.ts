@@ -125,4 +125,12 @@ describe('FactoryChangeWatcher', () => {
 
     expect(received).toStrictEqual([])
   })
+
+  it('publishes planning-changed directly when notified of a planning mutation', () => {
+    const subject = createFakeWatcher([1])
+
+    subject.watcher.notifyPlanningChanged()
+
+    expect(subject.changes).toStrictEqual(['planning-changed'])
+  })
 })

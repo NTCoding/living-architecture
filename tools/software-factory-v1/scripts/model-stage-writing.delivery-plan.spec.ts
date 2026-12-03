@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   StageWithoutObjectives,
   UnreadableStageDeliveryPlan,
+  UnreadableStageDraft,
   modelStageWriting,
-  stageDeliveryPlanPrompt,
+  stageDraftPrompt,
   type StageQuestionAnswering,
 } from './model-stage-writing'
-import type { StageDeliveryPlanBriefing } from './stage-writing'
+import type { StageDraftBriefing } from './stage-writing'
 
 const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
@@ -29,7 +30,7 @@ const ANSWERS_SENT = [
   },
 ]
 
-function problemDefinitionPlanBriefing(): StageDeliveryPlanBriefing {
+function deliveryPlanBriefing(): StageDraftBriefing {
   return {
     stage: 'delivery-planning',
     objectives: OBJECTIVES,
@@ -41,10 +42,15 @@ function problemDefinitionPlanBriefing(): StageDeliveryPlanBriefing {
   }
 }
 
+function problemDefinitionDraftBriefing(): StageDraftBriefing {
+  return {
+    ...deliveryPlanBriefing(),
+    stage: 'problem-definition',
+  }
+}
+
 const DELIVERY_PLAN = [
   '# A board nobody can read',
-  '',
-  'Written from your 2 answers.',
   '',
   '## Milestones and deliverables',
   '',
@@ -64,30 +70,62 @@ const DELIVERY_PLAN = [
   '',
 ].join('\n')
 
+const PROBLEM_DRAFT = [
+  '# A board nobody can read',
+  '',
+  '## Affected maintainer',
+  '',
+  'The maintainer opens every epic one by one because nothing marks what is waiting.',
+  '',
+].join('\n')
+
 function answeringWith(answer: unknown): StageQuestionAnswering {
   return { answer: async () => answer }
 }
 
-describe('modelStageWriting, its delivery plan', () => {
-  it('asks the model for the plan from the answers and keeps the markdown it wrote', async () => {
+describe('modelStageWriting, its stage draft', () => {
+  it('asks the model for the delivery plan from the answers and keeps the markdown it wrote', async () => {
     const askedPrompts: string[] = []
     const answering: StageQuestionAnswering = {
       answer: async (prompt) => {
         askedPrompts.push(prompt)
-        return { plan: DELIVERY_PLAN }
+        return { draft: DELIVERY_PLAN }
       },
     }
 
-    const plan = await modelStageWriting(answering).deliveryPlan(problemDefinitionPlanBriefing())
+    const plan = await modelStageWriting(answering).stageDraft(deliveryPlanBriefing())
 
-    expect(askedPrompts).toStrictEqual([stageDeliveryPlanPrompt(problemDefinitionPlanBriefing())])
+    expect(askedPrompts).toStrictEqual([stageDraftPrompt(deliveryPlanBriefing())])
     expect(plan).toBe(DELIVERY_PLAN)
+  })
+
+  it('writes a non-delivery stage draft from the answers and requires section structure', async () => {
+    const askedPrompts: string[] = []
+    const answering: StageQuestionAnswering = {
+      answer: async (prompt) => {
+        askedPrompts.push(prompt)
+        return { draft: PROBLEM_DRAFT }
+      },
+    }
+
+    const draft = await modelStageWriting(answering).stageDraft(problemDefinitionDraftBriefing())
+
+    expect(askedPrompts).toStrictEqual([stageDraftPrompt(problemDefinitionDraftBriefing())])
+    expect(draft).toBe(PROBLEM_DRAFT)
+  })
+
+  it('refuses a non-delivery reply without structured section headings', async () => {
+    await expect(
+      modelStageWriting(answeringWith({ draft: 'Just one paragraph.' })).stageDraft(
+        problemDefinitionDraftBriefing(),
+      ),
+    ).rejects.toThrow(UnreadableStageDraft)
   })
 
   it('refuses a plan the milestone parser reads no milestone out of, and says what the model wrote', async () => {
     await expect(
-      modelStageWriting(answeringWith({ plan: 'Two milestones, coming soon.' })).deliveryPlan(
-        problemDefinitionPlanBriefing(),
+      modelStageWriting(answeringWith({ draft: 'Two milestones, coming soon.' })).stageDraft(
+        deliveryPlanBriefing(),
       ),
     ).rejects.toThrow(/Two milestones, coming soon\./u)
   })
@@ -96,32 +134,30 @@ describe('modelStageWriting, its delivery plan', () => {
     const noDeliverables = '# Epic\n\n### M1: The waiting state\n\nNothing under it.\n'
 
     await expect(
-      modelStageWriting(answeringWith({ plan: noDeliverables })).deliveryPlan(
-        problemDefinitionPlanBriefing(),
+      modelStageWriting(answeringWith({ draft: noDeliverables })).stageDraft(
+        deliveryPlanBriefing(),
       ),
     ).rejects.toThrow(UnreadableStageDeliveryPlan)
   })
 
-  it('refuses an answer that carries no plan at all', async () => {
+  it('refuses an answer that carries no draft at all', async () => {
     await expect(
-      modelStageWriting(answeringWith({ milestones: [] })).deliveryPlan(
-        problemDefinitionPlanBriefing(),
-      ),
+      modelStageWriting(answeringWith({ milestones: [] })).stageDraft(deliveryPlanBriefing()),
     ).rejects.toThrow(UnreadableStageDeliveryPlan)
   })
 
-  it('refuses to write a plan for a stage whose objectives it was not given', async () => {
+  it('refuses to write a draft for a stage whose objectives it was not given', async () => {
     await expect(
-      modelStageWriting(answeringWith({ plan: DELIVERY_PLAN })).deliveryPlan({
-        ...problemDefinitionPlanBriefing(),
+      modelStageWriting(answeringWith({ draft: DELIVERY_PLAN })).stageDraft({
+        ...deliveryPlanBriefing(),
         objectives: undefined,
       }),
     ).rejects.toThrow(StageWithoutObjectives)
   })
 })
 
-describe('stageDeliveryPlanPrompt', () => {
-  const prompt = stageDeliveryPlanPrompt(problemDefinitionPlanBriefing())
+describe('stageDraftPrompt', () => {
+  const prompt = stageDraftPrompt(deliveryPlanBriefing())
 
   it('carries the answers the plan is read off, question and answer together', () => {
     expect(prompt).toContain('The answers the person has sent you, in the order you asked:')
@@ -140,7 +176,13 @@ describe('stageDeliveryPlanPrompt', () => {
     expect(prompt).toContain('If they named two, the plan has two.')
   })
 
-  it('asks for the plan as JSON carrying the markdown', () => {
-    expect(prompt).toContain('{"plan":"<that markdown, with a \\n between lines>"}')
+  it('asks for the draft as JSON carrying the markdown', () => {
+    expect(prompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
+  })
+
+  it('asks for authoritative prose without interview headings on non-delivery stages', () => {
+    const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
+    expect(prosePrompt).toContain('do not list Q1/Q2 interview questions as section headings')
+    expect(prosePrompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
   })
 })

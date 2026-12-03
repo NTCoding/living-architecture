@@ -1,0 +1,28 @@
+5 new items in 2026-11-29-software-factory-v1-implementation
+
+[c-53] comment · pages/5.3-stage-machine.md:20-27 · section "A job in agent-requests.yml"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-53
+  selected: "do"
+  Nick: what does "do" mean?
+
+[c-54] comment · pages/5.3-stage-machine.md:18 · section "A job in agent-requests.yml"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-54
+  selected: "A job is one entry in that file."
+  Nick: what file, this is the first sentence of a section, there is no "that" to refer to
+
+[c-55] comment · pages/5.3-stage-machine.md:18 · section "A job in agent-requests.yml"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-55
+  selected: "entry gives the job and the stage it is for."
+  Nick: who does it give them to? how does an entry give anythign?
+
+[c-56] comment · pages/5.3-stage-machine.md:29 · section "A job in agent-requests.yml"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-56
+  selected: "The page cannot start the agent,"
+  Nick: why does a page need to start an agent? what the hell does this mean?
+
+[c-57] comment · pages/5.3-stage-machine.md:33-36 · section "The 4 things that append a job"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-57
+  selected: "A stage becomes the current one."
+  Nick: you said 4 things append a job, you then described a scenario not a thing.
+    
+    fucking hell none of the shit on this pages makes any sense at all . isnsane dog shit

@@ -57,4 +57,73 @@ describe('AgentRequest', () => {
     expect(added).toStrictEqual({ job: 'agent-notified', stage: 'prd' })
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([added])
   })
+
+  it('deduplicates identical requests and removes matching requests on completion', () => {
+    const epic = Epic.createNew({
+      slug: 'software-factory-ux',
+      code: 'EP-15',
+      title: 'Software Factory UX',
+      summary: 'Collaborative workspace.',
+      nowIso: '2026-11-30T10:00:00.000Z',
+    })
+
+    const first = epic.requestAgentWork({ job: 'agent-notified', stage: 'prd' })
+    const duplicate = epic.requestAgentWork({ job: 'agent-notified', stage: 'prd' })
+    epic.requestAgentWork({ job: 'answers-sent', stage: 'prd' })
+
+    expect(duplicate).toStrictEqual(first)
+    expect(epic.completeAgentRequest({ job: 'agent-notified', stage: 'architecture' })).toBe(false)
+    expect(epic.completeAgentRequest({ job: 'agent-notified', stage: 'prd' })).toBe(true)
+    expect(epic.toAgentRequestSnapshots()).toStrictEqual([{ job: 'answers-sent', stage: 'prd' }])
+  })
+
+  it('links a GitHub milestone and issue numbers onto the epic snapshot', () => {
+    const epic = Epic.createNew({
+      slug: 'software-factory-ux',
+      code: 'EP-15',
+      title: 'Software Factory UX',
+      summary: 'Collaborative workspace.',
+      nowIso: '2026-11-30T10:00:00.000Z',
+    })
+
+    const linked = epic.linkGithubIssues({
+      githubMilestone: 'software-factory-ux',
+      githubIssueNumbers: [501, 502],
+      nowIso: '2026-11-30T10:15:00.000Z',
+    })
+
+    expect(linked.githubMilestone).toBe('software-factory-ux')
+    expect(linked.githubIssueNumbers).toStrictEqual([501, 502])
+    expect(linked.updatedAt).toBe('2026-11-30T10:15:00.000Z')
+  })
+
+  it('inserts and replaces published stage questions for an epic', () => {
+    const epic = Epic.createNew({
+      slug: 'software-factory-ux',
+      code: 'EP-15',
+      title: 'Software Factory UX',
+      summary: 'Collaborative workspace.',
+      nowIso: '2026-11-30T10:00:00.000Z',
+    })
+
+    const initial = epic.publishStageQuestions({
+      stage: 'problem-definition',
+      questions: [{ id: 'q-1', round: 1, question: 'First?' }],
+      nowIso: '2026-11-30T10:05:00.000Z',
+    })
+    const otherStage = epic.publishStageQuestions({
+      stage: 'architecture',
+      questions: [{ id: 'q-arch', round: 1, question: 'Arch?' }],
+      nowIso: '2026-11-30T10:06:00.000Z',
+    })
+    const replaced = epic.publishStageQuestions({
+      stage: 'problem-definition',
+      questions: [{ id: 'q-2', round: 2, question: 'Second?' }],
+      nowIso: '2026-11-30T10:10:00.000Z',
+    })
+
+    expect(initial.questions[0]?.id).toBe('q-1')
+    expect(replaced.questions[0]?.id).toBe('q-2')
+    expect(epic.toQuestionSnapshots()).toStrictEqual([replaced, otherStage])
+  })
 })

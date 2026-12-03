@@ -129,7 +129,7 @@ function renderPanel(workspace: FactoryEpicWorkspaceData): void {
         onSelectStage={vi.fn()}
         onSelectThread={vi.fn()}
         onMarkDirty={vi.fn()}
-        onSaveMarkdown={vi.fn(async () => undefined)}
+        onSaveMarkdown={vi.fn(async () => true)}
         resetDocumentFeedback={vi.fn()}
         reloadWorkspace={vi.fn(async () => undefined)}
         runBusyAction={vi.fn(async () => undefined)}
@@ -214,6 +214,7 @@ describe('the workspace row layout', () => {
         'position: sticky;',
         'top: -0.25rem;',
         'background: var(--cad-paper);',
+        'padding-bottom: 6.5px;',
       ),
     }).toStrictEqual({ seatHeadsTheDocumentColumn: true, approvalStillInTheBar: true, tokens: [] })
   })

@@ -30,15 +30,19 @@ export class CreateCommentThread {
   async execute(input: CreateCommentThreadInput): Promise<CreateCommentThreadResult> {
     const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
+    const author = input.author ?? 'human'
     const thread = epic.addCommentThread({
       docType: input.docType,
       anchor: input.anchor,
-      author: input.author ?? 'human',
+      author,
       body: input.body,
       ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
       ...(input.messageId === undefined ? {} : { messageId: input.messageId }),
       nowIso,
     })
+    if (author === 'human') {
+      epic.requestAgentWork({ job: 'comment-raised', stage: epic.toSnapshot().stage })
+    }
     await this.epics.save(epic)
     return { thread }
   }

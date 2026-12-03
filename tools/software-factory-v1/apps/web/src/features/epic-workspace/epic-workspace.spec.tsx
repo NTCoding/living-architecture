@@ -87,7 +87,7 @@ async function startThreadFromSelectedPassage(user: UserEvent): Promise<void> {
   selectPassage(SELECTED_PASSAGE)
   await user.click(await screen.findByRole('button', { name: 'Comment' }))
   await user.type(screen.getByLabelText('New comment body'), NEW_THREAD_BODY)
-  await user.click(screen.getByRole('button', { name: 'Create Thread' }))
+  await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 }
 
 describe('Epic Workspace screen and TipTap collaborative editor', () => {
@@ -144,7 +144,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByText('Stages (8)')
-    const card = must(document.querySelector('.cad-paper-surface'), 'the document card')
+    const card = must(document.querySelector('.cad-read-crown-sheet'), 'the document card')
     // The card lines up with the stage strip above it, so the measure belongs to the prose.
     expect(card).not.toHaveClass('cad-prose-measure')
     expect(must(document.querySelector('.cad-tiptap-editor'), 'the prose editor')).toHaveClass(
@@ -264,7 +264,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     proseEditorHost().focus()
     await user.keyboard('{Enter}')
 
-    expect(await screen.findByRole('button', { name: 'Notify the agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
     expect(screen.queryByText('unsaved')).not.toBeInTheDocument()
     expect(screen.queryByText('saving')).not.toBeInTheDocument()
 
@@ -275,7 +275,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     })
   })
 
-  it('sends the draft from the stage bar sync control instead of waiting for autosave', async () => {
+  it('sends the draft from the crown sync control instead of waiting for autosave', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')
@@ -283,13 +283,13 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await screen.findByText(/T-01/)
-    expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Agent synced' })).toBeDisabled()
 
     proseEditorHost().focus()
     await user.keyboard('{Enter}')
-    expect(await screen.findByRole('button', { name: 'Notify the agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
 
-    const notify = screen.getByRole('button', { name: 'Notify the agent' })
+    const notify = screen.getByRole('button', { name: 'Desynced · Notify agent' })
 
     await user.click(notify)
 
@@ -299,7 +299,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
       )
     })
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Agent notified' })).toBeDisabled()
     })
   })
 
@@ -339,7 +339,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(createdThread.anchor.headingPath).toBe('1. Overview')
   })
 
-  it('selects the thread of a highlighted passage when the reader clicks the passage', async () => {
+  it('selects and expands the thread of a highlighted passage when the reader clicks the passage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
@@ -351,8 +351,6 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     )
     expect(highlight).not.toHaveClass('cad-inline-thread-highlight-active')
 
-    // A click, not a mousedown: caret placement is ProseMirror's business, and jsdom has no
-    // elementFromPoint for it to measure with.
     fireEvent.click(highlight)
 
     await waitFor(() => {
@@ -360,6 +358,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
         'cad-inline-thread-highlight-active',
       )
     })
+    expect(screen.getByLabelText('Reply to T-01')).toBeInTheDocument()
   })
 
   it('adds the new thread to the margin as a callout plate and replies to T-01', async () => {
@@ -371,10 +370,6 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     await screen.findByText(/T-01/)
     await startThreadFromSelectedPassage(user)
 
-    for (const disclosure of screen.getAllByRole('button', { name: /^Show thread / })) {
-      await user.click(disclosure)
-    }
-
     expect(await screen.findByText(NEW_THREAD_BODY)).toBeInTheDocument()
     expect(screen.getAllByTestId(/^thread-card-/)).toHaveLength(3)
     const newThreadPlate = must(
@@ -385,9 +380,11 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     )
     expect(newThreadPlate).toHaveAttribute('data-comment-surface', 'callout-plate-thread')
 
+    await user.click(screen.getByRole('button', { name: 'Show thread T-01' }))
     await user.type(screen.getByLabelText('Reply to T-01'), 'Confirmed ruler interval.')
-    const replyButtons = screen.getAllByRole('button', { name: 'Reply' })
-    await user.click(must(replyButtons[0], 'Reply button for T-01'))
+    await user.click(
+      within(screen.getByTestId('thread-card-T-01')).getByRole('button', { name: 'Reply' }),
+    )
     expect(await screen.findByText('Confirmed ruler interval.')).toBeInTheDocument()
   })
 
@@ -419,7 +416,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.queryByText('conflict')).not.toBeInTheDocument()
 
     // The draft cannot be sent while the revisions disagree, so the sync control holds it back.
-    await user.click(screen.getByRole('button', { name: 'Notify the agent' }))
+    await user.click(screen.getByRole('button', { name: 'Desynced · Notify agent' }))
     expect(writeDocument).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByRole('button', { name: 'Copy Your Draft' }))
@@ -587,8 +584,12 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const sheet = await screen.findByRole('status')
 
     expect(within(sheet).getByRole('heading', { name: 'Architecture' })).toBeInTheDocument()
-    expect(within(sheet).getByText('Crystallising your answers')).toBeInTheDocument()
-    expect(within(sheet).getByText('Reading your answers. You can leave.')).toBeInTheDocument()
+    expect(within(sheet).getByText('Reading your answers')).toBeInTheDocument()
+    expect(
+      within(sheet).getByText(
+        'The agent is reading your answers. You can leave this page; the draft will be here when you come back.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('says PREPARING in the strip, the rail and the card while the agent prepares the stage', async () => {
@@ -605,16 +606,19 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(within(sheet).queryByText('AI drafting')).not.toBeInTheDocument()
   })
 
-  it('keeps the working indicator in the strip while the card holds the draft signal', async () => {
+  it('leaves the one working signal in the card and claims none in the strip', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
       <FactoryApp client={client} initialEntries={['/epics/eclair-filters?doc=architecture']} />,
     )
 
-    expect(await screen.findByRole('status')).toBeInTheDocument()
+    const sheet = await screen.findByRole('status')
+
+    expect(within(sheet).getByText('Reading your answers')).toBeInTheDocument()
     expect(screen.getByText('architecture.md')).toBeInTheDocument()
-    expect(screen.getByText('THE AGENT IS WORKING')).toBeInTheDocument()
+    expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
+    expect(document.querySelector('.cad-work-cube-body')).toBeNull()
   })
 
   it('claims no work on a planning-complete epic', async () => {

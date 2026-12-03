@@ -98,7 +98,7 @@ const OPENING_ROUND_WITH_WRAPPING_QUESTIONS: QuestionnaireView = {
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
-    firstAttempt: { title: FIRST_ATTEMPT_TITLE, lines: FIRST_ATTEMPT_LINES },
+    firstAttempt: undefined,
     questions: WRAPPING_QUESTIONS.map((question, position) => ({
       id: `q-wrap-${String(position)}`,
       round: 1,
@@ -108,7 +108,7 @@ const OPENING_ROUND_WITH_WRAPPING_QUESTIONS: QuestionnaireView = {
   needsAnotherRound: false,
 }
 
-const OPENING_ROUND_WITH_FIRST_ATTEMPT: QuestionnaireView = {
+const ROUND_CARRYING_A_FIRST_ATTEMPT: QuestionnaireView = {
   stage: 'solution-exploration',
   stageLabel: 'Solution exploration',
   currentRound: {
@@ -124,28 +124,28 @@ const OPENING_ROUND_WITH_FIRST_ATTEMPT: QuestionnaireView = {
 }
 
 describe('QuestionnairePanel', () => {
-  it('shows the agent’s first attempt above the questions of the round it opened on', () => {
+  it('shows the questions of the stage and nothing between the header and the first question', () => {
     render(
       <QuestionnairePanel
-        questionnaire={OPENING_ROUND_WITH_FIRST_ATTEMPT}
+        questionnaire={ROUND_CARRYING_A_FIRST_ATTEMPT}
         busy={false}
         onSendAnswers={vi.fn(async () => undefined)}
       />,
     )
 
-    const firstAttemptTitle = screen.getByText(FIRST_ATTEMPT_TITLE)
-    expect(screen.getByText('The agent’s first attempt')).toBeVisible()
-    for (const line of FIRST_ATTEMPT_LINES) {
-      expect(screen.getByText(line)).toBeVisible()
-    }
+    const countLine = screen.getByText('2 questions · 0 answered')
+
     expect(
-      firstAttemptTitle.compareDocumentPosition(
-        screen.getByText('Which of these three is closest?'),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+      ['The agent’s first attempt', FIRST_ATTEMPT_TITLE, ...FIRST_ATTEMPT_LINES].filter(
+        (copy) => screen.queryByText(copy) !== null,
+      ),
+    ).toStrictEqual([])
+    expect(countLine.closest('header')?.nextElementSibling?.querySelector('section')).toContainElement(
+      screen.getByRole('heading', { name: 'Which of these three is closest?' }),
+    )
   })
 
-  it('keeps every question whole and every box three lines tall when the labels wrap', () => {
+  it('keeps every question whole and every box four lines tall when the labels wrap', () => {
     render(
       <QuestionnairePanel
         questionnaire={OPENING_ROUND_WITH_WRAPPING_QUESTIONS}
@@ -159,20 +159,8 @@ describe('QuestionnairePanel', () => {
       expect(label).toBeVisible()
       expect(label.textContent).toBe(question)
       expect(label).not.toHaveClass('truncate')
-      expect(screen.getByRole('textbox', { name: question })).toHaveAttribute('rows', '3')
+      expect(screen.getByRole('textbox', { name: question })).toHaveAttribute('rows', '4')
     }
-  })
-
-  it('shows no first attempt on a round the agent opened without one', () => {
-    render(
-      <QuestionnairePanel
-        questionnaire={FOLLOW_UP_ROUND}
-        busy={false}
-        onSendAnswers={vi.fn(async () => undefined)}
-      />,
-    )
-
-    expect(screen.queryByText('The agent’s first attempt')).not.toBeInTheDocument()
   })
 
   it('heads the panel with the stage and counts the questions of its round', () => {
@@ -185,7 +173,7 @@ describe('QuestionnairePanel', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Problem definition' })).toBeVisible()
-    expect(screen.getByText('2 questions · 0 answered · answer them in any order')).toBeVisible()
+    expect(screen.getByText('2 questions · 0 answered')).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Why does it matter?' })).toBeVisible()
   })
@@ -199,7 +187,7 @@ describe('QuestionnairePanel', () => {
       />,
     )
 
-    expect(screen.getByText('2 questions · 1 answered · answer them in any order')).toBeVisible()
+    expect(screen.getByText('2 questions · 1 answered')).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Why does it matter?' })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: 'Who has the problem?' })).not.toBeInTheDocument()
   })
@@ -249,7 +237,7 @@ describe('QuestionnairePanel', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'Who has the problem?' }), 'A maintainer.')
 
-    expect(screen.getByText('2 questions · 1 answered · answer them in any order')).toBeVisible()
+    expect(screen.getByText('2 questions · 1 answered')).toBeVisible()
   })
 
   it('grows the box with what you type', async () => {
@@ -263,7 +251,8 @@ describe('QuestionnairePanel', () => {
     )
 
     const box = screen.getByRole('textbox', { name: 'Who has the problem?' })
-    expect(box).toHaveAttribute('rows', '3')
+    expect(box).toHaveAttribute('rows', '4')
+    expect(box).toHaveClass('min-h-[104px]')
 
     await user.click(box)
     await user.paste('A'.repeat(400))
@@ -375,7 +364,7 @@ describe('questionnaireHeadline', () => {
         answeredCount: 2,
         needsAnotherRound: false,
       }),
-    ).toBe('2 questions · 2 answered · answer them in any order')
+    ).toBe('2 questions · 2 answered')
   })
 
   it('says how many more answers the agent needs before it writes the draft', () => {

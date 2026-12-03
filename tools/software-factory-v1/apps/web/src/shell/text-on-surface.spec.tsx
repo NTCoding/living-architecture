@@ -17,6 +17,10 @@ const SURFACE_CLASSES: ReadonlySet<string> = new Set([
   'cad-callout-halo',
   'cad-callout-core',
   'cad-callout-datum-bar',
+  'cad-read-crown-sheet',
+  'cad-read-crown-head',
+  'cad-read-crown-q-shell',
+  'cad-read-crown-answer',
 ])
 
 const NON_PAINTING_BACKGROUNDS: readonly string[] = ['bg-clip-', 'bg-none', 'bg-transparent']

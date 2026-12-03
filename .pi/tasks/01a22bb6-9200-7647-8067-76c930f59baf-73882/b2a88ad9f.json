@@ -1,0 +1,28 @@
+{
+  "id": "b2a88ad9f",
+  "name": "Wait on rewritten pages",
+  "command": "cd /Users/nicktune && scratch-pad wait --until c-50 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick on the rewritten pages",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b2a88ad9f.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796056303224,
+  "endTime": 1796056390108,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 91262,
+  "bytesWritten": 634,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

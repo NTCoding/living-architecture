@@ -2,10 +2,10 @@ import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  AgentSyncControl,
+  type AgentSyncState,
   Button,
   GlassPanel,
-  NotifyAgentButton,
-  type NotifyAgentState,
   WorkingIndicator,
 } from '../../design-system/primitives'
 import { AnswerBox } from './mockup-artifact-blocks'
@@ -160,6 +160,10 @@ function WritingState(): ReactElement {
   )
 }
 
+function notifyStepSevenState(pressed: boolean): AgentSyncState {
+  return pressed ? 'notified' : 'desynced'
+}
+
 /** @riviere-role ui-page */
 export function StageFlowMockupsPage(): ReactElement {
   const [searchParams] = useSearchParams()
@@ -227,8 +231,8 @@ export function StageFlowMockupsPage(): ReactElement {
     return <GlassPanel padding="md">No step</GlassPanel>
   }
 
-  const notifyState: NotifyAgentState =
-    current.ordinal === 7 && !notifyPressed ? 'waiting' : 'read'
+  const notifyState: AgentSyncState =
+    current.ordinal === 7 ? notifyStepSevenState(notifyPressed) : 'synced'
 
   return (
     <section aria-label="Stage flow mockups" className="space-y-3">
@@ -246,7 +250,7 @@ export function StageFlowMockupsPage(): ReactElement {
         phase={current.phase}
         notify={
           current.ordinal < 6 ? undefined : (
-            <NotifyAgentButton state={notifyState} onNotify={() => { setNotifyPressed(true) }} />
+            <AgentSyncControl state={notifyState} onNotify={() => { setNotifyPressed(true) }} />
           )
         }
         fileName="problem-definition.md"

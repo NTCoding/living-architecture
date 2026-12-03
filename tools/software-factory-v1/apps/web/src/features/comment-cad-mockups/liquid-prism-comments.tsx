@@ -116,7 +116,7 @@ export function LiquidPrismComments({
   const orderedSlots = cadCommentSlotOrder(slots)
 
   return (
-    <div className="flex items-stretch pb-3">
+    <div className="cad-comment-pair-grid-wired pb-3">
       <CadMockupDocumentColumn
         activeAnchorId={activeId}
         onSelectAnchor={setActiveId}
@@ -133,7 +133,7 @@ export function LiquidPrismComments({
           />
         }
       />
-      <aside aria-label="Liquid glass prism comments" className="w-[388px] shrink-0">
+      <aside aria-label="Liquid glass prism comments" className="min-w-0">
         <div className="mb-2.5 flex items-center justify-between pr-1 pl-7">
           <CadCommentCounts comments={orderedSlots.map((slot) => slot.comment)} />
           <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">

@@ -81,7 +81,7 @@ export function LiquidDockComments({
   const orderedSlots = cadCommentSlotOrder(slots)
 
   return (
-    <div className="flex items-stretch gap-4 pb-3">
+    <div className="cad-comment-pair-grid pb-3">
       <CadMockupDocumentColumn
         activeAnchorId={activeId}
         onSelectAnchor={setActiveId}
@@ -100,7 +100,7 @@ export function LiquidDockComments({
       />
       <aside
         aria-label="Tinted liquid glass dock comments"
-        className="cad-liquid-dock flex w-[372px] shrink-0 flex-col py-3 pr-3 pl-5"
+        className="cad-liquid-dock flex min-w-0 flex-col py-3 pr-3 pl-5"
       >
         <div
           aria-hidden="true"

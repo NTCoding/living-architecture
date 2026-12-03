@@ -90,6 +90,7 @@ export class EpicWorkspaceLoader {
       threads: record.threads,
       agentEdits: record.agentEdits,
       questions: record.questions,
+      agentRequests: record.agentRequests,
     }
   }
 }

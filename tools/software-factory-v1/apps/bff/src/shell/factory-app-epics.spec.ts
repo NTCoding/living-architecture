@@ -18,6 +18,7 @@ const workspaceSchema = z.object({
   documents: z.array(z.object({ docType: z.string(), revision: z.string() })),
   threads: z.array(z.object({ id: z.string() })),
   agentEdits: z.array(z.object({ id: z.string() })),
+  agentRequests: z.array(z.object({ job: z.string(), stage: z.string() })),
 })
 
 const epicSchema = z.object({ slug: z.string(), stage: z.string() })
@@ -476,5 +477,33 @@ describe('factory agent edit and ticket routes', () => {
 
     expect(response.status).toBe(200)
     expect((await parseJsonBody(ticketsSchema, response)).epicSlug).toBe(EPIC)
+  })
+
+  it('records an agent notification request and exposes it on the workspace', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request(`/api/epics/${EPIC}/notify-agent`, {
+      method: 'POST',
+      body: JSON.stringify({ stage: 'prd' }),
+    })
+    expect(response.status).toBe(200)
+
+    const workspace = await parseJsonBody(
+      workspaceSchema,
+      await running.app.request(`/api/epics/${EPIC}`),
+    )
+    expect(workspace.agentRequests).toStrictEqual([{ job: 'agent-notified', stage: 'prd' }])
+
+    const missing = await running.app.request('/api/epics/no-such-epic/notify-agent', {
+      method: 'POST',
+      body: JSON.stringify({ stage: 'prd' }),
+    })
+    expect(missing.status).toBe(404)
+
+    const badBody = await running.app.request(`/api/epics/${EPIC}/notify-agent`, {
+      method: 'POST',
+      body: JSON.stringify({ stage: 'not-a-stage' }),
+    })
+    expect(badBody.status).toBe(400)
   })
 })

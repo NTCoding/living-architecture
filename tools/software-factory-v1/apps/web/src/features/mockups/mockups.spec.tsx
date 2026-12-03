@@ -63,22 +63,22 @@ describe('stage flow mockups', () => {
     expect(screen.queryByText('1. Who has the problem')).not.toBeInTheDocument()
   })
 
-  it('shows the agent state in one icon, and it turns green once you press it', async () => {
+  it('shows the agent state in one icon, and marks notified once you press it', async () => {
     renderStep(7)
 
-    const notify = screen.getByRole('button', { name: 'Notify the agent' })
+    const notify = screen.getByRole('button', { name: 'Desynced · Notify agent' })
     expect(notify).toBeEnabled()
 
     await userEvent.click(notify)
 
-    expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Agent notified' })).toBeDisabled()
   })
 
-  it('says the agent has read the page while nothing has been edited', () => {
+  it('says the agent is synced while nothing has been edited', () => {
     renderStep(6)
 
-    expect(screen.getByRole('button', { name: 'The agent has read this page' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Notify the agent' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agent synced' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Desynced · Notify agent' })).not.toBeInTheDocument()
   })
 
   it('reads as one step with its phase, and turns to drafting once the draft exists', () => {

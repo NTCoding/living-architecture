@@ -1,0 +1,15 @@
+3 new items in 2026-11-29-software-factory-v1-implementation
+
+[c-33] comment · pages/5.3-stage-machine.md:3 · section "The stage machine behind the workspace"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-33
+  selected: "The state a stage keeps, the files it lives in, and the three things that wake the agent."
+  Nick: is this a poem? what does this mean?
+
+[c-34] comment · pages/5.3-stage-machine.md:5 · section "What a stage keeps"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-34
+  selected: "What a stage keeps"
+  Nick: a stage keeps nothing. fuck off
+
+[d-14] decision · pages/5.3-stage-machine.md:117 · "Option B: the BFF runs it"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#d-14
+  Nick wrote: Option B: the BFF runs it => no

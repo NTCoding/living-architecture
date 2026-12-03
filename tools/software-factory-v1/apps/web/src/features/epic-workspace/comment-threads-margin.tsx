@@ -1,10 +1,18 @@
-import type {
-  CommentThreadSnapshot,
-  PlanningDocumentType,
-  TextPassageAnchor,
+import {
+  CommentThreadReading,
+  type CommentThreadSnapshot,
+  type PlanningDocumentType,
+  type TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { ChevronRight } from 'lucide-react'
-import { useLayoutEffect, useState, type ReactElement, type SyntheticEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type SyntheticEvent,
+} from 'react'
 import { Button } from '../../design-system/primitives'
 import { CalloutPlateFrame } from './callout-plate'
 import { CommentThreadPlate } from './comment-thread-plate'
@@ -47,6 +55,8 @@ export interface CommentThreadsMarginProps {
   readonly draftAnchor: TextPassageAnchor | undefined
   readonly passageTops: Readonly<Record<string, number>>
   readonly busy: boolean
+  readonly showResolved?: boolean | undefined
+  readonly onShowResolvedChange?: ((show: boolean) => void) | undefined
   readonly onSelectThread: (threadId: string) => void
   readonly onCreateThread: (body: string) => Promise<void>
   readonly onCancelDraftThread: () => void
@@ -78,7 +88,7 @@ function NewThreadPlate({
         {`NEW THREAD · § ${anchor.headingPath}`}
       </span>
       <form className="px-2.5 py-2" onSubmit={onSubmit}>
-        <blockquote className="cad-comment-prose m-0 min-w-0 font-mono text-[11px] leading-snug text-[var(--cad-ink)]">
+        <blockquote className="cad-comment-prose m-0 min-w-0 font-mono text-[11.5px] leading-snug text-[var(--cad-ink)]">
           {`“${anchor.quote}”`}
         </blockquote>
         <textarea
@@ -88,15 +98,15 @@ function NewThreadPlate({
           onChange={(event) => {
             onBodyChange(event.target.value)
           }}
-          placeholder="Write comment for inline thread…"
-          className="cad-comment-composer mt-2 w-full rounded-cad border border-[var(--cad-line)] bg-white p-2 text-[11.5px] text-[var(--cad-ink)] outline-none placeholder:text-[var(--cad-ink-2)] focus:border-[var(--cad-blue)]"
+          placeholder="Say what should change here."
+          className="cad-comment-composer mt-2 w-full rounded-cad border border-[var(--cad-line)] bg-white p-2.5 text-[13px] leading-[1.5] text-[var(--cad-ink)] outline-none placeholder:text-[var(--cad-ink-2)] focus:border-[var(--cad-blue)]"
         />
         <div className="mt-1.5 flex items-center justify-end gap-1.5">
           <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
           <Button type="submit" size="sm" variant="primary" disabled={busy}>
-            Create Thread
+            Post the comment
           </Button>
         </div>
       </form>
@@ -136,6 +146,8 @@ export function CommentThreadsMargin({
   draftAnchor,
   passageTops,
   busy,
+  showResolved: controlledShowResolved,
+  onShowResolvedChange,
   onSelectThread,
   onCreateThread,
   onCancelDraftThread,
@@ -147,14 +159,50 @@ export function CommentThreadsMargin({
 }: Readonly<CommentThreadsMarginProps>): ReactElement {
   const [newThreadBody, setNewThreadBody] = useState('')
   const [openThreadIds, setOpenThreadIds] = useState<readonly string[]>([])
-  const [showResolved, setShowResolved] = useState(false)
+  const [internalShowResolved, setInternalShowResolved] = useState(false)
   const [, setPlateResizeCount] = useState(0)
   const [plateLayer, setPlateLayer] = useState<HTMLDivElement | null>(null)
   const [layout, setLayout] = useState<MarginLayout>(UNMEASURED_LAYOUT)
+  const expandedSelectionRef = useRef<string | undefined>(undefined)
+
+  const showResolved = controlledShowResolved ?? internalShowResolved
+  const setShowResolved = (next: boolean): void => {
+    if (onShowResolvedChange !== undefined) {
+      onShowResolvedChange(next)
+      return
+    }
+    setInternalShowResolved(next)
+  }
+
   const docThreads = threads.filter((thread) => thread.docType === docType)
   const resolvedThreads = docThreads.filter((thread) => !isOpenThread(thread))
   const openThreads = docThreads.filter(isOpenThread)
   const shownThreads = showResolved ? [...openThreads, ...resolvedThreads] : openThreads
+
+  useEffect(() => {
+    if (selectedThreadId === undefined) {
+      expandedSelectionRef.current = undefined
+      return
+    }
+    if (expandedSelectionRef.current === selectedThreadId) {
+      return
+    }
+    const target = docThreads.find((thread) => thread.id === selectedThreadId)
+    if (target === undefined) {
+      return
+    }
+    expandedSelectionRef.current = selectedThreadId
+    setOpenThreadIds((current) =>
+      current.includes(selectedThreadId) ? current : [...current, selectedThreadId],
+    )
+    if (CommentThreadReading.fromSnapshot(target).unreadMessages().length > 0) {
+      void onMarkThreadRead(selectedThreadId)
+    }
+    const plate = plateLayer?.querySelector(`[data-plate-id="${selectedThreadId}"]`)
+    if (plate instanceof HTMLElement && typeof plate.scrollIntoView === 'function') {
+      plate.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }
+  }, [selectedThreadId, plateLayer, docThreads, onMarkThreadRead])
 
   useLayoutEffect(() => {
     if (plateLayer === null) {
@@ -248,7 +296,7 @@ export function CommentThreadsMargin({
             resolvedCount={resolvedThreads.length}
             showResolved={showResolved}
             onToggle={() => {
-              setShowResolved((current) => !current)
+              setShowResolved(!showResolved)
             }}
           />
         </div>

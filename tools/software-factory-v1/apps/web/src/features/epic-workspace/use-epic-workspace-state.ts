@@ -26,7 +26,7 @@ export interface UseEpicWorkspaceResult {
     markdown: string,
     expectedRevision: string,
     docType: PlanningDocumentType,
-  ) => Promise<void>
+  ) => Promise<boolean>
   readonly runBusyAction: (task: () => Promise<void>) => Promise<void>
 }
 
@@ -99,9 +99,9 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
       markdown: string,
       expectedRevision: string,
       docType: PlanningDocumentType,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       if (!slug) {
-        return
+        return false
       }
       setSaveState('saving')
       try {
@@ -114,14 +114,16 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
         if (outcome.status === 'conflict') {
           setSaveState('conflict')
           setConflictMessage(outcome.message)
-          return
+          return false
         }
         setConflictMessage(undefined)
         setSaveState('saved')
         await loadWorkspace()
+        return true
       } catch (error) {
         setSaveState('conflict')
         setConflictMessage(error instanceof Error ? error.message : 'Failed to save document.')
+        return false
       }
     },
     [client, slug, loadWorkspace],

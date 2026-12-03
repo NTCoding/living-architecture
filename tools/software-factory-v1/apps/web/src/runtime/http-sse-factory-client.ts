@@ -7,11 +7,6 @@ import {
 } from '@software-factory/execution-telemetry-published-language'
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
 import { parseInboxSnapshot } from '@software-factory/inbox-published-language'
-import {
-  parseChangeRequest,
-  parseMilestoneTicketGroup,
-  parseTrackedTicket,
-} from '@software-factory/issue-tracking-published-language'
 import type {
   AllEpicsBoard,
   ExecutionBoard,
@@ -27,6 +22,7 @@ import {
 } from '@software-factory/kanban-boards-published-language'
 import type {
   AgentEditNoticeSnapshot,
+  AgentRequestSnapshot,
   CommentThreadSnapshot,
   EpicSnapshot,
   PlanningDocumentSnapshot,
@@ -34,7 +30,6 @@ import type {
   PlanningQuestionAnswer,
   PlanningStage,
   PlanningStageQuestions,
-  TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import {
   parseAgentEditNoticeSnapshot,
@@ -42,7 +37,6 @@ import {
   parseEpicSnapshot,
   parsePlanningDocumentSnapshot,
   parsePlanningStageQuestions,
-  parsePlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { z } from 'zod'
 import { subscribeToFactoryEvents, type EventSourceLike } from './factory-event-stream'
@@ -56,78 +50,29 @@ import type {
   FactoryTransitionStagePayload,
   FactoryWriteDocumentPayload,
 } from './factory-client'
+import {
+  FactoryHttpError,
+  anchorPayload,
+  answersPath,
+  isConflictStatus,
+  parseEpicWorkspaceResponse,
+  parseMilestoneTicketsResponse,
+  parseNotifyAgentResponse,
+  parseRuntimeEnvironmentResponse,
+  parseSavedDocumentResponse,
+  readConflict,
+  threadPath,
+  unwrap,
+} from './http-factory-parsers'
+
+export { FactoryHttpError }
 
 const EVENTS_PATH = '/api/events'
-const CONFLICT_STATUS = 409
-
-const ticketAvailabilitySchema = z.union([
-  z.object({ status: z.literal('available') }),
-  z.object({ status: z.literal('unavailable'), reason: z.string() }),
-])
-
-const epicWorkspaceSchema = z.object({
-  epic: z.unknown(),
-  stageRail: z.array(z.unknown()),
-  documents: z.array(z.unknown()),
-  threads: z.array(z.unknown()),
-  agentEdits: z.array(z.unknown()),
-  questions: z.array(z.unknown()),
-})
-
-const milestoneTicketsSchema = z.object({
-  epicSlug: z.string().min(1),
-  deliveryPlan: z.enum(['present', 'missing']),
-  availability: ticketAvailabilitySchema,
-  milestones: z.array(z.unknown()),
-  unassignedTickets: z.array(z.unknown()),
-  changeRequests: z.array(z.unknown()),
-})
-
-const savedDocumentSchema = z.object({
-  status: z.literal('saved'),
-  document: z.unknown(),
-  detachedThreadIds: z.array(z.string()),
-})
-
-const conflictSchema = z.object({
-  error: z.object({ code: z.string(), message: z.string() }),
-})
-
-const runtimeEnvironmentSchema = z.object({
-  environment: z.enum(['sandbox', 'repository']),
-})
 
 /** @riviere-role ui-client */
 export interface HttpSseFactoryClientOptions {
   readonly baseUrl?: string | undefined
   readonly eventSourceFactory?: ((url: string) => EventSourceLike) | undefined
-}
-
-/** @riviere-role ui-client */
-export class FactoryHttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message)
-    this.name = 'FactoryHttpError'
-  }
-}
-
-type Parsed<T> =
-  | { readonly success: true; readonly data: T }
-  | { readonly success: false; readonly issues: readonly string[] }
-
-function answersPath(epicSlug: string): string {
-  return `/api/epics/${encodeURIComponent(epicSlug)}/questions/answers`
-}
-
-function unwrap<T>(parsed: Parsed<T>, path: string): T {
-  if (parsed.success) {
-    return parsed.data
-  }
-  throw new FactoryHttpError(500, 'invalid-response', `${path}: ${parsed.issues.join('; ')}`)
 }
 
 /** @riviere-role ui-client */
@@ -176,30 +121,9 @@ export class HttpSseFactoryClient implements FactoryClient {
   }
 
   async getEpicWorkspace(epicSlug: string): Promise<FactoryEpicWorkspaceData> {
-    const parsed = epicWorkspaceSchema.safeParse(
+    return parseEpicWorkspaceResponse(
       await this.readJson(`/api/epics/${encodeURIComponent(epicSlug)}`),
     )
-    if (!parsed.success) {
-      throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
-    }
-    return {
-      epic: unwrap(parseEpicSnapshot(parsed.data.epic), 'epic'),
-      stageRail: parsed.data.stageRail.map((row) =>
-        unwrap(parsePlanningStageRailRow(row), 'planning stage rail row'),
-      ),
-      documents: parsed.data.documents.map((document) =>
-        unwrap(parsePlanningDocumentSnapshot(document), 'planning document'),
-      ),
-      threads: parsed.data.threads.map((thread) =>
-        unwrap(parseCommentThreadSnapshot(thread), 'comment thread'),
-      ),
-      agentEdits: parsed.data.agentEdits.map((notice) =>
-        unwrap(parseAgentEditNoticeSnapshot(notice), 'agent edit notice'),
-      ),
-      questions: parsed.data.questions.map((questions) =>
-        unwrap(parsePlanningStageQuestions(questions), 'planning questions'),
-      ),
-    }
   }
 
   async sendPlanningStageAnswers(input: {
@@ -228,26 +152,9 @@ export class HttpSseFactoryClient implements FactoryClient {
     readonly githubMilestone?: string | undefined
     readonly githubIssueNumbers: readonly number[]
   }): Promise<FactoryMilestoneTicketsData> {
-    const parsed = milestoneTicketsSchema.safeParse(
+    return parseMilestoneTicketsResponse(
       await this.readJson(`/api/epics/${encodeURIComponent(input.epicSlug)}/tickets`),
     )
-    if (!parsed.success) {
-      throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
-    }
-    return {
-      epicSlug: parsed.data.epicSlug,
-      deliveryPlan: parsed.data.deliveryPlan,
-      availability: parsed.data.availability,
-      milestones: parsed.data.milestones.map((group) =>
-        unwrap(parseMilestoneTicketGroup(group), 'milestone group'),
-      ),
-      unassignedTickets: parsed.data.unassignedTickets.map((ticket) =>
-        unwrap(parseTrackedTicket(ticket), 'tracked ticket'),
-      ),
-      changeRequests: parsed.data.changeRequests.map((request) =>
-        unwrap(parseChangeRequest(request), 'change request'),
-      ),
-    }
   }
 
   async getRunSpansAndTokens(runId: string) {
@@ -286,19 +193,10 @@ export class HttpSseFactoryClient implements FactoryClient {
         }),
       },
     )
-    if (response.status === CONFLICT_STATUS) {
+    if (isConflictStatus(response.status)) {
       return readConflict(response)
     }
-    const parsed = savedDocumentSchema.safeParse(await response.json())
-    if (!parsed.success) {
-      throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
-    }
-    const saved = parsed.data
-    return {
-      status: 'saved',
-      document: unwrap(parsePlanningDocumentSnapshot(saved.document), 'planning document'),
-      detachedThreadIds: saved.detachedThreadIds,
-    }
+    return parseSavedDocumentResponse(await response.json())
   }
 
   async transitionEpicStage(payload: FactoryTransitionStagePayload): Promise<EpicSnapshot> {
@@ -373,12 +271,21 @@ export class HttpSseFactoryClient implements FactoryClient {
     return unwrap(parseAgentEditNoticeSnapshot(body), 'agent edit notice')
   }
 
+  async notifyAgent(input: {
+    readonly epicSlug: string
+    readonly stage: PlanningStage
+  }): Promise<readonly AgentRequestSnapshot[]> {
+    const path = `/api/epics/${encodeURIComponent(input.epicSlug)}/notify-agent`
+    return parseNotifyAgentResponse(
+      await this.readJson(path, {
+        method: 'POST',
+        body: JSON.stringify({ stage: input.stage }),
+      }),
+    )
+  }
+
   async getRuntimeEnvironment(): Promise<'sandbox' | 'repository'> {
-    const parsed = runtimeEnvironmentSchema.safeParse(await this.readJson('/api/runtime'))
-    if (!parsed.success) {
-      throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
-    }
-    return parsed.data.environment
+    return parseRuntimeEnvironmentResponse(await this.readJson('/api/runtime'))
   }
 
   subscribe(listener: (eventName: string) => void): () => void {
@@ -406,33 +313,9 @@ export class HttpSseFactoryClient implements FactoryClient {
       ...init,
       ...(init?.body === undefined ? {} : { headers: { 'content-type': 'application/json' } }),
     })
-    if (response.ok) {
-      return response
-    }
-    if (response.status === CONFLICT_STATUS) {
+    if (response.ok || isConflictStatus(response.status)) {
       return response
     }
     throw new FactoryHttpError(response.status, 'request-failed', await response.text())
   }
-}
-
-function anchorPayload(anchor: TextPassageAnchor): TextPassageAnchor {
-  return {
-    quote: anchor.quote,
-    prefix: anchor.prefix,
-    suffix: anchor.suffix,
-    headingPath: anchor.headingPath,
-  }
-}
-
-function threadPath(epicSlug: string, threadId: string, action: string): string {
-  return `/api/epics/${encodeURIComponent(epicSlug)}/threads/${encodeURIComponent(threadId)}/${action}`
-}
-
-async function readConflict(response: Response): Promise<FactoryDocumentWriteOutcome> {
-  const parsed = conflictSchema.safeParse(await response.json())
-  if (!parsed.success) {
-    throw new FactoryHttpError(CONFLICT_STATUS, 'conflict', parsed.error.message)
-  }
-  return { status: 'conflict', message: parsed.data.error.message }
 }

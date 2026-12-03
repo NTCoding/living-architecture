@@ -24,6 +24,7 @@ export class GetEpicWorkspace {
       threads: loaded.threads,
       agentEdits: loaded.agentEdits,
       questions: loaded.questions,
+      agentRequests: loaded.agentRequests,
     }
   }
 }

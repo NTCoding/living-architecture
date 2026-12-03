@@ -1,112 +1,7 @@
-/* Isolated CSS tokens, diffused colour blurs, optical halos, sync states, and typography scales
-   for /__mockups/reading-canvas-cad */
+/* Isolated CSS tokens, diffused colour blurs, optical halos, and typography scales
+   for /__mockups/reading-canvas-cad (Options 01, 02, 04, 05; Option 03 and Agent Sync live in tokens.css) */
 
-:root {
-  --cad-amber-ink-deep: #92400e;
-  --cad-navy-amber-ink: #fcd34d;
-}
-
-@keyframes cad-sync-orbit {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-/* Bespoke Living CAD Agent Sync Control */
-.cad-sync-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: var(--cad-radius);
-  padding: 4px 10px;
-  font-family: var(--cad-font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.2;
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
-}
-
-.cad-sync-synced {
-  background-color: rgba(240, 250, 248, 0.94);
-  border: 1px solid rgba(13, 148, 136, 0.28);
-  color: var(--cad-teal-ink);
-}
-
-.cad-sync-desynced {
-  cursor: pointer;
-  background-color: rgba(255, 251, 238, 0.96);
-  border: 1px solid rgba(217, 119, 6, 0.56);
-  color: var(--cad-amber-ink-deep);
-  box-shadow:
-    0 0 0 3px rgba(217, 119, 6, 0.12),
-    0 6px 16px -6px rgba(217, 119, 6, 0.28);
-}
-
-.cad-sync-desynced:hover {
-  background-color: rgba(255, 248, 224, 0.98);
-  border-color: rgba(180, 83, 9, 0.78);
-  box-shadow:
-    0 0 0 3px rgba(217, 119, 6, 0.2),
-    0 8px 20px -6px rgba(217, 119, 6, 0.34);
-}
-
-.cad-sync-notified {
-  background-color: rgba(238, 246, 255, 0.96);
-  border: 1px solid rgba(0, 102, 255, 0.42);
-  color: var(--cad-blue-ink);
-  box-shadow:
-    0 0 0 3px rgba(0, 102, 255, 0.1),
-    0 6px 14px -6px rgba(0, 102, 255, 0.22);
-}
-
-.cad-sync-dark-synced {
-  background-color: rgba(15, 35, 58, 0.92);
-  border: 1px solid rgba(94, 234, 212, 0.36);
-  color: var(--cad-navy-teal-ink);
-}
-
-.cad-sync-dark-desynced {
-  cursor: pointer;
-  background-color: rgba(44, 30, 10, 0.92);
-  border: 1px solid rgba(252, 211, 77, 0.58);
-  color: var(--cad-navy-amber-ink);
-  box-shadow:
-    0 0 0 3px rgba(252, 211, 77, 0.16),
-    0 8px 18px -6px rgba(0, 0, 0, 0.4);
-}
-
-.cad-sync-dark-desynced:hover {
-  border-color: rgba(252, 211, 77, 0.88);
-  box-shadow:
-    0 0 0 3px rgba(252, 211, 77, 0.24),
-    0 10px 22px -6px rgba(0, 0, 0, 0.45);
-}
-
-.cad-sync-dark-notified {
-  background-color: rgba(14, 34, 66, 0.94);
-  border: 1px solid rgba(124, 192, 255, 0.52);
-  color: var(--cad-navy-blue-ink);
-  box-shadow: 0 0 0 3px rgba(124, 192, 255, 0.16);
-}
-
-.cad-sync-ring-active {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cad-sync-orbit 2.4s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cad-sync-ring-active {
-    animation: none;
-  }
-}
-
-/* Shared typography spec strip & editable textareas */
+/* Shared typography spec strip & inline highlights */
 .cad-read-spec-strip {
   border-radius: var(--cad-radius-inner);
   background-color: rgba(238, 245, 253, 0.88);
@@ -127,16 +22,6 @@
   background-color: rgba(0, 102, 255, 0.09);
   padding: 1px 3px;
   border-radius: 2px;
-}
-
-.cad-read-textarea-reset {
-  width: 100%;
-  resize: none;
-  border: 0;
-  background: transparent;
-  outline: none;
-  font-family: var(--cad-font-sans);
-  color: var(--cad-ink);
 }
 
 /* Option 01 — Luminous Halo Vellum */
@@ -253,56 +138,6 @@
 .cad-type-o2-q { font-family: var(--cad-font-sans); font-size: 14px; font-weight: 600; line-height: 1.45; }
 .cad-type-o2-answer { font-family: var(--cad-font-sans); font-size: 14px; font-weight: 400; line-height: 1.65; }
 .cad-type-o2-code { font-size: 12.5px; font-weight: 500; }
-
-/* Option 03 — Deep Navy Crown & Daylight Paper */
-.cad-read-crown-sheet {
-  overflow: hidden;
-  border-radius: var(--cad-radius);
-  background-color: #fcfdfe;
-  border: 1px solid rgba(11, 22, 38, 0.12);
-  box-shadow: 0 22px 46px -18px rgba(9, 21, 38, 0.18);
-}
-
-.cad-read-crown-head {
-  position: relative;
-  background-color: #091526;
-  background-image:
-    radial-gradient(460px circle at 86% 18%, rgba(0, 102, 255, 0.34), transparent 62%),
-    radial-gradient(320px circle at 14% 110%, rgba(13, 148, 136, 0.24), transparent 60%),
-    linear-gradient(110deg, #091526 0%, #102440 60%, #0b1b33 100%);
-  border-bottom: 1px solid rgba(124, 192, 255, 0.32);
-}
-
-.cad-read-crown-q-shell {
-  border-radius: var(--cad-radius);
-  background-color: rgba(242, 247, 254, 0.85);
-  background-image: radial-gradient(320px circle at 0% 0%, rgba(0, 102, 255, 0.08), transparent 64%);
-  border: 1px solid rgba(11, 22, 38, 0.1);
-}
-
-.cad-read-crown-answer {
-  border-radius: var(--cad-radius-inner);
-  background-color: #ffffff;
-  border: 1px solid rgba(11, 22, 38, 0.12);
-  box-shadow: 0 4px 12px -6px rgba(9, 21, 38, 0.1);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-
-.cad-read-crown-answer:focus-within {
-  border-color: rgba(0, 102, 255, 0.56);
-  box-shadow:
-    0 0 0 3px rgba(0, 102, 255, 0.12),
-    0 12px 26px -10px rgba(0, 102, 255, 0.22);
-}
-
-.cad-type-o3-measure { max-width: 680px; }
-.cad-type-o3-h1 { font-family: var(--cad-font-head); font-size: 28px; font-weight: 700; line-height: 1.16; letter-spacing: -0.03em; }
-.cad-type-o3-h2 { font-family: var(--cad-font-head); font-size: 19px; font-weight: 700; line-height: 1.28; letter-spacing: -0.018em; }
-.cad-type-o3-h3 { font-family: var(--cad-font-head); font-size: 15.5px; font-weight: 600; line-height: 1.36; }
-.cad-type-o3-body { font-family: var(--cad-font-sans); font-size: 16px; font-weight: 400; line-height: 1.76; }
-.cad-type-o3-q { font-family: var(--cad-font-head); font-size: 15px; font-weight: 600; line-height: 1.42; }
-.cad-type-o3-answer { font-family: var(--cad-font-sans); font-size: 15px; font-weight: 400; line-height: 1.7; }
-.cad-type-o3-code { font-size: 13px; font-weight: 500; }
 
 /* Option 04 — Suspended Liquid Glass Blocks */
 .cad-read-blocks-mat {

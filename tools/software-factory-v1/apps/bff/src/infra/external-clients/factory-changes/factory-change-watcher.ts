@@ -81,6 +81,10 @@ export class FactoryChangeWatcher {
     this.publish('telemetry-changed')
   }
 
+  notifyPlanningChanged(): void {
+    this.publish('planning-changed')
+  }
+
   stop(): void {
     if (this.planningWatch !== null) {
       this.planningWatch.close()

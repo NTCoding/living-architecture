@@ -5,11 +5,13 @@ import type {
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import type { ReactElement } from 'react'
-import { EmptyState } from '../../design-system/primitives'
+import { EmptyState, type AgentSyncState } from '../../design-system/primitives'
 import { PlanningDocEditor, type DocumentSaveState } from './planning-doc-editor'
 
 /** @riviere-role ui-component */
 export interface ActiveDocumentColumnProps {
+  readonly stageLabel: string
+  readonly syncState: AgentSyncState
   readonly inlineThreads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly selectedThreadId: string | undefined
@@ -17,9 +19,10 @@ export interface ActiveDocumentColumnProps {
   readonly conflictMessage: string | undefined
   readonly expanded: boolean
   readonly notifyRequest: number
+  readonly onNotifyAgent: () => Promise<void> | void
   readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
   readonly onMarkDirty: () => void
-  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<void>
+  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<boolean>
   readonly onReloadLatest: () => Promise<void>
   readonly onStartCommentThread: (anchor: TextPassageAnchor) => void
   readonly onSelectThread: (threadId: string) => void
@@ -35,7 +38,7 @@ export function renderActiveDocumentColumn(
     return (
       <EmptyState
         title="Document missing"
-        description="This planning document file is not seeded yet."
+        description="The agent writes this document when the step before it is approved."
       />
     )
   }

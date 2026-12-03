@@ -1,0 +1,56 @@
+11 new items in 2026-11-29-software-factory-v1-implementation
+
+[c-39] comment · pages/5.3-stage-machine.md:44 · section "Three requests wake the agent"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-39
+  selected: "The agent does nothing until it is asked, and it is asked in 3 cases."
+  Nick: what about when I've edited an artifact and want to notify the agent?
+
+[c-40] comment · pages/5.3-stage-machine.md:46-56 · section "Three requests wake the agent"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-40
+  selected: "# the stage started, so write the questions"
+  Nick: ai slop makes no sense
+
+[c-41] comment · pages/5.3-stage-machine.md:46-56 · section "Three requests wake the agent"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-41
+  selected: "every question is answered, so write the version"
+  Nick: ai slop makes no sense
+
+[c-42] comment · pages/5.3-stage-machine.md:58 · section "Three requests wake the agent"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-42
+  selected: "Two of them ca"
+  Nick: the code sample above is not explained and makes no sense like ost of the thist on this page
+
+[c-43] comment · pages/5.3-stage-machine.md:60 · section "Three requests wake the agent"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-43
+  selected: "with the diff."
+  Nick: last question where?
+
+[c-44] comment · pages/5.3-stage-machine.md:60 · section "Three requests wake the agent"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-44
+  selected: "writes one request"
+  Nick: writing a request what does that mean?
+
+[c-45] comment · pages/5.3-stage-machine.md:83 · section "What the stage says"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-45
+  selected: "and it comes from the state"
+  Nick: you mean it shows the state? a line on a stage bar does not come from the state at all ever because that is incorrect grammar
+
+[c-46] comment · pages/5.3-stage-machine.md:83 · section "What the stage says"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-46
+  selected: "so the same words always mean the same thing."
+  Nick: vague random useless bullshit.
+
+[c-47] comment · pages/5.3-stage-machine.md:81 · section "What the stage says"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-47
+  selected: "What the stage says"
+  Nick: a stage says nothing, it can't speak
+
+[c-48] comment · pages/5.3-stage-machine.md:85-92 · section "What the stage says"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-48
+  selected: "The stage stands"
+  Nick: the stage stands what the fuck does that mean? this page is absolutely horrendous slop. I don't understand any of it. it's written like a fukcing insane mad man wrote it.
+
+[c-49] comment · pages/5.3-stage-machine.md:96 · section "Where each piece lives"
+  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/stage-machine.md#c-49
+  selected: "Where each piece lives"
+  Nick: piece of what?

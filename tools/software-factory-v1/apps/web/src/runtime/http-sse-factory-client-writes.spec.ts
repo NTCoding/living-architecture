@@ -167,4 +167,28 @@ describe('HttpSseFactoryClient writes', () => {
     expect(calls[0]?.url).toBe('/api/epics/epic-a/agent-edits/E-01/acknowledge')
     expect(notice.acknowledged).toBe(false)
   })
+
+  it('notifies the agent for a stage', async () => {
+    const client = new HttpSseFactoryClient()
+
+    const calls = stubFetch(() =>
+      jsonResponse({ agentRequests: [{ job: 'agent-notified', stage: 'prd' }] }),
+    )
+
+    const requests = await client.notifyAgent({ epicSlug: 'epic-a', stage: 'prd' })
+
+    expect(calls[0]?.url).toBe('/api/epics/epic-a/notify-agent')
+    expect(calls[0]?.init?.body).toBe('{"stage":"prd"}')
+    expect(requests).toStrictEqual([{ job: 'agent-notified', stage: 'prd' }])
+  })
+
+  it('fails with a factory http error when the notify-agent response breaks the contract', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() => jsonResponse({ wrong: true }))
+
+    await expect(client.notifyAgent({ epicSlug: 'epic-a', stage: 'prd' })).rejects.toThrow(
+      FactoryHttpError,
+    )
+  })
 })

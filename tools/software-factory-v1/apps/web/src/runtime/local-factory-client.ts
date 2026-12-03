@@ -30,6 +30,7 @@ import {
 } from '@software-factory/kanban-boards-use-cases'
 import type {
   AgentEditNoticeSnapshot,
+  AgentRequestSnapshot,
   CommentThreadSnapshot,
   EpicSnapshot,
   PlanningDocumentSnapshot,
@@ -52,6 +53,7 @@ import {
   ListEpics,
   LocalStoragePlanningStorageClient,
   MarkCommentThreadRead,
+  NotifyAgentOfDocumentEdits,
   PlanningDocumentLoader,
   ReadPlanningDocument,
   ReopenCommentThread,
@@ -343,6 +345,14 @@ export class LocalFactoryClient implements FactoryClient {
   }): Promise<AgentEditNoticeSnapshot> {
     const result = await new AcknowledgeAgentEdit(this.epicRepository).execute(input)
     return result.notice
+  }
+
+  async notifyAgent(input: {
+    readonly epicSlug: string
+    readonly stage: PlanningStage
+  }): Promise<readonly AgentRequestSnapshot[]> {
+    const result = await new NotifyAgentOfDocumentEdits(this.epicRepository).execute(input)
+    return result.agentRequests
   }
 
   async resetDemoData(): Promise<void> {

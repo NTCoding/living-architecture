@@ -8,7 +8,7 @@ import {
 } from './support/text-contrast'
 
 const EPIC = 'software-factory-ux'
-const MARGIN_VIEWPORT = '[data-plate-viewport="threads"]'
+const WORKSPACE_SCROLLER_ANCHOR = '[data-plate-area="threads"]'
 const RESOLVED_THREAD_IDS = ['T-03', 'T-06', 'T-09', 'T-12', 'T-15', 'T-18', 'T-21', 'T-24']
 const UNBROKEN_WORD = /\S{200}/
 const VIEWPORTS = [
@@ -98,25 +98,40 @@ async function marginViewportSizes(): Promise<{
   readonly scrollHeight: number
 }> {
   return page.evaluate((selector: string) => {
-    const viewport = document.querySelector(selector)
+    const scrollsOnItsOwn = (element: Element): boolean =>
+      element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === 'auto'
+    const nearestScroller = (element: Element | null): Element | null => {
+      if (element === null || scrollsOnItsOwn(element)) {
+        return element
+      }
+      return nearestScroller(element.parentElement)
+    }
+    const anchor = document.querySelector(selector)
+    const viewport = nearestScroller(anchor)
     if (viewport === null) {
-      throw new FactoryE2eExpectationError('The comment margin viewport is missing.')
+      return { clientHeight: 0, scrollHeight: 0 }
     }
     return { clientHeight: viewport.clientHeight, scrollHeight: viewport.scrollHeight }
-  }, MARGIN_VIEWPORT)
+  }, WORKSPACE_SCROLLER_ANCHOR)
 }
 
 async function marginScrollHeight(): Promise<number> {
-  return (await marginViewportSizes()).scrollHeight
+  return page.evaluate((selector: string) => {
+    const area = document.querySelector(selector)
+    if (area === null) {
+      throw new FactoryE2eExpectationError('The comment margin plate area is missing.')
+    }
+    return area.scrollHeight
+  }, WORKSPACE_SCROLLER_ANCHOR)
 }
 
 async function waitForMarginGrowth(previousScrollHeight: number): Promise<void> {
   await page.waitForFunction(
     (input: { readonly selector: string; readonly previousScrollHeight: number }) => {
-      const viewport = document.querySelector(input.selector)
-      return viewport !== null && viewport.scrollHeight !== input.previousScrollHeight
+      const area = document.querySelector(input.selector)
+      return area !== null && area.scrollHeight !== input.previousScrollHeight
     },
-    { selector: MARGIN_VIEWPORT, previousScrollHeight },
+    { selector: WORKSPACE_SCROLLER_ANCHOR, previousScrollHeight },
     { timeout: 20000 },
   )
 }
@@ -229,7 +244,7 @@ describe('the factory web app on the live BFF', () => {
     expect(await page.getByRole('button', { name: 'EP-15' }).getAttribute('aria-haspopup')).toBe(
       'menu',
     )
-    expect(await page.getByRole('button', { name: 'The agent has read this page' }).count()).toBe(1)
+    expect(await page.getByRole('button', { name: 'Agent synced' }).count()).toBe(1)
     expect(await page.getByRole('button', { name: /save/i }).count()).toBe(0)
     expect(await page.getByText('unsaved').count()).toBe(0)
   })
@@ -264,10 +279,10 @@ describe('the factory web app on the live BFF', () => {
     await open(`/epics/${EPIC}?doc=prd`)
     await waitForText('Stages (8)')
 
-    // At 1024 by 700 the document column is taller than its row and scrolls on its own, so the
-    // plates have to follow the column rather than the page. Scrolling it must not leave a plate
-    // behind: the plate that was level stays level and none drifts above the passage it is about.
-    await page.setViewportSize({ width: 1024, height: 700 })
+    // At 1440 by 700 the workspace row keeps its margin open while being taller than its viewport
+    // and scrolling inside its one scroll container, so the margin plates move with the prose
+    // passages and never drift.
+    await page.setViewportSize({ width: 1440, height: 700 })
     await page.waitForTimeout(400)
     const columnOffsets = await plateOffsetsFromPassages()
 

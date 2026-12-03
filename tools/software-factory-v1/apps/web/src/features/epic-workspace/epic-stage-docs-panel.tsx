@@ -6,8 +6,8 @@ import type {
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from 'react'
-import { CrystallisingSheet } from '../../design-system/primitives'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactElement } from 'react'
+import { CrystallisingSheet, type AgentSyncState } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import type {
   FactoryEpicWorkspaceData,
@@ -27,8 +27,6 @@ import { MilestoneTicketsPanel } from './milestone-tickets-panel'
 import { marginFitsRow } from './margin-seat'
 import { arePlateMeasurementsEqual } from './passage-alignment'
 
-// Task creation writes no document: it creates the GitHub milestone and one issue per deliverable,
-// so the column shows the tickets that step made instead of the plan the step before it wrote.
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
 
 function RailExpandButton({
@@ -55,6 +53,26 @@ function RailExpandButton({
   )
 }
 
+function resolveDocumentSyncState(input: {
+  readonly hasUnnotifiedEdits: boolean
+  readonly workspace: FactoryEpicWorkspaceData
+  readonly selectedRailRow: PlanningStageRailRow | undefined
+}): AgentSyncState {
+  if (input.hasUnnotifiedEdits) {
+    return 'desynced'
+  }
+  const stage = input.selectedRailRow?.stage
+  if (
+    stage !== undefined &&
+    input.workspace.agentRequests.some(
+      (request) => request.job === 'agent-notified' && request.stage === stage,
+    )
+  ) {
+    return 'notified'
+  }
+  return 'synced'
+}
+
 /** @riviere-role ui-component */
 export interface EpicStageDocsPanelProps {
   readonly workspace: FactoryEpicWorkspaceData
@@ -70,7 +88,7 @@ export interface EpicStageDocsPanelProps {
   readonly onSelectStage: (stage: PlanningStage) => void
   readonly onSelectThread: (threadId: string) => void
   readonly onMarkDirty: () => void
-  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<void>
+  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<boolean>
   readonly resetDocumentFeedback: () => void
   readonly reloadWorkspace: () => Promise<void>
   readonly runBusyAction: (task: () => Promise<void>) => Promise<void>
@@ -99,24 +117,26 @@ export function EpicStageDocsPanel({
   const { client } = useFactoryRuntime()
   const [railOpen, setRailOpen] = useState(true)
   const [threadsOpen, setThreadsOpen] = useState(true)
+  const [showResolved, setShowResolved] = useState(false)
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
   const [approvalRefusal, setApprovalRefusal] = useState<string | undefined>(undefined)
-  // The bar's notify control asks the editor to send the draft it is holding;
-  // each request is one bump of this count.
-  const [notifyRequest, setNotifyRequest] = useState(0)
-  // Only pressing the sync control tells the agent about an edit. Typing and the autosave that
-  // follows it say nothing to the agent, so they may not turn the control green again.
-  const [draftNotified, setDraftNotified] = useState(true)
+  const [hasUnnotifiedEdits, setHasUnnotifiedEdits] = useState(false)
   const [passageTops, setPassageTops] = useState<Readonly<Record<string, number>>>({})
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
   const [rowWidth, setRowWidth] = useState<number | undefined>(undefined)
   const epicSlug = workspace.epic.slug
-  const docInlineThreads = workspace.threads.filter(
-    (thread) => thread.docType === activeDocType && thread.anchorState === 'attached',
+  const docThreads = useMemo(
+    () => workspace.threads.filter((thread) => thread.docType === activeDocType),
+    [workspace.threads, activeDocType],
   )
-  const openCommentCount = workspace.threads.filter(
-    (thread) => thread.docType === activeDocType && thread.status === 'open',
-  ).length
+  const docInlineThreads = useMemo(
+    () =>
+      (showResolved ? docThreads : docThreads.filter((thread) => thread.status === 'open')).filter(
+        (thread) => thread.anchorState === 'attached',
+      ),
+    [docThreads, showResolved],
+  )
+  const openCommentCount = docThreads.filter((thread) => thread.status === 'open').length
   const questionnaire = resolveQuestionnaireView({
     questions: workspace.questions,
     selectedRailRow,
@@ -125,9 +145,18 @@ export function EpicStageDocsPanel({
     questionnaire === undefined
       ? resolveCrystallisingDraft({ row: selectedRailRow, activeDocument })
       : undefined
+  const syncState = resolveDocumentSyncState({
+    hasUnnotifiedEdits,
+    workspace,
+    selectedRailRow,
+  })
+  const stageLabel =
+    selectedRailRow === undefined
+      ? activeDocType.toUpperCase()
+      : `Stage ${String(selectedRailRow.ordinal).padStart(2, '0')} · ${selectedRailRow.label}`
 
   useEffect(() => {
-    setDraftNotified(true)
+    setHasUnnotifiedEdits(false)
   }, [epicSlug, activeDocType])
 
   useLayoutEffect(() => {
@@ -145,9 +174,6 @@ export function EpicStageDocsPanel({
     }
   }, [rowElement])
 
-  // A row too narrow for the margin gives its seat back to the prose and the reader opens it again
-  // from the row's own control. The width is what closes it, so a reader who opens it at that width
-  // keeps it open until the row is measured again.
   useEffect(() => {
     if (!marginFitsRow(rowWidth)) {
       setThreadsOpen(false)
@@ -167,12 +193,27 @@ export function EpicStageDocsPanel({
 
   function handleSelectThread(threadId: string): void {
     setThreadsOpen(true)
+    const clicked = docThreads.find((thread) => thread.id === threadId)
+    if (clicked?.status === 'resolved') {
+      setShowResolved(true)
+    }
     onSelectThread(threadId)
   }
 
   function handleMarkDirty(): void {
-    setDraftNotified(false)
+    setHasUnnotifiedEdits(true)
     onMarkDirty()
+  }
+
+  async function handleNotifyAgent(): Promise<void> {
+    if (selectedRailRow === undefined) {
+      setHasUnnotifiedEdits(false)
+      return
+    }
+    await runBusyAction(async () => {
+      await client.notifyAgent({ epicSlug, stage: selectedRailRow.stage })
+      setHasUnnotifiedEdits(false)
+    })
   }
 
   async function handleCreateThread(body: string): Promise<void> {
@@ -192,8 +233,6 @@ export function EpicStageDocsPanel({
   }
 
   function renderStageBody(): ReactElement {
-    // Planning is finished at the last stage: there is no artefact to edit there, so the column
-    // says planning is done instead of opening an editor on a document that stage never wrote.
     if (selectedRailRow?.ordinal === workspace.stageRail.length) {
       return <EpicCompletionSummary />
     }
@@ -202,26 +241,20 @@ export function EpicStageDocsPanel({
     }
     if (questionnaire !== undefined) {
       return (
-        <div className="cad-paper-surface">
-          <div className="px-6 pt-4 pb-4">
-            <div className="cad-prose-measure mx-auto">
-              <QuestionnairePanel
-                questionnaire={questionnaire}
-                busy={busy}
-                onSendAnswers={async (answers) => {
-                  await runBusyAction(async () => {
-                    await client.sendPlanningStageAnswers({
-                      epicSlug,
-                      stage: questionnaire.stage,
-                      answers,
-                    })
-                    await reloadWorkspace()
-                  })
-                }}
-              />
-            </div>
-          </div>
-        </div>
+        <QuestionnairePanel
+          questionnaire={questionnaire}
+          busy={busy}
+          onSendAnswers={async (answers) => {
+            await runBusyAction(async () => {
+              await client.sendPlanningStageAnswers({
+                epicSlug,
+                stage: questionnaire.stage,
+                answers,
+              })
+              await reloadWorkspace()
+            })
+          }}
+        />
       )
     }
     if (crystallisingDraft !== undefined) {
@@ -237,13 +270,16 @@ export function EpicStageDocsPanel({
       )
     }
     return renderActiveDocumentColumn(activeDocument, {
+      stageLabel,
+      syncState,
       inlineThreads: docInlineThreads,
       agentEdits: workspace.agentEdits,
       selectedThreadId,
       saveState,
       conflictMessage,
       expanded: !threadsOpen,
-      notifyRequest,
+      notifyRequest: 0,
+      onNotifyAgent: handleNotifyAgent,
       onPassageTopsChange: handlePassageTopsChange,
       onMarkDirty: handleMarkDirty,
       onSaveMarkdown,
@@ -259,11 +295,14 @@ export function EpicStageDocsPanel({
     })
   }
 
+  function runThreadAction(action: (threadId: string) => Promise<unknown>): (threadId: string) => Promise<void> {
+    return (threadId) =>
+      runBusyAction(async () => {
+        await action(threadId)
+      })
+  }
+
   function renderCommentMargin(): ReactElement {
-    // A step with no document has nothing to comment on, so its margin column stays empty: no plate,
-    // no border, no header. The space is held open rather than given back to the centre column,
-    // because a column that widens here would move the card sideways on the one step where the
-    // reader is meant to see the same page they saw on the step before it.
     if (selectedRailRow?.documentType === undefined) {
       return <div aria-hidden="true" className="cad-comment-margin-column" />
     }
@@ -287,6 +326,8 @@ export function EpicStageDocsPanel({
         draftAnchor={draftAnchor}
         passageTops={passageTops}
         busy={busy}
+        showResolved={showResolved}
+        onShowResolvedChange={setShowResolved}
         onSelectThread={onSelectThread}
         onCreateThread={handleCreateThread}
         onCancelDraftThread={() => {
@@ -304,21 +345,9 @@ export function EpicStageDocsPanel({
             }
           })
         }}
-        onMarkThreadRead={(threadId) =>
-          runBusyAction(async () => {
-            await client.markCommentThreadRead({ epicSlug, threadId })
-          })
-        }
-        onResolveThread={(threadId) =>
-          runBusyAction(async () => {
-            await client.resolveCommentThread({ epicSlug, threadId })
-          })
-        }
-        onReopenThread={(threadId) =>
-          runBusyAction(async () => {
-            await client.reopenCommentThread({ epicSlug, threadId })
-          })
-        }
+        onMarkThreadRead={runThreadAction((threadId) => client.markCommentThreadRead({ epicSlug, threadId }))}
+        onResolveThread={runThreadAction((threadId) => client.resolveCommentThread({ epicSlug, threadId }))}
+        onReopenThread={runThreadAction((threadId) => client.reopenCommentThread({ epicSlug, threadId }))}
         onCollapse={() => {
           setThreadsOpen(false)
         }}
@@ -364,12 +393,7 @@ export function EpicStageDocsPanel({
               stageCount={workspace.stageRail.length}
               openCommentCount={openCommentCount}
               busy={busy}
-              agentHasRead={draftNotified}
               errorMessage={approvalRefusal}
-              onNotifyAgent={() => {
-                setDraftNotified(true)
-                setNotifyRequest((request) => request + 1)
-              }}
               onApprove={() => {
                 void runBusyAction(async () => {
                   try {
@@ -388,7 +412,6 @@ export function EpicStageDocsPanel({
         {renderStageBody()}
       </div>
 
-      {/* The margin belongs to a step that has a document to comment on, and only that step. */}
       <div className="col-start-4">{renderCommentMargin()}</div>
     </div>
   )

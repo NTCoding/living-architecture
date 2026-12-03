@@ -1,0 +1,29 @@
+{
+  "id": "be041975c",
+  "name": "Wait on mockup review",
+  "command": "cd /Users/nicktune && scratch-pad wait --until t-64 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick on the moved controls and the working dot",
+  "status": "killed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/be041975c.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796057862450,
+  "endTime": 1796057887040,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 82980,
+  "bytesWritten": 90,
+  "isAgent": false,
+  "surviveReload": false,
+  "error": "Killed during Pi session shutdown (quit)",
+  "notified": false,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

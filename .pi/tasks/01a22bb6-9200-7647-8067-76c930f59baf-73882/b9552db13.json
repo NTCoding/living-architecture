@@ -1,0 +1,28 @@
+{
+  "id": "b9552db13",
+  "name": "Wait on step 1 review",
+  "command": "cd /Users/nicktune && scratch-pad wait --until c-27 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick on the corrected questionnaire",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22bb6-9200-7647-8067-76c930f59baf-73882/b9552db13.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796039500405,
+  "endTime": 1796039748776,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 30012,
+  "bytesWritten": 1666,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

@@ -234,4 +234,31 @@ describe('comment plate alignment', () => {
 
     spin.mockRestore()
   })
+
+  it('keeps passage and plate layer tops invariant across scrolls inside a workspace row', () => {
+    const row = document.createElement('div')
+    row.setAttribute('data-workspace-row', '')
+    const editor = document.createElement('div')
+    const passage = document.createElement('span')
+    passage.setAttribute('data-thread-id', 'T-01')
+    editor.append(passage)
+    const plateLayer = document.createElement('div')
+    row.append(editor, plateLayer)
+
+    stubGeometry(row, { top: 70, height: 1200 })
+    stubGeometry(passage, { top: 600, height: 23 })
+    stubGeometry(plateLayer, { top: 150, height: 500 })
+    const initialPassageTop = readPassageTops(editor)['T-01']
+    const initialLayerTop = readPlateLayerTop(plateLayer)
+
+    const scrolledBy = 240
+    stubGeometry(row, { top: 70 - scrolledBy, height: 1200 })
+    stubGeometry(passage, { top: 600 - scrolledBy, height: 23 })
+    stubGeometry(plateLayer, { top: 150 - scrolledBy, height: 500 })
+
+    expect(initialPassageTop).toBe(530)
+    expect(initialLayerTop).toBe(80)
+    expect(readPassageTops(editor)['T-01']).toBe(initialPassageTop)
+    expect(readPlateLayerTop(plateLayer)).toBe(initialLayerTop)
+  })
 })

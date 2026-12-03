@@ -1,0 +1,28 @@
+{
+  "id": "bb9defbd0",
+  "name": "wait on unread state task",
+  "command": "scratch-pad wait --until t-101 --pad 2026-11-29-software-factory-v1-implementation",
+  "status": "killed",
+  "outputPath": ".pi/tasks/01a2326c-e41b-71db-bada-08dd120c40f1-93845/bb9defbd0.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796173416561,
+  "endTime": 1796205426550,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 70191,
+  "bytesWritten": 90,
+  "isAgent": false,
+  "surviveReload": false,
+  "error": "Killed during Pi session shutdown (quit)",
+  "notified": false,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

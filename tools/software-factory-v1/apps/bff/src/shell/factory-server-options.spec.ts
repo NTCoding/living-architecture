@@ -58,6 +58,12 @@ describe('parseFactoryServerOptions', () => {
     })
   })
 
+  it('reads --issues-file when provided', () => {
+    const options = optionsOf(['--issue-tracker', 'fixture', '--issues-file', '/sandbox/issues.json'])
+
+    expect(options['issuesFilePath']).toBe('/sandbox/issues.json')
+  })
+
   it('rejects a flag without a value', () => {
     expect(parseFactoryServerOptions(['--port'])).toStrictEqual({
       ok: false,

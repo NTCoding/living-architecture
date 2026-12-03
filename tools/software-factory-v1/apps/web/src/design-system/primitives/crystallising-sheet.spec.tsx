@@ -4,7 +4,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { CrystallisingSheet, type CrystallisingSheetProps } from './index'
 
-const MESSAGE = 'Writing the draft. You can leave.'
+const MESSAGE =
+  'The agent is writing the draft. You can leave this page; the draft will be here when you come back.'
 const TEXT_SIZE_PATTERN = /text-\[(?<pixels>\d+(?:\.\d+)?)px\]/g
 const REDUCED_MOTION_MARKER = '@media (prefers-reduced-motion: reduce)'
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
@@ -12,7 +13,7 @@ const MOCKUP_CSS = readFileSync(resolve('src/design-system/tokens/working-cad-mo
 
 const SHEET: CrystallisingSheetProps = {
   heading: 'Technical Architecture',
-  subLabel: 'Crystallising your answers',
+  subLabel: 'Reading your answers',
   signalLabel: 'PREPARING',
   sectionTitles: ['Scope', 'Ownership and boundaries'],
   message: MESSAGE,
@@ -34,7 +35,7 @@ describe('crystallising sheet', () => {
     render(<CrystallisingSheet {...SHEET} />)
 
     expect(screen.getByRole('heading', { name: 'Technical Architecture' })).toBeInTheDocument()
-    expect(screen.getByText('Crystallising your answers')).toBeInTheDocument()
+    expect(screen.getByText('Reading your answers')).toBeInTheDocument()
     expect(screen.getByText(MESSAGE)).toBeInTheDocument()
   })
 

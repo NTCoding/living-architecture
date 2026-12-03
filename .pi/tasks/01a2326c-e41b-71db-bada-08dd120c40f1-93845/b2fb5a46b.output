@@ -1,0 +1,13 @@
+1 new item in 2026-11-29-software-factory-v1-implementation
+
+[c-121] comment · task 26: Look at the unread chip
+  earlier: 2 messages (scratch-pad show --pad 2026-11-29-software-factory-v1-implementation c-121)
+  Nick: ok, so do 1 more task. A full end to end run of creating a new prd in the sandbox. Create a screenshot of every step and interaction and put all of the results on a single page in the scratchpad so I can verify the full end-to-end flow without testing myself.
+    
+    in addition add another task for the in progress section. My user goal is this: I want to see what is in progress and what I need to do next. So I want to look at tasks in the todo column and start work on it? how do I do that?
+    
+    Or when I've done the human review, how do I signal that the PR is closed? or is there an automatic watch doing that?
+    
+    So create the UX walkthrough section with those 2 subpages. They might end up becoming the product documenation
+
+there aren't any links because the server isn't running (scratch-pad start --pad 2026-11-29-software-factory-v1-implementation)

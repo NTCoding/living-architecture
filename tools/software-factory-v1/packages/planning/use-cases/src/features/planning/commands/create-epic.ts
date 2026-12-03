@@ -56,6 +56,7 @@ export class CreateEpic {
       summary: input.summary.trim(),
       nowIso,
     })
+    epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
     await this.epics.saveNew(epic)
     return {
       epic: epic.toSnapshot(),

@@ -20,13 +20,13 @@ function createMemoryStorage(): KeyValueStorage {
 
 class MissingQuestionnaireCardError extends Error {
   constructor() {
-    super('Expected the questionnaire to sit in the document card.')
+    super('Expected the questionnaire to sit in the Option 3 Deep Navy Crown sheet.')
     this.name = 'MissingQuestionnaireCardError'
   }
 }
 
 function requireQuestionnaireCard(heading: HTMLElement | null): HTMLElement {
-  const card = heading?.closest('.cad-paper-surface')
+  const card = heading?.closest('.cad-read-crown-sheet')
   if (!(card instanceof HTMLElement)) {
     throw new MissingQuestionnaireCardError()
   }
@@ -34,7 +34,7 @@ function requireQuestionnaireCard(heading: HTMLElement | null): HTMLElement {
 }
 
 describe('questionnaire card', () => {
-  it('draws the questionnaire on the paper card the draft uses, with the send inside it', async () => {
+  it('draws the questionnaire on the Option 3 Deep Navy Crown sheet with the send button inside it', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
@@ -46,14 +46,18 @@ describe('questionnaire card', () => {
     expect(within(card).getAllByRole('textbox')).toHaveLength(3)
   })
 
-  it('opens the problem definition on nothing but the epic’s title and summary', async () => {
+  it('opens the problem definition on the card’s questions with a clean count line and no first-attempt block', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
 
-    await screen.findByRole('heading', { name: 'Problem definition' })
+    const card = requireQuestionnaireCard(
+      await screen.findByRole('heading', { name: 'Problem definition' }),
+    )
+    const countLine = within(card).getByText(/^\d+ questions · \d+ answered$/u)
 
-    expect(screen.queryByText('The agent’s first attempt')).not.toBeInTheDocument()
+    expect(countLine.tagName).toBe('P')
+    expect(within(card).queryByText('The agent’s first attempt')).not.toBeInTheDocument()
   })
 
   it('hands the answered round to the agent from the card, and the stage moves on in one voice', async () => {

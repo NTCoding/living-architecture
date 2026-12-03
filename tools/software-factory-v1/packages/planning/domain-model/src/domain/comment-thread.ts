@@ -120,3 +120,40 @@ export class CommentThread {
     return this.snapshot
   }
 }
+
+/** @riviere-role value-object */
+export class CommentThreadCollection {
+  declare private readonly brand: 'CommentThreadCollection'
+
+  private constructor(private readonly items: readonly CommentThread[]) {}
+
+  static fromThreads(items: readonly CommentThread[]): CommentThreadCollection {
+    return new CommentThreadCollection(items)
+  }
+
+  reconcileWithDocument(input: {
+    readonly docType: PlanningDocumentType
+    readonly markdown: string
+    readonly nowIso: string
+  }): {
+    readonly threads: readonly CommentThread[]
+    readonly detachedThreadIds: readonly string[]
+  } {
+    const detachedThreadIds: string[] = []
+    const updated = this.items.map((thread) => {
+      const current = thread.toSnapshot()
+      if (current.docType !== input.docType) {
+        return thread
+      }
+      const reconciled = thread.reconcileWithMarkdown(input.markdown, input.nowIso)
+      if (
+        current.anchorState !== 'detached' &&
+        reconciled.toSnapshot().anchorState === 'detached'
+      ) {
+        detachedThreadIds.push(current.id)
+      }
+      return reconciled
+    })
+    return { threads: updated, detachedThreadIds }
+  }
+}

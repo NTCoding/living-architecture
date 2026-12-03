@@ -1,0 +1,28 @@
+{
+  "id": "bee393291",
+  "name": "Scratch pad wait (testing)",
+  "command": "scratch-pad wait --until t-29 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Waiting for Nick to finish trying the Living CAD UI in the browser, or to leave comments/decisions.",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a22976-ca85-7705-b9e9-423a0223cddc-92819/bee393291.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1795992028481,
+  "endTime": 1795992042588,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 92941,
+  "bytesWritten": 527,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

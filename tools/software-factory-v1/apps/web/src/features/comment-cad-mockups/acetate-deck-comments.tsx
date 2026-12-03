@@ -70,7 +70,7 @@ export function AcetateDeckComments({
     orderedSlots.find((slot) => slot.comment.id !== activeSlot.comment.id) ?? slots.maintainer
 
   return (
-    <div className="flex items-stretch gap-5 pb-4">
+    <div className="cad-comment-pair-grid pb-4">
       <CadMockupDocumentColumn
         activeAnchorId={activeSlot.comment.id}
         onSelectAnchor={setActiveId}
@@ -87,7 +87,7 @@ export function AcetateDeckComments({
           />
         }
       />
-      <aside aria-label="Layered acetate deck comments" className="w-[376px] shrink-0">
+      <aside aria-label="Layered acetate deck comments" className="min-w-0">
         <div className="mb-2.5 flex items-center justify-between px-1">
           <CadCommentCounts comments={orderedSlots.map((slot) => slot.comment)} />
           <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">

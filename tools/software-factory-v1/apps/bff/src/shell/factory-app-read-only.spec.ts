@@ -113,6 +113,17 @@ describe('read only factory routes', () => {
     expect((await parseJsonBody(readOnlyErrorSchema, response)).error.code).toBe('read-only')
   })
 
+  it('refuses to notify the agent', async () => {
+    const { running } = await fixture()
+
+    const response = await running.app.request(`/api/epics/${EPIC}/notify-agent`, {
+      method: 'POST',
+      body: JSON.stringify({ stage: 'prd' }),
+    })
+
+    expect((await parseJsonBody(readOnlyErrorSchema, response)).error.code).toBe('read-only')
+  })
+
   it('still serves the boards and the documents', async () => {
     const { running } = await fixture()
 

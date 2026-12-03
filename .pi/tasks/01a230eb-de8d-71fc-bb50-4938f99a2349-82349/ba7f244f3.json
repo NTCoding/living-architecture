@@ -1,0 +1,28 @@
+{
+  "id": "ba7f244f3",
+  "name": "Scratch pad wait",
+  "command": "scratch-pad wait --until t-99 --pad 2026-11-29-software-factory-v1-implementation",
+  "description": "Wait for Nick while the gate bar is fixed.",
+  "status": "completed",
+  "outputPath": ".pi/tasks/01a230eb-de8d-71fc-bb50-4938f99a2349-82349/ba7f244f3.output",
+  "cwd": "/Users/nicktune/.gemini/antigravity/worktrees/living-architecture/software_factory_implementation_plan",
+  "startTime": 1796122732783,
+  "endTime": 1796134928908,
+  "exitCode": 0,
+  "signal": null,
+  "pid": 44684,
+  "bytesWritten": 405,
+  "isAgent": false,
+  "surviveReload": false,
+  "notified": true,
+  "notifyOnCompletion": true,
+  "triggerOnCompletion": true,
+  "shellPolicy": {
+    "policy": "inherit",
+    "executable": "/bin/zsh",
+    "argvPrefix": [
+      "-c"
+    ],
+    "dialect": "posix"
+  }
+}

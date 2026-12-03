@@ -33,6 +33,9 @@ export class ReplyToCommentThread {
       ...(input.messageId === undefined ? {} : { messageId: input.messageId }),
       nowIso,
     })
+    if (input.author === 'human') {
+      epic.requestAgentWork({ job: 'comment-raised', stage: epic.toSnapshot().stage })
+    }
     await this.epics.save(epic)
     return { thread }
   }

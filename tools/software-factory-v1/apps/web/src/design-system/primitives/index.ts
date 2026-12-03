@@ -1,3 +1,8 @@
+export {
+  AgentSyncControl,
+  type AgentSyncControlProps,
+  type AgentSyncState,
+} from './agent-sync-control'
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './button'
 export { CadCard, type CadCardProps } from './cad-card'
 export { DataTable, type DataTableProps, type DataTableRow } from './cad-table'
@@ -15,11 +20,6 @@ export {
 export { GlassPanel, type GlassPanelProps } from './glass-panel'
 export { LayerRail, type LayerRailNavItem, type LayerRailProps } from './layer-rail'
 export { Modal, type ModalProps } from './modal'
-export {
-  NotifyAgentButton,
-  type NotifyAgentButtonProps,
-  type NotifyAgentState,
-} from './notify-agent-button'
 export {
   SegmentedControl,
   type SegmentedControlOption,
