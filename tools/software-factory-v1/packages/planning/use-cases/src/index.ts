@@ -73,6 +73,7 @@ export {
   type WritePlanningDocumentInput,
   type WritePlanningDocumentResult,
 } from './features/planning/commands/write-planning-document'
+export { AgentRequestNotFoundError } from './features/planning/data-access/planning/agent-request-not-found-error'
 export { DuplicateEpicError } from './features/planning/data-access/planning/duplicate-epic-error'
 export { EpicNotFoundError } from './features/planning/data-access/planning/epic-not-found-error'
 export { EpicRepository } from './features/planning/data-access/planning/epic-repository'

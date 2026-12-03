@@ -16,6 +16,15 @@ class WaitFailureError extends Error {
 
 const temporaryDirectories: string[] = []
 
+function openingRound() {
+  return [1, 2, 3, 4].map((position) => ({
+    id: `q-${String(position)}`,
+    round: 1,
+    question: `What is the biggest delivery risk, part ${String(position)}?`,
+    why: 'Captures mitigation criteria in the PRD.',
+  }))
+}
+
 async function createSeededArtifacts(): Promise<string> {
   const root = mkdtempSync(path.join(tmpdir(), 'bff-agent-wait-'))
   temporaryDirectories.push(root)
@@ -114,7 +123,7 @@ describe('BFF agent wait, completion, question publishing, and agent threads', (
         body: JSON.stringify({ job: 'agent-notified', stage: 'prd' }),
       },
     )
-    expect(await jsonOf(complete)).toStrictEqual({ completed: true, agentRequests: [] })
+    expect(await jsonOf(complete)).toStrictEqual({ agentRequests: [] })
 
     const afterComplete = await app.request(
       'http://localhost/api/agent/wait?epic=software-factory-ux&timeoutMs=30',
@@ -130,16 +139,7 @@ describe('BFF agent wait, completion, question publishing, and agent threads', (
       {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          questions: [
-            {
-              id: 'q-risk',
-              round: 1,
-              question: 'What is the biggest delivery risk?',
-              why: 'Captures mitigation criteria in the PRD.',
-            },
-          ],
-        }),
+        body: JSON.stringify({ questions: openingRound() }),
       },
     )
     expect(publishResponse.status).toBe(200)
@@ -162,6 +162,63 @@ describe('BFF agent wait, completion, question publishing, and agent threads', (
       'http://localhost/api/agent/wait?epic=software-factory-ux&timeoutMs=30',
     )
     expect(await jsonOf(waitAfter)).toStrictEqual({ status: 'timeout', items: [] })
+  })
+
+  it('refuses a round the stage cannot open on, naming the round and its size', async () => {
+    const { app } = await createSubject()
+
+    const response = await app.request(
+      'http://localhost/api/epics/software-factory-ux/questions/prd',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ questions: openingRound().slice(0, 3) }),
+      },
+    )
+
+    expect(response.status).toBe(400)
+    expect(await jsonOf(response)).toStrictEqual({
+      error: {
+        code: 'invalid-round',
+        message: "A stage opens on 4 questions, and round 1 of 'prd' holds 3.",
+      },
+    })
+  })
+
+  it('names a request the agent completes a second time instead of accepting it again', async () => {
+    const { app } = await createSubject()
+    await app.request('http://localhost/api/epics/software-factory-ux/notify-agent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ stage: 'prd' }),
+    })
+    const first = await app.request(
+      'http://localhost/api/epics/software-factory-ux/agent-requests/complete',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ job: 'agent-notified', stage: 'prd' }),
+      },
+    )
+    expect(first.status).toBe(200)
+
+    const second = await app.request(
+      'http://localhost/api/epics/software-factory-ux/agent-requests/complete',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ job: 'agent-notified', stage: 'prd' }),
+      },
+    )
+
+    expect(second.status).toBe(409)
+    expect(await jsonOf(second)).toStrictEqual({
+      error: {
+        code: 'nothing-to-complete',
+        message:
+          "Epic 'software-factory-ux' has no 'agent-notified' request waiting for stage 'prd', so the agent completed it already or never asked for it.",
+      },
+    })
   })
 
   it('validates agent wait queries, stage question inputs, and read-only mode', async () => {

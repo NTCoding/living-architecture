@@ -1,5 +1,6 @@
 import { AGENT_REQUEST_JOBS, PLANNING_STAGES } from '@software-factory/planning-published-language'
 import {
+  AgentRequestNotFoundError,
   EpicNotFoundError,
   type CompleteAgentRequest,
   type ListPendingAgentWork,
@@ -90,6 +91,9 @@ export function createCompleteAgentRequestEntrypoint(
     } catch (error) {
       if (error instanceof EpicNotFoundError) {
         return notFoundResponse(context, error.message)
+      }
+      if (error instanceof AgentRequestNotFoundError) {
+        return errorResponse(context, 409, 'nothing-to-complete', error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

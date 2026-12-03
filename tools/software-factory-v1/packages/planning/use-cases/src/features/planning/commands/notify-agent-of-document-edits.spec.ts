@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AgentRequestNotFoundError,
   CompleteAgentRequest,
   EpicRepository,
   EpicWorkspaceLoader,
@@ -33,28 +34,47 @@ describe('NotifyAgentOfDocumentEdits, CompleteAgentRequest, and LinkEpicGithubIs
     expect(workspace.agentRequests).toStrictEqual([{ job: 'agent-notified', stage: 'prd' }])
   })
 
-  it('completes matching agent requests and ignores absent requests', async () => {
+  it('completes a matching agent request and names a request that is not waiting', async () => {
     const { epics } = setupStack()
     await new NotifyAgentOfDocumentEdits(epics).execute({
       epicSlug: 'software-factory-ux',
       stage: 'prd',
     })
 
-    const skipped = await new CompleteAgentRequest(epics).execute({
-      epicSlug: 'software-factory-ux',
-      job: 'answers-sent',
-      stage: 'prd',
-    })
+    await expect(
+      new CompleteAgentRequest(epics).execute({
+        epicSlug: 'software-factory-ux',
+        job: 'answers-sent',
+        stage: 'prd',
+      }),
+    ).rejects.toThrow(AgentRequestNotFoundError)
     const completed = await new CompleteAgentRequest(epics).execute({
       epicSlug: 'software-factory-ux',
       job: 'agent-notified',
       stage: 'prd',
     })
-
-    expect(skipped.completed).toBe(false)
-    expect(skipped.agentRequests).toStrictEqual([{ job: 'agent-notified', stage: 'prd' }])
-    expect(completed.completed).toBe(true)
     expect(completed.agentRequests).toStrictEqual([])
+  })
+
+  it('refuses to complete the same request twice', async () => {
+    const { epics } = setupStack()
+    await new NotifyAgentOfDocumentEdits(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+    })
+    await new CompleteAgentRequest(epics).execute({
+      epicSlug: 'software-factory-ux',
+      job: 'agent-notified',
+      stage: 'prd',
+    })
+
+    await expect(
+      new CompleteAgentRequest(epics).execute({
+        epicSlug: 'software-factory-ux',
+        job: 'agent-notified',
+        stage: 'prd',
+      }),
+    ).rejects.toThrow(AgentRequestNotFoundError)
   })
 
   it('links a GitHub milestone and issue numbers onto the epic', async () => {
