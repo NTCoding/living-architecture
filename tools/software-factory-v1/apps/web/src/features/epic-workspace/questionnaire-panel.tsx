@@ -1,13 +1,16 @@
-import type { PlanningQuestionAnswer } from '@software-factory/planning-published-language'
+import type {
+  AnsweredPlanningQuestionRound,
+  PlanningQuestion,
+  PlanningQuestionAnswer,
+  PlanningQuestionRound,
+} from '@software-factory/planning-published-language'
 import { useState, type ReactElement } from 'react'
 import { Button } from '../../design-system/primitives'
-import type {
-  CurrentQuestionnaireRound,
-  QuestionnaireView,
-  SentQuestionnaireRound,
-} from './questionnaire-view'
+import { questionnaireHeadline, type QuestionnaireView } from './questionnaire-view'
 
-const MINIMUM_ANSWER_ROWS = 4
+// Four questions and the send have to fit one 1440x900 window without scrolling, so a fresh box is
+// three lines tall and grows from there as the answer is typed.
+const MINIMUM_ANSWER_ROWS = 3
 const ANSWER_LINE_LENGTH = 62
 
 function answerRows(draft: string): number {
@@ -18,18 +21,31 @@ function draftOf(drafts: Readonly<Record<string, string>>, questionId: string): 
   return drafts[questionId] ?? ''
 }
 
-function countLabel(
-  round: CurrentQuestionnaireRound,
-  drafts: Readonly<Record<string, string>>,
-): string {
-  const answered = round.questions.filter(
-    (question) => draftOf(drafts, question.id).trim().length > 0,
-  ).length
-  return `${String(round.questions.length)} questions · ${String(answered)} answered · answer them in any order`
+function hasSentAnswer(question: PlanningQuestion): boolean {
+  return question.answer !== undefined
 }
 
-function sentRoundLabel(round: SentQuestionnaireRound): string {
-  const answerCount = round.answers.length
+function isWaitingForAnswer(question: PlanningQuestion): boolean {
+  return question.answer === undefined
+}
+
+function countLabel(
+  questionnaire: QuestionnaireView,
+  round: PlanningQuestionRound,
+  drafts: Readonly<Record<string, string>>,
+): string {
+  const answeredCount = round.questions.filter(
+    (question) => hasSentAnswer(question) || draftOf(drafts, question.id).trim().length > 0,
+  ).length
+  return questionnaireHeadline({
+    round,
+    answeredCount,
+    needsAnotherRound: questionnaire.needsAnotherRound,
+  })
+}
+
+function sentRoundLabel(round: AnsweredPlanningQuestionRound): string {
+  const answerCount = round.questions.length
   return `Round ${String(round.ordinal)} · ${String(answerCount)} ${answerCount === 1 ? 'answer' : 'answers'} sent`
 }
 
@@ -56,7 +72,7 @@ function AnswerField({
       onChange={(event) => {
         onChange(questionId, event.target.value)
       }}
-      className="w-full resize-none rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2.5 text-[13px] leading-relaxed text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+      className="w-full resize-none rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2 text-[13px] leading-relaxed text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
     />
   )
 }
@@ -66,7 +82,7 @@ function SentRound({
   open,
   onToggle,
 }: Readonly<{
-  readonly round: SentQuestionnaireRound
+  readonly round: AnsweredPlanningQuestionRound
   readonly open: boolean
   readonly onToggle: () => void
 }>): ReactElement {
@@ -85,7 +101,7 @@ function SentRound({
       </button>
       {open ? (
         <div className="mt-3">
-          {round.answers.map((answer) => (
+          {round.questions.map((answer) => (
             <section key={answer.id} className="mb-4 last:mb-0">
               <h3 className="m-0 mb-1 text-[12px] font-semibold text-[var(--cad-ink)]">
                 {answer.question}
@@ -117,18 +133,18 @@ export function QuestionnairePanel({
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
   const [openRoundOrdinal, setOpenRoundOrdinal] = useState<number | undefined>(undefined)
   const round = questionnaire.currentRound
-  const roundFilled =
-    round === undefined
-      ? false
-      : round.questions.every((question) => draftOf(drafts, question.id).trim().length > 0)
+  const waitingForAnswer = round?.questions.filter(isWaitingForAnswer) ?? []
+  const roundFilled = waitingForAnswer.every(
+    (question) => draftOf(drafts, question.id).trim().length > 0,
+  )
 
   function writeDraft(questionId: string, value: string): void {
     setDrafts((current) => ({ ...current, [questionId]: value }))
   }
 
-  async function sendRound(current: CurrentQuestionnaireRound): Promise<void> {
+  async function sendRound(current: PlanningQuestionRound): Promise<void> {
     await onSendAnswers(
-      current.questions.map((question) => ({
+      current.questions.filter(isWaitingForAnswer).map((question) => ({
         questionId: question.id,
         answer: draftOf(drafts, question.id).trim(),
       })),
@@ -141,8 +157,8 @@ export function QuestionnairePanel({
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         {questionnaire.stageLabel}
       </h2>
-      <p className="m-0 mb-6 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-        {round === undefined ? null : countLabel(round, drafts)}
+      <p className="m-0 mb-5 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
+        {round === undefined ? null : countLabel(questionnaire, round, drafts)}
       </p>
       {questionnaire.sentRounds.map((sentRound) => (
         <SentRound
@@ -158,9 +174,9 @@ export function QuestionnairePanel({
       ))}
       {round === undefined ? null : (
         <>
-          {round.questions.map((question) => (
-            <section key={question.id} className="mb-7 last:mb-0">
-              <h3 className="m-0 mb-2 text-[13px] font-semibold text-[var(--cad-ink)]">
+          {waitingForAnswer.map((question) => (
+            <section key={question.id} className="mb-5 last:mb-0">
+              <h3 className="m-0 mb-1.5 text-[13px] font-semibold text-[var(--cad-ink)]">
                 {question.question}
               </h3>
               <AnswerField

@@ -95,8 +95,8 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
       stage: 'problem-definition' as const,
       updatedAt: '2026-11-29T10:00:00.000Z',
       questions: [
-        { id: 'q-who', question: 'Who has the problem?', answer: 'Maintainers.' },
-        { id: 'q-why', question: 'Why does it matter?' },
+        { id: 'q-who', round: 1, question: 'Who has the problem?', answer: 'Maintainers.' },
+        { id: 'q-why', round: 1, question: 'Why does it matter?' },
       ],
     },
   ]

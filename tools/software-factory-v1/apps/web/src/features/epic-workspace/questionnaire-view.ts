@@ -1,68 +1,36 @@
-import type {
-  PlanningQuestion,
-  PlanningStage,
-  PlanningStageQuestions,
-  PlanningStageRailRow,
+import {
+  PlanningQuestionRounds,
+  type AnsweredPlanningQuestionRound,
+  type PlanningQuestionRound,
+  type PlanningStage,
+  type PlanningStageQuestions,
+  type PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
-
-/** @riviere-role ui-state-hook */
-export interface SentQuestionnaireRound {
-  readonly ordinal: number
-  readonly answers: readonly PlanningQuestion[]
-}
-
-/** @riviere-role ui-state-hook */
-export interface CurrentQuestionnaireRound {
-  readonly ordinal: number
-  readonly questions: readonly PlanningQuestion[]
-}
 
 /** @riviere-role ui-state-hook */
 export interface QuestionnaireView {
   readonly stage: PlanningStage
   readonly stageLabel: string
-  readonly sentRounds: readonly SentQuestionnaireRound[]
-  readonly currentRound: CurrentQuestionnaireRound | undefined
+  readonly sentRounds: readonly AnsweredPlanningQuestionRound[]
+  readonly currentRound: PlanningQuestionRound | undefined
+  readonly needsAnotherRound: boolean
 }
 
-interface QuestionRoundDraft {
-  readonly answeredAt: string | undefined
-  readonly questions: readonly PlanningQuestion[]
-}
-
-function appendToRound(
-  rounds: readonly QuestionRoundDraft[],
-  question: PlanningQuestion,
-): readonly QuestionRoundDraft[] {
-  const previous = rounds[rounds.length - 1]
-  if (previous === undefined || previous.answeredAt !== question.answeredAt) {
-    return [...rounds, { answeredAt: question.answeredAt, questions: [question] }]
+/**
+ * @riviere-role ui-state-hook
+ * The line under the title says what the round is for. A first round is a count of what is left to
+ * answer; a round the stage asked because it still owed one is the agent saying how many more
+ * answers it needs before it can write the draft, which is the reason it asked again at all.
+ */
+export function questionnaireHeadline(input: {
+  readonly round: PlanningQuestionRound
+  readonly answeredCount: number
+  readonly needsAnotherRound: boolean
+}): string {
+  if (input.needsAnotherRound) {
+    return `Round ${String(input.round.ordinal)} · the agent needs ${String(input.round.questions.length)} more answers before it writes the draft`
   }
-  return [
-    ...rounds.slice(0, -1),
-    { answeredAt: previous.answeredAt, questions: [...previous.questions, question] },
-  ]
-}
-
-function roundsOfQuestions(questions: readonly PlanningQuestion[]): readonly QuestionRoundDraft[] {
-  return questions.reduce<readonly QuestionRoundDraft[]>(appendToRound, [])
-}
-
-function sentRounds(rounds: readonly QuestionRoundDraft[]): readonly SentQuestionnaireRound[] {
-  return rounds
-    .filter((round) => round.answeredAt !== undefined)
-    .map((round, index) => ({ ordinal: index + 1, answers: round.questions }))
-}
-
-function currentRound(
-  rounds: readonly QuestionRoundDraft[],
-  sentRoundCount: number,
-): CurrentQuestionnaireRound | undefined {
-  const last = rounds[rounds.length - 1]
-  if (last === undefined || last.answeredAt !== undefined) {
-    return undefined
-  }
-  return { ordinal: sentRoundCount + 1, questions: last.questions }
+  return `${String(input.round.questions.length)} questions · ${String(input.answeredCount)} answered · answer them in any order`
 }
 
 /** @riviere-role ui-state-hook */
@@ -85,12 +53,12 @@ export function resolveQuestionnaireView(input: {
   if (stageQuestions === undefined) {
     return undefined
   }
-  const rounds = roundsOfQuestions(stageQuestions.questions)
-  const answeredRounds = sentRounds(rounds)
+  const rounds = PlanningQuestionRounds.fromStageQuestions(stageQuestions)
   return {
     stage: stageQuestions.stage,
     stageLabel: row.label,
-    sentRounds: answeredRounds,
-    currentRound: currentRound(rounds, answeredRounds.length),
+    sentRounds: rounds.answered(),
+    currentRound: rounds.beingAsked(),
+    needsAnotherRound: rounds.needsAnotherRound(),
   }
 }

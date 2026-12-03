@@ -9,6 +9,7 @@ const planningQuestionOptionSchema = z.object({
 const planningQuestionSchema = z.object({
   id: z.string().min(1),
   question: z.string().min(1),
+  round: z.number().int().positive(),
   why: z.string().optional(),
   options: z.array(planningQuestionOptionSchema).optional(),
   answer: z.string().min(1).optional(),
@@ -32,6 +33,7 @@ export interface PlanningQuestionOption {
 export interface PlanningQuestion {
   readonly id: string
   readonly question: string
+  readonly round: number
   readonly why?: string | undefined
   readonly options?: readonly PlanningQuestionOption[] | undefined
   readonly answer?: string | undefined

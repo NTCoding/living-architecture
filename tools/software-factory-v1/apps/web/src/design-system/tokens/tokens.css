@@ -248,7 +248,8 @@ body,
 
 .cad-tiptap-editor .ProseMirror h1,
 .cad-tiptap-editor .ProseMirror h2,
-.cad-tiptap-editor .ProseMirror h3 {
+.cad-tiptap-editor .ProseMirror h3,
+.cad-tiptap-editor .ProseMirror h4 {
   font-family: var(--cad-font-head);
   font-weight: 700;
   color: var(--cad-ink);
@@ -265,6 +266,12 @@ body,
 
 .cad-tiptap-editor .ProseMirror h3 {
   font-size: 15px;
+}
+
+/* A delivery plan sets its deliverables one level under their milestone, so the fourth level
+   heading is a heading on the page rather than prose that starts with hashes. */
+.cad-tiptap-editor .ProseMirror h4 {
+  font-size: 13.5px;
 }
 
 /* The paper already pads the top of the document, so its first heading adds no margin of its own. */

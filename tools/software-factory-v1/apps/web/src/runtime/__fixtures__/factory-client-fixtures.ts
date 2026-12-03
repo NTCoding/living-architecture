@@ -69,7 +69,7 @@ export const QUESTIONS = {
   epicSlug: 'epic-a',
   stage: 'problem-definition',
   updatedAt: '2026-11-29T09:00:00.000Z',
-  questions: [{ id: 'q-who', question: 'Who has the problem?' }],
+  questions: [{ id: 'q-who', round: 1, question: 'Who has the problem?' }],
 }
 
 export const ALL_EPICS_CARD = {

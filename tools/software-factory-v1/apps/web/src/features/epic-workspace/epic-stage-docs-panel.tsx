@@ -15,6 +15,7 @@ import type {
 } from '../../runtime/factory-client'
 import { CommentThreadsMargin } from './comment-threads-margin'
 import { resolveCrystallisingDraft } from './crystallising-draft'
+import { resolveAnsweredProposals } from './answered-proposals'
 import { EpicCompletionSummary } from './epic-completion-summary'
 import { EpicStageRail } from './epic-stage-rail'
 import { StageGateBar } from './stage-gate-bar'
@@ -174,20 +175,26 @@ export function EpicStageDocsPanel({
     }
     if (questionnaire !== undefined) {
       return (
-        <QuestionnairePanel
-          questionnaire={questionnaire}
-          busy={busy}
-          onSendAnswers={async (answers) => {
-            await runBusyAction(async () => {
-              await client.sendPlanningStageAnswers({
-                epicSlug,
-                stage: questionnaire.stage,
-                answers,
-              })
-              await reloadWorkspace()
-            })
-          }}
-        />
+        <div className="cad-paper-surface">
+          <div className="px-6 pt-4 pb-4">
+            <div className="cad-prose-measure mx-auto">
+              <QuestionnairePanel
+                questionnaire={questionnaire}
+                busy={busy}
+                onSendAnswers={async (answers) => {
+                  await runBusyAction(async () => {
+                    await client.sendPlanningStageAnswers({
+                      epicSlug,
+                      stage: questionnaire.stage,
+                      answers,
+                    })
+                    await reloadWorkspace()
+                  })
+                }}
+              />
+            </div>
+          </div>
+        </div>
       )
     }
     if (crystallisingDraft !== undefined) {
@@ -195,6 +202,7 @@ export function EpicStageDocsPanel({
         <CrystallisingSheet
           heading={crystallisingDraft.heading}
           subLabel={crystallisingDraft.subLabel}
+          signalLabel={crystallisingDraft.signalLabel}
           sectionTitles={crystallisingDraft.sectionTitles}
           message={crystallisingDraft.message}
           busy
@@ -257,11 +265,18 @@ export function EpicStageDocsPanel({
         onCancelDraftThread={() => {
           setDraftAnchor(undefined)
         }}
-        onReplyThread={(threadId, body) =>
-          runBusyAction(async () => {
+        onReplyThread={async (threadId, body) => {
+          await runBusyAction(async () => {
             await client.replyToCommentThread({ epicSlug, threadId, body })
+            for (const notice of resolveAnsweredProposals({
+              agentEdits: workspace.agentEdits,
+              threads: workspace.threads,
+              threadId,
+            })) {
+              await client.acknowledgeAgentEdit({ epicSlug, noticeId: notice.id })
+            }
           })
-        }
+        }}
         onMarkThreadRead={(threadId) =>
           runBusyAction(async () => {
             await client.markCommentThreadRead({ epicSlug, threadId })
@@ -319,7 +334,6 @@ export function EpicStageDocsPanel({
             stageCount={workspace.stageRail.length}
             openCommentCount={openCommentCount}
             busy={busy}
-            showWorkingIndicator={crystallisingDraft === undefined}
             agentHasRead={draftNotified}
             errorMessage={approvalRefusal}
             onNotifyAgent={() => {

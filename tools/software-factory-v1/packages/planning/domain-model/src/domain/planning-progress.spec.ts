@@ -31,6 +31,7 @@ function questionnaire(unansweredQuestionCount: number): PlanningStageQuestions 
     updatedAt: '2026-11-30T10:00:00.000Z',
     questions: Array.from({ length: unansweredQuestionCount }, (_unused, index) => ({
       id: `q-${String(index)}`,
+      round: 1,
       question: `Question ${String(index)}?`,
     })),
   }
@@ -136,24 +137,77 @@ describe('planning stage rail', () => {
     ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' })
   })
 
-  it('prepares by writing the answers into the draft once every question is answered', () => {
+  it('asks the follow-up round once the opening round is sent', () => {
+    expect(
+      PlanningProgress.fromSnapshots({
+        stage: 'problem-definition',
+        documents: NO_DOCUMENTS,
+        questions: [
+          {
+            ...questionnaire(0),
+            questions: [
+              {
+                id: 'q-who',
+                round: 1,
+                question: 'Who has the problem?',
+                answer: 'A maintainer.',
+                answeredAt: '2026-11-30T09:00:00.000Z',
+              },
+            ],
+          },
+        ],
+      }).phase(),
+    ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' })
+  })
+
+  it('writes the first draft when the stage asks no questions at all', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'problem-definition',
         documents: NO_DOCUMENTS,
         questions: [questionnaire(0)],
       }).phase(),
-    ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' })
+    ).toStrictEqual({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' })
   })
 
-  it('prepares with a first draft when the stage asks nothing', () => {
+  it('writes the draft once the follow-up round is sent, because nothing is left to ask', () => {
+    expect(
+      PlanningProgress.fromSnapshots({
+        stage: 'problem-definition',
+        documents: NO_DOCUMENTS,
+        questions: [
+          {
+            ...questionnaire(0),
+            questions: [
+              {
+                id: 'q-who',
+                round: 1,
+                question: 'Who has the problem?',
+                answer: 'A maintainer.',
+                answeredAt: '2026-11-30T09:00:00.000Z',
+              },
+              {
+                id: 'q-who-signs-off',
+                round: 2,
+                question: 'You wrote “A maintainer”. Who signs off?',
+                answer: 'The maintainer.',
+                answeredAt: '2026-11-30T09:10:00.000Z',
+              },
+            ],
+          },
+        ],
+      }).phase(),
+    ).toStrictEqual({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' })
+  })
+
+  it('opens a stage on its questionnaire before the agent has asked anything', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'architecture',
         documents: NO_DOCUMENTS,
         questions: NO_QUESTIONS,
       }).phase(),
-    ).toStrictEqual({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' })
+    ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' })
   })
 
   it('drafts once the document is written', () => {
@@ -202,7 +256,7 @@ describe('planning stage rail', () => {
     })
     expect(railRow('architecture', NO_DOCUMENTS).phase).toStrictEqual({
       status: 'preparing',
-      preparation: 'first-draft',
+      preparation: 'questionnaire',
       waitingOn: 'agent',
     })
   })

@@ -2,16 +2,11 @@ import type {
   CommentThreadSnapshot,
   PlanningDocumentType,
   PlanningStage,
-  PlanningStagePhase,
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { ChevronLeft } from 'lucide-react'
 import type { ReactElement } from 'react'
-
-const PHASE_LABELS: Readonly<Record<PlanningStagePhase['status'], string>> = {
-  preparing: 'PREPARING',
-  drafting: 'DRAFTING',
-}
+import { stagePhaseLabel } from './stage-phase-label'
 
 function countOpenThreadsByDocument(
   threads: readonly CommentThreadSnapshot[],
@@ -39,8 +34,9 @@ function resolveRowClasses(row: PlanningStageRailRow, isSelected: boolean): stri
 }
 
 function resolveRowMarker(row: PlanningStageRailRow): string {
-  if (row.phase !== undefined) {
-    return PHASE_LABELS[row.phase.status]
+  const phaseLabel = stagePhaseLabel(row)
+  if (phaseLabel !== undefined) {
+    return phaseLabel
   }
   if (row.state === 'complete') {
     return '✓'
@@ -108,20 +104,26 @@ export function EpicStageRail({
                   </span>
                   <span className="min-w-0">{row.label}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[10.5px]">
+                <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px]">
+                  {/* The phase word never gives way to the open-thread count: the rail is one of the
+                      places the stage says what it is doing, and the count is said beside it. */}
+                  <span
+                    className={
+                      row.state === 'complete'
+                        ? 'text-[var(--cad-teal-ink)]'
+                        : 'text-[var(--cad-ink-2)]'
+                    }
+                  >
+                    {resolveRowMarker(row)}
+                  </span>
                   {threadCount > 0 ? (
-                    <span className="font-semibold text-[var(--cad-blue-ink)]">
+                    <span
+                      className="font-semibold text-[var(--cad-blue-ink)]"
+                      title={`${String(threadCount)} open comment${threadCount === 1 ? '' : 's'}`}
+                    >
                       {String(threadCount)}
                     </span>
-                  ) : (
-                    <span
-                      className={
-                        row.state === 'complete' ? 'text-[var(--cad-teal-ink)]' : 'text-[var(--cad-ink-2)]'
-                      }
-                    >
-                      {resolveRowMarker(row)}
-                    </span>
-                  )}
+                  ) : null}
                 </span>
               </button>
             </li>

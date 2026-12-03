@@ -73,8 +73,12 @@ function consumeNextBlock(
   return consumeParagraph(lines, index)
 }
 
+// The delivery plan nests a milestone as a third level heading and each of its deliverables one
+// level deeper, so level four is a heading the page writes and reads back, not body text.
+const MAX_HEADING_LEVEL = 4
+
 function countHeadingHashes(trimmed: string, count: number): number {
-  if (count >= 3 || trimmed.at(count) !== '#') {
+  if (count >= MAX_HEADING_LEVEL || trimmed.at(count) !== '#') {
     return count
   }
   return countHeadingHashes(trimmed, count + 1)
@@ -306,6 +310,7 @@ const HEADING_PREFIX: Readonly<Record<string, string>> = {
   h1: '# ',
   h2: '## ',
   h3: '### ',
+  h4: '#### ',
 }
 
 function readNodeText(node: Node): string {

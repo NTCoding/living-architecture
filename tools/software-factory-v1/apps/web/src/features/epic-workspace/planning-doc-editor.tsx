@@ -240,6 +240,12 @@ export function PlanningDocEditor({
 
   useEffect(() => {
     for (const notice of agentEdits) {
+      // A change the agent made needs no answer: the draft on the page is the change, so reading it
+      // retires the receipt. A proposal does need an answer, and that answer is the comment thread
+      // the agent opened on the passage, so a proposal stays open until the reader replies there.
+      if (notice.kind !== 'applied') {
+        continue
+      }
       if (notice.acknowledged || notice.docType !== document.docType) {
         continue
       }

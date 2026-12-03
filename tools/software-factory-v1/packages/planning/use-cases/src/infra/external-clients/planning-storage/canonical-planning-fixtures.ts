@@ -387,13 +387,14 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       questions: [
         {
           id: 'q-who',
+          round: 1,
           question: 'Who has the problem?',
           answer: 'Maintainers who own a flow that starts in one repository and ends in another.',
           answeredAt: '2026-11-29T10:05:00.000Z',
         },
-        { id: 'q-what', question: 'What is the problem?' },
-        { id: 'q-where', question: 'Where and when does it happen?' },
-        { id: 'q-why', question: 'Why does it matter?' },
+        { id: 'q-what', round: 1, question: 'What is the problem?' },
+        { id: 'q-where', round: 1, question: 'Where and when does it happen?' },
+        { id: 'q-why', round: 1, question: 'Why does it matter?' },
       ],
     },
   ]

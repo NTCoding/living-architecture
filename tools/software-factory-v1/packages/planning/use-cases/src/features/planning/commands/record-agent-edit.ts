@@ -12,6 +12,7 @@ export interface RecordAgentEditInput {
   readonly kind: AgentEditKind
   readonly summary: string
   readonly noticeId?: string
+  readonly threadId?: string
   readonly nowIso?: string
 }
 
@@ -31,6 +32,7 @@ export class RecordAgentEdit {
       kind: input.kind,
       summary: input.summary,
       ...(input.noticeId === undefined ? {} : { noticeId: input.noticeId }),
+      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
       nowIso: input.nowIso ?? new Date().toISOString(),
     })
     await this.epics.save(epic)

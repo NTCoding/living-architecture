@@ -23,6 +23,7 @@ function SkeletonLines(): ReactElement {
 export interface CrystallisingSheetProps {
   readonly heading: string
   readonly subLabel: string
+  readonly signalLabel: string
   readonly sectionTitles: readonly string[]
   readonly message: string
   readonly busy: boolean
@@ -32,6 +33,7 @@ export interface CrystallisingSheetProps {
 export function CrystallisingSheet({
   heading,
   subLabel,
+  signalLabel,
   sectionTitles,
   message,
   busy,
@@ -58,7 +60,7 @@ export function CrystallisingSheet({
             <span aria-hidden="true" className="cad-wait-liquid-lens" />
             <div>
               <div className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-blue-ink)] uppercase">
-                {busy ? 'AI drafting' : 'Draft paused'}
+                {signalLabel}
               </div>
               <div className="text-[12px] font-medium text-[var(--cad-ink)]">{message}</div>
             </div>

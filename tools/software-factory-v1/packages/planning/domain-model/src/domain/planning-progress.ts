@@ -1,5 +1,6 @@
 import {
   PLANNING_STAGES,
+  PlanningQuestionRounds,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
   type PlanningStage,
@@ -74,10 +75,6 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   },
 }
 
-function countUnansweredQuestions(questions: PlanningStageQuestions): number {
-  return questions.questions.filter((question) => question.answer === undefined).length
-}
-
 function isDraftWritten(document: PlanningDocumentSnapshot | undefined): boolean {
   return document !== undefined && document.status !== 'missing'
 }
@@ -124,31 +121,37 @@ export class PlanningProgress {
     return this.definition().produces
   }
 
+  private stageDocument(documentType: PlanningDocumentType): PlanningDocumentSnapshot | undefined {
+    return this.documents.find((candidate) => candidate.docType === documentType)
+  }
+
   phase(): PlanningStagePhase | undefined {
     const definition = this.definition()
     if (definition.ordinal === PLANNING_STAGES.length) {
       return undefined
     }
-    const stageQuestions = this.questions.find((candidate) => candidate.stage === this.stage)
     if (definition.produces === undefined) {
       return { status: 'drafting' }
     }
-    const document = this.documents.find((candidate) => candidate.docType === definition.produces)
-    const draftWritten = isDraftWritten(document)
-    if (stageQuestions !== undefined) {
-      const unansweredQuestionCount = countUnansweredQuestions(stageQuestions)
-      if (unansweredQuestionCount > 0) {
-        return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }
-      }
-      if (draftWritten) {
+    const document = this.stageDocument(definition.produces)
+    const stageQuestions = this.questions.find((candidate) => candidate.stage === this.stage)
+    if (stageQuestions === undefined) {
+      if (isDraftWritten(document)) {
         return { status: 'drafting' }
       }
       return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }
     }
-    if (!draftWritten) {
-      return { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }
+    const rounds = PlanningQuestionRounds.fromStageQuestions(stageQuestions)
+    if (rounds.beingAsked() !== undefined) {
+      return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }
     }
-    return { status: 'drafting' }
+    if (isDraftWritten(document)) {
+      return { status: 'drafting' }
+    }
+    if (rounds.needsAnotherRound()) {
+      return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }
+    }
+    return { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }
   }
 
   requireDrafting(): void {

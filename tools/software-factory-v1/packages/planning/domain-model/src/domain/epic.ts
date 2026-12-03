@@ -225,8 +225,7 @@ export class Epic {
     readonly messageId?: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    const docExists = this.documents.some((doc) => doc.toSnapshot().docType === input.docType)
-    if (!docExists) {
+    if (!this.documents.some((doc) => doc.toSnapshot().docType === input.docType)) {
       throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
     }
     const id = input.threadId ?? `T-${String(this.threads.length + 1).padStart(2, '0')}`
@@ -299,10 +298,10 @@ export class Epic {
     readonly kind: AgentEditKind
     readonly summary: string
     readonly noticeId?: string
+    readonly threadId?: string
     readonly nowIso: string
   }): AgentEditNoticeSnapshot {
-    const docExists = this.documents.some((doc) => doc.toSnapshot().docType === input.docType)
-    if (!docExists) {
+    if (!this.documents.some((doc) => doc.toSnapshot().docType === input.docType)) {
       throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
     }
     const id = input.noticeId ?? `E-${String(this.agentEdits.length + 1).padStart(2, '0')}`
@@ -312,6 +311,7 @@ export class Epic {
       docType: input.docType,
       kind: input.kind,
       summary: input.summary,
+      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
       nowIso: input.nowIso,
     })
     this.agentEdits = [...this.agentEdits, created]

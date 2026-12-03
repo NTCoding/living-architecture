@@ -577,7 +577,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     })
   })
 
-  it('crystallises the artefact in the document column while the agent drafts it', async () => {
+  it('crystallises the answers in the document column while the agent prepares the stage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
@@ -587,11 +587,25 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const sheet = await screen.findByRole('status')
 
     expect(within(sheet).getByRole('heading', { name: 'Architecture' })).toBeInTheDocument()
-    expect(within(sheet).getByText('Crystallising the first draft')).toBeInTheDocument()
-    expect(within(sheet).getByText('Writing the draft. You can leave.')).toBeInTheDocument()
+    expect(within(sheet).getByText('Crystallising your answers')).toBeInTheDocument()
+    expect(within(sheet).getByText('Reading your answers. You can leave.')).toBeInTheDocument()
   })
 
-  it('leaves one working indicator on screen by handing the draft signal to the sheet', async () => {
+  it('says PREPARING in the strip, the rail and the card while the agent prepares the stage', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(
+      <FactoryApp client={client} initialEntries={['/epics/eclair-filters?doc=architecture']} />,
+    )
+
+    const sheet = await screen.findByRole('status')
+
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
+    expect(within(sheet).getByText('PREPARING')).toBeInTheDocument()
+    expect(within(sheet).queryByText('AI drafting')).not.toBeInTheDocument()
+  })
+
+  it('keeps the working indicator in the strip while the card holds the draft signal', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
@@ -599,9 +613,8 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     )
 
     expect(await screen.findByRole('status')).toBeInTheDocument()
-    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
     expect(screen.getByText('architecture.md')).toBeInTheDocument()
-    expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
+    expect(screen.getByText('THE AGENT IS WORKING')).toBeInTheDocument()
   })
 
   it('claims no work on a planning-complete epic', async () => {

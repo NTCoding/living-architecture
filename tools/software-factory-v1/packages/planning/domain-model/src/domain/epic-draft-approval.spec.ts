@@ -31,7 +31,7 @@ function newEpic(): Epic {
 }
 
 describe('Epic draft approval', () => {
-  it('opens a new epic on the agent preparing the first draft', () => {
+  it('opens a new epic on the agent preparing its questionnaire', () => {
     const epic = newEpic()
 
     const phase = PlanningProgress.fromSnapshots({
@@ -42,7 +42,7 @@ describe('Epic draft approval', () => {
 
     expect(phase).toStrictEqual({
       status: 'preparing',
-      preparation: 'first-draft',
+      preparation: 'questionnaire',
       waitingOn: 'agent',
     })
   })

@@ -5,6 +5,7 @@ import type {
 } from '@software-factory/planning-published-language'
 import { resolveAgentPreparing } from './agent-preparing'
 import { planningDocumentLabel } from './planning-document-labels'
+import { agentPhaseLabel } from './stage-phase-label'
 
 interface HeadingScan {
   readonly insideCodeFence: boolean
@@ -19,11 +20,15 @@ interface CrystallisingDraftInput {
 const MAX_SECTION_TITLES = 4
 const CODE_FENCE_MARKER = '```'
 const SECTION_HEADING_MARKER = /^#{2,3}[ \t]+/
-const DRAFTING_MESSAGE = 'Writing the draft. You can leave.'
 
 const PREPARING_SUB_LABELS: Readonly<Record<PlanningPreparation, string>> = {
   questionnaire: 'Crystallising your answers',
   'first-draft': 'Crystallising the first draft',
+}
+
+const PREPARING_MESSAGES: Readonly<Record<PlanningPreparation, string>> = {
+  questionnaire: 'Reading your answers. You can leave.',
+  'first-draft': 'Writing the draft. You can leave.',
 }
 
 function readSectionTitle(trimmed: string): string | undefined {
@@ -64,6 +69,7 @@ function asHeading(documentLabel: string): string {
 export interface CrystallisingDraft {
   readonly heading: string
   readonly subLabel: string
+  readonly signalLabel: string
   readonly sectionTitles: readonly string[]
   readonly message: string
 }
@@ -77,10 +83,14 @@ export function resolveCrystallisingDraft(
   if (preparing === undefined || documentType === undefined) {
     return undefined
   }
+  const signalLabel = agentPhaseLabel(preparing)
   return {
     heading: input.activeDocument?.title ?? asHeading(planningDocumentLabel(documentType)),
     subLabel: PREPARING_SUB_LABELS[preparing.preparation],
+    // The capsule over the card names the stage's phase in the same word the strip and the rail
+    // use, so the three of them cannot say the agent is drafting while the stage says preparing.
+    signalLabel,
     sectionTitles: sectionTitlesOf(input.activeDocument?.markdown),
-    message: DRAFTING_MESSAGE,
+    message: PREPARING_MESSAGES[preparing.preparation],
   }
 }

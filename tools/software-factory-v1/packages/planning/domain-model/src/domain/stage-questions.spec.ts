@@ -25,12 +25,14 @@ function buildStageQuestions(): StageQuestions {
     questions: [
       {
         id: 'q-who',
+        round: 1,
         question: 'Who has the problem?',
         why: 'It decides the scope.',
         options: [{ label: 'Maintainers', detail: 'People who own two repositories.' }],
       },
       {
         id: 'q-why',
+        round: 1,
         question: 'Why does it matter?',
         answer: 'It costs a day.',
         answeredAt: '2026-11-28T09:00:00.000Z',
@@ -104,6 +106,7 @@ describe('StageQuestions', () => {
 
     expect(sent.toSnapshot().questions[0]).toStrictEqual({
       id: 'q-who',
+      round: 1,
       question: 'Who has the problem?',
       why: 'It decides the scope.',
       options: [{ label: 'Maintainers', detail: 'People who own two repositories.' }],
@@ -167,7 +170,7 @@ describe('Epic aggregate questions', () => {
           epicSlug: 'software-factory-ux',
           stage: 'prd',
           updatedAt: '2026-11-28T10:00:00.000Z',
-          questions: [{ id: 'q-goal', question: 'What is the goal?' }],
+          questions: [{ id: 'q-goal', round: 1, question: 'What is the goal?' }],
         },
       ],
       agentRequests: [],
@@ -219,7 +222,7 @@ describe('Epic aggregate questions', () => {
           epicSlug: 'software-factory-ux',
           stage: 'dogfooding',
           updatedAt: '2026-11-28T10:00:00.000Z',
-          questions: [{ id: 'q-first-run', question: 'What will you run first?' }],
+          questions: [{ id: 'q-first-run', round: 1, question: 'What will you run first?' }],
         },
       ],
       agentRequests: [],

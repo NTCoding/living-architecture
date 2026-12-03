@@ -1,113 +1,49 @@
 import path from 'node:path'
 import { PlanningProgress } from '@software-factory/planning-domain-model'
-import type {
-  PlanningQuestion,
-  PlanningStage,
-  PlanningStageQuestions,
+import {
+  PlanningQuestionRounds,
+  type PlanningDocumentSnapshot,
+  type PlanningDocumentType,
+  type PlanningQuestion,
+  type PlanningStage,
+  type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 import {
+  CreateCommentThread,
   EpicListLoader,
   EpicRepository,
   EpicWorkspaceLoader,
   GetEpicWorkspace,
   ListEpics,
+  RecordAgentEdit,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
 import {
   GitFilesystemPlanningStorageClient,
   writeGitPrdQuestionsFiles,
 } from '@software-factory/planning-use-cases/node'
+import { stageQuestionScript, type StageQuestionScript } from './mock-agent-question-scripts'
+import { draftMarkdown, followUpQuestions, proposalForDraft } from './mock-agent-questions'
 import { SANDBOX_ARTIFACTS_DIRECTORY } from './seed-sandbox'
 
 const POLL_INTERVAL_MS = 600
+// Thinking is not free: the real agent takes a while to read your answers and a while to write the
+// draft, and a mock that answers in the same frame hides the states the page has for the wait.
+const AGENT_THINKING_MS = 4000
 
-const OPENING_QUESTIONS: Readonly<Partial<Record<PlanningStage, readonly PlanningQuestion[]>>> = {
-  'problem-definition': [
-    {
-      id: 'q-who',
-      question: 'Who has this problem, and what do they do today instead?',
-      why: 'The answer decides whether the problem is real, and for whom.',
-    },
-    {
-      id: 'q-what',
-      question: 'What exactly goes wrong, in the words of the person it happens to?',
-      why: 'The draft has to name the problem the way the person feels it.',
-    },
-    {
-      id: 'q-when',
-      question: 'When does it happen, and how often?',
-      why: 'A problem that happens twice a year is not worth a project.',
-    },
-  ],
-  'solution-exploration': [
-    {
-      id: 'q-options',
-      question: 'Which options are on the table, and what makes each one different?',
-      why: 'The draft compares the options, so it needs the options first.',
-    },
-    {
-      id: 'q-risks',
-      question: 'Which of the four product risks worries you most?',
-      why: 'The answer decides which option the draft recommends.',
-    },
-  ],
-  prd: [
-    {
-      id: 'q-outcome',
-      question: 'What outcome do you want a person to be able to name when this is done?',
-      why: 'The PRD is judged against that outcome.',
-    },
-    {
-      id: 'q-scope',
-      question: 'What is deliberately not in this?',
-      why: 'The draft states what it leaves out, so nothing gets assumed.',
-    },
-  ],
-  architecture: [
-    {
-      id: 'q-boundary',
-      question: 'Which existing boundary does this have to stay inside?',
-      why: 'The architecture draft names the subdomain and its ports from the answer.',
-    },
-    {
-      id: 'q-failure',
-      question: 'When this fails, what should the person see?',
-      why: 'Every failure path in the draft starts from that answer.',
-    },
-  ],
-  dogfooding: [
-    {
-      id: 'q-first',
-      question: 'Which part do you want to use yourself first?',
-      why: 'Dogfooding is written as the order you will use it in.',
-    },
-  ],
-  'delivery-planning': [
-    {
-      id: 'q-milestones',
-      question: 'How many milestones do you want, and what does each one finish?',
-      why: 'The delivery plan is a set of milestones with one outcome each.',
-    },
-    {
-      id: 'q-acceptance',
-      question: 'What has to be true for a deliverable to count as done?',
-      why: 'The draft writes that as the acceptance criteria of every deliverable.',
-    },
-  ],
-}
+const pendingSince = new Map<string, number>()
 
-function draftMarkdown(input: {
-  readonly title: string
-  readonly questions: readonly PlanningQuestion[]
-}): string {
-  const sections = input.questions.flatMap((question) =>
-    question.answer === undefined ? [] : [`## ${question.question}\n\n${question.answer}\n`],
-  )
-  return `# ${input.title}\n\n${sections.join('\n')}`
-}
-
-function isAnsweredEverywhere(stageQuestions: PlanningStageQuestions): boolean {
-  return stageQuestions.questions.every((question) => question.answer !== undefined)
+function hasThoughtLongEnough(key: string, nowMs: number): boolean {
+  const firstSeen = pendingSince.get(key)
+  if (firstSeen === undefined) {
+    pendingSince.set(key, nowMs)
+    return false
+  }
+  if (nowMs - firstSeen < AGENT_THINKING_MS) {
+    return false
+  }
+  pendingSince.delete(key)
+  return true
 }
 
 interface MockAgentDependencies {
@@ -115,55 +51,153 @@ interface MockAgentDependencies {
   readonly nowIso: string
   readonly writeDocument: WritePlanningDocument
   readonly getEpicWorkspace: GetEpicWorkspace
+  readonly createCommentThread: CreateCommentThread
+  readonly recordAgentEdit: RecordAgentEdit
+}
+
+type StageThatAsks = Extract<StageQuestionScript, { readonly asks: true }>
+
+interface StageUnderWork {
+  readonly epicSlug: string
+  readonly title: string
+  readonly stage: PlanningStage
+  readonly script: StageThatAsks
+  readonly docType: PlanningDocumentType
+  readonly document: PlanningDocumentSnapshot
+  readonly stageQuestions: PlanningStageQuestions | undefined
+  readonly deps: MockAgentDependencies
+}
+
+async function askOpeningRound(working: StageUnderWork): Promise<string> {
+  const { epicSlug, stage, script, deps } = working
+  await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
+    { epicSlug, stage, updatedAt: deps.nowIso, questions: script.opening },
+  ])
+  return `asked ${stage} of ${epicSlug} its opening round`
+}
+
+async function writeDraft(
+  working: StageUnderWork,
+  questions: readonly PlanningQuestion[],
+): Promise<string> {
+  const { epicSlug, title, stage, docType, document, deps } = working
+  const markdown = draftMarkdown({ stage, title, questions })
+  await deps.writeDocument.execute({
+    epicSlug,
+    docType,
+    markdown,
+    expectedRevision: document.revision,
+    status: 'draft',
+    nowIso: deps.nowIso,
+  })
+  const proposal = proposalForDraft({ questions, markdown })
+  if (proposal === undefined) {
+    return `drafted ${docType} of ${epicSlug}`
+  }
+  const { thread } = await deps.createCommentThread.execute({
+    epicSlug,
+    docType,
+    author: 'agent',
+    anchor: {
+      quote: proposal.quote,
+      prefix: '',
+      suffix: '',
+      headingPath: proposal.heading,
+    },
+    body: proposal.body,
+    nowIso: deps.nowIso,
+  })
+  await deps.recordAgentEdit.execute({
+    epicSlug,
+    docType,
+    kind: 'proposed',
+    summary: `Proposed two other wordings for “${proposal.quote}” in comment ${thread.id}.`,
+    threadId: thread.id,
+    nowIso: deps.nowIso,
+  })
+  return `drafted ${docType} of ${epicSlug} and proposed a wording`
+}
+
+async function stageUnderWork(
+  epicSlug: string,
+  deps: MockAgentDependencies,
+): Promise<StageUnderWork | undefined> {
+  const workspace = await deps.getEpicWorkspace.execute({ epicSlug })
+  const stage = workspace.epic.stage
+  const script = stageQuestionScript(stage)
+  const docType = PlanningProgress.fromSnapshots({
+    stage,
+    documents: workspace.documents,
+    questions: workspace.questions,
+  }).documentType()
+  if (docType === undefined || !script.asks) {
+    return undefined
+  }
+  const document = workspace.documents.find((candidate) => candidate.docType === docType)
+  if (document?.status !== 'missing') {
+    return undefined
+  }
+  const stageQuestions = workspace.questions.find((candidate) => candidate.stage === stage)
+  return {
+    epicSlug,
+    title: workspace.epic.title,
+    stage,
+    script,
+    docType,
+    document,
+    stageQuestions,
+    deps,
+  }
 }
 
 async function nextMoveFor(
   epicSlug: string,
   deps: MockAgentDependencies,
 ): Promise<string | undefined> {
-  const workspace = await deps.getEpicWorkspace.execute({ epicSlug })
-  const stage = workspace.epic.stage
-  const docType = PlanningProgress.fromSnapshots({
-    stage,
-    documents: workspace.documents,
-    questions: workspace.questions,
-  }).documentType()
-  const openingQuestions = OPENING_QUESTIONS[stage]
-  if (docType === undefined || openingQuestions === undefined) {
+  const working = await stageUnderWork(epicSlug, deps)
+  if (working === undefined) {
     return undefined
   }
-  const document = workspace.documents.find((candidate) => candidate.docType === docType)
-  if (document === undefined) {
-    return undefined
-  }
-  const stageQuestions = workspace.questions.find((candidate) => candidate.stage === stage)
-  if (document.status !== 'missing') {
-    return undefined
-  }
+  const { stage, stageQuestions } = working
   if (stageQuestions === undefined) {
-    await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
-      { epicSlug, stage, updatedAt: deps.nowIso, questions: openingQuestions },
-    ])
-    return `asked ${stage} of ${epicSlug}`
+    return askOpeningRound(working)
   }
-  if (!isAnsweredEverywhere(stageQuestions)) {
+  const nowMs = Date.parse(deps.nowIso)
+
+  const rounds = PlanningQuestionRounds.fromStageQuestions(stageQuestions)
+  if (rounds.beingAsked() !== undefined) {
     return undefined
   }
-  await deps.writeDocument.execute({
-    epicSlug,
-    docType,
-    markdown: draftMarkdown({ title: workspace.epic.title, questions: stageQuestions.questions }),
-    expectedRevision: document.revision,
-    status: 'draft',
-    nowIso: deps.nowIso,
-  })
-  return `drafted ${stage} of ${epicSlug}`
+
+  const followUps = rounds.needsAnotherRound()
+    ? followUpQuestions({ stage, questions: stageQuestions.questions })
+    : []
+  if (followUps.length > 0) {
+    if (!hasThoughtLongEnough(`${epicSlug}:${stage}:follow-up`, nowMs)) {
+      return undefined
+    }
+    await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
+      {
+        epicSlug,
+        stage,
+        updatedAt: deps.nowIso,
+        questions: [...stageQuestions.questions, ...followUps],
+      },
+    ])
+    return `asked ${stage} of ${epicSlug} a second round`
+  }
+
+  if (!hasThoughtLongEnough(`${epicSlug}:${stage}:draft`, nowMs)) {
+    return undefined
+  }
+  return writeDraft(working, stageQuestions.questions)
 }
 
 /**
  * One pass of the mock agent. The sandbox has no agent of its own, so this stands in for it the
- * way the fixture issue tracker stands in for GitHub: it asks the stage's opening questions, and
- * writes the stage's draft once the round is answered.
+ * way the fixture issue tracker stands in for GitHub: it asks the stage's opening round as the
+ * stage opens, follows it up with a round read from your answers, and then writes the draft and the
+ * one comment it had to make.
  */
 export async function runMockAgentOnce(input: {
   readonly artifactsDirectory: string
@@ -172,11 +206,14 @@ export async function runMockAgentOnce(input: {
   const storage = new GitFilesystemPlanningStorageClient({
     artifactsDirectory: input.artifactsDirectory,
   })
+  const epics = new EpicRepository(storage)
   const deps: MockAgentDependencies = {
     artifactsDirectory: input.artifactsDirectory,
     nowIso: input.nowIso,
-    writeDocument: new WritePlanningDocument(new EpicRepository(storage)),
+    writeDocument: new WritePlanningDocument(epics),
     getEpicWorkspace: new GetEpicWorkspace(new EpicWorkspaceLoader(storage)),
+    createCommentThread: new CreateCommentThread(epics),
+    recordAgentEdit: new RecordAgentEdit(epics),
   }
   const activeEpics = await new ListEpics(new EpicListLoader(storage)).execute({
     archiveState: 'active',

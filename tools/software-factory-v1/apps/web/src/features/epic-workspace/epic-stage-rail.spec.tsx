@@ -88,6 +88,19 @@ describe('epic stage rail', () => {
     expect(within(screen.getByRole('button', { name: /Problem definition/ })).getByText('PREPARING')).toBeInTheDocument()
   })
 
+  it('carries no phase word on a stage that writes no document', () => {
+    const taskCreationRow = railRow('task-creation', 7, 'Task creation', 'current', {
+      status: 'drafting',
+    })
+
+    renderRail([...ROWS.slice(0, 6), taskCreationRow, ...ROWS.slice(7)], 'task-creation')
+
+    const current = screen.getByRole('button', { name: /Task creation/ })
+
+    expect(within(current).queryByText('DRAFTING')).not.toBeInTheDocument()
+    expect(within(current).getByText('·')).toBeInTheDocument()
+  })
+
   it('marks the stages before the current one complete', () => {
     renderRail()
 

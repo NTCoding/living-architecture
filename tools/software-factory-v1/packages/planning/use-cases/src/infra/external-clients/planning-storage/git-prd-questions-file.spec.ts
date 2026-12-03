@@ -31,10 +31,12 @@ stage: problem-definition
 updatedAt: 2026-11-30T10:00:00.000Z
 questions:
   - id: q-who
+    round: 1
     question: Who has the problem?
     answer: Maintainers.
     answeredAt: 2026-11-30T10:05:00.000Z
   - id: q-why
+    round: 2
     question: Why does it matter?
 `
 
@@ -114,8 +116,8 @@ describe('questions file', () => {
         stage: 'problem-definition' as const,
         updatedAt: '2026-11-30T10:00:00.000Z',
         questions: [
-          { id: 'q-who', question: 'Who has the problem?', why: 'It sets the scope.' },
-          { id: 'q-why', question: 'Why does it matter?', answer: 'It costs a day.' },
+          { id: 'q-who', round: 1, question: 'Who has the problem?', why: 'It sets the scope.' },
+          { id: 'q-why', round: 2, question: 'Why does it matter?', answer: 'It costs a day.' },
         ],
       },
     ]

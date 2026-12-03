@@ -20,6 +20,7 @@ export class AgentEditNotice {
     readonly docType: PlanningDocumentType
     readonly kind: AgentEditKind
     readonly summary: string
+    readonly threadId?: string
     readonly nowIso: string
   }): AgentEditNotice {
     return new AgentEditNotice({
@@ -28,6 +29,7 @@ export class AgentEditNotice {
       docType: input.docType,
       kind: input.kind,
       summary: input.summary,
+      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
       createdAt: input.nowIso,
       acknowledged: false,
     })

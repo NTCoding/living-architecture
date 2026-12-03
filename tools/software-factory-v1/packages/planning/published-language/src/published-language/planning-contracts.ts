@@ -84,6 +84,7 @@ const agentEditNoticeSchema = z.object({
   docType: z.enum(PLANNING_DOCUMENT_TYPES),
   kind: z.enum(AGENT_EDIT_KINDS),
   summary: z.string().min(1),
+  threadId: z.string().min(1).optional(),
   createdAt: z.string().min(1),
   acknowledged: z.boolean(),
 })
@@ -163,6 +164,7 @@ export interface AgentEditNoticeSnapshot {
   readonly docType: PlanningDocumentType
   readonly kind: AgentEditKind
   readonly summary: string
+  readonly threadId?: string | undefined
   readonly createdAt: string
   readonly acknowledged: boolean
 }

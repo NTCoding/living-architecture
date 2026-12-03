@@ -1,31 +1,22 @@
-import type {
-  PlanningStagePhase,
-  PlanningStageRailRow,
-} from '@software-factory/planning-published-language'
+import type { PlanningStageRailRow } from '@software-factory/planning-published-language'
 import { NotifyAgentButton, StatusSignal, WorkingIndicator } from '../../design-system/primitives'
 import type { ReactElement } from 'react'
 import { resolveAgentPreparing } from './agent-preparing'
 import { planningDocumentFileName } from './planning-document-labels'
-
-const PHASE_LABELS: Readonly<Record<PlanningStagePhase['status'], string>> = {
-  preparing: 'PREPARING',
-  drafting: 'DRAFTING',
-}
+import { stagePhaseLabel } from './stage-phase-label'
 
 function stageLabel(row: PlanningStageRailRow, stageCount: number): string {
   const step = `STAGE ${String(row.ordinal)} OF ${String(stageCount)} · ${row.label.toUpperCase()}`
-  if (row.phase === undefined) {
-    return step
-  }
-  return `${step} · ${PHASE_LABELS[row.phase.status]}`
+  const phaseLabel = stagePhaseLabel(row)
+  return phaseLabel === undefined ? step : `${step} · ${phaseLabel}`
 }
 
 function showsDraftingPhase(row: PlanningStageRailRow): boolean {
   return row.state === 'current' && row.phase?.status === 'drafting'
 }
 
-function showsWorkingIndicator(row: PlanningStageRailRow, permitted: boolean): boolean {
-  return permitted && resolveAgentPreparing(row) !== undefined
+function showsWorkingIndicator(row: PlanningStageRailRow): boolean {
+  return resolveAgentPreparing(row) !== undefined
 }
 
 /**
@@ -73,7 +64,6 @@ export interface StageGateBarProps {
   readonly stageCount: number
   readonly openCommentCount: number
   readonly busy: boolean
-  readonly showWorkingIndicator: boolean
   readonly agentHasRead: boolean
   readonly errorMessage: string | undefined
   readonly onApprove: () => void
@@ -86,7 +76,6 @@ export function StageGateBar({
   stageCount,
   openCommentCount,
   busy,
-  showWorkingIndicator,
   agentHasRead,
   errorMessage,
   onApprove,
@@ -101,7 +90,7 @@ export function StageGateBar({
         {/* One colour for the stage label on every stage and every epic. The mockup draws it amber
             whether the stage is locked, preparing, drafting or waiting for approval. */}
         <StatusSignal label={stageLabel(row, stageCount)} tone="amber" />
-        {showsWorkingIndicator(row, showWorkingIndicator) ? (
+        {showsWorkingIndicator(row) ? (
           <WorkingIndicator label="THE AGENT IS WORKING" />
         ) : null}
       </div>

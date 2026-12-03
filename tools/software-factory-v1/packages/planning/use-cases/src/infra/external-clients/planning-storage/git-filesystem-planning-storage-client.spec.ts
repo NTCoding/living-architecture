@@ -70,8 +70,8 @@ function buildQuestions(slug: string): readonly PlanningStageQuestions[] {
       stage: 'prd',
       updatedAt: '2026-11-20T10:00:00.000Z',
       questions: [
-        { id: 'q-who', question: 'Who has the problem?', answer: 'Maintainers.' },
-        { id: 'q-why', question: 'Why does it matter?' },
+        { id: 'q-who', round: 1, question: 'Who has the problem?', answer: 'Maintainers.' },
+        { id: 'q-why', round: 1, question: 'Why does it matter?' },
       ],
     },
   ]
@@ -201,7 +201,7 @@ describe('GitFilesystemPlanningStorageClient round trip', () => {
           epicSlug: record.epic.slug,
           stage: 'prd',
           updatedAt: '2026-11-30T10:00:00.000Z',
-          questions: [{ id: 'q-goal', question: 'What is the goal?' }],
+          questions: [{ id: 'q-goal', round: 1, question: 'What is the goal?' }],
         },
       ],
     })

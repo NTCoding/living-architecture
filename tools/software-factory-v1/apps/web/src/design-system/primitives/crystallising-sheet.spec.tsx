@@ -13,6 +13,7 @@ const MOCKUP_CSS = readFileSync(resolve('src/design-system/tokens/working-cad-mo
 const SHEET: CrystallisingSheetProps = {
   heading: 'Technical Architecture',
   subLabel: 'Crystallising your answers',
+  signalLabel: 'PREPARING',
   sectionTitles: ['Scope', 'Ownership and boundaries'],
   message: MESSAGE,
   busy: true,
@@ -68,6 +69,13 @@ describe('crystallising sheet', () => {
     ).toHaveLength(SHEET.sectionTitles.length * 3)
   })
 
+  it('puts the stage phase in the capsule in the same word the strip uses', () => {
+    render(<CrystallisingSheet {...SHEET} />)
+
+    expect(screen.getByText('PREPARING')).toBeInTheDocument()
+    expect(screen.queryByText('AI drafting')).not.toBeInTheDocument()
+  })
+
   it('falls still and says so when the agent is not writing', () => {
     const view = render(<CrystallisingSheet {...SHEET} busy={false} />)
 
@@ -76,7 +84,6 @@ describe('crystallising sheet', () => {
       'false',
     )
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'false')
-    expect(screen.getByText('Draft paused')).toBeInTheDocument()
     expect(TOKENS_CSS).toContain(HOLDS_STILL_WHEN_NOT_BUSY)
   })
 

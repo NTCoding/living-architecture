@@ -9,6 +9,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { StageGateBar } from './stage-gate-bar'
 
 interface RailRowOverrides {
+  readonly stage?: PlanningStageRailRow['stage']
+  readonly ordinal?: number
+  readonly label?: string
   readonly phase?: PlanningStagePhase | undefined
   readonly noPhase?: boolean
   readonly state?: PlanningStageRailRow['state']
@@ -18,9 +21,9 @@ interface RailRowOverrides {
 
 function railRow(overrides: RailRowOverrides): PlanningStageRailRow {
   return {
-    stage: 'architecture',
-    ordinal: 4,
-    label: 'Architecture',
+    stage: overrides.stage ?? 'architecture',
+    ordinal: overrides.ordinal ?? 4,
+    label: overrides.label ?? 'Architecture',
     agentWork: 'Designs the components and records the confirmations.',
     state: overrides.state ?? 'current',
     documentType:
@@ -33,7 +36,6 @@ interface RenderGateBarOptions {
   readonly stageCount?: number
   readonly openCommentCount?: number
   readonly busy?: boolean
-  readonly showWorkingIndicator?: boolean
   readonly agentHasRead?: boolean
   readonly errorMessage?: string | undefined
   readonly onApprove?: () => void
@@ -46,7 +48,6 @@ function renderGateBar(
     stageCount = 8,
     openCommentCount = 0,
     busy = false,
-    showWorkingIndicator = true,
     agentHasRead = true,
     errorMessage = undefined,
     onApprove = () => {},
@@ -59,7 +60,6 @@ function renderGateBar(
       stageCount={stageCount}
       openCommentCount={openCommentCount}
       busy={busy}
-      showWorkingIndicator={showWorkingIndicator}
       agentHasRead={agentHasRead}
       errorMessage={errorMessage}
       onApprove={onApprove}
@@ -115,6 +115,21 @@ describe('stage gate bar', () => {
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
   })
 
+  it('says nothing about a phase on a stage that writes no document, even with its gate open', () => {
+    renderGateBar(
+      railRow({
+        stage: 'task-creation',
+        ordinal: 7,
+        label: 'Task creation',
+        phase: DRAFTING,
+        producesNoDocument: true,
+      }),
+    )
+
+    expect(screen.getByText('STAGE 7 OF 8 · TASK CREATION')).toBeInTheDocument()
+    expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
+  })
+
   it('draws the stage signal in the one mockup colour on every stage and every phase', () => {
     for (const phase of [...ALL_PHASES, undefined]) {
       const view = render(
@@ -123,7 +138,6 @@ describe('stage gate bar', () => {
           stageCount={8}
           openCommentCount={0}
           busy={false}
-          showWorkingIndicator
           agentHasRead
           errorMessage={undefined}
           onApprove={() => {}}
@@ -138,10 +152,10 @@ describe('stage gate bar', () => {
     }
   })
 
-  it('leaves the filename and the sync control out on a stage that produces no document', () => {
+  it('leaves the filename, the sync control and the phase word out on a stage that produces no document', () => {
     renderGateBar(railRow({ phase: DRAFTING, producesNoDocument: true }))
 
-    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · DRAFTING')).toBeInTheDocument()
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
     expect(screen.queryByText(/\.md$/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /agent/i })).not.toBeInTheDocument()
   })
@@ -184,6 +198,24 @@ describe('stage gate bar', () => {
     expect(screen.getByText('THE AGENT IS WORKING')).toBeInTheDocument()
   })
 
+  it('names the phase the rail names, whatever the stage is doing', () => {
+    render(
+      <StageGateBar
+        row={railRow({ phase: PREPARING_ANSWERS })}
+        stageCount={8}
+        openCommentCount={0}
+        busy={false}
+        agentHasRead
+        errorMessage={undefined}
+        onApprove={() => {}}
+        onNotifyAgent={() => {}}
+      />,
+    )
+
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
+    expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
+  })
+
   it('claims no work while the questionnaire waits on you', () => {
     renderGateBar(railRow({ phase: PREPARING_QUESTIONNAIRE }))
 
@@ -198,12 +230,6 @@ describe('stage gate bar', () => {
 
   it('claims no work on a stage that is locked', () => {
     renderGateBar(railRow({ noPhase: true, state: 'locked' }))
-
-    expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
-  })
-
-  it('leaves the one working indicator to the crystallising sheet while that sheet drafts', () => {
-    renderGateBar(railRow({ phase: PREPARING_ANSWERS }), { showWorkingIndicator: false })
 
     expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
   })
@@ -229,8 +255,7 @@ describe('stage gate bar', () => {
           stageCount={8}
           openCommentCount={0}
           busy={false}
-          showWorkingIndicator
-          agentHasRead
+          agentHasRead={true}
           errorMessage={undefined}
           onApprove={() => {}}
           onNotifyAgent={() => {}}
