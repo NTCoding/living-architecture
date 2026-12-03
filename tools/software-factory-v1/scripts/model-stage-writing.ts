@@ -81,6 +81,20 @@ export class UnreadableStageDraft extends Error {
   }
 }
 
+/**
+ * The draft the model wrote is the person's answers under their own questions rather than a
+ * document: every section it has is one of the questions the person was asked. This is the shape the
+ * stage exists to replace, so it is refused instead of written back to the person.
+ */
+export class StageDraftIsTheAnswers extends Error {
+  constructor(stage: PlanningStage, draft: string) {
+    super(
+      `The draft the model wrote for ${stage} is the questions the person was asked with text under them, not a document. Its reply was:\n\n${draft}`,
+    )
+    this.name = 'StageDraftIsTheAnswers'
+  }
+}
+
 export class StageWithoutObjectives extends Error {
   constructor(stage: PlanningStage) {
     super(
@@ -103,7 +117,7 @@ export function modelStageWriting(answering: StageQuestionAnswering): StageWriti
     followUpQuestions: async (briefing) =>
       followUpQuestionsOf(await answering.answer(stageFollowUpPrompt(briefing))),
     stageDraft: async (briefing) =>
-      stageDraftOf(briefing.stage, await answering.answer(stageDraftPrompt(briefing))),
+      stageDraftOf(briefing, await answering.answer(stageDraftPrompt(briefing))),
   }
 }
 
@@ -178,20 +192,21 @@ export function stageDraftPrompt(briefing: StageDraftBriefing): string {
   }
   return [
     ...shared,
-    `Write the ${briefing.stage} planning document for this epic as clear, authoritative prose grounded strictly in the approved documents and the answers above.`,
+    `Write the ${briefing.stage} planning document for this epic: the document this stage exists to produce, for a reader who was not in the interview.`,
     '',
     'Shape the document with markdown headings:',
     '',
     '# <the epic title, as written above>',
     '',
-    '## <section heading matching an objective of this stage>',
+    '## <a section named after what it decides>',
     '',
-    '<prose, lists or tables expressing the decision or requirement clearly>',
+    '<prose, lists or tables that state the decision and the reasoning behind it>',
     '',
     'Rules:',
-    '- Organise by the stage objectives and the subject matter — do not list Q1/Q2 interview questions as section headings.',
-    '- Do not add a preamble line like "Written from your N answers."',
-    '- Invent no facts or commitments the approved documents or answers do not support.',
+    '- Organise the document by subject: name each section after what it settles. Never make a question above a heading, in its own words or in yours, and never write a "Q1", "Question 1" or "A:" label.',
+    '- Write the document in your own words. An answer is evidence you fold into a sentence with its reason and its consequence; it is never a section body copied out as the person typed it.',
+    '- Invent no fact or commitment the approved documents or the answers do not support.',
+    '- Do not open with a line about the interview, such as "Written from your 4 answers."',
     '',
     'Answer with JSON only, in the shape {"draft":"<that markdown, with a \\n between lines>"}.',
   ].join('\n')
@@ -362,9 +377,54 @@ function hasSectionHeading(markdown: string): boolean {
     .some((line) => line.startsWith('## ') && line.slice(3).trim().length > 0)
 }
 
-function stageDraftOf(stage: PlanningStage, answer: unknown): string {
-  const draft = draftMarkdownOf(stage, answer)
-  if (stage === 'delivery-planning') {
+const SECTION_HEADING = /^#{2,6}\s+/u
+const QUESTION_LABEL = /^(?:q|question)[\s\d]*[:.)\u2014\u2013-]\s*/iu
+const WHITESPACE = /\s+/gu
+const ENDING_PUNCTUATION = '.,;:!?'
+
+function sectionHeadingsOf(markdown: string): readonly string[] {
+  return markdown.split('\n').flatMap((line) => {
+    const heading = line.trim()
+    return SECTION_HEADING.test(heading) ? [heading.replace(SECTION_HEADING, '')] : []
+  })
+}
+
+function withoutEndingPunctuation(text: string): string {
+  const characters = [...text]
+  const lastKept = characters.findLastIndex((character) => !ENDING_PUNCTUATION.includes(character))
+  return characters.slice(0, lastKept + 1).join('')
+}
+
+/**
+ * A question and a heading about the same question read the same once the label a model adds to a
+ * question (`Q1:`, `Question 1 —`) and the punctuation a sentence ends on are taken off.
+ */
+function wordingOf(text: string): string {
+  return withoutEndingPunctuation(text.replace(QUESTION_LABEL, '').trim())
+    .replaceAll(WHITESPACE, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * The shape the person rejected: the answers arranged under the questions they were asked. Every
+ * section heading of the draft is a question the person was sent, so the draft carries nothing the
+ * agent decided. The questions are known exactly, which is why this refuses only when every heading
+ * is one of them.
+ */
+function isAnswersUnderTheirQuestions(
+  draft: string,
+  answeredQuestions: readonly AnsweredPlanningQuestion[],
+): boolean {
+  const questions = answeredQuestions.map((answer) => wordingOf(answer.question))
+  return sectionHeadingsOf(draft)
+    .map(wordingOf)
+    .every((heading) => questions.includes(heading))
+}
+
+function stageDraftOf(briefing: StageDraftBriefing, answer: unknown): string {
+  const draft = draftMarkdownOf(briefing.stage, answer)
+  if (briefing.stage === 'delivery-planning') {
     const milestones = parseDeliveryMilestones({
       deliveryMarkdown: draft,
       tickets: [],
@@ -380,7 +440,10 @@ function stageDraftOf(stage: PlanningStage, answer: unknown): string {
     return draft
   }
   if (draft.trim().length === 0 || !hasSectionHeading(draft)) {
-    throw new UnreadableStageDraft(stage, draft)
+    throw new UnreadableStageDraft(briefing.stage, draft)
+  }
+  if (isAnswersUnderTheirQuestions(draft, briefing.answeredQuestions)) {
+    throw new StageDraftIsTheAnswers(briefing.stage, draft)
   }
   return draft
 }

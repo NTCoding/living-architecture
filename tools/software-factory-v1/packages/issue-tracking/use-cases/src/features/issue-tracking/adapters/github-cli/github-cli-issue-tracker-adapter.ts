@@ -1,8 +1,12 @@
-import type { IssueTrackerPort } from '@software-factory/issue-tracking-domain-model'
+import type {
+  DeliveryTicketCreationPort,
+  IssueTrackerPort,
+} from '@software-factory/issue-tracking-domain-model'
 import {
   IssueTrackerUnavailableError,
   type ChangeRequest,
   type ChangeRequestState,
+  type DeliveryTicketDraft,
   type ReviewDecision,
   type TicketState,
   type TrackedTicket,
@@ -41,9 +45,9 @@ const REVIEW_DECISION_BY_GITHUB_DECISION: Readonly<
 
 /**
  * @riviere-role domain-port-adapter
- * @riviere-role-justification The GitHub CLI is the only tracker this app reads today, so the read-only tracker port is implemented against gh alone.
+ * @riviere-role-justification The GitHub CLI is the tracker this app reads and opens issues in today, so both tracker ports are implemented against gh alone.
  */
-export class GitHubCliIssueTrackerAdapter implements IssueTrackerPort {
+export class GitHubCliIssueTrackerAdapter implements IssueTrackerPort, DeliveryTicketCreationPort {
   constructor(private readonly client: GitHubCliClient) {}
 
   refresh(): void {
@@ -86,6 +90,26 @@ export class GitHubCliIssueTrackerAdapter implements IssueTrackerPort {
           pullRequest.closingIssuesReferences.some((reference) => wanted.has(reference.number)),
         )
         .map(toChangeRequest)
+    } catch (error) {
+      return trackerUnavailable(error)
+    }
+  }
+
+  async createDeliveryTicket(draft: DeliveryTicketDraft): Promise<TrackedTicket> {
+    try {
+      const alreadyOpened = (await this.client.listIssuesByMilestone(draft.milestoneTitle)).find(
+        (record) => record.title === draft.title,
+      )
+      if (alreadyOpened !== undefined) {
+        return toTrackedTicket(alreadyOpened)
+      }
+      const record = await this.client.createIssue({
+        title: draft.title,
+        body: draft.body,
+        milestoneTitle: draft.milestoneTitle,
+        labels: draft.labels,
+      })
+      return toTrackedTicket(record)
     } catch (error) {
       return trackerUnavailable(error)
     }

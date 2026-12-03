@@ -19,6 +19,15 @@
       "@software-factory/issue-tracking-domain-model": [
         "./packages/issue-tracking/domain-model/src/index.ts"
       ],
+      "@software-factory/issue-tracking-published-language": [
+        "./packages/issue-tracking/published-language/src/index.ts"
+      ],
+      "@software-factory/issue-tracking-use-cases": [
+        "./packages/issue-tracking/use-cases/src/index.ts"
+      ],
+      "@software-factory/issue-tracking-use-cases/node": [
+        "./packages/issue-tracking/use-cases/src/node.ts"
+      ],
       "@software-factory/execution-telemetry-use-cases": [
         "./packages/execution-telemetry/use-cases/src/index.ts"
       ],

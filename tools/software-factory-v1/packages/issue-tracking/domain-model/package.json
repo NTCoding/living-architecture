@@ -1,6 +1,6 @@
 {
   "name": "@software-factory/issue-tracking-domain-model",
-  "description": "Browser-safe domain model and delivery milestone parser for Software Factory read-only issue tracking.",
+  "description": "Browser-safe domain model, delivery milestone parser and deliverable issue-number annotator for Software Factory issue tracking.",
   "version": "0.0.1",
   "private": true,
   "type": "module",

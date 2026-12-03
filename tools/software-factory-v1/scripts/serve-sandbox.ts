@@ -63,6 +63,12 @@ const mockAgent = USE_MOCK_AGENT
       [
         path.resolve(FACTORY_ROOT, '../../node_modules/tsx/dist/cli.mjs'),
         path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts'),
+        '--artifacts-dir',
+        SANDBOX_ARTIFACTS_DIRECTORY,
+        '--issue-tracker',
+        'fixture',
+        '--issues-file',
+        SANDBOX_ISSUES_PATH,
       ],
       {
         cwd: path.resolve(FACTORY_ROOT, '../..'),

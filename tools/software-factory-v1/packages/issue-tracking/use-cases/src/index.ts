@@ -1,6 +1,11 @@
 export { FixtureIssueTrackerAdapter } from './features/issue-tracking/adapters/fixture/fixture-issue-tracker-adapter'
 export { GitHubCliIssueTrackerAdapter } from './features/issue-tracking/adapters/github-cli/github-cli-issue-tracker-adapter'
 export {
+  CreateDeliveryPlanTickets,
+  type CreateDeliveryPlanTicketsInput,
+  type CreateDeliveryPlanTicketsResult,
+} from './features/issue-tracking/commands/create-delivery-plan-tickets'
+export {
   GetEpicMilestoneTickets,
   type EpicMilestoneTicketsQueryModel,
   type GetEpicMilestoneTicketsInput,
@@ -16,6 +21,7 @@ export {
   parseGitHubPullRequestRecords,
   type GitHubCommandOutput,
   type GitHubCommandRunner,
+  type GitHubIssueCreateRequest,
   type GitHubIssueRecord,
   type GitHubIssueState,
   type GitHubPullRequestRecord,

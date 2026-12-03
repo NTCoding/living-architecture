@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PlanningStage } from '@software-factory/planning-published-language'
 import type { StageQuestionCli } from './ai-cli-stage-question-answering'
-import type { StageQuestionAnswering } from './model-stage-writing'
+import { StageThatAsksNothing } from './scripted-stage-writing'
+import { StageWithoutObjectives, type StageQuestionAnswering } from './model-stage-writing'
 import { stageWritingFromEnvironment, stageWritingOf } from './stage-writings'
 import type {
   StageDraftBriefing,
@@ -11,6 +13,36 @@ import type {
 const OPENING_ROUND = 1
 const CLI_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI'
 const CLI_ARGS_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI_ARGS'
+const STAGES_WITH_A_STAGE_FILE: readonly PlanningStage[] = [
+  'problem-definition',
+  'solution-exploration',
+  'prd',
+  'architecture',
+  'dogfooding',
+  'delivery-planning',
+]
+
+const DOCUMENT_DRAFT = [
+  '# A board nobody can read',
+  '',
+  '## The maintainer it happens to',
+  '',
+  'One person opens the board, and every epic they cannot read is a morning lost.',
+  '',
+].join('\n')
+
+const DELIVERY_PLAN_DRAFT = [
+  '# A board nobody can read',
+  '',
+  '### M1: The badge',
+  '',
+  '#### D1.1: Show the waiting epic',
+  '',
+].join('\n')
+
+function draftAnswerOf(stage: PlanningStage): { readonly draft: string } {
+  return { draft: stage === 'delivery-planning' ? DELIVERY_PLAN_DRAFT : DOCUMENT_DRAFT }
+}
 
 const MODEL_ANSWER = {
   questions: [
@@ -132,21 +164,15 @@ describe('stageWritingOf', () => {
     ])
   })
 
-  it('keeps the scripted stand-in for a stage whose objectives the briefing does not carry', async () => {
+  it('keeps the scripted stand-in for the stage the workflow writes no stage file for', async () => {
     const settings = answeringOnlyWith(MODEL_ANSWER)
 
-    const questions = await stageWritingOf({
-      environment: { [CLI_VARIABLE]: 'pi' },
-      cliAnswering: settings.answering,
-    }).openingQuestions(briefing({ stage: 'solution-exploration', objectives: undefined }))
-
-    expect(settings.askedCommands).toStrictEqual(['pi'])
-    expect(questions.map((question) => question.id)).toStrictEqual([
-      'q-options',
-      'q-constraints',
-      'q-evidence',
-      'q-risks',
-    ])
+    await expect(
+      stageWritingOf({
+        environment: { [CLI_VARIABLE]: 'pi' },
+        cliAnswering: settings.answering,
+      }).openingQuestions(briefing({ stage: 'task-creation', objectives: undefined })),
+    ).rejects.toThrow(StageThatAsksNothing)
   })
 
   it('has the assistant write the follow-ups when the run names one', async () => {
@@ -171,15 +197,15 @@ describe('stageWritingOf', () => {
     expect(questions.map((question) => question.round)).toStrictEqual([2, 2])
   })
 
-  it('keeps the scripted follow-ups for a stage whose objectives the briefing does not carry', async () => {
+  it('keeps the scripted follow-ups for the stage the workflow writes no stage file for', async () => {
     const settings = answeringOnlyWith(MODEL_ANSWER)
 
     const questions = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
-    }).followUpQuestions(followUpBriefing({ objectives: undefined }))
+    }).followUpQuestions(followUpBriefing({ stage: 'planning-complete', objectives: undefined }))
 
-    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-signs-off'])
+    expect(questions).toStrictEqual([])
   })
 
   it('has the assistant write the delivery plan when the run names one', async () => {
@@ -202,17 +228,46 @@ describe('stageWritingOf', () => {
     expect(written).toBe(draft)
   })
 
-  it('keeps the scripted stage draft for a stage whose objectives the briefing does not carry', async () => {
+  it('has the assistant write the draft of every stage the workflow writes a stage file for', async () => {
+    for (const stage of STAGES_WITH_A_STAGE_FILE) {
+      const settings = answeringOnlyWith(draftAnswerOf(stage))
+      const briefingForStage = planBriefing({ stage, answeredQuestions: [] })
+
+      await stageWritingOf({
+        environment: { [CLI_VARIABLE]: 'pi' },
+        cliAnswering: settings.answering,
+      }).stageDraft(briefingForStage)
+
+      expect(settings.askedCommands).toStrictEqual(['pi'])
+    }
+  })
+
+  it('refuses to write a stage with a stage file whose briefing carries no objectives', async () => {
+    const settings = answeringOnlyWith(draftAnswerOf('problem-definition'))
+    const briefingWithoutObjectives = planBriefing({
+      stage: 'problem-definition',
+      objectives: undefined,
+    })
+
+    await expect(
+      stageWritingOf({
+        environment: { [CLI_VARIABLE]: 'pi' },
+        cliAnswering: settings.answering,
+      }).stageDraft(briefingWithoutObjectives),
+    ).rejects.toThrow(StageWithoutObjectives)
+  })
+
+  it('leaves the stage without a stage file to the scripted stand-in, not to the assistant', async () => {
     const settings = answeringOnlyWith({ draft: '# nothing' })
 
     const written = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
-    }).stageDraft(planBriefing({ objectives: undefined }))
+    }).stageDraft(planBriefing({ stage: 'task-creation' }))
 
-    expect(settings.askedCommands).toStrictEqual(['pi'])
-    expect(written).toContain('### M1: The waiting state')
-    expect(written).toContain('### M2: The badge')
+    expect(written).toContain('# A board nobody can read')
+    expect(written).toContain('Two milestones, the waiting state and the badge.')
+    expect(written).not.toBe('# nothing')
   })
 
   it('writes the stage draft from the scripted stand-in when the run names no assistant', async () => {

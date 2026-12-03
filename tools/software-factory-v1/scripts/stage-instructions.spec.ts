@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { STAGE_INSTRUCTIONS_DIRECTORY, stageInstructionsOf } from './stage-instructions'
+import {
+  STAGE_INSTRUCTIONS_DIRECTORY,
+  stageHasStageFile,
+  stageInstructionsOf,
+} from './stage-instructions'
 
 const STAGES_THAT_ASK: readonly PlanningStage[] = [
   'problem-definition',
@@ -86,5 +90,15 @@ describe('stageInstructionsOf', () => {
     const directory = instructionsDirectoryHolding({ 'prd-drafting.md': '# prd-drafting\n' })
 
     expect(() => stageInstructionsOf('prd', directory)).toThrow(/prd-approval\.md/u)
+  })
+})
+
+describe('stageHasStageFile', () => {
+  it.each(STAGES_THAT_ASK)('says the workflow writes %s a stage file', (stage) => {
+    expect(stageHasStageFile(stage)).toBe(true)
+  })
+
+  it.each(STAGES_THAT_ASK_NOTHING)('says the workflow writes %s no stage file', (stage) => {
+    expect(stageHasStageFile(stage)).toBe(false)
   })
 })

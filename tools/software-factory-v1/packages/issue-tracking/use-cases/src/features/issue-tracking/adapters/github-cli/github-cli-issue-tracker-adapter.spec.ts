@@ -7,6 +7,16 @@ import type {
 } from '../../../../infra/external-clients/github-cli/github-cli-model'
 import { GitHubCliIssueTrackerAdapter } from './github-cli-issue-tracker-adapter'
 
+const CREATED_ISSUE_JSON = JSON.stringify({
+  number: 503,
+  title: 'Hybrid Markdown canvas',
+  state: 'OPEN',
+  url: 'https://github.com/NTCoding/living-architecture/issues/503',
+  labels: [],
+  milestone: null,
+  updatedAt: '2026-11-28T10:00:00.000Z',
+})
+
 const ISSUE_LIST_JSON = JSON.stringify([
   {
     number: 501,
@@ -239,5 +249,110 @@ describe('GitHubCliIssueTrackerAdapter', () => {
     await adapter.listTicketsByMilestone('software-factory-ux')
 
     expect(calls).toHaveLength(2)
+  })
+
+  it('opens the issue of a deliverable with its milestone and labels', async () => {
+    const { runner, calls } = createRecordingRunner([
+      completed('[]'),
+      completed('https://github.com/NTCoding/living-architecture/issues/503'),
+      completed(CREATED_ISSUE_JSON),
+    ])
+    const adapter = new GitHubCliIssueTrackerAdapter(new GitHubCliClient(runner))
+
+    const created = await adapter.createDeliveryTicket({
+      title: 'D1.1: Build the store',
+      body: 'Deliverable D1.1 of milestone M1.',
+      milestoneTitle: 'software-factory-ux',
+      labels: ['factory', 'm1'],
+      requestedAt: '2026-12-03T10:00:00.000Z',
+    })
+
+    expect(calls[0]).toStrictEqual([
+      'issue',
+      'list',
+      '--milestone',
+      'software-factory-ux',
+      '--state',
+      'all',
+      '--limit',
+      '500',
+      '--json',
+      'number,title,state,url,labels,milestone,updatedAt',
+    ])
+    expect(calls[1]).toStrictEqual([
+      'issue',
+      'create',
+      '--title',
+      'D1.1: Build the store',
+      '--body',
+      'Deliverable D1.1 of milestone M1.',
+      '--milestone',
+      'software-factory-ux',
+      '--label',
+      'factory',
+      '--label',
+      'm1',
+    ])
+    expect(calls[2]).toStrictEqual([
+      'issue',
+      'view',
+      '503',
+      '--json',
+      'number,title,state,url,labels,milestone,updatedAt',
+    ])
+    expect(created).toStrictEqual({
+      number: 503,
+      title: 'Hybrid Markdown canvas',
+      state: 'open',
+      url: 'https://github.com/NTCoding/living-architecture/issues/503',
+      labels: [],
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    })
+  })
+
+  it('hands back the issue a deliverable already has instead of opening a second one', async () => {
+    const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
+    const adapter = new GitHubCliIssueTrackerAdapter(new GitHubCliClient(runner))
+
+    const ticket = await adapter.createDeliveryTicket({
+      title: 'Living CAD shell',
+      body: 'Deliverable D1.1 of milestone M1.',
+      milestoneTitle: 'software-factory-ux',
+      labels: ['factory'],
+      requestedAt: '2026-12-03T10:00:00.000Z',
+    })
+
+    expect(ticket.number).toBe(501)
+    expect(calls).toStrictEqual([
+      [
+        'issue',
+        'list',
+        '--milestone',
+        'software-factory-ux',
+        '--state',
+        'all',
+        '--limit',
+        '500',
+        '--json',
+        'number,title,state,url,labels,milestone,updatedAt',
+      ],
+    ])
+  })
+
+  it('reports the tracker as unavailable when the issue cannot be opened', async () => {
+    const { runner } = createRecordingRunner([
+      { exitCode: 1, stdout: '', stderr: 'gh: not authenticated' },
+    ])
+    const adapter = new GitHubCliIssueTrackerAdapter(new GitHubCliClient(runner))
+
+    await expect(
+      adapter.createDeliveryTicket({
+        title: 'D1.1: Build the store',
+        body: 'Deliverable D1.1 of milestone M1.',
+        milestoneTitle: 'software-factory-ux',
+        labels: ['factory'],
+        requestedAt: '2026-12-03T10:00:00.000Z',
+      }),
+    ).rejects.toThrow(IssueTrackerUnavailableError)
   })
 })

@@ -110,6 +110,15 @@ export interface MilestoneTicketGroup {
   readonly totalCount: number
 }
 
+/** @riviere-role published-language-data-structure */
+export interface DeliveryTicketDraft {
+  readonly title: string
+  readonly body: string
+  readonly milestoneTitle: string
+  readonly labels: readonly string[]
+  readonly requestedAt: string
+}
+
 /** @riviere-role published-language-union */
 export type IssueTrackerAvailability =
   | { readonly status: 'available' }

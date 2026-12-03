@@ -10,6 +10,7 @@ export {
   type ChangeRequest,
   type ChangeRequestState,
   type DeliveryPlanPresence,
+  type DeliveryTicketDraft,
   type IssueTrackerAvailability,
   type MilestoneTicketGroup,
   type MilestoneTicketItem,

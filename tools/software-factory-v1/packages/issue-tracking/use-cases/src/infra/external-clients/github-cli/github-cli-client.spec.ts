@@ -213,4 +213,109 @@ describe('GitHubCliClient', () => {
       "'gh issue list' returned a shape this app does not understand",
     )
   })
+
+  it('creates the issue and reads back the record of the number gh printed', async () => {
+    const { runner, calls } = createRecordingRunner([
+      completed('https://github.com/NTCoding/living-architecture/issues/503\n'),
+      completed(ISSUE_JSON),
+    ])
+    const client = new GitHubCliClient(runner)
+
+    const created = await client.createIssue({
+      title: 'D1.1: Build the store',
+      body: 'Deliverable D1.1 of milestone M1.',
+      milestoneTitle: 'software-factory-ux',
+      labels: ['factory', 'm1'],
+    })
+
+    expect(created.number).toBe(503)
+    expect(calls).toStrictEqual([
+      [
+        'issue',
+        'create',
+        '--title',
+        'D1.1: Build the store',
+        '--body',
+        'Deliverable D1.1 of milestone M1.',
+        '--milestone',
+        'software-factory-ux',
+        '--label',
+        'factory',
+        '--label',
+        'm1',
+      ],
+      ['issue', 'view', '503', '--json', 'number,title,state,url,labels,milestone,updatedAt'],
+    ])
+    expect(calls).toHaveLength(2)
+  })
+
+  it('drops the cached reads so the new issue is visible straight away', async () => {
+    const { runner } = createRecordingRunner([
+      completed(ISSUE_LIST_JSON),
+      completed('https://github.com/NTCoding/living-architecture/issues/503'),
+      completed(ISSUE_JSON),
+      completed(ISSUE_LIST_JSON),
+    ])
+    const client = new GitHubCliClient(runner)
+
+    await client.listIssuesByMilestone('software-factory-ux')
+    await client.createIssue({
+      title: 'D1.1: Build the store',
+      body: 'Deliverable D1.1 of milestone M1.',
+      milestoneTitle: 'software-factory-ux',
+      labels: ['factory'],
+    })
+
+    await expect(client.listIssuesByMilestone('software-factory-ux')).resolves.toHaveLength(1)
+  })
+
+  it('reports a failed create as unavailable', async () => {
+    const { runner } = createRecordingRunner([{ exitCode: 1, stdout: '', stderr: 'boom' }])
+    const client = new GitHubCliClient(runner)
+
+    await expect(
+      client.createIssue({
+        title: 'D1.1: Build the store',
+        body: 'Deliverable D1.1 of milestone M1.',
+        milestoneTitle: 'software-factory-ux',
+        labels: ['factory'],
+      }),
+    ).rejects.toThrow("'gh issue create --title D1.1: Build the store")
+  })
+
+  it('reports a create whose output holds no issue URL as unavailable', async () => {
+    const { runner } = createRecordingRunner([completed('opened an issue\n')])
+    const client = new GitHubCliClient(runner)
+
+    const failure = await client
+      .createIssue({
+        title: 'D1.1: Build the store',
+        body: 'Deliverable D1.1 of milestone M1.',
+        milestoneTitle: 'software-factory-ux',
+        labels: ['factory'],
+      })
+      .then(
+        (): null => null,
+        (thrown: unknown): unknown => thrown,
+      )
+
+    expect(failure).toBeInstanceOf(GitHubCliUnavailableError)
+    expect(String(failure)).toContain(
+      'did not print the URL of the issue it created: opened an issue',
+    )
+  })
+
+  it('reports an empty create output as unavailable', async () => {
+    const { runner } = createRecordingRunner([completed('')])
+    const client = new GitHubCliClient(runner)
+
+    await expect(
+      client.createIssue({
+        title: 'D1.1: Build the store',
+        body: 'Deliverable D1.1 of milestone M1.',
+        milestoneTitle: 'software-factory-ux',
+        labels: ['factory'],
+      }),
+    ).rejects.toThrow('did not print the URL of the issue it created: no output')
+  })
 })

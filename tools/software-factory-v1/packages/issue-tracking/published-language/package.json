@@ -1,6 +1,6 @@
 {
   "name": "@software-factory/issue-tracking-published-language",
-  "description": "Published contracts, enumerations, and parsers for Software Factory read-only issue tracking and milestone tickets.",
+  "description": "Published contracts, enumerations, and parsers for Software Factory issue tracking and milestone tickets.",
   "version": "0.0.1",
   "private": true,
   "type": "module",
