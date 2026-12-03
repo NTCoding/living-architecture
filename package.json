@@ -21,6 +21,8 @@
     "factory": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/main.ts",
     "mastra-ui": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/server.ts",
     "factory:ui": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/apps/bff/src/shell/main.ts --artifacts-dir tools/software-factory-v1/artifacts/planning/PRDs",
+    "factory:full": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-factory.ts",
+    "factory:full:live": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-factory.ts --live",
     "factory:sandbox:seed": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/seed-sandbox.ts",
     "factory:sandbox:serve": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-sandbox.ts",
     "factory:sandbox:teardown": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/teardown-sandbox.ts",
