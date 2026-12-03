@@ -22,6 +22,10 @@ function buildStageQuestions(): StageQuestions {
     epicSlug: 'software-factory-ux',
     stage: 'problem-definition',
     updatedAt: '2026-11-28T10:00:00.000Z',
+    firstAttempt: {
+      title: 'Three options I would try, from “It costs a day”',
+      lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
+    },
     questions: [
       {
         id: 'q-who',
@@ -112,6 +116,18 @@ describe('StageQuestions', () => {
       options: [{ label: 'Maintainers', detail: 'People who own two repositories.' }],
       answer: 'Both of us.',
       answeredAt: '2026-11-28T11:00:00.000Z',
+    })
+  })
+
+  it('keeps the first attempt it showed when it answers', () => {
+    const sent = buildStageQuestions().sendAnswers({
+      answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
+      nowIso: '2026-11-28T11:00:00.000Z',
+    })
+
+    expect(sent.toSnapshot().firstAttempt).toStrictEqual({
+      title: 'Three options I would try, from “It costs a day”',
+      lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
     })
   })
 

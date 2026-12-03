@@ -27,6 +27,7 @@ export {
 export {
   parsePlanningQuestion,
   parsePlanningStageQuestions,
+  type AgentFirstAttempt,
   type PlanningQuestion,
   type PlanningQuestionAnswer,
   type PlanningQuestionOption,

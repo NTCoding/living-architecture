@@ -1,4 +1,8 @@
-import type { PlanningQuestion, PlanningStageQuestions } from './planning-questions'
+import type {
+  AgentFirstAttempt,
+  PlanningQuestion,
+  PlanningStageQuestions,
+} from './planning-questions'
 
 /** @riviere-role published-language-data-structure */
 export interface AnsweredPlanningQuestion extends PlanningQuestion {
@@ -15,6 +19,7 @@ export interface PlanningQuestionRound {
   readonly ordinal: number
   readonly questions: readonly PlanningQuestion[]
   readonly answeredAt: string | undefined
+  readonly firstAttempt: AgentFirstAttempt | undefined
 }
 
 /** @riviere-role published-language-data-structure */
@@ -51,10 +56,16 @@ export class PlanningQuestionRounds {
   private constructor(private readonly rounds: readonly PlanningQuestionRound[]) {}
 
   static fromStageQuestions(stageQuestions: PlanningStageQuestions): PlanningQuestionRounds {
+    const openingOrdinal = askedRounds(stageQuestions.questions)[0]
     return new PlanningQuestionRounds(
       askedRounds(stageQuestions.questions).map((ordinal) => {
         const questions = stageQuestions.questions.filter((question) => question.round === ordinal)
-        return { ordinal, questions, answeredAt: answeredAtOf(questions) }
+        return {
+          ordinal,
+          questions,
+          answeredAt: answeredAtOf(questions),
+          firstAttempt: ordinal === openingOrdinal ? stageQuestions.firstAttempt : undefined,
+        }
       }),
     )
   }

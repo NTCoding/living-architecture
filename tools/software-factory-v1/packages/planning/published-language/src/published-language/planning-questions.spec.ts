@@ -35,6 +35,36 @@ describe('planning questions', () => {
     )
   })
 
+  it('parses the first attempt the agent shows above a stage’s questions', () => {
+    const parsed = parsePlanningStageQuestions({
+      ...QUESTIONS,
+      firstAttempt: {
+        title:
+          'Three options I would try, from “Planning state lives in files only a command can read”',
+        lines: [
+          'Show it where the person looks.',
+          'Say it once, when it changes.',
+          'Take the state away.',
+        ],
+      },
+    })
+
+    expect(parsed.success && parsed.data.firstAttempt?.lines).toStrictEqual([
+      'Show it where the person looks.',
+      'Say it once, when it changes.',
+      'Take the state away.',
+    ])
+  })
+
+  it('rejects a first attempt that shows no lines', () => {
+    const parsed = parsePlanningStageQuestions({
+      ...QUESTIONS,
+      firstAttempt: { title: 'Three options I would try', lines: [] },
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
   it('rejects a stage name that is not a planning stage', () => {
     const parsed = parsePlanningStageQuestions({ ...QUESTIONS, stage: 'not-a-stage' })
 

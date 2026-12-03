@@ -13,15 +13,21 @@ const EPIC_SUMMARY =
 
 // Every stage that asks a questionnaire asks the same two rounds: four fixed questions, then two
 // follow-ups the agent reads off the first answers. The answers below are the person's, typed into
-// the page, so both rounds and the draft that follows are written from them.
+// the page, so both rounds and the draft that follows are written from them. Every stage also says
+// what the block above its four questions shows, because stage 1 is the only one with no block:
+// there is no document before it for the agent to make a first attempt from.
+// Every answer holds a sentence with a comma, because the agent only offers a shorter wording for a
+// sentence it can split at one, and each stage has to end with that proposal in the margin.
 const QUESTIONNAIRE_STAGES = [
   {
     ordinal: 1,
+    firstAttemptSummary:
+      'There is no first attempt block above them, because stage 1 is the first stage and the agent has no earlier document to read.',
     answers: [
       'The maintainer who runs this repository alone, and today they scroll every epic to find the one waiting on them.',
       'Nothing says which epic is waiting on me, so I open every epic to find out.',
       'Every morning, and again at night once the agents have run.',
-      'Half a day of reading epics goes before any real work starts.',
+      'Half a day of reading epics, at least, goes before any real work starts.',
     ],
     followUpAnswers: [
       'The maintainer signs off, and nobody else can.',
@@ -30,19 +36,23 @@ const QUESTIONNAIRE_STAGES = [
   },
   {
     ordinal: 2,
+    firstAttemptSummary:
+      'The agent’s first attempt above them quotes a phrase of the problem definition and offers three options it would try, one line each.',
     answers: [
       'Either a badge on the board or a panel in the workspace, and only the panel can say what the epic wants from me.',
-      'The risk where it looks right and I still cannot tell what the epic wants.',
-      'It cannot ask me to keep a second board up to date.',
-      'A list I kept in a text file every day for a week.',
+      'It cannot ask me to keep a second board up to date, or I will stop using it.',
+      'A list I kept in a text file every day, and it drifted out of date by Friday.',
+      'Feasibility, because every option here leans on a state nothing writes yet.',
     ],
     followUpAnswers: [
       'The badge on the board, because it shows nothing I cannot read off the epic.',
-      'The list I kept by hand stays right for a week.',
+      'The list I kept by hand, which stayed right for a week.',
     ],
   },
   {
     ordinal: 3,
+    firstAttemptSummary:
+      'The agent’s first attempt above them quotes a phrase of the solution exploration and offers one outcome and one scope, one line each.',
     answers: [
       'I can name the epic that is waiting on me without opening it, and nothing else changes.',
       'Running epics stay out of it, and they stay out until the queue itself works.',
@@ -50,12 +60,14 @@ const QUESTIONNAIRE_STAGES = [
       'The board names one waiting epic, and it agrees with the list I kept by hand.',
     ],
     followUpAnswers: [
-      'I open the board on Monday and name the epic without opening it.',
-      'An epic would have to have a running state worth showing.',
+      'I open the board on Monday, and the epic is named without being opened.',
+      'An epic would have to have a running state, and that state would have to be worth showing.',
     ],
   },
   {
     ordinal: 4,
+    firstAttemptSummary:
+      'The agent’s first attempt above them quotes a phrase of the PRD and says where it would put the change and which boundary that crosses, one line each.',
     answers: [
       "It stays inside the planning board's subdomain, and it reads the epic records the board already loads.",
       'When it fails, the board looks exactly as it does today, and no badge appears.',
@@ -69,33 +81,48 @@ const QUESTIONNAIRE_STAGES = [
   },
   {
     ordinal: 5,
+    firstAttemptSummary:
+      'The agent’s first attempt above them quotes a phrase of the architecture and names the first slice it would give you.',
     answers: [
       'I use the badge on the board first, before anything else shows it.',
       'I open it every morning, and what I find goes on the epic itself.',
       'A badge that is wrong once stops me trusting it, so it needs a test before I use it.',
-      'Two mornings where the badge disagrees with my list tell me it is not ready.',
+      'Two mornings where the badge disagrees with my list, and I know it is not ready.',
     ],
     followUpAnswers: [
-      'I read it at the start of the day and check it against the list.',
-      'A test that compares the badge with the list.',
+      'I read it at the start of the day, and I check it against the list.',
+      'A test that compares the badge with the list, before the first use.',
     ],
   },
   {
     ordinal: 6,
+    firstAttemptSummary:
+      'The agent’s first attempt above them quotes a phrase of the dogfooding and plans two milestones, M1 and M2.',
     draftCaption:
       'The delivery plan the agent wrote from the answers: two milestones, each with the deliverables the answers name and the acceptance criteria they state, with its proposal open beside it.',
     answers: [
       'Two milestones, one that shows the waiting epic and one that lets me answer it from the board.',
       'The badge agrees with the list I kept by hand, for a week of mornings.',
-      'The badge lands before anything that answers an epic from the board.',
+      'The badge on the board, before anything that answers an epic from it.',
       'Answering from the board goes first, and the badge stays.',
     ],
     followUpAnswers: [
       'The one that shows the waiting epic, because the board can show it alone.',
-      'By comparing the badge with the list every morning for a week.',
+      'By comparing the badge with the list, every morning for a week.',
     ],
   },
 ]
+
+for (const spec of QUESTIONNAIRE_STAGES) {
+  const answersWithoutComma = [...spec.answers, ...spec.followUpAnswers].filter(
+    (answer) => !answer.includes(','),
+  )
+  if (answersWithoutComma.length > 0) {
+    throw new Error(
+      `Stage ${String(spec.ordinal)} types an answer the agent cannot split, so it would propose no wording: ${answersWithoutComma.join(' | ')}`,
+    )
+  }
+}
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -194,14 +221,18 @@ async function captureRoundOne(spec) {
   await shot(
     stageOrdinal,
     '4-questions-unanswered',
-    'The stage opens on its four fixed questions, none answered, with PREPARING in the strip.',
+    `The stage opens on its four fixed questions, none answered, with PREPARING in the strip. ${spec.firstAttemptSummary}`,
   )
   const boxes = page.getByRole('textbox')
   for (let index = 0; index < 2; index += 1) {
     await boxes.nth(index).fill(spec.answers[index])
     await page.waitForTimeout(120)
   }
-  await shot(stageOrdinal, 'two-answers-typed', 'Two of the four answers are typed.')
+  await shot(
+    stageOrdinal,
+    'two-answers-typed',
+    `Two of the four answers are typed. ${spec.firstAttemptSummary}`,
+  )
   for (let index = 2; index < 4; index += 1) {
     await boxes.nth(index).fill(spec.answers[index])
     await page.waitForTimeout(120)
@@ -210,7 +241,7 @@ async function captureRoundOne(spec) {
   await shot(
     stageOrdinal,
     'four-answers-send-enabled',
-    'All four answers are typed, so Send the answers is enabled.',
+    `All four answers are typed, so Send the answers is enabled. ${spec.firstAttemptSummary}`,
   )
   await page.getByRole('button', { name: 'Send the answers' }).click()
   await waitForNoText(/QUESTIONS ·/u, 30000)
@@ -337,6 +368,9 @@ function manifestOf(epicTitle) {
     'approve. Nothing was seeded behind the interface. The sandbox mock agent stands in for the',
     'planning agent: it asks the four fixed questions as the stage opens, waits while you answer,',
     'asks two follow-ups that quote the answers, then writes the draft and one proposal comment.',
+    'From stage 2 on, the four questions open under the agent’s first attempt at the stage’s work,',
+    'quoting a phrase from the document the stage before wrote. Stage 1 has no block, because there',
+    'is no earlier document for it to read.',
     '',
     'Every capture is the whole 1440×900 window with the page scrolled to the top, uncropped, and is',
     'saved twice under the same base name: `.png` is the full-size frame and `.jpg` is the same frame',
@@ -359,6 +393,15 @@ function manifestOf(epicTitle) {
     '- A stage opens on its four questions: there is no wait before the agent asks, so no frame',
     '  catches the stage between opening and being asked. The strip reads PREPARING from the moment',
     '  the questions are up.',
+    '- Stages 2 to 6 open with the agent’s first attempt above the four questions, quoting a phrase',
+    '  from the document the stage before wrote, so the person can see what the agent made of their',
+    '  work before answering. Stage 1 shows no block, because it has no earlier document.',
+    '- No question points at something the card does not show. Where a question names a group, the',
+    '  block above it shows that group: three options at solution exploration, one outcome and one',
+    '  scope at the PRD, two milestones at delivery planning. The risk question names all four of',
+    '  the risks it asks about — value, usability, feasibility and business viability.',
+    '- Every answer typed here holds a sentence with a comma, which is what the agent splits to',
+    '  offer its two shorter wordings, so every stage from 1 to 6 ends with a proposal in the margin.',
     '- After you send round 1 the agent takes time to read the answers, and the strip, the rail and the',
     '  card all say PREPARING with THE AGENT IS WORKING while it does.',
     '- After you send round 2 the agent writes the draft, and the strip, the rail and the card all say',

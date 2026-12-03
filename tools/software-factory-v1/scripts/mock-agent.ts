@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
+  PLANNING_STAGES,
   PlanningQuestionRounds,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
@@ -17,13 +18,19 @@ import {
   ListEpics,
   RecordAgentEdit,
   WritePlanningDocument,
+  type EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
 import {
   GitFilesystemPlanningStorageClient,
   writeGitPrdQuestionsFiles,
 } from '@software-factory/planning-use-cases/node'
 import { stageQuestionScript, type StageQuestionScript } from './mock-agent-question-scripts'
-import { draftMarkdown, followUpQuestions, proposalForDraft } from './mock-agent-questions'
+import {
+  draftMarkdown,
+  followUpQuestions,
+  openingFirstAttempt,
+  proposalForDraft,
+} from './mock-agent-questions'
 import { SANDBOX_ARTIFACTS_DIRECTORY } from './seed-sandbox'
 
 const POLL_INTERVAL_MS = 600
@@ -64,14 +71,38 @@ interface StageUnderWork {
   readonly script: StageThatAsks
   readonly docType: PlanningDocumentType
   readonly document: PlanningDocumentSnapshot
+  readonly previousDocument: PlanningDocumentSnapshot | undefined
   readonly stageQuestions: PlanningStageQuestions | undefined
   readonly deps: MockAgentDependencies
 }
 
+function previousDocumentOf(
+  stage: PlanningStage,
+  workspace: EpicWorkspaceQueryModel,
+): PlanningDocumentSnapshot | undefined {
+  const previousStage = PLANNING_STAGES[PLANNING_STAGES.indexOf(stage) - 1]
+  const previousRow = workspace.stageRail.find((row) => row.stage === previousStage)
+  return workspace.documents.find((document) => document.docType === previousRow?.documentType)
+}
+
+function writtenMarkdownOf(document: PlanningDocumentSnapshot | undefined): string | undefined {
+  return document === undefined || document.status === 'missing' ? undefined : document.markdown
+}
+
 async function askOpeningRound(working: StageUnderWork): Promise<string> {
-  const { epicSlug, stage, script, deps } = working
+  const { epicSlug, stage, script, previousDocument, deps } = working
+  const firstAttempt = openingFirstAttempt({
+    stage,
+    previousMarkdown: writtenMarkdownOf(previousDocument),
+  })
   await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
-    { epicSlug, stage, updatedAt: deps.nowIso, questions: script.opening },
+    {
+      epicSlug,
+      stage,
+      updatedAt: deps.nowIso,
+      ...(firstAttempt === undefined ? {} : { firstAttempt }),
+      questions: script.opening,
+    },
   ])
   return `asked ${stage} of ${epicSlug} its opening round`
 }
@@ -145,6 +176,7 @@ async function stageUnderWork(
     script,
     docType,
     document,
+    previousDocument: previousDocumentOf(stage, workspace),
     stageQuestions,
     deps,
   }

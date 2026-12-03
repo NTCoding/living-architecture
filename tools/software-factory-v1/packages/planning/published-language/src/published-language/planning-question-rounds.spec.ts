@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { PlanningQuestionRounds } from './planning-question-rounds'
-import type { PlanningStageQuestions } from './planning-questions'
+import type { AgentFirstAttempt, PlanningStageQuestions } from './planning-questions'
 
-function questionsFile(questions: PlanningStageQuestions['questions']): PlanningStageQuestions {
+function questionsFile(
+  questions: PlanningStageQuestions['questions'],
+  firstAttempt: AgentFirstAttempt | undefined = undefined,
+): PlanningStageQuestions {
   return {
     epicSlug: 'epic-a',
     stage: 'problem-definition',
     updatedAt: '2026-11-30T10:00:00.000Z',
+    firstAttempt,
     questions,
   }
 }
@@ -34,12 +38,55 @@ const SENT_OPENING_ROUND: PlanningStageQuestions['questions'] = [
 ]
 
 describe('PlanningQuestionRounds', () => {
+  const FIRST_ATTEMPT: AgentFirstAttempt = {
+    title: 'Three options I would try, from “Nobody can see the flow”',
+    lines: [
+      'Show it where the person already looks.',
+      'Say it once, when it changes.',
+      'Take the state away.',
+    ],
+  }
+
+  it('carries the first attempt on the round the stage opened on', () => {
+    const rounds = PlanningQuestionRounds.fromStageQuestions(
+      questionsFile(OPENING_ROUND_QUESTIONS, FIRST_ATTEMPT),
+    )
+
+    expect(rounds.beingAsked()?.firstAttempt).toStrictEqual(FIRST_ATTEMPT)
+  })
+
+  it('leaves the first attempt off the round the agent asks after the answers', () => {
+    const rounds = PlanningQuestionRounds.fromStageQuestions(
+      questionsFile(
+        [...SENT_OPENING_ROUND, { id: 'q-when', round: 2, question: 'When does it happen?' }],
+        FIRST_ATTEMPT,
+      ),
+    )
+
+    expect(rounds.beingAsked()?.ordinal).toBe(2)
+    expect(rounds.beingAsked()?.firstAttempt).toBeUndefined()
+  })
+
+  it('leaves the first attempt off the round once its answers are sent', () => {
+    const rounds = PlanningQuestionRounds.fromStageQuestions(
+      questionsFile(SENT_OPENING_ROUND, FIRST_ATTEMPT),
+    )
+
+    expect(rounds.answered()).toStrictEqual([
+      {
+        ordinal: 1,
+        answeredAt: '2026-11-30T09:00:00.000Z',
+        questions: SENT_OPENING_ROUND,
+      },
+    ])
+  })
   it('reads the questions a stage opened with as one round, with nothing sent yet', () => {
     const rounds = PlanningQuestionRounds.fromStageQuestions(questionsFile(OPENING_ROUND_QUESTIONS))
 
     expect(rounds.beingAsked()).toStrictEqual({
       ordinal: 1,
       answeredAt: undefined,
+      firstAttempt: undefined,
       questions: OPENING_ROUND_QUESTIONS,
     })
     expect(rounds.answered()).toStrictEqual([])
@@ -91,6 +138,7 @@ describe('PlanningQuestionRounds', () => {
     expect(rounds.beingAsked()).toStrictEqual({
       ordinal: 2,
       answeredAt: undefined,
+      firstAttempt: undefined,
       questions: [{ id: 'q-when', round: 2, question: 'When does it happen?' }],
     })
   })

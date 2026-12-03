@@ -46,6 +46,16 @@ describe('questionnaire card', () => {
     expect(within(card).getAllByRole('textbox')).toHaveLength(3)
   })
 
+  it('opens the problem definition on nothing but the epic’s title and summary', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
+
+    await screen.findByRole('heading', { name: 'Problem definition' })
+
+    expect(screen.queryByText('The agent’s first attempt')).not.toBeInTheDocument()
+  })
+
   it('hands the answered round to the agent from the card, and the stage moves on in one voice', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })

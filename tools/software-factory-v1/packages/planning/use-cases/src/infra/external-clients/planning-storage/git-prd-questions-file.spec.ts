@@ -129,6 +129,28 @@ describe('questions file', () => {
     expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual(questions)
   })
 
+  it('writes the first attempt the agent made and reads it back with the questions', async () => {
+    const directory = await createEpicDirectory()
+    const questions = [
+      {
+        epicSlug: 'epic-a',
+        stage: 'solution-exploration' as const,
+        updatedAt: '2026-11-30T10:00:00.000Z',
+        firstAttempt: {
+          title: 'Three options I would try, from “Nobody can see the flow”',
+          lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
+        },
+        questions: [{ id: 'q-options', round: 1, question: 'Which of these three is closest?' }],
+      },
+    ]
+
+    await writeGitPrdQuestionsFiles(directory, questions)
+
+    const written = await readFile(join(directory, 'questions', 'solution-exploration.yml'), 'utf8')
+    expect(written).toContain('firstAttempt')
+    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual(questions)
+  })
+
   it('removes the questions of every stage that is not kept and keeps the others', async () => {
     const directory = await createEpicDirectory()
     await writeFile(

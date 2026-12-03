@@ -1,8 +1,14 @@
-import type { PlanningQuestion, PlanningStage } from '@software-factory/planning-published-language'
+import type {
+  AgentFirstAttempt,
+  PlanningQuestion,
+  PlanningStage,
+} from '@software-factory/planning-published-language'
 import { stageQuestionScript } from './mock-agent-question-scripts'
 
 const MAX_QUOTED_ANSWER_LENGTH = 120
+const MAX_QUOTED_PHRASE_LENGTH = 56
 const FOLLOW_UP_ROUND = 2
+const SECTION_HEADING = /^##[ \t]+/
 
 function firstSentenceOf(answer: string): string {
   const trimmed = answer.trim()
@@ -24,6 +30,65 @@ function quoteOf(answer: string): string {
 
 function answerTo(questions: readonly PlanningQuestion[], questionId: string): string | undefined {
   return questions.find((question) => question.id === questionId)?.answer
+}
+
+export class MissingFirstAttemptSourceError extends Error {
+  constructor(stage: PlanningStage) {
+    super(`The agent cannot make its first attempt at ${stage} without the document before it.`)
+    this.name = 'MissingFirstAttemptSourceError'
+  }
+}
+
+function paragraphAfterFirstSection(markdown: string): string | undefined {
+  const lines = markdown.split('\n').map((line) => line.trim())
+  const headingIndex = lines.findIndex((line) => SECTION_HEADING.test(line))
+  if (headingIndex === -1) {
+    return undefined
+  }
+  const body = lines.slice(headingIndex + 1)
+  const start = body.findIndex((line) => line.length > 0)
+  if (start === -1) {
+    return undefined
+  }
+  const paragraph: string[] = []
+  for (const line of body.slice(start)) {
+    if (line.length === 0) {
+      break
+    }
+    paragraph.push(line)
+  }
+  return paragraph.join(' ')
+}
+
+function quotedPhraseOf(markdown: string | undefined, stage: PlanningStage): string {
+  const paragraph = markdown === undefined ? undefined : paragraphAfterFirstSection(markdown)
+  if (paragraph === undefined) {
+    throw new MissingFirstAttemptSourceError(stage)
+  }
+  const sentence = withoutTrailingPunctuation(firstSentenceOf(paragraph))
+  if (sentence.length <= MAX_QUOTED_PHRASE_LENGTH) {
+    return sentence
+  }
+  return `${sentence.slice(0, MAX_QUOTED_PHRASE_LENGTH).trimEnd()}…`
+}
+
+/**
+ * The block a stage opens with. The agent makes its first attempt at the stage's work from the
+ * document the stage before it wrote, and quotes a phrase from that document so a reader can see
+ * the agent read their work rather than inventing from nothing.
+ */
+export function openingFirstAttempt(input: {
+  readonly stage: PlanningStage
+  readonly previousMarkdown: string | undefined
+}): AgentFirstAttempt | undefined {
+  const script = stageQuestionScript(input.stage)
+  if (!script.asks || script.firstAttempt === undefined) {
+    return undefined
+  }
+  return {
+    title: script.firstAttempt.title(quotedPhraseOf(input.previousMarkdown, input.stage)),
+    lines: script.firstAttempt.lines,
+  }
 }
 
 /**

@@ -106,6 +106,14 @@ export async function writeGitPrdQuestionsFiles(
           epicSlug: stageQuestions.epicSlug,
           stage: stageQuestions.stage,
           updatedAt: stageQuestions.updatedAt,
+          ...(stageQuestions.firstAttempt === undefined
+            ? {}
+            : {
+                firstAttempt: {
+                  title: stageQuestions.firstAttempt.title,
+                  lines: [...stageQuestions.firstAttempt.lines],
+                },
+              }),
           questions: stageQuestions.questions.map((question) => ({ ...question })),
         },
         { lineWidth: 0 },

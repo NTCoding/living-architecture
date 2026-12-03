@@ -14,10 +14,20 @@ export interface FollowUpTemplate {
   readonly why: string
 }
 
+/**
+ * The block the stage opens with: what the agent made of the documents before it, which its four
+ * questions then ask about. The quote is a phrase the person wrote in that earlier document.
+ */
+export interface FirstAttemptTemplate {
+  readonly title: (quote: string) => string
+  readonly lines: readonly string[]
+}
+
 export type StageQuestionScript =
   | { readonly asks: false }
   | {
       readonly asks: true
+      readonly firstAttempt: FirstAttemptTemplate | undefined
       readonly opening: readonly PlanningQuestion[]
       readonly followUps: readonly FollowUpTemplate[]
     }
@@ -25,6 +35,7 @@ export type StageQuestionScript =
 const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript>> = {
   'problem-definition': {
     asks: true,
+    firstAttempt: undefined,
     opening: [
       {
         id: 'q-who',
@@ -69,30 +80,40 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
   },
   'solution-exploration': {
     asks: true,
+    firstAttempt: {
+      title: (quote) => `Three options I would try, from “${quote}”`,
+      lines: [
+        'Show it where the person already looks, on the board they open first.',
+        'Say it once, when it changes, in a message that carries the whole answer.',
+        'Take the state away, so nobody has to read it at all.',
+      ],
+    },
     opening: [
       {
         id: 'q-options',
         round: OPENING_ROUND,
-        question: 'Which options are on the table, and what makes each one different?',
-        why: 'The draft compares the options, so it needs the options first.',
-      },
-      {
-        id: 'q-risks',
-        round: OPENING_ROUND,
-        question: 'Which of the four product risks worries you most?',
-        why: 'The answer decides which option the draft recommends.',
+        question:
+          'Which of these three is closest to what you had in mind? What is out of place in it?',
+        why: 'The draft starts from the option you name, so it knows what to keep and what to change.',
       },
       {
         id: 'q-constraints',
         round: OPENING_ROUND,
-        question: 'What can the chosen option not do, whatever else it does well?',
+        question: 'What must any of them work within, be that a team, a system or a date?',
         why: 'A concept that ignores its constraint is a wish, not a concept.',
       },
       {
         id: 'q-evidence',
         round: OPENING_ROUND,
-        question: 'What have you already seen or tried that points at this option?',
+        question: 'What have you already tried? What happened?',
         why: 'The draft starts from what is known rather than from what is hoped.',
+      },
+      {
+        id: 'q-risks',
+        round: OPENING_ROUND,
+        question:
+          'Which of these four would sink it: value, usability, feasibility or business viability?',
+        why: 'The answer decides which option the draft recommends, and which risk it clears first.',
       },
     ],
     followUps: [
@@ -112,11 +133,19 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
   },
   prd: {
     asks: true,
+    firstAttempt: {
+      title: (quote) => `One outcome and one scope, from “${quote}”`,
+      lines: [
+        'Outcome: the person who raised it can point at it being fixed, without asking anybody.',
+        'Scope: the one workflow it happens in, and nothing beside it.',
+      ],
+    },
     opening: [
       {
         id: 'q-outcome',
         round: OPENING_ROUND,
-        question: 'What outcome do you want a person to be able to name when this is done?',
+        question:
+          'Would the person who raised it recognise that outcome as the thing that is fixed?',
         why: 'The PRD is judged against that outcome.',
       },
       {
@@ -128,7 +157,7 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
       {
         id: 'q-users',
         round: OPENING_ROUND,
-        question: 'Who uses it first, and who must never have to use it?',
+        question: 'Who uses it first? Who must never have to use it?',
         why: 'The requirements are written for the first user and against the second.',
       },
       {
@@ -155,23 +184,30 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
   },
   architecture: {
     asks: true,
+    firstAttempt: {
+      title: (quote) => `Where I would put the change, from “${quote}”`,
+      lines: [
+        'Where: a query in the planning use-cases, read by the board that shows the epic.',
+        'Boundary: the board reads a state planning writes, and writes nothing back.',
+      ],
+    },
     opening: [
       {
         id: 'q-boundary',
         round: OPENING_ROUND,
-        question: 'Which existing boundary does this have to stay inside?',
+        question: 'Which existing boundary does that break, if any?',
         why: 'The architecture draft names the subdomain and its ports from the answer.',
       },
       {
         id: 'q-failure',
         round: OPENING_ROUND,
-        question: 'When this fails, what should the person see?',
+        question: 'When it fails, what should the person see instead?',
         why: 'Every failure path in the draft starts from that answer.',
       },
       {
         id: 'q-ownership',
         round: OPENING_ROUND,
-        question: 'Who owns the data, and who is allowed to change it?',
+        question: 'Who owns the data? Who is allowed to change it?',
         why: 'The draft assigns each piece of state to exactly one owner.',
       },
       {
@@ -198,17 +234,23 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
   },
   dogfooding: {
     asks: true,
+    firstAttempt: {
+      title: (quote) => `The first slice I would give you, from “${quote}”`,
+      lines: [
+        'First: the badge on the board, driven by the state the planning stage already writes.',
+      ],
+    },
     opening: [
       {
         id: 'q-first',
         round: OPENING_ROUND,
-        question: 'Which part do you want to use yourself first?',
+        question: 'Is that the part you want to use yourself first?',
         why: 'Dogfooding is written as the order you will use it in.',
       },
       {
         id: 'q-when',
         round: OPENING_ROUND,
-        question: 'When will you use it, and what will you do with what you find?',
+        question: 'When will you use it? What will you do with what you find?',
         why: 'The draft says what happens to the findings, not only that you will look.',
       },
       {
@@ -220,7 +262,7 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
       {
         id: 'q-signal',
         round: OPENING_ROUND,
-        question: 'What would tell you it is not ready to be used yet?',
+        question: "What would tell you it's not ready yet?",
         why: 'The draft names the signal that sends the work back a stage.',
       },
     ],
@@ -241,23 +283,30 @@ const STAGE_QUESTION_SCRIPTS: Readonly<Record<PlanningStage, StageQuestionScript
   },
   'delivery-planning': {
     asks: true,
+    firstAttempt: {
+      title: (quote) => `Two milestones I would plan, from “${quote}”`,
+      lines: [
+        'M1: the waiting state on the epic — read it, and write it when the stage moves.',
+        'M2: the board badge — show it, with the one test that proves it agrees.',
+      ],
+    },
     opening: [
       {
         id: 'q-milestones',
         round: OPENING_ROUND,
-        question: 'How many milestones do you want, and what does each one finish?',
+        question: 'Does each of these milestones end at a point you could show somebody?',
         why: 'The delivery plan is a set of milestones with one outcome each.',
       },
       {
         id: 'q-acceptance',
         round: OPENING_ROUND,
-        question: 'What has to be true for a deliverable to count as done?',
+        question: 'What has to be true for a milestone to count as done?',
         why: 'The draft writes that as the acceptance criteria of every deliverable.',
       },
       {
         id: 'q-order',
         round: OPENING_ROUND,
-        question: 'Which deliverable must land before the others can start?',
+        question: 'Which of these must land before the others can start?',
         why: 'The plan orders the work by what unblocks the rest.',
       },
       {

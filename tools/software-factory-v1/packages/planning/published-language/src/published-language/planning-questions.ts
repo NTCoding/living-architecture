@@ -6,6 +6,11 @@ const planningQuestionOptionSchema = z.object({
   detail: z.string().optional(),
 })
 
+const agentFirstAttemptSchema = z.object({
+  title: z.string().min(1),
+  lines: z.array(z.string().min(1)).min(1),
+})
+
 const planningQuestionSchema = z.object({
   id: z.string().min(1),
   question: z.string().min(1),
@@ -20,6 +25,7 @@ const planningStageQuestionsSchema = z.object({
   epicSlug: z.string().min(1),
   stage: z.enum(PLANNING_STAGES),
   questions: z.array(planningQuestionSchema),
+  firstAttempt: agentFirstAttemptSchema.optional(),
   updatedAt: z.string().min(1),
 })
 
@@ -47,10 +53,17 @@ export interface PlanningQuestionAnswer {
 }
 
 /** @riviere-role published-language-schema */
+export interface AgentFirstAttempt {
+  readonly title: string
+  readonly lines: readonly string[]
+}
+
+/** @riviere-role published-language-schema */
 export interface PlanningStageQuestions {
   readonly epicSlug: string
   readonly stage: PlanningStage
   readonly questions: readonly PlanningQuestion[]
+  readonly firstAttempt?: AgentFirstAttempt | undefined
   readonly updatedAt: string
 }
 

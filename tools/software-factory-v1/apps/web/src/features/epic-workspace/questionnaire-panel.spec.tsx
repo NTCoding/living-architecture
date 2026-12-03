@@ -26,7 +26,12 @@ const CURRENT_ROUND: QuestionnaireView = {
   stage: 'problem-definition',
   stageLabel: 'Problem definition',
   sentRounds: [],
-  currentRound: { ordinal: 1, questions: QUESTIONS.questions, answeredAt: undefined },
+  currentRound: {
+    ordinal: 1,
+    questions: QUESTIONS.questions,
+    answeredAt: undefined,
+    firstAttempt: undefined,
+  },
   needsAnotherRound: false,
 }
 
@@ -37,6 +42,7 @@ const HALF_ANSWERED_ROUND: QuestionnaireView = {
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
+    firstAttempt: undefined,
     questions: [
       {
         id: 'q-who',
@@ -72,6 +78,7 @@ const FOLLOW_UP_ROUND: QuestionnaireView = {
   currentRound: {
     ordinal: 2,
     answeredAt: undefined,
+    firstAttempt: undefined,
     questions: [
       {
         id: 'q-who-signs-off',
@@ -88,7 +95,63 @@ const FOLLOW_UP_ROUND: QuestionnaireView = {
   needsAnotherRound: true,
 }
 
+const FIRST_ATTEMPT_TITLE = 'Three options I would try, from “Nobody can see the flow”'
+const FIRST_ATTEMPT_LINES = [
+  'Show it where the person already looks.',
+  'Say it once, when it changes.',
+  'Take the state away.',
+]
+
+const OPENING_ROUND_WITH_FIRST_ATTEMPT: QuestionnaireView = {
+  stage: 'solution-exploration',
+  stageLabel: 'Solution exploration',
+  sentRounds: [],
+  currentRound: {
+    ordinal: 1,
+    answeredAt: undefined,
+    firstAttempt: { title: FIRST_ATTEMPT_TITLE, lines: FIRST_ATTEMPT_LINES },
+    questions: [
+      { id: 'q-options', round: 1, question: 'Which of these three is closest?' },
+      { id: 'q-constraints', round: 1, question: 'What must any of them work within?' },
+    ],
+  },
+  needsAnotherRound: false,
+}
+
 describe('QuestionnairePanel', () => {
+  it('shows the agent’s first attempt above the questions of the round it opened on', () => {
+    render(
+      <QuestionnairePanel
+        questionnaire={OPENING_ROUND_WITH_FIRST_ATTEMPT}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    const firstAttemptTitle = screen.getByText(FIRST_ATTEMPT_TITLE)
+    expect(screen.getByText('The agent’s first attempt')).toBeVisible()
+    for (const line of FIRST_ATTEMPT_LINES) {
+      expect(screen.getByText(line)).toBeVisible()
+    }
+    expect(
+      firstAttemptTitle.compareDocumentPosition(
+        screen.getByText('Which of these three is closest?'),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('shows no first attempt on a round the agent opened without one', () => {
+    render(
+      <QuestionnairePanel
+        questionnaire={FOLLOW_UP_ROUND}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    expect(screen.queryByText('The agent’s first attempt')).not.toBeInTheDocument()
+  })
+
   it('heads the panel with the stage and counts the questions of its round', () => {
     render(
       <QuestionnairePanel
@@ -299,7 +362,12 @@ describe('questionnaireHeadline', () => {
   it('counts the answers of a first round in whatever order they come', () => {
     expect(
       questionnaireHeadline({
-        round: { ordinal: 1, answeredAt: undefined, questions: QUESTIONS.questions },
+        round: {
+          ordinal: 1,
+          answeredAt: undefined,
+          firstAttempt: undefined,
+          questions: QUESTIONS.questions,
+        },
         answeredCount: 2,
         needsAnotherRound: false,
       }),
@@ -312,6 +380,7 @@ describe('questionnaireHeadline', () => {
         round: {
           ordinal: 2,
           answeredAt: undefined,
+          firstAttempt: undefined,
           questions: [
             { id: 'q-a', round: 2, question: 'First?' },
             { id: 'q-b', round: 2, question: 'Second?' },
@@ -390,6 +459,7 @@ describe('resolveQuestionnaireView', () => {
       currentRound: {
         ordinal: 2,
         answeredAt: undefined,
+        firstAttempt: undefined,
         questions: [{ id: 'q-when', round: 2, question: 'When does it happen?' }],
       },
       needsAnotherRound: true,
@@ -462,7 +532,12 @@ describe('resolveQuestionnaireView', () => {
       stage: 'problem-definition',
       stageLabel: 'Problem definition',
       sentRounds: [],
-      currentRound: { ordinal: 1, answeredAt: undefined, questions: QUESTIONS.questions },
+      currentRound: {
+        ordinal: 1,
+        answeredAt: undefined,
+        firstAttempt: undefined,
+        questions: QUESTIONS.questions,
+      },
       needsAnotherRound: false,
     })
   })
