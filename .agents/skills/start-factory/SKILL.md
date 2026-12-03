@@ -57,6 +57,7 @@ Check the stage instruction files under `tools/software-factory-v1/packages/dev-
       -H "content-type: application/json" \
       -d '{"questions":[{"id":"...","round":1,"question":"...","why":"..."}]}'
     ```
+  - A stage opens on exactly four questions. A body that sends any other number of them is answered `400 invalid-round` with the size the server read, and nothing is stored.
   - For `task-creation` or `planning-complete`, inspect `delivery` and `/api/epics/<epicSlug>/tickets` and create/verify deliverables as needed.
 
 - **`answers-sent`**:
@@ -71,6 +72,7 @@ Check the stage instruction files under `tools/software-factory-v1/packages/dev-
         -H "content-type: application/json" \
         -d '{"markdown":"...","expectedRevision":"<revision>","status":"draft"}'
       ```
+    - A document that is already `approved` cannot be written as a draft again. The write is answered `409 conflict` naming the document, because the person has already moved that stage on; write the stage you were sent work for instead.
     - If you had to interpret anything uncertain, raise a focused passage thread with `"author":"agent"` (`POST /api/epics/<epicSlug>/threads`).
 
 - **`comment-raised`**:
@@ -94,6 +96,9 @@ curl -sS -X POST "http://127.0.0.1:4848/api/epics/<epicSlug>/agent-requests/comp
   -H "content-type: application/json" \
   -d '{"job":"<job>","stage":"<stage>"}'
 ```
+
+- `{"agentRequests":[...]}` means the request you were given is done.
+- `409 nothing-to-complete` means the epic is not waiting on that job at that stage: either you already completed it, or it was completed for you. Say so and go back to waiting; do not repeat the work.
 
 ### 5. Immediately loop back to wait
 
