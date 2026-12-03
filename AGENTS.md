@@ -4,7 +4,7 @@
 
 Extract software architecture from code as living documentation, using Riviere schema for flow-based (not structural) architecture
 
-Read `@docs/project/project-overview.md` then check `@docs/project/PRD/*/PRD.md` for the current PRD.
+Read `@docs/project/project-overview.md` then check `@tools/software-factory-v1/artifacts/planning/PRDs/*/prd.md` for the current PRD.
 
 For planning, discovery, PRD, architecture, delivery planning, or future-project discussion, read `@project-memory/AGENTS.md` and apply the project memory rules for deferred work.
 
@@ -41,7 +41,7 @@ Tools:
 - `tools/living-documentation` - CLI for generating architecture summaries and pull request architecture diffs
 
 Key documents:
-- `docs/project/PRD/` - Current PRD folders
+- `tools/software-factory-v1/artifacts/planning/PRDs/` - Current PRD folders
 - `project-memory/` - Cross-PRD planning memory for deferred ideas, priorities, and future-work context
 - `docs/architecture/overview.md` - System design
 - `docs/architecture/domain-terminology/contextive/definitions.glossary.yml`
