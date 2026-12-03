@@ -55,7 +55,7 @@ function AnswerField({
   readonly onChange: (questionId: string, value: string) => void
 }>): ReactElement {
   return (
-    <div className="cad-read-crown-answer mt-3 px-4 py-3">
+    <div className="cad-read-crown-answer mt-2 px-4 py-3">
       <textarea
         aria-label={label}
         value={draft}
@@ -129,7 +129,7 @@ export function QuestionnairePanel({
 
       {round === undefined ? null : (
         <div className="px-8 py-7">
-          <div className="cad-prose-measure mx-auto space-y-4">
+          <div className="cad-prose-measure mx-auto space-y-7">
             {waitingForAnswer.map((question, index) => (
               <section key={question.id} className="cad-read-crown-q-shell p-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +154,7 @@ export function QuestionnairePanel({
                 />
               </section>
             ))}
-            <div className="flex items-center justify-end pt-2">
+            <div className="flex items-center justify-end">
               <Button
                 variant="primary"
                 size="md"

@@ -178,6 +178,23 @@ describe('QuestionnairePanel', () => {
     expect(screen.getByRole('textbox', { name: 'Why does it matter?' })).toBeVisible()
   })
 
+  it('keeps 6.5px under a question and 22.75px between questions, as the mockup does', () => {
+    const { container } = render(
+      <QuestionnairePanel
+        questionnaire={CURRENT_ROUND}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    const questionSections = container.querySelectorAll('.space-y-7 > section')
+    expect(questionSections).toHaveLength(2)
+    expect(screen.getByRole('textbox', { name: 'Who has the problem?' }).parentElement).toHaveClass(
+      'cad-read-crown-answer',
+      'mt-2',
+    )
+  })
+
   it('asks only the questions still open in a round that was partly answered, and counts the answer', () => {
     render(
       <QuestionnairePanel
