@@ -9,6 +9,7 @@ out-tsc
 node_modules
 /patches/
 .pi/npm/
+.pi/tasks/
 
 # IDEs and editors
 /.idea

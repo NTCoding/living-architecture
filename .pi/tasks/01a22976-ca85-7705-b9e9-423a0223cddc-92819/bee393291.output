@@ -1,9 +1,0 @@
-1 new item in 2026-11-29-software-factory-v1-implementation
-
-[c-2] comment · subtask 3.5: Try the Living CAD UI in your browser
-  link: http://127.0.0.1:4747/2026-11-29-software-factory-v1-implementation/progress-tracker#c-2
-  Nick: ➜  software-factory-v1 git:(software_factory_implementation_plan) ✗ pnpm nx serve @software-factory/web,
-    
-     NX   Cannot find project '@software-factory/web,'
-  Nick: I fixed it with serve web inside the software factory folder
-  Nick: this url does nothing, how can I tesst the ui?
