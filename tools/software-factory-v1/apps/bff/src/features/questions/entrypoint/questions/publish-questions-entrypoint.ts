@@ -3,6 +3,7 @@ import {
   parsePlanningQuestion,
   type PlanningQuestion,
 } from '@software-factory/planning-published-language'
+import { QuestionRoundSizeError } from '@software-factory/planning-domain-model'
 import type { PublishPlanningStageQuestions } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { z } from 'zod'
@@ -75,6 +76,9 @@ export function createPublishStageQuestionsEntrypoint(
       })
       return okResponse(context, result.stageQuestions)
     } catch (error) {
+      if (error instanceof QuestionRoundSizeError) {
+        return errorResponse(context, 400, 'invalid-round', error.message)
+      }
       return questionFailureResponse(context, error)
     }
   }

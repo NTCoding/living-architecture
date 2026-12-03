@@ -3,6 +3,7 @@ import {
   Epic,
   PlanningQuestionNotFoundError,
   PlanningStageQuestionsNotFoundError,
+  QuestionRoundSizeError,
   StageQuestions,
 } from '../index'
 
@@ -144,6 +145,61 @@ describe('StageQuestions', () => {
       }),
     ).toThrow(PlanningQuestionNotFoundError)
     expect(questions.unansweredCount()).toBe(1)
+  })
+})
+
+function openingRound(idPrefix: string) {
+  return [1, 2, 3, 4].map((position) => ({
+    id: `${idPrefix}-${String(position)}`,
+    round: 1,
+    question: `Question ${String(position)}?`,
+  }))
+}
+
+describe('StageQuestions published by a stage', () => {
+  it('holds the four questions a stage opens on, whatever else the round was sent with', () => {
+    const published = StageQuestions.parsePublishedRound({
+      epicSlug: 'software-factory-ux',
+      stage: 'problem-definition',
+      questions: [...openingRound('q'), { id: 'q-follow-up', round: 2, question: 'And then?' }],
+      nowIso: '2026-11-28T10:00:00.000Z',
+    })
+
+    expect(published.toSnapshot().questions).toHaveLength(5)
+    expect(published.toSnapshot().updatedAt).toBe('2026-11-28T10:00:00.000Z')
+  })
+
+  it('refuses a round that opens on fewer than four questions', () => {
+    expect(() =>
+      StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: openingRound('q').slice(0, 3),
+        nowIso: '2026-11-28T10:00:00.000Z',
+      }),
+    ).toThrow(QuestionRoundSizeError)
+  })
+
+  it('says which round of which stage the agent sent and how many questions it holds', () => {
+    expect(() =>
+      StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: [...openingRound('q'), { id: 'q-extra', round: 1, question: 'Question 5?' }],
+        nowIso: '2026-11-28T10:00:00.000Z',
+      }),
+    ).toThrow("A stage opens on 4 questions, and round 1 of 'problem-definition' holds 5.")
+  })
+
+  it('refuses a follow-up round published without the round it follows up on', () => {
+    expect(() =>
+      StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: [{ id: 'q-follow-up', round: 2, question: 'And then?' }],
+        nowIso: '2026-11-28T10:00:00.000Z',
+      }),
+    ).toThrow(QuestionRoundSizeError)
   })
 })
 

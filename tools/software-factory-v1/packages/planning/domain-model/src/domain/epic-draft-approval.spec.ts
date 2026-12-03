@@ -3,7 +3,13 @@ import type {
   PlanningDocumentSnapshot,
   PlanningDocumentType,
 } from '@software-factory/planning-published-language'
-import { Epic, InvalidStageTransitionError, PlanningDocument, PlanningProgress } from '../index'
+import {
+  DocumentNotDraftableError,
+  Epic,
+  InvalidStageTransitionError,
+  PlanningDocument,
+  PlanningProgress,
+} from '../index'
 
 class MissingDocumentError extends Error {
   constructor(docType: string) {
@@ -86,6 +92,30 @@ describe('Epic draft approval', () => {
       "Cannot approve the draft of stage 'problem-definition' before its drafting phase.",
     )
     expect(withoutProblemDefinition.toSnapshot().stage).toBe('problem-definition')
+  })
+
+  it('refuses a draft the agent finished writing after the stage was approved', () => {
+    const epic = newEpic()
+    const drafted = epic.writeDocument({
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\n## Who\n\nMaintainers.\n',
+      expectedRevision: documentOf(epic, 'problem-definition').revision,
+      status: 'draft',
+      nowIso: '2026-11-28T10:02:00.000Z',
+    })
+    epic.approveDraft('2026-11-28T10:05:00.000Z')
+
+    expect(() =>
+      epic.writeDocument({
+        docType: 'problem-definition',
+        markdown: '# Problem Definition\n\n## Who\n\nMaintainers, later.\n',
+        expectedRevision: drafted.document.revision,
+        status: 'draft',
+        nowIso: '2026-11-28T10:06:00.000Z',
+      }),
+    ).toThrow(DocumentNotDraftableError)
+    expect(documentOf(epic, 'problem-definition').status).toBe('approved')
+    expect(documentOf(epic, 'problem-definition').markdown).toBe(drafted.document.markdown)
   })
 
   it('refuses to approve a shipped epic', () => {

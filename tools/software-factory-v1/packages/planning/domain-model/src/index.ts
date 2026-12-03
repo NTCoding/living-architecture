@@ -8,9 +8,11 @@ export { PlanningProgress, planningStagesProducingDocument } from './domain/plan
 export {
   AgentEditNoticeNotFoundError,
   CommentThreadNotFoundError,
+  DocumentNotDraftableError,
   DocumentRevisionConflictError,
   InvalidStageTransitionError,
   PlanningDocumentNotFoundError,
   PlanningQuestionNotFoundError,
   PlanningStageQuestionsNotFoundError,
+  QuestionRoundSizeError,
 } from './domain/planning-errors'

@@ -42,6 +42,32 @@ export class PlanningQuestionNotFoundError extends Error {
 }
 
 /** @riviere-role domain-error */
+export class QuestionRoundSizeError extends Error {
+  constructor(
+    readonly stage: string,
+    readonly round: number,
+    readonly expectedCount: number,
+    readonly actualCount: number,
+  ) {
+    super(
+      `A stage opens on ${String(expectedCount)} questions, and round ${String(round)} of '${stage}' holds ${String(actualCount)}.`,
+    )
+    this.name = 'QuestionRoundSizeError'
+  }
+}
+
+/** @riviere-role domain-error */
+export class DocumentNotDraftableError extends Error {
+  constructor(
+    readonly docType: string,
+    readonly status: string,
+  ) {
+    super(`The '${docType}' document is ${status}, so it cannot be written as a draft again.`)
+    this.name = 'DocumentNotDraftableError'
+  }
+}
+
+/** @riviere-role domain-error */
 export class PlanningStageQuestionsNotFoundError extends Error {
   constructor(slug: string, stage: string) {
     super(`Planning questions for stage '${stage}' of epic '${slug}' were not found.`)

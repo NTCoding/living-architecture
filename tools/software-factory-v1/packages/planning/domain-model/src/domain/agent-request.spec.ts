@@ -12,6 +12,14 @@ const EPIC_SNAPSHOT = {
   updatedAt: '2026-11-30T10:00:00.000Z',
 } as const
 
+function openingRound(idPrefix: string) {
+  return [1, 2, 3, 4].map((position) => ({
+    id: `${idPrefix}-${String(position)}`,
+    round: 1,
+    question: `Question ${String(position)}?`,
+  }))
+}
+
 describe('AgentRequest', () => {
   it('holds the job and the stage an event asked the agent to work on', () => {
     const request = AgentRequest.fromEpicEvent({ job: 'answers-sent', stage: 'prd' })
@@ -108,22 +116,22 @@ describe('AgentRequest', () => {
 
     const initial = epic.publishStageQuestions({
       stage: 'problem-definition',
-      questions: [{ id: 'q-1', round: 1, question: 'First?' }],
+      questions: openingRound('q'),
       nowIso: '2026-11-30T10:05:00.000Z',
     })
     const otherStage = epic.publishStageQuestions({
       stage: 'architecture',
-      questions: [{ id: 'q-arch', round: 1, question: 'Arch?' }],
+      questions: openingRound('q-arch'),
       nowIso: '2026-11-30T10:06:00.000Z',
     })
     const replaced = epic.publishStageQuestions({
       stage: 'problem-definition',
-      questions: [{ id: 'q-2', round: 2, question: 'Second?' }],
+      questions: openingRound('q-replaced'),
       nowIso: '2026-11-30T10:10:00.000Z',
     })
 
     expect(initial.questions[0]?.id).toBe('q-1')
-    expect(replaced.questions[0]?.id).toBe('q-2')
+    expect(replaced.questions[0]?.id).toBe('q-replaced-1')
     expect(epic.toQuestionSnapshots()).toStrictEqual([replaced, otherStage])
   })
 })

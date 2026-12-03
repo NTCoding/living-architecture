@@ -25,6 +25,7 @@ import { StageQuestions } from './stage-questions'
 import {
   AgentEditNoticeNotFoundError,
   CommentThreadNotFoundError,
+  DocumentNotDraftableError,
   InvalidStageTransitionError,
   PlanningDocumentNotFoundError,
   PlanningStageQuestionsNotFoundError,
@@ -160,6 +161,9 @@ export class Epic {
     const currentDoc = this.documents.find((doc) => doc.toSnapshot().docType === input.docType)
     if (currentDoc === undefined) {
       throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
+    }
+    if (input.status === 'draft' && currentDoc.toSnapshot().status === 'approved') {
+      throw new DocumentNotDraftableError(input.docType, currentDoc.toSnapshot().status)
     }
     const updatedDoc = currentDoc.writeNextRevision({
       markdown: input.markdown,
@@ -323,11 +327,11 @@ export class Epic {
     readonly questions: readonly PlanningQuestion[]
     readonly nowIso: string
   }): PlanningStageQuestions {
-    const next = StageQuestions.fromSnapshot({
+    const next = StageQuestions.parsePublishedRound({
       epicSlug: this.snapshot.slug,
       stage: input.stage,
-      updatedAt: input.nowIso,
-      questions: [...input.questions],
+      questions: input.questions,
+      nowIso: input.nowIso,
     })
     this.questions = this.questions.some((candidate) => candidate.stage === input.stage)
       ? this.questions.map((candidate) => (candidate.stage === input.stage ? next : candidate))

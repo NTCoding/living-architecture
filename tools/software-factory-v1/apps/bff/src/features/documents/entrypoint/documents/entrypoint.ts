@@ -1,4 +1,7 @@
-import { DocumentRevisionConflictError } from '@software-factory/planning-domain-model'
+import {
+  DocumentNotDraftableError,
+  DocumentRevisionConflictError,
+} from '@software-factory/planning-domain-model'
 import {
   EpicNotFoundError,
   EpicRevisionConflictError,
@@ -109,7 +112,8 @@ export function createWriteDocumentEntrypoint(
     } catch (error) {
       if (
         error instanceof EpicRevisionConflictError ||
-        error instanceof DocumentRevisionConflictError
+        error instanceof DocumentRevisionConflictError ||
+        error instanceof DocumentNotDraftableError
       ) {
         return errorResponse(context, 409, 'conflict', error.message)
       }
