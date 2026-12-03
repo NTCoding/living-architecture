@@ -3,7 +3,7 @@ import {
   type CommentMessageSnapshot,
   type CommentThreadSnapshot,
 } from '@software-factory/planning-published-language'
-import { ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronRight, Crosshair } from 'lucide-react'
 import {
   useLayoutEffect,
   useState,
@@ -22,6 +22,7 @@ export interface CommentThreadPlateProps {
   readonly expanded: boolean
   readonly busy: boolean
   readonly onSelect: () => void
+  readonly onRevealPassage: () => void
   readonly onToggleExpanded: () => void
   readonly onReply: (body: string) => Promise<void>
   readonly onResolve: () => Promise<void>
@@ -190,6 +191,7 @@ export function CommentThreadPlate({
   expanded,
   busy,
   onSelect,
+  onRevealPassage,
   onToggleExpanded,
   onReply,
   onResolve,
@@ -303,6 +305,17 @@ export function CommentThreadPlate({
           unreadCount={CommentThreadReading.fromSnapshot(thread).unreadMessages().length}
         />
         <ThreadStatusWord isDetached={isDetached} isResolved={isResolved} />
+        {isDetached ? null : (
+          <button
+            type="button"
+            aria-label={`Show the passage for ${thread.id}`}
+            title="Show the passage"
+            onClick={onRevealPassage}
+            className="-my-0.5 grid h-[15px] w-[15px] shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 text-[var(--cad-ink-2)] hover:text-[var(--cad-blue-ink)]"
+          >
+            <Crosshair size={12} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           aria-expanded={expanded}

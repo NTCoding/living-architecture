@@ -197,7 +197,10 @@ export function FactoryShell(): ReactElement {
             workItems={workItems}
             futureItems={futureItems}
           />
-          <main className="cad-workspace-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto px-1.5 py-1">
+          <main
+            data-workspace-scroll=""
+            className="cad-workspace-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto px-1.5 py-1"
+          >
             <Outlet />
           </main>
         </div>

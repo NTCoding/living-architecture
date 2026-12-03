@@ -9,6 +9,8 @@ import {
   readPlateLayerTop,
   readRenderedHeight,
   resolveAlignedPlateTops,
+  revealInWorkspaceSeat,
+  revealScrollTop,
 } from './passage-alignment'
 
 interface BoxGeometry {
@@ -159,19 +161,19 @@ describe('comment plate alignment', () => {
     expect(readPlateHeights(margin)).toStrictEqual({ 'T-01': 63, 'T-02': 120 })
   })
 
-  it('reads the window top of every highlighted passage in the document', () => {
+  it('reads the window top of every highlighted passage in the document, one entry per comment', () => {
     const editor = document.createElement('div')
     const first = document.createElement('span')
-    first.setAttribute('data-thread-id', 'T-01')
+    first.setAttribute('data-thread-ids', 'T-01 T-08')
     stubGeometry(first, { top: 400, height: 23 })
     const second = document.createElement('span')
-    second.setAttribute('data-thread-id', 'T-02')
+    second.setAttribute('data-thread-ids', 'T-02')
     stubGeometry(second, { top: 700, height: 46 })
     const decorationWithoutThread = document.createElement('span')
     decorationWithoutThread.setAttribute('data-thread-decoration', 'true')
     editor.append(first, decorationWithoutThread, second)
 
-    expect(readPassageTops(editor)).toStrictEqual({ 'T-01': 400, 'T-02': 700 })
+    expect(readPassageTops(editor)).toStrictEqual({ 'T-01': 400, 'T-08': 400, 'T-02': 700 })
   })
 
   it('measures a passage and the plate layer in the same window, so the page cannot move them', () => {
@@ -202,7 +204,7 @@ describe('comment plate alignment', () => {
     const seat = document.createElement('div')
     const editor = document.createElement('div')
     const passage = document.createElement('span')
-    passage.setAttribute('data-thread-id', 'T-01')
+    passage.setAttribute('data-thread-ids', 'T-01')
     editor.append(passage)
     const plateLayer = document.createElement('div')
     seat.append(editor, plateLayer)
@@ -240,7 +242,7 @@ describe('comment plate alignment', () => {
     row.setAttribute('data-workspace-row', '')
     const editor = document.createElement('div')
     const passage = document.createElement('span')
-    passage.setAttribute('data-thread-id', 'T-01')
+    passage.setAttribute('data-thread-ids', 'T-01')
     editor.append(passage)
     const plateLayer = document.createElement('div')
     row.append(editor, plateLayer)
@@ -260,5 +262,68 @@ describe('comment plate alignment', () => {
     expect(initialLayerTop).toBe(80)
     expect(readPassageTops(editor)['T-01']).toBe(initialPassageTop)
     expect(readPlateLayerTop(plateLayer)).toBe(initialLayerTop)
+  })
+})
+
+describe('revealing a passage or a plate in the one scroll seat', () => {
+  it('brings the head of a target that starts below the fold to the top of the seat', () => {
+    expect(
+      revealScrollTop({
+        targetTop: 900,
+        targetHeight: 63,
+        seatTop: 100,
+        seatHeight: 800,
+        seatScrollTop: 0,
+      }),
+    ).toBe(788)
+  })
+
+  it('leaves the seat where it is for a target the reader can already read in full', () => {
+    expect(
+      revealScrollTop({
+        targetTop: 150,
+        targetHeight: 600,
+        seatTop: 100,
+        seatHeight: 800,
+        seatScrollTop: 240,
+      }),
+    ).toBe(240)
+  })
+
+  it('never asks for a scroll above the head of the seat', () => {
+    expect(
+      revealScrollTop({
+        targetTop: 40,
+        targetHeight: 63,
+        seatTop: 100,
+        seatHeight: 800,
+        seatScrollTop: 12,
+      }),
+    ).toBe(0)
+  })
+
+  it('moves the workspace scroll seat, which is the only thing either direction of a thread scrolls', () => {
+    const seat = document.createElement('main')
+    seat.setAttribute('data-workspace-scroll', '')
+    const plate = document.createElement('div')
+    seat.append(plate)
+    const requested: ScrollToOptions[] = []
+    Object.defineProperty(seat, 'scrollTo', {
+      configurable: true,
+      value: (options: ScrollToOptions) => requested.push(options),
+    })
+    Object.defineProperty(seat, 'clientHeight', { configurable: true, value: 800 })
+    Object.defineProperty(seat, 'scrollTop', { configurable: true, value: 0 })
+    stubGeometry(seat, { top: 100, height: 800 })
+    stubGeometry(plate, { top: 900, height: 63 })
+
+    expect(revealInWorkspaceSeat(plate)).toBe(true)
+    expect(requested).toStrictEqual([{ top: 788, behavior: 'smooth' }])
+  })
+
+  it('says when a target is not inside a workspace scroll seat at all', () => {
+    const loose = document.createElement('div')
+
+    expect(revealInWorkspaceSeat(loose)).toBe(false)
   })
 })

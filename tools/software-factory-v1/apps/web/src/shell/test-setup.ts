@@ -27,3 +27,15 @@ class SilentResizeObserver implements ResizeObserver {
 }
 
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? SilentResizeObserver
+
+// jsdom moves no element, so the workspace's one scroll seat has no scrollTo to call. A spec that
+// cares where the seat was asked to go installs its own in its place.
+class StationaryScrollSeat {
+  scrollTo(): void {
+    return undefined
+  }
+}
+
+if (typeof Element.prototype.scrollTo !== 'function') {
+  Element.prototype.scrollTo = StationaryScrollSeat.prototype.scrollTo
+}

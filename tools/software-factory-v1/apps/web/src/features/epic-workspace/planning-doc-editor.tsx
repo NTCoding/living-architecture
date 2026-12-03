@@ -21,7 +21,7 @@ import { extractCrownDocumentText, serializeCrownDocumentText } from './document
 import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
 import { readPassageTops } from './passage-alignment'
 import { planningDocumentFileName } from './planning-document-labels'
-import { resolveInlineThreadRanges } from './resolve-inline-thread-ranges'
+import { resolveInlineThreadRanges, groupHighlightRanges } from './resolve-inline-thread-ranges'
 
 type TipTapEditor = NonNullable<ReturnType<typeof useEditor>>
 
@@ -69,6 +69,24 @@ interface PassageCommentChip {
 
 const HIGHLIGHT_PLUGIN_KEY = new PluginKey('cadInlineThreadHighlights')
 
+function highlightDecorations(doc: ProseMirrorNode, config: HighlightConfig): DecorationSet {
+  const ranges = resolveInlineThreadRanges(doc, config.threads)
+  if (ranges.length === 0) {
+    return DecorationSet.empty
+  }
+  const decorations = groupHighlightRanges(ranges, config.threads).map((range) => {
+    const isActive = range.threadIds.some((threadId) => threadId === config.selectedThreadId)
+    const className = isActive
+      ? 'cad-inline-thread-highlight cad-inline-thread-highlight-active'
+      : 'cad-inline-thread-highlight'
+    return Decoration.inline(range.from, range.to, {
+      class: className,
+      'data-thread-ids': range.threadIds.join(' '),
+    })
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
 function createInlineHighlightExtension(configRef: { current: HighlightConfig }): Extension {
   return Extension.create({
     name: 'cadInlineThreadHighlights',
@@ -78,22 +96,7 @@ function createInlineHighlightExtension(configRef: { current: HighlightConfig })
           key: HIGHLIGHT_PLUGIN_KEY,
           props: {
             decorations(state) {
-              const { threads, selectedThreadId } = configRef.current
-              const ranges = resolveInlineThreadRanges(state.doc, threads)
-              if (ranges.length === 0) {
-                return DecorationSet.empty
-              }
-              const decorations = ranges.map((range) => {
-                const isActive = range.threadId === selectedThreadId
-                const className = isActive
-                  ? 'cad-inline-thread-highlight cad-inline-thread-highlight-active'
-                  : 'cad-inline-thread-highlight'
-                return Decoration.inline(range.from, range.to, {
-                  class: className,
-                  'data-thread-id': range.threadId,
-                })
-              })
-              return DecorationSet.create(state.doc, decorations)
+              return highlightDecorations(state.doc, configRef.current)
             },
           },
         }),
@@ -390,8 +393,8 @@ export function PlanningDocEditor({
               if (!(target instanceof HTMLElement)) {
                 return
               }
-              const threadTarget = target.closest('[data-thread-id]')
-              const threadId = threadTarget?.getAttribute('data-thread-id')
+              const threadTarget = target.closest('[data-thread-ids]')
+              const threadId = threadTarget?.getAttribute('data-thread-ids')?.split(' ')[0]
               if (threadId) {
                 onSelectThread(threadId)
               }

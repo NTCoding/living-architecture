@@ -21,10 +21,12 @@
   scrollbar-color: var(--cad-scroll-thumb) var(--cad-scroll-track);
   /* The document keeps one measure and the margin keeps one plate seat beside it. The seat is the
      plate plus the air between that plate and the prose, so the air travels with the plate
-     instead of being given out by the grid gap. */
+     instead of being given out by the grid gap. The plate is 320px at every window: the pair is the
+     pair, and a wider window gives its surplus to the two outer gutters rather than to either half
+     of it, so the comments never take the prose's measure away. */
   --cad-doc-measure: 680px;
-  --cad-margin-plate-w: clamp(320px, 24vw, 440px);
   --cad-margin-gap: 24px;
+  --cad-margin-plate-w: 320px;
   --cad-margin-seat: calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));
   --cad-navy: #091526;
   --cad-navy-2: #12233b;
@@ -793,7 +795,9 @@ body,
 /* The workspace row is five tracks: the stage rail, the air left of the prose, the prose measure,
    the comment margin's seat, and the air right of it. Both air tracks are flexible, so at a wide
    window the surplus is given to the blank canvas on either side of the composition rather than to
-   the centre column, and the prose never grows past its measure. */
+   the centre column, and the prose never grows past its measure. A window too narrow for the pair
+   gives the prose its share of the shortfall first, so the margin keeps the seat it was given and
+   never leaves the page. */
 .cad-workspace-row {
   --cad-margin-track: var(--cad-margin-seat);
   grid-template-columns:

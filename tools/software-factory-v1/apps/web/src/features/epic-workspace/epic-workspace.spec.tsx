@@ -346,7 +346,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
 
     await screen.findByText(/T-01/)
     const highlight = must(
-      proseEditorHost().querySelector('[data-thread-id]'),
+      proseEditorHost().querySelector('[data-thread-ids]'),
       'a highlighted passage in the document',
     )
     expect(highlight).not.toHaveClass('cad-inline-thread-highlight-active')
@@ -354,7 +354,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     fireEvent.click(highlight)
 
     await waitFor(() => {
-      expect(proseEditorHost().querySelector('[data-thread-id]')).toHaveClass(
+      expect(proseEditorHost().querySelector('[data-thread-ids]')).toHaveClass(
         'cad-inline-thread-highlight-active',
       )
     })

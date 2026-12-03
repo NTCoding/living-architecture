@@ -12,8 +12,9 @@ import { EpicStageDocsPanel } from './epic-stage-docs-panel'
 
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
 const EPIC_SLUG = 'software-factory-ux'
-const NARROW_ROW_WIDTH = 1042
+const NARROW_ROW_WIDTH = 950
 const WIDE_ROW_WIDTH = 1193
+const THE_ROW_A_1280_WINDOW_GIVES_THE_WORKSPACE = 1018
 
 function missingTokens(...snippets: readonly string[]): readonly string[] {
   return snippets.filter((snippet) => !TOKENS_CSS.includes(snippet))
@@ -239,6 +240,18 @@ describe('the workspace row layout', () => {
 })
 
 describe('the comment margin in a narrow row', () => {
+  it('keeps the margin on the page in the row a 1280 window gives the workspace', async () => {
+    renderPanel(await WORKSPACE)
+
+    reportRowWidth(THE_ROW_A_1280_WINDOW_GIVES_THE_WORKSPACE)
+
+    expect({
+      margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
+      openState: marginOpenState(),
+      plates: document.querySelectorAll('[data-plate-id]').length,
+    }).toStrictEqual({ margin: true, openState: 'true', plates: 2 })
+  })
+
   it('gives the margin seat back to the prose and keeps the control that opens it again', async () => {
     renderPanel(await WORKSPACE)
     reportRowWidth(WIDE_ROW_WIDTH)

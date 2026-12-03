@@ -5,9 +5,8 @@ import type {
   PlanningStageRailRow,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactElement } from 'react'
-import { CrystallisingSheet, type AgentSyncState } from '../../design-system/primitives'
+import { CrystallisingSheet } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import type {
   FactoryEpicWorkspaceData,
@@ -25,53 +24,12 @@ import { QuestionnairePanel } from './questionnaire-panel'
 import { resolveQuestionnaireView } from './questionnaire-view'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
 import { marginFitsRow } from './margin-seat'
-import { arePlateMeasurementsEqual } from './passage-alignment'
+import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alignment'
+import { resolveDocumentDiscussion } from './document-discussion'
+import { resolveDocumentSyncState } from './document-sync-state'
+import { RailExpandButton } from './rail-expand-button'
 
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
-
-function RailExpandButton({
-  ariaLabel,
-  title,
-  direction,
-  onClick,
-}: Readonly<{
-  readonly ariaLabel: string
-  readonly title: string
-  readonly direction: 'left' | 'right'
-  readonly onClick: () => void
-}>): ReactElement {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      title={title}
-      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
-    >
-      {direction === 'right' ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-    </button>
-  )
-}
-
-function resolveDocumentSyncState(input: {
-  readonly hasUnnotifiedEdits: boolean
-  readonly workspace: FactoryEpicWorkspaceData
-  readonly selectedRailRow: PlanningStageRailRow | undefined
-}): AgentSyncState {
-  if (input.hasUnnotifiedEdits) {
-    return 'desynced'
-  }
-  const stage = input.selectedRailRow?.stage
-  if (
-    stage !== undefined &&
-    input.workspace.agentRequests.some(
-      (request) => request.job === 'agent-notified' && request.stage === stage,
-    )
-  ) {
-    return 'notified'
-  }
-  return 'synced'
-}
 
 /** @riviere-role ui-component */
 export interface EpicStageDocsPanelProps {
@@ -125,18 +83,16 @@ export function EpicStageDocsPanel({
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
   const [rowWidth, setRowWidth] = useState<number | undefined>(undefined)
   const epicSlug = workspace.epic.slug
-  const docThreads = useMemo(
-    () => workspace.threads.filter((thread) => thread.docType === activeDocType),
-    [workspace.threads, activeDocType],
-  )
-  const docInlineThreads = useMemo(
+  const discussion = useMemo(
     () =>
-      (showResolved ? docThreads : docThreads.filter((thread) => thread.status === 'open')).filter(
-        (thread) => thread.anchorState === 'attached',
-      ),
-    [docThreads, showResolved],
+      resolveDocumentDiscussion({
+        threads: workspace.threads,
+        docType: activeDocType,
+        showResolved,
+      }),
+    [workspace.threads, activeDocType, showResolved],
   )
-  const openCommentCount = docThreads.filter((thread) => thread.status === 'open').length
+  const openCommentCount = discussion.openCount
   const questionnaire = resolveQuestionnaireView({
     questions: workspace.questions,
     selectedRailRow,
@@ -193,11 +149,19 @@ export function EpicStageDocsPanel({
 
   function handleSelectThread(threadId: string): void {
     setThreadsOpen(true)
-    const clicked = docThreads.find((thread) => thread.id === threadId)
+    const clicked = discussion.documentThreads.find((thread) => thread.id === threadId)
     if (clicked?.status === 'resolved') {
       setShowResolved(true)
     }
     onSelectThread(threadId)
+  }
+
+  function handleRevealPassage(threadId: string): void {
+    onSelectThread(threadId)
+    const passage = rowElement?.querySelector(`[data-thread-ids~="${threadId}"]`)
+    if (passage instanceof HTMLElement) {
+      revealInWorkspaceSeat(passage)
+    }
   }
 
   function handleMarkDirty(): void {
@@ -272,7 +236,7 @@ export function EpicStageDocsPanel({
     return renderActiveDocumentColumn(activeDocument, {
       stageLabel,
       syncState,
-      inlineThreads: docInlineThreads,
+      inlineThreads: discussion.passageThreads,
       agentEdits: workspace.agentEdits,
       selectedThreadId,
       saveState,
@@ -329,6 +293,7 @@ export function EpicStageDocsPanel({
         showResolved={showResolved}
         onShowResolvedChange={setShowResolved}
         onSelectThread={onSelectThread}
+        onRevealPassage={handleRevealPassage}
         onCreateThread={handleCreateThread}
         onCancelDraftThread={() => {
           setDraftAnchor(undefined)

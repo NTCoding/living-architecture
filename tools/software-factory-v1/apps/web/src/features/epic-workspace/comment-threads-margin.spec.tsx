@@ -138,7 +138,7 @@ describe('comment threads margin', () => {
     expect(plate.queryByText('Say it plainer.')).not.toBeInTheDocument()
     expect(
       plate.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
-    ).toStrictEqual(['Focus thread T-01', 'Show thread T-01'])
+    ).toStrictEqual(['Focus thread T-01', 'Show the passage for T-01', 'Show thread T-01'])
   })
 
   it('names the disclosure control after the thread it reveals and hides', async () => {
@@ -649,3 +649,4 @@ describe('the unread chip on a thread plate', () => {
     expect(screen.queryByTestId('thread-unread-T-01')).not.toBeInTheDocument()
   })
 })
+

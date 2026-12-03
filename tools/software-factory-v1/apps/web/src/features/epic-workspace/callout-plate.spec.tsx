@@ -93,7 +93,7 @@ describe('comment surface tokens', () => {
   it('gives the comment margin a plate seat beside the prose instead of a scroll seat of its own', () => {
     expect({
       missing: missingTokens(
-        '--cad-margin-plate-w: clamp(320px, 24vw, 440px);',
+        '--cad-margin-plate-w: 320px;',
         '--cad-margin-gap: 24px;',
         'calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));',
         '.cad-comment-margin-column {',

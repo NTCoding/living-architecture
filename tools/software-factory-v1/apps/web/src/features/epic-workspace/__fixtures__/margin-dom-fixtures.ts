@@ -59,6 +59,26 @@ export function plateFrame(plateId: string): Element {
   return frame
 }
 
+export interface StubbedScrollSeat {
+  readonly requests: ScrollToOptions[]
+}
+
+export function stubWorkspaceSeat(top: number, height: number): StubbedScrollSeat {
+  const seat = document.querySelector('[data-workspace-scroll]')
+  if (!(seat instanceof HTMLElement)) {
+    throw new MissingMarginElementError('the workspace scroll seat')
+  }
+  const requests: ScrollToOptions[] = []
+  Object.defineProperty(seat, 'scrollTo', {
+    configurable: true,
+    value: (options: ScrollToOptions) => requests.push(options),
+  })
+  Object.defineProperty(seat, 'clientHeight', { configurable: true, value: height })
+  Object.defineProperty(seat, 'scrollTop', { configurable: true, value: 0 })
+  stubBox(seat, top, height)
+  return { requests }
+}
+
 export function stubPlateHeights(heights: Readonly<Record<string, number>>): void {
   stubBox(plateArea(), 100, 800)
   for (const [plateId, height] of Object.entries(heights)) {

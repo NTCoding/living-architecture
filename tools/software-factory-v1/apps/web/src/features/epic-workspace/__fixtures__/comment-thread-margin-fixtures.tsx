@@ -5,6 +5,7 @@ import type {
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { render } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
 import { vi, type Mock } from 'vitest'
 import { CommentThreadsMargin, type CommentThreadsMarginProps } from '../comment-threads-margin'
 
@@ -77,10 +78,27 @@ export interface RenderMarginOverrides {
   readonly draftAnchor?: TextPassageAnchor | undefined
   readonly passageTops?: Readonly<Record<string, number>>
   readonly busy?: boolean
+  readonly showResolved?: boolean
+  readonly onShowResolvedChange?: (show: boolean) => void
+}
+
+function attachSeat(element: HTMLDivElement | null): void {
+  if (element !== null) {
+    Object.defineProperty(element, 'scrollTo', { configurable: true, value: () => undefined })
+  }
+}
+
+function WorkspaceScrollSeat({ children }: Readonly<{ readonly children: ReactNode }>): ReactElement {
+  return (
+    <div data-workspace-scroll="" ref={attachSeat}>
+      {children}
+    </div>
+  )
 }
 
 export interface RenderedMargin {
   readonly onSelectThread: Mock
+  readonly onRevealPassage: Mock
   readonly onCreateThread: Mock
   readonly onReplyThread: Mock
   readonly onMarkThreadRead: Mock
@@ -89,6 +107,7 @@ export interface RenderedMargin {
   readonly onCollapse: Mock
   readonly onCancelDraftThread: Mock
   readonly rerenderThreads: (threads: readonly CommentThreadSnapshot[]) => void
+  readonly rerenderSelectedThread: (threadId: string | undefined) => void
   readonly rerenderPassageTops: (passageTops: Readonly<Record<string, number>>) => void
   readonly unmount: () => void
 }
@@ -96,6 +115,7 @@ export interface RenderedMargin {
 export function renderMargin(overrides: Readonly<RenderMarginOverrides> = {}): RenderedMargin {
   const handlers = {
     onSelectThread: vi.fn(),
+    onRevealPassage: vi.fn(),
     onCreateThread: vi.fn(async () => undefined),
     onReplyThread: vi.fn(async () => undefined),
     onMarkThreadRead: vi.fn(async () => undefined),
@@ -111,13 +131,18 @@ export function renderMargin(overrides: Readonly<RenderMarginOverrides> = {}): R
     draftAnchor: overrides.draftAnchor,
     passageTops: overrides.passageTops ?? {},
     busy: overrides.busy ?? false,
+    showResolved: overrides.showResolved,
+    onShowResolvedChange: overrides.onShowResolvedChange,
     ...handlers,
   }
-  const view = render(<CommentThreadsMargin {...props} />)
+  const view = render(<CommentThreadsMargin {...props} />, { wrapper: WorkspaceScrollSeat })
   return {
     ...handlers,
     rerenderThreads: (threads: readonly CommentThreadSnapshot[]) => {
       view.rerender(<CommentThreadsMargin {...props} threads={threads} />)
+    },
+    rerenderSelectedThread: (threadId: string | undefined) => {
+      view.rerender(<CommentThreadsMargin {...props} selectedThreadId={threadId} />)
     },
     rerenderPassageTops: (passageTops: Readonly<Record<string, number>>) => {
       view.rerender(<CommentThreadsMargin {...props} passageTops={passageTops} />)

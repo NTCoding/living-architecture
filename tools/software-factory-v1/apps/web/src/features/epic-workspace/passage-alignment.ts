@@ -108,10 +108,16 @@ export function readPlateHeights(plateContainer: HTMLElement): Readonly<Record<s
 export function readPassageTops(editorDom: HTMLElement): Readonly<Record<string, number>> {
   const origin = workspaceRowTop(editorDom)
   const tops: Record<string, number> = {}
-  for (const element of editorDom.querySelectorAll('[data-thread-id]')) {
-    const threadId = element.getAttribute('data-thread-id')
-    if (threadId !== null && tops[threadId] === undefined) {
-      tops[threadId] = Math.round(element.getBoundingClientRect().top - origin)
+  for (const element of editorDom.querySelectorAll('[data-thread-ids]')) {
+    const top = Math.round(element.getBoundingClientRect().top - origin)
+    const threadIds = element.getAttribute('data-thread-ids')
+    if (threadIds === null) {
+      continue
+    }
+    for (const threadId of threadIds.split(' ')) {
+      if (threadId.length > 0 && tops[threadId] === undefined) {
+        tops[threadId] = top
+      }
     }
   }
   return tops
@@ -131,4 +137,53 @@ export function readPlateLayerTop(plateLayer: HTMLElement): number {
 /** @riviere-role ui-component */
 export function readRenderedHeight(element: Element): number {
   return element.getBoundingClientRect().height
+}
+
+const REVEAL_TOP_AIR = 12
+
+/**
+ * @riviere-role ui-component
+ * Where the workspace's one scroll seat has to sit for a target's head to come to rest at the top of
+ * the seat, with a line of air above it. A target that already reads in full above the fold leaves
+ * the seat where it is, so revealing a passage that is in front of the reader moves nothing.
+ */
+export function revealScrollTop(input: {
+  readonly targetTop: number
+  readonly targetHeight: number
+  readonly seatTop: number
+  readonly seatHeight: number
+  readonly seatScrollTop: number
+}): number {
+  const targetOffset = input.targetTop - input.seatTop
+  const readsInFull = targetOffset >= 0 && targetOffset + input.targetHeight <= input.seatHeight
+  if (readsInFull) {
+    return input.seatScrollTop
+  }
+  return Math.max(0, input.seatScrollTop + targetOffset - REVEAL_TOP_AIR)
+}
+
+/**
+ * @riviere-role ui-component
+ * Brings a passage or a plate into view inside the workspace's one scroll seat, and says whether
+ * there was a seat to move: the document and the margin ride in it together, so both directions
+ * between a passage and its thread are the same movement.
+ */
+export function revealInWorkspaceSeat(target: HTMLElement): boolean {
+  const seat = target.closest('[data-workspace-scroll]')
+  if (!(seat instanceof HTMLElement)) {
+    return false
+  }
+  const targetRect = target.getBoundingClientRect()
+  const seatRect = seat.getBoundingClientRect()
+  seat.scrollTo({
+    top: revealScrollTop({
+      targetTop: targetRect.top,
+      targetHeight: targetRect.height,
+      seatTop: seatRect.top,
+      seatHeight: seat.clientHeight,
+      seatScrollTop: seat.scrollTop,
+    }),
+    behavior: 'smooth',
+  })
+  return true
 }

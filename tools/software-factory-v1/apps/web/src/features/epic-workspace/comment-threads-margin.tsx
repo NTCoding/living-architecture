@@ -23,8 +23,10 @@ import {
   readPlateHeights,
   readPlateLayerTop,
   resolveAlignedPlateTops,
+  revealInWorkspaceSeat,
   type AlignedPlatePlacement,
 } from './passage-alignment'
+import { resolveDocumentDiscussion } from './document-discussion'
 
 const DRAFT_PLATE_ID = 'draft-thread'
 const MARGIN_HEADER_GAP = 14
@@ -43,10 +45,6 @@ function isSameLayout(left: MarginLayout, right: MarginLayout): boolean {
   )
 }
 
-function isOpenThread(thread: CommentThreadSnapshot): boolean {
-  return thread.status === 'open'
-}
-
 /** @riviere-role ui-component */
 export interface CommentThreadsMarginProps {
   readonly docType: PlanningDocumentType
@@ -58,6 +56,7 @@ export interface CommentThreadsMarginProps {
   readonly showResolved?: boolean | undefined
   readonly onShowResolvedChange?: ((show: boolean) => void) | undefined
   readonly onSelectThread: (threadId: string) => void
+  readonly onRevealPassage: (threadId: string) => void
   readonly onCreateThread: (body: string) => Promise<void>
   readonly onCancelDraftThread: () => void
   readonly onReplyThread: (threadId: string, body: string) => Promise<void>
@@ -149,6 +148,7 @@ export function CommentThreadsMargin({
   showResolved: controlledShowResolved,
   onShowResolvedChange,
   onSelectThread,
+  onRevealPassage,
   onCreateThread,
   onCancelDraftThread,
   onReplyThread,
@@ -164,6 +164,7 @@ export function CommentThreadsMargin({
   const [plateLayer, setPlateLayer] = useState<HTMLDivElement | null>(null)
   const [layout, setLayout] = useState<MarginLayout>(UNMEASURED_LAYOUT)
   const expandedSelectionRef = useRef<string | undefined>(undefined)
+  const pendingRevealRef = useRef<string | undefined>(undefined)
 
   const showResolved = controlledShowResolved ?? internalShowResolved
   const setShowResolved = (next: boolean): void => {
@@ -174,10 +175,8 @@ export function CommentThreadsMargin({
     setInternalShowResolved(next)
   }
 
-  const docThreads = threads.filter((thread) => thread.docType === docType)
-  const resolvedThreads = docThreads.filter((thread) => !isOpenThread(thread))
-  const openThreads = docThreads.filter(isOpenThread)
-  const shownThreads = showResolved ? [...openThreads, ...resolvedThreads] : openThreads
+  const discussion = resolveDocumentDiscussion({ threads, docType, showResolved })
+  const shownThreads = discussion.marginThreads
 
   useEffect(() => {
     if (selectedThreadId === undefined) {
@@ -187,22 +186,19 @@ export function CommentThreadsMargin({
     if (expandedSelectionRef.current === selectedThreadId) {
       return
     }
-    const target = docThreads.find((thread) => thread.id === selectedThreadId)
+    const target = discussion.documentThreads.find((thread) => thread.id === selectedThreadId)
     if (target === undefined) {
       return
     }
     expandedSelectionRef.current = selectedThreadId
+    pendingRevealRef.current = selectedThreadId
     setOpenThreadIds((current) =>
       current.includes(selectedThreadId) ? current : [...current, selectedThreadId],
     )
     if (CommentThreadReading.fromSnapshot(target).unreadMessages().length > 0) {
       void onMarkThreadRead(selectedThreadId)
     }
-    const plate = plateLayer?.querySelector(`[data-plate-id="${selectedThreadId}"]`)
-    if (plate instanceof HTMLElement && typeof plate.scrollIntoView === 'function') {
-      plate.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
-  }, [selectedThreadId, plateLayer, docThreads, onMarkThreadRead])
+  }, [selectedThreadId, discussion.documentThreads, onMarkThreadRead])
 
   useLayoutEffect(() => {
     if (plateLayer === null) {
@@ -213,6 +209,16 @@ export function CommentThreadsMargin({
       plateHeights: readPlateHeights(plateLayer),
     }
     setLayout((previous) => (isSameLayout(previous, measured) ? previous : measured))
+    const pendingThreadId = pendingRevealRef.current
+    if (pendingThreadId === undefined) {
+      return
+    }
+    const plate = plateLayer.querySelector(`[data-plate-id="${pendingThreadId}"]`)
+    if (!(plate instanceof HTMLElement)) {
+      return
+    }
+    pendingRevealRef.current = undefined
+    revealInWorkspaceSeat(plate)
   })
 
   function passageTopFor(threadId: string): number | undefined {
@@ -273,7 +279,7 @@ export function CommentThreadsMargin({
   return (
     <aside className="cad-comment-margin-column flex flex-col" aria-label="Document margin threads">
       <div className="flex h-9 items-center justify-between rounded-cad border border-white/95 bg-[var(--cad-glass-hi)] pr-2 pl-3 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)] uppercase shadow-xs">
-        <span>{`Threads (${String(docThreads.length)})`}</span>
+        <span>{`Threads (${String(discussion.documentThreads.length)})`}</span>
         <button
           type="button"
           onClick={onCollapse}
@@ -285,15 +291,15 @@ export function CommentThreadsMargin({
         </button>
       </div>
 
-      {docThreads.length === 0 ? (
+      {discussion.documentThreads.length === 0 ? (
         <div className="mt-1 rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink)] uppercase">
           No comments yet. Select any text on the page to start one.
         </div>
       ) : (
         <div className="mt-1 flex items-center justify-between gap-2 rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-glass-hi)] px-2 py-1 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-          <span>{`${String(openThreads.length)} open`}</span>
+          <span>{`${String(discussion.openCount)} open`}</span>
           <ResolvedThreadsControl
-            resolvedCount={resolvedThreads.length}
+            resolvedCount={discussion.resolvedCount}
             showResolved={showResolved}
             onToggle={() => {
               setShowResolved(!showResolved)
@@ -339,6 +345,9 @@ export function CommentThreadsMargin({
               busy={busy}
               onSelect={() => {
                 onSelectThread(thread.id)
+              }}
+              onRevealPassage={() => {
+                onRevealPassage(thread.id)
               }}
               onToggleExpanded={() => {
                 toggleThread(thread.id)
