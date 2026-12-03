@@ -23,24 +23,26 @@ export function DesignSystemWorkbenchPage(): ReactElement {
 
   return (
     <section className="space-y-4" aria-label="Living CAD Design System Workbench">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--cad-navy)]">
-            DS // 13 PRIMITIVES
-          </span>
-          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-            Living CAD Component Workbench
-          </h1>
+      <GlassPanel padding="sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--cad-navy)]">
+              DS // 13 PRIMITIVES
+            </span>
+            <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+              Living CAD Component Workbench
+            </h1>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setModalOpen(true)
+            }}
+          >
+            Open Modal Primitive
+          </Button>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            setModalOpen(true)
-          }}
-        >
-          Open Modal Primitive
-        </Button>
-      </div>
+      </GlassPanel>
 
       <GlassPanel elevated padding="md">
         <div className="mb-2 font-mono text-[10.5px] font-semibold uppercase text-[var(--cad-ink-2)]">

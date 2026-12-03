@@ -202,4 +202,20 @@ describe('every word in the factory screens sits on a surface', () => {
 
     expect(violationsOnStage()).toStrictEqual([])
   })
+
+  it('keeps the Run Details words on surfaces', async () => {
+    renderScreen(['/in-progress/run-409'])
+    expect(await screen.findByTestId('run-details-409')).toBeInTheDocument()
+
+    expect(violationsOnStage()).toStrictEqual([])
+  })
+
+  it('keeps the Design System Workbench words on surfaces', async () => {
+    renderScreen(['/__design-system'])
+    expect(
+      await screen.findByRole('heading', { name: 'Living CAD Component Workbench' }),
+    ).toBeInTheDocument()
+
+    expect(violationsOnStage()).toStrictEqual([])
+  })
 })

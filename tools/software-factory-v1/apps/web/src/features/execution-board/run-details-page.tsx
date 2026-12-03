@@ -159,66 +159,70 @@ function RunDetailsHeader({
   readonly epicLabel: string | undefined
 }>): ReactElement {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-          <Link
-            to="/in-progress"
-            className="font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
-          >
-            ← Back to In Progress
-          </Link>
-          <span>·</span>
-          <span className="font-bold text-[var(--cad-blue-ink)]">#{String(run.issueNumber)}</span>
-          {run.epicSlug === undefined ? null : (
-            <>
-              <span>·</span>
-              <span>EPIC</span>
-              <Link
-                to={`/epics/${encodeURIComponent(run.epicSlug)}`}
-                className="text-[var(--cad-ink-2)] no-underline hover:text-[var(--cad-blue-ink)] hover:underline"
-              >
-                {epicLabel ?? run.epicSlug}
-              </Link>
-            </>
-          )}
-          <span>·</span>
-          <span>TOTAL {formatDuration(run.totalDurationSeconds)}</span>
-          {run.prNumber === undefined ? null : (
-            <span className="font-semibold text-[var(--cad-ink)]">
-              · PR #{String(run.prNumber)}
+    <GlassPanel padding="sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+            <Link
+              to="/in-progress"
+              className="font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
+            >
+              ← Back to In Progress
+            </Link>
+            <span>·</span>
+            <span className="font-bold text-[var(--cad-blue-ink)]">
+              #{String(run.issueNumber)}
             </span>
-          )}
+            {run.epicSlug === undefined ? null : (
+              <>
+                <span>·</span>
+                <span>EPIC</span>
+                <Link
+                  to={`/epics/${encodeURIComponent(run.epicSlug)}`}
+                  className="text-[var(--cad-ink-2)] no-underline hover:text-[var(--cad-blue-ink)] hover:underline"
+                >
+                  {epicLabel ?? run.epicSlug}
+                </Link>
+              </>
+            )}
+            <span>·</span>
+            <span>TOTAL {formatDuration(run.totalDurationSeconds)}</span>
+            {run.prNumber === undefined ? null : (
+              <span className="font-semibold text-[var(--cad-ink)]">
+                · PR #{String(run.prNumber)}
+              </span>
+            )}
+          </div>
+          <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+            {run.title ?? run.runId}
+          </h1>
         </div>
-        <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-          {run.title ?? run.runId}
-        </h1>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        {run.issueUrl === undefined ? null : (
-          <a
-            href={run.issueUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
-          >
-            Issue ↗
-          </a>
-        )}
-        {run.prUrl === undefined ? null : (
-          <a
-            href={run.prUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
-          >
-            PR ↗
-          </a>
-        )}
-        <StatusSignal label={resolveRunStatusLabel(run)} tone={resolveRunStatusTone(run)} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          {run.issueUrl === undefined ? null : (
+            <a
+              href={run.issueUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
+            >
+              Issue ↗
+            </a>
+          )}
+          {run.prUrl === undefined ? null : (
+            <a
+              href={run.prUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
+            >
+              PR ↗
+            </a>
+          )}
+          <StatusSignal label={resolveRunStatusLabel(run)} tone={resolveRunStatusTone(run)} />
+        </div>
       </div>
-    </div>
+    </GlassPanel>
   )
 }
 
@@ -263,7 +267,13 @@ export function RunDetailsPage(): ReactElement {
   }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick, runId])
 
   if (loading && run === undefined) {
-    return <div className="font-mono text-[11px] text-[var(--cad-ink-2)]">LOADING RUN DETAILS…</div>
+    return (
+      <GlassPanel padding="sm">
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
+          LOADING RUN DETAILS…
+        </span>
+      </GlassPanel>
+    )
   }
 
   if (errorMessage !== undefined && run === undefined) {
@@ -291,12 +301,14 @@ export function RunDetailsPage(): ReactElement {
   if (run === undefined) {
     return (
       <div className="space-y-3">
-        <Link
-          to="/in-progress"
-          className="inline-flex font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
-        >
-          ← Back to In Progress
-        </Link>
+        <GlassPanel padding="sm">
+          <Link
+            to="/in-progress"
+            className="inline-flex font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
+          >
+            ← Back to In Progress
+          </Link>
+        </GlassPanel>
         <EmptyState
           title="Run not found"
           description="This workflow run could not be found in the current run log."

@@ -93,26 +93,34 @@ async function pageHeights(): Promise<{ readonly document: number; readonly body
   }))
 }
 
-async function marginViewportSizes(): Promise<{
-  readonly clientHeight: number
-  readonly scrollHeight: number
-}> {
-  return page.evaluate((selector: string) => {
-    const scrollsOnItsOwn = (element: Element): boolean =>
-      element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === 'auto'
-    const nearestScroller = (element: Element | null): Element | null => {
-      if (element === null || scrollsOnItsOwn(element)) {
-        return element
+// The workspace body is the one element that scrolls inside the shell, so the margin size and the
+// document column travel both read that seat through one walk.
+async function measureNearestScroller(
+  input: readonly [string, boolean, boolean],
+): Promise<{ readonly clientHeight: number; readonly scrollHeight: number } | null> {
+  return page.evaluate(
+    ([selector, fromParent, scrollToHalf]: readonly [string, boolean, boolean]) => {
+      const scrollsOnItsOwn = (element: Element): boolean =>
+        element.scrollHeight > element.clientHeight &&
+        getComputedStyle(element).overflowY === 'auto'
+      const nearestScroller = (element: Element | null): Element | null => {
+        if (element === null || scrollsOnItsOwn(element)) {
+          return element
+        }
+        return nearestScroller(element.parentElement)
       }
-      return nearestScroller(element.parentElement)
-    }
-    const anchor = document.querySelector(selector)
-    const viewport = nearestScroller(anchor)
-    if (viewport === null) {
-      return { clientHeight: 0, scrollHeight: 0 }
-    }
-    return { clientHeight: viewport.clientHeight, scrollHeight: viewport.scrollHeight }
-  }, WORKSPACE_SCROLLER_ANCHOR)
+      const target = document.querySelector(selector)
+      const scroller = nearestScroller(fromParent ? (target?.parentElement ?? null) : target)
+      if (scroller === null) {
+        return null
+      }
+      if (scrollToHalf) {
+        scroller.scrollTop = Math.round((scroller.scrollHeight - scroller.clientHeight) / 2)
+      }
+      return { clientHeight: scroller.clientHeight, scrollHeight: scroller.scrollHeight }
+    },
+    input,
+  )
 }
 
 async function marginScrollHeight(): Promise<number> {
@@ -167,7 +175,7 @@ async function plateOffsetsFromPassages(): Promise<readonly number[]> {
     [...document.querySelectorAll('[data-plate-id]')].flatMap((plate) => {
       const plateId = plate.getAttribute('data-plate-id')
       const passage =
-        plateId === null ? null : document.querySelector(`[data-thread-id="${plateId}"]`)
+        plateId === null ? null : document.querySelector(`[data-thread-ids~="${plateId}"]`)
       if (passage === null) {
         return []
       }
@@ -181,27 +189,11 @@ async function plateOffsetsFromPassages(): Promise<readonly number[]> {
 // plates have to follow the column instead. Halfway is enough for every plate that starts level to
 // leave the top of the row with the passage it is about.
 async function scrollDocumentColumnToHalfway(): Promise<void> {
-  const scrolledTo = await page.evaluate(() => {
-    const scrollsOnItsOwn = (element: Element): boolean =>
-      element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === 'auto'
-    const nearestScroller = (element: Element | null): Element | null => {
-      if (element === null || scrollsOnItsOwn(element)) {
-        return element
-      }
-      return nearestScroller(element.parentElement)
-    }
-    const passage = document.querySelector('[data-thread-id]')
-    const scroller = nearestScroller(passage?.parentElement ?? null)
-    if (scroller === null) {
-      return null
-    }
-    scroller.scrollTop = Math.round((scroller.scrollHeight - scroller.clientHeight) / 2)
-    return scroller.scrollTop
-  })
-  if (scrolledTo === null) {
+  const viewport = await measureNearestScroller(['[data-thread-ids]', true, true])
+  if (viewport === null) {
     throw new FactoryE2eExpectationError('The document column does not scroll on its own.')
   }
-  expect(scrolledTo).toBeGreaterThan(0)
+  expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
   await page.waitForTimeout(300)
 }
 
@@ -297,9 +289,9 @@ describe('the factory web app on the live BFF', () => {
   it('scrolls twenty five comment threads inside the margin viewport', async () => {
     await openEpicPrdWithEveryThread()
 
-    const viewportSizes = await marginViewportSizes()
+    const viewport = await measureNearestScroller([WORKSPACE_SCROLLER_ANCHOR, false, false])
 
-    expect(viewportSizes.scrollHeight).toBeGreaterThan(viewportSizes.clientHeight)
+    expect(viewport?.scrollHeight ?? 0).toBeGreaterThan(viewport?.clientHeight ?? 0)
   })
 
   it('holds the page height while a thread, a long message, and the composer grow', async () => {
