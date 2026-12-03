@@ -24,6 +24,7 @@ const LOOPBACK_HOST = '127.0.0.1'
 const DEFAULT_PORT = 4848
 const LIVE_FLAG = '--live'
 const PORT_FLAG = '--port'
+const ARTIFACTS_DIRECTORY_FLAG = '--artifacts-dir'
 const ASSISTANT_COMMAND = 'pi'
 const ASSISTANT_MODEL = 'opencode-go/deepseek-v4.1-flash'
 const ASSISTANT_ARGS: readonly string[] = [
@@ -100,6 +101,14 @@ interface FactoryFullRun {
 }
 
 /** @riviere-role cli-error */
+export class MissingArtifactsDirectoryValue extends Error {
+  constructor() {
+    super(`${ARTIFACTS_DIRECTORY_FLAG} needs the directory the run should read.`)
+    this.name = 'MissingArtifactsDirectoryValue'
+  }
+}
+
+/** @riviere-role cli-error */
 export class MissingPortValue extends Error {
   constructor() {
     super(`${PORT_FLAG} needs a port number to listen on.`)
@@ -154,7 +163,12 @@ export function factoryFullPlanOf(input: FactoryFullPlanInput): FactoryFullPlan 
   }
   const port = portOf(input.argv)
   if (input.argv.includes(LIVE_FLAG)) {
-    return { mode: 'live', port, assistant, artifactsDirectory: LIVE_ARTIFACTS_DIRECTORY }
+    return {
+      mode: 'live',
+      port,
+      assistant,
+      artifactsDirectory: liveArtifactsDirectoryOf(input.argv),
+    }
   }
   return {
     mode: 'rehearsal',
@@ -320,6 +334,22 @@ function parsedJson(configured: string): unknown {
 function configuredValueOf(environment: RunEnvironment, variable: string): string | undefined {
   const value = environment[variable]
   return value === undefined || value === '' ? undefined : value
+}
+
+/**
+ * The PRDs the live run reads. A run that names its own directory reads that one, so an owner can
+ * point the factory at the PRDs this repository keeps today while the migration is still a branch.
+ */
+function liveArtifactsDirectoryOf(argv: readonly string[]): string {
+  const flagIndex = argv.indexOf(ARTIFACTS_DIRECTORY_FLAG)
+  if (flagIndex === -1) {
+    return LIVE_ARTIFACTS_DIRECTORY
+  }
+  const reported = argv[flagIndex + 1]
+  if (reported === undefined) {
+    throw new MissingArtifactsDirectoryValue()
+  }
+  return reported
 }
 
 function portOf(argv: readonly string[]): number {
