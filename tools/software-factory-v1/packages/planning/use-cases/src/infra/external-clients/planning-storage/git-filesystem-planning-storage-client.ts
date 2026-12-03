@@ -189,9 +189,15 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     const epicSlugs = [
       ...new Set([...epicDirectoryNames, ...legacyFiles.map((file) => file.slug)]),
     ].sort((first, second) => first.localeCompare(second))
+    const epicDirectoryNameSet = new Set(epicDirectoryNames)
     return Promise.all(
       epicSlugs.map((slug, position) =>
-        this.readRecordForSlug(slug, epicCodeForPosition(position), legacyFiles),
+        this.readRecordForSlug(
+          slug,
+          epicCodeForPosition(position),
+          legacyFiles,
+          epicDirectoryNameSet,
+        ),
       ),
     )
   }
@@ -268,8 +274,11 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     slug: string,
     code: string,
     legacyFiles: readonly GitPrdLegacyFile[],
+    epicDirectoryNames: ReadonlySet<string>,
   ): Promise<StoredEpicRecord> {
-    const legacyFile = legacyFiles.find((file) => file.slug === slug)
+    const legacyFile = epicDirectoryNames.has(slug)
+      ? undefined
+      : legacyFiles.find((file) => file.slug === slug)
     if (legacyFile === undefined) {
       return this.readDirectoryRecord(slug, code)
     }

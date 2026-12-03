@@ -168,6 +168,43 @@ describe('GitFilesystemPlanningStorageClient legacy single file PRDs', () => {
     expect(await client.listEpicRecords()).toStrictEqual([])
   })
 
+  it('reads the epic folder rather than the legacy file that shares its slug', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    await mkdir(join(artifactsDirectory, 'active'), { recursive: true })
+    await mkdir(join(artifactsDirectory, 'phase-13-extraction-workflows'), { recursive: true })
+    await writeFile(
+      join(artifactsDirectory, 'active', 'PRD-phase-13-extraction-workflows.md'),
+      '# PRD: Extraction Workflows\n\nThe consolidated long form.\n',
+      'utf8',
+    )
+    await writeFile(
+      join(artifactsDirectory, 'phase-13-extraction-workflows', 'marker.yml'),
+      'planningId: phase-13-extraction-workflows\nstage: planning-complete\ngithubIssueNumbers:\n  - 491\n',
+      'utf8',
+    )
+    await writeFile(
+      join(artifactsDirectory, 'phase-13-extraction-workflows', 'PRD.md'),
+      '# PRD: Extraction Workflows\n\nThe short index.\n',
+      'utf8',
+    )
+    await writeFile(
+      join(artifactsDirectory, 'phase-13-extraction-workflows', 'ARCH.md'),
+      '# Architecture: Extraction Workflows\n\nThe stage pipeline.\n',
+      'utf8',
+    )
+
+    const records = await client.listEpicRecords()
+
+    expect(records).toHaveLength(1)
+    expect(records.at(0)?.epic.githubIssueNumbers).toStrictEqual([491])
+    expect(records.at(0)?.documents.map((document) => document.docType)).toStrictEqual([
+      'prd',
+      'architecture',
+    ])
+    expect(records.at(0)?.documents.at(0)?.markdown).toContain('The short index.')
+  })
+
   it('moves a legacy PRD into its own folder when it is saved, and then reads only the folder', async () => {
     const artifactsDirectory = await createArtifactsDirectory()
     const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
