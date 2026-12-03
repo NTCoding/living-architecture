@@ -5,6 +5,7 @@ import {
   parseGitHubPullRequestRecords,
   type GitHubCommandOutput,
   type GitHubCommandRunner,
+  type GitHubIssueCreateRequest,
   type GitHubIssueRecord,
   type GitHubParseResult,
   type GitHubPullRequestRecord,
@@ -15,6 +16,8 @@ const LIST_LIMIT = '500'
 const ISSUE_FIELDS = 'number,title,state,url,labels,milestone,updatedAt'
 const PULL_REQUEST_FIELDS =
   'number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt'
+const CREATED_ISSUE_NUMBER_PATTERN = /\/(\d+)\/*$/
+const NON_EMPTY_LINE_PATTERN = /\S/
 
 interface CacheEntry {
   readonly expiresAt: number
@@ -66,6 +69,24 @@ export class GitHubCliClient {
     return readOrUnavailable('gh issue view', parseGitHubIssueRecord(json))
   }
 
+  async createIssue(request: GitHubIssueCreateRequest): Promise<GitHubIssueRecord> {
+    const args = [
+      'issue',
+      'create',
+      '--title',
+      request.title,
+      '--body',
+      request.body,
+      '--milestone',
+      request.milestoneTitle,
+      ...request.labels.flatMap((label) => ['--label', label]),
+    ]
+    const createdIssueUrl = await this.runStdout(args)
+    const issueNumber = issueNumberFromCreatedIssueUrl(args, createdIssueUrl)
+    this.cache.clear()
+    return this.getIssue(issueNumber)
+  }
+
   async listPullRequests(state: 'open' | 'all'): Promise<readonly GitHubPullRequestRecord[]> {
     const json = await this.readJson([
       'pr',
@@ -97,14 +118,19 @@ export class GitHubCliClient {
     if (cached !== undefined && cached.expiresAt > this.now()) {
       return cached.stdout
     }
+    const stdout = await this.runStdout(args)
+    this.cache.set(cacheKey, {
+      expiresAt: this.now() + this.cacheTtlMilliseconds,
+      stdout,
+    })
+    return stdout
+  }
+
+  private async runStdout(args: readonly string[]): Promise<string> {
     const output = await this.runner.runGhCommand(args)
     if (output.exitCode !== 0) {
       throw new GitHubCliUnavailableError(describeFailure(args, output))
     }
-    this.cache.set(cacheKey, {
-      expiresAt: this.now() + this.cacheTtlMilliseconds,
-      stdout: output.stdout,
-    })
     return output.stdout
   }
 }
@@ -116,6 +142,23 @@ function readOrUnavailable<T>(command: string, result: GitHubParseResult<T>): T 
   throw new GitHubCliUnavailableError(
     `'${command}' returned a shape this app does not understand: ${result.issues.join('; ')}`,
   )
+}
+
+function issueNumberFromCreatedIssueUrl(args: readonly string[], stdout: string): number {
+  const lastLine = stdout
+    .split('\n')
+    .filter((line) => NON_EMPTY_LINE_PATTERN.test(line))
+    .at(-1)
+  const matched = lastLine === undefined ? null : CREATED_ISSUE_NUMBER_PATTERN.exec(lastLine.trim())
+  if (matched === null) {
+    throw new GitHubCliUnavailableError(describeMissingCreatedIssue(args, stdout))
+  }
+  return Number.parseInt(String(matched[1]), 10)
+}
+
+function describeMissingCreatedIssue(args: readonly string[], stdout: string): string {
+  const detail = stdout.trim() === '' ? 'no output' : stdout.trim()
+  return `'gh ${args.join(' ')}' did not print the URL of the issue it created: ${detail}. Check that 'gh' is installed and authenticated.`
 }
 
 function describeFailure(args: readonly string[], output: GitHubCommandOutput): string {

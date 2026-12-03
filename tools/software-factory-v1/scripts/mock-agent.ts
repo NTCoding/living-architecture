@@ -1,9 +1,13 @@
 import path from 'node:path'
-import { parseDeliveryMilestones } from '@software-factory/issue-tracking-domain-model'
-import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import type { DeliveryTicketCreationPort } from '@software-factory/issue-tracking-domain-model'
 import {
-  readIssueFixturesFile,
-  writeIssueFixturesFile,
+  CreateDeliveryPlanTickets,
+  GitHubCliClient,
+  GitHubCliIssueTrackerAdapter,
+} from '@software-factory/issue-tracking-use-cases'
+import {
+  createGhCommandRunner,
+  JsonFileIssueTrackerAdapter,
 } from '@software-factory/issue-tracking-use-cases/node'
 import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
@@ -39,7 +43,7 @@ import { STAGE_INSTRUCTIONS_DIRECTORY, stageInstructionsOf } from './stage-instr
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
 import { stageWritingFromEnvironment } from './stage-writings'
 import type { StageContext, StageWriting } from './stage-writing'
-import { SANDBOX_ARTIFACTS_DIRECTORY, SANDBOX_ISSUES_PATH } from './seed-sandbox'
+import { parseMockAgentOptions, type MockAgentOptions } from './mock-agent-options'
 
 const POLL_INTERVAL_MS = 600
 // Thinking is not free: the real agent takes a while to read your answers and a while to write the
@@ -61,9 +65,10 @@ function hasThoughtLongEnough(key: string, nowMs: number): boolean {
   return true
 }
 
+const EPIC_ISSUE_LABELS = ['factory'] as const
+
 interface MockAgentDependencies {
   readonly artifactsDirectory: string
-  readonly issuesFilePath: string | undefined
   readonly nowIso: string
   readonly writeDocument: WritePlanningDocument
   readonly getEpicWorkspace: GetEpicWorkspace
@@ -71,6 +76,7 @@ interface MockAgentDependencies {
   readonly recordAgentEdit: RecordAgentEdit
   readonly completeAgentRequest: CompleteAgentRequest
   readonly linkGithubIssues: LinkEpicGithubIssues
+  readonly createDeliveryPlanTickets: CreateDeliveryPlanTickets
   readonly stageWriting: StageWriting
   readonly stageInstructionsDirectory: string
 }
@@ -258,99 +264,45 @@ async function acknowledgeNotifiedRequests(
   return `reviewed edits for ${notified.stage} of ${epicSlug}`
 }
 
-function appendTicketNumbersToDeliveryMarkdown(
-  markdown: string,
-  linksByDeliverableCode: ReadonlyMap<string, number>,
-): string {
-  return markdown
-    .split('\n')
-    .map((line) => {
-      const trimmed = line.trim()
-      if (!trimmed.startsWith('#### ')) {
-        return line
-      }
-      for (const [code, issueNumber] of linksByDeliverableCode.entries()) {
-        if (trimmed.startsWith(`#### ${code}:`) && !trimmed.includes(`(#${String(issueNumber)})`)) {
-          return `${line} (#${String(issueNumber)})`
-        }
-      }
-      return line
-    })
-    .join('\n')
-}
-
 async function createIssuesForCompletedPlanning(
   epicSlug: string,
   workspace: EpicWorkspaceQueryModel,
   deps: MockAgentDependencies,
 ): Promise<string | undefined> {
-  if (workspace.epic.stage !== 'planning-complete' || deps.issuesFilePath === undefined) {
+  if (workspace.epic.stage !== 'planning-complete') {
     return undefined
   }
   const delivery = workspace.documents.find((doc) => doc.docType === 'delivery')
   if (delivery === undefined || delivery.status === 'missing') {
     return undefined
   }
-  const milestones = parseDeliveryMilestones({
+  const milestoneTitle = workspace.epic.githubMilestone ?? epicSlug
+  const created = await deps.createDeliveryPlanTickets.execute({
+    epicSlug,
     deliveryMarkdown: delivery.markdown,
-    tickets: [],
-    changeRequests: [],
+    milestoneTitle,
+    labels: EPIC_ISSUE_LABELS,
+    recordedIssueNumbers: workspace.epic.githubIssueNumbers,
+    nowIso: deps.nowIso,
   })
-  const unlinked = milestones.flatMap((milestone) =>
-    milestone.deliverables
-      .filter((deliverable) => deliverable.ticketNumber === undefined)
-      .map((deliverable) => ({ milestone, deliverable })),
-  )
-  if (unlinked.length === 0) {
+  if (created.createdTickets.length === 0) {
     return undefined
   }
-  const seed = readIssueFixturesFile(deps.issuesFilePath)
-  const highestExisting = Math.max(
-    0,
-    ...seed.tickets.map((ticket) => ticket.number),
-    ...workspace.epic.githubIssueNumbers,
-  )
-  const milestoneTitle = workspace.epic.githubMilestone ?? epicSlug
-  const linksByCode = new Map<string, number>()
-  const createdTickets: TrackedTicket[] = unlinked.map(({ milestone, deliverable }, index) => {
-    const number = highestExisting + index + 1
-    linksByCode.set(deliverable.code, number)
-    return {
-      number,
-      title: `${deliverable.code}: ${deliverable.title}`,
-      state: 'open',
-      url: `https://github.com/living-architecture/living-architecture/issues/${String(number)}`,
-      milestoneTitle,
-      labels: ['factory', milestone.code.toLowerCase()],
-      updatedAt: deps.nowIso,
-    }
-  })
-
-  writeIssueFixturesFile(deps.issuesFilePath, {
-    tickets: [...seed.tickets, ...createdTickets],
-    changeRequests: seed.changeRequests,
-  })
-
-  const updatedMarkdown = appendTicketNumbersToDeliveryMarkdown(delivery.markdown, linksByCode)
   await deps.writeDocument.execute({
     epicSlug,
     docType: 'delivery',
-    markdown: updatedMarkdown,
+    markdown: created.deliveryMarkdown,
     expectedRevision: delivery.revision,
     status: delivery.status,
     nowIso: deps.nowIso,
   })
-
-  const allIssueNumbers = Array.from(
-    new Set([...workspace.epic.githubIssueNumbers, ...createdTickets.map((ticket) => ticket.number)]),
-  ).sort((left, right) => left - right)
   await deps.linkGithubIssues.execute({
     epicSlug,
     githubMilestone: milestoneTitle,
-    githubIssueNumbers: allIssueNumbers,
+    githubIssueNumbers: created.githubIssueNumbers,
     nowIso: deps.nowIso,
   })
-  return `created ${String(createdTickets.length)} issues for ${epicSlug}`
+  return `created ${String(created.createdTickets.length)} issues for ${epicSlug}`
 }
 
 async function nextMoveFor(
@@ -416,7 +368,7 @@ async function nextMoveFor(
  */
 export async function runMockAgentOnce(input: {
   readonly artifactsDirectory: string
-  readonly issuesFilePath?: string | undefined
+  readonly issueTracker: DeliveryTicketCreationPort
   readonly nowIso: string
   readonly stageWriting: StageWriting
 }): Promise<readonly string[]> {
@@ -426,7 +378,6 @@ export async function runMockAgentOnce(input: {
   const epics = new EpicRepository(storage)
   const deps: MockAgentDependencies = {
     artifactsDirectory: input.artifactsDirectory,
-    issuesFilePath: input.issuesFilePath,
     nowIso: input.nowIso,
     writeDocument: new WritePlanningDocument(epics),
     getEpicWorkspace: new GetEpicWorkspace(new EpicWorkspaceLoader(storage)),
@@ -434,6 +385,7 @@ export async function runMockAgentOnce(input: {
     recordAgentEdit: new RecordAgentEdit(epics),
     completeAgentRequest: new CompleteAgentRequest(epics),
     linkGithubIssues: new LinkEpicGithubIssues(epics),
+    createDeliveryPlanTickets: new CreateDeliveryPlanTickets(input.issueTracker),
     stageWriting: input.stageWriting,
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
   }
@@ -444,12 +396,19 @@ export async function runMockAgentOnce(input: {
   return moves.filter((move): move is string => move !== undefined)
 }
 
-export function startMockAgent(artifactsDirectory: string, issuesFilePath?: string): void {
+function deliveryTicketWriter(options: MockAgentOptions): DeliveryTicketCreationPort {
+  return options.issueTracker === 'fixture'
+    ? new JsonFileIssueTrackerAdapter(options.issuesFilePath)
+    : new GitHubCliIssueTrackerAdapter(new GitHubCliClient(createGhCommandRunner()))
+}
+
+export function startMockAgent(options: MockAgentOptions): void {
   const stageWriting = stageWritingFromEnvironment()
+  const issueTracker = deliveryTicketWriter(options)
   const tick = (): void => {
     void runMockAgentOnce({
-      artifactsDirectory,
-      issuesFilePath,
+      artifactsDirectory: options.artifactsDirectory,
+      issueTracker,
       nowIso: new Date().toISOString(),
       stageWriting,
     })
@@ -463,9 +422,7 @@ export function startMockAgent(artifactsDirectory: string, issuesFilePath?: stri
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  startMockAgent(
-    path.resolve(process.cwd(), SANDBOX_ARTIFACTS_DIRECTORY),
-    path.resolve(process.cwd(), SANDBOX_ISSUES_PATH),
-  )
-  console.log('[mock agent] watching', SANDBOX_ARTIFACTS_DIRECTORY)
+  const options = parseMockAgentOptions(process.argv.slice(2))
+  startMockAgent(options)
+  console.log('[mock agent] watching', options.artifactsDirectory)
 }

@@ -32,6 +32,14 @@ export interface GitHubIssueMilestoneRecord {
 }
 
 /** @riviere-role external-client-model */
+export interface GitHubIssueCreateRequest {
+  readonly title: string
+  readonly body: string
+  readonly milestoneTitle: string
+  readonly labels: readonly string[]
+}
+
+/** @riviere-role external-client-model */
 export interface GitHubIssueRecord {
   readonly number: number
   readonly title: string

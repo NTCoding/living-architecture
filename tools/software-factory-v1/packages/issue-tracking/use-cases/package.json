@@ -1,6 +1,6 @@
 {
   "name": "@software-factory/issue-tracking-use-cases",
-  "description": "Use cases and fixture/GitHub adapters for Software Factory read-only issue tracking.",
+  "description": "Use cases and fixture/GitHub adapters for Software Factory issue tracking and delivery-plan ticket creation.",
   "version": "0.0.1",
   "private": true,
   "type": "module",

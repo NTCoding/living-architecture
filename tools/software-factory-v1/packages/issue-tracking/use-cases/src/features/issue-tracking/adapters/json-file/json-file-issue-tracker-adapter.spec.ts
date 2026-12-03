@@ -68,6 +68,62 @@ describe('JsonFileIssueTrackerAdapter and store', () => {
     expect(await adapter.listTicketsByNumbers([901])).toHaveLength(1)
   })
 
+  it('opens a ticket in the file and reads it back', async () => {
+    const filePath = makeTempFile('issues.json')
+    const seed = createCanonicalIssueFixtures()
+    writeIssueFixturesFile(filePath, seed)
+    const adapter = new JsonFileIssueTrackerAdapter(filePath)
+    const highestCanonical = Math.max(...seed.tickets.map((ticket) => ticket.number))
+
+    const first = await adapter.createDeliveryTicket({
+      title: 'D1.1: Build the store',
+      body: 'Deliverable D1.1 of milestone M1.',
+      milestoneTitle: 'delivery-ready-epic',
+      labels: ['factory'],
+      requestedAt: '2026-12-03T10:00:00.000Z',
+    })
+    const second = await adapter.createDeliveryTicket({
+      title: 'D1.2: Wire the adapter',
+      body: 'Deliverable D1.2 of milestone M1.',
+      milestoneTitle: 'delivery-ready-epic',
+      labels: ['factory'],
+      requestedAt: '2026-12-03T10:01:00.000Z',
+    })
+
+    expect(first).toStrictEqual({
+      number: highestCanonical + 1,
+      title: 'D1.1: Build the store',
+      state: 'open',
+      url: `https://github.com/living-architecture/living-architecture/issues/${String(highestCanonical + 1)}`,
+      milestoneTitle: 'delivery-ready-epic',
+      labels: ['factory'],
+      updatedAt: '2026-12-03T10:00:00.000Z',
+    })
+    expect(second.number).toBe(highestCanonical + 2)
+    expect(await adapter.listTicketsByMilestone('delivery-ready-epic')).toHaveLength(2)
+    expect(readIssueFixturesFile(filePath).tickets).toHaveLength(seed.tickets.length + 2)
+  })
+
+  it('hands back the issue a deliverable already has instead of opening a second one', async () => {
+    const filePath = makeTempFile('issues.json')
+    const seed = createCanonicalIssueFixtures()
+    writeIssueFixturesFile(filePath, seed)
+    const adapter = new JsonFileIssueTrackerAdapter(filePath)
+    const draft = {
+      title: 'D1.1: Build the store',
+      body: 'Deliverable D1.1 of milestone M1.',
+      milestoneTitle: 'delivery-ready-epic',
+      labels: ['factory'],
+      requestedAt: '2026-12-03T10:00:00.000Z',
+    }
+
+    const first = await adapter.createDeliveryTicket(draft)
+    const second = await adapter.createDeliveryTicket(draft)
+
+    expect(second).toStrictEqual(first)
+    expect(readIssueFixturesFile(filePath).tickets).toHaveLength(seed.tickets.length + 1)
+  })
+
   it('rejects malformed JSON, wrong shapes, and invalid ticket records', () => {
     const badJsonPath = makeTempFile('bad.json')
     writeIssueFixturesFile(badJsonPath, createCanonicalIssueFixtures())
