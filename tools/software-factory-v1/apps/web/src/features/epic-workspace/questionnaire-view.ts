@@ -1,6 +1,5 @@
 import {
   PlanningQuestionRounds,
-  type AnsweredPlanningQuestionRound,
   type PlanningQuestionRound,
   type PlanningStage,
   type PlanningStageQuestions,
@@ -11,16 +10,33 @@ import {
 export interface QuestionnaireView {
   readonly stage: PlanningStage
   readonly stageLabel: string
-  readonly sentRounds: readonly AnsweredPlanningQuestionRound[]
   readonly currentRound: PlanningQuestionRound | undefined
   readonly needsAnotherRound: boolean
 }
 
+const ANSWER_COUNT_WORDS = [
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+] as const
+
+function moreAnswersSentence(questionCount: number): string {
+  const countWord = ANSWER_COUNT_WORDS[questionCount - 1] ?? String(questionCount)
+  const answers = questionCount === 1 ? 'answer' : 'answers'
+  return `${countWord} more ${answers} and I can write the draft.`
+}
+
 /**
  * @riviere-role ui-state-hook
- * The line under the title says what the round is for. A first round is a count of what is left to
- * answer; a round the stage asked because it still owed one is the agent saying how many more
- * answers it needs before it can write the draft, which is the reason it asked again at all.
+ * The line under the title says what the round is for. The round a stage opens on is a count of what
+ * is left to answer; a round the stage asked because it still owed one is the agent saying, in its
+ * own voice, how many more answers it needs before it writes the draft.
  */
 export function questionnaireHeadline(input: {
   readonly round: PlanningQuestionRound
@@ -28,7 +44,7 @@ export function questionnaireHeadline(input: {
   readonly needsAnotherRound: boolean
 }): string {
   if (input.needsAnotherRound) {
-    return `Round ${String(input.round.ordinal)} · the agent needs ${String(input.round.questions.length)} more answers before it writes the draft`
+    return moreAnswersSentence(input.round.questions.length)
   }
   return `${String(input.round.questions.length)} questions · ${String(input.answeredCount)} answered · answer them in any order`
 }
@@ -57,7 +73,6 @@ export function resolveQuestionnaireView(input: {
   return {
     stage: stageQuestions.stage,
     stageLabel: row.label,
-    sentRounds: rounds.answered(),
     currentRound: rounds.beingAsked(),
     needsAnotherRound: rounds.needsAnotherRound(),
   }

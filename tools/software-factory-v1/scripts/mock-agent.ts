@@ -3,6 +3,7 @@ import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
   PLANNING_STAGES,
   PlanningQuestionRounds,
+  type AnsweredPlanningQuestion,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
   type PlanningQuestion,
@@ -24,13 +25,12 @@ import {
   GitFilesystemPlanningStorageClient,
   writeGitPrdQuestionsFiles,
 } from '@software-factory/planning-use-cases/node'
-import { stageQuestionScript, type StageQuestionScript } from './mock-agent-question-scripts'
-import {
-  draftMarkdown,
-  followUpQuestions,
-  openingFirstAttempt,
-  proposalForDraft,
-} from './mock-agent-questions'
+import { stageQuestionScript } from './mock-agent-question-scripts'
+import { draftMarkdown, openingFirstAttempt, proposalForDraft } from './mock-agent-questions'
+import { STAGE_INSTRUCTIONS_DIRECTORY, stageInstructionsOf } from './stage-instructions'
+import { approvedArtefactsBefore } from './stage-approved-artefacts'
+import { stageWritingFromEnvironment } from './stage-writings'
+import type { StageContext, StageWriting } from './stage-writing'
 import { SANDBOX_ARTIFACTS_DIRECTORY } from './seed-sandbox'
 
 const POLL_INTERVAL_MS = 600
@@ -60,19 +60,20 @@ interface MockAgentDependencies {
   readonly getEpicWorkspace: GetEpicWorkspace
   readonly createCommentThread: CreateCommentThread
   readonly recordAgentEdit: RecordAgentEdit
+  readonly stageWriting: StageWriting
+  readonly stageInstructionsDirectory: string
 }
-
-type StageThatAsks = Extract<StageQuestionScript, { readonly asks: true }>
 
 interface StageUnderWork {
   readonly epicSlug: string
   readonly title: string
+  readonly summary: string
   readonly stage: PlanningStage
-  readonly script: StageThatAsks
   readonly docType: PlanningDocumentType
   readonly document: PlanningDocumentSnapshot
   readonly previousDocument: PlanningDocumentSnapshot | undefined
   readonly stageQuestions: PlanningStageQuestions | undefined
+  readonly workspace: EpicWorkspaceQueryModel
   readonly deps: MockAgentDependencies
 }
 
@@ -89,11 +90,39 @@ function writtenMarkdownOf(document: PlanningDocumentSnapshot | undefined): stri
   return document === undefined || document.status === 'missing' ? undefined : document.markdown
 }
 
+/**
+ * What the agent knows about the stage before a round is written: the stage, its instruction, the
+ * documents approved before it and the epic as the person wrote it.
+ */
+function questionContextOf(working: StageUnderWork): StageContext {
+  const instructions = stageInstructionsOf(working.stage, working.deps.stageInstructionsDirectory)
+  return {
+    stage: working.stage,
+    objectives: instructions?.objectives,
+    approvalChecks: instructions?.approvalChecks,
+    approvedArtefacts: approvedArtefactsBefore({
+      stage: working.stage,
+      stageRail: working.workspace.stageRail,
+      documents: working.workspace.documents,
+    }),
+    epicTitle: working.title,
+    epicSummary: working.summary,
+  }
+}
+
+function isAnswered(question: PlanningQuestion): question is AnsweredPlanningQuestion {
+  return question.answer !== undefined && question.answeredAt !== undefined
+}
+
 async function askOpeningRound(working: StageUnderWork): Promise<string> {
-  const { epicSlug, stage, script, previousDocument, deps } = working
+  const { epicSlug, stage, previousDocument, deps } = working
   const firstAttempt = openingFirstAttempt({
     stage,
     previousMarkdown: writtenMarkdownOf(previousDocument),
+  })
+  const questions = await deps.stageWriting.openingQuestions({
+    ...questionContextOf(working),
+    firstAttempt,
   })
   await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
     {
@@ -101,18 +130,37 @@ async function askOpeningRound(working: StageUnderWork): Promise<string> {
       stage,
       updatedAt: deps.nowIso,
       ...(firstAttempt === undefined ? {} : { firstAttempt }),
-      questions: script.opening,
+      questions,
     },
   ])
   return `asked ${stage} of ${epicSlug} its opening round`
+}
+
+/**
+ * What the stage's draft says. Every stage but delivery planning writes the answers under their own
+ * questions; the delivery plan is read off the answers as milestones, which is the agent's own
+ * reading of them and not a position or an id in the question list.
+ */
+async function draftMarkdownOf(
+  working: StageUnderWork,
+  questions: readonly PlanningQuestion[],
+): Promise<string> {
+  const { title, stage, deps } = working
+  if (stage !== 'delivery-planning') {
+    return draftMarkdown({ stage, title, questions })
+  }
+  return deps.stageWriting.deliveryPlan({
+    ...questionContextOf(working),
+    answeredQuestions: questions.filter(isAnswered),
+  })
 }
 
 async function writeDraft(
   working: StageUnderWork,
   questions: readonly PlanningQuestion[],
 ): Promise<string> {
-  const { epicSlug, title, stage, docType, document, deps } = working
-  const markdown = draftMarkdown({ stage, title, questions })
+  const { epicSlug, docType, document, deps } = working
+  const markdown = await draftMarkdownOf(working, questions)
   await deps.writeDocument.execute({
     epicSlug,
     docType,
@@ -172,12 +220,13 @@ async function stageUnderWork(
   return {
     epicSlug,
     title: workspace.epic.title,
+    summary: workspace.epic.summary,
     stage,
-    script,
     docType,
     document,
     previousDocument: previousDocumentOf(stage, workspace),
     stageQuestions,
+    workspace,
     deps,
   }
 }
@@ -201,22 +250,25 @@ async function nextMoveFor(
     return undefined
   }
 
-  const followUps = rounds.needsAnotherRound()
-    ? followUpQuestions({ stage, questions: stageQuestions.questions })
-    : []
-  if (followUps.length > 0) {
+  if (rounds.needsAnotherRound()) {
     if (!hasThoughtLongEnough(`${epicSlug}:${stage}:follow-up`, nowMs)) {
       return undefined
     }
-    await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
-      {
-        epicSlug,
-        stage,
-        updatedAt: deps.nowIso,
-        questions: [...stageQuestions.questions, ...followUps],
-      },
-    ])
-    return `asked ${stage} of ${epicSlug} a second round`
+    const followUps = await deps.stageWriting.followUpQuestions({
+      ...questionContextOf(working),
+      answeredQuestions: stageQuestions.questions.filter(isAnswered),
+    })
+    if (followUps.length > 0) {
+      await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
+        {
+          epicSlug,
+          stage,
+          updatedAt: deps.nowIso,
+          questions: [...stageQuestions.questions, ...followUps],
+        },
+      ])
+      return `asked ${stage} of ${epicSlug} a second round`
+    }
   }
 
   if (!hasThoughtLongEnough(`${epicSlug}:${stage}:draft`, nowMs)) {
@@ -234,6 +286,7 @@ async function nextMoveFor(
 export async function runMockAgentOnce(input: {
   readonly artifactsDirectory: string
   readonly nowIso: string
+  readonly stageWriting: StageWriting
 }): Promise<readonly string[]> {
   const storage = new GitFilesystemPlanningStorageClient({
     artifactsDirectory: input.artifactsDirectory,
@@ -246,6 +299,8 @@ export async function runMockAgentOnce(input: {
     getEpicWorkspace: new GetEpicWorkspace(new EpicWorkspaceLoader(storage)),
     createCommentThread: new CreateCommentThread(epics),
     recordAgentEdit: new RecordAgentEdit(epics),
+    stageWriting: input.stageWriting,
+    stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
   }
   const activeEpics = await new ListEpics(new EpicListLoader(storage)).execute({
     archiveState: 'active',
@@ -255,8 +310,13 @@ export async function runMockAgentOnce(input: {
 }
 
 export function startMockAgent(artifactsDirectory: string): void {
+  const stageWriting = stageWritingFromEnvironment()
   const tick = (): void => {
-    void runMockAgentOnce({ artifactsDirectory, nowIso: new Date().toISOString() })
+    void runMockAgentOnce({
+      artifactsDirectory,
+      nowIso: new Date().toISOString(),
+      stageWriting,
+    })
       .then((moves) => moves.forEach((move) => console.log(`[mock agent] ${move}`)))
       .catch((error: unknown) => console.error('[mock agent] failed', error))
       .finally(() => {

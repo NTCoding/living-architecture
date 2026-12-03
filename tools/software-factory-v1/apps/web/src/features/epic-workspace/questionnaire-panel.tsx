@@ -1,6 +1,5 @@
 import type {
   AgentFirstAttempt,
-  AnsweredPlanningQuestionRound,
   PlanningQuestion,
   PlanningQuestionAnswer,
   PlanningQuestionRound,
@@ -9,8 +8,10 @@ import { useState, type ReactElement } from 'react'
 import { Button } from '../../design-system/primitives'
 import { questionnaireHeadline, type QuestionnaireView } from './questionnaire-view'
 
-// Four questions and the send have to fit one 1440x900 window without scrolling, so a fresh box is
-// three lines tall and grows from there as the answer is typed.
+// Four questions, the block above them and the send have to fit one 1440x900 window without
+// scrolling once a question's label wraps to two lines, so a fresh box is three lines tall and every
+// gap around it is a step tighter than the rest of the page. The box grows from there as the answer
+// is typed, because the three lines are there to start a real answer in, not to hold all of it.
 const MINIMUM_ANSWER_ROWS = 3
 const ANSWER_LINE_LENGTH = 62
 
@@ -45,11 +46,6 @@ function countLabel(
   })
 }
 
-function sentRoundLabel(round: AnsweredPlanningQuestionRound): string {
-  const answerCount = round.questions.length
-  return `Round ${String(round.ordinal)} · ${String(answerCount)} ${answerCount === 1 ? 'answer' : 'answers'} sent`
-}
-
 function AnswerField({
   questionId,
   label,
@@ -73,7 +69,7 @@ function AnswerField({
       onChange={(event) => {
         onChange(questionId, event.target.value)
       }}
-      className="w-full resize-none rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2 text-[13px] leading-relaxed text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
+      className="w-full resize-none rounded-cad border border-[var(--cad-line)] bg-white px-3 py-1.5 text-[13px] leading-normal text-[var(--cad-ink)] outline-none focus:border-[var(--cad-blue)]"
     />
   )
 }
@@ -82,11 +78,11 @@ function FirstAttempt({
   attempt,
 }: Readonly<{ readonly attempt: AgentFirstAttempt }>): ReactElement {
   return (
-    <section className="mb-3 rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-glass-hi)] px-3 py-1.5">
+    <section className="mb-2 rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-glass-hi)] px-3 py-1">
       <p className="m-0 mb-1 font-mono text-[10px] leading-none tracking-wider text-[var(--cad-ink-2)] uppercase">
         The agent’s first attempt
       </p>
-      <p className="m-0 mb-1 text-[12.5px] leading-snug font-semibold text-[var(--cad-ink)]">
+      <p className="m-0 mb-0.5 text-[12.5px] leading-snug font-semibold text-[var(--cad-ink)]">
         {attempt.title}
       </p>
       <ul className="m-0 list-none p-0">
@@ -97,46 +93,6 @@ function FirstAttempt({
         ))}
       </ul>
     </section>
-  )
-}
-
-function SentRound({
-  round,
-  open,
-  onToggle,
-}: Readonly<{
-  readonly round: AnsweredPlanningQuestionRound
-  readonly open: boolean
-  readonly onToggle: () => void
-}>): ReactElement {
-  return (
-    <div className="mb-6">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-cad border border-[var(--cad-line-soft)] px-3 py-2"
-      >
-        <span className="font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
-          {sentRoundLabel(round)}
-        </span>
-        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">{open ? '▾' : '▸'}</span>
-      </button>
-      {open ? (
-        <div className="mt-3">
-          {round.questions.map((answer) => (
-            <section key={answer.id} className="mb-4 last:mb-0">
-              <h3 className="m-0 mb-1 text-[12px] font-semibold text-[var(--cad-ink)]">
-                {answer.question}
-              </h3>
-              <p className="m-0 text-[12.5px] leading-relaxed text-[var(--cad-ink)]">
-                {answer.answer}
-              </p>
-            </section>
-          ))}
-        </div>
-      ) : null}
-    </div>
   )
 }
 
@@ -154,7 +110,6 @@ export function QuestionnairePanel({
   onSendAnswers,
 }: Readonly<QuestionnairePanelProps>): ReactElement {
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
-  const [openRoundOrdinal, setOpenRoundOrdinal] = useState<number | undefined>(undefined)
   const round = questionnaire.currentRound
   const waitingForAnswer = round?.questions.filter(isWaitingForAnswer) ?? []
   const roundFilled = waitingForAnswer.every(
@@ -180,27 +135,15 @@ export function QuestionnairePanel({
       <h2 className="m-0 mb-1 font-head text-[17px] font-bold text-[var(--cad-ink)]">
         {questionnaire.stageLabel}
       </h2>
-      <p className="m-0 mb-3 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
+      <p className="m-0 mb-2 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
         {round === undefined ? null : countLabel(questionnaire, round, drafts)}
       </p>
       {round?.firstAttempt === undefined ? null : <FirstAttempt attempt={round.firstAttempt} />}
-      {questionnaire.sentRounds.map((sentRound) => (
-        <SentRound
-          key={sentRound.ordinal}
-          round={sentRound}
-          open={openRoundOrdinal === sentRound.ordinal}
-          onToggle={() => {
-            setOpenRoundOrdinal(
-              openRoundOrdinal === sentRound.ordinal ? undefined : sentRound.ordinal,
-            )
-          }}
-        />
-      ))}
       {round === undefined ? null : (
         <>
           {waitingForAnswer.map((question) => (
-            <section key={question.id} className="mb-4 last:mb-0">
-              <h3 className="m-0 mb-1 text-[13px] font-semibold text-[var(--cad-ink)]">
+            <section key={question.id} className="mb-3 last:mb-0">
+              <h3 className="m-0 mb-1 text-[13px] leading-snug font-semibold text-[var(--cad-ink)]">
                 {question.question}
               </h3>
               <AnswerField

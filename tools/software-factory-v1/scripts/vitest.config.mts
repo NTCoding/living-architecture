@@ -22,6 +22,10 @@ export default defineConfig(() => ({
         repoRoot,
         'tools/software-factory-v1/packages/planning/published-language/src/index.ts',
       ),
+      '@software-factory/issue-tracking-domain-model': path.resolve(
+        repoRoot,
+        'tools/software-factory-v1/packages/issue-tracking/domain-model/src/index.ts',
+      ),
     },
   },
   cacheDir: path.join(repoRoot, 'node_modules/.vite/software-factory-scripts'),

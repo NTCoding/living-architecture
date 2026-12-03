@@ -16,6 +16,9 @@
       "@software-factory/planning-published-language": [
         "./packages/planning/published-language/src/index.ts"
       ],
+      "@software-factory/issue-tracking-domain-model": [
+        "./packages/issue-tracking/domain-model/src/index.ts"
+      ],
       "@software-factory/execution-telemetry-use-cases": [
         "./packages/execution-telemetry/use-cases/src/index.ts"
       ],

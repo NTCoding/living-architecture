@@ -1,21 +1,50 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 const OUT = process.argv[2]
 if (OUT === undefined) {
   throw new Error('Usage: node __round8-stages.mjs <output-directory>')
 }
+// The frames are of this run only: a frame left from an earlier walkthrough would describe a card
+// that no longer exists.
+rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 const URL = 'http://127.0.0.1:4848'
+const SANDBOX_ARTIFACTS_DIRECTORY =
+  'tools/software-factory-v1/.test-sandbox/artifacts/planning/PRDs'
+const MILESTONE_HEADING = /^### (M\d+): (.+)$/gmu
+const DELIVERABLE_HEADING = /^#### (D\d+\.\d+): (.+)$/gmu
 const EPIC_TITLE = `Waiting On Me Queue ${String(Date.now()).slice(-5)}`
 const EPIC_SUMMARY =
   'A queue that names the one epic waiting on the maintainer, so a morning does not start with reading every epic.'
 
-// Every stage that asks a questionnaire asks the same two rounds: four fixed questions, then two
-// follow-ups the agent reads off the first answers. The answers below are the person's, typed into
-// the page, so both rounds and the draft that follows are written from them. Every stage also says
-// what the block above its four questions shows, because stage 1 is the only one with no block:
-// there is no document before it for the agent to make a first attempt from.
+/**
+ * Where this run's questions came from, read off the environment the sandbox was started with, so
+ * the manifest names the assistant and the model rather than the word "the model".
+ */
+function questionSource() {
+  const cli = process.env.FACTORY_STAGE_QUESTION_CLI
+  if (cli === undefined || cli === '') {
+    throw new Error(
+      'Set FACTORY_STAGE_QUESTION_CLI (and FACTORY_STAGE_QUESTION_CLI_ARGS) on the sandbox, so the questions are written in this run instead of scripted.',
+    )
+  }
+  const configuredArgs = process.env.FACTORY_STAGE_QUESTION_CLI_ARGS ?? '[]'
+  const args = JSON.parse(configuredArgs)
+  const modelIndex = args.indexOf('--model')
+  const model = modelIndex === -1 ? undefined : args[modelIndex + 1]
+  return model === undefined ? `\`${cli}\`` : `\`${cli}\` with \`${model}\``
+}
+
+const QUESTION_SOURCE = questionSource()
+let epicSlug = ''
+let deliveryPlan
+
+// Every stage that asks a questionnaire asks two rounds: four questions the model writes as the
+// stage opens, then two follow-ups it writes from the answers. The answers below are the person's,
+// typed into the page, so the follow-ups and the draft that follows are written from them. Every
+// stage also says what the block above its questions shows, because stage 1 is the only one with no
+// block: there is no document before it for the agent to make a first attempt from.
 // Every answer holds a sentence with a comma, because the agent only offers a shorter wording for a
 // sentence it can split at one, and each stage has to end with that proposal in the margin.
 const QUESTIONNAIRE_STAGES = [
@@ -98,8 +127,6 @@ const QUESTIONNAIRE_STAGES = [
     ordinal: 6,
     firstAttemptSummary:
       'The agent’s first attempt above them quotes a phrase of the dogfooding and plans two milestones, M1 and M2.',
-    draftCaption:
-      'The delivery plan the agent wrote from the answers: two milestones, each with the deliverables the answers name and the acceptance criteria they state, with its proposal open beside it.',
     answers: [
       'Two milestones, one that shows the waiting epic and one that lets me answer it from the board.',
       'The badge agrees with the list I kept by hand, for a week of mornings.',
@@ -188,7 +215,7 @@ async function waitForApproveEnabled() {
       return button !== undefined && !button.disabled
     },
     null,
-    { timeout: 30000 },
+    { timeout: 60000 },
   )
 }
 
@@ -214,37 +241,78 @@ async function shot(stageOrdinal, slug, caption) {
   console.log(`${file} | ${strip} | ${caption}`)
 }
 
+const OPENING_WAIT_MS = 300000
+const FOLLOW_UP_WAIT_MS = 300000
+const DRAFT_WAIT_MS = 120000
+const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+
+function countWord(count) {
+  return COUNT_WORDS[count] ?? String(count)
+}
+
+function capitalised(text) {
+  return `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`
+}
+
+/**
+ * The question text the card is showing, read off the answer boxes, which the panel labels with
+ * the question they answer. The round a stage opens in is the only round whose questions the
+ * manifest quotes, because the follow-ups are written from the answers and not before them.
+ */
+async function questionsAsked() {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('textarea[aria-label]')].map(
+      (field) => field.getAttribute('aria-label') ?? '',
+    ),
+  )
+}
+
+/**
+ * Types the answers this stage was given into the boxes between `fromBox` and `toBox`, in the order
+ * the model asked. A stage is asked however many questions the model wrote; the answers are the
+ * person's, so a card asking more than this script has answers for is a stop, not a box left empty.
+ */
+async function fillAnswers(answers, fromBox, toBox) {
+  if (toBox > answers.length) {
+    throw new Error(
+      `The card asks ${String(toBox)} questions and this capture has ${String(answers.length)} answers written for the stage.`,
+    )
+  }
+  const boxes = page.getByRole('textbox')
+  for (let index = fromBox; index < toBox; index += 1) {
+    await boxes.nth(index).fill(answers[index])
+    await page.waitForTimeout(120)
+  }
+  return toBox - fromBox
+}
+
 async function captureRoundOne(spec) {
   const stageOrdinal = spec.ordinal
-  await waitForText(/QUESTIONS ·/u, 60000)
+  await waitForText(/QUESTIONS ·/u, OPENING_WAIT_MS)
   await page.waitForTimeout(250)
+  const questions = await questionsAsked()
+  spec.roundOneQuestions = questions
   await shot(
     stageOrdinal,
     '4-questions-unanswered',
-    `The stage opens on its four fixed questions, none answered, with PREPARING in the strip. ${spec.firstAttemptSummary}`,
+    `The stage opens on the ${countWord(questions.length)} questions the model wrote for this stage, none answered, with PREPARING in the strip. ${spec.firstAttemptSummary}`,
   )
-  const boxes = page.getByRole('textbox')
-  for (let index = 0; index < 2; index += 1) {
-    await boxes.nth(index).fill(spec.answers[index])
-    await page.waitForTimeout(120)
-  }
+  const boxCount = await page.getByRole('textbox').count()
+  const typedFirst = await fillAnswers(spec.answers, 0, Math.min(2, boxCount))
   await shot(
     stageOrdinal,
     'two-answers-typed',
-    `Two of the four answers are typed. ${spec.firstAttemptSummary}`,
+    `${capitalised(countWord(typedFirst))} of the ${countWord(boxCount)} answers are typed. ${spec.firstAttemptSummary}`,
   )
-  for (let index = 2; index < 4; index += 1) {
-    await boxes.nth(index).fill(spec.answers[index])
-    await page.waitForTimeout(120)
-  }
+  await fillAnswers(spec.answers, typedFirst, boxCount)
   await page.waitForTimeout(250)
   await shot(
     stageOrdinal,
     'four-answers-send-enabled',
-    `All four answers are typed, so Send the answers is enabled. ${spec.firstAttemptSummary}`,
+    `All ${countWord(boxCount)} answers are typed, so Send the answers is enabled. ${spec.firstAttemptSummary}`,
   )
   await page.getByRole('button', { name: 'Send the answers' }).click()
-  await waitForNoText(/QUESTIONS ·/u, 30000)
+  await waitForNoText(/QUESTIONS ·/u, 60000)
 }
 
 async function capturePreparingRoundTwo(stageOrdinal) {
@@ -254,37 +322,28 @@ async function capturePreparingRoundTwo(stageOrdinal) {
   await page.waitForTimeout(150)
   await shot(
     stageOrdinal,
-    'agent-preparing-round-2',
-    'Round 1 is sent and the agent is preparing the follow-ups.',
+    'agent-preparing-follow-ups',
+    'The first answers are sent and the agent is writing its follow-ups: PREPARING in the strip and THE AGENT IS WORKING on the card.',
   )
 }
 
 async function captureRoundTwo(spec) {
   const stageOrdinal = spec.ordinal
-  await waitForText(/more answers before it writes the draft/iu, 40000)
+  await waitForText(/and I can write the draft/iu, FOLLOW_UP_WAIT_MS)
   await page.waitForTimeout(300)
+  const followUps = await questionsAsked()
+  spec.followUpQuestions = followUps
+  const quotedFollowUps = followUps.map((question) => `“${question}”`).join(' / ')
+  log(`stage ${String(stageOrdinal)} follow-ups: ${quotedFollowUps}`)
   await shot(
     stageOrdinal,
     'two-follow-up-questions',
-    'Round 2: the two follow-ups, each quoting an answer, with round 1 collapsed above them.',
+    `The ${countWord(followUps.length)} follow-ups the model wrote from the answers, each quoting the answer it came from, under one sentence from the agent saying how many more answers it needs. Nothing repeats an answer already sent and no round is numbered.`,
   )
-  const roundOneRow = page.getByRole('button', { name: /round 1 ·/iu })
-  await roundOneRow.click()
-  await page.waitForTimeout(300)
-  await shot(
-    stageOrdinal,
-    'round-1-opened-with-its-answers',
-    'Round 1 opened above the follow-ups, showing the four answers that were sent.',
-  )
-  await roundOneRow.click()
-  await page.waitForTimeout(250)
-  const boxes = page.getByRole('textbox')
-  for (let index = 0; index < spec.followUpAnswers.length; index += 1) {
-    await boxes.nth(index).fill(spec.followUpAnswers[index])
-    await page.waitForTimeout(120)
-  }
+  const boxCount = await page.getByRole('textbox').count()
+  await fillAnswers(spec.followUpAnswers, 0, boxCount)
   await page.getByRole('button', { name: 'Send the answers' }).click()
-  await waitForNoText(/more answers/iu, 30000)
+  await waitForNoText(/more answers/iu, 60000)
 }
 
 async function captureDrafting(stageOrdinal) {
@@ -294,26 +353,58 @@ async function captureDrafting(stageOrdinal) {
   await page.waitForTimeout(150)
   await shot(
     stageOrdinal,
-    'round-2-sent-agent-drafting',
-    'Round 2 is sent and the agent is writing the draft: DRAFTING in the strip and on the card.',
+    'follow-ups-sent-agent-drafting',
+    'The follow-up answers are sent and the agent is writing the draft: DRAFTING in the strip and on the card.',
   )
+}
+
+/**
+ * The delivery plan the model wrote, read from the sandbox it wrote it to. The stage 7 frame is
+ * checked against this plan rather than against a count the caption hopes for.
+ */
+function headingsOf(markdown, pattern) {
+  return [...markdown.matchAll(pattern)].map((match) => ({ code: match[1], title: match[2] }))
+}
+
+function deliveryPlanOnDisk() {
+  const markdown = readFileSync(`${SANDBOX_ARTIFACTS_DIRECTORY}/${epicSlug}/delivery.md`, 'utf8')
+  return {
+    markdown,
+    milestones: headingsOf(markdown, MILESTONE_HEADING),
+    deliverables: headingsOf(markdown, DELIVERABLE_HEADING),
+  }
+}
+
+function headingLabel(heading) {
+  return `${heading.code} ${heading.title}`
+}
+
+function headingsLabel(headings) {
+  return headings.map(headingLabel).join('; ')
+}
+
+function planCaption(plan) {
+  const milestones = plan.milestones.map((milestone) => milestone.code).join(', ')
+  return `The delivery plan the model wrote from the answers: ${countWord(plan.milestones.length)} milestones (${milestones}) and ${countWord(plan.deliverables.length)} deliverables, each acceptance line in the person’s words, with its proposal open in the margin beside it.`
 }
 
 async function captureDraftAndProposal(spec) {
   const stageOrdinal = spec.ordinal
-  await page.waitForSelector('[data-testid^="thread-card-"]', { timeout: 40000 })
+  await page.waitForSelector('[data-testid^="thread-card-"]', { timeout: DRAFT_WAIT_MS })
   await page.waitForTimeout(400)
   await page
     .getByRole('button', { name: /show thread/iu })
     .first()
     .click()
   await page.waitForTimeout(500)
-  await shot(
-    stageOrdinal,
-    'draft-with-proposal-in-margin',
-    spec.draftCaption ??
-      'The draft the agent wrote, with its proposal open in the margin beside it.',
-  )
+  let caption = 'The draft the agent wrote, with its proposal open in the margin beside it.'
+  if (stageOrdinal === 6) {
+    deliveryPlan = deliveryPlanOnDisk()
+    spec.plan = deliveryPlan
+    caption = planCaption(deliveryPlan)
+    log(`stage 6 plan: ${String(deliveryPlan.milestones.length)} milestones`)
+  }
+  await shot(stageOrdinal, 'draft-with-proposal-in-margin', caption)
   await page
     .getByRole('button', { name: /open .* full size/iu })
     .first()
@@ -349,6 +440,44 @@ async function approveStage() {
   )
 }
 
+/**
+ * Where a stage's questions came from, and the first round exactly as the model wrote it. A stage
+ * that asks nothing says so rather than being left out, so no stage reads as an oversight.
+ */
+function questionSourceLines(ordinal) {
+  const spec = QUESTIONNAIRE_STAGES.find((candidate) => candidate.ordinal === ordinal)
+  const questions = spec?.roundOneQuestions ?? []
+  if (questions.length === 0) {
+    return ['Questions: none — this stage asks nothing, so none were written for it.', '']
+  }
+  const followUps = spec?.followUpQuestions ?? []
+  return [
+    `Questions: written by the model in this run — ${QUESTION_SOURCE}.`,
+    '',
+    'The first round, as the model wrote it:',
+    '',
+    ...questions.map((question, index) => `${String(index + 1)}. ${question}`),
+    '',
+    'The follow-ups, as the model wrote them:',
+    '',
+    ...followUps.map((question, index) => `${String(index + 1)}. ${question}`),
+    '',
+  ]
+}
+
+/** The milestones and deliverables the delivery plan names, so the manifest and the page agree. */
+function deliveryPlanLines(ordinal) {
+  const spec = QUESTIONNAIRE_STAGES.find((candidate) => candidate.ordinal === ordinal)
+  const plan = spec?.plan
+  if (plan === undefined) {
+    return []
+  }
+  return [
+    `The plan the model wrote: ${headingsLabel(plan.milestones)}, holding ${String(plan.deliverables.length)} deliverables (${headingsLabel(plan.deliverables)}).`,
+    '',
+  ]
+}
+
 function manifestOf(epicTitle) {
   const stageLabels = {
     1: 'Problem definition',
@@ -365,21 +494,27 @@ function manifestOf(epicTitle) {
     '',
     `One epic, \`${epicTitle}\`, created through the New Planning Epic dialog and then walked from`,
     'stage 1 to stage 8 by driving the page: typing every answer, pressing every send and every',
-    'approve. Nothing was seeded behind the interface. The sandbox mock agent stands in for the',
-    'planning agent: it asks the four fixed questions as the stage opens, waits while you answer,',
-    'asks two follow-ups that quote the answers, then writes the draft and one proposal comment.',
-    'From stage 2 on, the four questions open under the agent’s first attempt at the stage’s work,',
-    'quoting a phrase from the document the stage before wrote. Stage 1 has no block, because there',
-    'is no earlier document for it to read.',
+    'approve. Nothing was seeded behind the interface.',
+    '',
+    `The questions are not scripted. Each stage opens on four questions the model writes in this run`,
+    `through ${QUESTION_SOURCE}, from that stage’s own objectives and the documents approved before`,
+    'it, and its two follow-ups are written the same way from the answers just sent, each quoting the',
+    'answer it came from. The rest of the sandbox stands in for the agent: it makes its first attempt',
+    'at the stage, writes the draft from the answers and leaves one proposal comment. From stage 2 on',
+    'the questions open under that first attempt, which quotes a phrase from the document the stage',
+    'before wrote. Stage 1 has no block, because there is no earlier document for it to read.',
     '',
     'Every capture is the whole 1440×900 window with the page scrolled to the top, uncropped, and is',
     'saved twice under the same base name: `.png` is the full-size frame and `.jpg` is the same frame',
-    'for reading. The strip column is the stage strip as it read in the frame that was taken.',
+    'for reading. The strip column is the stage strip as it read in the frame that was taken. Each',
+    'stage below quotes the first round exactly as the model wrote it, so the page can quote it too.',
     '',
   ]
   for (const ordinal of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const stageCaptures = captures.filter((capture) => capture.stageOrdinal === ordinal)
     lines.push(`## Stage ${String(ordinal)} of 8 · ${stageLabels[ordinal]}`, '')
+    lines.push(...questionSourceLines(ordinal))
+    lines.push(...deliveryPlanLines(ordinal))
     lines.push('| File (`.png` and `.jpg`) | Stage strip above the card | What the picture shows |')
     lines.push('| --- | --- | --- |')
     for (const capture of stageCaptures) {
@@ -390,22 +525,23 @@ function manifestOf(epicTitle) {
   lines.push(
     '## What the frames show about the flow',
     '',
-    '- A stage opens on its four questions: there is no wait before the agent asks, so no frame',
-    '  catches the stage between opening and being asked. The strip reads PREPARING from the moment',
-    '  the questions are up.',
+    '- A stage opens on the four questions the model wrote for it, so the strip reads PREPARING until',
+    '  they are up; no frame catches the stage between opening and being asked.',
     '- Stages 2 to 6 open with the agent’s first attempt above the four questions, quoting a phrase',
     '  from the document the stage before wrote, so the person can see what the agent made of their',
     '  work before answering. Stage 1 shows no block, because it has no earlier document.',
-    '- No question points at something the card does not show. Where a question names a group, the',
-    '  block above it shows that group: three options at solution exploration, one outcome and one',
-    '  scope at the PRD, two milestones at delivery planning. The risk question names all four of',
-    '  the risks it asks about — value, usability, feasibility and business viability.',
+    '- The follow-ups quote the answer each one came from, in the person’s own words, so the card',
+    '  shows which answer the agent is following up on.',
     '- Every answer typed here holds a sentence with a comma, which is what the agent splits to',
     '  offer its two shorter wordings, so every stage from 1 to 6 ends with a proposal in the margin.',
-    '- After you send round 1 the agent takes time to read the answers, and the strip, the rail and the',
-    '  card all say PREPARING with THE AGENT IS WORKING while it does.',
-    '- After you send round 2 the agent writes the draft, and the strip, the rail and the card all say',
-    '  DRAFTING for that wait, because there is nothing left to ask.',
+    '- After you send the first answers the agent takes time to read them, and the strip, the rail',
+    '  and the card all say PREPARING with THE AGENT IS WORKING while it does. The wait is real: it',
+    '  is the model writing the follow-ups.',
+    '- The card never repeats an answer you already sent and never numbers a round: the follow-ups',
+    '  sit under one sentence from the agent saying how many more answers it needs before it writes',
+    '  the draft.',
+    '- After you send the follow-ups the agent writes the draft, and the strip, the rail and the card',
+    '  all say DRAFTING for that wait, because there is nothing left to ask.',
     '- Task creation asks nothing and writes no document: the column shows the milestone tickets the',
     '  delivery plan the stage before it wrote turns into, and the margin column is empty by design.',
     '- Planning complete asks nothing, writes nothing and has no APPROVE.',
@@ -429,7 +565,13 @@ await page.fill('#new-epic-title', EPIC_TITLE)
 await page.fill('#new-epic-summary', EPIC_SUMMARY)
 await page.getByRole('button', { name: 'Create Epic' }).click()
 await waitForText(/STAGE 1 OF 8/u, 30000)
-log(`epic created: ${EPIC_TITLE}`)
+epicSlug = page
+  .url()
+  .split(/[?#]/u)[0]
+  .split('/')
+  .filter((segment) => segment.length > 0)
+  .at(-1)
+log(`epic created: ${EPIC_TITLE} (${epicSlug})`)
 
 for (const spec of QUESTIONNAIRE_STAGES) {
   await captureRoundOne(spec)
@@ -450,10 +592,36 @@ try {
 }
 await waitForApproveEnabled()
 await page.waitForTimeout(400)
+const shownByTaskCreation = await page.evaluate(() => {
+  const text = document.body.innerText
+  return {
+    text,
+    milestones: [...text.matchAll(/^M\d+ · /gmu)].length,
+    deliverables: [...new Set([...text.matchAll(/\bD\d+\.\d+\b/gu)].map((match) => match[0]))],
+  }
+})
+const missing = [...deliveryPlan.milestones, ...deliveryPlan.deliverables].filter(
+  (heading) => !shownByTaskCreation.text.includes(heading.title),
+)
+if (
+  shownByTaskCreation.milestones !== deliveryPlan.milestones.length ||
+  shownByTaskCreation.deliverables.length !== deliveryPlan.deliverables.length ||
+  missing.length > 0
+) {
+  const shown = `${String(shownByTaskCreation.milestones)} milestones and ${String(shownByTaskCreation.deliverables.length)} deliverables (${shownByTaskCreation.deliverables.join(', ')})`
+  const planned = `${String(deliveryPlan.milestones.length)} milestones and ${String(deliveryPlan.deliverables.length)} deliverables`
+  const absent = missing.map(headingLabel).join(' | ')
+  throw new Error(
+    `Stage 7 shows ${shown}, and the plan the model wrote names ${planned}. Missing from the card: ${absent.length === 0 ? 'nothing' : absent}.`,
+  )
+}
 await shot(
   7,
   'task-creation-milestone-tickets',
-  'Task creation: the two milestones and the three deliverables the delivery plan names, as the tickets that step creates, with APPROVE ready.',
+  `Task creation: the ${countWord(deliveryPlan.milestones.length)} milestones the delivery plan names (${headingsLabel(deliveryPlan.milestones)}) and the ${countWord(deliveryPlan.deliverables.length)} deliverables under them (${headingsLabel(deliveryPlan.deliverables)}), as the tickets that step creates, with APPROVE ready.`,
+)
+log(
+  `stage 7 verified: ${String(shownByTaskCreation.milestones)} milestones, ${String(shownByTaskCreation.deliverables.length)} deliverables`,
 )
 log('stage 7 captured; approving it')
 await approveStage()

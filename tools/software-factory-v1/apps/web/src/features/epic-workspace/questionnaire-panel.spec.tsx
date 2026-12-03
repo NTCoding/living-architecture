@@ -25,7 +25,6 @@ const QUESTIONS: PlanningStageQuestions = {
 const CURRENT_ROUND: QuestionnaireView = {
   stage: 'problem-definition',
   stageLabel: 'Problem definition',
-  sentRounds: [],
   currentRound: {
     ordinal: 1,
     questions: QUESTIONS.questions,
@@ -38,7 +37,6 @@ const CURRENT_ROUND: QuestionnaireView = {
 const HALF_ANSWERED_ROUND: QuestionnaireView = {
   stage: 'problem-definition',
   stageLabel: 'Problem definition',
-  sentRounds: [],
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
@@ -60,21 +58,6 @@ const HALF_ANSWERED_ROUND: QuestionnaireView = {
 const FOLLOW_UP_ROUND: QuestionnaireView = {
   stage: 'problem-definition',
   stageLabel: 'Problem definition',
-  sentRounds: [
-    {
-      ordinal: 1,
-      answeredAt: '2026-11-30T09:00:00.000Z',
-      questions: [
-        {
-          id: 'q-who',
-          round: 1,
-          question: 'Who has the problem?',
-          answer: 'A maintainer who runs the repository alone.',
-          answeredAt: '2026-11-30T09:00:00.000Z',
-        },
-      ],
-    },
-  ],
   currentRound: {
     ordinal: 2,
     answeredAt: undefined,
@@ -102,10 +85,32 @@ const FIRST_ATTEMPT_LINES = [
   'Take the state away.',
 ]
 
+const WRAPPING_QUESTIONS = [
+  'What has to be true inside an epic before you’d say it is waiting on you, and not on the agents?',
+  'Which boards, queues, or tools have you used that already show you what is waiting on you well — and what should I look at, or deliberately leave out?',
+  'When you open this in the morning, what do you want to see first, and what would make you stop trusting it and go back to reading every epic?',
+  'What should this never do — what would make you switch it off for good?',
+]
+
+const OPENING_ROUND_WITH_WRAPPING_QUESTIONS: QuestionnaireView = {
+  stage: 'solution-exploration',
+  stageLabel: 'Solution exploration',
+  currentRound: {
+    ordinal: 1,
+    answeredAt: undefined,
+    firstAttempt: { title: FIRST_ATTEMPT_TITLE, lines: FIRST_ATTEMPT_LINES },
+    questions: WRAPPING_QUESTIONS.map((question, position) => ({
+      id: `q-wrap-${String(position)}`,
+      round: 1,
+      question,
+    })),
+  },
+  needsAnotherRound: false,
+}
+
 const OPENING_ROUND_WITH_FIRST_ATTEMPT: QuestionnaireView = {
   stage: 'solution-exploration',
   stageLabel: 'Solution exploration',
-  sentRounds: [],
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
@@ -138,6 +143,24 @@ describe('QuestionnairePanel', () => {
         screen.getByText('Which of these three is closest?'),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+  })
+
+  it('keeps every question whole and every box three lines tall when the labels wrap', () => {
+    render(
+      <QuestionnairePanel
+        questionnaire={OPENING_ROUND_WITH_WRAPPING_QUESTIONS}
+        busy={false}
+        onSendAnswers={vi.fn(async () => undefined)}
+      />,
+    )
+
+    for (const question of WRAPPING_QUESTIONS) {
+      const label = screen.getByText(question)
+      expect(label).toBeVisible()
+      expect(label.textContent).toBe(question)
+      expect(label).not.toHaveClass('truncate')
+      expect(screen.getByRole('textbox', { name: question })).toHaveAttribute('rows', '3')
+    }
   })
 
   it('shows no first attempt on a round the agent opened without one', () => {
@@ -181,7 +204,7 @@ describe('QuestionnairePanel', () => {
     expect(screen.queryByRole('textbox', { name: 'Who has the problem?' })).not.toBeInTheDocument()
   })
 
-  it('heads a follow-up round with what the agent still needs before it writes', () => {
+  it('heads a follow-up round with the agent saying, in its own voice, what it still needs', () => {
     render(
       <QuestionnairePanel
         questionnaire={FOLLOW_UP_ROUND}
@@ -190,13 +213,11 @@ describe('QuestionnairePanel', () => {
       />,
     )
 
-    expect(
-      screen.getByText('Round 2 · the agent needs 2 more answers before it writes the draft'),
-    ).toBeVisible()
+    expect(screen.getByText('Two more answers and I can write the draft.')).toBeVisible()
   })
 
-  it('shows the round already sent above the follow-ups, closed, count and all', () => {
-    render(
+  it('asks the follow-ups on their own, with no row for the answers already sent and no round named', () => {
+    const { container } = render(
       <QuestionnairePanel
         questionnaire={FOLLOW_UP_ROUND}
         busy={false}
@@ -204,11 +225,15 @@ describe('QuestionnairePanel', () => {
       />,
     )
 
-    const sentRow = screen.getByRole('button', { name: /Round 1 · 1 answer sent/ })
-
-    expect(sentRow).toHaveAttribute('aria-expanded', 'false')
+    expect(container.textContent).not.toMatch(/round/iu)
+    expect(screen.queryByRole('button', { name: /sent/u })).not.toBeInTheDocument()
     expect(
       screen.getByRole('textbox', { name: 'You wrote “A maintainer”. Who signs off?' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('textbox', {
+        name: 'You said “Nobody can see it”. What is the worst case?',
+      }),
     ).toBeVisible()
   })
 
@@ -321,30 +346,8 @@ describe('QuestionnairePanel', () => {
     expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toBeDisabled()
   })
 
-  it('shows a round that was already sent as one row that opens to its answers', async () => {
-    const user = userEvent.setup()
-    render(
-      <QuestionnairePanel
-        questionnaire={FOLLOW_UP_ROUND}
-        busy={false}
-        onSendAnswers={vi.fn(async () => undefined)}
-      />,
-    )
-
-    const sentRow = screen.getByRole('button', { name: /Round 1 · 1 answer sent/ })
-    expect(sentRow).toHaveAttribute('aria-expanded', 'false')
-    expect(
-      screen.queryByText('A maintainer who runs the repository alone.'),
-    ).not.toBeInTheDocument()
-
-    await user.click(sentRow)
-
-    expect(sentRow).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('A maintainer who runs the repository alone.')).toBeVisible()
-  })
-
-  it('shows no boxes once every round of the stage was sent', () => {
-    render(
+  it('shows no boxes once every round of the stage was sent, and no row for what was sent', () => {
+    const { container } = render(
       <QuestionnairePanel
         questionnaire={{ ...FOLLOW_UP_ROUND, currentRound: undefined }}
         busy={false}
@@ -354,7 +357,8 @@ describe('QuestionnairePanel', () => {
 
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Send the answers' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Round 1 · 1 answer sent/ })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Problem definition' })).toBeVisible()
+    expect(container.textContent).not.toMatch(/round|more answers/iu)
   })
 })
 
@@ -389,7 +393,41 @@ describe('questionnaireHeadline', () => {
         answeredCount: 0,
         needsAnotherRound: true,
       }),
-    ).toBe('Round 2 · the agent needs 2 more answers before it writes the draft')
+    ).toBe('Two more answers and I can write the draft.')
+  })
+
+  it('asks for one more answer in the singular when that is all the agent needs', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 2,
+          answeredAt: undefined,
+          firstAttempt: undefined,
+          questions: [{ id: 'q-a', round: 2, question: 'Only one?' }],
+        },
+        answeredCount: 0,
+        needsAnotherRound: true,
+      }),
+    ).toBe('One more answer and I can write the draft.')
+  })
+
+  it('counts in digits what no number word names', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 2,
+          answeredAt: undefined,
+          firstAttempt: undefined,
+          questions: Array.from({ length: 12 }, (_unused, position) => ({
+            id: `q-${String(position)}`,
+            round: 2,
+            question: 'Another?',
+          })),
+        },
+        answeredCount: 0,
+        needsAnotherRound: true,
+      }),
+    ).toBe('12 more answers and I can write the draft.')
   })
 })
 
@@ -434,28 +472,6 @@ describe('resolveQuestionnaireView', () => {
     ).toStrictEqual({
       stage: 'problem-definition',
       stageLabel: 'Problem definition',
-      sentRounds: [
-        {
-          ordinal: 1,
-          answeredAt: '2026-11-30T09:00:00.000Z',
-          questions: [
-            {
-              id: 'q-who',
-              round: 1,
-              question: 'Who has the problem?',
-              answer: 'A maintainer.',
-              answeredAt: '2026-11-30T09:00:00.000Z',
-            },
-            {
-              id: 'q-why',
-              round: 1,
-              question: 'Why does it matter?',
-              answer: 'It costs a day.',
-              answeredAt: '2026-11-30T09:00:00.000Z',
-            },
-          ],
-        },
-      ],
       currentRound: {
         ordinal: 2,
         answeredAt: undefined,
@@ -466,7 +482,22 @@ describe('resolveQuestionnaireView', () => {
     })
   })
 
-  it('keeps answers sent at different times in the round they were asked in', () => {
+  it('carries only the round being asked into the view, never the answers already sent', () => {
+    const view = resolveQuestionnaireView({
+      questions: [ASKED_AGAIN],
+      selectedRailRow: ROW,
+    })
+
+    expect(view?.currentRound?.questions.map((question) => question.id)).toStrictEqual(['q-when'])
+    expect(Object.keys(view ?? {})).toStrictEqual([
+      'stage',
+      'stageLabel',
+      'currentRound',
+      'needsAnotherRound',
+    ])
+  })
+
+  it('moves on once every question of the round was answered, whenever each answer arrived', () => {
     const view = resolveQuestionnaireView({
       questions: [
         {
@@ -492,7 +523,6 @@ describe('resolveQuestionnaireView', () => {
       selectedRailRow: ROW,
     })
 
-    expect(view?.sentRounds.map((round) => round.ordinal)).toStrictEqual([1])
     expect(view?.currentRound).toBeUndefined()
     expect(view?.needsAnotherRound).toBe(true)
   })
@@ -531,7 +561,6 @@ describe('resolveQuestionnaireView', () => {
     ).toStrictEqual({
       stage: 'problem-definition',
       stageLabel: 'Problem definition',
-      sentRounds: [],
       currentRound: {
         ordinal: 1,
         answeredAt: undefined,
