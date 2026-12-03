@@ -41,6 +41,14 @@ export interface StageInstructions {
   readonly approvalChecks: string | undefined
 }
 
+/**
+ * Whether the maintainer workflow writes this stage a file. A stage it writes none for asks nothing
+ * and produces no document, so a run with an assistant keeps the stand-in for that stage alone.
+ */
+export function stageHasStageFile(stage: PlanningStage): boolean {
+  return STAGE_INSTRUCTION_FILES[stage] !== undefined
+}
+
 export function stageInstructionsOf(
   stage: PlanningStage,
   directory: string,

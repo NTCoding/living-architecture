@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  StageDraftIsTheAnswers,
   StageWithoutObjectives,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
@@ -114,12 +115,83 @@ describe('modelStageWriting, its stage draft', () => {
     expect(draft).toBe(PROBLEM_DRAFT)
   })
 
+  it('refuses a non-delivery answer that carries no draft at all', async () => {
+    await expect(
+      modelStageWriting(answeringWith({ questions: [] })).stageDraft(
+        problemDefinitionDraftBriefing(),
+      ),
+    ).rejects.toThrow(UnreadableStageDraft)
+  })
+
   it('refuses a non-delivery reply without structured section headings', async () => {
     await expect(
       modelStageWriting(answeringWith({ draft: 'Just one paragraph.' })).stageDraft(
         problemDefinitionDraftBriefing(),
       ),
     ).rejects.toThrow(UnreadableStageDraft)
+  })
+
+  it('refuses a draft that is the answers under the questions the person was asked', async () => {
+    const answersUnderTheirQuestions = [
+      '# A board nobody can read',
+      '',
+      '## Who opens the board first?',
+      '',
+      'The maintainer, and nobody else.',
+      '',
+      '## What goes wrong there?',
+      '',
+      'Nothing says which epic waits on me, so I open every one.',
+      '',
+    ].join('\n')
+
+    await expect(
+      modelStageWriting(answeringWith({ draft: answersUnderTheirQuestions })).stageDraft(
+        problemDefinitionDraftBriefing(),
+      ),
+    ).rejects.toThrow(StageDraftIsTheAnswers)
+  })
+
+  it('refuses the same answers under the questions with the label a model adds to them', async () => {
+    const labelledQuestions = [
+      '# A board nobody can read',
+      '',
+      '## Q1: Who opens the board first',
+      '',
+      'The maintainer, and nobody else.',
+      '',
+      '### Question 2 — What goes wrong there',
+      '',
+      'Nothing says which epic waits on me, so I open every one.',
+      '',
+    ].join('\n')
+
+    await expect(
+      modelStageWriting(answeringWith({ draft: labelledQuestions })).stageDraft(
+        problemDefinitionDraftBriefing(),
+      ),
+    ).rejects.toThrow(StageDraftIsTheAnswers)
+  })
+
+  it('keeps a document whose sections settle the subject, even where one heading echoes a question', async () => {
+    const settledSubject = [
+      '# A board nobody can read',
+      '',
+      '## Affected maintainer',
+      '',
+      'One person runs this repository, so every epic they cannot read is a day lost.',
+      '',
+      '## What goes wrong there',
+      '',
+      'Nothing says which epic is waiting, so every epic is opened.',
+      '',
+    ].join('\n')
+
+    const draft = await modelStageWriting(answeringWith({ draft: settledSubject })).stageDraft(
+      problemDefinitionDraftBriefing(),
+    )
+
+    expect(draft).toBe(settledSubject)
   })
 
   it('refuses a plan the milestone parser reads no milestone out of, and says what the model wrote', async () => {
@@ -180,9 +252,22 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
   })
 
-  it('asks for authoritative prose without interview headings on non-delivery stages', () => {
+  it('forbids a question above a heading and an answer copied out as a section body', () => {
     const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
-    expect(prosePrompt).toContain('do not list Q1/Q2 interview questions as section headings')
+
+    expect(prosePrompt).toContain(
+      'Never make a question above a heading, in its own words or in yours',
+    )
+    expect(prosePrompt).toContain('never write a "Q1", "Question 1" or "A:" label')
+    expect(prosePrompt).toContain('it is never a section body copied out as the person typed it')
+  })
+
+  it('forbids a preamble about the interview and asks for the draft as JSON carrying the markdown', () => {
+    const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
+
+    expect(prosePrompt).toContain(
+      'Do not open with a line about the interview, such as "Written from your 4 answers."',
+    )
     expect(prosePrompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
   })
 })
