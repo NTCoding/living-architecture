@@ -61,6 +61,7 @@ import {
   parseRuntimeEnvironmentResponse,
   parseSavedDocumentResponse,
   readConflict,
+  readFailure,
   threadPath,
   unwrap,
 } from './http-factory-parsers'
@@ -316,6 +317,6 @@ export class HttpSseFactoryClient implements FactoryClient {
     if (response.ok || isConflictStatus(response.status)) {
       return response
     }
-    throw new FactoryHttpError(response.status, 'request-failed', await response.text())
+    throw await readFailure(response)
   }
 }

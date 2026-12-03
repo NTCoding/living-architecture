@@ -96,12 +96,15 @@ export function QuestionnairePanel({
   }
 
   async function sendRound(current: PlanningQuestionRound): Promise<void> {
-    await onSendAnswers(
-      current.questions.filter(isWaitingForAnswer).map((question) => ({
-        questionId: question.id,
-        answer: draftOf(drafts, question.id).trim(),
-      })),
-    )
+    const answers = current.questions.filter(isWaitingForAnswer).map((question) => ({
+      questionId: question.id,
+      answer: draftOf(drafts, question.id).trim(),
+    }))
+    try {
+      await onSendAnswers(answers)
+    } catch {
+      return
+    }
     setDrafts({})
   }
 

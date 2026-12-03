@@ -59,7 +59,7 @@ const savedDocumentSchema = z.object({
   detachedThreadIds: z.array(z.string()),
 })
 
-const conflictSchema = z.object({
+const errorResponseSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 })
 
@@ -200,9 +200,34 @@ export function parseRuntimeEnvironmentResponse(raw: unknown): 'sandbox' | 'repo
   return parsed.data.environment
 }
 
+async function jsonOrUndefined(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * @riviere-role ui-client
+ * The failure the factory named, read from the body it answered with, so the page can show the
+ * sentence the server wrote instead of the status a fetch call reported.
+ */
+export async function readFailure(response: Response): Promise<FactoryHttpError> {
+  const parsed = errorResponseSchema.safeParse(await jsonOrUndefined(response))
+  if (!parsed.success) {
+    return new FactoryHttpError(
+      response.status,
+      'request-failed',
+      `The factory answered ${String(response.status)} without a failure it could read.`,
+    )
+  }
+  return new FactoryHttpError(response.status, parsed.data.error.code, parsed.data.error.message)
+}
+
 /** @riviere-role ui-client */
 export async function readConflict(response: Response): Promise<FactoryDocumentWriteOutcome> {
-  const parsed = conflictSchema.safeParse(await response.json())
+  const parsed = errorResponseSchema.safeParse(await jsonOrUndefined(response))
   if (!parsed.success) {
     throw new FactoryHttpError(CONFLICT_STATUS, 'conflict', parsed.error.message)
   }

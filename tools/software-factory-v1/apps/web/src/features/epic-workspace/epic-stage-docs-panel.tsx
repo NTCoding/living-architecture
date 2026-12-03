@@ -85,6 +85,7 @@ export function EpicStageDocsPanel({
   const [showResolved, setShowResolved] = useState(false)
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
   const [approvalRefusal, setApprovalRefusal] = useState<string | undefined>(undefined)
+  const [answerRefusal, setAnswerRefusal] = useState<string | undefined>(undefined)
   const [hasUnnotifiedEdits, setHasUnnotifiedEdits] = useState(false)
   const [passageTops, setPassageTops] = useState<Readonly<Record<string, number>>>({})
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
@@ -213,20 +214,33 @@ export function EpicStageDocsPanel({
     }
     if (questionnaire !== undefined) {
       return (
-        <QuestionnairePanel
-          questionnaire={questionnaire}
-          busy={busy}
-          onSendAnswers={async (answers) => {
-            await runBusyAction(async () => {
-              await client.sendPlanningStageAnswers({
-                epicSlug,
-                stage: questionnaire.stage,
-                answers,
-              })
-              await reloadWorkspace()
-            })
-          }}
-        />
+        <>
+          <QuestionnairePanel
+            questionnaire={questionnaire}
+            busy={busy}
+            onSendAnswers={async (answers) => {
+              try {
+                await runBusyAction(async () => {
+                  await client.sendPlanningStageAnswers({
+                    epicSlug,
+                    stage: questionnaire.stage,
+                    answers,
+                  })
+                  setAnswerRefusal(undefined)
+                  await reloadWorkspace()
+                })
+              } catch (error) {
+                setAnswerRefusal(
+                  error instanceof Error ? error.message : 'The answers were not accepted.',
+                )
+                throw error
+              }
+            }}
+          />
+          {answerRefusal === undefined ? null : (
+            <p className="m-0 px-8 text-[11px] text-[var(--cad-crimson-ink)]">{answerRefusal}</p>
+          )}
+        </>
       )
     }
     if (crystallisingDraft !== undefined) {

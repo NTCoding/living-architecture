@@ -157,6 +157,44 @@ describe('HttpSseFactoryClient writes', () => {
     ).rejects.toThrow(FactoryHttpError)
   })
 
+  it('fails with the sentence the factory wrote when it refuses a round the agent replaced', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() =>
+      jsonResponse(
+        {
+          error: {
+            code: 'not-found',
+            message: "Planning question 'q-who' was not found.",
+          },
+        },
+        404,
+      ),
+    )
+
+    await expect(
+      client.sendPlanningStageAnswers({
+        epicSlug: 'epic-a',
+        stage: 'problem-definition',
+        answers: [{ questionId: 'q-who', answer: 'A maintainer.' }],
+      }),
+    ).rejects.toThrow("Planning question 'q-who' was not found.")
+  })
+
+  it('names the status when the factory answers a failure without a message it can read', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() => new Response('<html>proxy error</html>', { status: 502 }))
+
+    await expect(
+      client.sendPlanningStageAnswers({
+        epicSlug: 'epic-a',
+        stage: 'problem-definition',
+        answers: [{ questionId: 'q-who', answer: 'A maintainer.' }],
+      }),
+    ).rejects.toThrow('The factory answered 502 without a failure it could read.')
+  })
+
   it('acknowledges an agent edit notice', async () => {
     const client = new HttpSseFactoryClient()
 
