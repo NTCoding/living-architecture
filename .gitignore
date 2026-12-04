@@ -8,8 +8,10 @@ out-tsc
 # dependencies
 node_modules
 /patches/
-.pi/npm/
-.pi/tasks/
+
+# everything pi writes at runtime, except the settings the worktree keeps
+.pi/*
+!.pi/settings.json
 
 # IDEs and editors
 /.idea
