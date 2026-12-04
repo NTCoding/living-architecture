@@ -7,6 +7,7 @@ import { StageQuestionCliArgsUnreadable } from './ai-cli-stage-question-answerin
 import {
   SANDBOX_ARTIFACTS_DIRECTORY,
   SANDBOX_DATABASE_PATH,
+  SANDBOX_DIRECTORY,
   SANDBOX_ISSUES_PATH,
 } from './seed-sandbox'
 import {
@@ -89,7 +90,7 @@ function recordingRuntime(epicSlugs: readonly string[]) {
   const stopListeners: ((exitCode: number) => void)[] = []
   const runtime = {
     buildWebApp: () => steps.push('build the web app'),
-    seedSandbox: () => steps.push('seed the sandbox'),
+    seedSandbox: (sandboxDirectory: string) => steps.push(`seed ${sandboxDirectory}`),
     epicSlugsIn: (artifactsDirectory: string) => {
       steps.push(`list the epics of ${artifactsDirectory}`)
       return epicSlugs
@@ -124,6 +125,7 @@ describe('factoryFullPlanOf', () => {
     expect(factoryFullPlanOf({ argv: [], environment: assistantEnvironment() })).toStrictEqual({
       mode: 'rehearsal',
       port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
       telemetryDatabasePath: SANDBOX_DATABASE_PATH,
       issuesFilePath: SANDBOX_ISSUES_PATH,
@@ -311,7 +313,7 @@ describe('agentCommandOf', () => {
 })
 
 describe('announcementOf', () => {
-  it('names the address, the demo epic, the assistant and how to stop', () => {
+  it('names the address, the sandbox, the demo epic, the assistant and how to stop', () => {
     const plan = factoryFullPlanOf({
       argv: ['--port', '4952'],
       environment: assistantEnvironment(),
@@ -319,6 +321,7 @@ describe('announcementOf', () => {
     expect(announcementOf(plan, ['cross-repo-graph-linking', 'software-factory-ux'])).toStrictEqual(
       [
         'The factory is up at http://127.0.0.1:4952/.',
+        `Sandbox: ${SANDBOX_DIRECTORY}`,
         'Epic to open: http://127.0.0.1:4952/epics/software-factory-ux',
         `Assistant: pi ${ASSISTANT_ARGS.join(' ')}`,
         'Stop it with Ctrl-C.',
@@ -350,7 +353,7 @@ describe('runFactoryFull', () => {
     const recording = recordingRuntime(['software-factory-ux'])
     runFactoryFull({ argv: [], environment: assistantEnvironment(), runtime: recording.runtime })
     expect(recording.steps).toStrictEqual([
-      'seed the sandbox',
+      `seed ${SANDBOX_DIRECTORY}`,
       'build the web app',
       'launch main.ts',
       'launch mock-agent.ts',
@@ -392,6 +395,7 @@ describe('runFactoryFull', () => {
     expect(recording.toldLines).toStrictEqual([
       [
         'The factory is up at http://127.0.0.1:4848/.',
+        `Sandbox: ${SANDBOX_DIRECTORY}`,
         'Epic to open: http://127.0.0.1:4848/epics/software-factory-ux',
         `Assistant: pi ${ASSISTANT_ARGS.join(' ')}`,
         'Stop it with Ctrl-C.',

@@ -5,11 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { StageQuestionCliArgsUnreadable } from './ai-cli-stage-question-answering'
 import { DEMO_EPIC_SLUG } from './demo-comment-threads'
-import {
-  SANDBOX_ARTIFACTS_DIRECTORY,
-  SANDBOX_DATABASE_PATH,
-  SANDBOX_ISSUES_PATH,
-} from './seed-sandbox'
+import { SANDBOX_FLAG, sandboxDirectoryOf, sandboxPathsIn } from './seed-sandbox'
 
 const requireFromHere = createRequire(import.meta.url)
 
@@ -58,6 +54,7 @@ interface FactoryFullPlanBase {
 
 interface RehearsalPlan extends FactoryFullPlanBase {
   readonly mode: 'rehearsal'
+  readonly sandboxDirectory: string
   readonly telemetryDatabasePath: string
   readonly issuesFilePath: string
 }
@@ -86,7 +83,7 @@ interface LaunchedFactoryProcess {
 
 interface FactoryFullRuntime {
   readonly buildWebApp: () => void
-  readonly seedSandbox: () => void
+  readonly seedSandbox: (sandboxDirectory: string) => void
   readonly epicSlugsIn: (artifactsDirectory: string) => readonly string[]
   readonly launch: (command: FactoryFullCommand) => LaunchedFactoryProcess
   readonly onInterrupt: (stop: () => void) => void
@@ -170,13 +167,16 @@ export function factoryFullPlanOf(input: FactoryFullPlanInput): FactoryFullPlan 
       artifactsDirectory: liveArtifactsDirectoryOf(input.argv),
     }
   }
+  const sandboxDirectory = sandboxDirectoryOf(input.argv)
+  const sandboxPaths = sandboxPathsIn(sandboxDirectory)
   return {
     mode: 'rehearsal',
     port,
     assistant,
-    artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
-    telemetryDatabasePath: SANDBOX_DATABASE_PATH,
-    issuesFilePath: SANDBOX_ISSUES_PATH,
+    sandboxDirectory,
+    artifactsDirectory: sandboxPaths.artifactsDirectory,
+    telemetryDatabasePath: sandboxPaths.telemetryDatabasePath,
+    issuesFilePath: sandboxPaths.issuesFilePath,
   }
 }
 
@@ -218,8 +218,8 @@ export function agentCommandOf(plan: FactoryFullPlan): FactoryFullCommand {
 }
 
 /**
- * The few lines the owner needs to start working: where the app is, which epic to open, which
- * assistant writes the stages, and how to stop the run.
+ * The few lines the owner needs to start working: where the app is, which sandbox a rehearsal
+ * serves, which epic to open, which assistant writes the stages, and how to stop the run.
  * @riviere-role main
  */
 export function announcementOf(
@@ -228,6 +228,7 @@ export function announcementOf(
 ): readonly string[] {
   return [
     `The factory is up at ${addressOf(plan)}.`,
+    ...sandboxLineOf(plan),
     epicLineOf(plan, epicToOpenOf(epicSlugs)),
     `Assistant: ${[plan.assistant.command, ...plan.assistant.args].join(' ')}`,
     'Stop it with Ctrl-C.',
@@ -243,7 +244,7 @@ export function announcementOf(
 export function runFactoryFull(run: FactoryFullRun): void {
   const plan = factoryFullPlanOf(run)
   if (plan.mode === 'rehearsal') {
-    run.runtime.seedSandbox()
+    run.runtime.seedSandbox(plan.sandboxDirectory)
   }
   run.runtime.buildWebApp()
   const server = run.runtime.launch(bffCommandOf(plan))
@@ -274,6 +275,13 @@ export function epicDirectoriesIn(artifactsDirectory: string): readonly string[]
 
 function epicToOpenOf(epicSlugs: readonly string[]): string | undefined {
   return epicSlugs.includes(DEMO_EPIC_SLUG) ? DEMO_EPIC_SLUG : epicSlugs[0]
+}
+
+function sandboxLineOf(plan: FactoryFullPlan): readonly string[] {
+  if (plan.mode === 'live') {
+    return []
+  }
+  return [`Sandbox: ${plan.sandboxDirectory}`]
 }
 
 function epicLineOf(plan: FactoryFullPlan, epicSlug: string | undefined): string {
@@ -396,8 +404,8 @@ function factoryFullRuntime(): FactoryFullRuntime {
  * process would read the artifacts directory before the epics landed in it. Seeded as a process of
  * its own, the seed is over before the run goes on.
  */
-function seedSandboxForRun(): void {
-  execFileSync(process.execPath, [tsxCliPath(), SEED_ENTRYPOINT], {
+function seedSandboxForRun(sandboxDirectory: string): void {
+  execFileSync(process.execPath, [tsxCliPath(), SEED_ENTRYPOINT, SANDBOX_FLAG, sandboxDirectory], {
     cwd: REPOSITORY_ROOT,
     stdio: 'inherit',
   })

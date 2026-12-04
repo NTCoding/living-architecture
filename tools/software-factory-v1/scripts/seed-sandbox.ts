@@ -10,16 +10,64 @@ import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-u
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
 
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
+export const SANDBOX_FLAG = '--sandbox'
+
 export const SANDBOX_DIRECTORY = path.join(FACTORY_ROOT, '.test-sandbox')
-export const SANDBOX_ARTIFACTS_DIRECTORY = path.join(
-  SANDBOX_DIRECTORY,
-  'artifacts',
-  'planning',
-  'PRDs',
-)
-export const SANDBOX_FACTORY_DIRECTORY = path.join(SANDBOX_DIRECTORY, '.factory')
-export const SANDBOX_DATABASE_PATH = path.join(SANDBOX_FACTORY_DIRECTORY, 'mastra.db')
-export const SANDBOX_ISSUES_PATH = path.join(SANDBOX_FACTORY_DIRECTORY, 'issues.json')
+
+/**
+ * Where a sandbox keeps the epics the app reads, the telemetry it writes and the fixture issues it
+ * raises, so a run can hold its sandbox anywhere on the machine instead of one fixed directory.
+ * @riviere-role main
+ */
+export interface SandboxPaths {
+  readonly factoryDirectory: string
+  readonly artifactsDirectory: string
+  readonly telemetryDatabasePath: string
+  readonly issuesFilePath: string
+}
+
+/** @riviere-role main */
+export function sandboxPathsIn(sandboxDirectory: string): SandboxPaths {
+  const factoryDirectory = path.join(sandboxDirectory, '.factory')
+  return {
+    factoryDirectory,
+    artifactsDirectory: path.join(sandboxDirectory, 'artifacts', 'planning', 'PRDs'),
+    telemetryDatabasePath: path.join(factoryDirectory, 'mastra.db'),
+    issuesFilePath: path.join(factoryDirectory, 'issues.json'),
+  }
+}
+
+/**
+ * The directory a run seeds, which is the one it names with `--sandbox` and the fixed sandbox of
+ * the repository otherwise.
+ * @riviere-role main
+ */
+export function sandboxDirectoryOf(argv: readonly string[]): string {
+  const flagIndex = argv.indexOf(SANDBOX_FLAG)
+  if (flagIndex === -1) {
+    return SANDBOX_DIRECTORY
+  }
+  const reported = argv[flagIndex + 1]
+  if (reported === undefined) {
+    throw new MissingSandboxDirectoryValue()
+  }
+  return reported
+}
+
+/** @riviere-role cli-error */
+export class MissingSandboxDirectoryValue extends Error {
+  constructor() {
+    super(`${SANDBOX_FLAG} needs the directory the sandbox should live in.`)
+    this.name = 'MissingSandboxDirectoryValue'
+  }
+}
+
+const SANDBOX_PATHS = sandboxPathsIn(SANDBOX_DIRECTORY)
+
+export const SANDBOX_ARTIFACTS_DIRECTORY = SANDBOX_PATHS.artifactsDirectory
+export const SANDBOX_FACTORY_DIRECTORY = SANDBOX_PATHS.factoryDirectory
+export const SANDBOX_DATABASE_PATH = SANDBOX_PATHS.telemetryDatabasePath
+export const SANDBOX_ISSUES_PATH = SANDBOX_PATHS.issuesFilePath
 
 const SPAN_SCHEMA = `
   create table mastra_workflow_snapshot (
@@ -54,10 +102,8 @@ const SPAN_SCHEMA = `
   );
 `
 
-function seedPlanningArtifacts(): void {
-  const storage = new GitFilesystemPlanningStorageClient({
-    artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
-  })
+function seedPlanningArtifacts(artifactsDirectory: string): void {
+  const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
   const seed = createCanonicalPlanningFixtures()
   for (const epic of seed.epics) {
     const canonicalThreads = seed.threads.filter((thread) => thread.epicSlug === epic.slug)
@@ -106,9 +152,9 @@ function buildStepTimeline(
   })
 }
 
-function seedTelemetry(): void {
-  mkdirSync(SANDBOX_FACTORY_DIRECTORY, { recursive: true })
-  const database = new DatabaseSync(SANDBOX_DATABASE_PATH)
+function seedTelemetry(paths: SandboxPaths): void {
+  mkdirSync(paths.factoryDirectory, { recursive: true })
+  const database = new DatabaseSync(paths.telemetryDatabasePath)
   database.exec(SPAN_SCHEMA)
   const seed = createCanonicalTelemetryFixtures()
   for (const run of seed.runs) {
@@ -161,17 +207,29 @@ function seedTelemetry(): void {
 }
 
 export function seedSandbox(): void {
-  rmSync(SANDBOX_DIRECTORY, { recursive: true, force: true })
-  mkdirSync(SANDBOX_ARTIFACTS_DIRECTORY, { recursive: true })
-  seedPlanningArtifacts()
-  seedTelemetry()
-  writeIssueFixturesFile(SANDBOX_ISSUES_PATH, createCanonicalIssueFixtures())
+  seedSandboxIn(SANDBOX_DIRECTORY)
+}
+
+/**
+ * Seeds a sandbox at one directory, holding the epics, the telemetry and the fixture issues the
+ * factory reads, and hands back where each of them landed.
+ * @riviere-role main
+ */
+export function seedSandboxIn(sandboxDirectory: string): SandboxPaths {
+  const paths = sandboxPathsIn(sandboxDirectory)
+  rmSync(sandboxDirectory, { recursive: true, force: true })
+  mkdirSync(paths.artifactsDirectory, { recursive: true })
+  seedPlanningArtifacts(paths.artifactsDirectory)
+  seedTelemetry(paths)
+  writeIssueFixturesFile(paths.issuesFilePath, createCanonicalIssueFixtures())
+  return paths
 }
 
 if (
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
-  seedSandbox()
-  process.stdout.write(`Seeded the factory sandbox at ${SANDBOX_DIRECTORY}\n`)
+  const sandboxDirectory = sandboxDirectoryOf(process.argv.slice(2))
+  seedSandboxIn(sandboxDirectory)
+  process.stdout.write(`Seeded the factory sandbox at ${sandboxDirectory}\n`)
 }
