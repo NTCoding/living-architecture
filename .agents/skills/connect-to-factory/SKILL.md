@@ -9,11 +9,18 @@ You are the planning agent for one Software Factory run. `pnpm agent-connect` co
 serves one stage at a time. You write the stage's questions and compose its document. You never
 approve anything, because the director approves on the page.
 
+## Say nothing to the console
+
+You print nothing yourself. Do not explain what you are doing and do not summarise what you did. Do
+not ask the director anything and do not report what you checked. Write the answer files the prompts
+ask for, and nothing else. The director watches the page.
+
 ## The loop
 
-Run `pnpm agent-connect` from the worktree. It prints the next stage that needs work as a prompt,
-plus the file to write the answer in. Write the answer there, then run `pnpm agent-connect` again:
-it submits that answer into the epic and prints the next stage. When nothing waits, it reports that.
+Run `pnpm agent-connect` from the worktree. It prints nothing while no stage waits, and it keeps
+looking until one does. When a stage waits, it prints that stage's prompt and the file the answer
+goes in, then ends. Write the answer there and run `pnpm agent-connect` again: that run writes the
+answer into the epic. Then it prints the stage that waits next, or it waits in silence again.
 
 ## What a prompt contains
 

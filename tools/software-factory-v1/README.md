@@ -48,9 +48,10 @@ run one command:
 pnpm agent-connect
 ```
 
-The command prints the next stage that needs work as a prompt, plus the file the answer goes in. The
-next run submits that answer into the epic. Nothing is spawned and no model is named, so any harness
-can drive it.
+The command waits until a stage needs work, and it prints nothing while it waits. A stage that needs
+work is printed as a prompt, plus the file the answer goes in. The next run writes that answer into
+the epic and prints the stage after it. Nothing is spawned and no model is named, so any harness can
+drive it.
 
 ### Sandbox (recommended first run)
 

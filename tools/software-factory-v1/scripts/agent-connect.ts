@@ -46,14 +46,8 @@ const DEFAULT_ARTIFACTS_DIRECTORY: readonly string[] = [
   'planning',
   'PRDs',
 ]
-const AGENT_SKILL_SEGMENTS: readonly string[] = [
-  '.agents',
-  'skills',
-  'connect-to-factory',
-  'SKILL.md',
-]
 const AGENT_ANSWER_FILE_NAME = '.agent-answer.json'
-const NOTHING_WAITING_LINE = 'No stage is waiting on the agent.'
+const CHECK_INTERVAL_MS = 1000
 const VALUE_FLAGS: readonly string[] = [ARTIFACTS_DIRECTORY_FLAG]
 
 const STAGE_ANSWER_REFUSALS = [
@@ -99,10 +93,30 @@ export interface AgentConnectPass {
   readonly exitCode: number
 }
 
+/**
+ * How the bridge passes the time between two looks at the planning directory. The run waits a second,
+ * and a spec hands in its own so no test sleeps for a second.
+ * @riviere-role main
+ */
+export interface AgentConnectWait {
+  readonly untilNextLook: () => Promise<void>
+}
+
+/** @riviere-role main */
+export function waitOfInterval(pauseMs: number): AgentConnectWait {
+  return {
+    untilNextLook: () =>
+      new Promise<void>((done) => {
+        setTimeout(done, pauseMs)
+      }),
+  }
+}
+
 /** @riviere-role main */
 export interface AgentConnectInput {
   readonly argv: readonly string[]
   readonly environment: Readonly<Record<string, string | undefined>>
+  readonly wait?: AgentConnectWait
 }
 
 interface StageAwaitingAnswer {
@@ -162,10 +176,6 @@ export function parseAgentConnectOptions(input: {
     throw new UnreadableAgentConnectOption(`"${unreadable.join(' ')}" is no option of the bridge.`)
   }
   return { artifactsDirectory }
-}
-
-function agentSkillPath(): string {
-  return path.join(process.cwd(), ...AGENT_SKILL_SEGMENTS)
 }
 
 /**
@@ -260,50 +270,48 @@ function takeAnswer(answerPath: string): void {
 
 /**
  * The answer file written into the epic through the same commands the stand-in writes with, so an
- * answer the agent wrote by hand lands exactly as one written inside the run. A stage that refuses the
- * answer writes nothing, and the answer stays where the agent left it to be rewritten.
+ * answer the agent wrote by hand lands exactly as one written inside the run. Writing it is the whole
+ * of the pass: nothing is said about it. A stage that refuses the answer writes nothing, and the
+ * answer stays where the agent left it to be rewritten.
  */
 async function writtenAnswerPassOf(
   awaiting: StageAwaitingAnswer,
   artifactsDirectory: string,
-): Promise<AgentConnectPass> {
+): Promise<AgentConnectPass | undefined> {
   const stageWriting = modelStageWriting(
     stageAnsweringFrom(answerWrittenIn(awaiting.answerPath)),
     repositoryPathsUnder(process.cwd()),
   )
   try {
-    const line = await writeStageMove({
+    await writeStageMove({
       pending: awaiting.pending,
       ports: portsOf(artifactsDirectory),
       stageWriting,
     })
-    takeAnswer(awaiting.answerPath)
-    return { lines: [`Wrote the answer: ${line}`], exitCode: 0 }
   } catch (error) {
     if (!isStageAnswerRefusal(error)) {
       throw error
     }
     return { lines: [error.message], exitCode: 1 }
   }
+  takeAnswer(awaiting.answerPath)
+  return undefined
 }
 
 /**
- * What the agent is asked to do next: the handbook it reads first, the prompt of the stage that waits,
- * and the file its answer goes in. Nothing waiting needs no prompt, so the run says so and nothing
- * else.
+ * What the agent is asked to do next: the prompt of the stage that waits, and the file its answer goes
+ * in. Nothing waiting is nothing to say, so the pass is empty and the bridge looks again later.
  */
-function nextPromptPassOf(
+function promptPassOf(
   pendingStages: readonly StageWorkPending[],
   artifactsDirectory: string,
 ): AgentConnectPass {
-  const handbookLine = `Agent skill: ${agentSkillPath()}`
   const firstStage = pendingStages.at(0)
   if (firstStage === undefined) {
-    return { lines: [handbookLine, NOTHING_WAITING_LINE], exitCode: 0 }
+    return { lines: [], exitCode: 0 }
   }
   return {
     lines: [
-      handbookLine,
       stageWorkPromptOf(firstStage),
       `Answer file: ${agentAnswerPathIn(artifactsDirectory, firstStage.working.epicSlug)}`,
     ],
@@ -311,36 +319,63 @@ function nextPromptPassOf(
   }
 }
 
-function joinedPassOf(first: AgentConnectPass, second: AgentConnectPass): AgentConnectPass {
-  return {
-    lines: [...first.lines, ...second.lines],
-    exitCode: first.exitCode === 0 ? second.exitCode : first.exitCode,
-  }
-}
-
-async function connectPassOf(options: AgentConnectOptions): Promise<AgentConnectPass> {
+/**
+ * One look at the planning directory. An answer the agent left behind goes into its epic first, and
+ * the stage that waits next is asked for. A refused answer is all the pass says, so the agent reads
+ * why and writes the answer again.
+ */
+async function lookPassOf(options: AgentConnectOptions): Promise<AgentConnectPass> {
   const pendingStages = await pendingStagesIn(options.artifactsDirectory)
   const awaiting = awaitingAnswerIn(pendingStages, options.artifactsDirectory)
   if (awaiting === undefined) {
-    return nextPromptPassOf(pendingStages, options.artifactsDirectory)
+    return promptPassOf(pendingStages, options.artifactsDirectory)
   }
-  const answerPass = await writtenAnswerPassOf(awaiting, options.artifactsDirectory)
-  const stagesAwaiting =
-    answerPass.exitCode === 0
-      ? await pendingStagesIn(options.artifactsDirectory)
-      : [awaiting.pending]
-  return joinedPassOf(answerPass, nextPromptPassOf(stagesAwaiting, options.artifactsDirectory))
+  const refusal = await writtenAnswerPassOf(awaiting, options.artifactsDirectory)
+  if (refusal !== undefined) {
+    return refusal
+  }
+  return promptPassOf(await pendingStagesIn(options.artifactsDirectory), options.artifactsDirectory)
+}
+
+function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnectPass {
+  return {
+    lines: [`The planning directory ${artifactsDirectory} is not there.`],
+    exitCode: 1,
+  }
 }
 
 /**
- * One pass of the bridge, driven by whichever agent reads its output. The pass writes the answer the
- * agent left behind into its epic, then says what the next stage needs as a prompt and where the answer
- * goes. A pass that answered nothing asks for the work straight away, and a pass nothing waits on says
- * so, so a run always ends by saying where the run stands.
+ * Looks at the planning directory until a stage waits on the agent. A look that finds nothing to say
+ * says nothing, and the bridge waits before it looks again.
+ */
+async function passWhileNothingWaits(
+  options: AgentConnectOptions,
+  wait: AgentConnectWait,
+): Promise<AgentConnectPass> {
+  for (;;) {
+    const pass = await lookPassOf(options)
+    if (pass.lines.length > 0) {
+      return pass
+    }
+    await wait.untilNextLook()
+  }
+}
+
+/**
+ * The bridge, driven by whichever agent reads its output. It looks at the planning directory once a
+ * second and says nothing at all until a stage waits on the agent. A stage that waits is printed as
+ * its prompt and the file the answer goes in, and there the bridge ends so the agent can write. An
+ * answer left in that file is written into its epic without a word, and the bridge ends on the stage
+ * that waits next, or waits in silence when none does. A refused answer is printed with a non-zero
+ * exit code, because the agent has to read why its answer was refused before it tries again.
  * @riviere-role main
  */
 export async function runAgentConnect(input: AgentConnectInput): Promise<AgentConnectPass> {
-  return connectPassOf(parseAgentConnectOptions(input))
+  const options = parseAgentConnectOptions(input)
+  if (!existsSync(options.artifactsDirectory)) {
+    return missingPlanningDirectoryPassOf(options.artifactsDirectory)
+  }
+  return passWhileNothingWaits(options, input.wait ?? waitOfInterval(CHECK_INTERVAL_MS))
 }
 
 async function main(): Promise<void> {
