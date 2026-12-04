@@ -37,6 +37,7 @@ import {
   GitFilesystemPlanningStorageClient,
   writeGitPrdQuestionsFiles,
 } from '@software-factory/planning-use-cases/node'
+import { servedAndCompleted } from './agent-request-completion'
 import { stageQuestionScript } from './mock-agent-question-scripts'
 import { openingFirstAttempt, proposalForDraft } from './mock-agent-questions'
 import { STAGE_INSTRUCTIONS_DIRECTORY, stageInstructionsOf } from './stage-instructions'
@@ -150,7 +151,8 @@ async function askOpeningRound(working: StageUnderWork): Promise<string> {
       questions,
     },
   ])
-  return `asked ${stage} of ${epicSlug} its opening round`
+  const stageMoved = { epicSlug, job: 'stage-moved', stage } as const
+  return servedAndCompleted(deps, stageMoved, `asked ${stage} of ${epicSlug} its opening round`)
 }
 
 /**
@@ -171,7 +173,7 @@ async function writeDraft(
   working: StageUnderWork,
   questions: readonly PlanningQuestion[],
 ): Promise<string> {
-  const { epicSlug, docType, document, deps } = working
+  const { epicSlug, stage, docType, document, deps } = working
   const markdown = await draftMarkdownOf(working, questions)
   await deps.writeDocument.execute({
     epicSlug,
@@ -181,9 +183,10 @@ async function writeDraft(
     status: 'draft',
     nowIso: deps.nowIso,
   })
+  const answersSentRequest = { epicSlug, job: 'answers-sent', stage } as const
   const proposal = proposalForDraft({ questions, markdown })
   if (proposal === undefined) {
-    return `drafted ${docType} of ${epicSlug}`
+    return servedAndCompleted(deps, answersSentRequest, `drafted ${docType} of ${epicSlug}`)
   }
   const { thread } = await deps.createCommentThread.execute({
     epicSlug,
@@ -206,7 +209,11 @@ async function writeDraft(
     threadId: thread.id,
     nowIso: deps.nowIso,
   })
-  return `drafted ${docType} of ${epicSlug} and proposed a wording`
+  return servedAndCompleted(
+    deps,
+    answersSentRequest,
+    `drafted ${docType} of ${epicSlug} and proposed a wording`,
+  )
 }
 
 async function stageUnderWork(
@@ -302,7 +309,9 @@ async function createIssuesForCompletedPlanning(
     githubIssueNumbers: created.githubIssueNumbers,
     nowIso: deps.nowIso,
   })
-  return `created ${String(created.createdTickets.length)} issues for ${epicSlug}`
+  const issuesCreated = `created ${String(created.createdTickets.length)} issues for ${epicSlug}`
+  const stageMoved = { epicSlug, job: 'stage-moved', stage: workspace.epic.stage } as const
+  return servedAndCompleted(deps, stageMoved, issuesCreated)
 }
 
 async function nextMoveFor(
@@ -350,7 +359,8 @@ async function nextMoveFor(
           questions: [...stageQuestions.questions, ...followUps],
         },
       ])
-      return `asked ${stage} of ${epicSlug} a second round`
+      const stageMoved = { epicSlug, job: 'stage-moved', stage } as const
+      return servedAndCompleted(deps, stageMoved, `asked ${stage} of ${epicSlug} a second round`)
     }
   }
 

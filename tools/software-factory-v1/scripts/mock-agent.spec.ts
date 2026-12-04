@@ -16,7 +16,10 @@ import {
   createCanonicalPlanningFixtures,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
-import type { EpicSnapshot } from '@software-factory/planning-published-language'
+import type {
+  AgentRequestSnapshot,
+  EpicSnapshot,
+} from '@software-factory/planning-published-language'
 import { runMockAgentOnce } from './mock-agent'
 import { scriptedStageWriting } from './scripted-stage-writing'
 
@@ -66,7 +69,9 @@ function firstCanonicalEpic(): EpicSnapshot {
   return epic
 }
 
-async function seedPlanningCompleteEpic(): Promise<SeededPlanningCompleteEpic> {
+async function seedPlanningCompleteEpic(
+  agentRequests: readonly AgentRequestSnapshot[] = [],
+): Promise<SeededPlanningCompleteEpic> {
   const root = makeTempDir('sf-mock-agent-issues-')
   const artifactsDirectory = path.join(root, 'PRDs')
   const issuesFilePath = path.join(root, 'issues.json')
@@ -100,7 +105,7 @@ async function seedPlanningCompleteEpic(): Promise<SeededPlanningCompleteEpic> {
       threads: [],
       agentEdits: [],
       questions: [],
-      agentRequests: [],
+      agentRequests,
     },
     { isNew: true },
   )
@@ -128,7 +133,9 @@ describe('runMockAgentOnce', () => {
   })
 
   it('opens one issue per deliverable of an epic that is already at planning complete', async () => {
-    const seeded = await seedPlanningCompleteEpic()
+    const seeded = await seedPlanningCompleteEpic([
+      { job: 'stage-moved', stage: 'planning-complete' },
+    ])
 
     const moves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
@@ -255,5 +262,21 @@ describe('runMockAgentOnce', () => {
       epicSlug: targetEpic.slug,
     })
     expect(workspace.agentRequests).toStrictEqual([])
+  })
+
+  it('completes the stage-moved request task creation serves', async () => {
+    const seeded = await seedPlanningCompleteEpic([
+      { job: 'stage-moved', stage: 'planning-complete' },
+    ])
+
+    const moves = await runMockAgentOnce({
+      artifactsDirectory: seeded.artifactsDirectory,
+      issueTracker: seeded.issueTracker,
+      nowIso: '2026-12-03T10:00:00.000Z',
+      stageWriting: scriptedStageWriting(),
+    })
+
+    expect(moves).toStrictEqual([`created 2 issues for ${EPIC_SLUG}`])
+    expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([])
   })
 })
