@@ -19,7 +19,39 @@ e2e/         Playwright end to end and screenshot suite
 scripts/     boot, test data and teardown scripts
 ```
 
-## Three ways to run it
+## Ways to run it
+
+### The whole factory
+
+```bash
+pnpm factory:full --live                                           # your PRDs, your GitHub, your own agent
+pnpm factory:full --agent=connected --data=sandbox --issues=json    # a sandbox your agent serves
+pnpm factory:full --agent=pi --data=sandbox --issues=json           # a sandbox pi answers, for testing
+```
+
+A run must name `--live` on its own, or all three of `--agent`, `--data` and `--issues`, so it never
+falls back on a switch nobody chose.
+
+| switch | values | what it changes |
+| --- | --- | --- |
+| `--agent` | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm agent-connect`. `pi` starts a testing agent of the run's own. |
+| `--data` | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`. |
+| `--issues` | `json`, `github` | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`. |
+
+### The agent
+
+A run with `--agent=connected` starts no model. Each stage that needs one leaves a request, and your
+agent answers it from any harness:
+
+```bash
+pnpm agent-connect
+pnpm agent-connect --wait
+pnpm agent-connect prompt <epic> <stage>
+pnpm agent-connect answer <epic> <stage> --file answer.json
+```
+
+Give the agent [docs/agent-handbook.md](docs/agent-handbook.md) once. It states the loop, the JSON
+each answer takes, and what the factory refuses.
 
 ### Sandbox (recommended first run)
 

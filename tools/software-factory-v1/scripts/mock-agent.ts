@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type { DeliveryTicketCreationPort } from '@software-factory/issue-tracking-domain-model'
 import {
   CreateDeliveryPlanTickets,
@@ -9,17 +8,6 @@ import {
   createGhCommandRunner,
   JsonFileIssueTrackerAdapter,
 } from '@software-factory/issue-tracking-use-cases/node'
-import { PlanningProgress } from '@software-factory/planning-domain-model'
-import {
-  PLANNING_STAGES,
-  PlanningQuestionRounds,
-  type AnsweredPlanningQuestion,
-  type PlanningDocumentSnapshot,
-  type PlanningDocumentType,
-  type PlanningQuestion,
-  type PlanningStage,
-  type PlanningStageQuestions,
-} from '@software-factory/planning-published-language'
 import {
   CompleteAgentRequest,
   CreateCommentThread,
@@ -33,241 +21,47 @@ import {
   WritePlanningDocument,
   type EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
-import {
-  GitFilesystemPlanningStorageClient,
-  writeGitPrdQuestionsFiles,
-} from '@software-factory/planning-use-cases/node'
-import { servedAndCompleted } from './agent-request-completion'
-import { stageQuestionScript } from './mock-agent-question-scripts'
-import { openingFirstAttempt, proposalForDraft } from './mock-agent-questions'
-import { openIssuesForCompletedPlanning } from './planning-completion-issues'
-import { STAGE_INSTRUCTIONS_DIRECTORY, stageInstructionsOf } from './stage-instructions'
-import { approvedArtefactsBefore } from './stage-approved-artefacts'
-import { stageWritingFromEnvironment } from './stage-writings'
-import type { StageContext, StageWriting } from './stage-writing'
+import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { parseMockAgentOptions, type MockAgentOptions } from './mock-agent-options'
+import { openIssuesForCompletedPlanning } from './planning-completion-issues'
+import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
+import {
+  nextStageMove,
+  standInThinkingAt,
+  type StageThinking,
+  type StageWorkPorts,
+} from './stage-work'
+import type { StageWriting } from './stage-writing'
+import { stageWritingFromEnvironment } from './stage-writings'
 
 const POLL_INTERVAL_MS = 600
-// Thinking is not free: the real agent takes a while to read your answers and a while to write the
-// draft, and a mock that answers in the same frame hides the states the page has for the wait.
-const AGENT_THINKING_MS = 4000
 
-const pendingSince = new Map<string, number>()
-
-function hasThoughtLongEnough(key: string, nowMs: number): boolean {
-  const firstSeen = pendingSince.get(key)
-  if (firstSeen === undefined) {
-    pendingSince.set(key, nowMs)
-    return false
-  }
-  if (nowMs - firstSeen < AGENT_THINKING_MS) {
-    return false
-  }
-  pendingSince.delete(key)
-  return true
-}
-
-interface MockAgentDependencies {
-  readonly artifactsDirectory: string
-  readonly nowIso: string
-  readonly writeDocument: WritePlanningDocument
-  readonly getEpicWorkspace: GetEpicWorkspace
-  readonly createCommentThread: CreateCommentThread
-  readonly recordAgentEdit: RecordAgentEdit
-  readonly completeAgentRequest: CompleteAgentRequest
-  readonly linkGithubIssues: LinkEpicGithubIssues
-  readonly createDeliveryPlanTickets: CreateDeliveryPlanTickets
+interface MockAgentDependencies extends StageWorkPorts {
+  readonly getEpicWorkspace: Pick<GetEpicWorkspace, 'execute'>
+  readonly linkGithubIssues: Pick<LinkEpicGithubIssues, 'execute'>
+  readonly createDeliveryPlanTickets: Pick<CreateDeliveryPlanTickets, 'execute'>
   readonly stageWriting: StageWriting
-  readonly stageInstructionsDirectory: string
 }
 
-interface StageUnderWork {
+async function acknowledgeNotifiedRequests(input: {
   readonly epicSlug: string
-  readonly title: string
-  readonly summary: string
-  readonly stage: PlanningStage
-  readonly docType: PlanningDocumentType
-  readonly document: PlanningDocumentSnapshot
-  readonly previousDocument: PlanningDocumentSnapshot | undefined
-  readonly stageQuestions: PlanningStageQuestions | undefined
   readonly workspace: EpicWorkspaceQueryModel
   readonly deps: MockAgentDependencies
-}
-
-function previousDocumentOf(
-  stage: PlanningStage,
-  workspace: EpicWorkspaceQueryModel,
-): PlanningDocumentSnapshot | undefined {
-  const previousStage = PLANNING_STAGES[PLANNING_STAGES.indexOf(stage) - 1]
-  const previousRow = workspace.stageRail.find((row) => row.stage === previousStage)
-  return workspace.documents.find((document) => document.docType === previousRow?.documentType)
-}
-
-function writtenMarkdownOf(document: PlanningDocumentSnapshot | undefined): string | undefined {
-  return document === undefined || document.status === 'missing' ? undefined : document.markdown
-}
-
-/**
- * What the agent knows about the stage before a round is written: the stage, its instruction, the
- * documents approved before it and the epic as the person wrote it.
- */
-function questionContextOf(working: StageUnderWork): StageContext {
-  const instructions = stageInstructionsOf(working.stage, working.deps.stageInstructionsDirectory)
-  return {
-    stage: working.stage,
-    objectives: instructions?.objectives,
-    approvalChecks: instructions?.approvalChecks,
-    approvedArtefacts: approvedArtefactsBefore({
-      stage: working.stage,
-      stageRail: working.workspace.stageRail,
-      documents: working.workspace.documents,
-    }),
-    epicTitle: working.title,
-    epicSummary: working.summary,
-  }
-}
-
-function isAnswered(question: PlanningQuestion): question is AnsweredPlanningQuestion {
-  return question.answer !== undefined && question.answeredAt !== undefined
-}
-
-async function askOpeningRound(working: StageUnderWork): Promise<string> {
-  const { epicSlug, stage, previousDocument, deps } = working
-  const firstAttempt = openingFirstAttempt({
-    stage,
-    previousMarkdown: writtenMarkdownOf(previousDocument),
-  })
-  const questions = await deps.stageWriting.openingQuestions({
-    ...questionContextOf(working),
-    firstAttempt,
-  })
-  await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
-    {
-      epicSlug,
-      stage,
-      updatedAt: deps.nowIso,
-      ...(firstAttempt === undefined ? {} : { firstAttempt }),
-      questions,
-    },
-  ])
-  const stageMoved = { epicSlug, job: 'stage-moved', stage } as const
-  return servedAndCompleted(deps, stageMoved, `asked ${stage} of ${epicSlug} its opening round`)
-}
-
-/**
- * What the stage's draft says. The stage writes its draft through StageWriting from its own
- * objectives, approved artefacts and the answers sent to it.
- */
-async function draftMarkdownOf(
-  working: StageUnderWork,
-  questions: readonly PlanningQuestion[],
-): Promise<string> {
-  return working.deps.stageWriting.stageDraft({
-    ...questionContextOf(working),
-    answeredQuestions: questions.filter(isAnswered),
-  })
-}
-
-async function writeDraft(
-  working: StageUnderWork,
-  questions: readonly PlanningQuestion[],
-): Promise<string> {
-  const { epicSlug, stage, docType, document, deps } = working
-  const markdown = await draftMarkdownOf(working, questions)
-  await deps.writeDocument.execute({
-    epicSlug,
-    docType,
-    markdown,
-    expectedRevision: document.revision,
-    status: 'draft',
-    nowIso: deps.nowIso,
-  })
-  const answersSentRequest = { epicSlug, job: 'answers-sent', stage } as const
-  const proposal = proposalForDraft({ questions, markdown })
-  if (proposal === undefined) {
-    return servedAndCompleted(deps, answersSentRequest, `drafted ${docType} of ${epicSlug}`)
-  }
-  const { thread } = await deps.createCommentThread.execute({
-    epicSlug,
-    docType,
-    author: 'agent',
-    anchor: {
-      quote: proposal.quote,
-      prefix: '',
-      suffix: '',
-      headingPath: proposal.heading,
-    },
-    body: proposal.body,
-    nowIso: deps.nowIso,
-  })
-  await deps.recordAgentEdit.execute({
-    epicSlug,
-    docType,
-    kind: 'proposed',
-    summary: `Proposed two other wordings for “${proposal.quote}” in comment ${thread.id}.`,
-    threadId: thread.id,
-    nowIso: deps.nowIso,
-  })
-  return servedAndCompleted(
-    deps,
-    answersSentRequest,
-    `drafted ${docType} of ${epicSlug} and proposed a wording`,
-  )
-}
-
-async function stageUnderWork(
-  epicSlug: string,
-  workspace: EpicWorkspaceQueryModel,
-  deps: MockAgentDependencies,
-): Promise<StageUnderWork | undefined> {
-  const stage = workspace.epic.stage
-  const script = stageQuestionScript(stage)
-  const docType = PlanningProgress.fromSnapshots({
-    stage,
-    documents: workspace.documents,
-    questions: workspace.questions,
-  }).documentType()
-  if (docType === undefined || !script.asks) {
-    return undefined
-  }
-  const document = workspace.documents.find((candidate) => candidate.docType === docType)
-  if (document?.status !== 'missing') {
-    return undefined
-  }
-  const stageQuestions = workspace.questions.find((candidate) => candidate.stage === stage)
-  return {
-    epicSlug,
-    title: workspace.epic.title,
-    summary: workspace.epic.summary,
-    stage,
-    docType,
-    document,
-    previousDocument: previousDocumentOf(stage, workspace),
-    stageQuestions,
-    workspace,
-    deps,
-  }
-}
-
-async function acknowledgeNotifiedRequests(
-  epicSlug: string,
-  workspace: EpicWorkspaceQueryModel,
-  deps: MockAgentDependencies,
-  nowMs: number,
-): Promise<string | undefined> {
-  const notified = workspace.agentRequests.find((request) => request.job === 'agent-notified')
+  readonly thinking: StageThinking
+}): Promise<string | undefined> {
+  const notified = input.workspace.agentRequests.find((request) => request.job === 'agent-notified')
   if (notified === undefined) {
     return undefined
   }
-  if (!hasThoughtLongEnough(`${epicSlug}:${notified.stage}:agent-notified`, nowMs)) {
+  if (!input.thinking.hasThoughtLongEnough(`${input.epicSlug}:${notified.stage}:agent-notified`)) {
     return undefined
   }
-  await deps.completeAgentRequest.execute({
-    epicSlug,
+  await input.deps.completeAgentRequest.execute({
+    epicSlug: input.epicSlug,
     job: 'agent-notified',
     stage: notified.stage,
   })
-  return `reviewed edits for ${notified.stage} of ${epicSlug}`
+  return `reviewed edits for ${notified.stage} of ${input.epicSlug}`
 }
 
 async function nextMoveFor(
@@ -275,8 +69,8 @@ async function nextMoveFor(
   deps: MockAgentDependencies,
 ): Promise<string | undefined> {
   const workspace = await deps.getEpicWorkspace.execute({ epicSlug })
-  const nowMs = Date.parse(deps.nowIso)
-  const acknowledged = await acknowledgeNotifiedRequests(epicSlug, workspace, deps, nowMs)
+  const thinking = standInThinkingAt(Date.parse(deps.nowIso))
+  const acknowledged = await acknowledgeNotifiedRequests({ epicSlug, workspace, deps, thinking })
   if (acknowledged !== undefined) {
     return acknowledged
   }
@@ -289,46 +83,13 @@ async function nextMoveFor(
   if (createdIssues !== undefined) {
     return createdIssues
   }
-  const working = await stageUnderWork(epicSlug, workspace, deps)
-  if (working === undefined) {
-    return undefined
-  }
-  const { stage, stageQuestions } = working
-  if (stageQuestions === undefined) {
-    return askOpeningRound(working)
-  }
-
-  const rounds = PlanningQuestionRounds.fromStageQuestions(stageQuestions)
-  if (rounds.beingAsked() !== undefined) {
-    return undefined
-  }
-
-  if (rounds.needsAnotherRound()) {
-    if (!hasThoughtLongEnough(`${epicSlug}:${stage}:follow-up`, nowMs)) {
-      return undefined
-    }
-    const followUps = await deps.stageWriting.followUpQuestions({
-      ...questionContextOf(working),
-      answeredQuestions: stageQuestions.questions.filter(isAnswered),
-    })
-    if (followUps.length > 0) {
-      await writeGitPrdQuestionsFiles(path.join(deps.artifactsDirectory, epicSlug), [
-        {
-          epicSlug,
-          stage,
-          updatedAt: deps.nowIso,
-          questions: [...stageQuestions.questions, ...followUps],
-        },
-      ])
-      const stageMoved = { epicSlug, job: 'stage-moved', stage } as const
-      return servedAndCompleted(deps, stageMoved, `asked ${stage} of ${epicSlug} a second round`)
-    }
-  }
-
-  if (!hasThoughtLongEnough(`${epicSlug}:${stage}:draft`, nowMs)) {
-    return undefined
-  }
-  return writeDraft(working, stageQuestions.questions)
+  return nextStageMove({
+    epicSlug,
+    workspace,
+    ports: deps,
+    stageWriting: deps.stageWriting,
+    thinking,
+  })
 }
 
 /**

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { parseDeliveryMilestones } from '@software-factory/issue-tracking-domain-model'
+import type { MilestoneTicketGroup } from '@software-factory/issue-tracking-published-language'
 import type {
   AnsweredPlanningQuestion,
   PlanningStage,
@@ -61,6 +62,38 @@ export class StageAcceptanceLineIsFirstPerson extends Error {
 }
 
 /**
+ * The parts of a delivery plan the person would read back as their own answer.
+ * @riviere-role main
+ */
+export type PlanPart = 'milestone title' | 'acceptance line'
+
+/**
+ * A part of the delivery plan that carries the person's own answer: which part of the plan it is, the
+ * words the plan puts there, and the answer those words repeat.
+ * @riviere-role main
+ */
+export interface AnswerCopiedIntoThePlan {
+  readonly part: PlanPart
+  readonly text: string
+  readonly answer: string
+}
+
+/**
+ * The plan the model wrote carries the person's answers rather than a plan: a milestone title, or an
+ * acceptance line, is one of their answers word for word. The person reading it would read their
+ * interview back, so the part and the answer it repeats are named, because the model has to write
+ * that one part in its own words.
+ */
+export class StageDeliveryPlanIsTheAnswers extends Error {
+  constructor(copied: AnswerCopiedIntoThePlan) {
+    super(
+      `The ${copied.part} "${copied.text}" in the delivery plan is one of the person's own answers, "${copied.answer}", word for word. The person reading it would read their interview back rather than a plan, so every milestone title names what the milestone gets done and every acceptance line states a condition someone could check, in the agent's own words.`,
+    )
+    this.name = 'StageDeliveryPlanIsTheAnswers'
+  }
+}
+
+/**
  * The plan the model wrote is not the shape the milestone parser reads, so no milestone of it would
  * become a ticket. The reply is carried whole, so the run reports what the model actually said
  * instead of a plan quietly reshaped into something the parser accepts.
@@ -87,8 +120,8 @@ export class UnreadableStageDraft extends Error {
 
 /**
  * The draft the model wrote is the person's answers under their own questions rather than a
- * document: every section it has is one of the questions the person was asked. This is the shape the
- * stage exists to replace, so it is refused instead of written back to the person.
+ * document: one of its sections is headed with a question the person was asked. This is the shape
+ * the stage exists to replace, so it is refused instead of written back to the person.
  */
 export class StageDraftIsTheAnswers extends Error {
   constructor(stage: PlanningStage, draft: string) {
@@ -125,13 +158,13 @@ export function acceptedStageDraft(
 ): string {
   const accepted =
     briefing.stage === 'delivery-planning'
-      ? acceptedDeliveryPlan(draft)
+      ? acceptedDeliveryPlan(briefing, draft)
       : acceptedProseDraft(briefing, draft)
   refuseCitedPathTheRepositoryDoesNotHave(briefing.stage, accepted, repositoryPaths)
   return accepted
 }
 
-function acceptedDeliveryPlan(draft: string): string {
+function acceptedDeliveryPlan(briefing: StageDraftBriefing, draft: string): string {
   const milestones = parseDeliveryMilestones({
     deliveryMarkdown: draft,
     tickets: [],
@@ -147,6 +180,10 @@ function acceptedDeliveryPlan(draft: string): string {
   const firstPersonAcceptance = firstPersonAcceptanceLineIn(draft)
   if (firstPersonAcceptance !== undefined) {
     throw new StageAcceptanceLineIsFirstPerson(firstPersonAcceptance)
+  }
+  const copiedAnswer = copiedAnswerInPlan(draft, milestones, briefing.answeredQuestions)
+  if (copiedAnswer !== undefined) {
+    throw new StageDeliveryPlanIsTheAnswers(copiedAnswer)
   }
   return draft
 }
@@ -293,6 +330,60 @@ function bulletLinesIn(lines: readonly string[]): readonly string[] {
   return bullets.map((line) => line.trim().replace(BULLET_PREFIX, ''))
 }
 
+interface PlanPartInDraft {
+  readonly part: PlanPart
+  readonly text: string
+}
+
+/**
+ * The part of the plan the person would read back as their own answer: the part carries one of their
+ * answers word for word. The first such part is refused, because a plan built from the answers is
+ * the interview the stage exists to replace.
+ */
+function copiedAnswerInPlan(
+  draft: string,
+  milestones: readonly MilestoneTicketGroup[],
+  answeredQuestions: readonly AnsweredPlanningQuestion[],
+): AnswerCopiedIntoThePlan | undefined {
+  return planPartsIn(draft, milestones)
+    .flatMap((planPart) => {
+      const answer = repeatedAnswerIn(planPart.text, answeredQuestions)
+      return answer === undefined ? [] : [{ ...planPart, answer }]
+    })
+    .at(0)
+}
+
+function planPartsIn(
+  draft: string,
+  milestones: readonly MilestoneTicketGroup[],
+): readonly PlanPartInDraft[] {
+  const milestoneTitles = milestones.map(
+    (milestone): PlanPartInDraft => ({ part: 'milestone title', text: milestone.title }),
+  )
+  const acceptanceLines = deliverableSectionsIn(draft).flatMap((section) =>
+    section.acceptanceLines.map(
+      (line): PlanPartInDraft => ({ part: 'acceptance line', text: line }),
+    ),
+  )
+  return [...milestoneTitles, ...acceptanceLines]
+}
+
+/**
+ * The person's answer a part of the plan repeats word for word, if any. Whitespace and the
+ * punctuation a sentence ends on do not change what was said, so an answer copied into a title or an
+ * acceptance line reads as the same words. A title that names a thing the answer mentions is a plan;
+ * a part that carries the answer itself is the interview arriving in the plan.
+ */
+function repeatedAnswerIn(
+  planPart: string,
+  answeredQuestions: readonly AnsweredPlanningQuestion[],
+): string | undefined {
+  const readPart = wordingOf(planPart)
+  return answeredQuestions
+    .map((answeredQuestion) => answeredQuestion.answer)
+    .find((answer) => wordingOf(answer) === readPart)
+}
+
 function hasSectionHeading(markdown: string): boolean {
   return markdown
     .split('\n')
@@ -329,10 +420,10 @@ function wordingOf(text: string): string {
 }
 
 /**
- * The shape the person rejected: the answers arranged under the questions they were asked. Every
- * section heading of the draft is a question the person was sent, so the draft carries nothing the
- * agent decided. The questions are known exactly, which is why this refuses only when every heading
- * is one of them.
+ * The shape the person rejected: the answers arranged under the questions they were asked. A
+ * document the agent wrote names its own sections, after what each one decides, so a heading that
+ * repeats a question the person was asked exists only to hold the answer to it. One such heading is
+ * enough to refuse the draft, because the person would then read their own interview back.
  */
 function isAnswersUnderTheirQuestions(
   draft: string,
@@ -341,5 +432,5 @@ function isAnswersUnderTheirQuestions(
   const questions = answeredQuestions.map((answer) => wordingOf(answer.question))
   return sectionHeadingsOf(draft)
     .map(wordingOf)
-    .every((heading) => questions.includes(heading))
+    .some((heading) => questions.includes(heading))
 }

@@ -1,0 +1,179 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  MissingArtifactsDirectoryValue,
+  MissingPortValue,
+  MissingRunShape,
+  UnreadableAgentChoice,
+  UnreadableDataSource,
+  UnreadableIssueStore,
+  UnreadablePort,
+  factoryFullPlanOf,
+} from './factory-full-plan'
+import { SANDBOX_ARTIFACTS_DIRECTORY, SANDBOX_DIRECTORY } from './seed-sandbox'
+
+const FACTORY_DIRECTORY = path.resolve(process.cwd(), 'tools/software-factory-v1')
+const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_DIRECTORY, 'artifacts/planning/PRDs')
+const SCRIPTED_SANDBOX_JSON_RUN: readonly string[] = [
+  '--agent=pi',
+  '--data=sandbox',
+  '--issues=json',
+]
+const CONNECTED_SANDBOX_JSON_RUN: readonly string[] = [
+  '--agent=connected',
+  '--data=sandbox',
+  '--issues=json',
+]
+const SCRIPTED_REAL_JSON_RUN: readonly string[] = ['--agent=pi', '--data=real', '--issues=json']
+const SCRIPTED_SANDBOX_GITHUB_RUN: readonly string[] = [
+  '--agent=pi',
+  '--data=sandbox',
+  '--issues=github',
+]
+
+function temporaryDirectory(): string {
+  return mkdtempSync(path.join(tmpdir(), 'factory-full-'))
+}
+
+function planOf(argv: readonly string[]) {
+  return factoryFullPlanOf({ argv })
+}
+
+describe('factoryFullPlanOf', () => {
+  it('plans the pi run in the sandbox it seeds when the run names all three switches', () => {
+    expect(planOf(SCRIPTED_SANDBOX_JSON_RUN)).toStrictEqual({
+      port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
+      artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
+      agent: 'pi',
+      data: 'sandbox',
+      issues: 'json',
+    })
+  })
+
+  it('leaves the agent to the person when the agent switch is the only connected one', () => {
+    expect(planOf(CONNECTED_SANDBOX_JSON_RUN)).toStrictEqual({
+      port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
+      artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
+      agent: 'connected',
+      data: 'sandbox',
+      issues: 'json',
+    })
+  })
+
+  it('reads the real PRDs when the data switch is the only real one', () => {
+    expect(planOf(SCRIPTED_REAL_JSON_RUN)).toStrictEqual({
+      port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
+      artifactsDirectory: LIVE_ARTIFACTS_DIRECTORY,
+      agent: 'pi',
+      data: 'real',
+      issues: 'json',
+    })
+  })
+
+  it('opens the tickets in GitHub when the issues switch is the only real one', () => {
+    expect(planOf(SCRIPTED_SANDBOX_GITHUB_RUN)).toStrictEqual({
+      port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
+      artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
+      agent: 'pi',
+      data: 'sandbox',
+      issues: 'github',
+    })
+  })
+
+  it('takes --live as all three switches at once, on the connected agent', () => {
+    expect(planOf(['--live'])).toStrictEqual({
+      port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
+      artifactsDirectory: LIVE_ARTIFACTS_DIRECTORY,
+      agent: 'connected',
+      data: 'real',
+      issues: 'github',
+    })
+  })
+
+  it('refuses a run that names no switch at all', () => {
+    expect(() => planOf([])).toThrow(new MissingRunShape())
+    expect(() => planOf(['--port', '4952'])).toThrow(new MissingRunShape())
+  })
+
+  it('refuses a run that leaves one or two of the three switches unnamed', () => {
+    expect(() => planOf(['--agent=pi'])).toThrow(new MissingRunShape())
+    expect(() => planOf(['--agent=pi', '--data=sandbox'])).toThrow(new MissingRunShape())
+    expect(() => planOf(['--data=sandbox', '--issues=json'])).toThrow(new MissingRunShape())
+  })
+
+  it('refuses --live beside any of the three switches', () => {
+    expect(() => planOf(['--live', '--agent=connected'])).toThrow(new MissingRunShape())
+    expect(() => planOf(['--live', '--data=real'])).toThrow(new MissingRunShape())
+    expect(() => planOf(['--live', '--issues=github'])).toThrow(new MissingRunShape())
+    expect(() => planOf(['--live', ...SCRIPTED_SANDBOX_JSON_RUN])).toThrow(new MissingRunShape())
+  })
+
+  it('names the two shapes it accepts when it refuses a run', () => {
+    expect(() => planOf([])).toThrow(
+      'Name the run as either --live on its own, which sets --agent=connected, --data=real and --issues=github, or as all three of --agent=<connected|pi>, --data=<sandbox|real> and --issues=<json|github>.',
+    )
+  })
+
+  it('keeps the sandbox of a run that reads the real PRDs but keeps its issues in JSON', () => {
+    const sandboxDirectory = temporaryDirectory()
+    const plan = planOf([...SCRIPTED_REAL_JSON_RUN, '--sandbox', sandboxDirectory])
+    expect(plan.sandboxDirectory).toBe(sandboxDirectory)
+    expect(plan.artifactsDirectory).toBe(LIVE_ARTIFACTS_DIRECTORY)
+  })
+
+  it('reads the artifacts directory a run names instead of the repository PRDs', () => {
+    const artifactsDirectory = temporaryDirectory()
+    expect(
+      planOf([...SCRIPTED_REAL_JSON_RUN, '--artifacts-dir', artifactsDirectory]).artifactsDirectory,
+    ).toBe(artifactsDirectory)
+  })
+
+  it('listens on the port it was given', () => {
+    expect(planOf(['--live', '--port', '4952']).port).toBe(4952)
+  })
+
+  it('refuses a switch value outside the two it names', () => {
+    expect(() => planOf(['--agent=wat', '--data=sandbox', '--issues=json'])).toThrow(
+      new UnreadableAgentChoice('wat'),
+    )
+    expect(() => planOf(['--agent=pi', '--data=seeded', '--issues=json'])).toThrow(
+      new UnreadableDataSource('seeded'),
+    )
+    expect(() => planOf(['--agent=pi', '--data=sandbox', '--issues=jira'])).toThrow(
+      new UnreadableIssueStore('jira'),
+    )
+    expect(() => planOf(['--agent=', '--data=sandbox', '--issues=json'])).toThrow(
+      new UnreadableAgentChoice(''),
+    )
+  })
+
+  it('names the flag and both of its values when it refuses a switch value', () => {
+    expect(() => planOf(['--agent=wat', '--data=sandbox', '--issues=json'])).toThrow(
+      '--agent must be either connected or pi, and "wat" is neither.',
+    )
+    expect(() => planOf(['--agent=pi', '--data=seeded', '--issues=json'])).toThrow(
+      '--data must be either sandbox or real, and "seeded" is neither.',
+    )
+    expect(() => planOf(['--agent=pi', '--data=sandbox', '--issues=jira'])).toThrow(
+      '--issues must be either json or github, and "jira" is neither.',
+    )
+  })
+
+  it('refuses a port flag left without a number, and one that is no number', () => {
+    expect(() => planOf(['--live', '--port'])).toThrow(new MissingPortValue())
+    expect(() => planOf(['--live', '--port', 'forty'])).toThrow(new UnreadablePort('forty'))
+  })
+
+  it('refuses an artifacts directory flag left without a directory', () => {
+    expect(() => planOf(['--live', '--artifacts-dir'])).toThrow(
+      new MissingArtifactsDirectoryValue(),
+    )
+  })
+})

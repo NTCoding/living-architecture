@@ -1,99 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
-  StageDraftIsTheAnswers,
-  StageDraftCitesMissingPath,
   StageAcceptanceLineIsFirstPerson,
+  StageDeliveryPlanIsTheAnswers,
+  StageDraftCitesMissingPath,
+  StageDraftIsTheAnswers,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
-  type RepositoryPaths,
 } from './stage-draft-acceptance'
+import { StageWithoutObjectives, modelStageWriting, stageDraftPrompt } from './model-stage-writing'
 import {
-  StageWithoutObjectives,
-  modelStageWriting,
-  stageDraftPrompt,
-  type StageQuestionAnswering,
-} from './model-stage-writing'
-import type { StageDraftBriefing, StageWriting } from './stage-writing'
-
-const REPOSITORY_PATHS: RepositoryPaths = { pathExists: () => true }
-
-const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
-
-const ANSWERS_SENT = [
-  {
-    id: 'board-reader',
-    round: 1,
-    question: 'Who opens the board first?',
-    why: 'The draft names them.',
-    answer: 'The maintainer, and nobody else.',
-    answeredAt: '2026-11-29T09:00:00.000Z',
-  },
-  {
-    id: 'what-wrong',
-    round: 1,
-    question: 'What goes wrong there?',
-    why: 'The draft names the problem.',
-    answer: 'Nothing says which epic waits on me, so I open every one.',
-    answeredAt: '2026-11-29T09:01:00.000Z',
-  },
-]
-
-function deliveryPlanBriefing(): StageDraftBriefing {
-  return {
-    stage: 'delivery-planning',
-    objectives: OBJECTIVES,
-    approvalChecks: undefined,
-    approvedArtefacts: [],
-    epicTitle: 'A board nobody can read',
-    epicSummary: 'The board shows every epic at once, so the one that needs work is lost.',
-    answeredQuestions: ANSWERS_SENT,
-  }
-}
-
-function problemDefinitionDraftBriefing(): StageDraftBriefing {
-  return {
-    ...deliveryPlanBriefing(),
-    stage: 'problem-definition',
-  }
-}
-
-const DELIVERY_PLAN = [
-  '# A board nobody can read',
-  '',
-  '## Milestones and deliverables',
-  '',
-  '### M1: The waiting state on the epic',
-  '',
-  '#### D1.1: Read the waiting state',
-  '',
-  '- Acceptance criteria:',
-  '  - The board names the epic waiting on its maintainer.',
-  '',
-  '### M2: The badge on the board',
-  '',
-  '#### D2.1: Show the badge',
-  '',
-  '- Acceptance criteria:',
-  '  - The waiting epic is the first the maintainer sees.',
-  '',
-].join('\n')
-
-const PROBLEM_DRAFT = [
-  '# A board nobody can read',
-  '',
-  '## Affected maintainer',
-  '',
-  'The maintainer opens every epic one by one because nothing marks what is waiting.',
-  '',
-].join('\n')
-
-function answeringWith(answer: unknown): StageQuestionAnswering {
-  return { answer: async () => answer }
-}
-
-function writingWith(answer: unknown): StageWriting {
-  return modelStageWriting(answeringWith(answer), REPOSITORY_PATHS)
-}
+  DELIVERY_PLAN,
+  FOUR_ANSWERS_SENT,
+  PROBLEM_DRAFT,
+  REPOSITORY_PATHS,
+  answeringWith,
+  deliveryPlanBriefing,
+  problemDefinitionDraftBriefing,
+  writingWith,
+} from './stage-draft-fixtures'
 
 describe('modelStageWriting, its stage draft', () => {
   it('asks the model for the delivery plan from the answers and keeps the markdown it wrote', async () => {
@@ -182,7 +106,41 @@ describe('modelStageWriting, its stage draft', () => {
     ).rejects.toThrow(StageDraftIsTheAnswers)
   })
 
-  it('keeps a document whose sections settle the subject, even where one heading echoes a question', async () => {
+  it('refuses a draft that keeps one heading of its own and the rest of the answers under their questions', async () => {
+    const overviewOverTheirQuestions = [
+      '# A board nobody can read',
+      '',
+      '## Overview',
+      '',
+      'The board shows every epic at once, so the one that needs work is lost.',
+      '',
+      '## Who opens the board first?',
+      '',
+      'The maintainer, and nobody else.',
+      '',
+      '## What goes wrong there?',
+      '',
+      'Nothing says which epic waits on me, so I open every one.',
+      '',
+      '## When is the board opened?',
+      '',
+      'Every morning, before the stand-up.',
+      '',
+      '## What would help most?',
+      '',
+      'A mark on the epic that waits on somebody.',
+      '',
+    ].join('\n')
+
+    await expect(
+      writingWith({ draft: overviewOverTheirQuestions }).stageDraft({
+        ...problemDefinitionDraftBriefing(),
+        answeredQuestions: FOUR_ANSWERS_SENT,
+      }),
+    ).rejects.toThrow(StageDraftIsTheAnswers)
+  })
+
+  it('keeps a document whose headings are its own and whose bodies are its own words', async () => {
     const settledSubject = [
       '# A board nobody can read',
       '',
@@ -190,9 +148,9 @@ describe('modelStageWriting, its stage draft', () => {
       '',
       'One person runs this repository, so every epic they cannot read is a day lost.',
       '',
-      '## What goes wrong there',
+      '## The cost of an unread board',
       '',
-      'Nothing says which epic is waiting, so every epic is opened.',
+      'Every epic is opened in turn, because nothing marks the one that is waiting.',
       '',
     ].join('\n')
 
@@ -281,6 +239,64 @@ describe('modelStageWriting, its stage draft', () => {
     expect(plan).toBe(conditionPlan)
   })
 
+  it("refuses a plan whose acceptance line is one of the person's answers, naming the answer", async () => {
+    const copiedAnswerPlan = [
+      '# A board nobody can read',
+      '',
+      '### M1: The waiting state on the epic',
+      '',
+      '#### D1.1: Read the waiting state',
+      '',
+      '- Acceptance criteria:',
+      '  - The maintainer, and nobody else.',
+      '',
+    ].join('\n')
+
+    const refusal = writingWith({ draft: copiedAnswerPlan }).stageDraft(deliveryPlanBriefing())
+
+    await expect(refusal).rejects.toThrow(StageDeliveryPlanIsTheAnswers)
+    await expect(refusal).rejects.toThrow('acceptance line "The maintainer, and nobody else."')
+    await expect(refusal).rejects.toThrow('would read their interview back rather than a plan')
+  })
+
+  it("refuses a plan whose milestone title is one of the person's answers", async () => {
+    const copiedAnswerTitlePlan = [
+      '# A board nobody can read',
+      '',
+      '### M1: The maintainer, and nobody else',
+      '',
+      '#### D1.1: Read the waiting state',
+      '',
+      '- Acceptance criteria:',
+      '  - The board marks the epic waiting on its maintainer.',
+      '',
+    ].join('\n')
+
+    const refusal = writingWith({ draft: copiedAnswerTitlePlan }).stageDraft(deliveryPlanBriefing())
+
+    await expect(refusal).rejects.toThrow(StageDeliveryPlanIsTheAnswers)
+    await expect(refusal).rejects.toThrow('milestone title "The maintainer, and nobody else"')
+    await expect(refusal).rejects.toThrow('would read their interview back rather than a plan')
+  })
+
+  it('keeps a plan whose milestone reuses a phrase of an answer and is written as a milestone', async () => {
+    const agentPlan = [
+      '# A board nobody can read',
+      '',
+      '### M1: Which epic waits on me',
+      '',
+      '#### D1.1: Mark the epic on the board',
+      '',
+      '- Acceptance criteria:',
+      '  - The waiting epic carries a mark naming the person it waits on.',
+      '',
+    ].join('\n')
+
+    const plan = await writingWith({ draft: agentPlan }).stageDraft(deliveryPlanBriefing())
+
+    expect(plan).toBe(agentPlan)
+  })
+
   it('refuses a plan the milestone parser reads no milestone out of, and says what the model wrote', async () => {
     await expect(
       writingWith({ draft: 'Two milestones, coming soon.' }).stageDraft(deliveryPlanBriefing()),
@@ -308,68 +324,5 @@ describe('modelStageWriting, its stage draft', () => {
         objectives: undefined,
       }),
     ).rejects.toThrow(StageWithoutObjectives)
-  })
-})
-
-describe('stageDraftPrompt', () => {
-  const prompt = stageDraftPrompt(deliveryPlanBriefing())
-
-  it('carries the answers the plan is read off, question and answer together', () => {
-    expect(prompt).toContain('The answers the person has sent you, in the order you asked:')
-    expect(prompt).toContain('Q: Who opens the board first?')
-    expect(prompt).toContain('A: The maintainer, and nobody else.')
-  })
-
-  it('names the shape the milestone parser reads', () => {
-    expect(prompt).toContain('### M1: <the name of the first milestone the person asked for>')
-    expect(prompt).toContain('#### D1.1: <one deliverable that gets that milestone to its end>')
-    expect(prompt).toContain('- Acceptance criteria:')
-    expect(prompt).toContain(
-      '<a condition that is true once this deliverable is done, in the third person or the imperative>',
-    )
-  })
-
-  it("asks for an acceptance line that is a condition, not the person's own sentence", () => {
-    expect(prompt).toContain(
-      'Every acceptance line states a condition someone could check once the deliverable is done, in the third person or the imperative',
-    )
-    expect(prompt).toContain('no acceptance line carries "I", "we", "my", "our" or "us"')
-  })
-
-  it('forbids citing a record nobody created, in the plan and in every other document', () => {
-    expect(prompt).toContain(
-      'Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist.',
-    )
-    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
-      'A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there',
-    )
-  })
-
-  it('says the plan names as many milestones as the person named, no more', () => {
-    expect(prompt).toContain('One `### M<n>` heading per milestone the person named')
-    expect(prompt).toContain('If they named two, the plan has two.')
-  })
-
-  it('asks for the draft as JSON carrying the markdown', () => {
-    expect(prompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
-  })
-
-  it('forbids a question above a heading and an answer copied out as a section body', () => {
-    const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
-
-    expect(prosePrompt).toContain(
-      'Never make a question above a heading, in its own words or in yours',
-    )
-    expect(prosePrompt).toContain('never write a "Q1", "Question 1" or "A:" label')
-    expect(prosePrompt).toContain('it is never a section body copied out as the person typed it')
-  })
-
-  it('forbids a preamble about the interview and asks for the draft as JSON carrying the markdown', () => {
-    const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
-
-    expect(prosePrompt).toContain(
-      'Do not open with a line about the interview, such as "Written from your 4 answers."',
-    )
-    expect(prosePrompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
   })
 })
