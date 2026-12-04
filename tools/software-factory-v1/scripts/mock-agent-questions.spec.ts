@@ -5,7 +5,6 @@ import type {
 } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
 import {
-  draftMarkdown,
   followUpQuestions,
   MissingFirstAttemptSourceError,
   type MockProposal,
@@ -79,7 +78,7 @@ describe('the wording the agent proposes', () => {
     ).toBeUndefined()
   })
 
-  it('offers no wording for an answer the draft does not carry', () => {
+  it('offers no wording for a draft that neither names the answer nor says anything in two', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     expect(
       proposalForDraft({
@@ -89,9 +88,108 @@ describe('the wording the agent proposes', () => {
     ).toBeUndefined()
   })
 
+  it('proposes a sentence of the draft when the draft says the answer in its own words', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    const written = 'The risk is feasibility, and nothing writes that state yet.'
+    const proposal = proposalFor({
+      questions: [questionWith(answer)],
+      markdown: ['# Draft', '', '## Risk review', '', `${written} It stays unproven.`].join('\n'),
+    })
+
+    expect(proposal.quote).toBe(written)
+    expect(proposal.heading).toBe('Risk review')
+  })
+
+  it('prefers the sentence that carries the answer over an earlier sentence of the draft', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    const proposal = proposalFor({
+      questions: [questionWith(answer)],
+      markdown: [
+        '# Draft',
+        '',
+        '## Opening',
+        '',
+        'The board is crowded, and every epic looks the same.',
+        '',
+        '## Risk review',
+        '',
+        answer,
+      ].join('\n'),
+    })
+
+    expect(proposal.quote).toBe(answer)
+    expect(proposal.heading).toBe('Risk review')
+  })
+
   it('offers no wording while the question is unanswered', () => {
     expect(
       proposalForDraft({ questions: [QUESTION], markdown: draftHolding('Nothing yet.') }),
+    ).toBeUndefined()
+  })
+
+  it('anchors the proposal to the heading of the section the sentence sits under', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    const proposal = proposalFor({
+      questions: [questionWith(answer)],
+      markdown: [
+        '# A queue that names the waiting epic',
+        '',
+        '## Risk review',
+        '',
+        `${answer} Nothing here is proven yet.`,
+        '',
+        '## Rejected options',
+        '',
+        'A second list, and a second panel.',
+      ].join('\n'),
+    })
+
+    expect(proposal.heading).toBe('Risk review')
+    expect(proposal.quote).toBe(answer)
+  })
+
+  it('anchors to the nearest heading above the sentence, not the heading the draft opens with', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    const proposal = proposalFor({
+      questions: [questionWith(answer)],
+      markdown: [
+        '# A queue that names the waiting epic',
+        '',
+        '## Risky assumptions',
+        '',
+        '### The board can be read in one pass',
+        '',
+        answer,
+      ].join('\n'),
+    })
+
+    expect(proposal.heading).toBe('The board can be read in one pass')
+  })
+
+  it('offers no wording for a sentence the draft only has inside a code sample', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    expect(
+      proposalForDraft({
+        questions: [questionWith(answer)],
+        markdown: ['# Draft', '', '## Sample', '', '```text', answer, '```'].join('\n'),
+      }),
+    ).toBeUndefined()
+  })
+
+  it('offers no wording for a sentence no heading of the draft stands over', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    expect(
+      proposalForDraft({ questions: [questionWith(answer)], markdown: `${answer}\n` }),
+    ).toBeUndefined()
+  })
+
+  it('offers no wording for a sentence the draft only has as a heading', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    expect(
+      proposalForDraft({
+        questions: [questionWith(answer)],
+        markdown: ['# Draft', '', `## ${answer}`, '', 'Nothing else.'].join('\n'),
+      }),
     ).toBeUndefined()
   })
 })
@@ -240,60 +338,5 @@ describe('the first attempt a stage without a document before it cannot make', (
     const attempt = firstAttemptFrom(LONG_URL, 'solution-exploration')
 
     expect(attempt.title).toBe(`Three options I would try, from “${LONG_URL}…”`)
-  })
-})
-
-describe('the draft the agent writes from the answers', () => {
-  it('carries every answer under the question it answered, and none for a question left open', () => {
-    expect(
-      draftMarkdown({
-        stage: 'problem-definition',
-        title: 'Waiting On Me Queue',
-        questions: [
-          questionWith('The maintainer cannot find the one epic waiting on them.'),
-          QUESTION,
-        ],
-      }),
-    ).toBe(
-      [
-        '# Waiting On Me Queue',
-        '',
-        '## Which of these would sink it?',
-        '',
-        'The maintainer cannot find the one epic waiting on them.',
-        '',
-      ].join('\n'),
-    )
-  })
-})
-
-describe('the delivery plan the agent writes', () => {
-  it('names the milestones it was given, and leaves out a deliverable whose answer names none', () => {
-    expect(
-      draftMarkdown({
-        stage: 'delivery-planning',
-        title: 'Waiting On Me Queue',
-        questions: [
-          {
-            id: 'q-milestones',
-            round: 1,
-            question: 'Which milestones?',
-            answer: 'The badge, and the queue',
-          },
-          { id: 'q-acceptance', round: 1, question: 'What is accepted?', answer: ',' },
-        ],
-      }),
-    ).toBe(
-      [
-        '# Waiting On Me Queue',
-        '',
-        '## Milestones and deliverables',
-        '',
-        '### M1: The badge',
-        '',
-        '### M2: The queue',
-        '',
-      ].join('\n'),
-    )
   })
 })

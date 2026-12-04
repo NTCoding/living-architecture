@@ -4,141 +4,21 @@ import type {
   PlanningStage,
 } from '@software-factory/planning-published-language'
 import { stageQuestionScript } from './mock-agent-question-scripts'
+import { shortenedQuote } from './shortened-quote'
 
 const MAX_QUOTED_ANSWER_LENGTH = 120
 const MAX_QUOTED_PHRASE_LENGTH = 56
 const FOLLOW_UP_ROUND = 2
 const SECTION_HEADING = /^##[ \t]+/
-// A quote is shortened so that it stops where a phrase can stop. A clause that a conjunction opens
-// and the cut ends inside says less than the clause before it, and a phrase that ends on a word that
-// cannot end one has stopped short of itself, so neither is where a shortened quote stops.
-const TRAILING_CONJUNCTIONS = new Set(['and', 'but', 'or', 'so', 'because'])
-const WORDS_THAT_CANNOT_END_A_PHRASE = new Set([
-  'the',
-  'a',
-  'an',
-  'this',
-  'that',
-  'these',
-  'those',
-  'my',
-  'your',
-  'our',
-  'their',
-  'its',
-  'any',
-  'some',
-  'every',
-  'each',
-  'no',
-  'all',
-  'both',
-  'many',
-  'much',
-  'more',
-  'most',
-  'few',
-  'such',
-  'and',
-  'but',
-  'or',
-  'so',
-  'because',
-  'if',
-  'then',
-  'than',
-  'as',
-  'which',
-  'who',
-  'whom',
-  'whose',
-  'when',
-  'where',
-  'while',
-  'is',
-  'are',
-  'was',
-  'were',
-  'be',
-  'been',
-  'being',
-  'have',
-  'has',
-  'had',
-  'do',
-  'does',
-  'did',
-  'will',
-  'would',
-  'can',
-  'could',
-  'should',
-  'must',
-  'may',
-  'might',
-  'shall',
-])
-// A clause is only worth dropping when what is left of the quote still carries most of it.
-const SHARE_KEPT_WHEN_CLAUSE_IS_DROPPED = 0.5
-const SEPARATORS = ' ,;:—–'
 
-function firstSentenceOf(answer: string): string {
+export function firstSentenceOf(answer: string): string {
   const trimmed = answer.trim()
   const end = trimmed.search(/[.!?](\s|$)/u)
   return end === -1 ? trimmed : trimmed.slice(0, end + 1)
 }
 
-function withoutTrailingPunctuation(sentence: string): string {
+export function withoutTrailingPunctuation(sentence: string): string {
   return sentence.trim().replace(/[.!?]$/u, '')
-}
-
-/** The end of the last whole word that fits, so a shortened quote never stops in the middle of one. */
-function wordBoundaryAt(sentence: string, limit: number): number {
-  const boundaryBefore = sentence.lastIndexOf(' ', limit)
-  if (boundaryBefore !== -1) {
-    return boundaryBefore
-  }
-  const boundaryAfter = sentence.indexOf(' ', limit)
-  return boundaryAfter === -1 ? sentence.length : boundaryAfter
-}
-
-function bareWord(word: string): string {
-  return word.replaceAll(/[^a-z']/giu, '').toLowerCase()
-}
-
-function endsAPhrase(word: string): boolean {
-  return !WORDS_THAT_CANNOT_END_A_PHRASE.has(bareWord(word))
-}
-
-/** The words up to the last one that can end a phrase, so the quote does not stop short of itself. */
-function withoutWordThatCannotEndAPhrase(phrase: string): string {
-  const words = phrase.split(' ')
-  return words.slice(0, words.findLastIndex(endsAPhrase) + 1).join(' ')
-}
-
-function withoutUnfinishedClause(cut: string): string {
-  const words = cut.split(' ')
-  const clauseStart = words.findLastIndex((word) => TRAILING_CONJUNCTIONS.has(bareWord(word)))
-  if (clauseStart === -1) {
-    return cut
-  }
-  const kept = words.slice(0, clauseStart).join(' ')
-  return kept.length < cut.length * SHARE_KEPT_WHEN_CLAUSE_IS_DROPPED ? cut : kept
-}
-
-function withoutTrailingSeparators(phrase: string): string {
-  const characters = [...phrase]
-  const lastKept = characters.findLastIndex((character) => !SEPARATORS.includes(character))
-  return characters.slice(0, lastKept + 1).join('')
-}
-
-function shortenedQuote(sentence: string, limit: number): string {
-  if (sentence.length <= limit) {
-    return sentence
-  }
-  const cut = sentence.slice(0, wordBoundaryAt(sentence, limit))
-  const finished = withoutWordThatCannotEndAPhrase(withoutUnfinishedClause(cut))
-  return `${withoutTrailingSeparators(finished)}…`
 }
 
 function quoteOf(answer: string): string {
@@ -148,7 +28,10 @@ function quoteOf(answer: string): string {
   )
 }
 
-function answerTo(questions: readonly PlanningQuestion[], questionId: string): string | undefined {
+export function answerTo(
+  questions: readonly PlanningQuestion[],
+  questionId: string,
+): string | undefined {
   return questions.find((question) => question.id === questionId)?.answer
 }
 
@@ -239,12 +122,78 @@ export function followUpQuestions(input: {
 }
 
 interface ProposedPassage {
-  readonly question: string
+  readonly heading: string
   readonly quote: string
   readonly wordings: readonly [string, string]
 }
 
-function asSentence(text: string): string {
+interface DraftProse {
+  readonly heading: string | undefined
+  readonly line: string
+}
+
+interface DraftSentence {
+  readonly heading: string | undefined
+  readonly sentence: string
+}
+
+interface ProseScan {
+  readonly insideCodeFence: boolean
+  readonly heading: string | undefined
+  readonly prose: readonly DraftProse[]
+}
+
+const HEADING_MARKER = /^#{1,6}[ \t]+/u
+const CODE_FENCE_MARKER = '```'
+const SENTENCE_BREAK = /(?<=[.!?])\s+/u
+
+function headingTextOf(trimmed: string): string | undefined {
+  if (!HEADING_MARKER.test(trimmed)) {
+    return undefined
+  }
+  return trimmed.replace(HEADING_MARKER, '').trim()
+}
+
+function scanProseLine(scan: ProseScan, rawLine: string): ProseScan {
+  const trimmed = rawLine.trim()
+  if (trimmed.startsWith(CODE_FENCE_MARKER)) {
+    return { ...scan, insideCodeFence: !scan.insideCodeFence }
+  }
+  if (scan.insideCodeFence || trimmed.length === 0) {
+    return scan
+  }
+  const heading = headingTextOf(trimmed)
+  if (heading !== undefined) {
+    return { ...scan, heading }
+  }
+  return { ...scan, prose: [...scan.prose, { heading: scan.heading, line: trimmed }] }
+}
+
+/**
+ * The draft's own prose, line by line, each with the heading it stands under. A passage a comment
+ * can be anchored to is one of these lines: the heading is a heading the draft really has, and the
+ * sentence is one the draft really says, so the margin finds both where the draft puts them. Code
+ * samples and headings are no prose, because a reader looking for the passage cannot be sent there.
+ */
+function draftProseOf(markdown: string): readonly DraftProse[] {
+  return markdown.split('\n').reduce<ProseScan>(scanProseLine, {
+    insideCodeFence: false,
+    heading: undefined,
+    prose: [],
+  }).prose
+}
+
+function sentencePartsOf(line: string): readonly string[] {
+  return line.split(SENTENCE_BREAK)
+}
+
+function sentenceOfProse(prose: readonly DraftProse[]): readonly DraftSentence[] {
+  return prose.flatMap((entry) =>
+    sentencePartsOf(entry.line).map((sentence) => ({ heading: entry.heading, sentence })),
+  )
+}
+
+export function asSentence(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 }
 
@@ -267,19 +216,32 @@ function proposedWordings(sentence: string): readonly [string, string] | undefin
   return [asSentence(opening), asSentence(closing)]
 }
 
-function proposedPassageOf(
-  question: PlanningQuestion,
-  markdown: string,
-): ProposedPassage | undefined {
-  if (question.answer === undefined) {
+function proposedPassageOf(sentence: DraftSentence): ProposedPassage | undefined {
+  const heading = sentence.heading
+  if (heading === undefined) {
     return undefined
   }
-  const quote = firstSentenceOf(question.answer)
-  const wordings = markdown.includes(quote) ? proposedWordings(quote) : undefined
+  const wordings = proposedWordings(sentence.sentence)
   if (wordings === undefined) {
     return undefined
   }
-  return { question: question.question, quote, wordings }
+  return { heading, quote: sentence.sentence, wordings }
+}
+
+function firstProposedPassage(
+  sentences: readonly DraftSentence[],
+  matches: (sentence: DraftSentence) => boolean,
+): ProposedPassage | undefined {
+  return sentences.reduce<ProposedPassage | undefined>(
+    (found, sentence) => found ?? (matches(sentence) ? proposedPassageOf(sentence) : undefined),
+    undefined,
+  )
+}
+
+function answeredQuotes(questions: readonly PlanningQuestion[]): readonly string[] {
+  return questions.flatMap((question) =>
+    question.answer === undefined ? [] : [firstSentenceOf(question.answer)],
+  )
 }
 
 export interface MockProposal {
@@ -289,24 +251,29 @@ export interface MockProposal {
 }
 
 /**
- * The agent's one proposal per draft. It names a sentence of the draft that carries an answer the
- * person wrote as two clauses and offers each clause as a shorter wording, so both alternatives are
- * the person's own words and neither is made up. A draft whose answers hold no such sentence
- * carries no proposal, because there is no pair of alternatives to offer.
+ * The agent's one proposal per draft. It quotes a sentence the draft really says and names the
+ * heading the draft really puts that sentence under, so the margin finds both where the draft has
+ * them. The sentence it prefers is one that carries an answer the person wrote, because then both
+ * alternatives are the person's own words; a draft that says the answers in its own words instead
+ * gets the first sentence of its prose that can be said in two, and a draft with no such sentence
+ * gets no proposal, because there is no pair of alternatives to offer.
  */
 export function proposalForDraft(input: {
   readonly questions: readonly PlanningQuestion[]
   readonly markdown: string
 }): MockProposal | undefined {
-  const passage = input.questions
-    .map((question) => proposedPassageOf(question, input.markdown))
-    .find((candidate): candidate is ProposedPassage => candidate !== undefined)
+  const sentences = sentenceOfProse(draftProseOf(input.markdown))
+  const quotes = answeredQuotes(input.questions)
+  const passage =
+    firstProposedPassage(sentences, (sentence) =>
+      quotes.some((quote) => sentence.sentence.includes(quote)),
+    ) ?? firstProposedPassage(sentences, () => true)
   if (passage === undefined) {
     return undefined
   }
   return {
     quote: passage.quote,
-    heading: passage.question,
+    heading: passage.heading,
     body: [
       'I can say that sentence in two shorter ones instead, and both say less than it does:',
       '',
@@ -316,119 +283,4 @@ export function proposalForDraft(input: {
       'Take either of them, or tell me what I cannot do instead.',
     ].join('\n'),
   }
-}
-
-const MILESTONE_ANSWERS_QUESTION_ID = 'q-milestones'
-const DELIVERABLE_QUESTION_IDS = ['q-acceptance', 'q-order', 'q-cut'] as const
-const MILESTONE_COUNT_CLAUSE = /^(one|two|three|four|five|\d+)\s+milestones?$/iu
-// A name is split on its comma or on the word joining two names. One space either side of that
-// word is enough, because every clause is trimmed before it is named.
-const NAME_SEPARATOR = /,|\sand\s/u
-
-function clauseTitles(answer: string): readonly string[] {
-  return answer
-    .split(NAME_SEPARATOR)
-    .map(withoutTrailingPunctuation)
-    .filter((clause) => clause.length > 0)
-}
-
-function milestoneTitles(questions: readonly PlanningQuestion[]): readonly string[] {
-  const answer = answerTo(questions, MILESTONE_ANSWERS_QUESTION_ID)
-  if (answer === undefined) {
-    return []
-  }
-  const clauses = clauseTitles(answer)
-  const first = clauses[0]
-  const named =
-    first !== undefined && MILESTONE_COUNT_CLAUSE.test(first) ? clauses.slice(1) : clauses
-  return named.map(asSentence)
-}
-
-interface DeliveryDeliverable {
-  readonly title: string
-  readonly acceptance: string
-}
-
-function deliverablesOf(questions: readonly PlanningQuestion[]): readonly DeliveryDeliverable[] {
-  return DELIVERABLE_QUESTION_IDS.flatMap((questionId) => {
-    const answer = answerTo(questions, questionId)
-    if (answer === undefined) {
-      return []
-    }
-    const title = clauseTitles(firstSentenceOf(answer))[0]
-    return title === undefined ? [] : [{ title: asSentence(title), acceptance: answer }]
-  })
-}
-
-function milestoneIndexOf(
-  position: number,
-  deliverableCount: number,
-  milestoneCount: number,
-): number {
-  return Math.floor((position * milestoneCount) / deliverableCount)
-}
-
-function deliverableMarkdown(
-  deliverable: DeliveryDeliverable,
-  milestoneOrdinal: number,
-  position: number,
-): readonly string[] {
-  return [
-    `#### D${String(milestoneOrdinal)}.${String(position + 1)}: ${deliverable.title}`,
-    '',
-    '- Acceptance criteria:',
-    `  - ${deliverable.acceptance}`,
-    '',
-  ]
-}
-
-function deliveryPlanMarkdown(input: {
-  readonly title: string
-  readonly questions: readonly PlanningQuestion[]
-}): string {
-  const milestones = milestoneTitles(input.questions)
-  const deliverables = deliverablesOf(input.questions)
-  const sections = milestones.flatMap((milestone, milestoneIndex) => {
-    const assigned = deliverables.filter(
-      (_deliverable, position) =>
-        milestoneIndexOf(position, deliverables.length, milestones.length) === milestoneIndex,
-    )
-    return [
-      `### M${String(milestoneIndex + 1)}: ${milestone}`,
-      '',
-      ...assigned.flatMap((deliverable, position) =>
-        deliverableMarkdown(deliverable, milestoneIndex + 1, position),
-      ),
-    ]
-  })
-  return [
-    `# ${input.title}`,
-    '',
-    '## Milestones and deliverables',
-    '',
-    ...sections,
-  ].join('\n')
-}
-
-function answersMarkdown(input: {
-  readonly title: string
-  readonly questions: readonly PlanningQuestion[]
-}): string {
-  const sections = input.questions.flatMap((question) =>
-    question.answer === undefined ? [] : [`## ${question.question}\n\n${question.answer}\n`],
-  )
-  return sections.length === 0
-    ? `# ${input.title}\n`
-    : `# ${input.title}\n\n${sections.join('\n')}`
-}
-
-export function draftMarkdown(input: {
-  readonly stage: PlanningStage
-  readonly title: string
-  readonly questions: readonly PlanningQuestion[]
-}): string {
-  if (input.stage === 'delivery-planning') {
-    return deliveryPlanMarkdown(input)
-  }
-  return answersMarkdown(input)
 }
