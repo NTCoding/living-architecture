@@ -20,6 +20,7 @@ import type {
 import { writeGitPrdQuestionsFiles } from '@software-factory/planning-use-cases/node'
 import { servedAndCompleted, type AgentRequestCompletion } from './agent-request-completion'
 import { openingFirstAttempt, proposalForDraft } from './mock-agent-questions'
+import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './model-stage-writing'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
 import { stageHasStageFile, stageInstructionsOf } from './stage-instructions'
 import type {
@@ -244,6 +245,23 @@ function answersBriefingOf(pending: StageWorkPending): StageDraftBriefing {
 
 function followUpBriefingOf(pending: StageWorkPending): StageFollowUpBriefing {
   return answersBriefingOf(pending)
+}
+
+/**
+ * The prompt the stage's next move is written from. The agent that answers a stage outside the run is
+ * handed the words the model inside the run is asked, so an answer written by hand is the answer the
+ * run would have written itself.
+ * @riviere-role main
+ */
+export function stageWorkPromptOf(pending: StageWorkPending): string {
+  switch (pending.move) {
+    case 'opening round':
+      return stageQuestionPrompt(stageQuestionBriefingOf(pending))
+    case 'follow-up round':
+      return stageFollowUpPrompt(followUpBriefingOf(pending))
+    case 'draft':
+      return stageDraftPrompt(answersBriefingOf(pending))
+  }
 }
 
 function stageMovedRequestOf(working: StageUnderWork): {

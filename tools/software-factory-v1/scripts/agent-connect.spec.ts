@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -14,13 +14,10 @@ import {
   GitFilesystemPlanningStorageClient,
   readGitPrdQuestionsFiles,
 } from '@software-factory/planning-use-cases/node'
-import { StageQuestionCliFailed } from './ai-cli-stage-question-answering'
 import {
-  agentConnectCliOf,
   artifactsDirectoryOf,
   parseAgentConnectOptions,
   runAgentConnect,
-  UnreadableAgentConnectArgs,
   UnreadableAgentConnectOption,
   type AgentConnectPass,
 } from './agent-connect'
@@ -29,6 +26,16 @@ const EPIC_SLUG = 'agent-connect-check'
 const STAGE_DIRECTORY = 'problem-definition'
 const PRODUCED_DOC_TYPE = 'problem-definition'
 const NOTHING_TO_WAIT_FOR = 'No stage is waiting on the agent.'
+const SKILL_LINE = `Agent skill: ${path.join(
+  process.cwd(),
+  '.agents',
+  'skills',
+  'connect-to-factory',
+  'SKILL.md',
+)}`
+const ANSWER_FILE_PREFIX = 'Answer file: '
+const ANSWER_FILE_NAME = '.agent-answer.json'
+const OPENING_QUESTIONS_PROMPT_LINE = 'Write the 4 questions this stage opens on, for this epic.'
 
 const DRAFT_MARKDOWN = [
   '# Problem Definition: Agent Connect Check',
@@ -39,33 +46,26 @@ const DRAFT_MARKDOWN = [
   '',
 ].join('\n')
 
-const OPENING_ROUND_ANSWER = JSON.stringify({
+const OPENING_ROUND_ANSWER = {
   questions: [
     { id: 'q-who', question: 'Who has the problem?', why: 'The draft names them.' },
     { id: 'q-what', question: 'What goes wrong?', why: 'The draft names it.' },
     { id: 'q-where', question: 'Where does it happen?', why: 'The draft says where.' },
     { id: 'q-why', question: 'Why does it matter?', why: 'The draft says why.' },
   ],
-})
+}
 
-const FOLLOW_UP_ROUND_ANSWER = JSON.stringify({
-  questions: [
-    { id: 'q-signs-off', question: 'Who signs off?', why: 'The draft names them.' },
-    { id: 'q-noticed', question: 'When did you notice it?', why: 'The draft opens there.' },
-  ],
-})
-
-const SHORT_ROUND_ANSWER = JSON.stringify({
+const SHORT_ROUND_ANSWER = {
   questions: [
     { id: 'q-who', question: 'Who has the problem?', why: 'The draft names them.' },
     { id: 'q-what', question: 'What goes wrong?', why: 'The draft names it.' },
   ],
-})
+}
 
-class BridgeStoppedAfterOnePass extends Error {
-  constructor() {
-    super('The test stopped the bridge after its first pass.')
-    this.name = 'BridgeStoppedAfterOnePass'
+class AnswerFileNotPrinted extends Error {
+  constructor(lines: readonly string[]) {
+    super(`The run printed no answer file. It said:\n\n${lines.join('\n')}`)
+    this.name = 'AnswerFileNotPrinted'
   }
 }
 
@@ -79,11 +79,6 @@ interface SeededEpic {
 interface EpicSeed {
   readonly questions: readonly PlanningStageQuestions[]
   readonly job: AgentRequestJob
-}
-
-interface Assistant {
-  readonly executable: string
-  readonly promptHandedToIt: () => string
 }
 
 function makeTempDir(prefix: string): string {
@@ -164,58 +159,46 @@ function followedUpQuestions(): PlanningStageQuestions {
   }
 }
 
-function assistantAnswering(answer: string): Assistant {
-  const directory = makeTempDir('sf-agent-connect-cli-')
-  const executable = path.join(directory, 'agent-cli')
-  const promptFilePath = path.join(directory, 'prompt.txt')
-  writeFileSync(
-    executable,
-    `#!/usr/bin/env node
-const fs = await import('node:fs')
-let stdin = ''
-process.stdin.setEncoding('utf8')
-process.stdin.on('data', (chunk) => {
-  stdin += chunk
-})
-process.stdin.on('end', () => {
-  fs.writeFileSync(${JSON.stringify(promptFilePath)}, stdin)
-  process.stdout.write(${JSON.stringify(answer)})
-})
-`,
-  )
-  chmodSync(executable, 0o755)
-  return {
-    executable,
-    promptHandedToIt: () => readFileSync(promptFilePath, 'utf8'),
-  }
-}
-
 function emptyPlanningDirectory(): string {
   const artifactsDirectory = path.join(makeTempDir('sf-agent-connect-empty-'), 'PRDs')
   mkdirSync(artifactsDirectory, { recursive: true })
   return artifactsDirectory
 }
 
-function recordingReport(lines: string[]): (line: string) => void {
-  return (line) => lines.push(line)
-}
-
-function neverPause(): Promise<void> {
-  throw new BridgeStoppedAfterOnePass()
-}
-
-async function runOnce(
-  artifactsDirectory: string,
+function runBridge(
+  argv: readonly string[],
   environment: Readonly<Record<string, string | undefined>>,
-): Promise<{ readonly pass: AgentConnectPass; readonly lines: readonly string[] }> {
-  const lines: string[] = []
-  const pass = await runAgentConnect({
-    argv: ['--once', '--artifacts-dir', artifactsDirectory],
-    environment,
-    pauseBetweenPasses: neverPause,
-    report: recordingReport(lines),
-  })
-  return { pass, lines }
+): Promise<AgentConnectPass> {
+  return runAgentConnect({ argv, environment })
+}
+
+function runInDirectory(artifactsDirectory: string): Promise<AgentConnectPass> {
+  return runBridge(['--artifacts-dir', artifactsDirectory], {})
+}
+
+function answerPathPrintedIn(lines: readonly string[]): string {
+  const printed = lines.find((line) => line.startsWith(ANSWER_FILE_PREFIX))
+  if (printed === undefined) {
+    throw new AnswerFileNotPrinted(lines)
+  }
+  return printed.slice(ANSWER_FILE_PREFIX.length)
+}
+
+function writeAnswer(answerPath: string, answer: unknown): void {
+  writeFileSync(answerPath, JSON.stringify(answer))
+}
+
+interface RefusedAnswer {
+  readonly seeded: SeededEpic
+  readonly answerPath: string
+  readonly pass: AgentConnectPass
+}
+
+async function refusedAnswer(): Promise<RefusedAnswer> {
+  const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+  const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+  writeAnswer(answerPath, SHORT_ROUND_ANSWER)
+  return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
 }
 
 async function questionsReadFrom(seeded: SeededEpic) {
@@ -235,52 +218,60 @@ describe('runAgentConnect', () => {
     }
   })
 
-  it('asks the agent CLI for the round a stage opens on and writes that round down', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const assistant = assistantAnswering(OPENING_ROUND_ANSWER)
+  it('names the handbook and says no stage waits when the planning directory holds no epic', async () => {
+    const pass = await runInDirectory(emptyPlanningDirectory())
 
-    const { pass, lines } = await runOnce(seeded.artifactsDirectory, {
-      AGENT_CONNECT_CLI: assistant.executable,
-    })
-
-    expect(pass).toStrictEqual({
-      lines: [`asked ${STAGE_DIRECTORY} of ${EPIC_SLUG} its opening round`],
-      exitCode: 0,
-    })
-    expect(lines).toStrictEqual(pass.lines)
-    expect(assistant.promptHandedToIt()).toContain(
-      'Write the 4 questions this stage opens on, for this epic.',
-    )
-    expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
+    expect(pass).toStrictEqual({ lines: [SKILL_LINE, NOTHING_TO_WAIT_FOR], exitCode: 0 })
   })
 
-  it('asks the agent CLI for the follow-up round a stage waits for', async () => {
-    const seeded = await seedEpic({ questions: [openedQuestions()], job: 'stage-moved' })
-    const assistant = assistantAnswering(FOLLOW_UP_ROUND_ANSWER)
+  it('prints the prompt of the waiting stage, the handbook and the file the answer goes in', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
 
-    const { pass, lines } = await runOnce(seeded.artifactsDirectory, {
-      AGENT_CONNECT_CLI: assistant.executable,
+    const pass = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(pass.lines).toHaveLength(3)
+    expect(pass.lines.at(0)).toBe(SKILL_LINE)
+    expect(pass.lines.at(1)).toContain(OPENING_QUESTIONS_PROMPT_LINE)
+    expect({ exitCode: pass.exitCode, answerFile: pass.lines.at(2) }).toStrictEqual({
+      exitCode: 0,
+      answerFile: `${ANSWER_FILE_PREFIX}${path.join(
+        seeded.artifactsDirectory,
+        EPIC_SLUG,
+        ANSWER_FILE_NAME,
+      )}`,
     })
+  })
 
-    expect(pass.exitCode).toBe(0)
-    expect(lines).toStrictEqual([`asked ${STAGE_DIRECTORY} of ${EPIC_SLUG} a second round`])
-    expect(assistant.promptHandedToIt()).toContain('Write the 2 questions you still need answered')
-    expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(6)
+  it('writes the answer it was handed into the epic and takes the answer file away', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+    writeAnswer(answerPath, OPENING_ROUND_ANSWER)
+
+    const pass = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(pass).toStrictEqual({
+      lines: [
+        `Wrote the answer: asked ${STAGE_DIRECTORY} of ${EPIC_SLUG} its opening round`,
+        SKILL_LINE,
+        NOTHING_TO_WAIT_FOR,
+      ],
+      exitCode: 0,
+    })
+    expect(existsSync(answerPath)).toBe(false)
+    expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
   })
 
   it('writes the document of a stage that waits for its draft, with its comment and edit', async () => {
     const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
-    const assistant = assistantAnswering(JSON.stringify({ draft: DRAFT_MARKDOWN }))
+    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+    writeAnswer(answerPath, { draft: DRAFT_MARKDOWN })
 
-    const { pass, lines } = await runOnce(seeded.artifactsDirectory, {
-      AGENT_CONNECT_CLI: assistant.executable,
-    })
+    const pass = await runInDirectory(seeded.artifactsDirectory)
 
-    expect(pass).toStrictEqual({
-      lines: [`drafted ${PRODUCED_DOC_TYPE} of ${EPIC_SLUG} and proposed a wording`],
-      exitCode: 0,
-    })
-    expect(lines).toStrictEqual(pass.lines)
+    expect(pass.lines.at(0)).toBe(
+      `Wrote the answer: drafted ${PRODUCED_DOC_TYPE} of ${EPIC_SLUG} and proposed a wording`,
+    )
+    expect(existsSync(answerPath)).toBe(false)
     const workspace = await workspaceOf(seeded)
     expect(
       workspace.documents.find((document) => document.docType === PRODUCED_DOC_TYPE),
@@ -292,82 +283,49 @@ describe('runAgentConnect', () => {
     }).toStrictEqual({ threads: 1, agentEdits: 1, agentRequests: [] })
   })
 
-  it('says so when no stage waits on the agent', async () => {
-    const assistant = assistantAnswering(OPENING_ROUND_ANSWER)
+  it('prints what the stage refused and asks for the answer again', async () => {
+    const { answerPath, pass } = await refusedAnswer()
 
-    const { pass, lines } = await runOnce(emptyPlanningDirectory(), {
-      AGENT_CONNECT_CLI: assistant.executable,
+    expect(pass.lines).toHaveLength(4)
+    expect(pass.lines.at(0)).toBe('A stage opens on 4 questions, and this answer has 2.')
+    expect(pass.lines.slice(1, 3)).toStrictEqual([
+      SKILL_LINE,
+      expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
+    ])
+    expect({ exitCode: pass.exitCode, answerFile: pass.lines.at(3) }).toStrictEqual({
+      exitCode: 1,
+      answerFile: `${ANSWER_FILE_PREFIX}${answerPath}`,
     })
-
-    expect(pass).toStrictEqual({ lines: [NOTHING_TO_WAIT_FOR], exitCode: 0 })
-    expect(lines).toStrictEqual([NOTHING_TO_WAIT_FOR])
   })
 
-  it('says what the stage refused and leaves everything as it was', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const assistant = assistantAnswering(SHORT_ROUND_ANSWER)
+  it('leaves the epic and the answer file as they were when the stage refuses the answer', async () => {
+    const { seeded, answerPath } = await refusedAnswer()
 
-    const { pass, lines } = await runOnce(seeded.artifactsDirectory, {
-      AGENT_CONNECT_CLI: assistant.executable,
-    })
-
-    expect(pass).toStrictEqual({
-      lines: ['A stage opens on 4 questions, and this answer has 2.'],
-      exitCode: 1,
-    })
-    expect(lines).toStrictEqual(pass.lines)
+    expect(existsSync(answerPath)).toBe(true)
     expect(await questionsReadFrom(seeded)).toStrictEqual([])
     expect((await workspaceOf(seeded)).agentRequests).toStrictEqual([
       { job: 'stage-moved', stage: STAGE_DIRECTORY },
     ])
   })
 
-  it('fails when the agent CLI arguments are not a JSON array of strings', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-
-    await expect(
-      runOnce(seeded.artifactsDirectory, { AGENT_CONNECT_ARGS: '{"--print":true}' }),
-    ).rejects.toThrow(UnreadableAgentConnectArgs)
-  })
-
-  it('fails when the agent CLI arguments are not JSON at all', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-
-    await expect(
-      runOnce(seeded.artifactsDirectory, { AGENT_CONNECT_ARGS: '--print --mode text' }),
-    ).rejects.toThrow(UnreadableAgentConnectArgs)
-  })
-
-  it('fails when the agent CLI is not on this machine', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-
-    await expect(
-      runOnce(seeded.artifactsDirectory, { AGENT_CONNECT_CLI: 'no-such-agent-cli-at-all' }),
-    ).rejects.toThrow(StageQuestionCliFailed)
-  })
-
-  it('says its first pass out loud, then waits, and holds its tongue while nothing changes', async () => {
-    const lines: string[] = []
-    const pauses = { count: 0 }
-    const pauseBetweenPasses = async (): Promise<void> => {
-      pauses.count += 1
-      if (pauses.count === 2) {
-        throw new BridgeStoppedAfterOnePass()
-      }
-    }
-
-    await expect(
-      runAgentConnect({
-        argv: ['--artifacts-dir', emptyPlanningDirectory()],
-        environment: {},
-        pauseBetweenPasses,
-        report: recordingReport(lines),
-      }),
-    ).rejects.toThrow(BridgeStoppedAfterOnePass)
-    expect({ pauses: pauses.count, lines }).toStrictEqual({
-      pauses: 2,
-      lines: [NOTHING_TO_WAIT_FOR],
+  it('reads the planning directory the environment names when the run names none', async () => {
+    const pass = await runBridge([], {
+      FACTORY_ARTIFACTS_DIR: emptyPlanningDirectory(),
     })
+
+    expect(pass).toStrictEqual({ lines: [SKILL_LINE, NOTHING_TO_WAIT_FOR], exitCode: 0 })
+  })
+
+  it('refuses an answer file that is not JSON and leaves the epic as it was', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+    writeFileSync(answerPath, '{"questions": [')
+
+    await expect(runInDirectory(seeded.artifactsDirectory)).rejects.toThrow(
+      /is not JSON, so the stage it answers cannot be written/,
+    )
+    expect(existsSync(answerPath)).toBe(true)
+    expect(await questionsReadFrom(seeded)).toStrictEqual([])
   })
 })
 
@@ -397,40 +355,20 @@ describe('artifactsDirectoryOf', () => {
   })
 })
 
-describe('agentConnectCliOf', () => {
-  it('asks pi, with the arguments pi is asked with, when the run names no agent', () => {
-    expect(agentConnectCliOf({})).toStrictEqual({
-      command: 'pi',
-      args: [
-        '--print',
-        '--mode',
-        'text',
-        '--model',
-        'opencode-go/deepseek-v4.1-flash',
-        '--thinking',
-        'high',
-        '--no-tools',
-      ],
-      timeoutSeconds: 180,
-    })
-  })
-
-  it('asks the agent CLI the run names, with the arguments the run names', () => {
-    expect(
-      agentConnectCliOf({
-        AGENT_CONNECT_CLI: 'claude',
-        AGENT_CONNECT_ARGS: '["--print"]',
-      }),
-    ).toStrictEqual({ command: 'claude', args: ['--print'], timeoutSeconds: 180 })
-  })
-})
-
 describe('parseAgentConnectOptions', () => {
-  it('reads --once as the run that stops after its first pass, and no flag as the run that keeps going', () => {
-    expect({
-      keepsGoing: parseAgentConnectOptions({ argv: [], environment: {} }).once,
-      stopsAfterOnePass: parseAgentConnectOptions({ argv: ['--once'], environment: {} }).once,
-    }).toStrictEqual({ keepsGoing: false, stopsAfterOnePass: true })
+  it('reads the planning directory the run names', () => {
+    expect(
+      parseAgentConnectOptions({
+        argv: ['--artifacts-dir', 'a/planning/directory'],
+        environment: {},
+      }),
+    ).toStrictEqual({ artifactsDirectory: path.resolve('a/planning/directory') })
+  })
+
+  it('refuses the option of the loop the bridge no longer runs', () => {
+    expect(() => parseAgentConnectOptions({ argv: ['--once'], environment: {} })).toThrow(
+      UnreadableAgentConnectOption,
+    )
   })
 
   it('refuses an option that is no option of the bridge', () => {
