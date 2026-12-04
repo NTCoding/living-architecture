@@ -18,6 +18,7 @@ const REPOSITORY_ROOT = path.resolve(FACTORY_ROOT, '../..')
 const BFF_ENTRYPOINT = path.join(FACTORY_ROOT, 'apps', 'bff', 'src', 'shell', 'main.ts')
 const AGENT_ENTRYPOINT = path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts')
 const SEED_ENTRYPOINT = path.join(FACTORY_ROOT, 'scripts', 'seed-sandbox.ts')
+const AGENT_SKILL_FILE = path.join(FACTORY_ROOT, 'skills', 'connect-to-factory', 'SKILL.md')
 const WEB_APP_PROJECT = '@software-factory/web'
 const LOOPBACK_HOST = '127.0.0.1'
 const NODE_SOURCE_CONDITION = '--conditions=@living-architecture/source'
@@ -119,7 +120,7 @@ export function announcementOf(
 ): readonly string[] {
   return [
     `The factory is up at ${addressOf(plan)}.`,
-    agentLineOf(plan.agent),
+    ...agentLinesOf(plan.agent),
     dataLineOf(plan),
     issuesLineOf(plan),
     epicLineOf(plan, epicToOpenOf(epicSlugs)),
@@ -189,12 +190,15 @@ function agentCommandsOf(plan: FactoryFullPlan): readonly FactoryFullCommand[] {
   }
 }
 
-function agentLineOf(agent: FactoryAgentChoice): string {
+function agentLinesOf(agent: FactoryAgentChoice): readonly string[] {
   switch (agent) {
     case 'pi':
-      return 'Agent: pi, started by this run for testing.'
+      return ['Agent: pi, started by this run for testing.']
     case 'connected':
-      return 'Agent: the agent you connect. You run `pnpm agent-connect` beside this run.'
+      return [
+        'Agent: the agent you connect. You run `pnpm agent-connect` beside this run.',
+        `Agent skill: ${AGENT_SKILL_FILE}`,
+      ]
   }
 }
 

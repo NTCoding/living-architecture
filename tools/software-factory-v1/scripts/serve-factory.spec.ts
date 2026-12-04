@@ -24,6 +24,7 @@ const FACTORY_DIRECTORY = path.resolve(process.cwd(), 'tools/software-factory-v1
 const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_DIRECTORY, 'artifacts/planning/PRDs')
 const BFF_ENTRYPOINT = path.join(FACTORY_DIRECTORY, 'apps/bff/src/shell/main.ts')
 const AGENT_ENTRYPOINT = path.join(FACTORY_DIRECTORY, 'scripts/mock-agent.ts')
+const AGENT_SKILL_FILE = path.join(FACTORY_DIRECTORY, 'skills/connect-to-factory/SKILL.md')
 const SCRIPTED_SANDBOX_JSON_RUN: readonly string[] = [
   '--agent=pi',
   '--data=sandbox',
@@ -221,6 +222,7 @@ describe('announcementOf', () => {
     expect(announcementOf(planOf(['--live']), ['software-factory-ux'])).toStrictEqual([
       'The factory is up at http://127.0.0.1:4848/.',
       'Agent: the agent you connect. You run `pnpm agent-connect` beside this run.',
+      `Agent skill: ${AGENT_SKILL_FILE}`,
       `Data: ${LIVE_ARTIFACTS_DIRECTORY}, the real PRDs`,
       'Issues: GitHub, in this repository',
       'Epic to open: http://127.0.0.1:4848/epics/software-factory-ux',
@@ -249,10 +251,10 @@ describe('announcementOf', () => {
 
   it('opens the first epic when the sandbox seeded no demo epic', () => {
     const plan = planOf(['--live'])
-    expect(announcementOf(plan, ['eclair-filters', 'pr-architecture-diff-summaries'])[4]).toBe(
+    expect(announcementOf(plan, ['eclair-filters', 'pr-architecture-diff-summaries'])[5]).toBe(
       'Epic to open: http://127.0.0.1:4848/epics/eclair-filters',
     )
-    expect(announcementOf(plan, [])[4]).toBe('No epic yet: create one in the app.')
+    expect(announcementOf(plan, [])[5]).toBe('No epic yet: create one in the app.')
   })
 })
 
