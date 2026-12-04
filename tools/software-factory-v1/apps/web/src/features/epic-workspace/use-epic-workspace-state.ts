@@ -5,6 +5,7 @@ import type {
   FactoryMilestoneTicketsData,
 } from '../../runtime/factory-client'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { isEpicNotFoundError } from '../../runtime/epic-not-found'
 import type { EpicSwitcherItem } from './epic-workspace-header'
 import type { DocumentSaveState } from './planning-doc-editor'
 
@@ -74,6 +75,12 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
       })
       setMilestones(milestoneResult)
     } catch (error) {
+      if (isEpicNotFoundError(error)) {
+        setWorkspace(undefined)
+        setMilestones(undefined)
+        setErrorMessage(undefined)
+        return
+      }
       setErrorMessage(error instanceof Error ? error.message : 'Unable to load epic workspace.')
     } finally {
       setLoading(false)

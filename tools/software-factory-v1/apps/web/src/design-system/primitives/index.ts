@@ -18,7 +18,12 @@ export {
   type FlowNodeStripProps,
 } from './flow-node-strip'
 export { GlassPanel, type GlassPanelProps } from './glass-panel'
-export { LayerRail, type LayerRailNavItem, type LayerRailProps } from './layer-rail'
+export {
+  LayerRail,
+  type LayerRailDisabledNavItem,
+  type LayerRailNavItem,
+  type LayerRailProps,
+} from './layer-rail'
 export { Modal, type ModalProps } from './modal'
 export {
   SegmentedControl,

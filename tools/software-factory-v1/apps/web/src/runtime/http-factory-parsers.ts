@@ -24,6 +24,7 @@ import type {
 } from './factory-client'
 
 const CONFLICT_STATUS = 409
+const NOT_FOUND_STATUS = 404
 
 const ticketAvailabilitySchema = z.union([
   z.object({ status: z.literal('available') }),
@@ -86,6 +87,11 @@ type Parsed<T> =
 /** @riviere-role ui-client */
 export function isConflictStatus(status: number): boolean {
   return status === CONFLICT_STATUS
+}
+
+/** @riviere-role ui-client */
+export function isNotFoundStatus(status: number): boolean {
+  return status === NOT_FOUND_STATUS
 }
 
 /** @riviere-role ui-client */

@@ -86,7 +86,7 @@ describe('living-cad design system primitives', () => {
           workItems={[
             { id: 'epics', label: 'All Epics', count: 5, active: true, onSelect: onToggle },
           ]}
-          futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true }]}
+          futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' }]}
         />
         <SegmentedControl
           ariaLabel="Grouping"
@@ -119,6 +119,21 @@ describe('living-cad design system primitives', () => {
       'title',
       'Using disposable test data in .test-sandbox.',
     )
+  })
+
+  it('renders a disabled work layer with the note that explains it', () => {
+    render(
+      <LayerRail
+        collapsed={false}
+        workItems={[
+          { id: 'workspace', label: 'Epic Workspace', disabled: true, disabledNote: 'NO EPICS' },
+        ]}
+        futureItems={[]}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Epic Workspace' })).toBeNull()
+    expect(screen.getByText('NO EPICS')).toBeInTheDocument()
   })
 
   it('renders accessible modal dialog primitive', async () => {

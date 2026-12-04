@@ -1,14 +1,22 @@
 import { Activity, Check, FileText, Kanban, LayoutList } from 'lucide-react'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   CommandBar,
   type CommandBarStatusPill,
   CoordinateRuler,
   LayerRail,
+  type LayerRailDisabledNavItem,
   type LayerRailNavItem,
 } from '../design-system/primitives'
 import { useFactoryRuntime } from '../runtime/factory-context'
+import { resolveBrowserStorage } from '../runtime/local-factory-client'
+import {
+  epicSlugInPath,
+  epicToOpenIn,
+  lastOpenedEpicMemoryIn,
+  type RailEpic,
+} from './epic-rail'
 
 interface ShellCounts {
   readonly allEpicsCount: number
@@ -25,6 +33,8 @@ const INITIAL_COUNTS: ShellCounts = {
   shippedCount: 0,
   inboxUnreadCount: 0,
 }
+
+const EPIC_WORKSPACE_ITEM_ID = 'epic-workspace'
 
 function resolveStatusPill(
   serverOffline: boolean,
@@ -55,14 +65,46 @@ function resolveStatusPill(
   return undefined
 }
 
+function epicWorkspaceItemOf(
+  epicSlug: string | undefined,
+  active: boolean,
+  onOpenEpic: (epicSlug: string) => void,
+): LayerRailNavItem {
+  const label = 'Epic Workspace'
+  const icon = <FileText size={14} />
+  if (epicSlug === undefined) {
+    return {
+      id: EPIC_WORKSPACE_ITEM_ID,
+      label,
+      icon,
+      disabled: true,
+      disabledNote: 'NO EPICS',
+    }
+  }
+  return {
+    id: EPIC_WORKSPACE_ITEM_ID,
+    label,
+    icon,
+    active,
+    onSelect: () => {
+      onOpenEpic(epicSlug)
+    },
+  }
+}
+
 /** @riviere-role ui-shell */
 export function FactoryShell(): ReactElement {
   const { client, refreshTick, serverOffline, notifyMutation, markServerOffline, markServerOnline } =
     useFactoryRuntime()
   const navigate = useNavigate()
   const location = useLocation()
+  const lastOpenedEpic = useMemo(() => lastOpenedEpicMemoryIn(resolveBrowserStorage()), [])
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [counts, setCounts] = useState<ShellCounts>(INITIAL_COUNTS)
+  const [epics, setEpics] = useState<readonly RailEpic[]>([])
+  const [lastOpenedSlug, setLastOpenedSlug] = useState<string | undefined>(() =>
+    lastOpenedEpic.read(),
+  )
   const [runtimeEnvironment, setRuntimeEnvironment] = useState<'sandbox' | 'repository'>(
     'repository',
   )
@@ -86,14 +128,15 @@ export function FactoryShell(): ReactElement {
         const activeRuns = runs.filter(
           (run) => run.status === 'running' || run.status === 'suspended',
         )
+        const boardEpics = [...allEpics.planning, ...allEpics.backlog, ...allEpics.inProgress]
         setCounts({
-          allEpicsCount:
-            allEpics.planning.length + allEpics.backlog.length + allEpics.inProgress.length,
+          allEpicsCount: boardEpics.length,
           planningCount: allEpics.planning.length,
           inProgressCount: activeRuns.length,
           shippedCount: shipped.epics.length,
           inboxUnreadCount: inbox.unreadCount,
         })
+        setEpics(boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })))
         setRuntimeEnvironment(environment)
         markServerOnline()
       } catch {
@@ -107,6 +150,18 @@ export function FactoryShell(): ReactElement {
       tracker.cancelled = true
     }
   }, [client, markServerOffline, markServerOnline, refreshTick])
+
+  const openedEpicSlug = epicSlugInPath(location.pathname)
+
+  useEffect(() => {
+    if (openedEpicSlug === undefined) {
+      return
+    }
+    lastOpenedEpic.remember(openedEpicSlug)
+    setLastOpenedSlug(openedEpicSlug)
+  }, [lastOpenedEpic, openedEpicSlug])
+
+  const epicToOpen = epicToOpenIn(epics, lastOpenedSlug)
 
   const workItems: readonly LayerRailNavItem[] = [
     {
@@ -139,15 +194,9 @@ export function FactoryShell(): ReactElement {
         void navigate('/in-progress')
       },
     },
-    {
-      id: 'epic-workspace',
-      label: 'Epic Workspace',
-      icon: <FileText size={14} />,
-      active: location.pathname.startsWith('/epics/'),
-      onSelect: () => {
-        void navigate('/epics/software-factory-ux')
-      },
-    },
+    epicWorkspaceItemOf(epicToOpen, location.pathname.startsWith('/epics/'), (epicSlug) => {
+      void navigate(`/epics/${encodeURIComponent(epicSlug)}`)
+    }),
     {
       id: 'shipped',
       label: 'Shipped',
@@ -160,10 +209,10 @@ export function FactoryShell(): ReactElement {
     },
   ]
 
-  const futureItems: readonly LayerRailNavItem[] = [
-    { id: 'ideas', label: 'Ideas', disabled: true },
-    { id: 'factory-map', label: 'Factory Map', disabled: true },
-    { id: 'improvement', label: 'Improvement', disabled: true },
+  const futureItems: readonly LayerRailDisabledNavItem[] = [
+    { id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' },
+    { id: 'factory-map', label: 'Factory Map', disabled: true, disabledNote: 'SOON' },
+    { id: 'improvement', label: 'Improvement', disabled: true, disabledNote: 'SOON' },
   ]
 
   const handleResetDemoData =

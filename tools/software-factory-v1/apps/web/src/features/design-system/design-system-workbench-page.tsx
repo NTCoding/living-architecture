@@ -70,7 +70,9 @@ export function DesignSystemWorkbenchPage(): ReactElement {
                 { id: 'all', label: 'All Epics', count: 5, active: true },
                 { id: 'plan', label: 'Planning', count: 3 },
               ]}
-              futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true }]}
+              futureItems={[
+                { id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' },
+              ]}
             />
           </div>
         </div>

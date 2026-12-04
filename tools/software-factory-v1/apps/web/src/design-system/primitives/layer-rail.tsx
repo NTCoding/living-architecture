@@ -1,21 +1,47 @@
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 
 /** @riviere-role ui-design-system-primitive */
-export interface LayerRailNavItem {
+export interface LayerRailDisabledNavItem {
   readonly id: string
   readonly label: string
   readonly icon?: ReactNode | undefined
-  readonly count?: number | undefined
-  readonly active?: boolean | undefined
-  readonly disabled?: boolean | undefined
-  readonly onSelect?: (() => void) | undefined
+  readonly disabled: true
+  readonly disabledNote: string
 }
+
+/** @riviere-role ui-design-system-primitive */
+export type LayerRailNavItem =
+  | {
+      readonly id: string
+      readonly label: string
+      readonly icon?: ReactNode | undefined
+      readonly count?: number | undefined
+      readonly active?: boolean | undefined
+      readonly disabled?: false | undefined
+      readonly onSelect?: (() => void) | undefined
+    }
+  | LayerRailDisabledNavItem
 
 /** @riviere-role ui-design-system-primitive */
 export interface LayerRailProps {
   readonly collapsed: boolean
   readonly workItems: readonly LayerRailNavItem[]
-  readonly futureItems: readonly LayerRailNavItem[]
+  readonly futureItems: readonly LayerRailDisabledNavItem[]
+}
+
+function DisabledRailRow({ item }: Readonly<{ item: LayerRailDisabledNavItem }>): ReactElement {
+  return (
+    <div
+      aria-disabled="true"
+      className="mb-0.5 flex items-center justify-between rounded-cad px-2.5 py-1.5 text-[12.5px] font-normal whitespace-nowrap text-[var(--cad-ink-2)]"
+    >
+      <span className="flex items-center gap-2">
+        {item.icon}
+        <span>{item.label}</span>
+      </span>
+      <span className="font-mono text-[10.5px]">{item.disabledNote}</span>
+    </div>
+  )
 }
 
 /** @riviere-role ui-design-system-primitive */
@@ -38,6 +64,9 @@ export function LayerRail({
 
       <nav className="flex-1 p-2">
         {workItems.map((item) => {
+          if (item.disabled === true) {
+            return <DisabledRailRow key={item.id} item={item} />
+          }
           const activeClasses =
             item.active === true
               ? 'bg-white font-bold text-[var(--cad-blue-ink)] shadow-xs ring-1 ring-[var(--cad-blue)]/25'
@@ -67,14 +96,7 @@ export function LayerRail({
           Factory Blueprint
         </div>
         {futureItems.map((item) => (
-          <div
-            key={item.id}
-            aria-disabled="true"
-            className="mb-0.5 flex items-center justify-between rounded-cad px-2.5 py-1.5 text-[12.5px] font-normal whitespace-nowrap text-[var(--cad-ink-2)]"
-          >
-            <span>{item.label}</span>
-            <span className="font-mono text-[10.5px]">SOON</span>
-          </div>
+          <DisabledRailRow key={item.id} item={item} />
         ))}
       </nav>
     </aside>

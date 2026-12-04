@@ -1,11 +1,27 @@
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
+import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-language'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FactoryClient } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
 import { LocalFactoryClient, resolveBrowserStorage } from '../runtime/local-factory-client'
 import { FactoryApp } from './app'
+
+class MissingDemoEpicError extends Error {
+  constructor() {
+    super('The demo data holds no epic to open')
+    this.name = 'MissingDemoEpicError'
+  }
+}
+
+function firstPlanningEpicOf(board: AllEpicsBoard): AllEpicsBoard['planning'][number] {
+  const [epic] = board.planning
+  if (epic === undefined) {
+    throw new MissingDemoEpicError()
+  }
+  return epic
+}
 
 function createMemoryStorage(): KeyValueStorage {
   const map = new Map<string, string>()
@@ -76,6 +92,10 @@ function withSubscription(
 }
 
 describe('software-factory web app shell and design system workbench', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it('mounts shell in local mode, renders design-system workbench, and navigates sidebar routes', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
@@ -126,13 +146,75 @@ describe('software-factory web app shell and design system workbench', () => {
     expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Epic Workspace/ }))
-    expect(await screen.findByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Extraction Workflows V1' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^All Epics/ }))
     await user.click(screen.getByRole('button', { name: /RESET DEMO DATA/ }))
     const [toggleButton] = screen.getAllByRole('button', { name: 'Toggle navigation rail' })
     await user.click(toggleButton ?? screen.getByRole('button', { name: 'Toggle navigation rail' }))
     expect(screen.queryByRole('complementary', { name: 'Primary work layers' })).toBeNull()
+  })
+
+  it('opens the most recently updated epic when no epic was opened yet', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    await user.click(await screen.findByRole('button', { name: /^Epic Workspace/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Extraction Workflows V1' })).toBeInTheDocument()
+  })
+
+  it('opens the epic it opened last when the rail is asked for the workspace', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/eclair-filters']} />)
+    expect(await screen.findByRole('heading', { name: 'Éclair Filters' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^All Epics/ }))
+    await user.click(await screen.findByRole('button', { name: /^Epic Workspace/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Éclair Filters' })).toBeInTheDocument()
+  })
+
+  it('opens the most recently updated epic when the epic opened last left the board', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/phase-11-metadata-extraction']} />)
+    expect(
+      await screen.findByRole('heading', { name: 'Phase 11 · Metadata Extraction' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^All Epics/ }))
+    await user.click(await screen.findByRole('button', { name: /^Epic Workspace/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Extraction Workflows V1' })).toBeInTheDocument()
+  })
+
+  it('disables the Epic Workspace rail item when the factory holds no epic', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockResolvedValue({
+      planning: [],
+      backlog: [],
+      inProgress: [],
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('NO EPICS')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Epic Workspace/ })).toBeNull()
+  })
+
+  it('reads a bookmark to an epic the factory does not hold as no epic, not a failure', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/epic-that-left-the-board']} />)
+
+    expect(await screen.findByRole('heading', { name: 'Epic not found' })).toBeInTheDocument()
+    expect(screen.queryByText('Epic workspace failed to load')).toBeNull()
   })
 
   it('shows DEMO DATA pill without duplicate left-rail collapse button', async () => {
@@ -252,7 +334,8 @@ describe('software-factory web app shell and design system workbench', () => {
 
     const planningBoard = await client.getPlanningBoard('5-grouped')
     const execBoard = await client.getExecutionBoard()
-    const workspace = await client.getEpicWorkspace('software-factory-ux')
+    const demoEpic = firstPlanningEpicOf(await client.getAllEpicsBoard())
+    const workspace = await client.getEpicWorkspace(demoEpic.slug)
     const tickets = await client.getMilestoneTickets({
       epicSlug: workspace.epic.slug,
       deliveryMarkdown: '### M1: Core\n#### D1.1: #501 Core ticket',
@@ -261,7 +344,7 @@ describe('software-factory web app shell and design system workbench', () => {
 
     expect(planningBoard.columns).toHaveLength(5)
     expect(execBoard.columns).toHaveLength(4)
-    expect(tickets.epicSlug).toBe('software-factory-ux')
+    expect(tickets.epicSlug).toBe(demoEpic.slug)
 
     const thread = await client.createCommentThread({
       epicSlug: workspace.epic.slug,
