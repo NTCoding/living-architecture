@@ -40,6 +40,7 @@ import {
 import { servedAndCompleted } from './agent-request-completion'
 import { stageQuestionScript } from './mock-agent-question-scripts'
 import { openingFirstAttempt, proposalForDraft } from './mock-agent-questions'
+import { openIssuesForCompletedPlanning } from './planning-completion-issues'
 import { STAGE_INSTRUCTIONS_DIRECTORY, stageInstructionsOf } from './stage-instructions'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
 import { stageWritingFromEnvironment } from './stage-writings'
@@ -65,8 +66,6 @@ function hasThoughtLongEnough(key: string, nowMs: number): boolean {
   pendingSince.delete(key)
   return true
 }
-
-const EPIC_ISSUE_LABELS = ['factory'] as const
 
 interface MockAgentDependencies {
   readonly artifactsDirectory: string
@@ -271,49 +270,6 @@ async function acknowledgeNotifiedRequests(
   return `reviewed edits for ${notified.stage} of ${epicSlug}`
 }
 
-async function createIssuesForCompletedPlanning(
-  epicSlug: string,
-  workspace: EpicWorkspaceQueryModel,
-  deps: MockAgentDependencies,
-): Promise<string | undefined> {
-  if (workspace.epic.stage !== 'planning-complete') {
-    return undefined
-  }
-  const delivery = workspace.documents.find((doc) => doc.docType === 'delivery')
-  if (delivery === undefined || delivery.status === 'missing') {
-    return undefined
-  }
-  const milestoneTitle = workspace.epic.githubMilestone ?? epicSlug
-  const created = await deps.createDeliveryPlanTickets.execute({
-    epicSlug,
-    deliveryMarkdown: delivery.markdown,
-    milestoneTitle,
-    labels: EPIC_ISSUE_LABELS,
-    recordedIssueNumbers: workspace.epic.githubIssueNumbers,
-    nowIso: deps.nowIso,
-  })
-  if (created.createdTickets.length === 0) {
-    return undefined
-  }
-  await deps.writeDocument.execute({
-    epicSlug,
-    docType: 'delivery',
-    markdown: created.deliveryMarkdown,
-    expectedRevision: delivery.revision,
-    status: delivery.status,
-    nowIso: deps.nowIso,
-  })
-  await deps.linkGithubIssues.execute({
-    epicSlug,
-    githubMilestone: milestoneTitle,
-    githubIssueNumbers: created.githubIssueNumbers,
-    nowIso: deps.nowIso,
-  })
-  const issuesCreated = `created ${String(created.createdTickets.length)} issues for ${epicSlug}`
-  const stageMoved = { epicSlug, job: 'stage-moved', stage: workspace.epic.stage } as const
-  return servedAndCompleted(deps, stageMoved, issuesCreated)
-}
-
 async function nextMoveFor(
   epicSlug: string,
   deps: MockAgentDependencies,
@@ -324,7 +280,12 @@ async function nextMoveFor(
   if (acknowledged !== undefined) {
     return acknowledged
   }
-  const createdIssues = await createIssuesForCompletedPlanning(epicSlug, workspace, deps)
+  const createdIssues = await openIssuesForCompletedPlanning({
+    epicSlug,
+    workspace,
+    ports: deps,
+    nowIso: deps.nowIso,
+  })
   if (createdIssues !== undefined) {
     return createdIssues
   }

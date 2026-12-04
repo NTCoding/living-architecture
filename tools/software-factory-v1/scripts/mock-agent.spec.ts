@@ -18,6 +18,7 @@ import {
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import type {
   AgentRequestSnapshot,
+  DocumentStatus,
   EpicSnapshot,
 } from '@software-factory/planning-published-language'
 import { runMockAgentOnce } from './mock-agent'
@@ -38,6 +39,19 @@ const ISSUE_SEEDING_DELIVERY = [
   '',
 ].join('\n')
 
+const ISSUE_SEEDING_DELIVERY_WITH_ISSUES = [
+  '# Issue Seeding Check',
+  '',
+  '## Milestones and deliverables',
+  '',
+  '### M1: Foundation',
+  '',
+  '#### D1.1: Build the store (#601)',
+  '',
+  '#### D1.2: Wire the adapter (#602)',
+  '',
+].join('\n')
+
 const tempDirectories: string[] = []
 
 class MissingCanonicalEpicError extends Error {
@@ -45,6 +59,13 @@ class MissingCanonicalEpicError extends Error {
     super('The canonical planning fixtures hold no epic to build the test epic from.')
     this.name = 'MissingCanonicalEpicError'
   }
+}
+
+interface PlanningCompleteEpicSeed {
+  readonly agentRequests?: readonly AgentRequestSnapshot[]
+  readonly deliveryMarkdown?: string
+  readonly deliveryStatus?: DocumentStatus
+  readonly withoutDeliveryDocument?: boolean
 }
 
 interface SeededPlanningCompleteEpic {
@@ -70,7 +91,7 @@ function firstCanonicalEpic(): EpicSnapshot {
 }
 
 async function seedPlanningCompleteEpic(
-  agentRequests: readonly AgentRequestSnapshot[] = [],
+  seed: PlanningCompleteEpicSeed = {},
 ): Promise<SeededPlanningCompleteEpic> {
   const root = makeTempDir('sf-mock-agent-issues-')
   const artifactsDirectory = path.join(root, 'PRDs')
@@ -79,9 +100,9 @@ async function seedPlanningCompleteEpic(
   const canonicalIssues = createCanonicalIssueFixtures()
   writeIssueFixturesFile(issuesFilePath, canonicalIssues)
 
-  const seed = createCanonicalPlanningFixtures()
+  const fixture = createCanonicalPlanningFixtures()
   const templateEpic = firstCanonicalEpic()
-  const baseDocs = seed.documents.filter((document) => document.epicSlug === templateEpic.slug)
+  const baseDocs = fixture.documents.filter((document) => document.epicSlug === templateEpic.slug)
   await storage.saveEpicRecord(
     {
       epic: {
@@ -92,20 +113,24 @@ async function seedPlanningCompleteEpic(
         githubMilestone: undefined,
         githubIssueNumbers: [],
       },
-      documents: baseDocs.map((document) =>
-        document.docType === 'delivery'
-          ? {
-              ...document,
-              epicSlug: EPIC_SLUG,
-              status: 'approved',
-              markdown: ISSUE_SEEDING_DELIVERY,
-            }
-          : { ...document, epicSlug: EPIC_SLUG, status: 'approved' },
-      ),
+      documents: baseDocs
+        .filter(
+          (document) => document.docType !== 'delivery' || seed.withoutDeliveryDocument !== true,
+        )
+        .map((document) =>
+          document.docType === 'delivery'
+            ? {
+                ...document,
+                epicSlug: EPIC_SLUG,
+                status: seed.deliveryStatus ?? 'approved',
+                markdown: seed.deliveryMarkdown ?? ISSUE_SEEDING_DELIVERY,
+              }
+            : { ...document, epicSlug: EPIC_SLUG, status: 'approved' },
+        ),
       threads: [],
       agentEdits: [],
       questions: [],
-      agentRequests,
+      agentRequests: seed.agentRequests ?? [],
     },
     { isNew: true },
   )
@@ -133,9 +158,9 @@ describe('runMockAgentOnce', () => {
   })
 
   it('opens one issue per deliverable of an epic that is already at planning complete', async () => {
-    const seeded = await seedPlanningCompleteEpic([
-      { job: 'stage-moved', stage: 'planning-complete' },
-    ])
+    const seeded = await seedPlanningCompleteEpic({
+      agentRequests: [{ job: 'stage-moved', stage: 'planning-complete' }],
+    })
 
     const moves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
@@ -264,10 +289,13 @@ describe('runMockAgentOnce', () => {
     expect(workspace.agentRequests).toStrictEqual([])
   })
 
-  it('completes the stage-moved request task creation serves', async () => {
-    const seeded = await seedPlanningCompleteEpic([
-      { job: 'stage-moved', stage: 'planning-complete' },
-    ])
+  it('completes the moves the opening of the issues serves', async () => {
+    const seeded = await seedPlanningCompleteEpic({
+      agentRequests: [
+        { job: 'stage-moved', stage: 'task-creation' },
+        { job: 'stage-moved', stage: 'planning-complete' },
+      ],
+    })
 
     const moves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
@@ -278,5 +306,84 @@ describe('runMockAgentOnce', () => {
 
     expect(moves).toStrictEqual([`created 2 issues for ${EPIC_SLUG}`])
     expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([])
+  })
+
+  it('completes the move into task creation without opening an issue it already opened', async () => {
+    const seeded = await seedPlanningCompleteEpic({
+      agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
+      deliveryMarkdown: ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
+    })
+
+    const moves = await runMockAgentOnce({
+      artifactsDirectory: seeded.artifactsDirectory,
+      issueTracker: seeded.issueTracker,
+      nowIso: '2026-12-03T10:00:00.000Z',
+      stageWriting: scriptedStageWriting(),
+    })
+
+    expect(moves).toStrictEqual([
+      `listed the deliveries of ${EPIC_SLUG}, every one of them already an issue`,
+    ])
+    expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([])
+  })
+
+  it('leaves the requests the opening of the issues does not serve', async () => {
+    const seeded = await seedPlanningCompleteEpic({
+      agentRequests: [
+        { job: 'agent-notified', stage: 'delivery-planning' },
+        { job: 'stage-moved', stage: 'delivery-planning' },
+        { job: 'stage-moved', stage: 'task-creation' },
+      ],
+    })
+
+    await runMockAgentOnce({
+      artifactsDirectory: seeded.artifactsDirectory,
+      issueTracker: seeded.issueTracker,
+      nowIso: '2026-12-03T10:00:00.000Z',
+      stageWriting: scriptedStageWriting(),
+    })
+
+    expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([
+      { job: 'agent-notified', stage: 'delivery-planning' },
+      { job: 'stage-moved', stage: 'delivery-planning' },
+    ])
+  })
+
+  it('opens no issue and serves no move for a delivery document nobody has written', async () => {
+    const seeded = await seedPlanningCompleteEpic({
+      agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
+      deliveryStatus: 'missing',
+    })
+
+    expect(
+      await runMockAgentOnce({
+        artifactsDirectory: seeded.artifactsDirectory,
+        issueTracker: seeded.issueTracker,
+        nowIso: '2026-12-03T10:00:00.000Z',
+        stageWriting: scriptedStageWriting(),
+      }),
+    ).toStrictEqual([])
+    expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([
+      { job: 'stage-moved', stage: 'task-creation' },
+    ])
+  })
+
+  it('opens no issue and serves no move for an epic that holds no delivery document', async () => {
+    const seeded = await seedPlanningCompleteEpic({
+      agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
+      withoutDeliveryDocument: true,
+    })
+
+    expect(
+      await runMockAgentOnce({
+        artifactsDirectory: seeded.artifactsDirectory,
+        issueTracker: seeded.issueTracker,
+        nowIso: '2026-12-03T10:00:00.000Z',
+        stageWriting: scriptedStageWriting(),
+      }),
+    ).toStrictEqual([])
+    expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([
+      { job: 'stage-moved', stage: 'task-creation' },
+    ])
   })
 })
