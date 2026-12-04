@@ -18,6 +18,7 @@ const STAGES_THAT_ASK: readonly PlanningStage[] = [
   'delivery-planning',
 ]
 const STAGES_THAT_ASK_NOTHING = PLANNING_STAGES.filter((stage) => !STAGES_THAT_ASK.includes(stage))
+const STAGES_WITH_APPROVAL_CHECKS: readonly PlanningStage[] = ['prd', 'architecture']
 
 function instructionsDirectoryHolding(files: Readonly<Record<string, string>>): string {
   const directory = mkdtempSync(path.join(tmpdir(), 'factory-stage-instructions-'))
@@ -34,7 +35,8 @@ describe('stageInstructionsOf', () => {
     })
 
     expect(stageInstructionsOf('problem-definition', directory)).toStrictEqual({
-      objectives: '# problem-definition\n\n### W1 — Who\n',
+      objectives:
+        '# problem-definition\n\n### W1 — Who\n\nThe page that shows this document owns its status: the person approves it there, and nothing you write changes it. Write no status line and no approval line of your own, whatever shape this instruction shows them in.\n',
       approvalChecks: undefined,
     })
   })
@@ -47,15 +49,72 @@ describe('stageInstructionsOf', () => {
       'architecture-approval.md': '# architecture-approval\n',
     })
 
-    expect(stageInstructionsOf('prd', directory)).toStrictEqual({
-      objectives: '# prd-drafting\n',
-      approvalChecks: '# prd-approval\n',
-    })
-    expect(stageInstructionsOf('architecture', directory)).toStrictEqual({
-      objectives: '# architecture-drafting\n',
-      approvalChecks: '# architecture-approval\n',
-    })
+    expect(stageInstructionsOf('prd', directory)?.approvalChecks).toBe('# prd-approval\n')
+    expect(stageInstructionsOf('architecture', directory)?.approvalChecks).toBe(
+      '# architecture-approval\n',
+    )
   })
+
+  it('hands the model no status line of the maintainer workflow to copy into its draft', () => {
+    const directory = instructionsDirectoryHolding({
+      'problem-definition.md': [
+        '# problem-definition',
+        '',
+        'Write the file with this structure:',
+        '',
+        '```markdown',
+        '# Problem Definition: <title>',
+        '',
+        '**Status:** Draft',
+        '```',
+        '',
+        '## Completion rule',
+        '',
+        '1. `problem-definition.md` exists',
+        '2. its header contains `**Status:** Approved`',
+      ].join('\n'),
+    })
+
+    const instructions = stageInstructionsOf('problem-definition', directory)
+
+    expect(instructions?.objectives).not.toContain('**Status:**')
+    expect(instructions?.objectives).toContain('# Problem Definition: <title>')
+    expect(instructions?.objectives).toContain('1. `problem-definition.md` exists')
+  })
+
+  it('tells the model in the objectives that the page owns the status, not the document', () => {
+    const directory = instructionsDirectoryHolding({
+      'problem-definition.md': '# problem-definition',
+    })
+
+    expect(stageInstructionsOf('problem-definition', directory)?.objectives).toContain(
+      'The page that shows this document owns its status: the person approves it there, and nothing you write changes it.',
+    )
+  })
+
+  it('hands the model no status line from the approval checks either', () => {
+    const directory = instructionsDirectoryHolding({
+      'prd-drafting.md': '# prd-drafting',
+      'prd-approval.md': '# prd-approval\n\n**Status:** Approved\n',
+    })
+
+    expect(stageInstructionsOf('prd', directory)?.approvalChecks).toBe('# prd-approval\n\n')
+  })
+
+  it.each(STAGES_THAT_ASK)('hands %s no status line from the objectives it keeps', (stage) => {
+    expect(stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.objectives).not.toContain(
+      '**Status:**',
+    )
+  })
+
+  it.each(STAGES_WITH_APPROVAL_CHECKS)(
+    'hands %s no status line from the approval checks it keeps',
+    (stage) => {
+      expect(
+        stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.approvalChecks,
+      ).not.toContain('**Status:**')
+    },
+  )
 
   it.each(STAGES_THAT_ASK)('reads objectives for %s from the stage files it keeps', (stage) => {
     expect(stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.objectives).toMatch(/^# /u)

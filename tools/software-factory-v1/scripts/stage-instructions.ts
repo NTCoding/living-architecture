@@ -31,6 +31,34 @@ export const STAGE_INSTRUCTIONS_DIRECTORY = fileURLToPath(
   new URL('../../dev-workflow-v2/planning-stages/', import.meta.url),
 )
 
+const WORKFLOW_STATUS_LINE = '**Status:**'
+const COLLAPSED_BLANK_LINES = /\n{3,}/gu
+
+/**
+ * The maintainer workflow records a document's approval in a `**Status:**` line of the document
+ * itself. The factory's page owns that status instead, so the line is not handed to the model: it is
+ * the one line it copied into a draft, and the draft then declared an approval nobody had given.
+ */
+const DOCUMENT_STATUS_RULE =
+  'The page that shows this document owns its status: the person approves it there, and nothing you write changes it. Write no status line and no approval line of your own, whatever shape this instruction shows them in.'
+
+function withoutWorkflowStatusLines(markdown: string): string {
+  return markdown
+    .split('\n')
+    .filter((line) => !line.includes(WORKFLOW_STATUS_LINE))
+    .join('\n')
+    .replaceAll(COLLAPSED_BLANK_LINES, '\n\n')
+}
+
+/**
+ * The stage's instruction as the model reads it: the objectives the maintainer workflow writes,
+ * without the status lines that record an approval in the document, and with the rule that says
+ * where a document's status lives.
+ */
+function objectivesForModel(objectives: string): string {
+  return `${withoutWorkflowStatusLines(objectives).trimEnd()}\n\n${DOCUMENT_STATUS_RULE}\n`
+}
+
 /**
  * The instruction the agent satisfies before a stage can be approved, read from the stage files the
  * maintainer workflow already writes. A stage without them has no objectives for the model to read,
@@ -58,7 +86,7 @@ export function stageInstructionsOf(
     return undefined
   }
   return {
-    objectives: readFileSync(path.join(directory, files.objectives), 'utf8'),
+    objectives: objectivesForModel(readFileSync(path.join(directory, files.objectives), 'utf8')),
     approvalChecks: approvalChecksOf(files, directory),
   }
 }
@@ -67,5 +95,7 @@ function approvalChecksOf(files: StageInstructionFileNames, directory: string): 
   if (files.approvalChecks === undefined) {
     return undefined
   }
-  return readFileSync(path.join(directory, files.approvalChecks), 'utf8')
+  return withoutWorkflowStatusLines(
+    readFileSync(path.join(directory, files.approvalChecks), 'utf8'),
+  )
 }
