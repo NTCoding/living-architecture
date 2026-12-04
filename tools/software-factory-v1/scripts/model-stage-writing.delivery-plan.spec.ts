@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   StageDraftIsTheAnswers,
   StageDraftCitesMissingPath,
+  StageAcceptanceLineIsFirstPerson,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
   type RepositoryPaths,
@@ -66,14 +67,14 @@ const DELIVERY_PLAN = [
   '#### D1.1: Read the waiting state',
   '',
   '- Acceptance criteria:',
-  '  - The maintainer, and nobody else.',
+  '  - The board names the epic waiting on its maintainer.',
   '',
   '### M2: The badge on the board',
   '',
   '#### D2.1: Show the badge',
   '',
   '- Acceptance criteria:',
-  '  - Nothing says which epic waits on me, so I open every one.',
+  '  - The waiting epic is the first the maintainer sees.',
   '',
 ].join('\n')
 
@@ -242,6 +243,44 @@ describe('modelStageWriting, its stage draft', () => {
     expect(draft).toBe(citingDraft)
   })
 
+  it("refuses a plan whose acceptance line is the person's own sentence, naming the deliverable", async () => {
+    const firstPersonPlan = [
+      '# A board nobody can read',
+      '',
+      '### M1: The waiting state on the epic',
+      '',
+      '#### D1.1: Read the waiting state',
+      '',
+      '- Acceptance criteria:',
+      '  - Do not plan on two of us every morning.',
+      '',
+    ].join('\n')
+
+    const refusal = writingWith({ draft: firstPersonPlan }).stageDraft(deliveryPlanBriefing())
+
+    await expect(refusal).rejects.toThrow(StageAcceptanceLineIsFirstPerson)
+    await expect(refusal).rejects.toThrow('D1.1: Read the waiting state')
+    await expect(refusal).rejects.toThrow('Do not plan on two of us every morning.')
+  })
+
+  it('keeps a plan whose acceptance lines are conditions someone could check', async () => {
+    const conditionPlan = [
+      '# A board nobody can read',
+      '',
+      '### M1: The waiting state on the epic',
+      '',
+      '#### D1.1: Read the waiting state',
+      '',
+      '- Acceptance criteria:',
+      '  - Two people are not planned for every morning.',
+      '',
+    ].join('\n')
+
+    const plan = await writingWith({ draft: conditionPlan }).stageDraft(deliveryPlanBriefing())
+
+    expect(plan).toBe(conditionPlan)
+  })
+
   it('refuses a plan the milestone parser reads no milestone out of, and says what the model wrote', async () => {
     await expect(
       writingWith({ draft: 'Two milestones, coming soon.' }).stageDraft(deliveryPlanBriefing()),
@@ -285,6 +324,16 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('### M1: <the name of the first milestone the person asked for>')
     expect(prompt).toContain('#### D1.1: <one deliverable that gets that milestone to its end>')
     expect(prompt).toContain('- Acceptance criteria:')
+    expect(prompt).toContain(
+      '<a condition that is true once this deliverable is done, in the third person or the imperative>',
+    )
+  })
+
+  it("asks for an acceptance line that is a condition, not the person's own sentence", () => {
+    expect(prompt).toContain(
+      'Every acceptance line states a condition someone could check once the deliverable is done, in the third person or the imperative',
+    )
+    expect(prompt).toContain('no acceptance line carries "I", "we", "my", "our" or "us"')
   })
 
   it('forbids citing a record nobody created, in the plan and in every other document', () => {

@@ -22,6 +22,12 @@ export interface CitedRepositoryPath {
   readonly line: string
 }
 
+/** @riviere-role main */
+export interface DeliverableAcceptanceLine {
+  readonly deliverable: string
+  readonly line: string
+}
+
 /**
  * The draft the model wrote names a file, a directory or a record the repository does not have, so
  * the person reading it would be sent to something nobody created. The line is quoted, because the
@@ -37,6 +43,20 @@ export class StageDraftCitesMissingPath extends Error {
       ].join('\n'),
     )
     this.name = 'StageDraftCitesMissingPath'
+  }
+}
+
+/**
+ * A delivery plan's acceptance line is the person's own sentence rather than a condition, so
+ * nobody could check whether the deliverable is done. The deliverable and the line are named,
+ * because the model has to rewrite that one line as a condition.
+ */
+export class StageAcceptanceLineIsFirstPerson extends Error {
+  constructor(acceptance: DeliverableAcceptanceLine) {
+    super(
+      `The acceptance line for deliverable ${acceptance.deliverable} in the delivery plan is the person's own sentence rather than a condition someone could check: "${acceptance.line}". An acceptance line states what is true once the deliverable is done, in the third person or the imperative.`,
+    )
+    this.name = 'StageAcceptanceLineIsFirstPerson'
   }
 }
 
@@ -92,9 +112,10 @@ export function repositoryPathsUnder(repositoryRoot: string): RepositoryPaths {
 }
 
 /**
- * The draft a stage may keep: the shape that stage's document has, and nothing it cannot stand
- * behind. A cited path the repository does not hold would send the person reading it to a record
- * nobody created, so such a draft is refused rather than stored.
+ * The draft a stage may keep: the shape that stage's document has, and nothing in it the run cannot
+ * stand behind. Both refusals here are about what a reader would believe. A cited path the
+ * repository does not hold sends that reader to a record nobody created, and an acceptance line in
+ * the person's own voice is a wish rather than a condition, so neither can be approved as done.
  * @riviere-role main
  */
 export function acceptedStageDraft(
@@ -122,6 +143,10 @@ function acceptedDeliveryPlan(draft: string): string {
   )
   if (milestones.length === 0 || deliverableCount === 0) {
     throw new UnreadableStageDeliveryPlan(draft)
+  }
+  const firstPersonAcceptance = firstPersonAcceptanceLineIn(draft)
+  if (firstPersonAcceptance !== undefined) {
+    throw new StageAcceptanceLineIsFirstPerson(firstPersonAcceptance)
   }
   return draft
 }
@@ -192,6 +217,80 @@ function barePathsOn(line: string): readonly string[] {
 
 function namesARepositoryPath(token: string): boolean {
   return TRAILING_SLASH.test(token) || FILE_EXTENSION.test(token) || SECOND_SLASH.test(token)
+}
+
+const DELIVERABLE_HEADING = /^#### (D\d+\.\d+)[:·-] (.+)$/u
+const SECTION_HEADING = /^#{1,6} /u
+const ACCEPTANCE_LABEL = /^[-*]\s*acceptance criteria:?$/iu
+const BULLET_PREFIX = /^[-*]\s+/u
+const WORD_BREAK = /[^\p{L}]+/u
+const FIRST_PERSON_WORDS = ['i', 'we', 'us', 'my', 'our']
+
+interface DeliverableSection {
+  readonly deliverable: string
+  readonly acceptanceLines: readonly string[]
+}
+
+/**
+ * The first acceptance line of a delivery plan written in the person's own voice. An acceptance
+ * line is what the check reads once the deliverable is done, so "Do not plan on two of us every
+ * morning" is refused and "Two people are not planned for every morning" is kept.
+ * @riviere-role main
+ */
+export function firstPersonAcceptanceLineIn(
+  deliveryPlan: string,
+): DeliverableAcceptanceLine | undefined {
+  return deliverableSectionsIn(deliveryPlan)
+    .flatMap((section) =>
+      section.acceptanceLines.map((line) => ({ deliverable: section.deliverable, line })),
+    )
+    .find((acceptance) => isFirstPerson(acceptance.line))
+}
+
+function isFirstPerson(acceptanceLine: string): boolean {
+  const spokenWords = acceptanceLine.toLowerCase().split(WORD_BREAK)
+  return spokenWords.some((spokenWord) => FIRST_PERSON_WORDS.includes(spokenWord))
+}
+
+function deliverableSectionsIn(deliveryPlan: string): readonly DeliverableSection[] {
+  const lines = deliveryPlan.split('\n')
+  const headingPositions = lines.flatMap((line, position) =>
+    SECTION_HEADING.test(line) ? [position] : [],
+  )
+  return lines.flatMap((line, position) => {
+    const deliverable = describedDeliverableIn(line)
+    if (deliverable === undefined) {
+      return []
+    }
+    const nextHeadingPosition =
+      headingPositions.find((candidate) => candidate > position) ?? lines.length
+    return [
+      {
+        deliverable,
+        acceptanceLines: acceptanceLinesIn(lines.slice(position + 1, nextHeadingPosition)),
+      },
+    ]
+  })
+}
+
+function describedDeliverableIn(line: string): string | undefined {
+  const match = DELIVERABLE_HEADING.exec(line.trim())
+  return match === null ? undefined : `${String(match[1])}: ${String(match[2]).trim()}`
+}
+
+function acceptanceLinesIn(sectionLines: readonly string[]): readonly string[] {
+  const labelPosition = sectionLines.findIndex((line) => ACCEPTANCE_LABEL.test(line.trim()))
+  if (labelPosition === -1) {
+    return []
+  }
+  return bulletLinesIn(sectionLines.slice(labelPosition + 1))
+}
+
+function bulletLinesIn(lines: readonly string[]): readonly string[] {
+  const firstLineThatIsNotABullet = lines.findIndex((line) => !BULLET_PREFIX.test(line.trim()))
+  const bullets =
+    firstLineThatIsNotABullet === -1 ? lines : lines.slice(0, firstLineThatIsNotABullet)
+  return bullets.map((line) => line.trim().replace(BULLET_PREFIX, ''))
 }
 
 function hasSectionHeading(markdown: string): boolean {
