@@ -574,7 +574,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     })
   })
 
-  it('crystallises the answers in the document column while the agent prepares the stage', async () => {
+  it('crystallises the questions in the document column while the agent prepares the stage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
@@ -584,10 +584,10 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     const sheet = await screen.findByRole('status')
 
     expect(within(sheet).getByRole('heading', { name: 'Architecture' })).toBeInTheDocument()
-    expect(within(sheet).getByText('Reading your answers')).toBeInTheDocument()
+    expect(within(sheet).getByText('Composing your questions')).toBeInTheDocument()
     expect(
       within(sheet).getByText(
-        'The agent is reading your answers. You can leave this page; the draft will be here when you come back.',
+        'The agent is composing your questions. You can leave this page; they will be here when you come back.',
       ),
     ).toBeInTheDocument()
   })
@@ -615,7 +615,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
 
     const sheet = await screen.findByRole('status')
 
-    expect(within(sheet).getByText('Reading your answers')).toBeInTheDocument()
+    expect(within(sheet).getByText('Composing your questions')).toBeInTheDocument()
     expect(screen.getByText('architecture.md')).toBeInTheDocument()
     expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
     expect(document.querySelector('.cad-work-cube-body')).toBeNull()

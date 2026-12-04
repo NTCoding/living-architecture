@@ -22,13 +22,13 @@ const CODE_FENCE_MARKER = '```'
 const SECTION_HEADING_MARKER = /^#{2,3}[ \t]+/
 
 const PREPARING_SUB_LABELS: Readonly<Record<PlanningPreparation, string>> = {
-  questionnaire: 'Reading your answers',
+  questionnaire: 'Composing your questions',
   'first-draft': 'Composing the first draft',
 }
 
 const PREPARING_MESSAGES: Readonly<Record<PlanningPreparation, string>> = {
   questionnaire:
-    'The agent is reading your answers. You can leave this page; the draft will be here when you come back.',
+    'The agent is composing your questions. You can leave this page; they will be here when you come back.',
   'first-draft':
     'The agent is writing the draft. You can leave this page; the draft will be here when you come back.',
 }
