@@ -5,6 +5,7 @@ import { okResponse } from '../../../../infra/http/http-responses'
 export interface RuntimeEntrypointInput {
   readonly environment: 'sandbox' | 'repository'
   readonly readOnly: boolean
+  readonly agentMode: 'connected' | 'pi'
 }
 
 /** @riviere-role http-entrypoint */
@@ -15,5 +16,6 @@ export function createRuntimeEntrypoint(
     okResponse(context, {
       environment: input.environment,
       readOnly: input.readOnly,
+      agentMode: input.agentMode,
     })
 }

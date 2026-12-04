@@ -5,12 +5,13 @@ import type { ReactElement } from 'react'
 export interface CommandBarStatusPill {
   readonly label: string
   readonly tooltip: string
-  readonly tone: 'amber' | 'crimson'
+  readonly tone: 'amber' | 'crimson' | 'teal'
 }
 
 /** @riviere-role ui-design-system-primitive */
 export interface CommandBarProps {
   readonly statusPill?: CommandBarStatusPill | undefined
+  readonly agentPill?: CommandBarStatusPill | undefined
   readonly inboxUnreadCount: number
   readonly inboxActive?: boolean | undefined
   readonly onToggleRail: () => void
@@ -21,11 +22,25 @@ export interface CommandBarProps {
 const STATUS_PILL_TONE_CLASSES: Readonly<Record<CommandBarStatusPill['tone'], string>> = {
   amber: 'border-[var(--cad-amber)]/50 bg-[var(--cad-navy-elevated)] text-[#FBBF24]',
   crimson: 'border-[var(--cad-crimson)]/60 bg-[var(--cad-navy-elevated)] text-[#FB7185]',
+  teal: 'border-[var(--cad-teal)]/50 bg-[var(--cad-navy-elevated)] text-[var(--cad-navy-teal-ink)]',
+}
+
+function StatusPill({ pill }: Readonly<{ pill: CommandBarStatusPill }>): ReactElement {
+  return (
+    <div
+      title={pill.tooltip}
+      aria-label={pill.label}
+      className={`inline-flex h-[26px] items-center rounded-cad border px-2.5 font-mono text-[10.5px] font-semibold tracking-tight ${STATUS_PILL_TONE_CLASSES[pill.tone]}`}
+    >
+      {pill.label}
+    </div>
+  )
 }
 
 /** @riviere-role ui-design-system-primitive */
 export function CommandBar({
   statusPill,
+  agentPill,
   inboxUnreadCount,
   inboxActive = false,
   onToggleRail,
@@ -49,15 +64,8 @@ export function CommandBar({
           <PanelLeft size={15} />
         </button>
 
-        {statusPill === undefined ? null : (
-          <div
-            title={statusPill.tooltip}
-            aria-label={statusPill.label}
-            className={`inline-flex h-[26px] items-center rounded-cad border px-2.5 font-mono text-[10.5px] font-semibold tracking-tight ${STATUS_PILL_TONE_CLASSES[statusPill.tone]}`}
-          >
-            {statusPill.label}
-          </div>
-        )}
+        {statusPill === undefined ? null : <StatusPill pill={statusPill} />}
+        {agentPill === undefined ? null : <StatusPill pill={agentPill} />}
       </div>
 
       <div className="flex items-center gap-3">

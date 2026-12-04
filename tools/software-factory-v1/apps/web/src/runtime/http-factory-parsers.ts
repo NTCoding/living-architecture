@@ -21,6 +21,7 @@ import type {
   FactoryDocumentWriteOutcome,
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
+  FactoryRuntimeReport,
 } from './factory-client'
 
 const CONFLICT_STATUS = 409
@@ -64,8 +65,9 @@ const errorResponseSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 })
 
-const runtimeEnvironmentSchema = z.object({
+const runtimeReportSchema = z.object({
   environment: z.enum(['sandbox', 'repository']),
+  agentMode: z.enum(['connected', 'pi']),
 })
 
 /** @riviere-role ui-client */
@@ -198,12 +200,12 @@ export function parseSavedDocumentResponse(raw: unknown): FactoryDocumentWriteOu
 }
 
 /** @riviere-role ui-client */
-export function parseRuntimeEnvironmentResponse(raw: unknown): 'sandbox' | 'repository' {
-  const parsed = runtimeEnvironmentSchema.safeParse(raw)
+export function parseRuntimeReportResponse(raw: unknown): FactoryRuntimeReport {
+  const parsed = runtimeReportSchema.safeParse(raw)
   if (!parsed.success) {
     throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
   }
-  return parsed.data.environment
+  return { environment: parsed.data.environment, agentMode: parsed.data.agentMode }
 }
 
 async function jsonOrUndefined(response: Response): Promise<unknown> {

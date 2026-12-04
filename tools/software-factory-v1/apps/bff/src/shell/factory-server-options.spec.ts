@@ -33,6 +33,12 @@ describe('parseFactoryServerOptions', () => {
     expect(options['webDistDirectory']).toMatch(/web\/dist$/)
   })
 
+  it('starts no agent of its own unless the run says it does', () => {
+    const options = optionsOf([])
+
+    expect(options['agentMode']).toBe('connected')
+  })
+
   it('reads every option', () => {
     const options = optionsOf([
       '--artifacts-dir',
@@ -45,6 +51,8 @@ describe('parseFactoryServerOptions', () => {
       '5050',
       '--issue-tracker',
       'fixture',
+      '--agent',
+      'pi',
       '--read-only',
     ])
 
@@ -54,12 +62,18 @@ describe('parseFactoryServerOptions', () => {
       webDistDirectory: '/web',
       port: 5050,
       issueTracker: 'fixture',
+      agentMode: 'pi',
       readOnly: true,
     })
   })
 
   it('reads --issues-file when provided', () => {
-    const options = optionsOf(['--issue-tracker', 'fixture', '--issues-file', '/sandbox/issues.json'])
+    const options = optionsOf([
+      '--issue-tracker',
+      'fixture',
+      '--issues-file',
+      '/sandbox/issues.json',
+    ])
 
     expect(options['issuesFilePath']).toBe('/sandbox/issues.json')
   })
@@ -89,6 +103,13 @@ describe('parseFactoryServerOptions', () => {
     expect(parseFactoryServerOptions(['--issue-tracker', 'jira'])).toStrictEqual({
       ok: false,
       message: '--issue-tracker must be one of github, fixture.',
+    })
+  })
+
+  it('rejects an agent mode the factory cannot report', () => {
+    expect(parseFactoryServerOptions(['--agent', 'somebody'])).toStrictEqual({
+      ok: false,
+      message: '--agent must be one of connected, pi.',
     })
   })
 

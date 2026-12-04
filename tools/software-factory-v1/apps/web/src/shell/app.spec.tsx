@@ -3,7 +3,7 @@ import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-la
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FactoryClient } from '../runtime/factory-client'
+import type { FactoryClient, FactoryRuntimeReport } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
 import { LocalFactoryClient, resolveBrowserStorage } from '../runtime/local-factory-client'
 import { FactoryApp } from './app'
@@ -53,9 +53,10 @@ function withSubscription(
   subscribe: FactoryClient['subscribe'],
   overrides?: {
     readonly runtimeMode?: 'local' | 'bff'
-    readonly getRuntimeEnvironment?: () => Promise<'sandbox' | 'repository'>
+    readonly runtimeReport?: FactoryRuntimeReport
   },
 ): FactoryClient {
+  const runtimeReport = overrides?.runtimeReport
   return {
     runtimeMode: overrides?.runtimeMode ?? inner.runtimeMode,
     sourceLabel: inner.sourceLabel,
@@ -82,9 +83,7 @@ function withSubscription(
     sendPlanningStageAnswers: (i) => inner.sendPlanningStageAnswers(i),
     acknowledgeAgentEdit: (i) => inner.acknowledgeAgentEdit(i),
     notifyAgent: (i) => inner.notifyAgent(i),
-    ...(overrides?.getRuntimeEnvironment === undefined
-      ? {}
-      : { getRuntimeEnvironment: overrides.getRuntimeEnvironment }),
+    ...(runtimeReport === undefined ? {} : { getRuntimeReport: async () => runtimeReport }),
     resetDemoData: () =>
       inner.resetDemoData === undefined ? Promise.resolve() : inner.resetDemoData(),
     subscribe,
@@ -236,7 +235,7 @@ describe('software-factory web app shell and design system workbench', () => {
       },
       {
         runtimeMode: 'bff',
-        getRuntimeEnvironment: async () => 'sandbox',
+        runtimeReport: { environment: 'sandbox', agentMode: 'connected' },
       },
     )
 
@@ -256,11 +255,50 @@ describe('software-factory web app shell and design system workbench', () => {
 
     const repoClient = withSubscription(baseClient, () => () => undefined, {
       runtimeMode: 'bff',
-      getRuntimeEnvironment: async () => 'repository',
+      runtimeReport: { environment: 'repository', agentMode: 'connected' },
     })
     render(<FactoryApp client={repoClient} initialEntries={['/']} />)
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
     expect(screen.queryByText('SANDBOX')).toBeNull()
+  })
+
+  it('says the run started pi when the run attached its own agent', async () => {
+    const client = withSubscription(
+      new LocalFactoryClient({ storage: createMemoryStorage() }),
+      () => () => undefined,
+      {
+        runtimeMode: 'bff',
+        runtimeReport: { environment: 'repository', agentMode: 'pi' },
+      },
+    )
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('AGENT: pi')).toBeInTheDocument()
+  })
+
+  it('says the agent is yours when the run starts none', async () => {
+    const client = withSubscription(
+      new LocalFactoryClient({ storage: createMemoryStorage() }),
+      () => () => undefined,
+      {
+        runtimeMode: 'bff',
+        runtimeReport: { environment: 'repository', agentMode: 'connected' },
+      },
+    )
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('AGENT: yours')).toBeInTheDocument()
+  })
+
+  it('says nothing about an agent when the page reads demo data', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('DEMO DATA')).toBeInTheDocument()
+    expect(screen.queryByText(/^AGENT:/)).toBeNull()
   })
 
   it('reads the boards again when the event stream comes back after a drop', async () => {

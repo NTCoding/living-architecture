@@ -63,9 +63,9 @@ Nothing is set below `10.5px`. That floor covers mono captions, ruler coordinate
 
 | Primitive | Purpose | Variants / Key Props |
 | --- | --- | --- |
-| `CommandBar` | Top navy header bar | Runtime mode pill (`local` / `bff`), active runs strip, `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
+| `CommandBar` | Top navy header bar | Runtime pill plus agent pill (`AGENT: pi` / `AGENT: yours`), `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
 | `CoordinateRuler` | Full-width `22px` drafting ruler | Axis markers and context label |
-| `LayerRail` | Collapsible left navigation rail | Active items, future placeholders (`muted`, non-interactive), collapse `‹` control |
+| `LayerRail` | Collapsible left navigation rail | Active items, disabled items carrying their own note, future placeholders (`SOON`), collapse `‹` control |
 | `GlassPanel` | Frosted translucent container | `default` / `elevated` surface intensity |
 | `CadCard` | Blueprint card with corner `+` crosshairs | Optional `code`, `statusLabel`, `tone`, optional `onClick` |
 | `FlowNodeStrip` | Static 6-node SVG workflow visualizer | `completed`, `active`, `anomaly`, `pending` node states |

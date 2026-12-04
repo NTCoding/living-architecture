@@ -110,14 +110,25 @@ describe('HttpSseFactoryClient reads', () => {
     expect(inbox.unreadCount).toBe(0)
   })
 
-  it('reads the runtime environment and rejects invalid payloads', async () => {
+  it('reads the runtime environment and the agent mode it answers with', async () => {
     const client = new HttpSseFactoryClient()
 
-    stubFetch(() => jsonResponse({ environment: 'sandbox', readOnly: false }))
-    expect(await client.getRuntimeEnvironment()).toBe('sandbox')
+    stubFetch(() => jsonResponse({ environment: 'sandbox', readOnly: false, agentMode: 'pi' }))
 
-    stubFetch(() => jsonResponse({ environment: 'unknown' }))
-    await expect(client.getRuntimeEnvironment()).rejects.toThrow(FactoryHttpError)
+    expect(await client.getRuntimeReport()).toStrictEqual({
+      environment: 'sandbox',
+      agentMode: 'pi',
+    })
+  })
+
+  it('rejects a runtime answer it cannot read', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() => jsonResponse({ environment: 'unknown', agentMode: 'pi' }))
+    await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)
+
+    stubFetch(() => jsonResponse({ environment: 'sandbox', agentMode: 'nobody' }))
+    await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)
   })
 
   it('reads the workspace of an epic', async () => {

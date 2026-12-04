@@ -98,6 +98,12 @@ export interface FactoryCreateThreadPayload {
 }
 
 /** @riviere-role ui-client */
+export interface FactoryRuntimeReport {
+  readonly environment: 'sandbox' | 'repository'
+  readonly agentMode: 'connected' | 'pi'
+}
+
+/** @riviere-role ui-client */
 export interface FactoryClient {
   readonly runtimeMode: 'local' | 'bff'
   readonly sourceLabel: string
@@ -155,7 +161,7 @@ export interface FactoryClient {
     readonly epicSlug: string
     readonly stage: PlanningStage
   }): Promise<readonly AgentRequestSnapshot[]>
-  getRuntimeEnvironment?: (() => Promise<'sandbox' | 'repository'>) | undefined
+  getRuntimeReport?: (() => Promise<FactoryRuntimeReport>) | undefined
   resetDemoData?: (() => Promise<void>) | undefined
   subscribe?: ((listener: (eventName: string) => void) => () => void) | undefined
 }

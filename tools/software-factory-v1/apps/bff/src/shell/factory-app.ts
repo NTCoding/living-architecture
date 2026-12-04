@@ -167,7 +167,14 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     options.issueTracker === 'fixture' || options.artifactsDirectory.includes('.test-sandbox')
       ? 'sandbox'
       : 'repository'
-  app.get('/api/runtime', createRuntimeEntrypoint({ environment, readOnly: options.readOnly }))
+  app.get(
+    '/api/runtime',
+    createRuntimeEntrypoint({
+      environment,
+      readOnly: options.readOnly,
+      agentMode: options.agentMode,
+    }),
+  )
   app.use('/api/epics/*', async (context, next) => {
     await next()
     if (context.req.method !== 'GET' && context.res.status < 400) {

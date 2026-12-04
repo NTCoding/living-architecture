@@ -47,6 +47,7 @@ import type {
   FactoryDocumentWriteOutcome,
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
+  FactoryRuntimeReport,
   FactoryTransitionStagePayload,
   FactoryWriteDocumentPayload,
 } from './factory-client'
@@ -58,7 +59,7 @@ import {
   parseEpicWorkspaceResponse,
   parseMilestoneTicketsResponse,
   parseNotifyAgentResponse,
-  parseRuntimeEnvironmentResponse,
+  parseRuntimeReportResponse,
   parseSavedDocumentResponse,
   readConflict,
   readFailure,
@@ -285,8 +286,8 @@ export class HttpSseFactoryClient implements FactoryClient {
     )
   }
 
-  async getRuntimeEnvironment(): Promise<'sandbox' | 'repository'> {
-    return parseRuntimeEnvironmentResponse(await this.readJson('/api/runtime'))
+  async getRuntimeReport(): Promise<FactoryRuntimeReport> {
+    return parseRuntimeReportResponse(await this.readJson('/api/runtime'))
   }
 
   subscribe(listener: (eventName: string) => void): () => void {

@@ -4,6 +4,7 @@ const DEFAULT_PORT = 4848
 const DEFAULT_ARTIFACTS_DIRECTORY = 'tools/software-factory-v1/artifacts/planning/PRDs'
 const DEFAULT_TELEMETRY_DATABASE = '.factory/mastra.db'
 const ISSUE_TRACKER_SOURCES = ['github', 'fixture'] as const
+const AGENT_MODES = ['connected', 'pi'] as const
 
 const VALUE_FLAGS = [
   '--artifacts-dir',
@@ -12,9 +13,12 @@ const VALUE_FLAGS = [
   '--port',
   '--issue-tracker',
   '--issues-file',
+  '--agent',
 ] as const
 
 type FactoryIssueTrackerSource = (typeof ISSUE_TRACKER_SOURCES)[number]
+
+type FactoryAgentMode = (typeof AGENT_MODES)[number]
 
 interface FactoryServerOptions {
   readonly artifactsDirectory: string
@@ -22,6 +26,7 @@ interface FactoryServerOptions {
   readonly webDistDirectory: string
   readonly port: number
   readonly issueTracker: FactoryIssueTrackerSource
+  readonly agentMode: FactoryAgentMode
   readonly issuesFilePath?: string | undefined
   readonly readOnly: boolean
 }
@@ -32,6 +37,7 @@ interface MutableOptions {
   webDistDirectory: string
   port: number
   issueTracker: FactoryIssueTrackerSource
+  agentMode: FactoryAgentMode
   issuesFilePath?: string | undefined
   readOnly: boolean
 }
@@ -68,6 +74,14 @@ function readIssueTracker(value: string): FactoryIssueTrackerSource | null {
   return matched
 }
 
+function readAgentMode(value: string): FactoryAgentMode | null {
+  const matched = AGENT_MODES.find((mode) => mode === value)
+  if (matched === undefined) {
+    return null
+  }
+  return matched
+}
+
 function readPort(value: string): number | null {
   const port = Number.parseInt(value, 10)
   if (Number.isNaN(port) || port <= 0) {
@@ -84,6 +98,7 @@ export function parseFactoryServerOptions(argv: readonly string[]): ParsedOption
     webDistDirectory: defaultWebDistDirectory(),
     port: DEFAULT_PORT,
     issueTracker: 'github',
+    agentMode: 'connected',
     readOnly: false,
   }
   const parsed = applyAllOptions(initial, argv, 0)
@@ -152,6 +167,9 @@ function applyValueOption(
   if (flag === '--issue-tracker') {
     return applyIssueTracker(values, value, nextIndex)
   }
+  if (flag === '--agent') {
+    return applyAgentMode(values, value, nextIndex)
+  }
   if (flag === '--issues-file') {
     values.issuesFilePath = value
     return { ok: true, values, nextIndex }
@@ -177,5 +195,14 @@ function applyIssueTracker(values: MutableOptions, value: string, nextIndex: num
     }
   }
   values.issueTracker = issueTracker
+  return { ok: true, values, nextIndex }
+}
+
+function applyAgentMode(values: MutableOptions, value: string, nextIndex: number): ParsedOption {
+  const agentMode = readAgentMode(value)
+  if (agentMode === null) {
+    return { ok: false, message: `--agent must be one of ${AGENT_MODES.join(', ')}.` }
+  }
+  values.agentMode = agentMode
   return { ok: true, values, nextIndex }
 }

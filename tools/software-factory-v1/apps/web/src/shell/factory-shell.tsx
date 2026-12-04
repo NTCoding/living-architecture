@@ -9,6 +9,7 @@ import {
   type LayerRailDisabledNavItem,
   type LayerRailNavItem,
 } from '../design-system/primitives'
+import type { FactoryRuntimeReport } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
 import { resolveBrowserStorage } from '../runtime/local-factory-client'
 import {
@@ -65,6 +66,26 @@ function resolveStatusPill(
   return undefined
 }
 
+function resolveAgentPill(
+  runtimeReport: FactoryRuntimeReport | undefined,
+): CommandBarStatusPill | undefined {
+  if (runtimeReport === undefined) {
+    return undefined
+  }
+  if (runtimeReport.agentMode === 'pi') {
+    return {
+      label: 'AGENT: pi',
+      tooltip: 'This run started pi to answer each stage. Attach no agent of your own.',
+      tone: 'teal',
+    }
+  }
+  return {
+    label: 'AGENT: yours',
+    tooltip: 'This run starts no agent. Run the agent bridge beside it to attach one.',
+    tone: 'teal',
+  }
+}
+
 function epicWorkspaceItemOf(
   epicSlug: string | undefined,
   active: boolean,
@@ -105,22 +126,20 @@ export function FactoryShell(): ReactElement {
   const [lastOpenedSlug, setLastOpenedSlug] = useState<string | undefined>(() =>
     lastOpenedEpic.read(),
   )
-  const [runtimeEnvironment, setRuntimeEnvironment] = useState<'sandbox' | 'repository'>(
-    'repository',
-  )
+  const [runtimeReport, setRuntimeReport] = useState<FactoryRuntimeReport | undefined>(undefined)
 
   useEffect(() => {
     const tracker = { cancelled: false }
     async function loadCounts(): Promise<void> {
       try {
-        const [allEpics, runs, shipped, inbox, environment] = await Promise.all([
+        const [allEpics, runs, shipped, inbox, runtime] = await Promise.all([
           client.getAllEpicsBoard(),
           client.listExecutionRuns(),
           client.getShippedArchive(),
           client.getInbox(),
-          client.getRuntimeEnvironment === undefined
-            ? Promise.resolve<'sandbox' | 'repository'>('repository')
-            : client.getRuntimeEnvironment(),
+          client.getRuntimeReport === undefined
+            ? Promise.resolve<FactoryRuntimeReport | undefined>(undefined)
+            : client.getRuntimeReport(),
         ])
         if (tracker.cancelled) {
           return
@@ -137,7 +156,7 @@ export function FactoryShell(): ReactElement {
           inboxUnreadCount: inbox.unreadCount,
         })
         setEpics(boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })))
-        setRuntimeEnvironment(environment)
+        setRuntimeReport(runtime)
         markServerOnline()
       } catch {
         if (!tracker.cancelled) {
@@ -227,7 +246,12 @@ export function FactoryShell(): ReactElement {
   return (
     <div className="grid h-screen grid-rows-[48px_22px_minmax(0,1fr)] overflow-hidden">
       <CommandBar
-        statusPill={resolveStatusPill(serverOffline, client.runtimeMode, runtimeEnvironment)}
+        statusPill={resolveStatusPill(
+          serverOffline,
+          client.runtimeMode,
+          runtimeReport === undefined ? 'repository' : runtimeReport.environment,
+        )}
+        agentPill={resolveAgentPill(runtimeReport)}
         inboxUnreadCount={counts.inboxUnreadCount}
         inboxActive={location.pathname === '/inbox'}
         onToggleRail={() => {

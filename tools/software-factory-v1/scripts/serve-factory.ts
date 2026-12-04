@@ -81,6 +81,8 @@ export function bffCommandOf(plan: FactoryFullPlan): FactoryFullCommand {
       plan.artifactsDirectory,
       ...telemetryArgumentsOf(plan),
       ...trackerArgumentsOf(plan),
+      '--agent',
+      plan.agent,
       '--port',
       String(plan.port),
     ],

@@ -55,6 +55,7 @@ async function createSubject(readOnly = false) {
     webDistDirectory: path.join(artifactsDirectory, 'missing-dist'),
     port: 4848,
     issueTracker: 'fixture',
+    agentMode: 'connected',
     readOnly,
   })
 }

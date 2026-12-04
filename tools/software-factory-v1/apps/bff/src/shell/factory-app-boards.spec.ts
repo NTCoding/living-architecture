@@ -130,7 +130,11 @@ describe('factory board and inbox routes', () => {
     const created = await fixture(true)
     const sandboxResponse = await created.running.app.request('/api/runtime')
     expect(sandboxResponse.status).toBe(200)
-    expect(await sandboxResponse.json()).toStrictEqual({ environment: 'sandbox', readOnly: true })
+    expect(await sandboxResponse.json()).toStrictEqual({
+      environment: 'sandbox',
+      readOnly: true,
+      agentMode: 'connected',
+    })
 
     const repoRunning = createFactoryApp({ ...created.options, issueTracker: 'github' })
     try {
@@ -139,9 +143,26 @@ describe('factory board and inbox routes', () => {
       expect(await repoResponse.json()).toStrictEqual({
         environment: 'repository',
         readOnly: true,
+        agentMode: 'connected',
       })
     } finally {
       repoRunning.watcher.stop()
+    }
+  })
+
+  it('reports the agent mode the run was started with on /api/runtime', async () => {
+    const created = await fixture()
+    const piRun = createFactoryApp({ ...created.options, agentMode: 'pi' })
+    try {
+      const response = await piRun.app.request('/api/runtime')
+
+      expect(await response.json()).toStrictEqual({
+        environment: 'sandbox',
+        readOnly: false,
+        agentMode: 'pi',
+      })
+    } finally {
+      piRun.watcher.stop()
     }
   })
 })
