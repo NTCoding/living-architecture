@@ -199,7 +199,7 @@ function agentLineOf(agent: FactoryAgentChoice): string {
 function dataLineOf(plan: FactoryFullPlan): string {
   switch (plan.data) {
     case 'sandbox':
-      return `Data: the seeded sandbox ${plan.sandboxDirectory}`
+      return `Data: ${plan.artifactsDirectory}, a seeded sandbox`
     case 'real':
       return `Data: ${plan.artifactsDirectory}, the real PRDs`
   }

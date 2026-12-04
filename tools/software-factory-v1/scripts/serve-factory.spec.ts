@@ -201,7 +201,7 @@ describe('announcementOf', () => {
       [
         'The factory is up at http://127.0.0.1:4952/.',
         'Agent: pi, started by this run for testing.',
-        `Data: the seeded sandbox ${SANDBOX_DIRECTORY}`,
+        `Data: ${SANDBOX_ARTIFACTS_DIRECTORY}, a seeded sandbox`,
         `Issues: JSON in ${SANDBOX_ISSUES_PATH}`,
         'Epic to open: http://127.0.0.1:4952/epics/software-factory-ux',
         'Stop it with Ctrl-C.',
@@ -300,7 +300,7 @@ describe('runFactoryFull', () => {
       [
         'The factory is up at http://127.0.0.1:4848/.',
         'Agent: pi, started by this run for testing.',
-        `Data: the seeded sandbox ${SANDBOX_DIRECTORY}`,
+        `Data: ${SANDBOX_ARTIFACTS_DIRECTORY}, a seeded sandbox`,
         `Issues: JSON in ${SANDBOX_ISSUES_PATH}`,
         'Epic to open: http://127.0.0.1:4848/epics/software-factory-ux',
         'Stop it with Ctrl-C.',

@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MissingSandboxDirectoryValue } from './seed-sandbox'
+import { MissingSandboxDirectoryValue, sandboxPathsIn } from './seed-sandbox'
 import { factoryFullPlanOf } from './factory-full-plan'
 import { announcementOf, bffCommandOf, runFactoryFull, piAgentCommandOf } from './serve-factory'
 
@@ -49,7 +49,7 @@ describe('the sandbox a rehearsal names', () => {
     expect(announcementOf(planOf(NAMED_SANDBOX_RUN), [])).toStrictEqual([
       'The factory is up at http://127.0.0.1:4848/.',
       'Agent: pi, started by this run for testing.',
-      `Data: the seeded sandbox ${NAMED_SANDBOX_DIRECTORY}`,
+      `Data: ${sandboxPathsIn(NAMED_SANDBOX_DIRECTORY).artifactsDirectory}, a seeded sandbox`,
       `Issues: JSON in ${NAMED_SANDBOX_PATHS.issuesFilePath}`,
       'No epic yet: create one in the app.',
       'Stop it with Ctrl-C.',
