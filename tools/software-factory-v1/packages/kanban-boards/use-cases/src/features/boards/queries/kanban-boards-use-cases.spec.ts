@@ -84,6 +84,32 @@ describe('kanban-boards use cases', () => {
     expect(shippedLimited.archive.epics).toHaveLength(0)
   })
 
+  it('leaves the tracker alone for a board with no epic issue numbers', async () => {
+    const askedForTickets: (readonly number[])[] = []
+    const askedForChangeRequests: (readonly number[])[] = []
+    const adapter = new SnapshotBoardSourceAdapter({
+      listEpicSummaries: async () => [],
+      listExecutionRuns: async () => [],
+      listTicketsByNumbers: async (numbers) => {
+        askedForTickets.push(numbers)
+        return []
+      },
+      listChangeRequestsForTickets: async (numbers) => {
+        askedForChangeRequests.push(numbers)
+        return []
+      },
+    })
+
+    const board = await new GetAllEpicsBoard(adapter).execute({})
+    const execution = await new GetExecutionBoard(adapter).execute({})
+    const archive = await new GetShippedArchive(adapter).execute({})
+
+    expect(board.board.planning).toStrictEqual([])
+    expect(execution.board.columns.flatMap((column) => column.runs)).toStrictEqual([])
+    expect(archive.archive.epics).toStrictEqual([])
+    expect([askedForTickets, askedForChangeRequests]).toStrictEqual([[], []])
+  })
+
   it('asks the issue tracker about the ticket of every run and leaves out a finished one', async () => {
     const askedForNumbers: (readonly number[])[] = []
     const adapter = new SnapshotBoardSourceAdapter({

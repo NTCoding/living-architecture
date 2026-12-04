@@ -82,14 +82,19 @@ export class GitHubCliIssueTrackerAdapter implements IssueTrackerPort, DeliveryT
   async listChangeRequestsForTickets(
     numbers: readonly number[],
   ): Promise<readonly ChangeRequest[]> {
+    if (numbers.length === 0) {
+      return []
+    }
     const wanted = new Set(numbers)
+    const changeRequests = await this.readAllChangeRequests()
+    return changeRequests.filter((changeRequest) =>
+      changeRequest.linkedTicketNumbers.some((number) => wanted.has(number)),
+    )
+  }
+
+  async readAllChangeRequests(): Promise<readonly ChangeRequest[]> {
     try {
-      const pullRequests = await this.client.listPullRequests('all')
-      return pullRequests
-        .filter((pullRequest) =>
-          pullRequest.closingIssuesReferences.some((reference) => wanted.has(reference.number)),
-        )
-        .map(toChangeRequest)
+      return (await this.client.listPullRequests('all')).map(toChangeRequest)
     } catch (error) {
       return trackerUnavailable(error)
     }

@@ -3,6 +3,7 @@ import {
   type AttentionFeedPort,
 } from '@software-factory/inbox-domain-model'
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
+import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetInboxInput {
@@ -26,7 +27,7 @@ export class GetInbox {
       this.feed.listUnreadAgentEdits(),
     ])
     const issueNumbers = Array.from(new Set(epics.flatMap((epic) => epic.githubIssueNumbers)))
-    const changeRequests = await this.feed.listOpenChangeRequests(issueNumbers)
+    const changeRequests = await this.changeRequestsFor(issueNumbers)
     const snapshot = prioritizeAttentionItems({
       epics,
       runs,
@@ -43,5 +44,14 @@ export class GetInbox {
       }
     }
     return { inbox: snapshot }
+  }
+
+  private async changeRequestsFor(
+    issueNumbers: readonly number[],
+  ): Promise<readonly ChangeRequest[]> {
+    if (issueNumbers.length === 0) {
+      return []
+    }
+    return this.feed.listOpenChangeRequests(issueNumbers)
   }
 }

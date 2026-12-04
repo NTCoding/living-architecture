@@ -198,6 +198,39 @@ describe('GitHubCliIssueTrackerAdapter', () => {
     expect(changeRequests.map((changeRequest) => changeRequest.number)).toStrictEqual([598])
   })
 
+  it('leaves gh alone when no ticket numbers are given', async () => {
+    const { runner, calls } = createRecordingRunner([])
+    const adapter = new GitHubCliIssueTrackerAdapter(new GitHubCliClient(runner))
+
+    const changeRequests = await adapter.listChangeRequestsForTickets([])
+
+    expect(changeRequests).toStrictEqual([])
+    expect(calls).toStrictEqual([])
+  })
+
+  it('reads every change request for a caller that keeps the cache warm', async () => {
+    const { runner, calls } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
+    const adapter = new GitHubCliIssueTrackerAdapter(new GitHubCliClient(runner))
+
+    const changeRequests = await adapter.readAllChangeRequests()
+
+    expect(changeRequests.map((changeRequest) => changeRequest.number)).toStrictEqual([
+      600, 598, 597,
+    ])
+    expect(calls).toStrictEqual([
+      [
+        'pr',
+        'list',
+        '--state',
+        'all',
+        '--limit',
+        '500',
+        '--json',
+        'number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt',
+      ],
+    ])
+  })
+
   it('reports the tracker as unavailable when gh cannot answer', async () => {
     const { runner } = createRecordingRunner([
       { exitCode: 1, stdout: '', stderr: 'gh: command not found' },
@@ -223,6 +256,7 @@ describe('GitHubCliIssueTrackerAdapter', () => {
     await expect(adapter.listChangeRequestsForTickets([503])).rejects.toThrow(
       IssueTrackerUnavailableError,
     )
+    await expect(adapter.readAllChangeRequests()).rejects.toThrow(IssueTrackerUnavailableError)
   })
 
   it('passes an unexpected failure on unchanged', async () => {

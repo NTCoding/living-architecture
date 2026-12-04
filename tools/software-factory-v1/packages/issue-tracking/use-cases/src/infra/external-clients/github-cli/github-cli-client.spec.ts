@@ -158,6 +158,35 @@ describe('GitHubCliClient', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('runs gh once for callers that arrive while the answer is on its way', async () => {
+    const { runner, calls } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
+    const client = new GitHubCliClient(runner)
+
+    const [first, second, third] = await Promise.all([
+      client.listPullRequests('all'),
+      client.listPullRequests('all'),
+      client.listPullRequests('all'),
+    ])
+
+    expect(calls).toHaveLength(1)
+    expect(second).toStrictEqual(first)
+    expect(third).toStrictEqual(first)
+  })
+
+  it('reads again for the next caller once the shared read has failed', async () => {
+    const { runner, calls } = createRecordingRunner([
+      { exitCode: 1, stdout: '', stderr: 'gh: rate limited' },
+      completed(PULL_REQUEST_LIST_JSON),
+    ])
+    const client = new GitHubCliClient(runner)
+
+    await expect(client.listPullRequests('all')).rejects.toThrow('gh: rate limited')
+    const changeRequests = await client.listPullRequests('all')
+
+    expect(changeRequests).toHaveLength(1)
+    expect(calls).toHaveLength(2)
+  })
+
   it('runs gh again after a manual refresh', async () => {
     const { runner, calls } = createRecordingRunner([
       completed(ISSUE_LIST_JSON),

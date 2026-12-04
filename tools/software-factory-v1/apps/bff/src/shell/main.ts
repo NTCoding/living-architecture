@@ -17,6 +17,7 @@ export function startFactoryServer(argv: readonly string[]): {
   }
   const running = createFactoryApp(parsed.options)
   running.watcher.start()
+  running.changeRequestRefresher?.start()
   const server = serve({
     fetch: running.app.fetch,
     port: parsed.options.port,
@@ -25,6 +26,7 @@ export function startFactoryServer(argv: readonly string[]): {
   return {
     port: parsed.options.port,
     close: () => {
+      running.changeRequestRefresher?.stop()
       running.watcher.stop()
       server.close()
     },

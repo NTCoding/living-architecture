@@ -98,6 +98,7 @@ import {
 import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threads/thread-read-entrypoint'
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
 import { readAgentLastSeenAt } from '../infra/external-clients/agent-presence/agent-presence-file-client'
+import { ChangeRequestRefresher } from '../infra/external-clients/change-request-refresh/change-request-refresher'
 import { FactoryChangeWatcher } from '../infra/external-clients/factory-changes/factory-change-watcher'
 import type { parseFactoryServerOptions } from './factory-server-options'
 
@@ -106,18 +107,50 @@ type FactoryServerOptions = Extract<
   { readonly ok: true }
 >['options']
 
+type FactoryIssueTracker =
+  | GitHubCliIssueTrackerAdapter
+  | FixtureIssueTrackerAdapter
+  | JsonFileIssueTrackerAdapter
+
+const CHANGE_REQUEST_REFRESH_INTERVAL_MILLISECONDS = 60_000
+const CHANGE_REQUEST_CACHE_LIFETIME_MILLISECONDS = 2 * CHANGE_REQUEST_REFRESH_INTERVAL_MILLISECONDS
+
 interface RunningFactory {
   readonly app: Hono
   readonly watcher: FactoryChangeWatcher
+  readonly changeRequestRefresher: ChangeRequestRefresher | undefined
 }
 
-function createIssueTracker(options: FactoryServerOptions) {
-  if (options.issueTracker !== 'fixture') {
-    return new GitHubCliIssueTrackerAdapter(new GitHubCliClient(createGhCommandRunner()))
+interface ComposedIssueTracker {
+  readonly issueTracker: FactoryIssueTracker
+  readonly changeRequestRefresher: ChangeRequestRefresher | undefined
+}
+
+function composeGithubIssueTracker(): ComposedIssueTracker {
+  const issueTracker = new GitHubCliIssueTrackerAdapter(
+    new GitHubCliClient(createGhCommandRunner(), {
+      cacheTtlMilliseconds: CHANGE_REQUEST_CACHE_LIFETIME_MILLISECONDS,
+    }),
+  )
+  return {
+    issueTracker,
+    changeRequestRefresher: new ChangeRequestRefresher(issueTracker, {
+      intervalMilliseconds: CHANGE_REQUEST_REFRESH_INTERVAL_MILLISECONDS,
+    }),
   }
-  return options.issuesFilePath === undefined
-    ? new FixtureIssueTrackerAdapter()
-    : new JsonFileIssueTrackerAdapter(options.issuesFilePath)
+}
+
+function composeIssueTracker(options: FactoryServerOptions): ComposedIssueTracker {
+  if (options.issueTracker !== 'fixture') {
+    return composeGithubIssueTracker()
+  }
+  return {
+    issueTracker:
+      options.issuesFilePath === undefined
+        ? new FixtureIssueTrackerAdapter()
+        : new JsonFileIssueTrackerAdapter(options.issuesFilePath),
+    changeRequestRefresher: undefined,
+  }
 }
 
 /** @riviere-role main */
@@ -131,7 +164,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const documentLoader = new PlanningDocumentLoader(storage)
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
-  const issueTracker = createIssueTracker(options)
+  const { issueTracker, changeRequestRefresher } = composeIssueTracker(options)
   const telemetry = new AttributedTelemetryAdapter(
     new MastraSqliteTelemetryAdapter(new MastraSqliteClient(options.telemetryDatabasePath)),
     listEpics,
@@ -202,7 +235,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   registerRunRoutes(app, telemetry, listExecutionRuns)
   app.use('*', serveStatic({ root: options.webDistDirectory }))
   app.get('*', serveStatic({ root: options.webDistDirectory, path: 'index.html' }))
-  return { app, watcher }
+  return { app, watcher, changeRequestRefresher }
 }
 
 function registerEpicRoutes(
@@ -213,10 +246,7 @@ function registerEpicRoutes(
   epicWorkspaceLoader: EpicWorkspaceLoader,
   documentLoader: PlanningDocumentLoader,
   threadListLoader: CommentThreadListLoader,
-  issueTracker:
-    | GitHubCliIssueTrackerAdapter
-    | FixtureIssueTrackerAdapter
-    | JsonFileIssueTrackerAdapter,
+  issueTracker: FactoryIssueTracker,
 ): void {
   app.post(
     '/api/epics',

@@ -33,6 +33,7 @@ export interface GitHubCliClientOptions {
 /** @riviere-role external-client-service */
 export class GitHubCliClient {
   private readonly cache = new Map<string, CacheEntry>()
+  private readonly readsInFlight = new Map<string, Promise<string>>()
   private readonly now: () => number
   private readonly cacheTtlMilliseconds: number
 
@@ -118,12 +119,26 @@ export class GitHubCliClient {
     if (cached !== undefined && cached.expiresAt > this.now()) {
       return cached.stdout
     }
-    const stdout = await this.runStdout(args)
-    this.cache.set(cacheKey, {
-      expiresAt: this.now() + this.cacheTtlMilliseconds,
-      stdout,
-    })
-    return stdout
+    const readInFlight = this.readsInFlight.get(cacheKey)
+    if (readInFlight !== undefined) {
+      return readInFlight
+    }
+    const read = this.readAndCache(cacheKey, args)
+    this.readsInFlight.set(cacheKey, read)
+    return read
+  }
+
+  private async readAndCache(cacheKey: string, args: readonly string[]): Promise<string> {
+    try {
+      const stdout = await this.runStdout(args)
+      this.cache.set(cacheKey, {
+        expiresAt: this.now() + this.cacheTtlMilliseconds,
+        stdout,
+      })
+      return stdout
+    } finally {
+      this.readsInFlight.delete(cacheKey)
+    }
   }
 
   private async runStdout(args: readonly string[]): Promise<string> {
