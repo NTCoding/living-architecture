@@ -40,18 +40,17 @@ falls back on a switch nobody chose.
 
 ### The agent
 
-A run with `--agent=connected` starts no model. Each stage that needs one leaves a request, and your
-agent answers it from any harness:
+A run with `--agent=connected` starts no model. `agent-connect` holds the connection: it picks up
+each stage that needs work, hands the work to the agent CLI it is configured with, and writes the
+answer into the epic.
 
 ```bash
 pnpm agent-connect
-pnpm agent-connect --wait
-pnpm agent-connect prompt <epic> <stage>
-pnpm agent-connect answer <epic> <stage> --file answer.json
+AGENT_CONNECT_CLI=claude AGENT_CONNECT_ARGS='["-p"]' pnpm agent-connect
 ```
 
-Give the agent [docs/agent-handbook.md](docs/agent-handbook.md) once. It states the loop, the JSON
-each answer takes, and what the factory refuses.
+`pi` is the default, so the tests use it. [docs/agent-handbook.md](docs/agent-handbook.md) is the
+contract the agent reads: the JSON each answer takes, and what the factory refuses.
 
 ### Sandbox (recommended first run)
 
