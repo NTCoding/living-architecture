@@ -1,6 +1,7 @@
 {
   "packages": [
     "../tools/dev-workflow-v2",
+    "../tools/software-factory-v1",
     "npm:pi-subagents"
   ],
   "subagents": {

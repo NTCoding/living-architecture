@@ -40,9 +40,9 @@ falls back on a switch nobody chose.
 
 ### The agent
 
-A run with `--agent=connected` starts no model. The director connects their own agent with
-[`.agents/skills/connect-to-factory`](../../.agents/skills/connect-to-factory/SKILL.md), which has it
-run one command:
+A run with `--agent=connected` starts no model. The director connects their own agent with the
+plugin's skill, [`skills/connect-to-factory`](skills/connect-to-factory/SKILL.md), which has it run
+one command:
 
 ```bash
 pnpm agent-connect
@@ -52,6 +52,10 @@ The command waits until a stage needs work, and it prints nothing while it waits
 work is printed as a prompt, plus the file the answer goes in. The next run writes that answer into
 the epic and prints the stage after it. Nothing is spawned and no model is named, so any harness can
 drive it.
+
+`software-factory-v1` is an Agent Plugin. Its portable skill is in `skills/`, and the slash-command
+form of it is in `commands/`. The application installs this plugin, so the skill never sits in the
+application's `.agents/` directory.
 
 ### Sandbox (recommended first run)
 
