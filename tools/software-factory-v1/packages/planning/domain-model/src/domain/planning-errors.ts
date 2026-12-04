@@ -1,3 +1,5 @@
+import type { PlanningDocumentType } from '@software-factory/planning-published-language'
+
 /** @riviere-role domain-error */
 export class InvalidStageTransitionError extends Error {
   constructor(message: string) {
@@ -64,6 +66,25 @@ export class DocumentNotDraftableError extends Error {
   ) {
     super(`The '${docType}' document is ${status}, so it cannot be written as a draft again.`)
     this.name = 'DocumentNotDraftableError'
+  }
+}
+
+/**
+ * A draft that takes the document's status on itself says it was approved when nobody approved it.
+ * The line is quoted, because the writer has to be told which line claimed an approval the epic
+ * never gave.
+ *
+ * @riviere-role domain-error
+ */
+export class DraftClaimsApprovalError extends Error {
+  constructor(
+    readonly docType: PlanningDocumentType,
+    readonly claim: string,
+  ) {
+    super(
+      `The '${docType}' draft declares its own approval with the line "${claim}". A document's status is recorded by the epic that owns it, so a draft that claims one is refused.`,
+    )
+    this.name = 'DraftClaimsApprovalError'
   }
 }
 

@@ -1,4 +1,7 @@
-import { planningStagesProducingDocument } from '@software-factory/planning-domain-model'
+import {
+  planningStagesProducingDocument,
+  refuseDraftApprovalClaim,
+} from '@software-factory/planning-domain-model'
 import type {
   DocumentStatus,
   PlanningDocumentSnapshot,
@@ -29,6 +32,9 @@ export class WritePlanningDocument {
   async execute(input: WritePlanningDocumentInput): Promise<WritePlanningDocumentResult> {
     const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
+    if (input.status === 'draft') {
+      refuseDraftApprovalClaim({ docType: input.docType, markdown: input.markdown })
+    }
     const outcome = epic.writeDocument({
       docType: input.docType,
       markdown: input.markdown,
