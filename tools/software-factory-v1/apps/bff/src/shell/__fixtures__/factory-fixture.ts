@@ -25,6 +25,7 @@ export interface FactoryFixture {
   readonly artifactsDirectory: string
   readonly webDistDirectory: string
   readonly telemetryDatabasePath: string
+  readonly agentPresenceFilePath: string
   readonly options: FactoryServerOptions
   readonly running: ReturnType<typeof createFactoryApp>
 }
@@ -34,24 +35,29 @@ export async function createFactoryFixture(readOnly = false): Promise<FactoryFix
   const artifactsDirectory = path.join(directory, 'artifacts')
   const webDistDirectory = path.join(directory, 'web')
   const telemetryDatabasePath = path.join(directory, 'missing-mastra.db')
+  const agentPresenceFilePath = path.join(directory, 'agent-presence.json')
   await seedPlanningArtifacts(artifactsDirectory)
   writeIndexPage(webDistDirectory)
-  const options = readOptions([
-    '--artifacts-dir',
-    artifactsDirectory,
-    '--mastra-db',
-    telemetryDatabasePath,
-    '--web-dist',
-    webDistDirectory,
-    '--issue-tracker',
-    'fixture',
-    ...(readOnly ? ['--read-only'] : []),
-  ])
+  const options = {
+    ...readOptions([
+      '--artifacts-dir',
+      artifactsDirectory,
+      '--mastra-db',
+      telemetryDatabasePath,
+      '--web-dist',
+      webDistDirectory,
+      '--issue-tracker',
+      'fixture',
+      ...(readOnly ? ['--read-only'] : []),
+    ]),
+    agentPresenceFilePath,
+  }
   return {
     directory,
     artifactsDirectory,
     webDistDirectory,
     telemetryDatabasePath,
+    agentPresenceFilePath,
     options,
     running: createFactoryApp(options),
   }

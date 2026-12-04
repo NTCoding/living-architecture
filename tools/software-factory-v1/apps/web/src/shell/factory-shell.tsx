@@ -79,11 +79,22 @@ function resolveAgentPill(
       tone: 'teal',
     }
   }
+  if (runtimeReport.agentLastSeenAt === null) {
+    return {
+      label: 'AGENT: not seen yet',
+      tooltip: 'No agent has looked for work yet. Run the agent bridge beside this run to attach one.',
+      tone: 'teal',
+    }
+  }
   return {
-    label: 'AGENT: yours',
-    tooltip: 'This run starts no agent. Run the agent bridge beside it to attach one.',
+    label: `AGENT: last seen ${seenTimeOf(runtimeReport.agentLastSeenAt)}`,
+    tooltip: 'The last time an agent looked for work. The bridge ends when it prints a prompt.',
     tone: 'teal',
   }
+}
+
+function seenTimeOf(lastSeenAt: string): string {
+  return new Date(lastSeenAt).toTimeString().slice(0, 8)
 }
 
 function epicWorkspaceItemOf(

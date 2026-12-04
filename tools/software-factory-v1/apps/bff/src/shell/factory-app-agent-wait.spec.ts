@@ -56,6 +56,7 @@ async function createSubject(readOnly = false) {
     port: 4848,
     issueTracker: 'fixture',
     agentMode: 'connected',
+    agentPresenceFilePath: path.join(artifactsDirectory, 'agent-presence.json'),
     readOnly,
   })
 }

@@ -235,7 +235,11 @@ describe('software-factory web app shell and design system workbench', () => {
       },
       {
         runtimeMode: 'bff',
-        runtimeReport: { environment: 'sandbox', agentMode: 'connected' },
+        runtimeReport: {
+          environment: 'sandbox',
+          agentMode: 'connected',
+          agentLastSeenAt: null,
+        },
       },
     )
 
@@ -255,7 +259,11 @@ describe('software-factory web app shell and design system workbench', () => {
 
     const repoClient = withSubscription(baseClient, () => () => undefined, {
       runtimeMode: 'bff',
-      runtimeReport: { environment: 'repository', agentMode: 'connected' },
+      runtimeReport: {
+        environment: 'repository',
+        agentMode: 'connected',
+        agentLastSeenAt: null,
+      },
     })
     render(<FactoryApp client={repoClient} initialEntries={['/']} />)
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
@@ -268,7 +276,11 @@ describe('software-factory web app shell and design system workbench', () => {
       () => () => undefined,
       {
         runtimeMode: 'bff',
-        runtimeReport: { environment: 'repository', agentMode: 'pi' },
+        runtimeReport: {
+          environment: 'repository',
+          agentMode: 'pi',
+          agentLastSeenAt: null,
+        },
       },
     )
 
@@ -277,19 +289,44 @@ describe('software-factory web app shell and design system workbench', () => {
     expect(await screen.findByText('AGENT: pi')).toBeInTheDocument()
   })
 
-  it('says the agent is yours when the run starts none', async () => {
+  it('says no agent has been seen when the run records none', async () => {
     const client = withSubscription(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
       () => () => undefined,
       {
         runtimeMode: 'bff',
-        runtimeReport: { environment: 'repository', agentMode: 'connected' },
+        runtimeReport: {
+          environment: 'repository',
+          agentMode: 'connected',
+          agentLastSeenAt: null,
+        },
       },
     )
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('AGENT: yours')).toBeInTheDocument()
+    expect(await screen.findByText('AGENT: not seen yet')).toBeInTheDocument()
+  })
+
+  it('says when the agent was last seen when the run records a look', async () => {
+    const client = withSubscription(
+      new LocalFactoryClient({ storage: createMemoryStorage() }),
+      () => () => undefined,
+      {
+        runtimeMode: 'bff',
+        runtimeReport: {
+          environment: 'repository',
+          agentMode: 'connected',
+          agentLastSeenAt: '2026-12-05T23:14:07.000Z',
+        },
+      },
+    )
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(
+      await screen.findByLabelText(/^AGENT: last seen \d{2}:\d{2}:\d{2}$/),
+    ).toBeInTheDocument()
   })
 
   it('says nothing about an agent when the page reads demo data', async () => {

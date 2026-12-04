@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createFactoryApp } from './factory-app'
@@ -134,6 +135,7 @@ describe('factory board and inbox routes', () => {
       environment: 'sandbox',
       readOnly: true,
       agentMode: 'connected',
+      agentLastSeenAt: null,
     })
 
     const repoRunning = createFactoryApp({ ...created.options, issueTracker: 'github' })
@@ -144,6 +146,7 @@ describe('factory board and inbox routes', () => {
         environment: 'repository',
         readOnly: true,
         agentMode: 'connected',
+        agentLastSeenAt: null,
       })
     } finally {
       repoRunning.watcher.stop()
@@ -160,9 +163,27 @@ describe('factory board and inbox routes', () => {
         environment: 'sandbox',
         readOnly: false,
         agentMode: 'pi',
+        agentLastSeenAt: null,
       })
     } finally {
       piRun.watcher.stop()
     }
+  })
+
+  it('reports the moment the agent bridge last looked for work', async () => {
+    const created = await fixture()
+    writeFileSync(
+      created.agentPresenceFilePath,
+      JSON.stringify({ lastSeenAt: '2026-12-05T23:14:07.000Z' }),
+    )
+
+    const response = await created.running.app.request('/api/runtime')
+
+    expect(await response.json()).toStrictEqual({
+      environment: 'sandbox',
+      readOnly: false,
+      agentMode: 'connected',
+      agentLastSeenAt: '2026-12-05T23:14:07.000Z',
+    })
   })
 })

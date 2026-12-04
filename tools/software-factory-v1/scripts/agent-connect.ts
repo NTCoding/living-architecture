@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   CompleteAgentRequest,
@@ -48,6 +48,9 @@ const DEFAULT_ARTIFACTS_DIRECTORY: readonly string[] = [
 ]
 const AGENT_ANSWER_FILE_NAME = '.agent-answer.json'
 const CHECK_INTERVAL_MS = 1000
+const AGENT_PRESENCE_DIRECTORY = '.factory'
+const AGENT_PRESENCE_FILE_NAME = 'agent-presence.json'
+const PRESENCE_WRITE_INTERVAL_MS = 5000
 const VALUE_FLAGS: readonly string[] = [ARTIFACTS_DIRECTORY_FLAG]
 
 const STAGE_ANSWER_REFUSALS = [
@@ -112,11 +115,64 @@ export function waitOfInterval(pauseMs: number): AgentConnectWait {
   }
 }
 
+/**
+ * The clock the presence record is written by, so a spec can say when the bridge last looked instead
+ * of waiting five seconds for it.
+ * @riviere-role main
+ */
+export interface AgentPresenceClock {
+  readonly nowMs: () => number
+}
+
+/**
+ * How the bridge tells the page it is attached. The bridge runs exactly while it waits for a stage,
+ * and it ends when it prints a prompt, so the page reads the last moment it looked and never a
+ * statement that an agent is still there.
+ * @riviere-role main
+ */
+export interface AgentPresenceBeacon {
+  readonly recordSeen: () => void
+}
+
 /** @riviere-role main */
 export interface AgentConnectInput {
   readonly argv: readonly string[]
   readonly environment: Readonly<Record<string, string | undefined>>
+  readonly presence: AgentPresenceBeacon
   readonly wait?: AgentConnectWait
+}
+
+/**
+ * Where the bridge keeps the record of its last look: beside the telemetry database, under the
+ * working directory the run was started in. It never goes in the planning directory, because a file
+ * written there every second wakes the watcher and refetches every board once a second.
+ * @riviere-role main
+ */
+export function presenceFilePathIn(workingDirectory: string): string {
+  return path.join(workingDirectory, AGENT_PRESENCE_DIRECTORY, AGENT_PRESENCE_FILE_NAME)
+}
+
+/**
+ * The record of a look, written at most once every five seconds however often the bridge looks, so
+ * the watcher that watches the working directory is not woken for nothing.
+ * @riviere-role main
+ */
+export function agentPresenceBeaconIn(
+  presenceFilePath: string,
+  clock: AgentPresenceClock,
+): AgentPresenceBeacon {
+  const writtenAt = { ms: Number.NEGATIVE_INFINITY }
+  return {
+    recordSeen: () => {
+      const nowMs = clock.nowMs()
+      if (nowMs - writtenAt.ms < PRESENCE_WRITE_INTERVAL_MS) {
+        return
+      }
+      writtenAt.ms = nowMs
+      mkdirSync(path.dirname(presenceFilePath), { recursive: true })
+      writeFileSync(presenceFilePath, JSON.stringify({ lastSeenAt: new Date(nowMs).toISOString() }))
+    },
+  }
 }
 
 interface StageAwaitingAnswer {
@@ -351,8 +407,10 @@ function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnec
 async function passWhileNothingWaits(
   options: AgentConnectOptions,
   wait: AgentConnectWait,
+  presence: AgentPresenceBeacon,
 ): Promise<AgentConnectPass> {
   for (;;) {
+    presence.recordSeen()
     const pass = await lookPassOf(options)
     if (pass.lines.length > 0) {
       return pass
@@ -375,13 +433,18 @@ export async function runAgentConnect(input: AgentConnectInput): Promise<AgentCo
   if (!existsSync(options.artifactsDirectory)) {
     return missingPlanningDirectoryPassOf(options.artifactsDirectory)
   }
-  return passWhileNothingWaits(options, input.wait ?? waitOfInterval(CHECK_INTERVAL_MS))
+  return passWhileNothingWaits(
+    options,
+    input.wait ?? waitOfInterval(CHECK_INTERVAL_MS),
+    input.presence,
+  )
 }
 
 async function main(): Promise<void> {
   const pass = await runAgentConnect({
     argv: process.argv.slice(2),
     environment: process.env,
+    presence: agentPresenceBeaconIn(presenceFilePathIn(process.cwd()), { nowMs: () => Date.now() }),
   })
   for (const line of pass.lines) {
     console.log(line)

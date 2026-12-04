@@ -53,6 +53,10 @@ work is printed as a prompt, plus the file the answer goes in. The next run writ
 the epic and prints the stage after it. Nothing is spawned and no model is named, so any harness can
 drive it.
 
+While it waits, the bridge records that it looked, at most once every five seconds, in
+`.factory/agent-presence.json`. The page reads that record and its agent pill says
+`AGENT: last seen 23:14:07`, or `AGENT: not seen yet` until the bridge has looked once.
+
 `software-factory-v1` is an Agent Plugin. Its portable skill is in `skills/`, and the slash-command
 form of it is in `commands/`. The application installs this plugin, so the skill never sits in the
 application's `.agents/` directory.

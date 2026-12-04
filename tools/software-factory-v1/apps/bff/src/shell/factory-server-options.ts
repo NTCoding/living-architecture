@@ -3,6 +3,7 @@ import path from 'node:path'
 const DEFAULT_PORT = 4848
 const DEFAULT_ARTIFACTS_DIRECTORY = 'tools/software-factory-v1/artifacts/planning/PRDs'
 const DEFAULT_TELEMETRY_DATABASE = '.factory/mastra.db'
+const DEFAULT_AGENT_PRESENCE_FILE = '.factory/agent-presence.json'
 const ISSUE_TRACKER_SOURCES = ['github', 'fixture'] as const
 const AGENT_MODES = ['connected', 'pi'] as const
 
@@ -27,6 +28,7 @@ interface FactoryServerOptions {
   readonly port: number
   readonly issueTracker: FactoryIssueTrackerSource
   readonly agentMode: FactoryAgentMode
+  readonly agentPresenceFilePath: string
   readonly issuesFilePath?: string | undefined
   readonly readOnly: boolean
 }
@@ -38,6 +40,7 @@ interface MutableOptions {
   port: number
   issueTracker: FactoryIssueTrackerSource
   agentMode: FactoryAgentMode
+  agentPresenceFilePath: string
   issuesFilePath?: string | undefined
   readOnly: boolean
 }
@@ -99,6 +102,7 @@ export function parseFactoryServerOptions(argv: readonly string[]): ParsedOption
     port: DEFAULT_PORT,
     issueTracker: 'github',
     agentMode: 'connected',
+    agentPresenceFilePath: DEFAULT_AGENT_PRESENCE_FILE,
     readOnly: false,
   }
   const parsed = applyAllOptions(initial, argv, 0)

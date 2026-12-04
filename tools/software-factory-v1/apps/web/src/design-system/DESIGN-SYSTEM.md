@@ -63,7 +63,7 @@ Nothing is set below `10.5px`. That floor covers mono captions, ruler coordinate
 
 | Primitive | Purpose | Variants / Key Props |
 | --- | --- | --- |
-| `CommandBar` | Top navy header bar | Runtime pill plus agent pill (`AGENT: pi` / `AGENT: yours`), `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
+| `CommandBar` | Top navy header bar | Runtime pill plus agent pill (`AGENT: pi`, `AGENT: last seen 23:14:07`, `AGENT: not seen yet`), `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
 | `CoordinateRuler` | Full-width `22px` drafting ruler | Axis markers and context label |
 | `LayerRail` | Collapsible left navigation rail | Active items, disabled items carrying their own note, future placeholders (`SOON`), collapse `‹` control |
 | `GlassPanel` | Frosted translucent container | `default` / `elevated` surface intensity |

@@ -68,6 +68,7 @@ const errorResponseSchema = z.object({
 const runtimeReportSchema = z.object({
   environment: z.enum(['sandbox', 'repository']),
   agentMode: z.enum(['connected', 'pi']),
+  agentLastSeenAt: z.iso.datetime().nullable(),
 })
 
 /** @riviere-role ui-client */
@@ -205,7 +206,11 @@ export function parseRuntimeReportResponse(raw: unknown): FactoryRuntimeReport {
   if (!parsed.success) {
     throw new FactoryHttpError(500, 'invalid-response', parsed.error.message)
   }
-  return { environment: parsed.data.environment, agentMode: parsed.data.agentMode }
+  return {
+    environment: parsed.data.environment,
+    agentMode: parsed.data.agentMode,
+    agentLastSeenAt: parsed.data.agentLastSeenAt,
+  }
 }
 
 async function jsonOrUndefined(response: Response): Promise<unknown> {

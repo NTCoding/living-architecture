@@ -6,6 +6,7 @@ export interface RuntimeEntrypointInput {
   readonly environment: 'sandbox' | 'repository'
   readonly readOnly: boolean
   readonly agentMode: 'connected' | 'pi'
+  readonly agentLastSeenAt: string | null
 }
 
 /** @riviere-role http-entrypoint */
@@ -17,5 +18,6 @@ export function createRuntimeEntrypoint(
       environment: input.environment,
       readOnly: input.readOnly,
       agentMode: input.agentMode,
+      agentLastSeenAt: input.agentLastSeenAt,
     })
 }

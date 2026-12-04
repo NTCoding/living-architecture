@@ -97,6 +97,7 @@ import {
 } from '../features/threads/entrypoint/threads/entrypoint'
 import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threads/thread-read-entrypoint'
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
+import { readAgentLastSeenAt } from '../infra/external-clients/agent-presence/agent-presence-file-client'
 import { FactoryChangeWatcher } from '../infra/external-clients/factory-changes/factory-change-watcher'
 import type { parseFactoryServerOptions } from './factory-server-options'
 
@@ -167,13 +168,13 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     options.issueTracker === 'fixture' || options.artifactsDirectory.includes('.test-sandbox')
       ? 'sandbox'
       : 'repository'
-  app.get(
-    '/api/runtime',
+  app.get('/api/runtime', (context) =>
     createRuntimeEntrypoint({
       environment,
       readOnly: options.readOnly,
       agentMode: options.agentMode,
-    }),
+      agentLastSeenAt: readAgentLastSeenAt(options.agentPresenceFilePath),
+    })(context),
   )
   app.use('/api/epics/*', async (context, next) => {
     await next()

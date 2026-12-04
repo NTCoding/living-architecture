@@ -39,6 +39,12 @@ describe('parseFactoryServerOptions', () => {
     expect(options['agentMode']).toBe('connected')
   })
 
+  it('reads the record of a connected agent from beside the telemetry database', () => {
+    const options = optionsOf([])
+
+    expect(options['agentPresenceFilePath']).toBe('.factory/agent-presence.json')
+  })
+
   it('reads every option', () => {
     const options = optionsOf([
       '--artifacts-dir',
@@ -63,6 +69,7 @@ describe('parseFactoryServerOptions', () => {
       port: 5050,
       issueTracker: 'fixture',
       agentMode: 'pi',
+      agentPresenceFilePath: '.factory/agent-presence.json',
       readOnly: true,
     })
   })

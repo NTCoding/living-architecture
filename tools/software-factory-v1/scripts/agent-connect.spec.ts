@@ -1,15 +1,18 @@
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  agentPresenceBeaconIn,
   artifactsDirectoryOf,
   parseAgentConnectOptions,
+  presenceFilePathIn,
   runAgentConnect,
   UnreadableAgentConnectOption,
   waitOfInterval,
   type AgentConnectInput,
   type AgentConnectPass,
   type AgentConnectWait,
+  type AgentPresenceBeacon,
 } from './agent-connect'
 import {
   DRAFT_MARKDOWN,
@@ -40,8 +43,22 @@ import {
 const REFUSAL_LINE = 'A stage opens on 4 questions, and this answer has 2.'
 const MISSING_DIRECTORY_PREFIX = 'sf-agent-connect-missing-'
 
-function runBridge(input: AgentConnectInput): Promise<AgentConnectPass> {
-  return runAgentConnect(input)
+interface RecordingPresence extends AgentPresenceBeacon {
+  readonly looks: () => number
+}
+
+function recordingPresence(): RecordingPresence {
+  const looks = { count: 0 }
+  return {
+    looks: () => looks.count,
+    recordSeen: () => {
+      looks.count += 1
+    },
+  }
+}
+
+function runBridge(input: Omit<AgentConnectInput, 'presence'>): Promise<AgentConnectPass> {
+  return runAgentConnect({ ...input, presence: recordingPresence() })
 }
 
 function runInDirectory(artifactsDirectory: string): Promise<AgentConnectPass> {
@@ -82,6 +99,55 @@ async function refusedAnswer(): Promise<RefusedAnswer> {
   return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
 }
 
+const PRESENCE_SEEN_AT = Date.parse('2026-12-05T23:14:07.000Z')
+
+function presenceRecordIn(presenceFilePath: string): unknown {
+  return JSON.parse(readFileSync(presenceFilePath, 'utf8'))
+}
+
+describe('presenceFilePathIn', () => {
+  it('keeps the record beside the telemetry database, out of the planning directory', () => {
+    expect(presenceFilePathIn('/working')).toBe('/working/.factory/agent-presence.json')
+  })
+})
+
+describe('agentPresenceBeaconIn', () => {
+  afterEach(() => {
+    removeTempDirectories()
+  })
+
+  it('records the moment the bridge looked', () => {
+    const presenceFilePath = presenceFilePathIn(makeTempDir('sf-agent-presence-'))
+
+    agentPresenceBeaconIn(presenceFilePath, { nowMs: () => PRESENCE_SEEN_AT }).recordSeen()
+
+    expect(presenceRecordIn(presenceFilePath)).toStrictEqual({
+      lastSeenAt: '2026-12-05T23:14:07.000Z',
+    })
+  })
+
+  it('writes the record at most once every five seconds', () => {
+    const presenceFilePath = presenceFilePathIn(makeTempDir('sf-agent-presence-'))
+    const now = { ms: PRESENCE_SEEN_AT }
+    const beacon = agentPresenceBeaconIn(presenceFilePath, { nowMs: () => now.ms })
+
+    beacon.recordSeen()
+    now.ms += 1000
+    beacon.recordSeen()
+
+    expect(presenceRecordIn(presenceFilePath)).toStrictEqual({
+      lastSeenAt: '2026-12-05T23:14:07.000Z',
+    })
+
+    now.ms += 4000
+    beacon.recordSeen()
+
+    expect(presenceRecordIn(presenceFilePath)).toStrictEqual({
+      lastSeenAt: '2026-12-05T23:14:12.000Z',
+    })
+  })
+})
+
 describe('runAgentConnect', () => {
   afterEach(() => {
     removeTempDirectories()
@@ -103,6 +169,21 @@ describe('runAgentConnect', () => {
       answerFileLineOf(artifactsDirectory, WAITING_EPIC_SLUG),
     ])
     expect(pass.exitCode).toBe(0)
+  })
+
+  it('records the agent as seen on each look at the planning directory', async () => {
+    const artifactsDirectory = emptyPlanningDirectory()
+    const presence = recordingPresence()
+    const wait = waitThatSeedsAfter(artifactsDirectory, WAITING_EPIC_SEED, 2)
+
+    await runAgentConnect({
+      argv: ['--artifacts-dir', artifactsDirectory],
+      environment: {},
+      wait,
+      presence,
+    })
+
+    expect(presence.looks()).toBe(wait.looks() + 1)
   })
 
   it('finds the stage that appears while it waits a real interval', async () => {
