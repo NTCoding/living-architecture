@@ -5,12 +5,14 @@ import {
 } from './ai-cli-stage-question-answering'
 import { modelStageWriting, type StageQuestionAnswering } from './model-stage-writing'
 import { scriptedStageWriting } from './scripted-stage-writing'
+import { repositoryPathsUnder, type RepositoryPaths } from './stage-draft-acceptance'
 import { stageHasStageFile } from './stage-instructions'
 import type { StageWriting } from './stage-writing'
 
 export interface StageWritingSettings {
   readonly environment: Readonly<Record<string, string | undefined>>
   readonly cliAnswering: (cli: StageQuestionCli) => StageQuestionAnswering
+  readonly repositoryPaths: RepositoryPaths
 }
 
 /**
@@ -29,7 +31,10 @@ export function stageWritingOf(settings: StageWritingSettings): StageWriting {
   if (configured === undefined || configured === '') {
     return scripted
   }
-  const written = modelStageWriting(settings.cliAnswering(stageQuestionCliOf(settings.environment)))
+  const written = modelStageWriting(
+    settings.cliAnswering(stageQuestionCliOf(settings.environment)),
+    settings.repositoryPaths,
+  )
   return {
     openingQuestions: async (briefing) =>
       stageHasStageFile(briefing.stage)
@@ -50,4 +55,5 @@ export const stageWritingFromEnvironment = (): StageWriting =>
   stageWritingOf({
     environment: process.env,
     cliAnswering: cliStageQuestionAnswering,
+    repositoryPaths: repositoryPathsUnder(process.cwd()),
   })

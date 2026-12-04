@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import path from 'node:path'
 import type { PlanningStage } from '@software-factory/planning-published-language'
 import type { StageQuestionCli } from './ai-cli-stage-question-answering'
 import { StageThatAsksNothing } from './scripted-stage-writing'
 import { StageWithoutObjectives, type StageQuestionAnswering } from './model-stage-writing'
+import {
+  repositoryPathsUnder,
+  StageDraftCitesMissingPath,
+  type RepositoryPaths,
+} from './stage-draft-acceptance'
 import { stageWritingFromEnvironment, stageWritingOf } from './stage-writings'
 import type {
   StageDraftBriefing,
@@ -13,6 +19,8 @@ import type {
 const OPENING_ROUND = 1
 const CLI_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI'
 const CLI_ARGS_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI_ARGS'
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..')
+const REPOSITORY_PATHS: RepositoryPaths = { pathExists: () => true }
 const STAGES_WITH_A_STAGE_FILE: readonly PlanningStage[] = [
   'problem-definition',
   'solution-exploration',
@@ -135,6 +143,7 @@ describe('stageWritingOf', () => {
     const questions = await stageWritingOf({
       environment: {},
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).openingQuestions(briefing())
 
     expect(settings.askedCommands).toStrictEqual([])
@@ -152,6 +161,7 @@ describe('stageWritingOf', () => {
     const questions = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).openingQuestions(briefing())
 
     expect(settings.askedCommands).toStrictEqual(['pi'])
@@ -171,6 +181,7 @@ describe('stageWritingOf', () => {
       stageWritingOf({
         environment: { [CLI_VARIABLE]: 'pi' },
         cliAnswering: settings.answering,
+        repositoryPaths: REPOSITORY_PATHS,
       }).openingQuestions(briefing({ stage: 'task-creation', objectives: undefined })),
     ).rejects.toThrow(StageThatAsksNothing)
   })
@@ -190,6 +201,7 @@ describe('stageWritingOf', () => {
     const questions = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).followUpQuestions(followUpBriefing())
 
     expect(settings.askedCommands).toStrictEqual(['pi'])
@@ -203,6 +215,7 @@ describe('stageWritingOf', () => {
     const questions = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).followUpQuestions(followUpBriefing({ stage: 'planning-complete', objectives: undefined }))
 
     expect(questions).toStrictEqual([])
@@ -222,6 +235,7 @@ describe('stageWritingOf', () => {
     const written = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).stageDraft(planBriefing())
 
     expect(settings.askedCommands).toStrictEqual(['pi'])
@@ -236,6 +250,7 @@ describe('stageWritingOf', () => {
       await stageWritingOf({
         environment: { [CLI_VARIABLE]: 'pi' },
         cliAnswering: settings.answering,
+        repositoryPaths: REPOSITORY_PATHS,
       }).stageDraft(briefingForStage)
 
       expect(settings.askedCommands).toStrictEqual(['pi'])
@@ -253,6 +268,7 @@ describe('stageWritingOf', () => {
       stageWritingOf({
         environment: { [CLI_VARIABLE]: 'pi' },
         cliAnswering: settings.answering,
+        repositoryPaths: REPOSITORY_PATHS,
       }).stageDraft(briefingWithoutObjectives),
     ).rejects.toThrow(StageWithoutObjectives)
   })
@@ -263,11 +279,30 @@ describe('stageWritingOf', () => {
     const written = await stageWritingOf({
       environment: { [CLI_VARIABLE]: 'pi' },
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).stageDraft(planBriefing({ stage: 'task-creation' }))
 
     expect(written).toContain('# A board nobody can read')
     expect(written).toContain('Two milestones, the waiting state and the badge.')
     expect(written).not.toBe('# nothing')
+  })
+
+  it('refuses the assistant a draft that cites a record the repository does not have', async () => {
+    const citingARecord = {
+      draft: [
+        DOCUMENT_DRAFT,
+        'Deferred work is recorded at `project-memory/ideas/nobody-created-this/` and left there.',
+        '',
+      ].join('\n'),
+    }
+
+    await expect(
+      stageWritingOf({
+        environment: { [CLI_VARIABLE]: 'pi' },
+        cliAnswering: answeringOnlyWith(citingARecord).answering,
+        repositoryPaths: repositoryPathsUnder(REPOSITORY_ROOT),
+      }).stageDraft(planBriefing({ stage: 'problem-definition' })),
+    ).rejects.toThrow(StageDraftCitesMissingPath)
   })
 
   it('writes the stage draft from the scripted stand-in when the run names no assistant', async () => {
@@ -276,6 +311,7 @@ describe('stageWritingOf', () => {
     const written = await stageWritingOf({
       environment: {},
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).stageDraft(planBriefing())
 
     expect(written).toContain('### M1: The waiting state')
@@ -287,6 +323,7 @@ describe('stageWritingOf', () => {
     const questions = await stageWritingOf({
       environment: {},
       cliAnswering: settings.answering,
+      repositoryPaths: REPOSITORY_PATHS,
     }).followUpQuestions(followUpBriefing())
 
     expect(questions.map((question) => question.id)).toStrictEqual(['q-who-signs-off'])

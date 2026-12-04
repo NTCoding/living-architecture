@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
   StageDraftIsTheAnswers,
-  StageWithoutObjectives,
+  StageDraftCitesMissingPath,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
+  type RepositoryPaths,
+} from './stage-draft-acceptance'
+import {
+  StageWithoutObjectives,
   modelStageWriting,
   stageDraftPrompt,
   type StageQuestionAnswering,
 } from './model-stage-writing'
-import type { StageDraftBriefing } from './stage-writing'
+import type { StageDraftBriefing, StageWriting } from './stage-writing'
+
+const REPOSITORY_PATHS: RepositoryPaths = { pathExists: () => true }
 
 const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
@@ -84,6 +90,10 @@ function answeringWith(answer: unknown): StageQuestionAnswering {
   return { answer: async () => answer }
 }
 
+function writingWith(answer: unknown): StageWriting {
+  return modelStageWriting(answeringWith(answer), REPOSITORY_PATHS)
+}
+
 describe('modelStageWriting, its stage draft', () => {
   it('asks the model for the delivery plan from the answers and keeps the markdown it wrote', async () => {
     const askedPrompts: string[] = []
@@ -94,7 +104,9 @@ describe('modelStageWriting, its stage draft', () => {
       },
     }
 
-    const plan = await modelStageWriting(answering).stageDraft(deliveryPlanBriefing())
+    const plan = await modelStageWriting(answering, REPOSITORY_PATHS).stageDraft(
+      deliveryPlanBriefing(),
+    )
 
     expect(askedPrompts).toStrictEqual([stageDraftPrompt(deliveryPlanBriefing())])
     expect(plan).toBe(DELIVERY_PLAN)
@@ -109,7 +121,9 @@ describe('modelStageWriting, its stage draft', () => {
       },
     }
 
-    const draft = await modelStageWriting(answering).stageDraft(problemDefinitionDraftBriefing())
+    const draft = await modelStageWriting(answering, REPOSITORY_PATHS).stageDraft(
+      problemDefinitionDraftBriefing(),
+    )
 
     expect(askedPrompts).toStrictEqual([stageDraftPrompt(problemDefinitionDraftBriefing())])
     expect(draft).toBe(PROBLEM_DRAFT)
@@ -117,17 +131,13 @@ describe('modelStageWriting, its stage draft', () => {
 
   it('refuses a non-delivery answer that carries no draft at all', async () => {
     await expect(
-      modelStageWriting(answeringWith({ questions: [] })).stageDraft(
-        problemDefinitionDraftBriefing(),
-      ),
+      writingWith({ questions: [] }).stageDraft(problemDefinitionDraftBriefing()),
     ).rejects.toThrow(UnreadableStageDraft)
   })
 
   it('refuses a non-delivery reply without structured section headings', async () => {
     await expect(
-      modelStageWriting(answeringWith({ draft: 'Just one paragraph.' })).stageDraft(
-        problemDefinitionDraftBriefing(),
-      ),
+      writingWith({ draft: 'Just one paragraph.' }).stageDraft(problemDefinitionDraftBriefing()),
     ).rejects.toThrow(UnreadableStageDraft)
   })
 
@@ -146,7 +156,7 @@ describe('modelStageWriting, its stage draft', () => {
     ].join('\n')
 
     await expect(
-      modelStageWriting(answeringWith({ draft: answersUnderTheirQuestions })).stageDraft(
+      writingWith({ draft: answersUnderTheirQuestions }).stageDraft(
         problemDefinitionDraftBriefing(),
       ),
     ).rejects.toThrow(StageDraftIsTheAnswers)
@@ -167,9 +177,7 @@ describe('modelStageWriting, its stage draft', () => {
     ].join('\n')
 
     await expect(
-      modelStageWriting(answeringWith({ draft: labelledQuestions })).stageDraft(
-        problemDefinitionDraftBriefing(),
-      ),
+      writingWith({ draft: labelledQuestions }).stageDraft(problemDefinitionDraftBriefing()),
     ).rejects.toThrow(StageDraftIsTheAnswers)
   })
 
@@ -187,18 +195,56 @@ describe('modelStageWriting, its stage draft', () => {
       '',
     ].join('\n')
 
-    const draft = await modelStageWriting(answeringWith({ draft: settledSubject })).stageDraft(
+    const draft = await writingWith({ draft: settledSubject }).stageDraft(
       problemDefinitionDraftBriefing(),
     )
 
     expect(draft).toBe(settledSubject)
   })
 
+  it('refuses a draft that cites a record the repository does not have, and quotes the line', async () => {
+    const citedRecord = 'project-memory/ideas/design-stage-waiting-visibility/'
+    const citingDraft = [
+      '# A board nobody can read',
+      '',
+      '## Deferred work',
+      '',
+      `Deferred work is recorded at \`${citedRecord}\` and none of it lands in this epic.`,
+      '',
+    ].join('\n')
+
+    const refusal = modelStageWriting(answeringWith({ draft: citingDraft }), {
+      pathExists: (repositoryPath) => repositoryPath !== citedRecord,
+    }).stageDraft(problemDefinitionDraftBriefing())
+
+    await expect(refusal).rejects.toThrow(StageDraftCitesMissingPath)
+    await expect(refusal).rejects.toThrow(citedRecord)
+    await expect(refusal).rejects.toThrow(
+      'The line reads: Deferred work is recorded at `project-memory/ideas/design-stage-waiting-visibility/` and none of it lands in this epic.',
+    )
+  })
+
+  it('keeps a draft that cites a record the repository does have', async () => {
+    const citedRecord = 'docs/architecture/adr/ADR-002-on-a-board-nobody-can-read.md'
+    const citingDraft = [
+      '# A board nobody can read',
+      '',
+      '## Deferred work',
+      '',
+      `Deferred work is recorded at \`${citedRecord}\`.`,
+      '',
+    ].join('\n')
+
+    const draft = await modelStageWriting(answeringWith({ draft: citingDraft }), {
+      pathExists: (repositoryPath) => repositoryPath === citedRecord,
+    }).stageDraft(problemDefinitionDraftBriefing())
+
+    expect(draft).toBe(citingDraft)
+  })
+
   it('refuses a plan the milestone parser reads no milestone out of, and says what the model wrote', async () => {
     await expect(
-      modelStageWriting(answeringWith({ draft: 'Two milestones, coming soon.' })).stageDraft(
-        deliveryPlanBriefing(),
-      ),
+      writingWith({ draft: 'Two milestones, coming soon.' }).stageDraft(deliveryPlanBriefing()),
     ).rejects.toThrow(/Two milestones, coming soon\./u)
   })
 
@@ -206,21 +252,19 @@ describe('modelStageWriting, its stage draft', () => {
     const noDeliverables = '# Epic\n\n### M1: The waiting state\n\nNothing under it.\n'
 
     await expect(
-      modelStageWriting(answeringWith({ draft: noDeliverables })).stageDraft(
-        deliveryPlanBriefing(),
-      ),
+      writingWith({ draft: noDeliverables }).stageDraft(deliveryPlanBriefing()),
     ).rejects.toThrow(UnreadableStageDeliveryPlan)
   })
 
   it('refuses an answer that carries no draft at all', async () => {
     await expect(
-      modelStageWriting(answeringWith({ milestones: [] })).stageDraft(deliveryPlanBriefing()),
+      writingWith({ milestones: [] }).stageDraft(deliveryPlanBriefing()),
     ).rejects.toThrow(UnreadableStageDeliveryPlan)
   })
 
   it('refuses to write a draft for a stage whose objectives it was not given', async () => {
     await expect(
-      modelStageWriting(answeringWith({ draft: DELIVERY_PLAN })).stageDraft({
+      writingWith({ draft: DELIVERY_PLAN }).stageDraft({
         ...deliveryPlanBriefing(),
         objectives: undefined,
       }),
@@ -241,6 +285,15 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('### M1: <the name of the first milestone the person asked for>')
     expect(prompt).toContain('#### D1.1: <one deliverable that gets that milestone to its end>')
     expect(prompt).toContain('- Acceptance criteria:')
+  })
+
+  it('forbids citing a record nobody created, in the plan and in every other document', () => {
+    expect(prompt).toContain(
+      'Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist.',
+    )
+    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
+      'A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there',
+    )
   })
 
   it('says the plan names as many milestones as the person named, no more', () => {

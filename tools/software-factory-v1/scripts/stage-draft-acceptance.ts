@@ -1,0 +1,246 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { parseDeliveryMilestones } from '@software-factory/issue-tracking-domain-model'
+import type {
+  AnsweredPlanningQuestion,
+  PlanningStage,
+} from '@software-factory/planning-published-language'
+import type { StageDraftBriefing } from './stage-writing'
+
+/**
+ * The paths the repository the run reads holds. A draft is refused when it cites one of them that
+ * is not there, so a planning document never points the person at a record nobody created.
+ * @riviere-role main
+ */
+export interface RepositoryPaths {
+  readonly pathExists: (repositoryPath: string) => boolean
+}
+
+/** @riviere-role main */
+export interface CitedRepositoryPath {
+  readonly path: string
+  readonly line: string
+}
+
+/**
+ * The draft the model wrote names a file, a directory or a record the repository does not have, so
+ * the person reading it would be sent to something nobody created. The line is quoted, because the
+ * model has to be told which sentence to write again without the citation.
+ */
+export class StageDraftCitesMissingPath extends Error {
+  constructor(stage: PlanningStage, cited: CitedRepositoryPath) {
+    super(
+      [
+        `The ${stage} draft names a repository path that does not exist: ${cited.path}`,
+        'A document may name a decision the person made, but never a file, directory or record nobody created.',
+        `The line reads: ${cited.line.trim()}`,
+      ].join('\n'),
+    )
+    this.name = 'StageDraftCitesMissingPath'
+  }
+}
+
+/**
+ * The plan the model wrote is not the shape the milestone parser reads, so no milestone of it would
+ * become a ticket. The reply is carried whole, so the run reports what the model actually said
+ * instead of a plan quietly reshaped into something the parser accepts.
+ */
+export class UnreadableStageDeliveryPlan extends Error {
+  constructor(reply: string) {
+    super(
+      `The delivery plan the model wrote is not one the milestone parser reads, so no milestone would become a ticket. Its reply was:\n\n${reply}`,
+    )
+    this.name = 'UnreadableStageDeliveryPlan'
+  }
+}
+
+/**
+ * The draft the model wrote does not carry a readable structure (for instance a document title or
+ * section headings), so it cannot replace the stage's artefact.
+ */
+export class UnreadableStageDraft extends Error {
+  constructor(stage: PlanningStage, reply: string) {
+    super(`The draft the model wrote for ${stage} could not be read. Its reply was:\n\n${reply}`)
+    this.name = 'UnreadableStageDraft'
+  }
+}
+
+/**
+ * The draft the model wrote is the person's answers under their own questions rather than a
+ * document: every section it has is one of the questions the person was asked. This is the shape the
+ * stage exists to replace, so it is refused instead of written back to the person.
+ */
+export class StageDraftIsTheAnswers extends Error {
+  constructor(stage: PlanningStage, draft: string) {
+    super(
+      `The draft the model wrote for ${stage} is the questions the person was asked with text under them, not a document. Its reply was:\n\n${draft}`,
+    )
+    this.name = 'StageDraftIsTheAnswers'
+  }
+}
+
+/**
+ * The paths a draft may name, read from the repository the run works in. A repository path means
+ * one inside that directory, so a draft that cites it is read from the same place a person would
+ * look for the record.
+ * @riviere-role main
+ */
+export function repositoryPathsUnder(repositoryRoot: string): RepositoryPaths {
+  return {
+    pathExists: (repositoryPath) => existsSync(path.resolve(repositoryRoot, repositoryPath)),
+  }
+}
+
+/**
+ * The draft a stage may keep: the shape that stage's document has, and nothing it cannot stand
+ * behind. A cited path the repository does not hold would send the person reading it to a record
+ * nobody created, so such a draft is refused rather than stored.
+ * @riviere-role main
+ */
+export function acceptedStageDraft(
+  briefing: StageDraftBriefing,
+  draft: string,
+  repositoryPaths: RepositoryPaths,
+): string {
+  const accepted =
+    briefing.stage === 'delivery-planning'
+      ? acceptedDeliveryPlan(draft)
+      : acceptedProseDraft(briefing, draft)
+  refuseCitedPathTheRepositoryDoesNotHave(briefing.stage, accepted, repositoryPaths)
+  return accepted
+}
+
+function acceptedDeliveryPlan(draft: string): string {
+  const milestones = parseDeliveryMilestones({
+    deliveryMarkdown: draft,
+    tickets: [],
+    changeRequests: [],
+  })
+  const deliverableCount = milestones.reduce(
+    (total, milestone) => total + milestone.deliverables.length,
+    0,
+  )
+  if (milestones.length === 0 || deliverableCount === 0) {
+    throw new UnreadableStageDeliveryPlan(draft)
+  }
+  return draft
+}
+
+function acceptedProseDraft(briefing: StageDraftBriefing, draft: string): string {
+  if (draft.trim().length === 0 || !hasSectionHeading(draft)) {
+    throw new UnreadableStageDraft(briefing.stage, draft)
+  }
+  if (isAnswersUnderTheirQuestions(draft, briefing.answeredQuestions)) {
+    throw new StageDraftIsTheAnswers(briefing.stage, draft)
+  }
+  return draft
+}
+
+function refuseCitedPathTheRepositoryDoesNotHave(
+  stage: PlanningStage,
+  draft: string,
+  repositoryPaths: RepositoryPaths,
+): void {
+  const missingCitedPath = missingCitedPathIn(draft, repositoryPaths)
+  if (missingCitedPath === undefined) {
+    return
+  }
+  throw new StageDraftCitesMissingPath(stage, missingCitedPath)
+}
+
+const CODE_SPAN = /`([^`\n]+)`/gu
+const BARE_PATH = /(?<![\w./:%$@-])[A-Za-z0-9][\w.-]*(?:\/[A-Za-z0-9][\w.-]*)+\/?/gu
+const SPAN_WITH_WHITESPACE = /\s/u
+const TRAILING_SLASH = /\/$/u
+const FILE_EXTENSION = /\.[A-Za-z0-9]+$/u
+const SECOND_SLASH = /\/.*\//u
+
+/**
+ * The first path a draft cites that the repository does not hold. A span the model put in
+ * backticks and gave a slash is a citation whatever it reads like. A bare word is only a citation
+ * when it has the shape of a path (a trailing slash, a file extension, or more than one slash),
+ * because prose is full of slashes that name nothing: "and/or", "24/7".
+ * @riviere-role main
+ */
+export function missingCitedPathIn(
+  markdown: string,
+  repositoryPaths: RepositoryPaths,
+): CitedRepositoryPath | undefined {
+  return citedRepositoryPathsIn(markdown).find((cited) => !repositoryPaths.pathExists(cited.path))
+}
+
+function citedRepositoryPathsIn(markdown: string): readonly CitedRepositoryPath[] {
+  return markdown
+    .split('\n')
+    .flatMap((line) => citedPathsOn(line).map((repositoryPath) => ({ path: repositoryPath, line })))
+}
+
+function citedPathsOn(line: string): readonly string[] {
+  return [...new Set([...codeSpanPathsOn(line), ...barePathsOn(line)])]
+}
+
+function codeSpanPathsOn(line: string): readonly string[] {
+  return [...line.matchAll(CODE_SPAN)].flatMap((match) => {
+    const span = String(match[1]).trim()
+    return span.includes('/') && !SPAN_WITH_WHITESPACE.test(span) ? [span] : []
+  })
+}
+
+function barePathsOn(line: string): readonly string[] {
+  return [...line.matchAll(BARE_PATH)].map((match) => String(match[0])).filter(namesARepositoryPath)
+}
+
+function namesARepositoryPath(token: string): boolean {
+  return TRAILING_SLASH.test(token) || FILE_EXTENSION.test(token) || SECOND_SLASH.test(token)
+}
+
+function hasSectionHeading(markdown: string): boolean {
+  return markdown
+    .split('\n')
+    .some((line) => line.startsWith('## ') && line.slice(3).trim().length > 0)
+}
+
+const SUBHEADING = /^#{2,6}\s+/u
+const QUESTION_LABEL = /^(?:q|question)[\s\d]*[:.)\u2014\u2013-]\s*/iu
+const WHITESPACE = /\s+/gu
+const ENDING_PUNCTUATION = '.,;:!?'
+
+function sectionHeadingsOf(markdown: string): readonly string[] {
+  return markdown.split('\n').flatMap((line) => {
+    const heading = line.trim()
+    return SUBHEADING.test(heading) ? [heading.replace(SUBHEADING, '')] : []
+  })
+}
+
+function withoutEndingPunctuation(text: string): string {
+  const characters = [...text]
+  const lastKept = characters.findLastIndex((character) => !ENDING_PUNCTUATION.includes(character))
+  return characters.slice(0, lastKept + 1).join('')
+}
+
+/**
+ * A question and a heading about the same question read the same once the label a model adds to a
+ * question (`Q1:`, `Question 1 —`) and the punctuation a sentence ends on are taken off.
+ */
+function wordingOf(text: string): string {
+  return withoutEndingPunctuation(text.replace(QUESTION_LABEL, '').trim())
+    .replaceAll(WHITESPACE, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * The shape the person rejected: the answers arranged under the questions they were asked. Every
+ * section heading of the draft is a question the person was sent, so the draft carries nothing the
+ * agent decided. The questions are known exactly, which is why this refuses only when every heading
+ * is one of them.
+ */
+function isAnswersUnderTheirQuestions(
+  draft: string,
+  answeredQuestions: readonly AnsweredPlanningQuestion[],
+): boolean {
+  const questions = answeredQuestions.map((answer) => wordingOf(answer.question))
+  return sectionHeadingsOf(draft)
+    .map(wordingOf)
+    .every((heading) => questions.includes(heading))
+}

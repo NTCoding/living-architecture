@@ -1,10 +1,15 @@
-import { parseDeliveryMilestones } from '@software-factory/issue-tracking-domain-model'
 import {
   parsePlanningQuestion,
   type AnsweredPlanningQuestion,
   type PlanningQuestion,
   type PlanningStage,
 } from '@software-factory/planning-published-language'
+import {
+  acceptedStageDraft,
+  UnreadableStageDeliveryPlan,
+  UnreadableStageDraft,
+  type RepositoryPaths,
+} from './stage-draft-acceptance'
 import type {
   ApprovedArtefact,
   StageContext,
@@ -56,45 +61,6 @@ export class StageFollowUpCountNotTwo extends Error {
   }
 }
 
-/**
- * The plan the model wrote is not the shape the milestone parser reads, so no milestone of it would
- * become a ticket. The reply is carried whole, so the run reports what the model actually said
- * instead of a plan quietly reshaped into something the parser accepts.
- */
-export class UnreadableStageDeliveryPlan extends Error {
-  constructor(reply: string) {
-    super(
-      `The delivery plan the model wrote is not one the milestone parser reads, so no milestone would become a ticket. Its reply was:\n\n${reply}`,
-    )
-    this.name = 'UnreadableStageDeliveryPlan'
-  }
-}
-
-/**
- * The draft the model wrote does not carry a readable structure (for instance a document title or
- * section headings), so it cannot replace the stage's artefact.
- */
-export class UnreadableStageDraft extends Error {
-  constructor(stage: PlanningStage, reply: string) {
-    super(`The draft the model wrote for ${stage} could not be read. Its reply was:\n\n${reply}`)
-    this.name = 'UnreadableStageDraft'
-  }
-}
-
-/**
- * The draft the model wrote is the person's answers under their own questions rather than a
- * document: every section it has is one of the questions the person was asked. This is the shape the
- * stage exists to replace, so it is refused instead of written back to the person.
- */
-export class StageDraftIsTheAnswers extends Error {
-  constructor(stage: PlanningStage, draft: string) {
-    super(
-      `The draft the model wrote for ${stage} is the questions the person was asked with text under them, not a document. Its reply was:\n\n${draft}`,
-    )
-    this.name = 'StageDraftIsTheAnswers'
-  }
-}
-
 export class StageWithoutObjectives extends Error {
   constructor(stage: PlanningStage) {
     super(
@@ -110,14 +76,21 @@ export class StageWithoutObjectives extends Error {
  * stage is in when it asks, so nothing about the round model changes when the model writes the
  * questions instead of the script.
  */
-export function modelStageWriting(answering: StageQuestionAnswering): StageWriting {
+export function modelStageWriting(
+  answering: StageQuestionAnswering,
+  repositoryPaths: RepositoryPaths,
+): StageWriting {
   return {
     openingQuestions: async (briefing) =>
       openingQuestionsOf(await answering.answer(stageQuestionPrompt(briefing))),
     followUpQuestions: async (briefing) =>
       followUpQuestionsOf(await answering.answer(stageFollowUpPrompt(briefing))),
     stageDraft: async (briefing) =>
-      stageDraftOf(briefing, await answering.answer(stageDraftPrompt(briefing))),
+      acceptedStageDraft(
+        briefing,
+        draftMarkdownOf(briefing.stage, await answering.answer(stageDraftPrompt(briefing))),
+        repositoryPaths,
+      ),
   }
 }
 
@@ -184,6 +157,7 @@ export function stageDraftPrompt(briefing: StageDraftBriefing): string {
       '- One `### M<n>` heading per milestone the person named, numbered from M1 in the order they should land. If they named two, the plan has two.',
       '- One `#### D<n>.<m>` heading per deliverable under its milestone, numbered from 1 inside that milestone.',
       '- Every acceptance line is what the person said has to be true, in their words, not a criterion you invented.',
+      noInventedRecordRule(),
       '- Name nothing the answers do not name.',
       '- Do not add a line like "Written from your N answers."',
       '',
@@ -205,6 +179,7 @@ export function stageDraftPrompt(briefing: StageDraftBriefing): string {
     'Rules:',
     '- Organise the document by subject: name each section after what it settles. Never make a question above a heading, in its own words or in yours, and never write a "Q1", "Question 1" or "A:" label.',
     '- Write the document in your own words. An answer is evidence you fold into a sentence with its reason and its consequence; it is never a section body copied out as the person typed it.',
+    noInventedRecordRule(),
     '- Invent no fact or commitment the approved documents or the answers do not support.',
     '- Do not open with a line about the interview, such as "Written from your 4 answers."',
     '',
@@ -234,6 +209,15 @@ function stageInstruction(briefing: StageContext): string {
 
 function questionsShape(questionCount: number): string {
   return `Answer with JSON only, in the shape {"questions":[{"id":"...","question":"...","why":"..."}]}, with exactly ${String(questionCount)} questions.`
+}
+
+/**
+ * A draft may point at a decision the person made, but a record is a thing the run has either
+ * created or not: the check at acceptance refuses a draft whose cited path is not there, so the
+ * model is told the same rule the run enforces.
+ */
+function noInventedRecordRule(): string {
+  return '- Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist. A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there.'
 }
 
 function answersSection(answers: readonly AnsweredPlanningQuestion[]): readonly string[] {
@@ -369,83 +353,6 @@ function questionsOfAnswer(answer: unknown): readonly unknown[] {
     throw new UnreadableStageQuestionAnswer(null, ['The answer carries no list of questions.'])
   }
   return questions
-}
-
-function hasSectionHeading(markdown: string): boolean {
-  return markdown
-    .split('\n')
-    .some((line) => line.startsWith('## ') && line.slice(3).trim().length > 0)
-}
-
-const SECTION_HEADING = /^#{2,6}\s+/u
-const QUESTION_LABEL = /^(?:q|question)[\s\d]*[:.)\u2014\u2013-]\s*/iu
-const WHITESPACE = /\s+/gu
-const ENDING_PUNCTUATION = '.,;:!?'
-
-function sectionHeadingsOf(markdown: string): readonly string[] {
-  return markdown.split('\n').flatMap((line) => {
-    const heading = line.trim()
-    return SECTION_HEADING.test(heading) ? [heading.replace(SECTION_HEADING, '')] : []
-  })
-}
-
-function withoutEndingPunctuation(text: string): string {
-  const characters = [...text]
-  const lastKept = characters.findLastIndex((character) => !ENDING_PUNCTUATION.includes(character))
-  return characters.slice(0, lastKept + 1).join('')
-}
-
-/**
- * A question and a heading about the same question read the same once the label a model adds to a
- * question (`Q1:`, `Question 1 —`) and the punctuation a sentence ends on are taken off.
- */
-function wordingOf(text: string): string {
-  return withoutEndingPunctuation(text.replace(QUESTION_LABEL, '').trim())
-    .replaceAll(WHITESPACE, ' ')
-    .trim()
-    .toLowerCase()
-}
-
-/**
- * The shape the person rejected: the answers arranged under the questions they were asked. Every
- * section heading of the draft is a question the person was sent, so the draft carries nothing the
- * agent decided. The questions are known exactly, which is why this refuses only when every heading
- * is one of them.
- */
-function isAnswersUnderTheirQuestions(
-  draft: string,
-  answeredQuestions: readonly AnsweredPlanningQuestion[],
-): boolean {
-  const questions = answeredQuestions.map((answer) => wordingOf(answer.question))
-  return sectionHeadingsOf(draft)
-    .map(wordingOf)
-    .every((heading) => questions.includes(heading))
-}
-
-function stageDraftOf(briefing: StageDraftBriefing, answer: unknown): string {
-  const draft = draftMarkdownOf(briefing.stage, answer)
-  if (briefing.stage === 'delivery-planning') {
-    const milestones = parseDeliveryMilestones({
-      deliveryMarkdown: draft,
-      tickets: [],
-      changeRequests: [],
-    })
-    const deliverableCount = milestones.reduce(
-      (total, milestone) => total + milestone.deliverables.length,
-      0,
-    )
-    if (milestones.length === 0 || deliverableCount === 0) {
-      throw new UnreadableStageDeliveryPlan(draft)
-    }
-    return draft
-  }
-  if (draft.trim().length === 0 || !hasSectionHeading(draft)) {
-    throw new UnreadableStageDraft(briefing.stage, draft)
-  }
-  if (isAnswersUnderTheirQuestions(draft, briefing.answeredQuestions)) {
-    throw new StageDraftIsTheAnswers(briefing.stage, draft)
-  }
-  return draft
 }
 
 function draftMarkdownOf(stage: PlanningStage, answer: unknown): string {
