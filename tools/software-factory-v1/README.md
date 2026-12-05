@@ -24,9 +24,9 @@ scripts/     boot, test data and teardown scripts
 ### The whole factory
 
 ```bash
-pnpm factory:full --live                                           # your PRDs, your GitHub, your own agent
-pnpm factory:full --agent=connected --data=sandbox --issues=json    # a sandbox your agent serves
-pnpm factory:full --agent=pi --data=sandbox --issues=json           # a sandbox pi answers, for testing
+pnpm --silent factory:full --live                                    # your PRDs, your GitHub, your own agent
+pnpm --silent factory:full --agent=connected --data=sandbox --issues=json  # a sandbox your agent serves
+pnpm --silent factory:full --agent=pi --data=sandbox --issues=json         # a sandbox pi answers, for testing
 ```
 
 A run must name `--live` on its own, or all three of `--agent`, `--data` and `--issues`, so it never
@@ -34,7 +34,7 @@ falls back on a switch nobody chose.
 
 | switch | values | what it changes |
 | --- | --- | --- |
-| `--agent` | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm agent-connect`. `pi` starts a testing agent of the run's own. |
+| `--agent` | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm --silent agent-connect`. `pi` starts a testing agent of the run's own. |
 | `--data` | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`. |
 | `--issues` | `json`, `github` | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`. |
 
@@ -45,8 +45,11 @@ plugin's skill, [`skills/connect-to-factory`](skills/connect-to-factory/SKILL.md
 one command:
 
 ```bash
-pnpm agent-connect
+pnpm --silent agent-connect
 ```
+
+`--silent` is there because this command's output is the channel the agent reads, so it carries the
+bridge's own lines and none of pnpm's.
 
 The command waits until a stage needs work, and it prints nothing while it waits. A stage that needs
 work is printed as a prompt, plus the file the answer goes in. The next run writes that answer into

@@ -5,9 +5,11 @@ description: Connect this agent to a running Software Factory and serve the plan
 
 # Software Factory agent
 
-You are the planning agent for one Software Factory run. `pnpm agent-connect` connects you to it and
-serves one stage at a time. You write the stage's questions and compose its document. You never
-approve anything, because the director approves on the page.
+You are the planning agent for one Software Factory run. `pnpm --silent agent-connect` connects you
+to it and serves one stage at a time. `--silent` keeps pnpm's own chatter, the command it echoes and
+the lifecycle line it prints when a command fails, out of the channel you read. You write the
+stage's questions and compose its document. You never approve anything, because the director
+approves on the page.
 
 ## Say nothing to the console
 
@@ -17,11 +19,11 @@ ask for, and nothing else. The director watches the page.
 
 ## The loop
 
-Run `pnpm agent-connect` from the worktree. It prints nothing while no stage waits, and it keeps
-looking until one does. When a stage waits, it prints that stage's prompt and the file the answer
-goes in, then ends. Write the answer there and run `pnpm agent-connect` again: that run writes the
-answer into the epic and ends at once, because the stage hands back to the person. It prints the
-stage that waits next when another stage waits, and says nothing when none does.
+Run `pnpm --silent agent-connect` from the worktree. It prints nothing while no stage waits, and it
+keeps looking until one does. When a stage waits, it prints that stage's prompt and the file the
+answer goes in, then ends. Write the answer there and run `pnpm --silent agent-connect` again: that
+run writes the answer into the epic and ends at once, because the stage hands back to the person. It
+prints the stage that waits next when another stage waits, and says nothing when none does.
 
 ## What a prompt contains
 
@@ -56,7 +58,7 @@ The factory refuses a draft for any of these reasons. Nothing changes when it do
 - An acceptance line is written in the first person.
 
 A refusal prints its reason. The answer file stays where you wrote it, so rewrite the part the
-refusal reports and run `pnpm agent-connect` again.
+refusal reports and run `pnpm --silent agent-connect` again.
 
 ## What happens to what you write
 
