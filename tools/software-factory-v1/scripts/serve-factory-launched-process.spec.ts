@@ -35,4 +35,13 @@ describe('launchedProcessOf', () => {
     launched.stop()
     expect(await reported).toBe(1)
   })
+
+  it('does nothing when the process it stops has already stopped', async () => {
+    const launched = launchedProcessOf(spawn(process.execPath, ['-e', 'process.exit(0)']), false)
+    expect(await stoppedCodeOf(launched)).toBe(0)
+
+    expect(() => {
+      launched.stop()
+    }).not.toThrow()
+  })
 })

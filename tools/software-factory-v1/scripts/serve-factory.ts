@@ -248,6 +248,9 @@ export function launchedProcessOf(
 ): LaunchedFactoryProcess {
   return {
     stop: () => {
+      if (hasAlreadyStopped(child)) {
+        return
+      }
       const pid = child.pid
       if (pid !== undefined) {
         process.kill(startsChildProcesses ? -pid : pid, 'SIGTERM')
@@ -257,6 +260,15 @@ export function launchedProcessOf(
       child.on('exit', (exitCode) => listener(exitCode ?? 1))
     },
   }
+}
+
+/**
+ * Whether a process the run started has already ended. Ctrl-C stops everything the run started, and
+ * the stop of the BFF ends the run through the same handler, so one process is stopped twice: the
+ * second stop must do nothing rather than signal a pid the system has already given away.
+ */
+function hasAlreadyStopped(child: ChildProcess): boolean {
+  return child.exitCode !== null || child.signalCode !== null
 }
 
 function agentCommandsOf(plan: FactoryFullPlan): readonly FactoryFullCommand[] {
