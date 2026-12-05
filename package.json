@@ -28,6 +28,7 @@
     "factory:sandbox:teardown": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/teardown-sandbox.ts",
     "factory:e2e": "vitest run --config tools/software-factory-v1/e2e/vitest.config.mts",
     "factory:scripts:test": "vitest run --config tools/software-factory-v1/scripts/vitest.config.mts",
+    "factory:rehearse": "node tools/software-factory-v1/scripts/rehearse-every-feature.mjs",
     "factory:sandbox:agent": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/mock-agent.ts",
     "agent-connect": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/agent-connect.ts"
   },

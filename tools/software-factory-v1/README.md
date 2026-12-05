@@ -150,6 +150,16 @@ pnpm factory:sandbox:teardown  # always leave the tree clean
 `pnpm factory:e2e` builds the web app in BFF mode, seeds the sandbox when it is missing, serves it
 on port `4849`, and writes screenshots to `e2e/screenshots/`.
 
+`pnpm factory:rehearse` drives every feature this page offers once against real runs — a run of the
+released bundle, a run that serves the sources, a run with no planning directory, the seeded sandbox
+and a run with `pi` answering — and writes a tally of one line per feature to `coverage.md` and
+`coverage.json` in the report directory. It needs a copy of this repository to run against, ports
+4900–4905 and 5181 free, and a stand-in `gh` first on `PATH` (it never calls the real GitHub):
+
+```bash
+PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse --copy <a checkout> --report-dir <where the tally goes>
+```
+
 ## What the factory cannot tell you yet
 
 - A suspended workflow only shows as running. Mastra records the suspension inside the `snapshot`
