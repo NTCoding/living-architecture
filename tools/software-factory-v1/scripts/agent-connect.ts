@@ -85,6 +85,18 @@ export class UnreadableAgentAnswer extends Error {
   }
 }
 
+const REFUSALS = [UnreadableAgentConnectOption, UnreadableAgentAnswer, ...STAGE_ANSWER_REFUSALS]
+
+/**
+ * A refusal the bridge models is a sentence the person can act on, so it is printed alone and reads as
+ * an answer rather than as a crash. Anything else is a failure nobody expected, and its stack is the
+ * whole of what can be said about it.
+ * @riviere-role main
+ */
+export function isRefusal(error: unknown): error is Error {
+  return REFUSALS.some((refusal) => error instanceof refusal)
+}
+
 /** @riviere-role main */
 export interface AgentConnectOptions {
   readonly artifactsDirectory: string
@@ -491,6 +503,11 @@ async function main(): Promise<void> {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   void main().catch((error: unknown) => {
+    if (isRefusal(error)) {
+      console.error(error.message)
+      process.exitCode = 1
+      return
+    }
     console.error('[agent connect] failed', error)
     process.exitCode = 1
   })

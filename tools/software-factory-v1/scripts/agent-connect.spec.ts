@@ -4,9 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   agentPresenceBeaconIn,
   artifactsDirectoryOf,
+  isRefusal,
   parseAgentConnectOptions,
   presenceFilePathIn,
   runAgentConnect,
+  UnreadableAgentAnswer,
   UnreadableAgentConnectOption,
   waitOfInterval,
   type AgentConnectInput,
@@ -14,6 +16,7 @@ import {
   type AgentConnectWait,
   type AgentPresenceBeacon,
 } from './agent-connect'
+import { StageDraftIsTheAnswers } from './stage-draft-acceptance'
 import {
   DRAFT_MARKDOWN,
   EPIC_SLUG,
@@ -42,6 +45,13 @@ import {
 
 const REFUSAL_LINE = 'A stage opens on 4 questions, and this answer has 2.'
 const MISSING_DIRECTORY_PREFIX = 'sf-agent-connect-missing-'
+
+class UnplannedFailure extends Error {
+  constructor() {
+    super('December 5th came twice, and nothing was written for either of them.')
+    this.name = 'UnplannedFailure'
+  }
+}
 
 interface RecordingPresence extends AgentPresenceBeacon {
   readonly looks: () => number
@@ -360,6 +370,28 @@ describe('artifactsDirectoryOf', () => {
     expect(artifactsDirectoryOf({ argv: [], environment: { FACTORY_ARTIFACTS_DIR: '  ' } })).toBe(
       path.join(process.cwd(), 'tools', 'software-factory-v1', 'artifacts', 'planning', 'PRDs'),
     )
+  })
+})
+
+describe('isRefusal', () => {
+  it('names an option the bridge does not take as a refusal the person can act on', () => {
+    expect(
+      isRefusal(new UnreadableAgentConnectOption('"--once" is no option of the bridge.')),
+    ).toBe(true)
+  })
+
+  it('names an answer file that is not JSON as a refusal the person can act on', () => {
+    expect(isRefusal(new UnreadableAgentAnswer('/planning/an-epic/.agent-answer.json'))).toBe(true)
+  })
+
+  it('names a draft the stage refused as a refusal the person can act on', () => {
+    expect(
+      isRefusal(new StageDraftIsTheAnswers(STAGE_DIRECTORY, 'the answers, one per heading')),
+    ).toBe(true)
+  })
+
+  it('leaves an error nobody expected to its stack', () => {
+    expect(isRefusal(new UnplannedFailure())).toBe(false)
   })
 })
 
