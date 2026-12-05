@@ -153,12 +153,32 @@ on port `4849`, and writes screenshots to `e2e/screenshots/`.
 `pnpm factory:rehearse` drives every feature this page offers once against real runs — a run of the
 released bundle, a run that serves the sources, a run with no planning directory, the seeded sandbox
 and a run with `pi` answering — and writes a tally of one line per feature to `coverage.md` and
-`coverage.json` in the report directory. It needs a copy of this repository to run against, ports
-4900–4905 and 5181 free, and a stand-in `gh` first on `PATH` (it never calls the real GitHub):
+`coverage.json` in the report directory. It exits `0` only when every row passed, and it needs ports
+4900–4905 and 5181 free:
 
 ```bash
-PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse --copy <a checkout> --report-dir <where the tally goes>
+PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse \
+  --copy <a checkout of this repo> \
+  --recorder <the directory holding the stand-in gh> \
+  --report-dir <where the tally goes>
 ```
+
+- **`--copy` is the checkout it drives.** The rehearsal starts real runs, creates a real epic, walks
+  it through the eight stages and edits one source file to prove a refresh shows it. Pointing that at
+  the checkout you are working in would leave planning files and half-written drafts in it, so it runs
+  against a copy and writes only under `<copy>/.local/rehearsal` and the report directory.
+- **`--recorder` is a directory holding a `gh` that stands in for GitHub.** The rows that create
+  milestones and tickets would otherwise raise real issues in a real repository, so that directory
+  holds a script that records every call and answers from fixtures. Nothing in the rehearsal calls the
+  GitHub API itself.
+- **The recorder has to be first on `PATH`.** The factory resolves `gh` from `PATH`, so passing
+  `--recorder` alone changes nothing; the rehearsal asks `command -v gh` which `gh` wins and refuses
+  with one sentence when it resolves anywhere but the recorder directory. That refusal is the reason a
+  stand-in is always `PATH` prefix rather than a flag.
+
+Everything the run said, and the output of every command it ran, is left in `<report-dir>/run`.
+`--only=<phase>[,<phase>]` drives one phase again — `live`, `missing`, `source`, `main`, `sandbox` or
+`pi` — and a phase that was not driven is reported as a failing row rather than left out.
 
 ## What the factory cannot tell you yet
 
