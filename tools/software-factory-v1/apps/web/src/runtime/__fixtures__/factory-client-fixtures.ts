@@ -115,6 +115,15 @@ export function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+// The web host answers an unknown path with the app's own page and a 200, which is how a bundle
+// from before a restart meets a server that no longer serves what it asks for.
+export function appPageResponse(status = 200): Response {
+  return new Response('<!doctype html><html><body><div id="root"></div></body></html>', {
+    status,
+    headers: { 'content-type': 'text/html' },
+  })
+}
+
 export interface FetchCall {
   readonly url: string
   readonly init: RequestInit | undefined

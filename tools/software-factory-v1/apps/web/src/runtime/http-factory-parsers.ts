@@ -71,6 +71,19 @@ const runtimeReportSchema = z.object({
   agentLastSeenAt: z.iso.datetime().nullable(),
 })
 
+/**
+ * @riviere-role ui-client
+ * A factory that is not listening, or that dropped the connection, answers nothing at all. Naming
+ * that apart from the answers it does give lets a page wait for a factory that is starting instead
+ * of reporting a record that is missing.
+ */
+export class FactoryUnreachableError extends Error {
+  constructor(reason: string) {
+    super(`The factory could not be reached: ${reason}`)
+    this.name = 'FactoryUnreachableError'
+  }
+}
+
 /** @riviere-role ui-client */
 export class FactoryHttpError extends Error {
   constructor(

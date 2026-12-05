@@ -53,6 +53,7 @@ import type {
 } from './factory-client'
 import {
   FactoryHttpError,
+  FactoryUnreachableError,
   anchorPayload,
   answersPath,
   isConflictStatus,
@@ -66,6 +67,12 @@ import {
   threadPath,
   unwrap,
 } from './http-factory-parsers'
+import {
+  StalePageError,
+  browserStalePageReloadParts,
+  reloadStalePageOnce,
+  type StalePageReloadParts,
+} from './stale-page-reload'
 
 export { FactoryHttpError }
 
@@ -75,6 +82,15 @@ const EVENTS_PATH = '/api/events'
 export interface HttpSseFactoryClientOptions {
   readonly baseUrl?: string | undefined
   readonly eventSourceFactory?: ((url: string) => EventSourceLike) | undefined
+  readonly stalePageReload?: StalePageReloadParts | undefined
+}
+
+function answeredWithJson(response: Response): boolean {
+  const contentType = response.headers.get('content-type')
+  if (contentType === null) {
+    return false
+  }
+  return contentType.toLowerCase().includes('json')
 }
 
 /** @riviere-role ui-client */
@@ -307,17 +323,31 @@ export class HttpSseFactoryClient implements FactoryClient {
 
   private async readJson(path: string, init?: RequestInit): Promise<unknown> {
     const response = await this.send(path, init)
+    if (!answeredWithJson(response)) {
+      reloadStalePageOnce(this.options.stalePageReload ?? browserStalePageReloadParts())
+      throw new StalePageError()
+    }
     return response.json()
   }
 
   private async send(path: string, init?: RequestInit): Promise<Response> {
-    const response = await fetch(this.urlOf(path), {
-      ...init,
-      ...(init?.body === undefined ? {} : { headers: { 'content-type': 'application/json' } }),
-    })
+    const response = await this.requestOf(path, init)
     if (response.ok || isConflictStatus(response.status)) {
       return response
     }
     throw await readFailure(response)
+  }
+
+  private async requestOf(path: string, init?: RequestInit): Promise<Response> {
+    try {
+      return await fetch(this.urlOf(path), {
+        ...init,
+        ...(init?.body === undefined ? {} : { headers: { 'content-type': 'application/json' } }),
+      })
+    } catch (error) {
+      throw new FactoryUnreachableError(
+        error instanceof Error ? error.message : 'the request never left the browser',
+      )
+    }
   }
 }
