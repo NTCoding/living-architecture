@@ -9,6 +9,7 @@ import {
   type FactoryAgentChoice,
   type FactoryFullPlan,
 } from './factory-full-plan'
+import { requireReadablePlanningDirectoryOf } from './planning-directory'
 import { SANDBOX_FLAG, sandboxPathsIn } from './seed-sandbox'
 
 const requireFromHere = createRequire(import.meta.url)
@@ -186,6 +187,7 @@ export function announcementOf(
  */
 export async function runFactoryFull(run: FactoryFullRun): Promise<void> {
   const plan = factoryFullPlanOf(run)
+  requireReadablePlanningDirectoryOf(plan)
   seedSandboxOf(plan, run.runtime)
   buildWebAppOf(plan, run.runtime)
   const bff = run.runtime.launch(bffCommandOf(plan))

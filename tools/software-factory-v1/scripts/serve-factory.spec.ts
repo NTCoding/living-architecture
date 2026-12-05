@@ -16,6 +16,7 @@ import {
   epicDirectoriesIn,
   runFactoryFull,
 } from './serve-factory'
+import { UnusablePlanningDirectory } from './planning-directory'
 
 const requireFromHere = createRequire(import.meta.url)
 const REPOSITORY_ROOT = path.resolve(process.cwd())
@@ -296,5 +297,50 @@ describe('runFactoryFull', () => {
       new MissingRunShape(),
     )
     expect(recording.steps).toStrictEqual([])
+  })
+
+  it('refuses, in one sentence, a planning directory that is not there, before it starts anything', async () => {
+    const missing = path.join(temporaryDirectory(), 'no-such-planning-directory')
+    const recording = recordingRuntime([])
+    const refusal = runFactoryFull({
+      argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', missing],
+      runtime: recording.runtime,
+    })
+    await expect(refusal).rejects.toThrow(UnusablePlanningDirectory)
+    await expect(refusal).rejects.toThrow(
+      `The planning directory ${missing} is not there, so point --artifacts-dir at the folder that holds the epics.`,
+    )
+    expect(recording.steps).toStrictEqual([])
+  })
+
+  it('refuses, in one sentence, a planning directory that is a file', async () => {
+    const file = path.join(temporaryDirectory(), 'planning.md')
+    writeFileSync(file, '')
+    const recording = recordingRuntime([])
+    const refusal = runFactoryFull({
+      argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', file],
+      runtime: recording.runtime,
+    })
+    await expect(refusal).rejects.toThrow(UnusablePlanningDirectory)
+    await expect(refusal).rejects.toThrow(
+      `The planning directory ${file} is a file, not a folder, so point --artifacts-dir at the folder that holds the epics.`,
+    )
+    expect(recording.steps).toStrictEqual([])
+  })
+
+  it('starts a run whose planning directory exists and holds no epic yet', async () => {
+    const empty = temporaryDirectory()
+    const recording = recordingRuntime([])
+    await runFactoryFull({
+      argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', empty],
+      runtime: recording.runtime,
+    })
+    expect(recording.steps).toStrictEqual([
+      'launch main.ts',
+      'launch vite.js',
+      `wait for ${VITE_SERVED_ADDRESS}`,
+      'launch mock-agent.ts',
+      `list the epics of ${empty}`,
+    ])
   })
 })
