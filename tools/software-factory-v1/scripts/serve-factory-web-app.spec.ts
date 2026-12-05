@@ -73,6 +73,17 @@ describe('webAppCommandOf', () => {
     })
   })
 
+  it('serves the sources on the page port the run names', () => {
+    const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--port', '4952', '--web-port', '5181'])
+    expect(webAppCommandOf(plan)?.args).toStrictEqual([
+      '--port',
+      '5181',
+      '--strictPort',
+      '--host',
+      '127.0.0.1',
+    ])
+  })
+
   it('starts no server when the BFF serves the bundle the run built', () => {
     expect(webAppCommandOf(planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--release']))).toBeUndefined()
   })

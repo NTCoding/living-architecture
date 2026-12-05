@@ -30,6 +30,7 @@ describe('factoryFullPlanOf with --sandbox', () => {
   it('resolves sandbox paths from the given directory', () => {
     expect(planOf(NAMED_SANDBOX_RUN)).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: NAMED_SANDBOX_DIRECTORY,
       artifactsDirectory: NAMED_SANDBOX_PATHS.artifactsDirectory,
       agent: 'pi',

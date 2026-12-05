@@ -6,10 +6,12 @@ import {
   MissingArtifactsDirectoryValue,
   MissingPortValue,
   MissingRunShape,
+  MissingWebPortValue,
   UnreadableAgentChoice,
   UnreadableDataSource,
   UnreadableIssueStore,
   UnreadablePort,
+  UnreadableWebPort,
   factoryFullPlanOf,
 } from './factory-full-plan'
 import { SANDBOX_ARTIFACTS_DIRECTORY, SANDBOX_DIRECTORY } from './seed-sandbox'
@@ -45,6 +47,7 @@ describe('factoryFullPlanOf', () => {
   it('plans the pi run in the sandbox it seeds when the run names all three switches', () => {
     expect(planOf(SCRIPTED_SANDBOX_JSON_RUN)).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
       agent: 'pi',
@@ -57,6 +60,7 @@ describe('factoryFullPlanOf', () => {
   it('leaves the agent to the person when the agent switch is the only connected one', () => {
     expect(planOf(CONNECTED_SANDBOX_JSON_RUN)).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
       agent: 'connected',
@@ -69,6 +73,7 @@ describe('factoryFullPlanOf', () => {
   it('reads the real PRDs when the data switch is the only real one', () => {
     expect(planOf(SCRIPTED_REAL_JSON_RUN)).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: LIVE_ARTIFACTS_DIRECTORY,
       agent: 'pi',
@@ -81,6 +86,7 @@ describe('factoryFullPlanOf', () => {
   it('opens the tickets in GitHub when the issues switch is the only real one', () => {
     expect(planOf(SCRIPTED_SANDBOX_GITHUB_RUN)).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
       agent: 'pi',
@@ -93,6 +99,7 @@ describe('factoryFullPlanOf', () => {
   it('takes --live as all three switches at once, on the connected agent', () => {
     expect(planOf(['--live'])).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: LIVE_ARTIFACTS_DIRECTORY,
       agent: 'connected',
@@ -100,6 +107,23 @@ describe('factoryFullPlanOf', () => {
       issues: 'github',
       webAppDelivery: 'source',
     })
+  })
+
+  it('serves the page on 5179 unless the run names another port', () => {
+    expect(planOf(['--live']).webPort).toBe(5179)
+    expect(planOf(['--live', '--web-port', '5181']).webPort).toBe(5181)
+  })
+
+  it('refuses a page port that is not a positive whole number', () => {
+    expect(() => planOf(['--live', '--web-port', 'eighty'])).toThrow(
+      new UnreadableWebPort('eighty'),
+    )
+    expect(() => planOf(['--live', '--web-port', '0'])).toThrow(new UnreadableWebPort('0'))
+    expect(() => planOf(['--live', '--web-port', '-2'])).toThrow(new UnreadableWebPort('-2'))
+  })
+
+  it('refuses a page port flag with no value', () => {
+    expect(() => planOf(['--live', '--web-port'])).toThrow(new MissingWebPortValue())
   })
 
   it('refuses a run that names no switch at all', () => {
@@ -119,6 +143,7 @@ describe('factoryFullPlanOf', () => {
     const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--release'])
     expect(plan).toStrictEqual({
       port: 4848,
+      webPort: 5179,
       sandboxDirectory: SANDBOX_DIRECTORY,
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
       agent: 'pi',

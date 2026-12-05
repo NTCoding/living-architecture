@@ -32,7 +32,6 @@ const NODE_SOURCE_CONDITION = '--conditions=@living-architecture/source'
 const WEB_APP_MODE_VARIABLE = 'VITE_FACTORY_MODE'
 const WEB_APP_BFF_MODE = 'bff'
 const BFF_ORIGIN_VARIABLE = 'FACTORY_BFF_ORIGIN'
-const WEB_APP_DEV_PORT = 5179
 const WEB_APP_ANSWER_ATTEMPTS = 120
 const WEB_APP_ANSWER_INTERVAL = 250
 const PI_ASSISTANT = 'pi'
@@ -127,7 +126,7 @@ export function webAppCommandOf(plan: FactoryFullPlan): FactoryFullCommand | und
     case 'source':
       return {
         entrypoint: VITE_ENTRYPOINT,
-        args: ['--port', String(WEB_APP_DEV_PORT), '--strictPort', '--host', LOOPBACK_HOST],
+        args: ['--port', String(plan.webPort), '--strictPort', '--host', LOOPBACK_HOST],
         environment: {
           [WEB_APP_MODE_VARIABLE]: WEB_APP_BFF_MODE,
           [BFF_ORIGIN_VARIABLE]: bffOriginOf(plan),
@@ -301,7 +300,7 @@ async function launchWebAppOf(
   }
   const webApp = runtime.launch(command)
   try {
-    await runtime.waitUntilWebAppAnswers(webAppAddress())
+    await runtime.waitUntilWebAppAnswers(webAppAddressOf(plan))
   } catch (error: unknown) {
     webApp.stop()
     bff.stop()
@@ -395,18 +394,18 @@ function epicLineOf(plan: FactoryFullPlan, epicSlug: string | undefined): string
 function addressOf(plan: FactoryFullPlan): string {
   switch (plan.webAppDelivery) {
     case 'source':
-      return webAppAddress()
+      return webAppAddressOf(plan)
     case 'release':
       return bffAddressOf(plan)
   }
 }
 
-function webAppAddress(): string {
-  return `${webAppOrigin()}/`
+function webAppAddressOf(plan: FactoryFullPlan): string {
+  return `${webAppOriginOf(plan)}/`
 }
 
-function webAppOrigin(): string {
-  return `http://${LOOPBACK_HOST}:${String(WEB_APP_DEV_PORT)}`
+function webAppOriginOf(plan: FactoryFullPlan): string {
+  return `http://${LOOPBACK_HOST}:${String(plan.webPort)}`
 }
 
 function bffAddressOf(plan: FactoryFullPlan): string {

@@ -43,6 +43,9 @@ falls back on a switch nobody chose.
 it prints one address either way: the Vite that compiles the sources, or the BFF that serves the
 released bundle.
 
+The page's own port is `5179` unless the run names `--web-port`, so a second run beside the first, or
+a rehearsal of two runs at once, gives each page its own address.
+
 ### The agent
 
 A run with `--agent=connected` starts no model. The director connects their own agent with the

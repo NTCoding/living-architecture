@@ -4,9 +4,11 @@ import { sandboxDirectoryOf, sandboxPathsIn } from './seed-sandbox'
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_ROOT, 'artifacts', 'planning', 'PRDs')
 const DEFAULT_PORT = 4848
+const DEFAULT_WEB_PORT = 5179
 const LIVE_FLAG = '--live'
 const RELEASE_FLAG = '--release'
 const PORT_FLAG = '--port'
+const WEB_PORT_FLAG = '--web-port'
 const ARTIFACTS_DIRECTORY_FLAG = '--artifacts-dir'
 const AGENT_FLAG = '--agent'
 const DATA_FLAG = '--data'
@@ -58,6 +60,7 @@ interface NamedSwitches {
  */
 export interface FactoryFullPlan {
   readonly port: number
+  readonly webPort: number
   readonly sandboxDirectory: string
   readonly artifactsDirectory: string
   readonly agent: FactoryAgentChoice
@@ -84,6 +87,22 @@ export class MissingPortValue extends Error {
   constructor() {
     super(`${PORT_FLAG} needs a port number to listen on.`)
     this.name = 'MissingPortValue'
+  }
+}
+
+/** @riviere-role cli-error */
+export class MissingWebPortValue extends Error {
+  constructor() {
+    super(`${WEB_PORT_FLAG} needs a port number for the page to listen on.`)
+    this.name = 'MissingWebPortValue'
+  }
+}
+
+/** @riviere-role cli-error */
+export class UnreadableWebPort extends Error {
+  constructor(reported: string) {
+    super(`${WEB_PORT_FLAG} needs a positive whole number, and "${reported}" is not one.`)
+    this.name = 'UnreadableWebPort'
   }
 }
 
@@ -145,6 +164,7 @@ export function factoryFullPlanOf(input: FactoryFullPlanInput): FactoryFullPlan 
   const sandboxDirectory = sandboxDirectoryOf(input.argv)
   return {
     port: portOf(input.argv),
+    webPort: webPortOf(input.argv),
     sandboxDirectory,
     artifactsDirectory: artifactsDirectoryOf(choices.data, input.argv, sandboxDirectory),
     agent: choices.agent,
@@ -270,17 +290,49 @@ function realArtifactsDirectoryOf(argv: readonly string[]): string {
 }
 
 function portOf(argv: readonly string[]): number {
-  const valueIndex = argv.indexOf(PORT_FLAG)
+  return (
+    positivePortIn(argv, PORT_FLAG, {
+      whenMissing: () => new MissingPortValue(),
+      whenUnreadable: (reported) => new UnreadablePort(reported),
+    }) ?? DEFAULT_PORT
+  )
+}
+
+/**
+ * The port the page listens on when the run serves the sources. It is the run's own choice rather
+ * than a constant because a person may already have the default one, and a rehearsal of two runs at
+ * once needs each page on its own port.
+ */
+function webPortOf(argv: readonly string[]): number {
+  return (
+    positivePortIn(argv, WEB_PORT_FLAG, {
+      whenMissing: () => new MissingWebPortValue(),
+      whenUnreadable: (reported) => new UnreadableWebPort(reported),
+    }) ?? DEFAULT_WEB_PORT
+  )
+}
+
+interface PortFaults {
+  readonly whenMissing: () => Error
+  readonly whenUnreadable: (reported: string) => Error
+}
+
+function positivePortIn(
+  argv: readonly string[],
+  flag: string,
+  faults: PortFaults,
+): number | undefined {
+  const valueIndex = argv.indexOf(flag)
   if (valueIndex === -1) {
-    return DEFAULT_PORT
+    return undefined
   }
   const reported = argv[valueIndex + 1]
   if (reported === undefined) {
-    throw new MissingPortValue()
+    throw faults.whenMissing()
   }
   const port = Number.parseInt(reported, 10)
   if (Number.isNaN(port) || port <= 0) {
-    throw new UnreadablePort(reported)
+    throw faults.whenUnreadable(reported)
   }
   return port
 }
