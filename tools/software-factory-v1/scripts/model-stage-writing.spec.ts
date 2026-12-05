@@ -7,8 +7,9 @@ import {
   modelStageWriting,
   stageFollowUpPrompt,
   stageQuestionPrompt,
-  type StageQuestionAnswering,
+  type StageAnswering,
 } from './model-stage-writing'
+import { answeringQuestionsWith } from './stage-draft-fixtures'
 import type { StageFollowUpBriefing, StageQuestionBriefing } from './stage-writing'
 
 const OPENING_ROUND = 1
@@ -35,8 +36,8 @@ function problemDefinitionBriefing(): StageQuestionBriefing {
   }
 }
 
-function answeringWith(answer: unknown): StageQuestionAnswering {
-  return { answer: async () => answer }
+function answeringWith(answer: unknown): StageAnswering {
+  return answeringQuestionsWith(answer)
 }
 
 const ANSWERS_SENT = [
@@ -89,12 +90,7 @@ function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
 describe('modelStageWriting.openingQuestions', () => {
   it('prompts model returning four stage-opening questions in round 1', async () => {
     const askedPrompts: string[] = []
-    const answering: StageQuestionAnswering = {
-      answer: async (prompt) => {
-        askedPrompts.push(prompt)
-        return FOUR_ANSWERS
-      },
-    }
+    const answering: StageAnswering = answeringQuestionsWith(FOUR_ANSWERS, askedPrompts)
 
     const questions = await modelStageWriting(answering).openingQuestions(
       problemDefinitionBriefing(),
@@ -199,12 +195,7 @@ describe('modelStageWriting.openingQuestions', () => {
 describe('modelStageWriting.followUpQuestions', () => {
   it('prompts model returning two follow-up questions in round 2', async () => {
     const askedPrompts: string[] = []
-    const answering: StageQuestionAnswering = {
-      answer: async (prompt) => {
-        askedPrompts.push(prompt)
-        return TWO_FOLLOW_UPS
-      },
-    }
+    const answering: StageAnswering = answeringQuestionsWith(TWO_FOLLOW_UPS, askedPrompts)
 
     const questions = await modelStageWriting(answering).followUpQuestions(
       problemDefinitionFollowUpBriefing(),

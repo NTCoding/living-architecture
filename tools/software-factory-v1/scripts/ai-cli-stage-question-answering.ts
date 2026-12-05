@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import type { StageQuestionAnswering } from './model-stage-writing'
+import type { StageAnswering } from './model-stage-writing'
 
 const MAXIMUM_ANSWER_BYTES = 1_048_576
 const ANSWER_FENCE = '```'
@@ -48,11 +48,13 @@ export class UnreadableModelAnswer extends Error {
 /**
  * The real answering: the assistant the run configured as a command and its arguments, asked once
  * per stage with the prompt on stdin. Nothing here knows which assistant it is or where its
- * credentials live, so the factory asks whichever one the person running it is signed in to.
+ * credentials live, so the factory asks whichever one the person running it is signed in to. A
+ * question is answered as the JSON its prompt shapes, and a draft as the markdown its prompt asks for.
  */
-export function cliStageQuestionAnswering(cli: StageQuestionCli): StageQuestionAnswering {
+export function cliStageQuestionAnswering(cli: StageQuestionCli): StageAnswering {
   return {
-    answer: async (prompt) => jsonAnswerOf(outputOf(cli, await runCli(cli, prompt))),
+    answerQuestions: async (prompt) => jsonAnswerOf(outputOf(cli, await runCli(cli, prompt))),
+    answerDocument: async (prompt) => answerTextOf(outputOf(cli, await runCli(cli, prompt))),
   }
 }
 

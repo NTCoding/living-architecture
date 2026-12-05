@@ -23,6 +23,20 @@ process.stdin.on('end', () => {
 })
 `
 
+const DOCUMENT_ASSISTANT = `#!/usr/bin/env node
+process.stdin.resume()
+process.stdin.on('end', () => {
+  process.stdout.write('# A board nobody can read\\n\\n## The maintainer\\n')
+})
+`
+
+const FENCED_DOCUMENT_ASSISTANT = `#!/usr/bin/env node
+process.stdin.resume()
+process.stdin.on('end', () => {
+  process.stdout.write('\\u0060\\u0060\\u0060markdown\\n# A board nobody can read\\n\\n## The maintainer\\n\\u0060\\u0060\\u0060\\n')
+})
+`
+
 const FENCED_ASSISTANT = `#!/usr/bin/env node
 process.stdin.resume()
 process.stdin.on('end', () => {
@@ -98,7 +112,7 @@ describe('cliStageQuestionAnswering', () => {
   it('sends prompt on stdin to the configured assistant, parsing its JSON response', async () => {
     const answering = cliStageQuestionAnswering(assistant('answering', ANSWERING_ASSISTANT))
 
-    await expect(answering.answer('who opens the board?')).resolves.toStrictEqual({
+    await expect(answering.answerQuestions('who opens the board?')).resolves.toStrictEqual({
       questions: [{ id: 'echoed', question: 'who opens the board?', why: 'because' }],
     })
   })
@@ -106,13 +120,13 @@ describe('cliStageQuestionAnswering', () => {
   it('reads an answer the assistant fenced as JSON', async () => {
     const answering = cliStageQuestionAnswering(assistant('fenced', FENCED_ASSISTANT))
 
-    await expect(answering.answer('the prompt')).resolves.toStrictEqual({ questions: [] })
+    await expect(answering.answerQuestions('the prompt')).resolves.toStrictEqual({ questions: [] })
   })
 
   it('refuses an answer whose fence the assistant never closed', async () => {
     const answering = cliStageQuestionAnswering(assistant('unclosed', UNCLOSED_ASSISTANT))
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(UnreadableModelAnswer)
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(UnreadableModelAnswer)
   })
 
   it('refuses an answer whose fence carries no line of its own', async () => {
@@ -120,19 +134,19 @@ describe('cliStageQuestionAnswering', () => {
       assistant('one-line-fence', ONE_LINE_FENCE_ASSISTANT),
     )
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(UnreadableModelAnswer)
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(UnreadableModelAnswer)
   })
 
   it('refuses an answer that carries no JSON', async () => {
     const answering = cliStageQuestionAnswering(assistant('prose', PROSE_ASSISTANT))
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(UnreadableModelAnswer)
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(UnreadableModelAnswer)
   })
 
   it('fails with what the assistant said when it stops unsuccessfully', async () => {
     const answering = cliStageQuestionAnswering(assistant('failing', FAILING_ASSISTANT))
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(
       /exit code 3: the assistant is not signed in/u,
     )
   })
@@ -144,7 +158,7 @@ describe('cliStageQuestionAnswering', () => {
       timeoutSeconds: 20,
     })
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(StageQuestionCliFailed)
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(StageQuestionCliFailed)
   })
 
   it('gives up on an assistant that never answers', async () => {
@@ -153,13 +167,13 @@ describe('cliStageQuestionAnswering', () => {
       timeoutSeconds: 0.2,
     })
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(/no answer within 0.2s/u)
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(/no answer within 0.2s/u)
   })
 
   it('refuses an answer that grew past the size the factory reads', async () => {
     const answering = cliStageQuestionAnswering(assistant('chatty', CHATTY_ASSISTANT))
 
-    await expect(answering.answer('the prompt')).rejects.toThrow(
+    await expect(answering.answerQuestions('the prompt')).rejects.toThrow(
       /grew past the size the factory reads/u,
     )
   })
@@ -169,7 +183,37 @@ describe('cliStageQuestionAnswering', () => {
       assistant('stops-at-once', ASSISTANT_THAT_STOPS_AT_ONCE),
     )
 
-    await expect(answering.answer('x'.repeat(200000))).rejects.toThrow(UnreadableModelAnswer)
+    await expect(answering.answerQuestions('x'.repeat(200000))).rejects.toThrow(
+      UnreadableModelAnswer,
+    )
+  })
+})
+
+describe('cliStageQuestionAnswering documents', () => {
+  it("answers a draft with the assistant's own words, as the markdown the prompt asked for", async () => {
+    const answering = cliStageQuestionAnswering(assistant('document', DOCUMENT_ASSISTANT))
+
+    await expect(answering.answerDocument('the prompt')).resolves.toBe(
+      '# A board nobody can read\n\n## The maintainer',
+    )
+  })
+
+  it('reads a document the assistant fenced as the document itself', async () => {
+    const answering = cliStageQuestionAnswering(
+      assistant('fenced-document', FENCED_DOCUMENT_ASSISTANT),
+    )
+
+    await expect(answering.answerDocument('the prompt')).resolves.toBe(
+      '# A board nobody can read\n\n## The maintainer',
+    )
+  })
+
+  it('fails with what the assistant said when it stops before answering a draft', async () => {
+    const answering = cliStageQuestionAnswering(assistant('failing-document', FAILING_ASSISTANT))
+
+    await expect(answering.answerDocument('the prompt')).rejects.toThrow(
+      /exit code 3: the assistant is not signed in/u,
+    )
   })
 })
 

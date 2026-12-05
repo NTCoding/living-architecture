@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { stageDraftPrompt } from './model-stage-writing'
 import { deliveryPlanBriefing, problemDefinitionDraftBriefing } from './stage-draft-fixtures'
 
+const DOCUMENT_ANSWER_RULE =
+  'Answer with the document itself, as markdown: no JSON around it, no code fence, and no sentence before or after it.'
+
 describe('stageDraftPrompt', () => {
   const prompt = stageDraftPrompt(deliveryPlanBriefing())
 
@@ -44,8 +47,9 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('If they named two, the plan has two.')
   })
 
-  it('asks for the draft as JSON carrying the markdown', () => {
-    expect(prompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
+  it('asks for the document itself as markdown, and not as a field of a JSON answer', () => {
+    expect(prompt.endsWith(DOCUMENT_ANSWER_RULE)).toBe(true)
+    expect(prompt).not.toContain('{"draft":')
   })
 
   it('forbids copying questions as headings or answers verbatim as section bodies', () => {
@@ -58,12 +62,12 @@ describe('stageDraftPrompt', () => {
     expect(prosePrompt).toContain('it is never a section body copied out as the person typed it')
   })
 
-  it('forbids interview preambles while requesting markdown inside JSON payload', () => {
+  it('forbids interview preambles while asking for the document as markdown', () => {
     const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
 
     expect(prosePrompt).toContain(
       'Do not open with a line about the interview, such as "Written from your 4 answers."',
     )
-    expect(prosePrompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
+    expect(prosePrompt.endsWith(DOCUMENT_ANSWER_RULE)).toBe(true)
   })
 })

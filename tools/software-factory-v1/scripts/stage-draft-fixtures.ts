@@ -1,8 +1,21 @@
-import { modelStageWriting, type StageQuestionAnswering } from './model-stage-writing'
+import { modelStageWriting, type StageAnswering } from './model-stage-writing'
 import type { StageDraftBriefing, StageWriting } from './stage-writing'
 import type { RepositoryPaths } from './stage-draft-acceptance'
 
 const REPOSITORY_PATHS: RepositoryPaths = { pathExists: () => true }
+
+/**
+ * An answering that gives one of the two answers a stage takes, so a spec asking it for the other one
+ * hears that it asked the wrong fixture rather than reading an answer of the wrong shape.
+ */
+class UnaskedAnswer extends Error {
+  constructor(answers: string) {
+    super(
+      `This answering gives the stage its ${answers}, and a spec asked it for the other answer.`,
+    )
+    this.name = 'UnaskedAnswer'
+  }
+}
 
 const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
@@ -94,12 +107,35 @@ const PROBLEM_DRAFT = [
   '',
 ].join('\n')
 
-function answeringWith(answer: unknown): StageQuestionAnswering {
-  return { answer: async () => answer }
+function answeringQuestionsWith(answer: unknown, askedPrompts: string[] = []): StageAnswering {
+  return {
+    answerQuestions: async (prompt) => {
+      askedPrompts.push(prompt)
+      return answer
+    },
+    answerDocument: async () => {
+      throw new UnaskedAnswer('questions')
+    },
+  }
 }
 
-function writingWith(answer: unknown): StageWriting {
-  return modelStageWriting(answeringWith(answer), REPOSITORY_PATHS)
+function answeringDocumentWith(document: string, askedPrompts: string[] = []): StageAnswering {
+  return {
+    answerQuestions: async () => {
+      throw new UnaskedAnswer('document')
+    },
+    answerDocument: async (prompt) => {
+      askedPrompts.push(prompt)
+      return document
+    },
+  }
+}
+
+function writingWith(
+  document: string,
+  repositoryPaths: RepositoryPaths = REPOSITORY_PATHS,
+): StageWriting {
+  return modelStageWriting(answeringDocumentWith(document), repositoryPaths)
 }
 
 export {
@@ -108,7 +144,8 @@ export {
   FOUR_ANSWERS_SENT,
   PROBLEM_DRAFT,
   REPOSITORY_PATHS,
-  answeringWith,
+  answeringDocumentWith,
+  answeringQuestionsWith,
   deliveryPlanBriefing,
   problemDefinitionDraftBriefing,
   writingWith,

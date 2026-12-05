@@ -32,9 +32,11 @@ export const WAITING_EPIC_SLUG = 'agent-connect-next'
 export const STAGE_DIRECTORY = 'problem-definition'
 export const PRODUCED_DOC_TYPE = 'problem-definition'
 export const ANSWER_FILE_PREFIX = 'Answer file: '
-export const ANSWER_FILE_NAME = '.agent-answer.json'
+export const QUESTION_ANSWER_FILE_NAME = '.agent-answer.json'
+export const DOCUMENT_ANSWER_FILE_NAME = '.agent-answer.md'
 export const OPENING_QUESTIONS_PROMPT_LINE =
   'Write the 4 questions this stage opens on, for this epic.'
+export const DRAFT_ANSWER_PROMPT_LINE = 'Answer with the document itself, as markdown:'
 export const COMMENT_PROMPT_LINE =
   'The person has written to you about it. These are the comments on it that are still open, in the order they were written. Each quotes the passage it was written on, then every message in the thread, oldest first, with who wrote it.'
 
@@ -345,11 +347,23 @@ export function answerPathPrintedIn(lines: readonly string[]): string {
 }
 
 export function answerFileLineOf(artifactsDirectory: string, epicSlug: string): string {
-  return `${ANSWER_FILE_PREFIX}${path.join(artifactsDirectory, epicSlug, ANSWER_FILE_NAME)}`
+  return answerFileLineIn(artifactsDirectory, epicSlug, QUESTION_ANSWER_FILE_NAME)
+}
+
+export function documentAnswerFileLineIn(artifactsDirectory: string, epicSlug: string): string {
+  return answerFileLineIn(artifactsDirectory, epicSlug, DOCUMENT_ANSWER_FILE_NAME)
+}
+
+function answerFileLineIn(artifactsDirectory: string, epicSlug: string, fileName: string): string {
+  return `${ANSWER_FILE_PREFIX}${path.join(artifactsDirectory, epicSlug, fileName)}`
 }
 
 export function writeAnswer(answerPath: string, answer: unknown): void {
   writeFileSync(answerPath, JSON.stringify(answer))
+}
+
+export function writeDocument(answerPath: string, document: string): void {
+  writeFileSync(answerPath, document)
 }
 
 export async function questionsReadFrom(seeded: SeededEpic) {

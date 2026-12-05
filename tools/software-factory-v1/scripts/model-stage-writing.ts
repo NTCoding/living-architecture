@@ -4,12 +4,7 @@ import {
   type PlanningQuestion,
   type PlanningStage,
 } from '@software-factory/planning-published-language'
-import {
-  acceptedStageDraft,
-  UnreadableStageDeliveryPlan,
-  UnreadableStageDraft,
-  type RepositoryPaths,
-} from './stage-draft-acceptance'
+import { acceptedStageDraft, type RepositoryPaths } from './stage-draft-acceptance'
 import type {
   ApprovedArtefact,
   StageContext,
@@ -25,8 +20,14 @@ const FOLLOW_UP_ROUND = 2
 const FOLLOW_UP_QUESTION_COUNT = 2
 const MAXIMUM_ARTEFACT_CHARACTERS = 12_000
 
-export interface StageQuestionAnswering {
-  readonly answer: (prompt: string) => Promise<unknown>
+/**
+ * One assistant answering one stage: the questions it asks as the JSON its prompt shapes, and the
+ * document it drafts as the markdown the person reads. A draft is the prose itself, so it is handed
+ * over as the text it is and never escaped into a field of a JSON answer.
+ */
+export interface StageAnswering {
+  readonly answerQuestions: (prompt: string) => Promise<unknown>
+  readonly answerDocument: (prompt: string) => Promise<string>
 }
 
 export class UnreadableStageQuestionAnswer extends Error {
@@ -77,18 +78,18 @@ export class StageWithoutObjectives extends Error {
  * questions instead of the script.
  */
 export function modelStageWriting(
-  answering: StageQuestionAnswering,
+  answering: StageAnswering,
   repositoryPaths: RepositoryPaths,
 ): StageWriting {
   return {
     openingQuestions: async (briefing) =>
-      openingQuestionsOf(await answering.answer(stageQuestionPrompt(briefing))),
+      openingQuestionsOf(await answering.answerQuestions(stageQuestionPrompt(briefing))),
     followUpQuestions: async (briefing) =>
-      followUpQuestionsOf(await answering.answer(stageFollowUpPrompt(briefing))),
+      followUpQuestionsOf(await answering.answerQuestions(stageFollowUpPrompt(briefing))),
     stageDraft: async (briefing) =>
       acceptedStageDraft(
         briefing,
-        draftMarkdownOf(briefing.stage, await answering.answer(stageDraftPrompt(briefing))),
+        await answering.answerDocument(stageDraftPrompt(briefing)),
         repositoryPaths,
       ),
   }
@@ -161,7 +162,7 @@ export function stageDraftPrompt(briefing: StageDraftBriefing): string {
       '- Name nothing the answers do not name.',
       '- Do not add a line like "Written from your N answers."',
       '',
-      'Answer with JSON only, in the shape {"draft":"<that markdown, with a \\n between lines>"}.',
+      documentAnswerRule(),
     ].join('\n')
   }
   return [
@@ -183,7 +184,7 @@ export function stageDraftPrompt(briefing: StageDraftBriefing): string {
     '- Invent no fact or commitment the approved documents or the answers do not support.',
     '- Do not open with a line about the interview, such as "Written from your 4 answers."',
     '',
-    'Answer with JSON only, in the shape {"draft":"<that markdown, with a \\n between lines>"}.',
+    documentAnswerRule(),
   ].join('\n')
 }
 
@@ -218,6 +219,14 @@ function questionsShape(questionCount: number): string {
  */
 function noInventedRecordRule(): string {
   return '- Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist. A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there.'
+}
+
+/**
+ * A draft is the document a person reads, so the answer is that document and not a field carrying it:
+ * escaped into a JSON answer, every line break is two characters and nothing that reads prose reads it.
+ */
+function documentAnswerRule(): string {
+  return 'Answer with the document itself, as markdown: no JSON around it, no code fence, and no sentence before or after it.'
 }
 
 function answersSection(answers: readonly AnsweredPlanningQuestion[]): readonly string[] {
@@ -353,17 +362,6 @@ function questionsOfAnswer(answer: unknown): readonly unknown[] {
     throw new UnreadableStageQuestionAnswer(null, ['The answer carries no list of questions.'])
   }
   return questions
-}
-
-function draftMarkdownOf(stage: PlanningStage, answer: unknown): string {
-  if (!isRecord(answer) || typeof answer['draft'] !== 'string') {
-    const raw = JSON.stringify(answer)
-    if (stage === 'delivery-planning') {
-      throw new UnreadableStageDeliveryPlan(raw)
-    }
-    throw new UnreadableStageDraft(stage, raw)
-  }
-  return answer['draft']
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

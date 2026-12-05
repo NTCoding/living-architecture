@@ -9,12 +9,12 @@ import {
   parseAgentConnectOptions,
   presenceFilePathIn,
   runAgentConnect,
-  UnreadableAgentAnswer,
   UnreadableAgentConnectOption,
   waitOfInterval,
   type AgentConnectPass,
   type AgentConnectWait,
 } from './agent-connect'
+import { UnreadableAgentAnswer } from './agent-answer'
 import { StageDraftIsTheAnswers } from './stage-draft-acceptance'
 import {
   DRAFT_MARKDOWN,
@@ -41,6 +41,7 @@ import {
   waitThatEndsTheRun,
   workspaceOf,
   writeAnswer,
+  writeDocument,
   type EpicSeed,
   type SeededEpic,
 } from './agent-connect-fixtures'
@@ -246,7 +247,7 @@ describe('runAgentConnect', () => {
   it('writes the document of a stage that waits for its draft as the agent wrote it', async () => {
     const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeAnswer(answerPath, { draft: DRAFT_MARKDOWN })
+    writeDocument(answerPath, DRAFT_MARKDOWN)
     await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
 
     const pass = await runInDirectory(seeded.artifactsDirectory)
@@ -262,6 +263,15 @@ describe('runAgentConnect', () => {
       agentEdits: workspace.agentEdits.length,
       agentRequests: workspace.agentRequests,
     }).toStrictEqual({ threads: 0, agentEdits: 0, agentRequests: [] })
+  })
+
+  it('asks a stage that opens on its questions to answer in the JSON file', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+
+    const pass = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(pass.lines.at(-1)).toBe(answerFileLineOf(seeded.artifactsDirectory, EPIC_SLUG))
+    expect(pass.lines.at(-1)?.endsWith('.agent-answer.json')).toBe(true)
   })
 
   it('prints refusal line alone exiting with code 1 instead of prompting next stage', async () => {

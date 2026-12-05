@@ -8,9 +8,15 @@ import {
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { commentWorkPromptOf, pendingCommentWorkOf, type CommentWorkPending } from './comment-work'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
-import { pendingStageWorkOf, stageWorkPromptOf, type StageWorkPending } from './stage-work'
+import {
+  pendingStageWorkOf,
+  stageWorkPromptOf,
+  type StageMove,
+  type StageWorkPending,
+} from './stage-work'
 
-const AGENT_ANSWER_FILE_NAME = '.agent-answer.json'
+const JSON_ANSWER_FILE = '.agent-answer.json'
+const MARKDOWN_ANSWER_FILE = '.agent-answer.md'
 const ANSWER_FILE_PREFIX = 'Answer file: '
 
 /**
@@ -22,10 +28,38 @@ export type AgentWork =
   | { readonly kind: 'stage'; readonly pending: StageWorkPending }
   | { readonly kind: 'comment'; readonly pending: CommentWorkPending }
 
+/**
+ * The two files an agent answers in, and which move answers in which. A round of questions and a round
+ * of replies carry fields, so their answers are the JSON file; a draft is the document a person reads,
+ * so its answer is the markdown file, where the prose is the prose and nothing escapes its line breaks.
+ * The move decides the file, so a move the factory adds does not compile until somebody decides its.
+ * @riviere-role main
+ */
+export type AgentAnswerFile = typeof JSON_ANSWER_FILE | typeof MARKDOWN_ANSWER_FILE
+
 /** What one active epic waits on the agent for, read from one look at its workspace. */
 interface EpicWork {
   readonly stage: StageWorkPending | undefined
   readonly comments: CommentWorkPending | undefined
+}
+
+function answerFileOf(work: AgentWork): AgentAnswerFile {
+  switch (work.kind) {
+    case 'stage':
+      return stageAnswerFileOf(work.pending.move)
+    case 'comment':
+      return JSON_ANSWER_FILE
+  }
+}
+
+function stageAnswerFileOf(move: StageMove): AgentAnswerFile {
+  switch (move) {
+    case 'opening round':
+    case 'follow-up round':
+      return JSON_ANSWER_FILE
+    case 'draft':
+      return MARKDOWN_ANSWER_FILE
+  }
 }
 
 /**
@@ -34,13 +68,8 @@ interface EpicWork {
  * path and reads it again, so nothing is passed between the two runs but the file itself.
  * @riviere-role main
  */
-export function agentAnswerPathIn(artifactsDirectory: string, epicSlug: string): string {
-  return path.join(artifactsDirectory, epicSlug, AGENT_ANSWER_FILE_NAME)
-}
-
-/** @riviere-role main */
 export function answerPathOf(work: AgentWork, artifactsDirectory: string): string {
-  return agentAnswerPathIn(artifactsDirectory, work.pending.working.epicSlug)
+  return path.join(artifactsDirectory, work.pending.working.epicSlug, answerFileOf(work))
 }
 
 /** @riviere-role main */

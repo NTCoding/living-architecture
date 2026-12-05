@@ -7,13 +7,18 @@ import {
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
 } from './stage-draft-acceptance'
-import { StageWithoutObjectives, modelStageWriting, stageDraftPrompt } from './model-stage-writing'
+import {
+  StageWithoutObjectives,
+  modelStageWriting,
+  stageDraftPrompt,
+  type StageAnswering,
+} from './model-stage-writing'
 import {
   DELIVERY_PLAN,
   FOUR_ANSWERS_SENT,
   PROBLEM_DRAFT,
   REPOSITORY_PATHS,
-  answeringWith,
+  answeringDocumentWith,
   deliveryPlanBriefing,
   problemDefinitionDraftBriefing,
   writingWith,
@@ -22,12 +27,7 @@ import {
 describe('modelStageWriting.stageDraft', () => {
   it('prompts model for delivery plan returning generated markdown', async () => {
     const askedPrompts: string[] = []
-    const answering: StageQuestionAnswering = {
-      answer: async (prompt) => {
-        askedPrompts.push(prompt)
-        return { draft: DELIVERY_PLAN }
-      },
-    }
+    const answering: StageAnswering = answeringDocumentWith(DELIVERY_PLAN, askedPrompts)
 
     const plan = await modelStageWriting(answering, REPOSITORY_PATHS).stageDraft(
       deliveryPlanBriefing(),
@@ -39,12 +39,7 @@ describe('modelStageWriting.stageDraft', () => {
 
   it('prompts model for non-delivery draft returning structured markdown', async () => {
     const askedPrompts: string[] = []
-    const answering: StageQuestionAnswering = {
-      answer: async (prompt) => {
-        askedPrompts.push(prompt)
-        return { draft: PROBLEM_DRAFT }
-      },
-    }
+    const answering: StageAnswering = answeringDocumentWith(PROBLEM_DRAFT, askedPrompts)
 
     const draft = await modelStageWriting(answering, REPOSITORY_PATHS).stageDraft(
       problemDefinitionDraftBriefing(),
@@ -54,15 +49,15 @@ describe('modelStageWriting.stageDraft', () => {
     expect(draft).toBe(PROBLEM_DRAFT)
   })
 
-  it('refuses a non-delivery answer that carries no draft at all', async () => {
-    await expect(
-      writingWith({ questions: [] }).stageDraft(problemDefinitionDraftBriefing()),
-    ).rejects.toThrow(UnreadableStageDraft)
+  it('refuses a non-delivery draft the agent left empty', async () => {
+    await expect(writingWith('').stageDraft(problemDefinitionDraftBriefing())).rejects.toThrow(
+      UnreadableStageDraft,
+    )
   })
 
   it('refuses a non-delivery reply without structured section headings', async () => {
     await expect(
-      writingWith({ draft: 'Just one paragraph.' }).stageDraft(problemDefinitionDraftBriefing()),
+      writingWith('Just one paragraph.').stageDraft(problemDefinitionDraftBriefing()),
     ).rejects.toThrow(UnreadableStageDraft)
   })
 
@@ -81,9 +76,7 @@ describe('modelStageWriting.stageDraft', () => {
     ].join('\n')
 
     await expect(
-      writingWith({ draft: answersUnderTheirQuestions }).stageDraft(
-        problemDefinitionDraftBriefing(),
-      ),
+      writingWith(answersUnderTheirQuestions).stageDraft(problemDefinitionDraftBriefing()),
     ).rejects.toThrow(StageDraftIsTheAnswers)
   })
 
@@ -102,7 +95,7 @@ describe('modelStageWriting.stageDraft', () => {
     ].join('\n')
 
     await expect(
-      writingWith({ draft: labelledQuestions }).stageDraft(problemDefinitionDraftBriefing()),
+      writingWith(labelledQuestions).stageDraft(problemDefinitionDraftBriefing()),
     ).rejects.toThrow(StageDraftIsTheAnswers)
   })
 
@@ -133,7 +126,7 @@ describe('modelStageWriting.stageDraft', () => {
     ].join('\n')
 
     await expect(
-      writingWith({ draft: overviewOverTheirQuestions }).stageDraft({
+      writingWith(overviewOverTheirQuestions).stageDraft({
         ...problemDefinitionDraftBriefing(),
         answeredQuestions: FOUR_ANSWERS_SENT,
       }),
@@ -154,9 +147,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const draft = await writingWith({ draft: settledSubject }).stageDraft(
-      problemDefinitionDraftBriefing(),
-    )
+    const draft = await writingWith(settledSubject).stageDraft(problemDefinitionDraftBriefing())
 
     expect(draft).toBe(settledSubject)
   })
@@ -172,7 +163,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const refusal = modelStageWriting(answeringWith({ draft: citingDraft }), {
+    const refusal = modelStageWriting(answeringDocumentWith(citingDraft), {
       pathExists: (repositoryPath) => repositoryPath !== citedRecord,
     }).stageDraft(problemDefinitionDraftBriefing())
 
@@ -194,7 +185,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const draft = await modelStageWriting(answeringWith({ draft: citingDraft }), {
+    const draft = await modelStageWriting(answeringDocumentWith(citingDraft), {
       pathExists: (repositoryPath) => repositoryPath === citedRecord,
     }).stageDraft(problemDefinitionDraftBriefing())
 
@@ -214,7 +205,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const refusal = writingWith({ draft: firstPersonPlan }).stageDraft(deliveryPlanBriefing())
+    const refusal = writingWith(firstPersonPlan).stageDraft(deliveryPlanBriefing())
 
     await expect(refusal).rejects.toThrow(StageAcceptanceLineIsFirstPerson)
     await expect(refusal).rejects.toThrow('D1.1: Read the waiting state')
@@ -234,7 +225,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const plan = await writingWith({ draft: conditionPlan }).stageDraft(deliveryPlanBriefing())
+    const plan = await writingWith(conditionPlan).stageDraft(deliveryPlanBriefing())
 
     expect(plan).toBe(conditionPlan)
   })
@@ -252,7 +243,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const refusal = writingWith({ draft: copiedAnswerPlan }).stageDraft(deliveryPlanBriefing())
+    const refusal = writingWith(copiedAnswerPlan).stageDraft(deliveryPlanBriefing())
 
     await expect(refusal).rejects.toThrow(StageDeliveryPlanIsTheAnswers)
     await expect(refusal).rejects.toThrow('acceptance line "The maintainer, and nobody else."')
@@ -272,7 +263,7 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const refusal = writingWith({ draft: copiedAnswerTitlePlan }).stageDraft(deliveryPlanBriefing())
+    const refusal = writingWith(copiedAnswerTitlePlan).stageDraft(deliveryPlanBriefing())
 
     await expect(refusal).rejects.toThrow(StageDeliveryPlanIsTheAnswers)
     await expect(refusal).rejects.toThrow('milestone title "The maintainer, and nobody else"')
@@ -292,34 +283,34 @@ describe('modelStageWriting.stageDraft', () => {
       '',
     ].join('\n')
 
-    const plan = await writingWith({ draft: agentPlan }).stageDraft(deliveryPlanBriefing())
+    const plan = await writingWith(agentPlan).stageDraft(deliveryPlanBriefing())
 
     expect(plan).toBe(agentPlan)
   })
 
   it('throws UnreadableStageDeliveryPlan quoting model output when parser finds zero milestones', async () => {
     await expect(
-      writingWith({ draft: 'Two milestones, coming soon.' }).stageDraft(deliveryPlanBriefing()),
+      writingWith('Two milestones, coming soon.').stageDraft(deliveryPlanBriefing()),
     ).rejects.toThrow(/Two milestones, coming soon\./u)
   })
 
   it('refuses a plan whose milestones carry no deliverable, because no ticket would come of it', async () => {
     const noDeliverables = '# Epic\n\n### M1: The waiting state\n\nNothing under it.\n'
 
-    await expect(
-      writingWith({ draft: noDeliverables }).stageDraft(deliveryPlanBriefing()),
-    ).rejects.toThrow(UnreadableStageDeliveryPlan)
+    await expect(writingWith(noDeliverables).stageDraft(deliveryPlanBriefing())).rejects.toThrow(
+      UnreadableStageDeliveryPlan,
+    )
   })
 
-  it('refuses an answer that carries no draft at all', async () => {
-    await expect(
-      writingWith({ milestones: [] }).stageDraft(deliveryPlanBriefing()),
-    ).rejects.toThrow(UnreadableStageDeliveryPlan)
+  it('refuses a delivery plan the agent left empty', async () => {
+    await expect(writingWith('').stageDraft(deliveryPlanBriefing())).rejects.toThrow(
+      UnreadableStageDeliveryPlan,
+    )
   })
 
   it('refuses to write a draft for a stage whose objectives it was not given', async () => {
     await expect(
-      writingWith({ draft: DELIVERY_PLAN }).stageDraft({
+      writingWith(DELIVERY_PLAN).stageDraft({
         ...deliveryPlanBriefing(),
         objectives: undefined,
       }),

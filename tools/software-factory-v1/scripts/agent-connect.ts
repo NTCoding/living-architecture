@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   CompleteAgentRequest,
@@ -9,6 +9,12 @@ import {
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import {
+  jsonAnswerIn,
+  stageAnsweringIn,
+  StageDraftAnsweredAsJson,
+  UnreadableAgentAnswer,
+} from './agent-answer'
 import { answerPathOf, promptLinesOf, worksIn, type AgentWork } from './agent-work'
 import {
   isCommentReplyRefusal,
@@ -21,7 +27,6 @@ import {
   StageFollowUpCountNotTwo,
   StageQuestionCountNotFour,
   UnreadableStageQuestionAnswer,
-  type StageQuestionAnswering,
 } from './model-stage-writing'
 import {
   repositoryPathsUnder,
@@ -50,18 +55,6 @@ const AGENT_PRESENCE_FILE_NAME = 'agent-presence.json'
 const PRESENCE_WRITE_INTERVAL_MS = 5000
 const VALUE_FLAGS: readonly string[] = [ARTIFACTS_DIRECTORY_FLAG]
 
-const STAGE_ANSWER_REFUSALS = [
-  StageAcceptanceLineIsFirstPerson,
-  StageDeliveryPlanIsTheAnswers,
-  StageDraftCitesMissingPath,
-  StageDraftIsTheAnswers,
-  StageFollowUpCountNotTwo,
-  StageQuestionCountNotFour,
-  UnreadableStageDeliveryPlan,
-  UnreadableStageDraft,
-  UnreadableStageQuestionAnswer,
-]
-
 /** @riviere-role cli-error */
 export class UnreadableAgentConnectOption extends Error {
   constructor(detail: string) {
@@ -70,17 +63,18 @@ export class UnreadableAgentConnectOption extends Error {
   }
 }
 
-/**
- * The answer file is the whole of what the agent hands back, so nothing can be read from it unless it
- * is the JSON the prompt asked for. A file that is not JSON is refused whole, rather than guessed at.
- * @riviere-role cli-error
- */
-export class UnreadableAgentAnswer extends Error {
-  constructor(answerPath: string) {
-    super(`The answer in ${answerPath} is not JSON, so nothing it answers can be written.`)
-    this.name = 'UnreadableAgentAnswer'
-  }
-}
+const STAGE_ANSWER_REFUSALS = [
+  StageAcceptanceLineIsFirstPerson,
+  StageDeliveryPlanIsTheAnswers,
+  StageDraftAnsweredAsJson,
+  StageDraftCitesMissingPath,
+  StageDraftIsTheAnswers,
+  StageFollowUpCountNotTwo,
+  StageQuestionCountNotFour,
+  UnreadableStageDeliveryPlan,
+  UnreadableStageDraft,
+  UnreadableStageQuestionAnswer,
+]
 
 const REFUSALS = [UnreadableAgentConnectOption, UnreadableAgentAnswer, ...STAGE_ANSWER_REFUSALS]
 
@@ -309,19 +303,6 @@ function awaitingAnswerIn(
   return found === undefined ? undefined : awaitingAnswerOf(found)
 }
 
-function stageAnsweringFrom(answer: unknown): StageQuestionAnswering {
-  return { answer: async () => answer }
-}
-
-function answerWrittenIn(answerPath: string): unknown {
-  const answerText = readFileSync(answerPath, 'utf8')
-  try {
-    return JSON.parse(answerText)
-  } catch {
-    throw new UnreadableAgentAnswer(answerPath)
-  }
-}
-
 function isStageAnswerRefusal(error: unknown): error is Error {
   return STAGE_ANSWER_REFUSALS.some((refusal) => error instanceof refusal)
 }
@@ -346,7 +327,7 @@ async function writtenStageAnswerPassOf(
   artifactsDirectory: string,
 ): Promise<AgentConnectPass | undefined> {
   const stageWriting = modelStageWriting(
-    stageAnsweringFrom(answerWrittenIn(awaiting.answerPath)),
+    stageAnsweringIn(awaiting.answerPath),
     repositoryPathsUnder(process.cwd()),
   )
   try {
@@ -378,7 +359,7 @@ async function writtenRepliesPassOf(
     await writeCommentReplies({
       pending: awaiting.pending,
       ports: commentWorkPortsOf(artifactsDirectory),
-      answer: answerWrittenIn(awaiting.answerPath),
+      answer: jsonAnswerIn(awaiting.answerPath),
     })
   } catch (error) {
     if (!isCommentReplyRefusal(error)) {
