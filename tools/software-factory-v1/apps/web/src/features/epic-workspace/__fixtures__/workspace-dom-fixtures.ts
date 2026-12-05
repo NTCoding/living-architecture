@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react'
 import type userEvent from '@testing-library/user-event'
 
-export class MissingMarginElementError extends Error {
+export class MissingWorkspaceElementError extends Error {
   constructor(label: string) {
     super(`Expected ${label} to be present`)
-    this.name = 'MissingMarginElementError'
+    this.name = 'MissingWorkspaceElementError'
   }
 }
 
@@ -38,7 +38,7 @@ export function marginSurface(): Element {
 export function plateArea(): Element {
   const area = marginSurface().querySelector('[data-plate-area]')
   if (area === null) {
-    throw new MissingMarginElementError('the plate area of the margin')
+    throw new MissingWorkspaceElementError('the plate area of the margin')
   }
   return area
 }
@@ -46,7 +46,7 @@ export function plateArea(): Element {
 export function plateWrapper(plateId: string): Element {
   const wrapper = marginSurface().querySelector(`[data-plate-id="${plateId}"]`)
   if (wrapper === null) {
-    throw new MissingMarginElementError(`the wrapper of plate ${plateId}`)
+    throw new MissingWorkspaceElementError(`the wrapper of plate ${plateId}`)
   }
   return wrapper
 }
@@ -54,7 +54,7 @@ export function plateWrapper(plateId: string): Element {
 export function plateFrame(plateId: string): Element {
   const frame = plateWrapper(plateId).firstElementChild
   if (frame === null) {
-    throw new MissingMarginElementError(`the frame of plate ${plateId}`)
+    throw new MissingWorkspaceElementError(`the frame of plate ${plateId}`)
   }
   return frame
 }
@@ -66,7 +66,7 @@ export interface StubbedScrollSeat {
 export function stubWorkspaceSeat(top: number, height: number): StubbedScrollSeat {
   const seat = document.querySelector('[data-workspace-scroll]')
   if (!(seat instanceof HTMLElement)) {
-    throw new MissingMarginElementError('the workspace scroll seat')
+    throw new MissingWorkspaceElementError('the workspace scroll seat')
   }
   const requests: ScrollToOptions[] = []
   Object.defineProperty(seat, 'scrollTo', {

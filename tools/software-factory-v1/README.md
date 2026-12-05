@@ -32,11 +32,11 @@ pnpm --silent factory:full --agent=pi --data=sandbox --issues=json         # a s
 A run must name `--live` on its own, or all three of `--agent`, `--data` and `--issues`, so it never
 falls back on a switch nobody chose.
 
-| switch | values | what it changes |
-| --- | --- | --- |
-| `--agent` | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm --silent agent-connect`. `pi` starts a testing agent of the run's own. |
-| `--data` | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`. |
-| `--issues` | `json`, `github` | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`. |
+| switch     | values            | what it changes                                                                                                                                   |
+| ---------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--agent`  | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm --silent agent-connect`. `pi` starts a testing agent of the run's own. |
+| `--data`   | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`.                                       |
+| `--issues` | `json`, `github`  | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`.                                                       |
 
 ### The agent
 
@@ -51,10 +51,13 @@ pnpm --silent agent-connect
 `--silent` is there because this command's output is the channel the agent reads, so it carries the
 bridge's own lines and none of pnpm's.
 
-The command waits until a stage needs work, and it prints nothing while it waits. A stage that needs
-work is printed as a prompt, plus the file the answer goes in. The next run writes that answer into
-the epic and ends there, printing the stage after it only when another stage waits. Nothing is
-spawned and no model is named, so any harness can drive it.
+The command waits until the agent is needed, and it prints nothing while it waits. Two things need
+the agent: a stage that waits on it for questions or a draft, and a comment the director left on a
+document that still waits for an answer. Either is printed as a prompt, plus the file the answer goes
+in. The next run writes that answer into the epic and ends there, printing what waits after it only
+when something does. A stage is answered with the JSON its prompt asks for; a comment is answered with
+`{"replies":[{"threadId":"…","body":"…"}]}`, and every request the person raised for those
+comments is complete once the replies are written.
 
 While it waits, the bridge records that it looked, at most once every five seconds, in
 `.factory/agent-presence.json`. The page reads that record and its agent pill says

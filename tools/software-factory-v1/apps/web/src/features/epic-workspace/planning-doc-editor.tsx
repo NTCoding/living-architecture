@@ -10,16 +10,15 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { EditorContent, Extension, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import {
-  AgentSyncControl,
-  Button,
-  ErrorNotice,
-  type AgentSyncState,
-} from '../../design-system/primitives'
+import type { AgentSyncState } from '../../design-system/primitives'
 import { copyDraftToClipboard } from './clipboard'
+import { DocumentCrownHeader, documentWidthClass } from './document-crown-header'
 import { extractCrownDocumentText, serializeCrownDocumentText } from './document-crown-text'
+import { readDocumentHeadings } from './document-outline'
+import { DraftConflictNotice } from './draft-conflict-notice'
 import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
-import { readPassageTops } from './passage-alignment'
+import { readPassageTops, revealInWorkspaceSeat } from './passage-alignment'
+import { PassageCommentChip, type PassageCommentChipPlacement } from './passage-comment-chip'
 import { planningDocumentFileName } from './planning-document-labels'
 import { resolveInlineThreadRanges, groupHighlightRanges } from './resolve-inline-thread-ranges'
 
@@ -61,13 +60,8 @@ export interface PassageCommentTarget {
   readonly to: number
 }
 
-interface PassageCommentChip {
-  readonly anchor: TextPassageAnchor
-  readonly top: number
-  readonly left: number
-}
-
 const HIGHLIGHT_PLUGIN_KEY = new PluginKey('cadInlineThreadHighlights')
+const DRAWN_HEADING_SELECTOR = 'h1, h2, h3, h4'
 
 function highlightDecorations(doc: ProseMirrorNode, config: HighlightConfig): DecorationSet {
   const ranges = resolveInlineThreadRanges(doc, config.threads)
@@ -170,8 +164,14 @@ export function PlanningDocEditor({
     [document.markdown, document.title],
   )
   const [draftMarkdown, setDraftMarkdown] = useState(document.markdown)
-  const [commentChip, setCommentChip] = useState<PassageCommentChip | undefined>(undefined)
+  const [commentChip, setCommentChip] = useState<PassageCommentChipPlacement | undefined>(undefined)
   const [editorSurface, setEditorSurface] = useState<HTMLDivElement | null>(null)
+  // The outline reads the body markdown the editor is drawn from, so an entry can only name a
+  // heading the page actually holds.
+  const outline = useMemo(
+    () => readDocumentHeadings(crownText.bodyMarkdown),
+    [crownText.bodyMarkdown],
+  )
   const suppressUpdateRef = useRef(false)
   const extractedHeadingTitleRef = useRef(crownText.extractedHeadingTitle)
   extractedHeadingTitleRef.current = crownText.extractedHeadingTitle
@@ -303,10 +303,15 @@ export function PlanningDocEditor({
     void onSaveMarkdown(draftMarkdown, document.revision)
   }, [notifyRequest, saveState, draftMarkdown, document.revision, onSaveMarkdown])
 
-  const documentWidthClass = expanded ? 'w-full' : 'cad-prose-measure mx-auto'
   const fileName = planningDocumentFileName(document.docType)
-  const eyebrow = `${stageLabel} · ${document.status === 'approved' ? 'Approved' : 'Draft'}`
   const showDraftNotice = document.status === 'draft' || crownText.hadGeneratedNotice
+
+  function revealHeading(headingIndex: number): void {
+    const heading = editorSurface?.querySelectorAll(DRAWN_HEADING_SELECTOR).item(headingIndex)
+    if (heading instanceof HTMLElement) {
+      revealInWorkspaceSeat(heading)
+    }
+  }
 
   async function handleCrownNotify(): Promise<void> {
     if (saveState === 'conflict') {
@@ -324,70 +329,35 @@ export function PlanningDocEditor({
   return (
     <div className="space-y-3">
       {conflictMessage === undefined ? null : (
-        <ErrorNotice
-          title="Revision conflict detected"
+        <DraftConflictNotice
           message={conflictMessage}
-          action={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  void onReloadLatest()
-                }}
-              >
-                Reload Latest
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  void copyDraftToClipboard(draftMarkdown)
-                }}
-              >
-                Copy Your Draft
-              </Button>
-            </div>
-          }
+          onReloadLatest={onReloadLatest}
+          onCopyDraft={() => {
+            void copyDraftToClipboard(draftMarkdown)
+          }}
         />
       )}
 
       <div className="cad-read-crown-sheet">
-        <header className="cad-read-crown-head px-8 py-6">
-          <div className={documentWidthClass}>
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cad-navy-blue-ink)] uppercase">
-                {eyebrow}
-              </div>
-              <AgentSyncControl
-                dark
-                state={syncState}
-                onNotify={() => {
-                  void handleCrownNotify()
-                }}
-              />
-            </div>
-            <h2 className="cad-type-o3-h1 m-0 mt-2 text-[var(--cad-navy-ink)]">
-              {crownText.crownTitle}
-            </h2>
-            <p className="m-0 mt-2 font-mono text-[11px] text-[var(--cad-navy-muted-hi)]">
-              {`${fileName} · ${document.status === 'approved' ? 'approved' : 'editable prose'}`}
-            </p>
-            {showDraftNotice ? (
-              <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-[var(--cad-navy-muted-hi)]">
-                This draft was composed by an agent based on the responses you provided in the
-                questionnaire.
-              </p>
-            ) : null}
-          </div>
-        </header>
+        <DocumentCrownHeader
+          stageLabel={stageLabel}
+          approved={document.status === 'approved'}
+          crownTitle={crownText.crownTitle}
+          fileName={fileName}
+          showDraftNotice={showDraftNotice}
+          syncState={syncState}
+          wide={expanded}
+          outline={outline}
+          onNotify={() => {
+            void handleCrownNotify()
+          }}
+          onRevealHeading={revealHeading}
+        />
 
         <div className="px-8 py-7">
           <div
             ref={setEditorSurface}
-            className={`cad-tiptap-editor relative ${documentWidthClass}`}
+            className={`cad-tiptap-editor relative ${documentWidthClass(expanded)}`}
             onClick={(event) => {
               const target = event.target
               if (!(target instanceof HTMLElement)) {
@@ -402,26 +372,13 @@ export function PlanningDocEditor({
           >
             <EditorContent editor={editor} />
             {commentChip === undefined ? null : (
-              <span
-                className="absolute z-10"
-                style={{
-                  top: `${String(commentChip.top)}px`,
-                  left: `${String(commentChip.left)}px`,
-                  transform: 'translateX(-100%)',
+              <PassageCommentChip
+                chip={commentChip}
+                onComment={(anchor) => {
+                  onStartCommentThread(anchor)
+                  setCommentChip(undefined)
                 }}
-              >
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    onStartCommentThread(commentChip.anchor)
-                    setCommentChip(undefined)
-                  }}
-                >
-                  Comment
-                </Button>
-              </span>
+              />
             )}
           </div>
         </div>

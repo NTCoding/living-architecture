@@ -4,13 +4,9 @@ import type {
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { resolveAgentPreparing } from './agent-preparing'
+import { readDocumentHeadings } from './document-outline'
 import { planningDocumentLabel } from './planning-document-labels'
 import { agentPhaseLabel } from './stage-phase-label'
-
-interface HeadingScan {
-  readonly insideCodeFence: boolean
-  readonly titles: readonly string[]
-}
 
 interface CrystallisingDraftInput {
   readonly row: PlanningStageRailRow | undefined
@@ -18,8 +14,7 @@ interface CrystallisingDraftInput {
 }
 
 const MAX_SECTION_TITLES = 4
-const CODE_FENCE_MARKER = '```'
-const SECTION_HEADING_MARKER = /^#{2,3}[ \t]+/
+const SECTION_TITLE_LEVELS: readonly number[] = [2, 3]
 
 const PREPARING_SUB_LABELS: Readonly<Record<PlanningPreparation, string>> = {
   questionnaire: 'Composing your questions',
@@ -31,33 +26,11 @@ const PREPARING_MESSAGES: Readonly<Record<PlanningPreparation, string>> = {
   'first-draft': 'The agent is writing the draft.',
 }
 
-function readSectionTitle(trimmed: string): string | undefined {
-  if (!SECTION_HEADING_MARKER.test(trimmed)) {
-    return undefined
-  }
-  return trimmed.replace(SECTION_HEADING_MARKER, '').trim()
-}
-
-function scanHeading(scan: HeadingScan, line: string): HeadingScan {
-  const trimmed = line.trim()
-  if (trimmed.startsWith(CODE_FENCE_MARKER)) {
-    return { insideCodeFence: !scan.insideCodeFence, titles: scan.titles }
-  }
-  const title = scan.insideCodeFence ? undefined : readSectionTitle(trimmed)
-  if (title === undefined) {
-    return scan
-  }
-  return { insideCodeFence: scan.insideCodeFence, titles: [...scan.titles, title] }
-}
-
 function sectionTitlesOf(markdown: string | undefined): readonly string[] {
-  if (markdown === undefined) {
-    return []
-  }
-  const scan = markdown
-    .split('\n')
-    .reduce<HeadingScan>(scanHeading, { insideCodeFence: false, titles: [] })
-  const unique = scan.titles.filter((title, index) => scan.titles.indexOf(title) === index)
+  const titles = readDocumentHeadings(markdown)
+    .filter((heading) => SECTION_TITLE_LEVELS.includes(heading.level))
+    .map((heading) => heading.title)
+  const unique = titles.filter((title, index) => titles.indexOf(title) === index)
   return unique.slice(0, MAX_SECTION_TITLES)
 }
 

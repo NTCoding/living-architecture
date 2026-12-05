@@ -84,9 +84,14 @@ function countHeadingHashes(trimmed: string, count: number): number {
   return countHeadingHashes(trimmed, count + 1)
 }
 
-function parseHeadingLine(
-  trimmed: string,
-): { readonly level: number; readonly text: string } | undefined {
+/** @riviere-role ui-state-hook */
+export interface MarkdownHeadingLine {
+  readonly level: number
+  readonly text: string
+}
+
+/** @riviere-role ui-state-hook */
+export function parseHeadingLine(trimmed: string): MarkdownHeadingLine | undefined {
   const level = countHeadingHashes(trimmed, 0)
   if (level === 0 || trimmed.at(level) !== ' ') {
     return undefined

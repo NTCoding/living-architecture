@@ -1,9 +1,9 @@
 import type { PlanningDocumentSnapshot } from '@software-factory/planning-published-language'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { PlanningDocEditor } from './planning-doc-editor'
+import { renderPlanningDocEditor } from './__fixtures__/planning-doc-editor-fixtures'
 
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
 const PROSE_STYLESHEET_ID = 'prose-stylesheet-under-test'
@@ -40,39 +40,6 @@ const WHERE_IT_APPEARS_ITEMS = [
 
 const VERDICT_PARAGRAPH = 'The difficulty surfaces at the moments that require a verdict.'
 
-function ignorePassageTops(): void {
-  return undefined
-}
-
-function ignoreStartCommentThread(): void {
-  return undefined
-}
-
-function renderProblemDefinition(): void {
-  render(
-    <PlanningDocEditor
-      document={PROBLEM_DEFINITION}
-      stageLabel="Stage 01 · Problem definition"
-      syncState="synced"
-      inlineThreads={[]}
-      agentEdits={[]}
-      selectedThreadId={undefined}
-      saveState="saved"
-      conflictMessage={undefined}
-      expanded={false}
-      notifyRequest={0}
-      onNotifyAgent={ignorePassageTops}
-      onPassageTopsChange={ignorePassageTops}
-      onMarkDirty={ignorePassageTops}
-      onSaveMarkdown={async () => true}
-      onReloadLatest={async () => undefined}
-      onStartCommentThread={ignoreStartCommentThread}
-      onSelectThread={ignoreStartCommentThread}
-      onAcknowledgeEdit={async () => undefined}
-    />,
-  )
-}
-
 function leftEdgeOf(element: HTMLElement): readonly string[] {
   const style = window.getComputedStyle(element)
   return [style.paddingLeft, style.textIndent, style.marginLeft]
@@ -91,7 +58,7 @@ afterAll(() => {
 
 describe('the draft prose list', () => {
   it('marks every item of the Where it appears list and hangs its indent on the marker', async () => {
-    renderProblemDefinition()
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
 
     const items = await screen.findAllByRole('listitem')
     const list = screen.getByRole('list')
@@ -111,7 +78,7 @@ describe('the draft prose list', () => {
   })
 
   it('sets a paragraph that is not a list at the same left edge as its heading', async () => {
-    renderProblemDefinition()
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
 
     const paragraph = await screen.findByText(VERDICT_PARAGRAPH)
     const heading = screen.getByRole('heading', { name: 'Where it appears' })

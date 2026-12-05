@@ -12,7 +12,7 @@ import {
   stubBox,
   stubPlateHeights,
   stubTruncatedMessages,
-} from './__fixtures__/margin-dom-fixtures'
+} from './__fixtures__/workspace-dom-fixtures'
 import {
   DISCUSSION_THREAD_COUNT,
   FOUR_HUNDRED_WORD_REPLY,

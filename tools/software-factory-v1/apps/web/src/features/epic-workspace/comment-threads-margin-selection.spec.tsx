@@ -6,7 +6,7 @@ import {
   stubBox,
   stubPlateHeights,
   stubWorkspaceSeat,
-} from './__fixtures__/margin-dom-fixtures'
+} from './__fixtures__/workspace-dom-fixtures'
 import {
   discussionThreads,
   renderMargin,

@@ -320,7 +320,7 @@ describe('runAgentConnect', () => {
     writeFileSync(answerPath, '{"questions": [')
 
     await expect(runInDirectory(seeded.artifactsDirectory)).rejects.toThrow(
-      /is not JSON, so the stage it answers cannot be written/,
+      /is not JSON, so nothing it answers can be written/,
     )
     expect(existsSync(answerPath)).toBe(true)
     expect(await questionsReadFrom(seeded)).toStrictEqual([])
@@ -407,9 +407,7 @@ describe('agentConnectPassOf', () => {
     })
 
     expect(pass).toStrictEqual({
-      lines: [
-        `The answer in ${answerPath} is not JSON, so the stage it answers cannot be written.`,
-      ],
+      lines: [`The answer in ${answerPath} is not JSON, so nothing it answers can be written.`],
       exitCode: 1,
     })
   })

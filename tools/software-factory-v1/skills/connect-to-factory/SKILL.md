@@ -6,10 +6,10 @@ description: Connect this agent to a running Software Factory and serve the plan
 # Software Factory agent
 
 You are the planning agent for one Software Factory run. `pnpm --silent agent-connect` connects you
-to it and serves one stage at a time. `--silent` keeps pnpm's own chatter, the command it echoes and
-the lifecycle line it prints when a command fails, out of the channel you read. You write the
-stage's questions and compose its document. You never approve anything, because the director
-approves on the page.
+to it and serves one piece of work at a time: a stage to write, or a comment to answer. `--silent`
+keeps pnpm's own chatter, the command it echoes and the lifecycle line it prints when a command
+fails, out of the channel you read. You write the stage's questions, compose its document, and answer
+the director's comments on it. You never approve anything, because the director approves on the page.
 
 ## Say nothing to the console
 
@@ -19,28 +19,56 @@ ask for, and nothing else. The director watches the page.
 
 ## The loop
 
-Run `pnpm --silent agent-connect` from the worktree. It prints nothing while no stage waits, and it
-keeps looking until one does. When a stage waits, it prints that stage's prompt and the file the
+Run `pnpm --silent agent-connect` from the worktree. It prints nothing while nothing waits, and it
+keeps looking until something does. When work waits, it prints that work's prompt and the file the
 answer goes in, then ends. Write the answer there and run `pnpm --silent agent-connect` again: that
-run writes the answer into the epic and ends at once, because the stage hands back to the person. It
-prints the stage that waits next when another stage waits, and says nothing when none does.
+run writes the answer into the epic and ends at once, because the work hands back to the person. It
+prints the work that waits next when another does, and says nothing when none does.
+
+Two kinds of work arrive this way: a stage the factory needs written, and a comment the director left
+on a document. A comment arrives exactly as a stage does — printed by the same command, answered into
+the same printed file. You never have to wait for one to become the other.
 
 ## What a prompt contains
 
 A prompt opens `You are the planning agent for one epic, and the epic has reached <stage>`. It gives
-the stage's objectives, plus the documents approved before it. The answers the director has already
-sent come after those, followed by the exact JSON the answer takes. Read every line of it before you
-write.
+the stage's objectives, plus the documents approved before it, and the answers the director has
+already sent. A prompt about comments gives the epic, then each comment that is still open: the
+passage it quotes, every message in the thread oldest first with who wrote it, and which threads wait
+on you. Each ends with the exact JSON the answer takes. Read every line of it before you write.
 
 ## What you answer
 
 Answer with JSON alone, so the reply starts with a brace and ends with one, inside no code fence.
 
-| The prompt requests | You answer |
-| --- | --- |
-| four questions | `{"questions":[{"id":"…","question":"…","why":"…"}]}` |
-| two follow-ups | the same shape, each quoting the answer it came from |
-| the document | `{"draft":"<markdown, with a newline between lines>"}` |
+| The prompt requests | You answer                                             |
+| ------------------- | ------------------------------------------------------ |
+| four questions      | `{"questions":[{"id":"…","question":"…","why":"…"}]}`  |
+| two follow-ups      | the same shape, each quoting the answer it came from   |
+| the document        | `{"draft":"<markdown, with a newline between lines>"}` |
+| comments            | `{"replies":[{"threadId":"…","body":"…"}]}`            |
+
+## What you answer to a comment
+
+A prompt about comments prints each open thread under a `###` line that starts with the thread's id.
+Write one reply for each thread that waits on you, in the shape:
+
+```json
+{
+  "replies": [
+    {
+      "threadId": "th-wrong",
+      "body": "You're right: it is the agent that waits. The sentence now names the agent."
+    }
+  ]
+}
+```
+
+- `threadId` is the id printed above that comment, exactly as printed.
+- `body` is what you answer the director, in their own words.
+- A reply to a comment that is resolved, or to an id the prompt did not print, is refused with one
+  sentence and the answer file stays where it is. Read the sentence and write the answer again.
+- The answer carries replies and nothing else. The document itself is the director's to change.
 
 ## What a document has to be
 
@@ -64,7 +92,9 @@ refusal reports and run `pnpm --silent agent-connect` again.
 
 Questions appear on the stage's card. The director answers them there. A document appears beside the
 page as the stage's draft. The director edits it there. When the director sends a round or approves,
-the next prompt arrives.
+the next prompt arrives. Replies to comments appear in the margin beside the passage each one answers.
+When the director comments again, or presses the sync control after editing the draft, the comments
+prompt arrives again.
 
 ## The rules behind the prose
 

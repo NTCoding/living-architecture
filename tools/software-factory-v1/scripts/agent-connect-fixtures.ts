@@ -5,8 +5,14 @@ import {
   DocumentRevision,
   PLANNING_DOCUMENT_TYPES,
   type AgentRequestJob,
+  type AgentRequestSnapshot,
+  type CommentMessageSnapshot,
+  type CommentThreadSnapshot,
   type PlanningDocumentSnapshot,
+  type PlanningDocumentType,
   type PlanningStageQuestions,
+  type ThreadAnchorState,
+  type ThreadStatus,
 } from '@software-factory/planning-published-language'
 import { EpicWorkspaceLoader, GetEpicWorkspace } from '@software-factory/planning-use-cases'
 import {
@@ -29,6 +35,11 @@ export const ANSWER_FILE_PREFIX = 'Answer file: '
 export const ANSWER_FILE_NAME = '.agent-answer.json'
 export const OPENING_QUESTIONS_PROMPT_LINE =
   'Write the 4 questions this stage opens on, for this epic.'
+export const COMMENT_PROMPT_LINE =
+  'The person has written to you about it. These are the comments on it that are still open, in the order they were written. Each quotes the passage it was written on, then every message in the thread, oldest first, with who wrote it.'
+
+const PASSAGE_QUOTE = 'Maintainers wait for a stage, and the agent writes it.'
+const THREAD_HEADING_PATH = 'The problem'
 
 export const DRAFT_MARKDOWN = [
   '# Problem Definition: Agent Connect Check',
@@ -112,12 +123,22 @@ export function runInDirectory(artifactsDirectory: string): Promise<AgentConnect
 export interface SeededEpic {
   readonly artifactsDirectory: string
   readonly storage: GitFilesystemPlanningStorageClient
+  readonly slug: string
 }
 
 export interface EpicSeed {
   readonly slug?: string
   readonly questions: readonly PlanningStageQuestions[]
   readonly job: AgentRequestJob
+  readonly threads?: readonly CommentThreadSnapshot[]
+}
+
+interface EpicRecordSeed {
+  readonly slug: string
+  readonly questions: readonly PlanningStageQuestions[]
+  readonly threads: readonly CommentThreadSnapshot[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
+  readonly producedDocumentMarkdown: string | undefined
 }
 
 const tempDirectories: string[] = []
@@ -142,27 +163,60 @@ export function emptyPlanningDirectory(): string {
 
 function documentSnapshot(
   epicSlug: string,
-  docType: (typeof PLANNING_DOCUMENT_TYPES)[number],
+  docType: PlanningDocumentType,
+  producedDocumentMarkdown: string | undefined,
 ): PlanningDocumentSnapshot {
-  const markdown = `# ${docType}\n\nAgreed before this stage.\n`
+  if (docType === PRODUCED_DOC_TYPE) {
+    return producedDocumentSnapshot(epicSlug, producedDocumentMarkdown)
+  }
+  return approvedDocumentSnapshot(epicSlug, docType)
+}
+
+function producedDocumentSnapshot(
+  epicSlug: string,
+  markdown: string | undefined,
+): PlanningDocumentSnapshot {
+  const content = markdown ?? agreedMarkdownOf(PRODUCED_DOC_TYPE)
+  return {
+    epicSlug,
+    docType: PRODUCED_DOC_TYPE,
+    title: PRODUCED_DOC_TYPE,
+    markdown: content,
+    revision: DocumentRevision.fromContent(content).toString(),
+    status: markdown === undefined ? 'missing' : 'draft',
+    updatedAt: '2026-12-05T09:00:00.000Z',
+  }
+}
+
+function approvedDocumentSnapshot(
+  epicSlug: string,
+  docType: PlanningDocumentType,
+): PlanningDocumentSnapshot {
+  const markdown = agreedMarkdownOf(docType)
   return {
     epicSlug,
     docType,
     title: docType,
     markdown,
     revision: DocumentRevision.fromContent(markdown).toString(),
-    status: docType === PRODUCED_DOC_TYPE ? 'missing' : 'approved',
+    status: 'approved',
     updatedAt: '2026-12-05T09:00:00.000Z',
   }
 }
 
-export async function seedEpicIn(artifactsDirectory: string, seed: EpicSeed): Promise<SeededEpic> {
-  const slug = seed.slug ?? EPIC_SLUG
+function agreedMarkdownOf(docType: PlanningDocumentType): string {
+  return `# ${docType}\n\nAgreed before this stage.\n`
+}
+
+async function seedEpicRecord(
+  artifactsDirectory: string,
+  seed: EpicRecordSeed,
+): Promise<SeededEpic> {
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
   await storage.saveEpicRecord(
     {
       epic: {
-        slug,
+        slug: seed.slug,
         code: 'EP-1',
         title: 'Agent Connect Check',
         summary: 'Prove the bridge carries one stage of one epic to the agent and back.',
@@ -171,19 +225,84 @@ export async function seedEpicIn(artifactsDirectory: string, seed: EpicSeed): Pr
         githubIssueNumbers: [],
         updatedAt: '2026-12-05T09:00:00.000Z',
       },
-      documents: PLANNING_DOCUMENT_TYPES.map((docType) => documentSnapshot(slug, docType)),
-      threads: [],
+      documents: PLANNING_DOCUMENT_TYPES.map((docType) =>
+        documentSnapshot(seed.slug, docType, seed.producedDocumentMarkdown),
+      ),
+      threads: seed.threads,
       agentEdits: [],
       questions: seed.questions,
-      agentRequests: [{ job: seed.job, stage: STAGE_DIRECTORY }],
+      agentRequests: seed.agentRequests,
     },
     { kind: 'create-new' },
   )
-  return { artifactsDirectory, storage }
+  return { artifactsDirectory, storage, slug: seed.slug }
+}
+
+export async function seedEpicIn(artifactsDirectory: string, seed: EpicSeed): Promise<SeededEpic> {
+  return seedEpicRecord(artifactsDirectory, {
+    slug: seed.slug ?? EPIC_SLUG,
+    questions: seed.questions,
+    threads: seed.threads ?? [],
+    agentRequests: [{ job: seed.job, stage: STAGE_DIRECTORY }],
+    producedDocumentMarkdown: undefined,
+  })
 }
 
 export async function seedEpic(seed: EpicSeed): Promise<SeededEpic> {
   return seedEpicIn(path.join(makeTempDir('sf-agent-connect-'), 'PRDs'), seed)
+}
+
+/**
+ * An epic whose produced document is already a draft, so nothing about the stage waits on the agent,
+ * and whose comments and requests are the whole of what the epic waits on it for.
+ */
+export async function seedCommentedEpic(seed: {
+  readonly agentRequests: readonly AgentRequestSnapshot[]
+  readonly threads: readonly CommentThreadSnapshot[]
+}): Promise<SeededEpic> {
+  return seedEpicRecord(path.join(makeTempDir('sf-agent-connect-comments-'), 'PRDs'), {
+    slug: EPIC_SLUG,
+    questions: [],
+    threads: seed.threads,
+    agentRequests: seed.agentRequests,
+    producedDocumentMarkdown: DRAFT_MARKDOWN,
+  })
+}
+
+export function personMessage(id: string, body: string, createdAt: string): CommentMessageSnapshot {
+  return { id, author: 'human', body, createdAt }
+}
+
+export function agentMessage(id: string, body: string, createdAt: string): CommentMessageSnapshot {
+  return { id, author: 'agent', body, createdAt }
+}
+
+export function commentThreadOf(seed: {
+  readonly id: string
+  readonly messages: readonly CommentMessageSnapshot[]
+  readonly status?: ThreadStatus
+  readonly anchorState?: ThreadAnchorState
+  readonly docType?: PlanningDocumentType
+  readonly quote?: string
+  readonly headingPath?: string
+}): CommentThreadSnapshot {
+  const createdAt = seed.messages[0]?.createdAt ?? '2026-12-05T09:10:00.000Z'
+  return {
+    id: seed.id,
+    epicSlug: EPIC_SLUG,
+    docType: seed.docType ?? PRODUCED_DOC_TYPE,
+    anchor: {
+      quote: seed.quote ?? PASSAGE_QUOTE,
+      prefix: 'before ',
+      suffix: ' after',
+      headingPath: seed.headingPath ?? THREAD_HEADING_PATH,
+    },
+    anchorState: seed.anchorState ?? 'attached',
+    status: seed.status ?? 'open',
+    messages: seed.messages,
+    createdAt,
+    updatedAt: seed.messages.at(-1)?.createdAt ?? createdAt,
+  }
 }
 
 function answeredQuestion(id: string, round: number, question: string, answer: string) {
@@ -234,11 +353,11 @@ export function writeAnswer(answerPath: string, answer: unknown): void {
 }
 
 export async function questionsReadFrom(seeded: SeededEpic) {
-  return readGitPrdQuestionsFiles(path.join(seeded.artifactsDirectory, EPIC_SLUG))
+  return readGitPrdQuestionsFiles(path.join(seeded.artifactsDirectory, seeded.slug))
 }
 
 export async function workspaceOf(seeded: SeededEpic) {
   return new GetEpicWorkspace(new EpicWorkspaceLoader(seeded.storage)).execute({
-    epicSlug: EPIC_SLUG,
+    epicSlug: seeded.slug,
   })
 }

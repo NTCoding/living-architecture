@@ -3,15 +3,19 @@ import path from 'node:path'
 import {
   CompleteAgentRequest,
   CreateCommentThread,
-  EpicListLoader,
   EpicRepository,
-  EpicWorkspaceLoader,
-  GetEpicWorkspace,
-  ListEpics,
   RecordAgentEdit,
+  ReplyToCommentThread,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import { answerPathOf, promptLinesOf, worksIn, type AgentWork } from './agent-work'
+import {
+  isCommentReplyRefusal,
+  writeCommentReplies,
+  type CommentWorkPending,
+  type CommentWorkPorts,
+} from './comment-work'
 import {
   modelStageWriting,
   StageFollowUpCountNotTwo,
@@ -29,13 +33,7 @@ import {
   UnreadableStageDraft,
 } from './stage-draft-acceptance'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
-import {
-  pendingStageWorkOf,
-  stageWorkPromptOf,
-  writeStageMove,
-  type StageWorkPending,
-  type StageWorkPorts,
-} from './stage-work'
+import { writeStageMove, type StageWorkPending, type StageWorkPorts } from './stage-work'
 
 const ARTIFACTS_DIRECTORY_FLAG = '--artifacts-dir'
 const ARTIFACTS_DIRECTORY_VARIABLE = 'FACTORY_ARTIFACTS_DIR'
@@ -46,7 +44,6 @@ const DEFAULT_ARTIFACTS_DIRECTORY: readonly string[] = [
   'planning',
   'PRDs',
 ]
-const AGENT_ANSWER_FILE_NAME = '.agent-answer.json'
 const CHECK_INTERVAL_MS = 1000
 const AGENT_PRESENCE_DIRECTORY = '.factory'
 const AGENT_PRESENCE_FILE_NAME = 'agent-presence.json'
@@ -80,7 +77,7 @@ export class UnreadableAgentConnectOption extends Error {
  */
 export class UnreadableAgentAnswer extends Error {
   constructor(answerPath: string) {
-    super(`The answer in ${answerPath} is not JSON, so the stage it answers cannot be written.`)
+    super(`The answer in ${answerPath} is not JSON, so nothing it answers can be written.`)
     this.name = 'UnreadableAgentAnswer'
   }
 }
@@ -137,9 +134,9 @@ export interface AgentPresenceClock {
 }
 
 /**
- * How the bridge tells the page it is attached. The bridge runs exactly while it waits for a stage,
- * and it ends when it prints a prompt, so the page reads the last moment it looked and never a
- * statement that an agent is still there.
+ * How the bridge tells the page it is attached. The bridge runs exactly while it waits for work, and
+ * it ends when it prints a prompt, so the page reads the last moment it looked and never a statement
+ * that an agent is still there.
  * @riviere-role main
  */
 export interface AgentPresenceBeacon {
@@ -187,10 +184,23 @@ export function agentPresenceBeaconIn(
   }
 }
 
-interface StageAwaitingAnswer {
+/**
+ * The work the epic holds the answer file for, and the file itself: either the stage whose move waits
+ * on the agent, or the comment round the person asked for.
+ */
+interface StageAnswerAwaiting {
+  readonly kind: 'stage'
   readonly pending: StageWorkPending
   readonly answerPath: string
 }
+
+interface CommentAnswerAwaiting {
+  readonly kind: 'comment'
+  readonly pending: CommentWorkPending
+  readonly answerPath: string
+}
+
+type AwaitingAnswer = StageAnswerAwaiting | CommentAnswerAwaiting
 
 function reportedValueOf(argv: readonly string[], flag: string): string | undefined {
   const index = argv.findIndex((argument) => argument === flag)
@@ -246,17 +256,12 @@ export function parseAgentConnectOptions(input: {
   return { artifactsDirectory }
 }
 
-/**
- * Where the answer to a stage goes: a file beside the epic's planning documents, named at the top of
- * the epic's directory so the documents the page lists never include it. The run prints this path and
- * reads it again, so nothing is passed between the two runs but the file itself.
- */
-function agentAnswerPathIn(artifactsDirectory: string, epicSlug: string): string {
-  return path.join(artifactsDirectory, epicSlug, AGENT_ANSWER_FILE_NAME)
+function planningEpicsIn(artifactsDirectory: string): EpicRepository {
+  return new EpicRepository(new GitFilesystemPlanningStorageClient({ artifactsDirectory }))
 }
 
-function portsOf(artifactsDirectory: string): StageWorkPorts {
-  const epics = new EpicRepository(new GitFilesystemPlanningStorageClient({ artifactsDirectory }))
+function stageWorkPortsOf(artifactsDirectory: string): StageWorkPorts {
+  const epics = planningEpicsIn(artifactsDirectory)
   return {
     artifactsDirectory,
     nowIso: new Date().toISOString(),
@@ -268,47 +273,40 @@ function portsOf(artifactsDirectory: string): StageWorkPorts {
   }
 }
 
-async function stageWorkOfEpic(
-  epicSlug: string,
-  storage: GitFilesystemPlanningStorageClient,
-): Promise<StageWorkPending | undefined> {
-  return pendingStageWorkOf({
-    epicSlug,
-    workspace: await new GetEpicWorkspace(new EpicWorkspaceLoader(storage)).execute({ epicSlug }),
-    stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
-  })
+function commentWorkPortsOf(artifactsDirectory: string): CommentWorkPorts {
+  const epics = planningEpicsIn(artifactsDirectory)
+  return {
+    nowIso: new Date().toISOString(),
+    replyToCommentThread: new ReplyToCommentThread(epics),
+    completeAgentRequest: new CompleteAgentRequest(epics),
+  }
+}
+
+function awaitingAnswerOf(candidate: {
+  readonly work: AgentWork
+  readonly answerPath: string
+}): AwaitingAnswer {
+  switch (candidate.work.kind) {
+    case 'stage':
+      return { kind: 'stage', pending: candidate.work.pending, answerPath: candidate.answerPath }
+    case 'comment':
+      return { kind: 'comment', pending: candidate.work.pending, answerPath: candidate.answerPath }
+  }
 }
 
 /**
- * The stage each active epic waits on the agent for, in the order the epics are held. A stage whose
- * last round the person is still answering waits on the person instead, so it is no work at all.
- */
-async function pendingStagesIn(artifactsDirectory: string): Promise<readonly StageWorkPending[]> {
-  const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
-  const activeEpics = await new ListEpics(new EpicListLoader(storage)).execute({
-    archiveState: 'active',
-  })
-  const pending = await Promise.all(
-    activeEpics.epics.map((epic) => stageWorkOfEpic(epic.slug, storage)),
-  )
-  return pending.filter((candidate): candidate is StageWorkPending => candidate !== undefined)
-}
-
-/**
- * The stage whose answer is already written down: the first epic that waits on the agent and holds an
- * answer file. Only a stage that still waits is read, so an answer left behind by a stage somebody
- * moved on from is never written into the epic.
+ * The work whose answer is already written down: the first work that waits on the agent and holds an
+ * answer file. Only work that still waits is read, so an answer left behind by a stage somebody moved
+ * on from is never written into the epic.
  */
 function awaitingAnswerIn(
-  pendingStages: readonly StageWorkPending[],
+  works: readonly AgentWork[],
   artifactsDirectory: string,
-): StageAwaitingAnswer | undefined {
-  return pendingStages
-    .map((pending) => ({
-      pending,
-      answerPath: agentAnswerPathIn(artifactsDirectory, pending.working.epicSlug),
-    }))
+): AwaitingAnswer | undefined {
+  const found = works
+    .map((work) => ({ work, answerPath: answerPathOf(work, artifactsDirectory) }))
     .find((candidate) => existsSync(candidate.answerPath))
+  return found === undefined ? undefined : awaitingAnswerOf(found)
 }
 
 function stageAnsweringFrom(answer: unknown): StageQuestionAnswering {
@@ -343,8 +341,8 @@ function takeAnswer(answerPath: string): void {
  * no comment on it. A stage that refuses the answer writes nothing, and the answer stays where the
  * agent left it to be rewritten.
  */
-async function writtenAnswerPassOf(
-  awaiting: StageAwaitingAnswer,
+async function writtenStageAnswerPassOf(
+  awaiting: StageAnswerAwaiting,
   artifactsDirectory: string,
 ): Promise<AgentConnectPass | undefined> {
   const stageWriting = modelStageWriting(
@@ -354,7 +352,7 @@ async function writtenAnswerPassOf(
   try {
     await writeStageMove({
       pending: awaiting.pending,
-      ports: portsOf(artifactsDirectory),
+      ports: stageWorkPortsOf(artifactsDirectory),
       stageWriting,
     })
   } catch (error) {
@@ -368,6 +366,48 @@ async function writtenAnswerPassOf(
 }
 
 /**
+ * The replies written into the epic as the agent wrote them, one message per reply, and the requests
+ * the round served completed. A reply the prompt does not cover writes nothing at all, and the answer
+ * stays where the agent left it to be rewritten.
+ */
+async function writtenRepliesPassOf(
+  awaiting: CommentAnswerAwaiting,
+  artifactsDirectory: string,
+): Promise<AgentConnectPass | undefined> {
+  try {
+    await writeCommentReplies({
+      pending: awaiting.pending,
+      ports: commentWorkPortsOf(artifactsDirectory),
+      answer: answerWrittenIn(awaiting.answerPath),
+    })
+  } catch (error) {
+    if (!isCommentReplyRefusal(error)) {
+      throw error
+    }
+    return { lines: [error.message], exitCode: 1 }
+  }
+  takeAnswer(awaiting.answerPath)
+  return undefined
+}
+
+/**
+ * The answer written into the epic, whichever kind of work it answers. The work the epic holds says
+ * which answer it takes, so a stage that waits is answered with questions or a draft and a comment
+ * round is answered with replies.
+ */
+async function writtenAnswerPassOf(
+  awaiting: AwaitingAnswer,
+  artifactsDirectory: string,
+): Promise<AgentConnectPass | undefined> {
+  switch (awaiting.kind) {
+    case 'stage':
+      return writtenStageAnswerPassOf(awaiting, artifactsDirectory)
+    case 'comment':
+      return writtenRepliesPassOf(awaiting, artifactsDirectory)
+  }
+}
+
+/**
  * What one look at the planning directory comes to. A look that wrote the agent's answer into its epic
  * ends the run whether or not a stage waits next, because the agent's move is finished and the person
  * is the one being waited on now. A look that found a stage waiting, or an answer to refuse, ends the
@@ -377,24 +417,6 @@ type AgentConnectLook =
   | { readonly kind: 'looks again' }
   | { readonly kind: 'ends the run'; readonly pass: AgentConnectPass }
 
-/**
- * What the agent is asked to do next: the prompt of the stage that waits, and the file its answer goes
- * in. Nothing waiting is nothing to say.
- */
-function promptLinesOf(
-  pendingStages: readonly StageWorkPending[],
-  artifactsDirectory: string,
-): readonly string[] {
-  const firstStage = pendingStages.at(0)
-  if (firstStage === undefined) {
-    return []
-  }
-  return [
-    stageWorkPromptOf(firstStage),
-    `Answer file: ${agentAnswerPathIn(artifactsDirectory, firstStage.working.epicSlug)}`,
-  ]
-}
-
 function askedLookOf(lines: readonly string[]): AgentConnectLook {
   if (lines.length === 0) {
     return { kind: 'looks again' }
@@ -403,38 +425,32 @@ function askedLookOf(lines: readonly string[]): AgentConnectLook {
 }
 
 /**
- * The end of a look that handed in the agent's answer: the stage handed back to the person, so the run
- * says nothing about it and asks for the stage that waits next, if any does.
+ * The end of a look that handed in the agent's answer: the work handed back to the person, so the run
+ * says nothing about it and asks for the work that waits next, if any does.
  */
-function handedInLookOf(
-  pendingStages: readonly StageWorkPending[],
-  artifactsDirectory: string,
-): AgentConnectLook {
+function handedInLookOf(works: readonly AgentWork[], artifactsDirectory: string): AgentConnectLook {
   return {
     kind: 'ends the run',
-    pass: { lines: promptLinesOf(pendingStages, artifactsDirectory), exitCode: 0 },
+    pass: { lines: promptLinesOf(works, artifactsDirectory), exitCode: 0 },
   }
 }
 
 /**
  * One look at the planning directory. An answer the agent left behind goes into its epic first, and
- * the stage that waits next is asked for. A refused answer is all the look says, so the agent reads
+ * the work that waits next is asked for. A refused answer is all the look says, so the agent reads
  * why and writes the answer again.
  */
 async function lookPassOf(options: AgentConnectOptions): Promise<AgentConnectLook> {
-  const pendingStages = await pendingStagesIn(options.artifactsDirectory)
-  const awaiting = awaitingAnswerIn(pendingStages, options.artifactsDirectory)
+  const works = await worksIn(options.artifactsDirectory)
+  const awaiting = awaitingAnswerIn(works, options.artifactsDirectory)
   if (awaiting === undefined) {
-    return askedLookOf(promptLinesOf(pendingStages, options.artifactsDirectory))
+    return askedLookOf(promptLinesOf(works, options.artifactsDirectory))
   }
   const refusal = await writtenAnswerPassOf(awaiting, options.artifactsDirectory)
   if (refusal !== undefined) {
     return { kind: 'ends the run', pass: refusal }
   }
-  return handedInLookOf(
-    await pendingStagesIn(options.artifactsDirectory),
-    options.artifactsDirectory,
-  )
+  return handedInLookOf(await worksIn(options.artifactsDirectory), options.artifactsDirectory)
 }
 
 function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnectPass {
@@ -445,9 +461,10 @@ function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnec
 }
 
 /**
- * Looks at the planning directory until a stage waits on the agent or an answer the bridge wrote is in
- * its epic. A look that finds neither says nothing, and the bridge waits before it looks again: no epic
- * has reached a stage yet, so there is nothing to do but wait for one.
+ * Looks at the planning directory until a stage waits on the agent, a comment round waits on it, or an
+ * answer the bridge wrote is in its epic. A look that finds none of these says nothing, and the bridge
+ * waits before it looks again: no epic is waiting on the agent yet, so there is nothing to do but wait
+ * for one.
  */
 async function passWhileNothingWaits(
   options: AgentConnectOptions,
@@ -469,12 +486,13 @@ async function passWhileNothingWaits(
 
 /**
  * The bridge, driven by whichever agent reads its output. It looks at the planning directory once a
- * second and says nothing at all until a stage waits on the agent. A stage that waits is printed as
- * its prompt and the file the answer goes in, and there the bridge ends so the agent can write. An
- * answer left in that file is written into its epic without a word, and there the bridge ends: the
- * agent's move is finished and the stage waits on the person now, so the run says nothing when no
- * stage waits next. A refused answer is printed with a non-zero exit code, because the agent has to
- * read why its answer was refused before it tries again.
+ * second and says nothing at all until work waits on the agent: a stage to open, follow up on or
+ * draft, or a comment the person wrote and wants answered. The work that waits is printed as its
+ * prompt and the file the answer goes in, and there the bridge ends so the agent can write. An answer
+ * left in that file is written into its epic without a word, and there the bridge ends: the agent's
+ * move is finished and the person is the one being waited on now, so the run says nothing when no work
+ * waits next. A refused answer is printed with a non-zero exit code, because the agent has to read why
+ * its answer was refused before it tries again.
  * @riviere-role main
  */
 export async function runAgentConnect(input: AgentConnectInput): Promise<AgentConnectPass> {
