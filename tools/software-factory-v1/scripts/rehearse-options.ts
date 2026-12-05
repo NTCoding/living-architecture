@@ -14,7 +14,15 @@ const REPORT_DIRECTORY_VARIABLE = 'REHEARSAL_REPORT_DIR'
  * with `--only=`, which is how a single row is driven again without paying for the whole rehearsal.
  * @riviere-role cli-option
  */
-export const REHEARSAL_PHASE_NAMES = ['live', 'missing', 'source', 'main', 'sandbox', 'pi'] as const
+export const REHEARSAL_PHASE_NAMES = [
+  'live',
+  'missing',
+  'source',
+  'main',
+  'sandbox',
+  'pi',
+  'epic-page',
+] as const
 
 /** @riviere-role cli-option */
 export type RehearsalPhaseName = (typeof REHEARSAL_PHASE_NAMES)[number]

@@ -151,10 +151,10 @@ pnpm factory:sandbox:teardown  # always leave the tree clean
 on port `4849`, and writes screenshots to `e2e/screenshots/`.
 
 `pnpm factory:rehearse` drives every feature this page offers once against real runs — a run of the
-released bundle, a run that serves the sources, a run with no planning directory, the seeded sandbox
-and a run with `pi` answering — and writes a tally of one line per feature to `coverage.md` and
-`coverage.json` in the report directory. It exits `0` only when every row passed, and it needs ports
-4900–4905 and 5181 free:
+released bundle, a run that serves the sources, a run with no planning directory, the seeded sandbox,
+a run with `pi` answering, and an epic page whose factory cannot answer — and writes a tally of one
+line per feature to `coverage.md` and `coverage.json` in the report directory. It exits `0` only when
+every row passed, and it needs ports 4900–4906 and 5181–5182 free:
 
 ```bash
 PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse \
@@ -177,8 +177,9 @@ PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse \
   stand-in is always `PATH` prefix rather than a flag.
 
 Everything the run said, and the output of every command it ran, is left in `<report-dir>/run`.
-`--only=<phase>[,<phase>]` drives one phase again — `live`, `missing`, `source`, `main`, `sandbox` or
-`pi` — and a phase that was not driven is reported as a failing row rather than left out.
+`--only=<phase>[,<phase>]` drives one phase again — `live`, `missing`, `source`, `main`, `sandbox`,
+`pi` or `epic-page` — and a phase that was not driven is reported as a failing row rather than left
+out.
 
 ## What the factory cannot tell you yet
 

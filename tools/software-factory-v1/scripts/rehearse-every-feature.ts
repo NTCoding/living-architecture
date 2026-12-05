@@ -3,6 +3,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { rehearsalPathsIn, type RehearsalRun } from './rehearse-context'
+import { epicPagePhase } from './rehearse-epic-page-phase'
 import { phaseLiveFlag, phaseMissingDirectory, phaseSourceDelivery } from './rehearse-live-phases'
 import { mainPhase } from './rehearse-main-run'
 import {
@@ -23,6 +24,7 @@ const PHASES: Readonly<Record<RehearsalPhaseName, (run: RehearsalRun) => Promise
   main: mainPhase,
   sandbox: sandboxPhase,
   pi: piPhase,
+  'epic-page': epicPagePhase,
 }
 
 /**

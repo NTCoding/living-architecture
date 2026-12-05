@@ -60,7 +60,15 @@ describe('rehearsalOptionsIn', () => {
   it('drives every phase in order when no phase is named', () => {
     const options = rehearsalOptionsIn(['--copy', COPY, '--recorder', RECORDER])
 
-    expect(options.phaseNames).toStrictEqual(['live', 'missing', 'source', 'main', 'sandbox', 'pi'])
+    expect(options.phaseNames).toStrictEqual([
+      'live',
+      'missing',
+      'source',
+      'main',
+      'sandbox',
+      'pi',
+      'epic-page',
+    ])
   })
 
   it('drives only the phases named with --only', () => {
