@@ -34,7 +34,7 @@ import { marginFitsRow } from './margin-seat'
 import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alignment'
 import { resolveDocumentDiscussion } from './document-discussion'
 import { resolveDocumentSyncState } from './document-sync-state'
-import { RailExpandButton } from './rail-expand-button'
+import { PanelEdgeTab } from './panel-edge-tab'
 
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
 
@@ -296,10 +296,8 @@ export function EpicStageDocsPanel({
     }
     if (!threadsOpen) {
       return (
-        <RailExpandButton
-          ariaLabel="Expand threads panel"
-          title="Show threads"
-          direction="left"
+        <PanelEdgeTab
+          panelLabel="Comments"
           onClick={() => {
             setThreadsOpen(true)
           }}
@@ -369,10 +367,8 @@ export function EpicStageDocsPanel({
             }}
           />
         ) : (
-          <RailExpandButton
-            ariaLabel="Expand stage rail"
-            title="Show stages"
-            direction="right"
+          <PanelEdgeTab
+            panelLabel="Stages"
             onClick={() => {
               setRailOpen(true)
             }}

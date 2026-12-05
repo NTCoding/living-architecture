@@ -263,7 +263,7 @@ describe('EpicStageDocsPanel responsive margin', () => {
       heldOpen,
       margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
       openState: marginOpenState(),
-      control: screen.queryByRole('button', { name: 'Expand threads panel' }) !== null,
+      control: screen.queryByRole('button', { name: 'Comments' }) !== null,
     }).toStrictEqual({ heldOpen: 'true', margin: false, openState: 'false', control: true })
   })
 
@@ -272,7 +272,7 @@ describe('EpicStageDocsPanel responsive margin', () => {
     renderPanel(await WORKSPACE)
     reportRowWidth(NARROW_ROW_WIDTH)
 
-    await user.click(screen.getByRole('button', { name: 'Expand threads panel' }))
+    await user.click(screen.getByRole('button', { name: 'Comments' }))
 
     expect({
       margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,

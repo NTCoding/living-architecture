@@ -444,7 +444,7 @@ describe('FactoryApp epic workspace', () => {
     expect([
       screen.queryByRole('complementary', { name: 'Document margin threads' }),
       screen.queryByLabelText('Collapse threads panel'),
-      screen.queryByLabelText('Expand threads panel'),
+      screen.queryByRole('button', { name: 'Comments' }),
     ]).toStrictEqual([null, null, null])
     const marginSlot = must(document.querySelector('[data-workspace-row]'), 'the workspace row')
       .children[2]
@@ -517,8 +517,8 @@ describe('FactoryApp epic workspace', () => {
     await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
     expect(screen.queryByRole('complementary', { name: 'Document margin threads' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Expand stage rail' }))
-    await user.click(screen.getByRole('button', { name: 'Expand threads panel' }))
+    await user.click(screen.getByRole('button', { name: 'Stages' }))
+    await user.click(screen.getByRole('button', { name: 'Comments' }))
     expect(screen.getByText('Stages (8)')).toBeInTheDocument()
   })
 

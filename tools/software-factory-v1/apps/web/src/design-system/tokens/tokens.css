@@ -846,6 +846,15 @@ body,
   padding-left: var(--cad-margin-gap);
 }
 
+/* A collapsed panel leaves a tab standing against the edge it opens from. The tab is set down the
+   page so it is narrow enough to keep beside the prose, and it names the panel it reopens instead
+   of leaving a bare glyph in the air. */
+.cad-panel-edge-tab {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  line-height: 1;
+}
+
 /* The gate bar heads the document: while the seat scrolls, the bar stays at its head, tucked up
    into the seat's own top padding so a line of type cannot slip into the sliver above it, and it
    paints the paper canvas under itself so the type that passes beneath never shows through. */
