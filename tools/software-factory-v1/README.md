@@ -60,9 +60,21 @@ The command waits until the agent is needed, and it prints nothing while it wait
 the agent: a stage that waits on it for questions or a draft, and a comment the director left on a
 document that still waits for an answer. Either is printed as a prompt, plus the file the answer goes
 in. The next run writes that answer into the epic and ends there, printing what waits after it only
-when something does. A stage is answered with the JSON its prompt asks for; a comment is answered with
-`{"replies":[{"threadId":"…","body":"…"}]}`, and every request the person raised for those
-comments is complete once the replies are written.
+when something does.
+
+Which file the prompt prints is decided by the move, and the file is named for the shape it takes:
+
+| The move                | The file             | The answer                                  |
+| ----------------------- | -------------------- | ------------------------------------------- |
+| an opening or follow-up | `.agent-answer.json` | `{"questions":[…]}`                         |
+| a draft                 | `.agent-answer.md`   | the document itself, as markdown            |
+| a comment round         | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}` |
+
+A question and a reply carry fields, so they are answered as JSON. A document carries none, so it is
+answered as the markdown a person reads: the prose is the file, with its own line breaks, and nothing
+about it is escaped. A draft answered as JSON is refused, and the sentence names the file the markdown
+belongs in. Every request the person raised for a comment round is complete once its replies are
+written.
 
 While it waits, the bridge records that it looked, at most once every five seconds, in
 `.factory/agent-presence.json`. The page reads that record and its agent pill says

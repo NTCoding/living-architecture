@@ -21,9 +21,16 @@ Two kinds of work arrive this way, and both arrive the same way:
 
 ## Step 2: Answer into the printed file
 
-Write your answer to the file the command printed. The prompt names the JSON the answer takes, so
-read every line of it before you write. A comment is answered with a reply for each thread that waits
-on you:
+Write your answer to the file the command printed. The prompt's last line names it, and which file it
+is decides how the answer is written:
+
+- `.agent-answer.json` for questions, follow-ups and comment replies. These carry fields, so they are
+  JSON alone. The prompt names the JSON it takes, so read every line of it before you write.
+- `.agent-answer.md` for the document itself. A draft is the prose a person reads, so the file holds
+  the markdown as markdown: real line breaks, no JSON around it and no code fence. A draft answered as
+  JSON is refused, and the refusal names the file the markdown belongs in.
+
+A comment is answered with a reply for each thread that waits on you, in the JSON file:
 
 ```json
 {

@@ -27,7 +27,7 @@ prints the work that waits next when another does, and says nothing when none do
 
 Two kinds of work arrive this way: a stage the factory needs written, and a comment the director left
 on a document. A comment arrives exactly as a stage does — printed by the same command, answered into
-the same printed file. You never have to wait for one to become the other.
+the file that command printed. You never have to wait for one to become the other.
 
 ## What a prompt contains
 
@@ -35,18 +35,24 @@ A prompt opens `You are the planning agent for one epic, and the epic has reache
 the stage's objectives, plus the documents approved before it, and the answers the director has
 already sent. A prompt about comments gives the epic, then each comment that is still open: the
 passage it quotes, every message in the thread oldest first with who wrote it, and which threads wait
-on you. Each ends with the exact JSON the answer takes. Read every line of it before you write.
+on you. Its last line is `Answer file: <path>`, and which file it names says how the answer is
+written. Read every line of it before you write.
 
 ## What you answer
 
-Answer with JSON alone, so the reply starts with a brace and ends with one, inside no code fence.
+The prompt's last line is the file the answer goes in. Which file it is depends on what was asked:
 
-| The prompt requests | You answer                                             |
-| ------------------- | ------------------------------------------------------ |
-| four questions      | `{"questions":[{"id":"…","question":"…","why":"…"}]}`  |
-| two follow-ups      | the same shape, each quoting the answer it came from   |
-| the document        | `{"draft":"<markdown, with a newline between lines>"}` |
-| comments            | `{"replies":[{"threadId":"…","body":"…"}]}`            |
+| The prompt requests | The file             | You answer                                              |
+| ------------------- | -------------------- | ------------------------------------------------------- |
+| four questions      | `.agent-answer.json` | `{"questions":[{"id":"…","question":"…","why":"…"}]}`   |
+| two follow-ups      | `.agent-answer.json` | the same shape, each quoting the answer it came from    |
+| the document        | `.agent-answer.md`   | the document itself, as markdown, and nothing around it |
+| comments            | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}`             |
+
+A question and a reply carry fields, so they are answered as JSON alone: the reply starts with a brace
+and ends with one, inside no code fence. The document carries no fields, so it is answered as the
+markdown a person reads: the prose itself, with real line breaks, no JSON around it and no code fence.
+A draft answered as JSON is refused, and the refusal names the file the markdown belongs in.
 
 ## What you answer to a comment
 
@@ -85,8 +91,9 @@ The factory refuses a draft for any of these reasons. Nothing changes when it do
   word for word.
 - An acceptance line is written in the first person.
 
-A refusal prints its reason. The answer file stays where you wrote it, so rewrite the part the
-refusal reports and run `pnpm --silent agent-connect` again.
+A refusal prints its reason, and a refused draft is printed as the markdown you wrote, so you read it
+the way the director would. The answer file stays where you wrote it, so rewrite the part the refusal
+reports and run `pnpm --silent agent-connect` again.
 
 ## What happens to what you write
 
