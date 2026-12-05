@@ -8,6 +8,10 @@ import { useFactoryRuntime } from '../../runtime/factory-context'
 import { isEpicNotFoundError } from '../../runtime/epic-not-found'
 import type { EpicSwitcherItem } from './epic-workspace-header'
 import type { DocumentSaveState } from './planning-doc-editor'
+import {
+  describeEpicWorkspaceReadFailure,
+  readEpicWorkspaceWithRetries,
+} from './read-epic-workspace-with-retries'
 
 /** @riviere-role ui-state-hook */
 export interface UseEpicWorkspaceResult {
@@ -52,11 +56,13 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
     }
     setLoading(true)
     try {
-      const [loaded, allEpics, shipped] = await Promise.all([
-        client.getEpicWorkspace(slug),
-        client.getAllEpicsBoard(),
-        client.getShippedArchive(),
-      ])
+      const [loaded, allEpics, shipped] = await readEpicWorkspaceWithRetries(() =>
+        Promise.all([
+          client.getEpicWorkspace(slug),
+          client.getAllEpicsBoard(),
+          client.getShippedArchive(),
+        ]),
+      )
       setWorkspace(loaded)
       setSwitcherEpics([
         ...allEpics.planning,
@@ -81,7 +87,7 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
         setErrorMessage(undefined)
         return
       }
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to load epic workspace.')
+      setErrorMessage(describeEpicWorkspaceReadFailure(error))
     } finally {
       setLoading(false)
       setMilestonesLoading(false)
