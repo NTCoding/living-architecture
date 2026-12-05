@@ -1,16 +1,54 @@
-// The answers the scripted agent gives, and the two markers that say which move a prompt asks for.
-// They live outside the agent so the rehearsal can hand in the same answer itself where a row needs
-// the command run from somewhere other than the agent's own loop.
-
 const STAGE_OPENING = /^You are the planning agent for one epic, and the epic has reached (.+)\.$/mu
 const THREAD_HEADING = /^### (T-\d+), on the ([\w-]+) document, quoted under /gmu
 
-export function stageOf(prompt) {
-  const matched = STAGE_OPENING.exec(prompt)
-  return matched === null ? undefined : matched[1].trim()
+/**
+ * The count of questions one round asks: four for the round a stage opens on, two for the round that
+ * follows. A round of any other size is not a round the factory asks for.
+ * @riviere-role external-client-model
+ */
+export type ScriptedQuestionCount = 4 | 2
+
+/** @riviere-role external-client-model */
+export interface ScriptedQuestion {
+  readonly id: string
+  readonly question: string
+  readonly why: string
 }
 
-export function questionsFor(stage, count) {
+/** @riviere-role external-client-model */
+export interface ScriptedThreadReply {
+  readonly threadId: string
+  readonly body: string
+}
+
+/**
+ * The replies to the threads a comment prompt quotes, said as the one member the bridge reads from the
+ * answer file.
+ * @riviere-role external-client-model
+ */
+export interface ScriptedCommentAnswers {
+  readonly replies: readonly ScriptedThreadReply[]
+}
+
+/**
+ * The stage a prompt is asking about, which is the stage named in its opening line. A prompt that does
+ * not open that way is not a stage prompt, and its answer cannot be scripted.
+ * @riviere-role external-client-service
+ */
+export function stageOf(prompt: string): string | undefined {
+  const matched = STAGE_OPENING.exec(prompt)
+  return matched === null ? undefined : String(matched[1]).trim()
+}
+
+/**
+ * The questions one round asks, answered in the shape the bridge writes into the answer file. They are
+ * about the stage the prompt named, so a scripted round reads as an answer to that stage's question.
+ * @riviere-role external-client-service
+ */
+export function questionsFor(
+  stage: string,
+  count: ScriptedQuestionCount,
+): readonly ScriptedQuestion[] {
   return Array.from({ length: count }, (_, position) => {
     const number = position + 1
     return {
@@ -24,7 +62,12 @@ export function questionsFor(stage, count) {
   })
 }
 
-export const DRAFTS_BY_STAGE = {
+/**
+ * The draft each stage is answered with. They live here rather than in the agent so the rehearsal can
+ * hand in the same answer itself where a row runs the command from somewhere else.
+ * @riviere-role external-client-service
+ */
+export const DRAFTS_BY_STAGE: Readonly<Record<string, string>> = {
   'problem-definition': [
     '# The queue that names what waits on me',
     '',
@@ -129,12 +172,17 @@ export const DRAFTS_BY_STAGE = {
   ].join('\n'),
 }
 
-export function commentRepliesFor(prompt) {
-  const threadIds = [...prompt.matchAll(THREAD_HEADING)].map((matched) => matched[1])
+/**
+ * The replies to every comment thread a prompt quotes, answered as the bridge writes them into the
+ * answer file. A prompt that quotes no thread is answered with no replies, which is what the bridge
+ * refuses.
+ * @riviere-role external-client-service
+ */
+export function commentRepliesFor(prompt: string): ScriptedCommentAnswers {
   return {
-    replies: threadIds.map((threadId) => ({
-      threadId,
-      body: `About ${threadId}: the sentence you quoted is the one that decides how the row reads, so the document keeps it and states the round beside the title.`,
+    replies: [...prompt.matchAll(THREAD_HEADING)].map((matched) => ({
+      threadId: String(matched[1]),
+      body: `About ${String(matched[1])}: the sentence you quoted is the one that decides how the row reads, so the document keeps it and states the round beside the title.`,
     })),
   }
 }
