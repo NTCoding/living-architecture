@@ -355,12 +355,12 @@ describe('launchedProcessOf', () => {
     expect(await stoppedCodeOf(launched)).toBe(4)
   })
 
-  it('stops a process that is still running, and reports it as a failure', async () => {
+  it('ends cleanly when it stops a process that was still running', async () => {
     const launched = launchedProcessOf(
       spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)']),
     )
     const reported = stoppedCodeOf(launched)
     launched.stop()
-    expect(await reported).toBe(1)
+    expect(await reported).toBe(0)
   })
 })

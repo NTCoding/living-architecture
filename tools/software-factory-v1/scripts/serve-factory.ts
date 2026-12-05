@@ -166,8 +166,9 @@ export function epicDirectoriesIn(artifactsDirectory: string): readonly string[]
 
 /**
  * The handle the run stops a started process with, and the code it reports when that process stops
- * on its own. A process killed by a signal reports no code of its own, and the run treats it as a
- * failure rather than as a finished run.
+ * on its own. A process killed by a signal reports no code of its own, and a stop was asked for, by
+ * the run or by the terminal that interrupted it, so an interrupted run ends cleanly instead of
+ * reporting a failure the person cannot act on.
  * @riviere-role main
  */
 export function launchedProcessOf(child: ChildProcess): LaunchedFactoryProcess {
@@ -176,9 +177,16 @@ export function launchedProcessOf(child: ChildProcess): LaunchedFactoryProcess {
       child.kill()
     },
     whenStopped: (listener) => {
-      child.on('exit', (exitCode) => listener(exitCode ?? 1))
+      child.on('exit', (exitCode, signal) => listener(codeOfStop(exitCode, signal)))
     },
   }
+}
+
+function codeOfStop(exitCode: number | null, signal: NodeJS.Signals | null): number {
+  if (signal !== null) {
+    return 0
+  }
+  return exitCode ?? 1
 }
 
 function agentCommandsOf(plan: FactoryFullPlan): readonly FactoryFullCommand[] {
