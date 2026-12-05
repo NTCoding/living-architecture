@@ -19,11 +19,21 @@ const BFF_ENTRYPOINT = path.join(FACTORY_ROOT, 'apps', 'bff', 'src', 'shell', 'm
 const AGENT_ENTRYPOINT = path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts')
 const SEED_ENTRYPOINT = path.join(FACTORY_ROOT, 'scripts', 'seed-sandbox.ts')
 const AGENT_SKILL_FILE = path.join(FACTORY_ROOT, 'skills', 'connect-to-factory', 'SKILL.md')
+const WEB_APP_DIRECTORY = path.join(FACTORY_ROOT, 'apps', 'web')
+const VITE_ENTRYPOINT = path.join(
+  path.dirname(requireFromHere.resolve('vite/package.json')),
+  'bin',
+  'vite.js',
+)
 const WEB_APP_PROJECT = '@software-factory/web'
 const LOOPBACK_HOST = '127.0.0.1'
 const NODE_SOURCE_CONDITION = '--conditions=@living-architecture/source'
 const WEB_APP_MODE_VARIABLE = 'VITE_FACTORY_MODE'
 const WEB_APP_BFF_MODE = 'bff'
+const BFF_ORIGIN_VARIABLE = 'FACTORY_BFF_ORIGIN'
+const WEB_APP_DEV_PORT = 5179
+const WEB_APP_ANSWER_ATTEMPTS = 120
+const WEB_APP_ANSWER_INTERVAL = 250
 const PI_ASSISTANT = 'pi'
 const PI_ARGUMENTS: readonly string[] = [
   '--print',
@@ -38,11 +48,21 @@ const PI_ARGUMENTS: readonly string[] = [
 const STAGE_QUESTION_CLI_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI'
 const STAGE_QUESTION_CLI_ARGS_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI_ARGS'
 
+/** @riviere-role cli-error */
+export class UnansweredWebApp extends Error {
+  constructor(address: string, attempts: number) {
+    super(`The web app did not answer at ${address} after ${String(attempts)} tries.`)
+    this.name = 'UnansweredWebApp'
+  }
+}
+
 /** @riviere-role main */
 export interface FactoryFullCommand {
   readonly entrypoint: string
   readonly args: readonly string[]
   readonly environment: Readonly<Record<string, string>>
+  readonly workingDirectory: string
+  readonly startsChildProcesses: boolean
 }
 
 /** @riviere-role main */
@@ -57,6 +77,7 @@ export interface FactoryFullRuntime {
   readonly seedSandbox: (sandboxDirectory: string) => void
   readonly epicSlugsIn: (artifactsDirectory: string) => readonly string[]
   readonly launch: (command: FactoryFullCommand) => LaunchedFactoryProcess
+  readonly waitUntilWebAppAnswers: (address: string) => Promise<void>
   readonly onInterrupt: (stop: () => void) => void
   readonly finishWith: (exitCode: number) => void
   readonly tell: (lines: readonly string[]) => void
@@ -88,6 +109,33 @@ export function bffCommandOf(plan: FactoryFullPlan): FactoryFullCommand {
       String(plan.port),
     ],
     environment: { NODE_OPTIONS: NODE_SOURCE_CONDITION },
+    workingDirectory: REPOSITORY_ROOT,
+    startsChildProcesses: false,
+  }
+}
+
+/**
+ * The page a person opens. A run that serves the sources starts Vite on the web app directory, so
+ * the browser gets the app compiled from the files on disk on each refresh, and points its proxy at
+ * the BFF this run listens on. A run that serves the bundle starts nothing here: it compiled the app
+ * before it launched the BFF, and the BFF serves the files it wrote.
+ * @riviere-role main
+ */
+export function webAppCommandOf(plan: FactoryFullPlan): FactoryFullCommand | undefined {
+  switch (plan.webAppDelivery) {
+    case 'source':
+      return {
+        entrypoint: VITE_ENTRYPOINT,
+        args: ['--port', String(WEB_APP_DEV_PORT), '--strictPort', '--host', LOOPBACK_HOST],
+        environment: {
+          [WEB_APP_MODE_VARIABLE]: WEB_APP_BFF_MODE,
+          [BFF_ORIGIN_VARIABLE]: bffOriginOf(plan),
+        },
+        workingDirectory: WEB_APP_DIRECTORY,
+        startsChildProcesses: true,
+      }
+    case 'release':
+      return undefined
   }
 }
 
@@ -106,6 +154,8 @@ export function piAgentCommandOf(plan: FactoryFullPlan): FactoryFullCommand {
       [STAGE_QUESTION_CLI_VARIABLE]: PI_ASSISTANT,
       [STAGE_QUESTION_CLI_ARGS_VARIABLE]: JSON.stringify(PI_ARGUMENTS),
     },
+    workingDirectory: REPOSITORY_ROOT,
+    startsChildProcesses: false,
   }
 }
 
@@ -129,27 +179,43 @@ export function announcementOf(
 }
 
 /**
- * One run of the whole factory: the web app built for the BFF, the BFF, the testing agent when the
- * run starts one, and all of them stopped together. Everything it touches outside this process is a
- * runtime, so a test can follow a run without starting one.
+ * One run of the whole factory: the BFF, the page it serves or the Vite that compiles it, the
+ * testing agent when the run starts one, and all of them stopped together. Everything it touches
+ * outside this process is a runtime, so a test can follow a run without starting one.
  * @riviere-role main
  */
-export function runFactoryFull(run: FactoryFullRun): void {
+export async function runFactoryFull(run: FactoryFullRun): Promise<void> {
   const plan = factoryFullPlanOf(run)
   seedSandboxOf(plan, run.runtime)
-  run.runtime.buildWebApp()
-  const server = run.runtime.launch(bffCommandOf(plan))
+  buildWebAppOf(plan, run.runtime)
+  const bff = run.runtime.launch(bffCommandOf(plan))
+  const webApp = await launchWebAppOf(plan, run.runtime, bff)
   const agents = agentCommandsOf(plan).map((command) => run.runtime.launch(command))
   const stopAll = (): void => {
     agents.forEach((agent) => agent.stop())
-    server.stop()
+    webApp?.stop()
+    bff.stop()
   }
   run.runtime.onInterrupt(stopAll)
-  server.whenStopped((exitCode) => {
+  bff.whenStopped((exitCode) => {
     stopAll()
     run.runtime.finishWith(exitCode)
   })
   run.runtime.tell(announcementOf(plan, run.runtime.epicSlugsIn(plan.artifactsDirectory)))
+}
+
+/**
+ * Waits for the page to answer before the run announces where it is, so the address a person is
+ * told is one they can open. It waits on the address rather than on the process, because Vite
+ * compiles the app on the first request it gets. The wait is bounded: a page that never answers is
+ * reported by naming the address that stayed silent.
+ * @riviere-role main
+ */
+export async function waitUntilWebAppAnswers(address: string, attempts: number): Promise<void> {
+  if (await answersWithin(address, attempts)) {
+    return
+  }
+  throw new UnansweredWebApp(address, attempts)
 }
 
 /**
@@ -169,13 +235,21 @@ export function epicDirectoriesIn(artifactsDirectory: string): readonly string[]
  * Ctrl-C stops the run, stops the processes the run started and frees the port, and pnpm prints its
  * own lifecycle line and exit code because pnpm is the process the terminal interrupted. A child
  * killed by a signal reaches this process with no code of its own, and it is reported as the failure
- * it is, because a crash must not read as a stop that was asked for.
+ * it is, because a crash must not read as a stop that was asked for. A child that starts processes
+ * of its own, Vite and the esbuild it runs, is spawned as the leader of its own group, so stopping
+ * it is one signal to the group and nothing it started outlives the run.
  * @riviere-role main
  */
-export function launchedProcessOf(child: ChildProcess): LaunchedFactoryProcess {
+export function launchedProcessOf(
+  child: ChildProcess,
+  startsChildProcesses: boolean,
+): LaunchedFactoryProcess {
   return {
     stop: () => {
-      child.kill()
+      const pid = child.pid
+      if (pid !== undefined) {
+        process.kill(startsChildProcesses ? -pid : pid, 'SIGTERM')
+      }
     },
     whenStopped: (listener) => {
       child.on('exit', (exitCode) => listener(exitCode ?? 1))
@@ -190,6 +264,62 @@ function agentCommandsOf(plan: FactoryFullPlan): readonly FactoryFullCommand[] {
     case 'connected':
       return []
   }
+}
+
+function buildWebAppOf(plan: FactoryFullPlan, runtime: FactoryFullRuntime): void {
+  switch (plan.webAppDelivery) {
+    case 'release':
+      runtime.buildWebApp()
+      return
+    case 'source':
+      return
+  }
+}
+
+async function launchWebAppOf(
+  plan: FactoryFullPlan,
+  runtime: FactoryFullRuntime,
+  bff: LaunchedFactoryProcess,
+): Promise<LaunchedFactoryProcess | undefined> {
+  const command = webAppCommandOf(plan)
+  if (command === undefined) {
+    return undefined
+  }
+  const webApp = runtime.launch(command)
+  try {
+    await runtime.waitUntilWebAppAnswers(webAppAddress())
+  } catch (error: unknown) {
+    webApp.stop()
+    bff.stop()
+    throw error
+  }
+  return webApp
+}
+
+async function answersWithin(address: string, attempts: number): Promise<boolean> {
+  if (await answers(address)) {
+    return true
+  }
+  if (attempts <= 1) {
+    return false
+  }
+  await pause(WEB_APP_ANSWER_INTERVAL)
+  return answersWithin(address, attempts - 1)
+}
+
+async function answers(address: string): Promise<boolean> {
+  try {
+    const response = await fetch(address)
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+async function pause(milliseconds: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds)
+  })
 }
 
 function agentLinesOf(agent: FactoryAgentChoice): readonly string[] {
@@ -243,8 +373,34 @@ function epicLineOf(plan: FactoryFullPlan, epicSlug: string | undefined): string
   return `Epic to open: ${addressOf(plan)}epics/${epicSlug}`
 }
 
+/**
+ * The one address the run names, and the one a person opens: the Vite that compiles the sources, or
+ * the BFF that serves the bundle it holds. A run never names two ports, because only one of them
+ * answers with the page.
+ */
 function addressOf(plan: FactoryFullPlan): string {
-  return `http://${LOOPBACK_HOST}:${String(plan.port)}/`
+  switch (plan.webAppDelivery) {
+    case 'source':
+      return webAppAddress()
+    case 'release':
+      return bffAddressOf(plan)
+  }
+}
+
+function webAppAddress(): string {
+  return `${webAppOrigin()}/`
+}
+
+function webAppOrigin(): string {
+  return `http://${LOOPBACK_HOST}:${String(WEB_APP_DEV_PORT)}`
+}
+
+function bffAddressOf(plan: FactoryFullPlan): string {
+  return `${bffOriginOf(plan)}/`
+}
+
+function bffOriginOf(plan: FactoryFullPlan): string {
+  return `http://${LOOPBACK_HOST}:${String(plan.port)}`
 }
 
 function trackerArgumentsOf(plan: FactoryFullPlan): readonly string[] {
@@ -276,6 +432,7 @@ function factoryFullRuntime(): FactoryFullRuntime {
     seedSandbox: seedSandboxForRun,
     epicSlugsIn: epicDirectoriesIn,
     launch: launchChildProcess,
+    waitUntilWebAppAnswers: (address) => waitUntilWebAppAnswers(address, WEB_APP_ANSWER_ATTEMPTS),
     onInterrupt: stopOnInterrupt,
     finishWith: (exitCode) => {
       process.exitCode = exitCode
@@ -307,10 +464,12 @@ function buildWebAppInBffMode(): void {
 function launchChildProcess(command: FactoryFullCommand): LaunchedFactoryProcess {
   return launchedProcessOf(
     spawn(process.execPath, [tsxCliPath(), command.entrypoint, ...command.args], {
-      cwd: REPOSITORY_ROOT,
+      cwd: command.workingDirectory,
       env: { ...process.env, ...command.environment },
       stdio: 'inherit',
+      detached: command.startsChildProcesses,
     }),
+    command.startsChildProcesses,
   )
 }
 
@@ -331,13 +490,13 @@ if (
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
-  try {
-    runFactoryFull({
-      argv: process.argv.slice(2),
-      runtime: factoryFullRuntime(),
-    })
-  } catch (error: unknown) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
-    process.exitCode = 1
-  }
+  runFactoryFull({
+    argv: process.argv.slice(2),
+    runtime: factoryFullRuntime(),
+  }).catch(reportRunFailure)
+}
+
+function reportRunFailure(error: unknown): void {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+  process.exitCode = 1
 }

@@ -35,6 +35,7 @@ describe('factoryFullPlanOf with --sandbox', () => {
       agent: 'pi',
       data: 'sandbox',
       issues: 'json',
+      webAppDelivery: 'source',
     })
   })
 
@@ -67,7 +68,7 @@ describe('piAgentCommandOf with --sandbox', () => {
 describe('announcementOf with --sandbox', () => {
   it('reports the named sandbox directory as the seeded data source', () => {
     expect(announcementOf(planOf(NAMED_SANDBOX_RUN), [])).toStrictEqual([
-      'The factory is up at http://127.0.0.1:4848/.',
+      'The factory is up at http://127.0.0.1:5179/.',
       'Agent: pi, started by this run for testing.',
       `Data: ${sandboxPathsIn(NAMED_SANDBOX_DIRECTORY).artifactsDirectory}, a seeded sandbox`,
       `Issues: JSON in ${NAMED_SANDBOX_PATHS.issuesFilePath}`,
@@ -78,15 +79,16 @@ describe('announcementOf with --sandbox', () => {
 })
 
 describe('runFactoryFull with --sandbox', () => {
-  it('seeds the named sandbox directory rather than the default repository sandbox', () => {
+  it('seeds the named sandbox directory rather than the default repository sandbox', async () => {
     const seededDirectories: string[] = []
-    runFactoryFull({
+    await runFactoryFull({
       argv: NAMED_SANDBOX_RUN,
       runtime: {
         buildWebApp: () => undefined,
         seedSandbox: (sandboxDirectory) => seededDirectories.push(sandboxDirectory),
         epicSlugsIn: () => [],
         launch: () => ({ stop: () => undefined, whenStopped: () => undefined }),
+        waitUntilWebAppAnswers: () => Promise.resolve(),
         onInterrupt: () => undefined,
         finishWith: () => undefined,
         tell: () => undefined,

@@ -5,6 +5,7 @@ const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_ROOT, 'artifacts', 'planning', 'PRDs')
 const DEFAULT_PORT = 4848
 const LIVE_FLAG = '--live'
+const RELEASE_FLAG = '--release'
 const PORT_FLAG = '--port'
 const ARTIFACTS_DIRECTORY_FLAG = '--artifacts-dir'
 const AGENT_FLAG = '--agent'
@@ -22,6 +23,9 @@ export type FactoryDataSource = (typeof DATA_CHOICES)[number]
 
 /** @riviere-role main */
 export type FactoryIssueStore = (typeof ISSUE_CHOICES)[number]
+
+/** @riviere-role main */
+export type FactoryWebAppDelivery = 'source' | 'release'
 
 /** @riviere-role main */
 export interface FactoryRunChoices {
@@ -47,7 +51,9 @@ interface NamedSwitches {
  * agent of its own for testing or leaves the stages to the agent the person connects, where the
  * planning documents and the telemetry come from, and where the tickets are opened. A run names all
  * three switches, so it can be real in one and sandboxed, kept in JSON or answered by pi in the
- * others; only `--live` names the real one of each for it.
+ * others; only `--live` names the real one of each for it. The delivery is the fourth decision and
+ * stands on its own: the page comes from the sources Vite compiles, or from the bundle the BFF was
+ * built with.
  * @riviere-role main
  */
 export interface FactoryFullPlan {
@@ -57,6 +63,7 @@ export interface FactoryFullPlan {
   readonly agent: FactoryAgentChoice
   readonly data: FactoryDataSource
   readonly issues: FactoryIssueStore
+  readonly webAppDelivery: FactoryWebAppDelivery
 }
 
 /** @riviere-role main */
@@ -128,9 +135,9 @@ export class MissingRunShape extends Error {
 
 /**
  * The plan the run follows before it starts anything: the port the app listens on, the sandbox a
- * run keeps its JSON issues and telemetry in, and the three switches that decide who answers the
- * stages and where the planning and the tickets come from. A run that leaves the shape open is
- * refused rather than planned as a rehearsal.
+ * run keeps its JSON issues and telemetry in, the three switches that decide who answers the stages
+ * and where the planning and the tickets come from, and how the page reaches the browser. A run that
+ * leaves the shape open is refused rather than planned as a rehearsal.
  * @riviere-role main
  */
 export function factoryFullPlanOf(input: FactoryFullPlanInput): FactoryFullPlan {
@@ -143,7 +150,16 @@ export function factoryFullPlanOf(input: FactoryFullPlanInput): FactoryFullPlan 
     agent: choices.agent,
     data: choices.data,
     issues: choices.issues,
+    webAppDelivery: webAppDeliveryOf(input.argv),
   }
+}
+
+/**
+ * A run serves the sources unless it says `--release`, which is the only reason it would compile the
+ * app and hand the bundle to the BFF instead.
+ */
+function webAppDeliveryOf(argv: readonly string[]): FactoryWebAppDelivery {
+  return argv.includes(RELEASE_FLAG) ? 'release' : 'source'
 }
 
 function choicesOf(argv: readonly string[]): FactoryRunChoices {

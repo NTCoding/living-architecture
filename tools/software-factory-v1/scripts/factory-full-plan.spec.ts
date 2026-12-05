@@ -50,6 +50,7 @@ describe('factoryFullPlanOf', () => {
       agent: 'pi',
       data: 'sandbox',
       issues: 'json',
+      webAppDelivery: 'source',
     })
   })
 
@@ -61,6 +62,7 @@ describe('factoryFullPlanOf', () => {
       agent: 'connected',
       data: 'sandbox',
       issues: 'json',
+      webAppDelivery: 'source',
     })
   })
 
@@ -72,6 +74,7 @@ describe('factoryFullPlanOf', () => {
       agent: 'pi',
       data: 'real',
       issues: 'json',
+      webAppDelivery: 'source',
     })
   })
 
@@ -83,6 +86,7 @@ describe('factoryFullPlanOf', () => {
       agent: 'pi',
       data: 'sandbox',
       issues: 'github',
+      webAppDelivery: 'source',
     })
   })
 
@@ -94,12 +98,34 @@ describe('factoryFullPlanOf', () => {
       agent: 'connected',
       data: 'real',
       issues: 'github',
+      webAppDelivery: 'source',
     })
   })
 
   it('refuses a run that names no switch at all', () => {
     expect(() => planOf([])).toThrow(new MissingRunShape())
     expect(() => planOf(['--port', '4952'])).toThrow(new MissingRunShape())
+  })
+
+  it('serves the sources unless the run asks for the released bundle', () => {
+    expect(planOf(['--live']).webAppDelivery).toBe('source')
+  })
+
+  it('serves the released bundle when the run names --release', () => {
+    expect(planOf(['--live', '--release']).webAppDelivery).toBe('release')
+  })
+
+  it('takes --release beside the three switches it does not touch', () => {
+    const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--release'])
+    expect(plan).toStrictEqual({
+      port: 4848,
+      sandboxDirectory: SANDBOX_DIRECTORY,
+      artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
+      agent: 'pi',
+      data: 'sandbox',
+      issues: 'json',
+      webAppDelivery: 'release',
+    })
   })
 
   it('refuses a run that leaves one or two of the three switches unnamed', () => {
