@@ -32,11 +32,16 @@ pnpm --silent factory:full --agent=pi --data=sandbox --issues=json         # a s
 A run must name `--live` on its own, or all three of `--agent`, `--data` and `--issues`, so it never
 falls back on a switch nobody chose.
 
-| switch     | values            | what it changes                                                                                                                                   |
-| ---------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--agent`  | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm --silent agent-connect`. `pi` starts a testing agent of the run's own. |
-| `--data`   | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`.                                       |
-| `--issues` | `json`, `github`  | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`.                                                       |
+| switch      | values            | what it changes                                                                                                                                   |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--agent`   | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm --silent agent-connect`. `pi` starts a testing agent of the run's own. |
+| `--data`    | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`.                                       |
+| `--issues`  | `json`, `github`  | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`.                                                       |
+| `--release` | a flag            | Serves the bundle the run compiles once. Without it the run serves the sources, and the page is the code on disk at each refresh.                 |
+
+`--release` is not one of the three switches. A run serves the sources unless it names `--release`, and
+it prints one address either way: the Vite that compiles the sources, or the BFF that serves the
+released bundle.
 
 ### The agent
 
