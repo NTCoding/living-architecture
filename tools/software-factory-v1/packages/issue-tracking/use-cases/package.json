@@ -1,0 +1,31 @@
+{
+  "name": "@software-factory/issue-tracking-use-cases",
+  "description": "Use cases and fixture/GitHub adapters for Software Factory issue tracking and delivery-plan ticket creation.",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@living-architecture/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "@living-architecture/source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": ["dist", "!**/*.tsbuildinfo"],
+  "dependencies": {
+    "@software-factory/issue-tracking-domain-model": "workspace:*",
+    "@software-factory/issue-tracking-published-language": "workspace:*",
+    "zod": "^4.1.13"
+  }
+}

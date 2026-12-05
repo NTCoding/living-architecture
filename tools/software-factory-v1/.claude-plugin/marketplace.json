@@ -1,0 +1,16 @@
+{
+  "name": "software-factory-v1-marketplace",
+  "owner": {
+    "name": "NTCoding"
+  },
+  "metadata": {
+    "description": "A living view of planning work in progress, prepared by an agent and approved by the director.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "software-factory-v1",
+      "source": "./"
+    }
+  ]
+}

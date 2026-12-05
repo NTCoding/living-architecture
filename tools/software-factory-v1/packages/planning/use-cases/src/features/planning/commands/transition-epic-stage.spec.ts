@@ -1,0 +1,74 @@
+import { InvalidStageTransitionError } from '@software-factory/planning-domain-model'
+import { describe, expect, it } from 'vitest'
+import {
+  CreateEpic,
+  EpicRepository,
+  InMemoryPlanningStorageClient,
+  TransitionEpicStage,
+  WritePlanningDocument,
+} from '../../../index'
+
+function must<T>(value: T | null | undefined, label: string): T {
+  if (value === undefined || value === null) {
+    throw new RangeError(`Missing test value: ${label}`)
+  }
+  return value
+}
+
+describe('TransitionEpicStage', () => {
+  it('advances an epic through draft approval to a target stage', async () => {
+    const epics = new EpicRepository(new InMemoryPlanningStorageClient())
+    const created = await new CreateEpic(epics).execute({
+      title: 'Role Cache Engine',
+      summary: 'Speeds up incremental AST checks.',
+      nowIso: '2026-11-29T10:00:00.000Z',
+    })
+    await new WritePlanningDocument(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\nWho: maintainers running two repositories.\n',
+      expectedRevision: must(
+        created.documents.find((document) => document.docType === 'problem-definition'),
+        'the problem definition of a new epic',
+      ).revision,
+      status: 'draft',
+      nowIso: '2026-11-29T10:06:30.000Z',
+    })
+
+    await new TransitionEpicStage(epics).execute({
+      epicSlug: created.epic.slug,
+      action: 'approve-draft',
+      nowIso: '2026-11-29T10:07:00.000Z',
+    })
+    const setStageResult = await new TransitionEpicStage(epics).execute({
+      epicSlug: created.epic.slug,
+      action: 'set-stage',
+      targetStage: 'prd',
+      nowIso: '2026-11-29T10:08:00.000Z',
+    })
+
+    expect(setStageResult.epic.stage).toBe('prd')
+  })
+
+  it('archives a planning-complete epic on ship action', async () => {
+    const epics = new EpicRepository(new InMemoryPlanningStorageClient())
+
+    const shipped = await new TransitionEpicStage(epics).execute({
+      epicSlug: 'role-check-incremental-cache',
+      action: 'ship',
+    })
+
+    expect(shipped.epic.archiveState).toBe('shipped')
+  })
+
+  it('throws InvalidStageTransitionError when set-stage omits targetStage', async () => {
+    const epics = new EpicRepository(new InMemoryPlanningStorageClient())
+
+    await expect(
+      new TransitionEpicStage(epics).execute({
+        epicSlug: 'software-factory-ux',
+        action: 'set-stage',
+      }),
+    ).rejects.toThrow(InvalidStageTransitionError)
+  })
+})

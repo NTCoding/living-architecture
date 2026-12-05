@@ -1,0 +1,35 @@
+{
+  "name": "@software-factory/planning-use-cases",
+  "description": "Use cases, queries, and browser-safe/filesystem planning adapters for Software Factory planning.",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@living-architecture/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "@living-architecture/source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@software-factory/planning-domain-model": "workspace:*",
+    "@software-factory/planning-published-language": "workspace:*",
+    "yaml": "^2.7.0",
+    "zod": "^4.1.13"
+  }
+}

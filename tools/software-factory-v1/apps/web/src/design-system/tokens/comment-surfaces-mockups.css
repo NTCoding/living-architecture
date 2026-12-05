@@ -1,0 +1,1368 @@
+/* Comment surface studies: machined aluminium rail and blueprint vellum strip.
+   Every colour, texture, bevel and shadow for /__mockups/comment-surfaces lives here. */
+
+.cs-stage {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.cs-sheet {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cs-margin {
+  flex: 0 0 auto;
+  width: 352px;
+  padding-left: 14px;
+}
+
+/* Option 01 — Machined aluminium rail */
+
+.cs-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  height: 100%;
+  padding: 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  background-color: #b8bec5;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(18, 24, 30, 0.05) 0 1px,
+      rgba(255, 255, 255, 0.05) 1px 2px,
+      rgba(255, 255, 255, 0) 2px 5px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.07) 0 3px,
+      rgba(18, 24, 30, 0.025) 3px 7px,
+      rgba(255, 255, 255, 0) 7px 12px
+    ),
+    linear-gradient(
+      84deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.28) 22%,
+      rgba(255, 255, 255, 0) 44%,
+      rgba(255, 255, 255, 0.16) 68%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      97deg,
+      #d3d8dd 0%,
+      #c3c9cf 9%,
+      #adb3ba 27%,
+      #c7ccd2 45%,
+      #b0b6bd 63%,
+      #ced3d8 81%,
+      #b3b9c0 94%,
+      #c1c7cd 100%
+    );
+  box-shadow:
+    0 26px 46px -20px rgba(14, 20, 26, 0.46),
+    0 9px 18px -9px rgba(14, 20, 26, 0.26),
+    0 2px 3px rgba(14, 20, 26, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(18, 24, 30, 0.32),
+    inset 1px 0 0 rgba(255, 255, 255, 0.56),
+    inset -1px 0 0 rgba(18, 24, 30, 0.22);
+}
+
+.cs-rail::before {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: -13px;
+  width: 13px;
+  border-radius: 4px 0 0 4px;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    rgba(14, 20, 26, 0.04),
+    rgba(14, 20, 26, 0.2) 62%,
+    rgba(14, 20, 26, 0.36)
+  );
+  box-shadow:
+    inset 2px 0 4px rgba(14, 20, 26, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.cs-rail::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.46),
+    inset 0 0 0 2px rgba(18, 24, 30, 0.1),
+    inset 0 1px 2px rgba(255, 255, 255, 0.5);
+}
+
+.cs-rail-bolt {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  width: 21px;
+  height: 23px;
+  background-color: #9aa1a8;
+  background-image:
+    radial-gradient(
+      circle at 34% 24%,
+      rgba(255, 255, 255, 0.98) 0%,
+      rgba(255, 255, 255, 0.38) 34%,
+      rgba(255, 255, 255, 0) 68%
+    ),
+    linear-gradient(158deg, #ccd2d8 0%, #a4abb2 42%, #878e95 74%, #b6bcc3 100%);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  box-shadow:
+    0 3px 4px rgba(14, 20, 26, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.44);
+}
+
+.cs-rail-bolt::after {
+  content: '';
+  position: absolute;
+  inset: 6px 5px;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  background-image: linear-gradient(180deg, #5b6269 0%, #868d94 62%, #6a7178 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.62);
+}
+
+.cs-rail-channel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 12px 9px;
+  border-radius: 4px;
+  background-color: #9fa5ac;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(14, 20, 26, 0.34) 0,
+      rgba(14, 20, 26, 0) 10px,
+      rgba(14, 20, 26, 0) calc(100% - 10px),
+      rgba(14, 20, 26, 0.3) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(14, 20, 26, 0.26) 0,
+      rgba(14, 20, 26, 0) 11px,
+      rgba(255, 255, 255, 0.16) 100%
+    );
+  box-shadow:
+    inset 0 3px 8px rgba(14, 20, 26, 0.46),
+    inset 0 1px 0 rgba(14, 20, 26, 0.4),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.52),
+    0 1px 0 rgba(255, 255, 255, 0.64);
+}
+
+.cs-rail-channel::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 50%;
+  width: 28px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.17) 0 1px,
+      rgba(14, 20, 26, 0.06) 1px 2px,
+      rgba(255, 255, 255, 0.05) 2px 3px
+    ),
+    linear-gradient(90deg, rgba(14, 20, 26, 0.18), rgba(255, 255, 255, 0.12) 50%, rgba(14, 20, 26, 0.18));
+  box-shadow: inset 0 0 5px rgba(14, 20, 26, 0.3);
+}
+
+.cs-slot-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.cs-leader {
+  flex: 0 0 auto;
+  margin-top: 16px;
+  color: rgba(58, 78, 94, 0.7);
+}
+
+.cs-leader-active {
+  color: #0c3a71;
+}
+
+.cs-slot {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 11px 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(18, 24, 30, 0.22);
+  background-color: #ccd1d6;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(18, 24, 30, 0.045) 0 1px,
+      rgba(255, 255, 255, 0.06) 1px 2px,
+      rgba(255, 255, 255, 0) 2px 4px
+    ),
+    linear-gradient(
+      178deg,
+      #d8dcdf 0%,
+      #ccd1d6 42%,
+      #c2c7cc 72%,
+      #ced3d7 100%
+    );
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -2px 1px rgba(18, 24, 30, 0.16),
+    inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    inset -1px 0 0 rgba(18, 24, 30, 0.16),
+    inset 0 4px 7px rgba(18, 24, 30, 0.16),
+    0 1px 0 rgba(255, 255, 255, 0.72),
+    0 2px 4px rgba(14, 20, 26, 0.18);
+}
+
+.cs-slot-active {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -2px 1px rgba(18, 24, 30, 0.18),
+    inset 0 0 0 1px rgba(12, 58, 113, 0.5),
+    inset 0 5px 9px rgba(18, 24, 30, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.74),
+    0 0 0 1px rgba(255, 255, 255, 0.62),
+    0 3px 6px rgba(14, 20, 26, 0.2);
+}
+
+.cs-slot-lip {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0 2px, rgba(255, 255, 255, 0) 3px 8px),
+    linear-gradient(315deg, rgba(18, 24, 30, 0.2) 0 2px, rgba(18, 24, 30, 0) 3px 8px),
+    linear-gradient(225deg, rgba(255, 255, 255, 0.58) 0 2px, rgba(255, 255, 255, 0) 3px 8px),
+    linear-gradient(45deg, rgba(18, 24, 30, 0.14) 0 2px, rgba(18, 24, 30, 0) 3px 8px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+}
+
+.cs-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-slot-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cs-slot-selector:focus-visible {
+  outline: 2px solid #0c3a71;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.cs-slot-serial {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px 2px;
+  border-radius: 2px;
+  border: 1px solid rgba(18, 24, 30, 0.16);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.3;
+  color: #333a40;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.94);
+  background-image: linear-gradient(
+    180deg,
+    #bfc4c9 0%,
+    #cbd0d5 54%,
+    #b7bdc3 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(18, 24, 30, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.74),
+    0 1px 0 rgba(255, 255, 255, 0.58);
+}
+
+.cs-slot-author {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #1d2328;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.cs-status-machined,
+.cs-status-vellum,
+.cs-status-plate,
+.cs-status-readout,
+.cs-status-card,
+.cs-status-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cs-status-machined {
+  color: #1d2328;
+}
+
+.cs-status-vellum {
+  color: #0f3d4b;
+}
+
+.cs-status-mark {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+}
+
+.cs-status-mark-machined {
+  background-color: #0c3a71;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.cs-status-mark-vellum {
+  background-color: #176d8b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.cs-message {
+  display: block;
+  margin-top: 7px;
+}
+
+.cs-message-machined {
+  font-size: 13px;
+  line-height: 1.46;
+  color: #14181c;
+}
+
+.cs-message-vellum {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12.5px;
+  line-height: 1.52;
+  letter-spacing: 0.008em;
+  color: #0d2226;
+}
+
+.cs-quote {
+  display: block;
+  margin-top: 8px;
+  padding: 6px 8px 7px;
+  border-radius: 2px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.cs-quote-machined {
+  color: #0a0e12;
+  border-left: 2px solid rgba(24, 44, 62, 0.68);
+  background-image: linear-gradient(180deg, #f1f3f5 0%, #e2e6e9 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(18, 24, 30, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.cs-quote-vellum {
+  color: #06202a;
+  border-left: 2px solid rgba(15, 86, 110, 0.72);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.64) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(23, 109, 139, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.cs-slot-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(18, 24, 30, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.cs-reply-meta-machined,
+.cs-reply-meta-vellum,
+.cs-reply-meta-plate,
+.cs-reply-meta-readout,
+.cs-reply-meta-card,
+.cs-reply-meta-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cs-reply-meta-machined {
+  color: #0d1216;
+}
+
+.cs-reply-meta-vellum {
+  color: #06212b;
+}
+
+.cs-reply-meta-quiet {
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.cs-tick {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 2px;
+  margin-left: 5px;
+  padding: 0 4px 1px;
+  border-radius: 2px;
+  border: 1px solid rgba(18, 24, 30, 0.2);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.35;
+  color: #333a40;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  background-image: linear-gradient(180deg, #c4c9ce 0%, #cdd2d7 58%, #bcc2c8 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(18, 24, 30, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.72),
+    0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.cs-tick-active {
+  color: #0b2f5e;
+  border-color: rgba(12, 58, 113, 0.45);
+  box-shadow:
+    inset 0 1px 1px rgba(18, 24, 30, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 0 0 1px rgba(12, 58, 113, 0.28),
+    0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* Option 02 — Blueprint vellum strip */
+
+.cs-vellum-stage {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.cs-vellum-margin {
+  flex: 0 0 auto;
+  width: 348px;
+  padding: 8px 0 10px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 20px;
+}
+
+.cs-vellum-strip {
+  position: relative;
+  padding: 13px 13px 12px;
+  border-radius: 2px;
+  border: 1px solid rgba(50, 140, 168, 0.52);
+  background-color: rgba(226, 246, 251, 0.94);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(30, 120, 146, 0.15) 0 1px,
+      rgba(30, 120, 146, 0) 1px 14px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(30, 120, 146, 0.15) 0 1px,
+      rgba(30, 120, 146, 0) 1px 14px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(30, 120, 146, 0.1) 0 1px,
+      rgba(30, 120, 146, 0) 1px 56px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(30, 120, 146, 0.1) 0 1px,
+      rgba(30, 120, 146, 0) 1px 56px
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.14) 38%,
+      rgba(190, 232, 244, 0.5) 100%
+    );
+  box-shadow:
+    0 22px 36px -19px rgba(16, 74, 94, 0.36),
+    0 6px 14px -7px rgba(16, 74, 94, 0.2),
+    0 1px 2px rgba(16, 74, 94, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(50, 140, 168, 0.38),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.44);
+}
+
+.cs-vellum-strip-active {
+  border-color: rgba(23, 109, 139, 0.78);
+  box-shadow:
+    0 26px 42px -19px rgba(16, 74, 94, 0.42),
+    0 8px 16px -7px rgba(16, 74, 94, 0.24),
+    0 0 0 1px rgba(23, 109, 139, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.76),
+    inset 0 -1px 0 rgba(50, 140, 168, 0.44);
+}
+
+.cs-vellum-tape {
+  position: absolute;
+  width: 78px;
+  height: 20px;
+  border-radius: 1px;
+  border-top: 1px solid rgba(255, 255, 255, 0.62);
+  border-bottom: 1px solid rgba(150, 178, 190, 0.42);
+  pointer-events: none;
+  background-color: rgba(255, 255, 255, 0.6);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.55) 0 1px,
+      rgba(255, 255, 255, 0.12) 1px 4px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(240, 248, 250, 0.6) 50%,
+      rgba(214, 231, 237, 0.76) 100%
+    );
+  box-shadow:
+    0 1px 2px rgba(16, 74, 94, 0.22),
+    0 4px 10px -5px rgba(16, 74, 94, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(160, 186, 197, 0.4);
+}
+
+.cs-vellum-tape-head {
+  top: -10px;
+  left: 16px;
+  transform: rotate(-2.6deg);
+}
+
+.cs-vellum-tape-foot {
+  bottom: -10px;
+  right: 20px;
+  transform: rotate(1.9deg);
+}
+
+.cs-vellum-tie {
+  position: absolute;
+  top: 22px;
+  left: -21px;
+  color: #176d8b;
+}
+
+.cs-vellum-tie-active {
+  color: #0f566e;
+}
+
+.cs-vellum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-vellum-selector {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cs-vellum-selector:focus-visible {
+  outline: 2px solid #0f566e;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.cs-vellum-author {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #0f3d4b;
+}
+
+.cs-vellum-titleblock {
+  display: flex;
+  align-items: stretch;
+  margin-top: 10px;
+  border: 1px solid rgba(23, 109, 139, 0.6);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.66),
+    rgba(255, 255, 255, 0.32)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.cs-vellum-cell {
+  padding: 2px 6px 3px;
+  border-left: 1px solid rgba(23, 109, 139, 0.38);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0f3d4b;
+  white-space: nowrap;
+}
+
+.cs-vellum-cell-serial {
+  color: #0a2d38;
+  letter-spacing: 0.2em;
+}
+
+.cs-vellum-cell-fill {
+  flex: 1 1 auto;
+  border-left: 1px solid rgba(23, 109, 139, 0.38);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(23, 109, 139, 0.16) 0 1px,
+    rgba(23, 109, 139, 0) 1px 6px
+  );
+}
+
+.cs-registration {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 1px;
+  margin-left: 4px;
+  color: #176d8b;
+}
+
+.cs-registration-active {
+  color: #0f566e;
+}
+
+/* Option 03 — Riveted inspection plate */
+
+.cs-plate-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.cs-plate {
+  position: relative;
+  padding: 16px 18px 14px;
+  border-radius: 3px;
+  background-image: linear-gradient(168deg, #cdd2d7 0%, #bcc2c8 46%, #aeb5bc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    inset 0 -1px 0 rgba(40, 48, 56, 0.28),
+    inset 0 0 0 1px rgba(60, 70, 80, 0.22),
+    0 2px 4px rgba(16, 22, 28, 0.22),
+    0 8px 18px rgba(16, 22, 28, 0.16);
+}
+
+.cs-plate::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(58, 66, 74, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+.cs-plate-active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(40, 48, 56, 0.3),
+    inset 0 0 0 2px rgba(12, 58, 113, 0.62),
+    0 3px 6px rgba(16, 22, 28, 0.28),
+    0 12px 24px rgba(16, 22, 28, 0.2);
+}
+
+.cs-plate-rivet {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background-image: radial-gradient(circle at 34% 30%, #f4f6f8 0%, #c8ced4 42%, #8d959d 100%);
+  box-shadow:
+    inset 0 -1px 1px rgba(30, 38, 46, 0.5),
+    0 1px 1px rgba(255, 255, 255, 0.7);
+}
+
+.cs-plate-rivet-nw {
+  top: 7px;
+  left: 7px;
+}
+
+.cs-plate-rivet-ne {
+  top: 7px;
+  right: 7px;
+}
+
+.cs-plate-rivet-sw {
+  bottom: 7px;
+  left: 7px;
+}
+
+.cs-plate-rivet-se {
+  bottom: 7px;
+  right: 7px;
+}
+
+.cs-plate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.cs-plate-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cs-plate-serial {
+  padding: 1px 5px 2px;
+  border-radius: 2px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f3f5f7;
+  text-shadow: 0 1px 0 rgba(20, 26, 32, 0.6);
+  background-image: linear-gradient(180deg, #4a535b 0%, #2c343b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 1px 0 rgba(255, 255, 255, 0.66);
+}
+
+.cs-plate-author {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #232a30;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.cs-message-plate {
+  margin-top: 8px;
+  padding-left: 8px;
+  font-size: 13px;
+  line-height: 1.46;
+  color: #232a30;
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.82),
+    0 -1px 0 rgba(20, 26, 32, 0.14);
+}
+
+.cs-quote-plate {
+  margin-top: 8px;
+  color: #1b2127;
+  border-left: 2px solid rgba(58, 66, 74, 0.6);
+  background-image: linear-gradient(180deg, #e7eaed 0%, #d8dce0 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1px rgba(60, 70, 80, 0.18);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.cs-status-plate {
+  color: #1b2127;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.cs-status-mark-plate {
+  background-color: #0c3a71;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.cs-plate-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-left: 8px;
+}
+
+.cs-reply-meta-plate {
+  color: #232a30;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.66);
+}
+
+.cs-plate-stamp {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: #3b4248;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.cs-plate-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #384049;
+}
+
+.cs-plate-tick-active {
+  color: #0c3a71;
+}
+
+.cs-witness {
+  color: #6b747c;
+}
+
+.cs-witness-active {
+  color: #0c3a71;
+}
+
+/* Option 04 — Phosphor readout */
+
+.cs-readout-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.cs-readout {
+  position: relative;
+  padding: 10px 11px 12px;
+  border-radius: 3px;
+  background-image: linear-gradient(172deg, #232b33 0%, #161d24 52%, #0f151b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 2px 5px rgba(8, 12, 16, 0.4),
+    0 10px 22px rgba(8, 12, 16, 0.28);
+}
+
+.cs-readout-active {
+  box-shadow:
+    inset 0 0 0 1px rgba(90, 240, 176, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 6px rgba(8, 12, 16, 0.44),
+    0 12px 26px rgba(8, 12, 16, 0.3);
+}
+
+.cs-readout-toggle {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  width: 16px;
+  height: 5px;
+  border-radius: 1px;
+  background-image: linear-gradient(180deg, #3d464f 0%, #232a31 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.cs-readout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-readout-selector {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #7ef0b0;
+}
+
+.cs-readout-glyphs {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  color: #58b98a;
+}
+
+.cs-readout-screen {
+  position: relative;
+  margin-top: 8px;
+  padding: 9px 10px 8px;
+  border-radius: 2px;
+  overflow: hidden;
+  background-image: radial-gradient(
+    120% 90% at 22% 12%,
+    rgba(24, 54, 42, 0.92) 0%,
+    rgba(10, 22, 18, 0.96) 62%,
+    rgba(6, 14, 12, 0.98) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(126, 240, 176, 0.18),
+    inset 0 0 22px rgba(126, 240, 176, 0.08),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.cs-readout-scan {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(126, 240, 176, 0.07) 0px,
+    rgba(126, 240, 176, 0.07) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+}
+
+.cs-readout-screen-text {
+  position: relative;
+}
+
+.cs-message-readout {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #9bf6c4;
+  text-shadow: 0 0 6px rgba(126, 240, 176, 0.4);
+}
+
+.cs-quote-readout {
+  margin-top: 8px;
+  color: #b8f7d4;
+  border-left: 2px solid rgba(126, 240, 176, 0.55);
+  background-image: linear-gradient(180deg, rgba(126, 240, 176, 0.1) 0%, rgba(126, 240, 176, 0.04) 100%);
+  text-shadow: 0 0 5px rgba(126, 240, 176, 0.28);
+}
+
+.cs-status-readout {
+  color: #9bf6c4;
+  text-shadow: 0 0 5px rgba(126, 240, 176, 0.3);
+}
+
+.cs-status-mark-readout {
+  background-color: #7ef0b0;
+  box-shadow: 0 0 6px rgba(126, 240, 176, 0.6);
+}
+
+.cs-readout-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.cs-reply-meta-readout {
+  color: #9bf6c4;
+  text-shadow: 0 0 5px rgba(126, 240, 176, 0.26);
+}
+
+.cs-readout-legend {
+  display: block;
+  margin-top: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: #8fc7a8;
+}
+
+.cs-readout-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #2f6f52;
+}
+
+.cs-readout-tick-active {
+  color: #0f6b45;
+}
+
+.cs-signal {
+  color: #2f6f52;
+}
+
+.cs-signal-active {
+  color: #0f6b45;
+}
+
+/* Option 05 — Punched card in a steel frame */
+
+.cs-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.cs-card-frame {
+  padding: 5px;
+  border-radius: 3px;
+  background-image: linear-gradient(168deg, #aeb5bc 0%, #949ca4 52%, #7f878f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(20, 26, 32, 0.4),
+    0 2px 4px rgba(16, 22, 28, 0.26),
+    0 10px 20px rgba(16, 22, 28, 0.18);
+}
+
+.cs-card-frame-active {
+  box-shadow:
+    inset 0 0 0 2px rgba(12, 58, 113, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 3px 7px rgba(16, 22, 28, 0.3),
+    0 12px 26px rgba(16, 22, 28, 0.22);
+}
+
+.cs-card {
+  display: flex;
+  gap: 8px;
+  padding: 11px 12px 10px 8px;
+  border-radius: 2px;
+  background-image: linear-gradient(178deg, #fbf8f0 0%, #f4efe2 62%, #ece6d6 100%);
+  box-shadow: inset 0 0 0 1px rgba(120, 108, 84, 0.24);
+}
+
+.cs-card-punches {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.cs-card-punch {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background-color: #cdc6b3;
+  box-shadow:
+    inset 0 1px 1px rgba(88, 78, 58, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.cs-card-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cs-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-card-selector {
+  padding: 1px 5px 2px;
+  border: 1px solid rgba(60, 52, 36, 0.4);
+  border-radius: 1px;
+  background: transparent;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #2f2a20;
+}
+
+.cs-message-card {
+  margin-top: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12.5px;
+  line-height: 1.52;
+  color: #211d15;
+}
+
+.cs-quote-card {
+  margin-top: 8px;
+  color: #241f16;
+  border-left: 2px solid rgba(120, 108, 84, 0.6);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 233, 216, 0.9) 100%);
+  box-shadow: inset 0 0 0 1px rgba(120, 108, 84, 0.22);
+}
+
+.cs-status-card {
+  color: #2b2519;
+}
+
+.cs-status-mark-card {
+  background-color: #0c3a71;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.cs-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cs-reply-meta-card {
+  color: #2b2519;
+}
+
+.cs-card-code {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: #4a4232;
+}
+
+.cs-card-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #5a5138;
+}
+
+.cs-card-tick-active {
+  color: #0c3a71;
+}
+
+.cs-cord {
+  color: #8d8875;
+}
+
+.cs-cord-active {
+  color: #0c3a71;
+}
+
+/* Option 06 — Plotter paper roll */
+
+.cs-roll-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+}
+
+.cs-roll {
+  position: relative;
+  padding-top: 9px;
+}
+
+.cs-roll-spool {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 9px;
+  margin-left: -13px;
+  border-radius: 0 0 4px 4px;
+  background-image: linear-gradient(180deg, #9aa2aa 0%, #6e767e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 1px 2px rgba(16, 22, 28, 0.32);
+}
+
+.cs-roll-spool-core {
+  width: 9px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: #3d444b;
+}
+
+.cs-roll-paper {
+  position: relative;
+  padding: 12px 13px 15px;
+  background-image: linear-gradient(180deg, #fdfcf7 0%, #f8f6ee 74%, #f2efe4 100%);
+  box-shadow:
+    inset 1px 0 0 rgba(140, 134, 118, 0.22),
+    inset -1px 0 0 rgba(140, 134, 118, 0.22),
+    0 2px 4px rgba(16, 22, 28, 0.14),
+    0 9px 18px rgba(16, 22, 28, 0.12);
+}
+
+.cs-roll-active .cs-roll-paper {
+  box-shadow:
+    inset 1px 0 0 rgba(140, 134, 118, 0.26),
+    inset -1px 0 0 rgba(140, 134, 118, 0.26),
+    inset 0 0 0 1px rgba(12, 58, 113, 0.32),
+    0 3px 6px rgba(16, 22, 28, 0.18),
+    0 12px 22px rgba(16, 22, 28, 0.16);
+}
+
+.cs-roll-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-roll-selector {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #1d3f68;
+}
+
+.cs-message-roll {
+  margin-top: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #16202b;
+}
+
+.cs-quote-roll {
+  margin-top: 8px;
+  color: #10202e;
+  border-left: 2px solid rgba(29, 63, 104, 0.55);
+  background-image: linear-gradient(180deg, rgba(232, 240, 250, 0.6) 0%, rgba(220, 232, 247, 0.42) 100%);
+  box-shadow: inset 0 0 0 1px rgba(29, 63, 104, 0.16);
+}
+
+.cs-status-roll {
+  color: #1b2530;
+}
+
+.cs-status-mark-roll {
+  background-color: #0c3a71;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.cs-roll-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cs-reply-meta-roll {
+  color: #1b2530;
+}
+
+.cs-roll-perforation {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 1px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(120, 114, 98, 0.55) 0px,
+    rgba(120, 114, 98, 0.55) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+}
+
+.cs-roll-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #4a5560;
+}
+
+.cs-roll-tick-active {
+  color: #0c3a71;
+}
+
+.cs-tear {
+  color: #7d8790;
+}
+
+.cs-tear-active {
+  color: #0c3a71;
+}

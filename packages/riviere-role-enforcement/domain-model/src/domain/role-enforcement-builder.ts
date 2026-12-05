@@ -120,6 +120,7 @@ export class BuiltRole<N extends string = string> {
   declare readonly requiresReadonlyDataMembers?: true
   declare readonly requiresJustification?: string
   declare readonly requiresImplementerRole?: string
+  declare readonly requiresDomainConsumer?: true
   declare readonly maxPublicMethods?: number
   declare readonly nameMatches?: string
   declare readonly minPublicMethods?: number

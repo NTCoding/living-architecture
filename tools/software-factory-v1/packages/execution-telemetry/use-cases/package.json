@@ -1,0 +1,34 @@
+{
+  "name": "@software-factory/execution-telemetry-use-cases",
+  "description": "Progressive-disclosure queries and fixture/Mastra SQLite adapters for Software Factory execution telemetry.",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@living-architecture/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "@living-architecture/source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@software-factory/execution-telemetry-domain-model": "workspace:*",
+    "@software-factory/execution-telemetry-published-language": "workspace:*",
+    "zod": "^4.1.13"
+  }
+}

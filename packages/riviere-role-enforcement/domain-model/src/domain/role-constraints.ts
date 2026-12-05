@@ -73,6 +73,7 @@ interface RoleConstraintsInput<R extends string = string> {
   readonly requiresReadonlyDataMembers?: true
   readonly requiresJustification?: string
   readonly requiresImplementerRole?: R
+  readonly requiresDomainConsumer?: true
   readonly nameMatches?: string
   readonly maxPublicMethods?: number
   readonly minPublicMethods?: number
@@ -111,6 +112,7 @@ export class RoleConstraints<R extends string = string> {
   declare readonly requiresReadonlyDataMembers?: true
   declare readonly requiresJustification?: string
   declare readonly requiresImplementerRole?: R
+  declare readonly requiresDomainConsumer?: true
   declare readonly nameMatches?: string
   declare readonly maxPublicMethods?: number
   declare readonly minPublicMethods?: number

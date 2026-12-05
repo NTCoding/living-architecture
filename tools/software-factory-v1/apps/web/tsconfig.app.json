@@ -1,0 +1,63 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./dist/tsconfig.app.tsbuildinfo",
+    "target": "es2023",
+    "useDefineForClassFields": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "types": ["vite/client"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "useUnknownInCatchVariables": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.spec.ts", "src/**/*.spec.tsx", "src/test/**/*"],
+  "references": [
+    {
+      "path": "../../packages/planning/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/planning/published-language/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/kanban-boards/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/kanban-boards/published-language/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/issue-tracking/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/issue-tracking/published-language/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/inbox/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/inbox/published-language/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/execution-telemetry/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "../../packages/execution-telemetry/published-language/tsconfig.lib.json"
+    }
+  ]
+}
