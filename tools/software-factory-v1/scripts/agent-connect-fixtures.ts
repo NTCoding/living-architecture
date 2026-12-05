@@ -13,7 +13,13 @@ import {
   GitFilesystemPlanningStorageClient,
   readGitPrdQuestionsFiles,
 } from '@software-factory/planning-use-cases/node'
-import type { AgentConnectWait } from './agent-connect'
+import {
+  runAgentConnect,
+  type AgentConnectInput,
+  type AgentConnectPass,
+  type AgentConnectWait,
+  type AgentPresenceBeacon,
+} from './agent-connect'
 
 export const EPIC_SLUG = 'agent-connect-check'
 export const WAITING_EPIC_SLUG = 'agent-connect-next'
@@ -79,6 +85,28 @@ export function waitThatEndsTheRun(): AgentConnectWait {
       throw new UnexpectedWait()
     },
   }
+}
+
+export interface RecordingPresence extends AgentPresenceBeacon {
+  readonly looks: () => number
+}
+
+export function recordingPresence(): RecordingPresence {
+  const looks = { count: 0 }
+  return {
+    looks: () => looks.count,
+    recordSeen: () => {
+      looks.count += 1
+    },
+  }
+}
+
+export function runBridge(input: Omit<AgentConnectInput, 'presence'>): Promise<AgentConnectPass> {
+  return runAgentConnect({ ...input, presence: recordingPresence() })
+}
+
+export function runInDirectory(artifactsDirectory: string): Promise<AgentConnectPass> {
+  return runBridge({ argv: ['--artifacts-dir', artifactsDirectory], environment: {} })
 }
 
 export interface SeededEpic {

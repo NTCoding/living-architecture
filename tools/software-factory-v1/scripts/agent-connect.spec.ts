@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  agentConnectPassOf,
   agentPresenceBeaconIn,
   artifactsDirectoryOf,
   isRefusal,
@@ -11,10 +12,8 @@ import {
   UnreadableAgentAnswer,
   UnreadableAgentConnectOption,
   waitOfInterval,
-  type AgentConnectInput,
   type AgentConnectPass,
   type AgentConnectWait,
-  type AgentPresenceBeacon,
 } from './agent-connect'
 import { StageDraftIsTheAnswers } from './stage-draft-acceptance'
 import {
@@ -33,7 +32,10 @@ import {
   followedUpQuestions,
   makeTempDir,
   questionsReadFrom,
+  recordingPresence,
   removeTempDirectories,
+  runBridge,
+  runInDirectory,
   seedEpic,
   seedEpicIn,
   waitThatEndsTheRun,
@@ -51,28 +53,6 @@ class UnplannedFailure extends Error {
     super('December 5th came twice, and nothing was written for either of them.')
     this.name = 'UnplannedFailure'
   }
-}
-
-interface RecordingPresence extends AgentPresenceBeacon {
-  readonly looks: () => number
-}
-
-function recordingPresence(): RecordingPresence {
-  const looks = { count: 0 }
-  return {
-    looks: () => looks.count,
-    recordSeen: () => {
-      looks.count += 1
-    },
-  }
-}
-
-function runBridge(input: Omit<AgentConnectInput, 'presence'>): Promise<AgentConnectPass> {
-  return runAgentConnect({ ...input, presence: recordingPresence() })
-}
-
-function runInDirectory(artifactsDirectory: string): Promise<AgentConnectPass> {
-  return runBridge({ argv: ['--artifacts-dir', artifactsDirectory], environment: {} })
 }
 
 interface CountingWait extends AgentConnectWait {
@@ -392,6 +372,59 @@ describe('isRefusal', () => {
 
   it('leaves an error nobody expected to its stack', () => {
     expect(isRefusal(new UnplannedFailure())).toBe(false)
+  })
+})
+
+describe('agentConnectPassOf', () => {
+  afterEach(() => {
+    removeTempDirectories()
+  })
+
+  it('hands back a refused option as the sentence the agent reads beside a prompt', async () => {
+    const pass = await agentConnectPassOf({
+      argv: ['--bogus'],
+      environment: {},
+      presence: recordingPresence(),
+    })
+
+    expect(pass).toStrictEqual({
+      lines: [
+        'The agent bridge takes "--artifacts-dir <path>", and this is not: "--bogus" is no option of the bridge.',
+      ],
+      exitCode: 1,
+    })
+  })
+
+  it('hands back an answer file that is not JSON as the sentence the agent reads beside a prompt', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+    writeFileSync(answerPath, '{"questions": [')
+
+    const pass = await agentConnectPassOf({
+      argv: ['--artifacts-dir', seeded.artifactsDirectory],
+      environment: {},
+      presence: recordingPresence(),
+    })
+
+    expect(pass).toStrictEqual({
+      lines: [
+        `The answer in ${answerPath} is not JSON, so the stage it answers cannot be written.`,
+      ],
+      exitCode: 1,
+    })
+  })
+
+  it('throws the failure nobody expected rather than printing it as a refusal', async () => {
+    const notADirectory = path.join(makeTempDir('sf-agent-not-a-directory-'), 'PRDs')
+    writeFileSync(notADirectory, '')
+
+    await expect(
+      agentConnectPassOf({
+        argv: ['--artifacts-dir', notADirectory],
+        environment: {},
+        presence: recordingPresence(),
+      }),
+    ).rejects.toThrow(/ENOTDIR|not a directory/u)
   })
 })
 

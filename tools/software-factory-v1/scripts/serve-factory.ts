@@ -165,10 +165,11 @@ export function epicDirectoriesIn(artifactsDirectory: string): readonly string[]
 }
 
 /**
- * The handle the run stops a started process with, and the code it reports when that process stops
- * on its own. A process killed by a signal reports no code of its own, and a stop was asked for, by
- * the run or by the terminal that interrupted it, so an interrupted run ends cleanly instead of
- * reporting a failure the person cannot act on.
+ * The handle the run stops a started process with, and the code it reports when that process stops.
+ * Ctrl-C stops the run, stops the processes the run started and frees the port, and pnpm prints its
+ * own lifecycle line and exit code because pnpm is the process the terminal interrupted. A child
+ * killed by a signal reaches this process with no code of its own, and it is reported as the failure
+ * it is, because a crash must not read as a stop that was asked for.
  * @riviere-role main
  */
 export function launchedProcessOf(child: ChildProcess): LaunchedFactoryProcess {
@@ -177,16 +178,9 @@ export function launchedProcessOf(child: ChildProcess): LaunchedFactoryProcess {
       child.kill()
     },
     whenStopped: (listener) => {
-      child.on('exit', (exitCode, signal) => listener(codeOfStop(exitCode, signal)))
+      child.on('exit', (exitCode) => listener(exitCode ?? 1))
     },
   }
-}
-
-function codeOfStop(exitCode: number | null, signal: NodeJS.Signals | null): number {
-  if (signal !== null) {
-    return 0
-  }
-  return exitCode ?? 1
 }
 
 function agentCommandsOf(plan: FactoryFullPlan): readonly FactoryFullCommand[] {
@@ -204,7 +198,7 @@ function agentLinesOf(agent: FactoryAgentChoice): readonly string[] {
       return ['Agent: pi, started by this run for testing.']
     case 'connected':
       return [
-        'Agent: the agent you connect. You run `pnpm agent-connect` beside this run.',
+        'Agent: the agent you connect. You run `pnpm --silent agent-connect` beside this run.',
         `Agent skill: ${AGENT_SKILL_FILE}`,
       ]
   }

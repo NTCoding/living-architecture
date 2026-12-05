@@ -489,8 +489,26 @@ export async function runAgentConnect(input: AgentConnectInput): Promise<AgentCo
   )
 }
 
+/**
+ * Everything the bridge says that the person can act on, as one pass: what a look came to, or the
+ * sentence of a refusal thrown before a look could come to anything. The shell prints these lines on
+ * the channel the prompts go out on, so a refusal reaches the agent beside the prompt it answers, and
+ * only an error nobody expected keeps the error channel and its stack.
+ * @riviere-role main
+ */
+export async function agentConnectPassOf(input: AgentConnectInput): Promise<AgentConnectPass> {
+  try {
+    return await runAgentConnect(input)
+  } catch (error) {
+    if (!isRefusal(error)) {
+      throw error
+    }
+    return { lines: [error.message], exitCode: 1 }
+  }
+}
+
 async function main(): Promise<void> {
-  const pass = await runAgentConnect({
+  const pass = await agentConnectPassOf({
     argv: process.argv.slice(2),
     environment: process.env,
     presence: agentPresenceBeaconIn(presenceFilePathIn(process.cwd()), { nowMs: () => Date.now() }),
@@ -503,11 +521,6 @@ async function main(): Promise<void> {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   void main().catch((error: unknown) => {
-    if (isRefusal(error)) {
-      console.error(error.message)
-      process.exitCode = 1
-      return
-    }
     console.error('[agent connect] failed', error)
     process.exitCode = 1
   })

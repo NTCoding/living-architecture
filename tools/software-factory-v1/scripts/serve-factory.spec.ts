@@ -221,7 +221,7 @@ describe('announcementOf', () => {
   it('says which of the three switches is real when the run is live', () => {
     expect(announcementOf(planOf(['--live']), ['software-factory-ux'])).toStrictEqual([
       'The factory is up at http://127.0.0.1:4848/.',
-      'Agent: the agent you connect. You run `pnpm agent-connect` beside this run.',
+      'Agent: the agent you connect. You run `pnpm --silent agent-connect` beside this run.',
       `Agent skill: ${AGENT_SKILL_FILE}`,
       `Data: ${LIVE_ARTIFACTS_DIRECTORY}, the real PRDs`,
       'Issues: GitHub, in this repository',
@@ -355,12 +355,12 @@ describe('launchedProcessOf', () => {
     expect(await stoppedCodeOf(launched)).toBe(4)
   })
 
-  it('resolves with exit code 0 when stopping a still-running child process', async () => {
+  it('stops a process that is still running, and reports it as a failure', async () => {
     const launched = launchedProcessOf(
       spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)']),
     )
     const reported = stoppedCodeOf(launched)
     launched.stop()
-    expect(await reported).toBe(0)
+    expect(await reported).toBe(1)
   })
 })
