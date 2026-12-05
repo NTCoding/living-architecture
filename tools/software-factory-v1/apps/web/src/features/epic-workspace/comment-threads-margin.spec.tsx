@@ -619,6 +619,14 @@ describe('CommentThreadsMargin', () => {
     expect(screen.queryAllByRole('button', { name: /^Focus thread/ })).toHaveLength(0)
     expect(screen.queryByRole('button', { name: /resolved/ })).not.toBeInTheDocument()
   })
+
+  it('says nothing below the header of a margin that holds no threads', () => {
+    renderMargin({ threads: [] })
+
+    expect(screen.getByRole('complementary', { name: 'Document margin threads' }).textContent).toBe(
+      'Threads (0)',
+    )
+  })
 })
 
 describe('CommentThreadsMargin unread badges', () => {

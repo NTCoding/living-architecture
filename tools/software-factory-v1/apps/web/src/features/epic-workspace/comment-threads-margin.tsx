@@ -291,11 +291,7 @@ export function CommentThreadsMargin({
         </button>
       </div>
 
-      {discussion.documentThreads.length === 0 ? (
-        <div className="mt-1 rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] leading-relaxed text-[var(--cad-ink)] uppercase">
-          No comments yet. Select any text on the page to start one.
-        </div>
-      ) : (
+      {discussion.documentThreads.length === 0 ? null : (
         <div className="mt-1 flex items-center justify-between gap-2 rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-glass-hi)] px-2 py-1 font-mono text-[10.5px] tracking-wider text-[var(--cad-ink-2)] uppercase">
           <span>{`${String(discussion.openCount)} open`}</span>
           <ResolvedThreadsControl

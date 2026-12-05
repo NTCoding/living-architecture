@@ -4,8 +4,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { CrystallisingSheet, type CrystallisingSheetProps } from './index'
 
-const MESSAGE =
-  'The agent is writing the draft. You can leave this page; the draft will be here when you come back.'
+const MESSAGE = 'The agent is writing the draft.'
 const TEXT_SIZE_PATTERN = /text-\[(?<pixels>\d+(?:\.\d+)?)px\]/g
 const REDUCED_MOTION_MARKER = '@media (prefers-reduced-motion: reduce)'
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')

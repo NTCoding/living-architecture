@@ -27,10 +27,8 @@ const PREPARING_SUB_LABELS: Readonly<Record<PlanningPreparation, string>> = {
 }
 
 const PREPARING_MESSAGES: Readonly<Record<PlanningPreparation, string>> = {
-  questionnaire:
-    'The agent is composing your questions. You can leave this page; they will be here when you come back.',
-  'first-draft':
-    'The agent is writing the draft. You can leave this page; the draft will be here when you come back.',
+  questionnaire: 'The agent is composing your questions.',
+  'first-draft': 'The agent is writing the draft.',
 }
 
 function readSectionTitle(trimmed: string): string | undefined {

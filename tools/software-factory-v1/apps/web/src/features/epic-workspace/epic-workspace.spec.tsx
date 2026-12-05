@@ -592,11 +592,7 @@ describe('FactoryApp epic workspace', () => {
 
     expect(within(sheet).getByRole('heading', { name: 'Architecture' })).toBeInTheDocument()
     expect(within(sheet).getByText('Composing your questions')).toBeInTheDocument()
-    expect(
-      within(sheet).getByText(
-        'The agent is composing your questions. You can leave this page; they will be here when you come back.',
-      ),
-    ).toBeInTheDocument()
+    expect(within(sheet).getByText('The agent is composing your questions.')).toBeInTheDocument()
   })
 
   it('displays PREPARING phase label in the strip while the stage card shows PREPARING', async () => {

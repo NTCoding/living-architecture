@@ -77,8 +77,7 @@ describe('resolveCrystallisingDraft', () => {
       subLabel: 'Composing your questions',
       signalLabel: 'PREPARING',
       sectionTitles: ['Scope', 'Ownership and boundaries', 'Confirmations', 'Consequences'],
-      message:
-        'The agent is composing your questions. You can leave this page; they will be here when you come back.',
+      message: 'The agent is composing your questions.',
     })
   })
 
@@ -93,8 +92,7 @@ describe('resolveCrystallisingDraft', () => {
       subLabel: 'Composing the first draft',
       signalLabel: 'DRAFTING',
       sectionTitles: [],
-      message:
-        'The agent is writing the draft. You can leave this page; the draft will be here when you come back.',
+      message: 'The agent is writing the draft.',
     })
   })
 
