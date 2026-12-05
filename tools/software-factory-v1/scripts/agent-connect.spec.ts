@@ -253,7 +253,7 @@ describe('runAgentConnect', () => {
     expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
   })
 
-  it('writes the document of a stage that waits for its draft, with its comment and edit', async () => {
+  it('writes the document of a stage that waits for its draft as the agent wrote it', async () => {
     const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeAnswer(answerPath, { draft: DRAFT_MARKDOWN })
@@ -271,7 +271,7 @@ describe('runAgentConnect', () => {
       threads: workspace.threads.length,
       agentEdits: workspace.agentEdits.length,
       agentRequests: workspace.agentRequests,
-    }).toStrictEqual({ threads: 1, agentEdits: 1, agentRequests: [] })
+    }).toStrictEqual({ threads: 0, agentEdits: 0, agentRequests: [] })
   })
 
   it('prints the refusal alone and ends the run instead of asking for the next stage', async () => {

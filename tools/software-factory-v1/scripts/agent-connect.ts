@@ -327,8 +327,9 @@ function takeAnswer(answerPath: string): void {
 /**
  * The answer file written into the epic through the same commands the stand-in writes with, so an
  * answer the agent wrote by hand lands exactly as one written inside the run. Writing it is the whole
- * of the pass: nothing is said about it. A stage that refuses the answer writes nothing, and the
- * answer stays where the agent left it to be rewritten.
+ * of the pass: nothing is said about it, and a draft it holds is written as the agent wrote it, with
+ * no comment on it. A stage that refuses the answer writes nothing, and the answer stays where the
+ * agent left it to be rewritten.
  */
 async function writtenAnswerPassOf(
   awaiting: StageAwaitingAnswer,

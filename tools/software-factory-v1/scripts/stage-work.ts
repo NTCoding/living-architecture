@@ -19,8 +19,9 @@ import type {
 } from '@software-factory/planning-use-cases'
 import { writeGitPrdQuestionsFiles } from '@software-factory/planning-use-cases/node'
 import { servedAndCompleted, type AgentRequestCompletion } from './agent-request-completion'
-import { openingFirstAttempt, proposalForDraft } from './mock-agent-questions'
+import { openingFirstAttempt } from './mock-agent-questions'
 import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './model-stage-writing'
+import { standInProposalOfDraft } from './stand-in-draft-proposal'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
 import { stageHasStageFile, stageInstructionsOf } from './stage-instructions'
 import type {
@@ -348,16 +349,26 @@ export async function writeFollowUpRound(input: {
 }
 
 /**
- * The stage's draft, and the one comment the agent had to make about it. The draft is written as the
- * stage's document in draft, and a passage that can be said in two shorter sentences gets a comment
- * on the margin and an agent edit that names it, so the person can take either wording.
+ * A draft a stage wrote, and the markdown it holds. The draft is the writer's own document, so the
+ * stand-in reads it back to say the one thing it has to say about its own prose.
+ * @riviere-role main
+ */
+export interface WrittenStageDraft {
+  readonly markdown: string
+  readonly line: string
+}
+
+/**
+ * The stage's draft, written as the stage's document in draft. It is written as the agent wrote it,
+ * because the draft is the agent's own document: nothing in it is commented on and nothing in it is
+ * proposed.
  * @riviere-role main
  */
 export async function writeStageDraft(input: {
   readonly pending: StageWorkPending
   readonly ports: StageWorkPorts
   readonly stageWriting: StageWriting
-}): Promise<string> {
+}): Promise<WrittenStageDraft> {
   const { epicSlug, docType, document } = input.pending.working
   const markdown = await input.stageWriting.stageDraft(answersBriefingOf(input.pending))
   await input.ports.writeDocument.execute({
@@ -368,43 +379,19 @@ export async function writeStageDraft(input: {
     status: 'draft',
     nowIso: input.ports.nowIso,
   })
-  const answersSentRequest = answersSentRequestOf(input.pending.working)
-  const proposal = proposalForDraft({ questions: input.pending.questions, markdown })
-  if (proposal === undefined) {
-    return servedAndCompleted(input.ports, answersSentRequest, `drafted ${docType} of ${epicSlug}`)
-  }
-  const { thread } = await input.ports.createCommentThread.execute({
-    epicSlug,
-    docType,
-    author: 'agent',
-    anchor: {
-      quote: proposal.quote,
-      prefix: '',
-      suffix: '',
-      headingPath: proposal.heading,
-    },
-    body: proposal.body,
-    nowIso: input.ports.nowIso,
-  })
-  await input.ports.recordAgentEdit.execute({
-    epicSlug,
-    docType,
-    kind: 'proposed',
-    summary: `Proposed two other wordings for “${proposal.quote}” in comment ${thread.id}.`,
-    threadId: thread.id,
-    nowIso: input.ports.nowIso,
-  })
-  return servedAndCompleted(
+  const line = await servedAndCompleted(
     input.ports,
-    answersSentRequest,
-    `drafted ${docType} of ${epicSlug} and proposed a wording`,
+    answersSentRequestOf(input.pending.working),
+    `drafted ${docType} of ${epicSlug}`,
   )
+  return { markdown, line }
 }
 
 /**
- * The stage's next move made, whatever it is. The write is the same three steps the stand-in takes,
- * so an answer read from an agent CLI lands in the run exactly as an answer the stand-in wrote
- * itself would.
+ * The stage's next move made, whatever it is. The three writes are the same the stand-in makes, so an
+ * answer read from an agent CLI lands in the run exactly as an answer the stand-in wrote itself
+ * would. What the stand-in adds over its own draft, the one comment it makes about its own prose, is
+ * the stand-in's alone and is not written here.
  * @riviere-role main
  */
 export async function writeStageMove(input: {
@@ -422,7 +409,7 @@ export async function writeStageMove(input: {
         followUps: await input.stageWriting.followUpQuestions(followUpBriefingOf(input.pending)),
       })
     case 'draft':
-      return writeStageDraft(input)
+      return (await writeStageDraft(input)).line
   }
 }
 
@@ -467,13 +454,19 @@ async function draftMoveOf(
   if (!input.thinking.hasThoughtLongEnough(draftThinkingKeyOf(pending.working))) {
     return undefined
   }
-  return writeStageDraft({ pending, ports: input.ports, stageWriting: input.stageWriting })
+  const draft = await writeStageDraft({
+    pending,
+    ports: input.ports,
+    stageWriting: input.stageWriting,
+  })
+  return standInProposalOfDraft({ pending, ports: input.ports, draft })
 }
 
 /**
- * The stage's next move, made when the agent has thought it over. A stand-in thinks a move over for
- * a moment first, and a stage whose rounds the person is still answering has nothing to do, so the
- * move is undefined whenever the agent has nothing to write yet.
+ * The stage's next move, made when the stand-in has thought it over. The stand-in thinks a move over for
+ * a moment first, and a stage whose rounds the person is still answering has nothing to do, so the move
+ * is undefined whenever there is nothing to write yet. Its draft is its own prose, so it is the stand-in
+ * that makes the one comment about it.
  * @riviere-role main
  */
 export async function nextStageMove(input: NextStageMoveInput): Promise<string | undefined> {

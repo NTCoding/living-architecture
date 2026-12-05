@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DocumentRevision,
   PLANNING_DOCUMENT_TYPES,
+  type AgentRequestJob,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
   type PlanningStage,
@@ -30,6 +31,7 @@ import {
   nextStageMove,
   pendingStageWorkOf,
   standInThinkingAt,
+  writeStageMove,
   type StageThinking,
   type StageWorkPending,
   type StageWorkPorts,
@@ -39,6 +41,15 @@ const EPIC_SLUG = 'stage-work-check'
 const STAGE_DIRECTORY = 'problem-definition'
 const THINKING_KEY = 'an epic:a stage:follow-up'
 const ALREADY_THOUGHT_OVER: StageThinking = { hasThoughtLongEnough: () => true }
+const PROPOSED_SENTENCE = 'Maintainers wait on every stage, and nothing says what to write next.'
+const DRAFT_TO_COMMENT_ON = [
+  '# Problem Definition: Stage Work Check',
+  '',
+  '## The problem',
+  '',
+  PROPOSED_SENTENCE,
+  '',
+].join('\n')
 
 const PRODUCED_DOC_TYPES: Readonly<Partial<Record<PlanningStage, PlanningDocumentType>>> = {
   'problem-definition': 'problem-definition',
@@ -85,6 +96,7 @@ function producedDocTypeOf(stage: PlanningStage): PlanningDocumentType {
 async function seedStage(
   stage: PlanningStage,
   questions: readonly PlanningStageQuestions[],
+  job: AgentRequestJob = 'stage-moved',
 ): Promise<SeededStage> {
   const artifactsDirectory = path.join(makeTempDir(), 'PRDs')
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
@@ -107,7 +119,7 @@ async function seedStage(
       threads: [],
       agentEdits: [],
       questions,
-      agentRequests: [{ job: 'stage-moved', stage }],
+      agentRequests: [{ job, stage }],
     },
     { isNew: true },
   )
@@ -199,6 +211,15 @@ function portsOf(seeded: SeededStage): StageWorkPorts {
     createCommentThread: new CreateCommentThread(epics),
     recordAgentEdit: new RecordAgentEdit(epics),
     completeAgentRequest: new CompleteAgentRequest(epics),
+  }
+}
+
+function writingDrafting(markdown: string): StageWriting {
+  const scripted = scriptedStageWriting()
+  return {
+    openingQuestions: scripted.openingQuestions,
+    followUpQuestions: scripted.followUpQuestions,
+    stageDraft: async () => markdown,
   }
 }
 
@@ -369,6 +390,52 @@ describe('nextStageMove with a writer that has nothing left to ask', () => {
     })
 
     expect(line).toContain(`drafted ${STAGE_DIRECTORY} of ${EPIC_SLUG}`)
+  })
+})
+
+describe('the draft a stage writes', () => {
+  afterEach(() => {
+    for (const directory of tempDirectories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('comments on the prose of the draft the stand-in wrote', async () => {
+    const seeded = await seedStage(STAGE_DIRECTORY, [followedUpQuestions()], 'answers-sent')
+
+    const line = await nextStageMove({
+      epicSlug: EPIC_SLUG,
+      workspace: await workspaceOf(seeded),
+      ports: portsOf(seeded),
+      stageWriting: writingDrafting(DRAFT_TO_COMMENT_ON),
+      thinking: ALREADY_THOUGHT_OVER,
+    })
+
+    expect(line).toBe(`drafted ${STAGE_DIRECTORY} of ${EPIC_SLUG} and proposed a wording`)
+    const workspace = await workspaceOf(seeded)
+    expect(workspace.threads.map((thread) => thread.anchor.quote)).toStrictEqual([
+      PROPOSED_SENTENCE,
+    ])
+    expect(workspace.threads[0]?.messages.map((message) => message.author)).toStrictEqual(['agent'])
+    expect(workspace.agentEdits.map((edit) => edit.kind)).toStrictEqual(['proposed'])
+  })
+
+  it('writes the draft the agent handed in with no comment on it', async () => {
+    const seeded = await seedStage(STAGE_DIRECTORY, [followedUpQuestions()], 'answers-sent')
+
+    const line = await writeStageMove({
+      pending: await pendingStageWorkIn(seeded),
+      ports: portsOf(seeded),
+      stageWriting: writingDrafting(DRAFT_TO_COMMENT_ON),
+    })
+
+    expect(line).toBe(`drafted ${STAGE_DIRECTORY} of ${EPIC_SLUG}`)
+    const workspace = await workspaceOf(seeded)
+    expect(workspace.documents.find((document) => document.status === 'draft')?.markdown).toBe(
+      DRAFT_TO_COMMENT_ON,
+    )
+    expect(workspace.threads).toStrictEqual([])
+    expect(workspace.agentEdits).toStrictEqual([])
   })
 })
 
