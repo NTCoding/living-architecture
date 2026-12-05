@@ -331,9 +331,31 @@ body,
   margin: 0 0 12px;
 }
 
+/* Tailwind's preflight strips the marker from every list, and the planning documents lean on
+   their lists. Each item draws its own marker in the gutter the list holds for it, so a wrapped
+   line stays under the words instead of under the marker. */
+.cad-tiptap-editor .ProseMirror ul {
+  list-style-type: disc;
+}
+
+.cad-tiptap-editor .ProseMirror ol {
+  list-style-type: decimal;
+}
+
 .cad-tiptap-editor .ProseMirror ul,
 .cad-tiptap-editor .ProseMirror ol {
+  list-style-position: outside;
   padding-left: 22px;
+}
+
+/* An item holds a paragraph, so it is set in the paragraph's own type and takes the paragraph's gap
+   between one item and the next. Only the last one gives its trailing gap back to the list's. */
+.cad-tiptap-editor .ProseMirror li > p {
+  margin: 0;
+}
+
+.cad-tiptap-editor .ProseMirror li + li {
+  margin-top: 12px;
 }
 
 .cad-tiptap-editor .ProseMirror code {
