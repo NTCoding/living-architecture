@@ -16,8 +16,9 @@ path of the file the answer goes in.
 ## Step 2: Answer into the printed file
 
 Write your answer to the file the command printed. The prompt names the JSON the answer takes, so
-read every line of it before you write. The next run of `pnpm agent-connect` sends that answer and
-prints the stage after it.
+read every line of it before you write. The next run of `pnpm agent-connect` hands that answer in,
+and that run ends as soon as it has: the stage hands back to the person, so it prints the next
+stage's prompt when another stage waits, and says nothing when none does.
 
 ## Step 3: Say nothing to the console
 

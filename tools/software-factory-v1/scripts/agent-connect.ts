@@ -355,42 +355,73 @@ async function writtenAnswerPassOf(
 }
 
 /**
- * What the agent is asked to do next: the prompt of the stage that waits, and the file its answer goes
- * in. Nothing waiting is nothing to say, so the pass is empty and the bridge looks again later.
+ * What one look at the planning directory comes to. A look that wrote the agent's answer into its epic
+ * ends the run whether or not a stage waits next, because the agent's move is finished and the person
+ * is the one being waited on now. A look that found a stage waiting, or an answer to refuse, ends the
+ * run too. A look that found neither is the bridge's own wait, and it says nothing.
  */
-function promptPassOf(
+type AgentConnectLook =
+  | { readonly kind: 'looks again' }
+  | { readonly kind: 'ends the run'; readonly pass: AgentConnectPass }
+
+/**
+ * What the agent is asked to do next: the prompt of the stage that waits, and the file its answer goes
+ * in. Nothing waiting is nothing to say.
+ */
+function promptLinesOf(
   pendingStages: readonly StageWorkPending[],
   artifactsDirectory: string,
-): AgentConnectPass {
+): readonly string[] {
   const firstStage = pendingStages.at(0)
   if (firstStage === undefined) {
-    return { lines: [], exitCode: 0 }
+    return []
   }
+  return [
+    stageWorkPromptOf(firstStage),
+    `Answer file: ${agentAnswerPathIn(artifactsDirectory, firstStage.working.epicSlug)}`,
+  ]
+}
+
+function askedLookOf(lines: readonly string[]): AgentConnectLook {
+  if (lines.length === 0) {
+    return { kind: 'looks again' }
+  }
+  return { kind: 'ends the run', pass: { lines, exitCode: 0 } }
+}
+
+/**
+ * The end of a look that handed in the agent's answer: the stage handed back to the person, so the run
+ * says nothing about it and asks for the stage that waits next, if any does.
+ */
+function handedInLookOf(
+  pendingStages: readonly StageWorkPending[],
+  artifactsDirectory: string,
+): AgentConnectLook {
   return {
-    lines: [
-      stageWorkPromptOf(firstStage),
-      `Answer file: ${agentAnswerPathIn(artifactsDirectory, firstStage.working.epicSlug)}`,
-    ],
-    exitCode: 0,
+    kind: 'ends the run',
+    pass: { lines: promptLinesOf(pendingStages, artifactsDirectory), exitCode: 0 },
   }
 }
 
 /**
  * One look at the planning directory. An answer the agent left behind goes into its epic first, and
- * the stage that waits next is asked for. A refused answer is all the pass says, so the agent reads
+ * the stage that waits next is asked for. A refused answer is all the look says, so the agent reads
  * why and writes the answer again.
  */
-async function lookPassOf(options: AgentConnectOptions): Promise<AgentConnectPass> {
+async function lookPassOf(options: AgentConnectOptions): Promise<AgentConnectLook> {
   const pendingStages = await pendingStagesIn(options.artifactsDirectory)
   const awaiting = awaitingAnswerIn(pendingStages, options.artifactsDirectory)
   if (awaiting === undefined) {
-    return promptPassOf(pendingStages, options.artifactsDirectory)
+    return askedLookOf(promptLinesOf(pendingStages, options.artifactsDirectory))
   }
   const refusal = await writtenAnswerPassOf(awaiting, options.artifactsDirectory)
   if (refusal !== undefined) {
-    return refusal
+    return { kind: 'ends the run', pass: refusal }
   }
-  return promptPassOf(await pendingStagesIn(options.artifactsDirectory), options.artifactsDirectory)
+  return handedInLookOf(
+    await pendingStagesIn(options.artifactsDirectory),
+    options.artifactsDirectory,
+  )
 }
 
 function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnectPass {
@@ -401,8 +432,9 @@ function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnec
 }
 
 /**
- * Looks at the planning directory until a stage waits on the agent. A look that finds nothing to say
- * says nothing, and the bridge waits before it looks again.
+ * Looks at the planning directory until a stage waits on the agent or an answer the bridge wrote is in
+ * its epic. A look that finds neither says nothing, and the bridge waits before it looks again: no epic
+ * has reached a stage yet, so there is nothing to do but wait for one.
  */
 async function passWhileNothingWaits(
   options: AgentConnectOptions,
@@ -411,11 +443,14 @@ async function passWhileNothingWaits(
 ): Promise<AgentConnectPass> {
   for (;;) {
     presence.recordSeen()
-    const pass = await lookPassOf(options)
-    if (pass.lines.length > 0) {
-      return pass
+    const look = await lookPassOf(options)
+    switch (look.kind) {
+      case 'looks again':
+        await wait.untilNextLook()
+        break
+      case 'ends the run':
+        return look.pass
     }
-    await wait.untilNextLook()
   }
 }
 
@@ -423,9 +458,10 @@ async function passWhileNothingWaits(
  * The bridge, driven by whichever agent reads its output. It looks at the planning directory once a
  * second and says nothing at all until a stage waits on the agent. A stage that waits is printed as
  * its prompt and the file the answer goes in, and there the bridge ends so the agent can write. An
- * answer left in that file is written into its epic without a word, and the bridge ends on the stage
- * that waits next, or waits in silence when none does. A refused answer is printed with a non-zero
- * exit code, because the agent has to read why its answer was refused before it tries again.
+ * answer left in that file is written into its epic without a word, and there the bridge ends: the
+ * agent's move is finished and the stage waits on the person now, so the run says nothing when no
+ * stage waits next. A refused answer is printed with a non-zero exit code, because the agent has to
+ * read why its answer was refused before it tries again.
  * @riviere-role main
  */
 export async function runAgentConnect(input: AgentConnectInput): Promise<AgentConnectPass> {

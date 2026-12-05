@@ -20,7 +20,8 @@ ask for, and nothing else. The director watches the page.
 Run `pnpm agent-connect` from the worktree. It prints nothing while no stage waits, and it keeps
 looking until one does. When a stage waits, it prints that stage's prompt and the file the answer
 goes in, then ends. Write the answer there and run `pnpm agent-connect` again: that run writes the
-answer into the epic. Then it prints the stage that waits next, or it waits in silence again.
+answer into the epic and ends at once, because the stage hands back to the person. It prints the
+stage that waits next when another stage waits, and says nothing when none does.
 
 ## What a prompt contains
 

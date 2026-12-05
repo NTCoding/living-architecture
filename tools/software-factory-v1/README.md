@@ -50,8 +50,8 @@ pnpm agent-connect
 
 The command waits until a stage needs work, and it prints nothing while it waits. A stage that needs
 work is printed as a prompt, plus the file the answer goes in. The next run writes that answer into
-the epic and prints the stage after it. Nothing is spawned and no model is named, so any harness can
-drive it.
+the epic and ends there, printing the stage after it only when another stage waits. Nothing is
+spawned and no model is named, so any harness can drive it.
 
 While it waits, the bridge records that it looked, at most once every five seconds, in
 `.factory/agent-presence.json`. The page reads that record and its agent pill says

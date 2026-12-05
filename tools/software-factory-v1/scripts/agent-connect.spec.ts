@@ -223,7 +223,11 @@ describe('runAgentConnect', () => {
     writeAnswer(answerPath, OPENING_ROUND_ANSWER)
     await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
 
-    const pass = await runInDirectory(seeded.artifactsDirectory)
+    const pass = await runBridge({
+      argv: ['--artifacts-dir', seeded.artifactsDirectory],
+      environment: {},
+      wait: waitThatEndsTheRun(),
+    })
 
     expect(pass.lines).toStrictEqual([
       expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
@@ -233,23 +237,19 @@ describe('runAgentConnect', () => {
     expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
   })
 
-  it('keeps waiting in silence when the answer it wrote leaves nothing else to answer', async () => {
+  it('ends the run with nothing to say once the answer it wrote leaves nothing to answer', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeAnswer(answerPath, OPENING_ROUND_ANSWER)
-    const wait = waitThatSeedsAfter(seeded.artifactsDirectory, WAITING_EPIC_SEED, 1)
 
     const pass = await runBridge({
       argv: ['--artifacts-dir', seeded.artifactsDirectory],
       environment: {},
-      wait,
+      wait: waitThatEndsTheRun(),
     })
 
-    expect(wait.looks()).toBe(1)
-    expect(pass.lines).toStrictEqual([
-      expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
-      answerFileLineOf(seeded.artifactsDirectory, WAITING_EPIC_SLUG),
-    ])
+    expect(pass).toStrictEqual({ lines: [], exitCode: 0 })
+    expect(existsSync(answerPath)).toBe(false)
     expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
   })
 
