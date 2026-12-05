@@ -5,7 +5,7 @@ import type {
   EpicSummary,
 } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { prioritizeAttentionItems } from './attention-prioritization'
+import { DirectorInbox } from './attention-prioritization'
 
 function createEpic(overrides: Partial<EpicSummary>): EpicSummary {
   return {
@@ -49,9 +49,9 @@ const ANCHOR = {
   headingPath: '## Scope',
 } as const
 
-describe('attention-prioritization', () => {
-  it('ranks suspended runs first, anomalies and replies second, stage approvals third, and PRs fourth', () => {
-    const snapshot = prioritizeAttentionItems({
+describe('DirectorInbox', () => {
+  it('orders attention signals by urgency from suspended runs down to open change requests', () => {
+    const snapshot = DirectorInbox.fromSignals({
       epics: [
         createEpic({
           slug: 'epic-a',
@@ -147,7 +147,7 @@ describe('attention-prioritization', () => {
           updatedAt: '2026-11-29T09:30:00.000Z',
         },
       ],
-    })
+    }).toSnapshot()
 
     expect(snapshot.items.map((item) => item.id)).toStrictEqual([
       'run-suspended:run-411',
@@ -161,11 +161,55 @@ describe('attention-prioritization', () => {
     expect(snapshot.unreadCount).toBe(6)
   })
 
-  it('uses fallback descriptions, ignores resolved or human-last threads, and filters orphan or draft CRs', () => {
+  it('uses fallback descriptions on suspended or anomaly runs lacking explicit summaries', () => {
     const runs: readonly ExecutionRunSummary[] = [
       createRun({ runId: 'run-suspended-default', issueNumber: 500, status: 'suspended' }),
       createRun({ runId: 'run-anomaly-default', issueNumber: 501, hasAnomaly: true }),
     ]
+
+    const snapshot = DirectorInbox.fromSignals({
+      epics: [],
+      runs,
+      threads: [],
+      agentEdits: [],
+      changeRequests: [],
+    }).toSnapshot()
+
+    expect(snapshot.items.map((item) => item.id)).toStrictEqual([
+      'run-suspended:run-suspended-default',
+      'run-anomaly:run-anomaly-default',
+    ])
+    expect(snapshot.items[0]?.subtitle).toContain('Execution suspended awaiting director input')
+    expect(snapshot.items[1]?.subtitle).toContain('Step duration exceeded anomaly budget')
+  })
+
+  it('excludes resolved threads from reply items', () => {
+    const snapshot = DirectorInbox.fromSignals({
+      epics: [],
+      runs: [],
+      threads: [
+        {
+          id: 'T-RESOLVED',
+          epicSlug: 'epic-a',
+          docType: 'prd',
+          anchor: ANCHOR,
+          anchorState: 'attached',
+          status: 'resolved',
+          messages: [
+            { id: 'm-1', author: 'agent', body: 'Done', createdAt: '2026-11-29T10:00:00.000Z' },
+          ],
+          createdAt: '2026-11-29T10:00:00.000Z',
+          updatedAt: '2026-11-29T10:00:00.000Z',
+        },
+      ],
+      agentEdits: [],
+      changeRequests: [],
+    }).toSnapshot()
+
+    expect(snapshot.items).toStrictEqual([])
+  })
+
+  it('excludes open threads whose newest message is from a human or that have zero messages', () => {
     const threads: readonly CommentThreadSnapshot[] = [
       {
         id: 'T-HUMAN',
@@ -186,19 +230,6 @@ describe('attention-prioritization', () => {
         updatedAt: '2026-11-29T10:00:00.000Z',
       },
       {
-        id: 'T-RESOLVED',
-        epicSlug: 'epic-a',
-        docType: 'prd',
-        anchor: ANCHOR,
-        anchorState: 'attached',
-        status: 'resolved',
-        messages: [
-          { id: 'm-1', author: 'agent', body: 'Done', createdAt: '2026-11-29T10:00:00.000Z' },
-        ],
-        createdAt: '2026-11-29T10:00:00.000Z',
-        updatedAt: '2026-11-29T10:00:00.000Z',
-      },
-      {
         id: 'T-EMPTY',
         epicSlug: 'epic-a',
         docType: 'prd',
@@ -210,6 +241,19 @@ describe('attention-prioritization', () => {
         updatedAt: '2026-11-29T10:00:00.000Z',
       },
     ]
+
+    const snapshot = DirectorInbox.fromSignals({
+      epics: [],
+      runs: [],
+      threads,
+      agentEdits: [],
+      changeRequests: [],
+    }).toSnapshot()
+
+    expect(snapshot.items).toStrictEqual([])
+  })
+
+  it('excludes draft or orphan change requests when planning-complete epic issues differ', () => {
     const changeRequests: readonly ChangeRequest[] = [
       {
         number: 601,
@@ -233,26 +277,21 @@ describe('attention-prioritization', () => {
       },
     ]
 
-    const snapshot = prioritizeAttentionItems({
+    const snapshot = DirectorInbox.fromSignals({
       epics: [
         createEpic({ stage: 'planning-complete', phase: undefined, githubIssueNumbers: [401] }),
       ],
-      runs,
-      threads,
+      runs: [],
+      threads: [],
       agentEdits: [],
       changeRequests,
-    })
+    }).toSnapshot()
 
-    expect(snapshot.items.map((item) => item.id)).toStrictEqual([
-      'run-suspended:run-suspended-default',
-      'run-anomaly:run-anomaly-default',
-    ])
-    expect(snapshot.items[0]?.subtitle).toContain('Execution suspended awaiting director input')
-    expect(snapshot.items[1]?.subtitle).toContain('Step duration exceeded anomaly budget')
+    expect(snapshot.items).toStrictEqual([])
   })
 
   it('names a run by its id when the run has no title', () => {
-    const snapshot = prioritizeAttentionItems({
+    const snapshot = DirectorInbox.fromSignals({
       epics: [],
       runs: [
         createRun({
@@ -266,7 +305,7 @@ describe('attention-prioritization', () => {
       threads: [],
       agentEdits: [],
       changeRequests: [],
-    })
+    }).toSnapshot()
 
     expect(snapshot.items[0]?.subtitle).toBe(
       'Run issue-501-35 · Execution suspended awaiting director input',
@@ -274,8 +313,8 @@ describe('attention-prioritization', () => {
     expect(snapshot.items[0]?.epicSlug).toBeUndefined()
   })
 
-  it('orders equal-urgency and equal-timestamp items deterministically by id', () => {
-    const snapshot = prioritizeAttentionItems({
+  it('orders equal-urgency equal-timestamp items deterministically by id', () => {
+    const snapshot = DirectorInbox.fromSignals({
       epics: [
         createEpic({
           slug: 'zeta',
@@ -294,7 +333,7 @@ describe('attention-prioritization', () => {
       threads: [],
       agentEdits: [],
       changeRequests: [],
-    })
+    }).toSnapshot()
 
     expect(snapshot.items.map((item) => item.id)).toStrictEqual([
       'stage-approval:alpha',

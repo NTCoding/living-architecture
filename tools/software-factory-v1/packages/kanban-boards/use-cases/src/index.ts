@@ -1,4 +1,15 @@
-export { SnapshotBoardSourceAdapter } from './features/boards/adapters/snapshot/snapshot-board-source-adapter'
+export { BoardSourceLoader } from './features/boards/data-access/boards/board-source-loader'
+export type {
+  AllEpicsBoardSourceReader,
+  BoardSourceSnapshot,
+  BoardSources,
+  ExecutionBoardSourceReader,
+  ExecutionBoardSourceSnapshot,
+  PlanningBoardSourceReader,
+  PlanningBoardSourceSnapshot,
+  ShippedArchiveSourceReader,
+  ShippedArchiveSourceSnapshot,
+} from './features/boards/queries/board-source-snapshot'
 export {
   GetAllEpicsBoard,
   type AllEpicsBoardQueryModel,

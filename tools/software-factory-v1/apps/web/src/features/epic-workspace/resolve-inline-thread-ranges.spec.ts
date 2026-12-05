@@ -49,7 +49,7 @@ function makeThread(
 }
 
 describe('resolveInlineThreadRanges', () => {
-  it('picks the occurrence matching prefix, suffix, and heading path when text repeats', () => {
+  it('picks the occurrence matching prefix, suffix, heading path when text repeats', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('1. Overview')]),
       TEST_SCHEMA.node('paragraph', null, [
@@ -105,7 +105,7 @@ describe('resolveInlineThreadRanges', () => {
   })
 })
 
-describe('one passage with more than one comment on it', () => {
+describe('groupHighlightRanges', () => {
   const PRODUCT_DECISION = TEST_SCHEMA.node('doc', null, [
     TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('2. Product Decision')]),
     TEST_SCHEMA.node('paragraph', null, [
@@ -140,7 +140,7 @@ describe('one passage with more than one comment on it', () => {
     ).toStrictEqual(['Living CAD'])
   })
 
-  it('draws one highlight for that passage, carrying every comment and opening work first', () => {
+  it('merges overlapping thread highlights ordering open threads ahead of resolved ones', () => {
     const threads = [
       makeThread('T-23', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
       {

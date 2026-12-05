@@ -202,7 +202,7 @@ describe('PlanningQuestionRounds', () => {
     expect(rounds.beingAsked()?.ordinal).toBe(1)
   })
 
-  it('has no rounds, nothing being asked and no round owed when the stage asked nothing', () => {
+  it('reports zero rounds or pending questions when the stage asked nothing', () => {
     const rounds = PlanningQuestionRounds.fromStageQuestions(questionsFile([]))
 
     expect(rounds.answered()).toStrictEqual([])

@@ -55,7 +55,7 @@ afterEach(() => {
   removeFactoryFixture(last)
 })
 
-describe('factory epic routes', () => {
+describe('createFactoryApp epic routes', () => {
   it('serves the workspace of an epic', async () => {
     const { running } = await fixture()
 
@@ -183,7 +183,7 @@ describe('factory epic routes', () => {
   })
 })
 
-describe('factory planning document routes', () => {
+describe('createFactoryApp planning document routes', () => {
   it('serves a planning document', async () => {
     const { running } = await fixture()
 
@@ -294,7 +294,7 @@ describe('factory planning document routes', () => {
   })
 })
 
-describe('factory comment thread routes', () => {
+describe('createFactoryApp comment thread routes', () => {
   it('lists the threads of an epic', async () => {
     const { running } = await fixture()
 
@@ -374,17 +374,26 @@ describe('factory comment thread routes', () => {
     expect(response.status).toBe(404)
   })
 
-  it('resolves and reopens a thread', async () => {
+  it('resolves an open comment thread', async () => {
     const { running } = await fixture()
 
     const resolved = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/resolve`, {
+      method: 'POST',
+    })
+
+    expect((await parseJsonBody(threadSchema, resolved)).status).toBe('resolved')
+  })
+
+  it('reopens a resolved comment thread', async () => {
+    const { running } = await fixture()
+
+    await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/resolve`, {
       method: 'POST',
     })
     const reopened = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/reopen`, {
       method: 'POST',
     })
 
-    expect((await parseJsonBody(threadSchema, resolved)).status).toBe('resolved')
     expect((await parseJsonBody(threadSchema, reopened)).status).toBe('open')
   })
 
@@ -409,7 +418,7 @@ describe('factory comment thread routes', () => {
   })
 })
 
-describe('factory agent edit and ticket routes', () => {
+describe('createFactoryApp agent edit routes', () => {
   it('answers the tickets of an unknown epic with 404', async () => {
     const { running } = await fixture()
 
@@ -479,7 +488,7 @@ describe('factory agent edit and ticket routes', () => {
     expect((await parseJsonBody(ticketsSchema, response)).epicSlug).toBe(EPIC)
   })
 
-  it('records an agent notification request and exposes it on the workspace', async () => {
+  it('queues an agent-notified request visible on workspace reads', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/notify-agent`, {

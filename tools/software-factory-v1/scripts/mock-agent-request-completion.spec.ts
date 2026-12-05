@@ -3,8 +3,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
+import type {
+  DeliveryTicketDraft,
+  TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import {
-  JsonFileIssueTrackerAdapter,
+  ensureJsonIssueTicket,
   writeIssueFixturesFile,
 } from '@software-factory/issue-tracking-use-cases/node'
 import {
@@ -67,7 +71,7 @@ interface StageEpicSeed {
 interface SeededStageWorkspace {
   readonly artifactsDirectory: string
   readonly storage: GitFilesystemPlanningStorageClient
-  readonly issueTracker: JsonFileIssueTrackerAdapter
+  readonly createDeliveryTicket: (draft: DeliveryTicketDraft) => Promise<TrackedTicket>
 }
 
 interface AgentStep {
@@ -129,13 +133,13 @@ async function seedStageWorkspace(seeds: readonly StageEpicSeed[]): Promise<Seed
         questions: seed.questions ?? [],
         agentRequests: seed.agentRequests,
       },
-      { isNew: true },
+      { kind: 'create-new' },
     )
   }
   return {
     artifactsDirectory,
     storage,
-    issueTracker: new JsonFileIssueTrackerAdapter(issuesFilePath),
+    createDeliveryTicket: async (draft) => ensureJsonIssueTicket(issuesFilePath, draft),
   }
 }
 
@@ -156,7 +160,7 @@ async function agentStepAt(input: {
 }): Promise<AgentStep> {
   const moves = await runMockAgentOnce({
     artifactsDirectory: input.seeded.artifactsDirectory,
-    issueTracker: input.seeded.issueTracker,
+    createDeliveryTicket: input.seeded.createDeliveryTicket,
     nowIso: input.nowIso,
     stageWriting: scriptedStageWriting(),
   })
@@ -248,7 +252,7 @@ function followedUpRoundOf(epicSlug: string): PlanningStageQuestions {
   }
 }
 
-describe('the requests the mock agent completes', () => {
+describe('runMockAgentOnce request completion', () => {
   afterEach(() => {
     for (const dir of tempDirectories.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
@@ -272,7 +276,7 @@ describe('the requests the mock agent completes', () => {
     })
   })
 
-  it('empties the request list as it serves the opening round, the follow-up round and the draft', async () => {
+  it('empties agentRequests across opening, follow-up, then draft turns', async () => {
     const epicSlug = 'stage-completion-check'
     const seeded = await seedStageWorkspace([
       { slug: epicSlug, code: 'EP-22', agentRequests: [STAGE_MOVED] },
@@ -321,7 +325,7 @@ describe('the requests the mock agent completes', () => {
     })
   })
 
-  it('names a completion the factory refuses and serves the other epic anyway', async () => {
+  it('logs factory refusal on stale request while completing the remaining epic request', async () => {
     const seeded = await seedStageWorkspace([
       {
         slug: 'refused-completion-check',

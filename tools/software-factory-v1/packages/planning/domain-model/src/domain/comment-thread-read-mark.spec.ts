@@ -54,6 +54,7 @@ function epicWithThreads(threads: readonly CommentThreadSnapshot[]): Epic {
     agentEdits: [],
     questions: [],
     agentRequests: [],
+    loadedRevision: 'rev-1',
   })
 }
 
@@ -61,7 +62,7 @@ function epicWithThread(thread: CommentThreadSnapshot): Epic {
   return epicWithThreads([thread])
 }
 
-describe('CommentThread read mark', () => {
+describe('CommentThread.markRead', () => {
   it('marks the newest message as the read mark', () => {
     const marked = CommentThread.fromSnapshot(threadSnapshot({})).markRead()
 
@@ -93,8 +94,8 @@ describe('CommentThread read mark', () => {
   })
 })
 
-describe('Epic marking a thread read', () => {
-  it('stores the newest message as the read mark and reports the change', () => {
+describe('Epic.markCommentThreadRead', () => {
+  it('stores the newest message id as lastReadMessageId returning changed true', () => {
     const epic = epicWithThread(threadSnapshot({ lastReadMessageId: 'M-01' }))
 
     const marked = epic.markCommentThreadRead({ threadId: 'T-01' })

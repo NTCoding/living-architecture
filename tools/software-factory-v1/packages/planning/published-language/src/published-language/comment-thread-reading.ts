@@ -1,4 +1,4 @@
-import type { CommentMessageSnapshot, CommentThreadSnapshot } from './planning-contracts'
+import type { CommentMessageSnapshot, CommentThreadSnapshot } from './comment-thread'
 
 /** @riviere-role domain-error */
 export class InvalidCommentThreadReadMarkError extends Error {

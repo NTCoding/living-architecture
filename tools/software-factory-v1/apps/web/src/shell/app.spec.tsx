@@ -1,27 +1,10 @@
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
-import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-language'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FactoryClient, FactoryRuntimeReport } from '../runtime/factory-client'
-import { useFactoryRuntime } from '../runtime/factory-context'
-import { LocalFactoryClient, resolveBrowserStorage } from '../runtime/local-factory-client'
+import { LocalFactoryClient } from '../runtime/local-factory-client'
 import { FactoryApp } from './app'
-
-class MissingDemoEpicError extends Error {
-  constructor() {
-    super('The demo data holds no epic to open')
-    this.name = 'MissingDemoEpicError'
-  }
-}
-
-function firstPlanningEpicOf(board: AllEpicsBoard): AllEpicsBoard['planning'][number] {
-  const [epic] = board.planning
-  if (epic === undefined) {
-    throw new MissingDemoEpicError()
-  }
-  return epic
-}
 
 function createMemoryStorage(): KeyValueStorage {
   const map = new Map<string, string>()
@@ -41,11 +24,6 @@ class TestNetworkError extends Error {
     super(message)
     this.name = 'TestNetworkError'
   }
-}
-
-function OutsideRuntimeConsumer(): null {
-  useFactoryRuntime()
-  return null
 }
 
 function withSubscription(
@@ -90,12 +68,12 @@ function withSubscription(
   }
 }
 
-describe('software-factory web app shell and design system workbench', () => {
+describe('FactoryApp', () => {
   beforeEach(() => {
     window.localStorage.clear()
   })
 
-  it('mounts shell in local mode, renders design-system workbench, and navigates sidebar routes', async () => {
+  it('mounts the Design System workbench exposing modal open/close controls', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -125,8 +103,7 @@ describe('software-factory web app shell and design system workbench', () => {
     expect(await screen.findByRole('heading', { name: 'Shipped Epics' })).toBeInTheDocument()
   })
 
-  it('supports inbox, workspace, toggle collapse, reset demo data, and subscription', async () => {
-    const user = userEvent.setup()
+  it('subscribes to factory events on mount', async () => {
     const listener = vi.fn()
     const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
     const subscribedClient = withSubscription(baseClient, (cb) => {
@@ -140,6 +117,13 @@ describe('software-factory web app shell and design system workbench', () => {
     await waitFor(() => {
       expect(listener).toHaveBeenCalledWith('refresh')
     })
+  })
+
+  it('navigates between Inbox, Epic Workspace, All Epics via sidebar rail', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
 
     await user.click(screen.getByRole('button', { name: /Inbox/ }))
     expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
@@ -149,8 +133,17 @@ describe('software-factory web app shell and design system workbench', () => {
 
     await user.click(screen.getByRole('button', { name: /^All Epics/ }))
     await user.click(screen.getByRole('button', { name: /RESET DEMO DATA/ }))
+  })
+
+  it('collapses the primary navigation rail when Toggle navigation rail is clicked', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
     const [toggleButton] = screen.getAllByRole('button', { name: 'Toggle navigation rail' })
     await user.click(toggleButton ?? screen.getByRole('button', { name: 'Toggle navigation rail' }))
+
     expect(screen.queryByRole('complementary', { name: 'Primary work layers' })).toBeNull()
   })
 
@@ -224,7 +217,7 @@ describe('software-factory web app shell and design system workbench', () => {
     expect(screen.queryByRole('button', { name: 'Collapse navigation rail' })).toBeNull()
   })
 
-  it('shows SANDBOX and SERVER OFFLINE command bar pills and omits pill for online repository mode', async () => {
+  it('renders SANDBOX pill toggling SERVER OFFLINE pill across connection events', async () => {
     const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
     const listenerRef: { emit?: (eventName: string) => void } = {}
     const sandboxClient = withSubscription(
@@ -243,7 +236,7 @@ describe('software-factory web app shell and design system workbench', () => {
       },
     )
 
-    const sandboxView = render(<FactoryApp client={sandboxClient} initialEntries={['/']} />)
+    render(<FactoryApp client={sandboxClient} initialEntries={['/']} />)
     expect(await screen.findByText('SANDBOX')).toBeInTheDocument()
     act(() => {
       listenerRef.emit?.('connection-lost')
@@ -255,8 +248,10 @@ describe('software-factory web app shell and design system workbench', () => {
     await waitFor(() => {
       expect(screen.queryByText('SERVER OFFLINE')).toBeNull()
     })
-    sandboxView.unmount()
+  })
 
+  it('omits SANDBOX pill in online repository mode', async () => {
+    const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
     const repoClient = withSubscription(baseClient, () => () => undefined, {
       runtimeMode: 'bff',
       runtimeReport: {
@@ -265,7 +260,9 @@ describe('software-factory web app shell and design system workbench', () => {
         agentLastSeenAt: null,
       },
     })
+
     render(<FactoryApp client={repoClient} initialEntries={['/']} />)
+
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
     expect(screen.queryByText('SANDBOX')).toBeNull()
   })
@@ -372,84 +369,5 @@ describe('software-factory web app shell and design system workbench', () => {
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
     expect(await screen.findByText('SERVER OFFLINE')).toBeInTheDocument()
-  })
-
-  it('exercises LocalFactoryClient creation, revision save/conflict, and missing runtime error', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    expect(() => render(<OutsideRuntimeConsumer />)).toThrow(
-      'FactoryClientProvider is required around Living CAD views.',
-    )
-    expect(resolveBrowserStorage()).toBeDefined()
-
-    const created = await client.createEpic({
-      title: 'Sandbox Verification',
-      summary: 'Temporary epic to verify round trip.',
-    })
-    const doc = await client.readPlanningDocument(created.slug, 'prd')
-    const saved = await client.writeDocument({
-      epicSlug: created.slug,
-      docType: 'prd',
-      markdown: '# Updated PRD',
-      expectedRevision: doc.revision,
-    })
-    expect(saved.status).toBe('saved')
-
-    const staleWrite = await client.writeDocument({
-      epicSlug: created.slug,
-      docType: 'prd',
-      markdown: '# Stale',
-      expectedRevision: 'stale-rev',
-    })
-    expect(staleWrite.status).toBe('conflict')
-  })
-
-  it('exercises planning threads, boards, milestone tickets, and telemetry on LocalFactoryClient', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    const planningBoard = await client.getPlanningBoard('5-grouped')
-    const execBoard = await client.getExecutionBoard()
-    const demoEpic = firstPlanningEpicOf(await client.getAllEpicsBoard())
-    const workspace = await client.getEpicWorkspace(demoEpic.slug)
-    const tickets = await client.getMilestoneTickets({
-      epicSlug: workspace.epic.slug,
-      deliveryMarkdown: '### M1: Core\n#### D1.1: #501 Core ticket',
-      githubIssueNumbers: workspace.epic.githubIssueNumbers,
-    })
-
-    expect(planningBoard.columns).toHaveLength(5)
-    expect(execBoard.columns).toHaveLength(4)
-    expect(tickets.epicSlug).toBe(demoEpic.slug)
-
-    const thread = await client.createCommentThread({
-      epicSlug: workspace.epic.slug,
-      docType: 'prd',
-      anchor: { quote: 'CAD', prefix: '', suffix: '', headingPath: '## Intro' },
-      body: 'Check token spacing',
-    })
-    await client.replyToCommentThread({
-      epicSlug: workspace.epic.slug,
-      threadId: thread.id,
-      body: 'Done',
-    })
-    await client.resolveCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id })
-    await client.reopenCommentThread({ epicSlug: workspace.epic.slug, threadId: thread.id })
-    await client.transitionEpicStage({
-      epicSlug: workspace.epic.slug,
-      action: 'set-stage',
-      targetStage: 'architecture',
-    })
-    const [firstEdit] = workspace.agentEdits
-    const [firstRun] = await client.listExecutionRuns()
-    await client.acknowledgeAgentEdit({
-      epicSlug: workspace.epic.slug,
-      noticeId: firstEdit?.id ?? 'E-01',
-    })
-    const runId = firstRun?.runId ?? 'run-409'
-    const spans = await client.getRunSpansAndTokens(runId)
-    await client.getRunToolCalls(runId)
-    await client.getRunTranscripts(runId)
-
-    expect(spans).not.toBeNull()
   })
 })

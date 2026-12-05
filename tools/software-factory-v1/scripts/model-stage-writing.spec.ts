@@ -86,8 +86,8 @@ function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
   }
 }
 
-describe('modelStageWriting', () => {
-  it('asks the model for the stage and reads its four questions as the round the stage opens in', async () => {
+describe('modelStageWriting.openingQuestions', () => {
+  it('prompts model returning four stage-opening questions in round 1', async () => {
     const askedPrompts: string[] = []
     const answering: StageQuestionAnswering = {
       answer: async (prompt) => {
@@ -110,7 +110,7 @@ describe('modelStageWriting', () => {
     expect(questions.map((question) => question.round)).toStrictEqual([1, 1, 1, 1])
   })
 
-  it('keeps what the model said about each question and nothing about the round', async () => {
+  it('preserves question id, question, why fields while forcing round 1', async () => {
     const questions = await modelStageWriting(answeringWith(FOUR_ANSWERS)).openingQuestions(
       problemDefinitionBriefing(),
     )
@@ -196,8 +196,8 @@ describe('modelStageWriting', () => {
   })
 })
 
-describe('modelStageWriting, its follow-ups', () => {
-  it('asks the model for the follow-ups and reads them as the round after the answers', async () => {
+describe('modelStageWriting.followUpQuestions', () => {
+  it('prompts model returning two follow-up questions in round 2', async () => {
     const askedPrompts: string[] = []
     const answering: StageQuestionAnswering = {
       answer: async (prompt) => {
@@ -261,7 +261,7 @@ describe('modelStageWriting, its follow-ups', () => {
 describe('stageQuestionPrompt', () => {
   const prompt = stageQuestionPrompt(problemDefinitionBriefing())
 
-  it('carries the stage and the epic the questions are asked about', () => {
+  it('includes stage slug, epic title, epic summary in opening prompt', () => {
     expect(prompt).toContain('the epic has reached problem-definition')
     expect(prompt).toContain('Title: A board nobody can read')
     expect(prompt).toContain(
@@ -361,12 +361,12 @@ describe('stageQuestionPrompt', () => {
 describe('stageFollowUpPrompt', () => {
   const prompt = stageFollowUpPrompt(problemDefinitionFollowUpBriefing())
 
-  it('carries the stage and the epic the follow-ups are asked about', () => {
+  it('includes stage slug alongside epic title in follow-up prompt', () => {
     expect(prompt).toContain('the epic has reached problem-definition')
     expect(prompt).toContain('Title: A board nobody can read')
   })
 
-  it('carries the answers the person just sent, question and answer together', () => {
+  it('includes ordered question-answer pairs from opening round', () => {
     expect(prompt).toContain('The answers the person has sent you, in the order you asked:')
     expect(prompt).toContain('Q: Who opens the board first?')
     expect(prompt).toContain('A: The maintainer, and nobody else.')

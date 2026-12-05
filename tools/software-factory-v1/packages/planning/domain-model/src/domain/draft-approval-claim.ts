@@ -18,19 +18,24 @@ function openingLines(markdown: string): readonly string[] {
 }
 
 /**
- * Refuses the markdown of a draft whose opening block declares it approved. A document's status is
- * not the document's to say, so the draft is refused and the writer is told the line that claimed
- * the approval.
+ * Validated draft markdown whose opening block does not claim approval.
  *
- * @riviere-role domain-service
- * @riviere-role-justification A document's opening block is a reading of the markdown text a writer supplied: it is not state the epic aggregate owns, and the planning document value object holds no markdown concept of its own, so neither is a natural owner of it.
+ * @riviere-role value-object
  */
-export function refuseDraftApprovalClaim(input: {
-  readonly docType: PlanningDocumentType
-  readonly markdown: string
-}): void {
-  const claim = openingLines(input.markdown).find((line) => APPROVAL_CLAIM.test(line))
-  if (claim !== undefined) {
-    throw new DraftClaimsApprovalError(input.docType, claim)
+export class DraftMarkdown {
+  declare private readonly brand: 'DraftMarkdown'
+
+  private constructor(private readonly text: string) {}
+
+  static fromText(docType: PlanningDocumentType, markdown: string): DraftMarkdown {
+    const claim = openingLines(markdown).find((line) => APPROVAL_CLAIM.test(line))
+    if (claim !== undefined) {
+      throw new DraftClaimsApprovalError(docType, claim)
+    }
+    return new DraftMarkdown(markdown)
+  }
+
+  toString(): string {
+    return this.text
   }
 }

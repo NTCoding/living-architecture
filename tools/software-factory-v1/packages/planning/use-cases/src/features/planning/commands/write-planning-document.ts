@@ -1,7 +1,4 @@
-import {
-  planningStagesProducingDocument,
-  refuseDraftApprovalClaim,
-} from '@software-factory/planning-domain-model'
+import { DraftMarkdown } from '@software-factory/planning-domain-model'
 import type {
   DocumentStatus,
   PlanningDocumentSnapshot,
@@ -33,7 +30,7 @@ export class WritePlanningDocument {
     const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
     if (input.status === 'draft') {
-      refuseDraftApprovalClaim({ docType: input.docType, markdown: input.markdown })
+      DraftMarkdown.fromText(input.docType, input.markdown)
     }
     const outcome = epic.writeDocument({
       docType: input.docType,
@@ -42,7 +39,7 @@ export class WritePlanningDocument {
       ...(input.status === undefined ? {} : { status: input.status }),
       nowIso,
     })
-    epic.retireQuestionsOfStages(planningStagesProducingDocument(input.docType))
+    epic.retireQuestionsForDocument(input.docType)
     await this.epics.save(epic)
     return outcome
   }

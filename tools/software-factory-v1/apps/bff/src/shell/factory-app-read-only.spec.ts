@@ -26,7 +26,7 @@ afterEach(() => {
   removeFactoryFixture(last)
 })
 
-describe('read only factory routes', () => {
+describe('createFactoryApp read-only mode', () => {
   it('refuses to create an epic', async () => {
     const { running } = await fixture()
 
@@ -124,13 +124,19 @@ describe('read only factory routes', () => {
     expect((await parseJsonBody(readOnlyErrorSchema, response)).error.code).toBe('read-only')
   })
 
-  it('still serves the boards and the documents', async () => {
+  it('continues serving read-only board endpoints', async () => {
     const { running } = await fixture()
 
     const board = await running.app.request('/api/boards/all-epics')
-    const document = await running.app.request(`/api/epics/${EPIC}/docs/prd`)
 
     expect(board.status).toBe(200)
+  })
+
+  it('continues serving read-only document endpoints', async () => {
+    const { running } = await fixture()
+
+    const document = await running.app.request(`/api/epics/${EPIC}/docs/prd`)
+
     expect(document.status).toBe(200)
   })
 })

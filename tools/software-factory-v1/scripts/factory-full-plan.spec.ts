@@ -154,7 +154,7 @@ describe('factoryFullPlanOf', () => {
     )
   })
 
-  it('names the flag and both of its values when it refuses a switch value', () => {
+  it('lists valid switch choices in refusal errors for --agent, --data, or --issues flags', () => {
     expect(() => planOf(['--agent=wat', '--data=sandbox', '--issues=json'])).toThrow(
       '--agent must be either connected or pi, and "wat" is neither.',
     )
@@ -166,8 +166,11 @@ describe('factoryFullPlanOf', () => {
     )
   })
 
-  it('refuses a port flag left without a number, and one that is no number', () => {
+  it('throws MissingPortValue when --port flag has no value', () => {
     expect(() => planOf(['--live', '--port'])).toThrow(new MissingPortValue())
+  })
+
+  it('throws UnreadablePort when --port value is non-numeric', () => {
     expect(() => planOf(['--live', '--port', 'forty'])).toThrow(new UnreadablePort('forty'))
   })
 

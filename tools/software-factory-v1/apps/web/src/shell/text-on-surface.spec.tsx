@@ -160,7 +160,7 @@ function violationsOnStage(): readonly TextOnBackground[] {
   return findTextOnBackground(stage)
 }
 
-describe('every word in the factory screens sits on a surface', () => {
+describe('FactoryApp screen text surfaces', () => {
   it('keeps the All Epics board words on surfaces', async () => {
     renderScreen(['/'])
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()

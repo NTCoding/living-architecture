@@ -82,7 +82,7 @@ describe('repositoryPathsUnder', () => {
 })
 
 describe('missingCitedPathIn', () => {
-  it('finds a directory a draft cites in backticks with a trailing slash, and quotes its line', () => {
+  it('returns missing backticked directory path with its citing line', () => {
     const line = 'Deferred work is recorded at `project-memory/ideas/nobody-created-this/` today.'
 
     expect(missingCitedPathIn(`## Deferred work\n\n${line}\n`, CITES_NOTHING)).toStrictEqual({
@@ -122,7 +122,7 @@ describe('missingCitedPathIn', () => {
     )
   })
 
-  it('reads no path out of slashes that name nothing, such as "and/or" or "24/7"', () => {
+  it('ignores non-path slash tokens such as "either/or" or "24/7"', () => {
     const prose = 'A board for the maintainer and/or the reviewer, read 24/7, in two/three ways.'
 
     expect(missingCitedPathIn(prose, CITES_NOTHING)).toBe(undefined)
@@ -136,7 +136,7 @@ describe('missingCitedPathIn', () => {
 })
 
 describe('firstPersonAcceptanceLineIn', () => {
-  it('names the deliverable and the line the person spoke in', () => {
+  it('returns deliverable heading with its first-person acceptance line', () => {
     expect(
       firstPersonAcceptanceLineIn(acceptancePlan('Do not plan on two of us every morning.')),
     ).toStrictEqual({
@@ -255,7 +255,7 @@ describe('acceptedStageDraft', () => {
     expect(refusal).toThrow(StageAcceptanceLineIsFirstPerson)
   })
 
-  it('keeps a prose draft that cites nothing and a plan whose acceptance lines are conditions', () => {
+  it('returns prose draft unchanged when no cited paths are missing', () => {
     expect(acceptedStageDraft(problemDefinitionBriefing(), PROBLEM_DRAFT, CITES_NOTHING)).toBe(
       PROBLEM_DRAFT,
     )

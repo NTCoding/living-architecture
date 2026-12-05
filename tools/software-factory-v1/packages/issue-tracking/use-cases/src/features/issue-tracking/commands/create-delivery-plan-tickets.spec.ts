@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { DeliveryTicketCreationPort } from '@software-factory/issue-tracking-domain-model'
 import type {
   DeliveryTicketDraft,
   TrackedTicket,
@@ -35,10 +34,10 @@ const DELIVERY_INPUT: CreateDeliveryPlanTicketsInput = {
   nowIso: '2026-12-03T10:00:00.000Z',
 }
 
-class RecordingDeliveryTicketPort implements DeliveryTicketCreationPort {
+class RecordingDeliveryTicketCreator {
   readonly drafts: DeliveryTicketDraft[] = []
 
-  async createDeliveryTicket(draft: DeliveryTicketDraft): Promise<TrackedTicket> {
+  readonly create = async (draft: DeliveryTicketDraft): Promise<TrackedTicket> => {
     this.drafts.push(draft)
     const number = 900 + this.drafts.length
     return {
@@ -55,18 +54,18 @@ class RecordingDeliveryTicketPort implements DeliveryTicketCreationPort {
 
 async function runCreation(input: CreateDeliveryPlanTicketsInput): Promise<{
   readonly result: CreateDeliveryPlanTicketsResult
-  readonly port: RecordingDeliveryTicketPort
+  readonly recorder: RecordingDeliveryTicketCreator
 }> {
-  const port = new RecordingDeliveryTicketPort()
-  const result = await new CreateDeliveryPlanTickets(port).execute(input)
-  return { result, port }
+  const recorder = new RecordingDeliveryTicketCreator()
+  const result = await new CreateDeliveryPlanTickets(recorder.create).execute(input)
+  return { result, recorder }
 }
 
 describe('CreateDeliveryPlanTickets', () => {
   it('asks the tracker for one issue per unnumbered deliverable, in document order', async () => {
-    const { port } = await runCreation(DELIVERY_INPUT)
+    const { recorder } = await runCreation(DELIVERY_INPUT)
 
-    expect(port.drafts).toStrictEqual([
+    expect(recorder.drafts).toStrictEqual([
       {
         title: 'D1.1: Build the store',
         body: 'Deliverable D1.1 of milestone M1.\n\nEpic: delivery-ready-epic',
@@ -100,36 +99,41 @@ describe('CreateDeliveryPlanTickets', () => {
     expect(result.deliveryMarkdown).toContain('- Outcome: the store reads')
   })
 
-  it('reports the created tickets and the epic issue numbers they join', async () => {
+  it('returns each newly created ticket number in order', async () => {
     const { result } = await runCreation(DELIVERY_INPUT)
 
     expect(result.createdTickets.map((ticket) => ticket.number)).toStrictEqual([901, 902, 903])
+  })
+
+  it('appends created ticket numbers to the epic issue number list', async () => {
+    const { result } = await runCreation(DELIVERY_INPUT)
+
     expect(result.githubIssueNumbers).toStrictEqual([701, 901, 902, 903])
   })
 
   it('opens nothing the second time it runs over the delivery document it wrote', async () => {
     const first = await runCreation(DELIVERY_INPUT)
-    const port = new RecordingDeliveryTicketPort()
-    const second = await new CreateDeliveryPlanTickets(port).execute({
+    const recorder = new RecordingDeliveryTicketCreator()
+    const second = await new CreateDeliveryPlanTickets(recorder.create).execute({
       ...DELIVERY_INPUT,
       deliveryMarkdown: first.result.deliveryMarkdown,
       recordedIssueNumbers: first.result.githubIssueNumbers,
     })
 
-    expect(port.drafts).toStrictEqual([])
+    expect(recorder.drafts).toStrictEqual([])
     expect(second.createdTickets).toStrictEqual([])
     expect(second.deliveryMarkdown).toStrictEqual(first.result.deliveryMarkdown)
     expect(second.githubIssueNumbers).toStrictEqual([701, 901, 902, 903])
   })
 
   it('reads a number written below a deliverable heading as an existing ticket', async () => {
-    const { result, port } = await runCreation({
+    const { result, recorder } = await runCreation({
       ...DELIVERY_INPUT,
       deliveryMarkdown: '### M1: Foundation\n\n#### D1.1: Build the store\n\n- Issue: #704\n',
       recordedIssueNumbers: [704],
     })
 
-    expect(port.drafts).toStrictEqual([])
+    expect(recorder.drafts).toStrictEqual([])
     expect(result.githubIssueNumbers).toStrictEqual([704])
   })
 })

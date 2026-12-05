@@ -45,7 +45,7 @@ afterEach(() => {
   removeFactoryFixture(last)
 })
 
-describe('factory question routes', () => {
+describe('createFactoryApp question routes', () => {
   it('serves the questions of an epic workspace', async () => {
     const { running } = await fixture()
 

@@ -18,7 +18,7 @@ describe('parseMockAgentOptions', () => {
     })
   })
 
-  it('takes the artifacts directory and issues file it was pointed at', () => {
+  it('uses explicit --artifacts-dir with --issues-file flags when provided', () => {
     expect(
       parseMockAgentOptions([
         '--artifacts-dir',

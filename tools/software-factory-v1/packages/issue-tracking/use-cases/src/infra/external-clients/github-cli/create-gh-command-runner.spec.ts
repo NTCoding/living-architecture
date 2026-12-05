@@ -4,7 +4,7 @@ import { createGhCommandRunner } from './create-gh-command-runner'
 const SOURCE_FLAG = '-e'
 
 describe('createGhCommandRunner', () => {
-  it('returns the output of a command that exits cleanly', async () => {
+  it('captures stdout with exit code zero when the command succeeds', async () => {
     const runner = createGhCommandRunner({ executablePath: process.execPath })
 
     const output = await runner.runGhCommand([SOURCE_FLAG, 'process.stdout.write("gh output")'])
@@ -25,7 +25,7 @@ describe('createGhCommandRunner', () => {
     expect(output.stderr).toBe('boom')
   })
 
-  it('falls back to gh and the default limits when no option is given', () => {
+  it('constructs a runnable command runner with default executable options', () => {
     const runner = createGhCommandRunner({ timeoutMilliseconds: 30_000 })
 
     expect(typeof runner.runGhCommand).toBe('function')

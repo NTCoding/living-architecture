@@ -34,7 +34,7 @@ function facetValues(
   )
 }
 
-describe('Problem definition working animation mockups', () => {
+describe('WorkingAnimationCadMockupsPage', () => {
   it('shows five numbered Problem Definition working options', () => {
     render(<WorkingAnimationCadMockupsPage />)
 
@@ -89,25 +89,37 @@ describe('Problem definition working animation mockups', () => {
     expect(within(panel).getByText('Who has the problem?')).toBeInTheDocument()
   })
 
-  it('gives the five options five distinct motions, continuities and surfaces', () => {
+  it('assigns five distinct animation motions across options', () => {
     render(<WorkingAnimationCadMockupsPage />)
 
     const motions = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'motion'),
     )
+
+    expect(new Set(motions).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns five distinct animation continuities across options', () => {
+    render(<WorkingAnimationCadMockupsPage />)
+
     const continuities = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'continuity'),
     )
+
+    expect(new Set(continuities).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns five distinct surface treatments across options', () => {
+    render(<WorkingAnimationCadMockupsPage />)
+
     const surfaces = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'surface'),
     )
 
-    expect(new Set(motions).size).toBe(EXPECTED_OPTIONS.length)
-    expect(new Set(continuities).size).toBe(EXPECTED_OPTIONS.length)
     expect(new Set(surfaces).size).toBe(EXPECTED_OPTIONS.length)
   })
 
-  it('keeps every option off muted grey text and above the 10.5px floor', () => {
+  it('keeps declared font sizes above 10.5px avoiding cad-ink-3 across options', () => {
     render(<WorkingAnimationCadMockupsPage />)
 
     for (const option of EXPECTED_OPTIONS) {

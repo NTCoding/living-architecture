@@ -34,8 +34,8 @@ afterEach(() => {
   removeFactoryFixture(last)
 })
 
-describe('factory document write guards', () => {
-  it('answers a stale revision with the revision the document holds and keeps the document', async () => {
+describe('createFactoryApp document write guards', () => {
+  it('returns 409 conflict with current revision preserving stored document on stale write', async () => {
     const { running } = await fixture()
     const read = await parseJsonBody(
       documentSchema,

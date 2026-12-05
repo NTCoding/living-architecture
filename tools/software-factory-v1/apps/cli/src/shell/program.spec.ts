@@ -83,12 +83,12 @@ async function seedEpic(): Promise<GitPrdStorageOptions> {
       questions: [],
       agentRequests: [],
     },
-    { isNew: true },
+    { kind: 'create-new' },
   )
   return { artifactsDirectory }
 }
 
-describe('factory-plan command output', () => {
+describe('runFactoryPlan', () => {
   const stdoutLines: string[] = []
   const stderrLines: string[] = []
 
@@ -120,14 +120,23 @@ describe('factory-plan command output', () => {
     expect(stdoutLines.at(0)).toContain('Please add the sandbox plan.')
   })
 
-  it('lists every thread when no filter is given, and the threads of one epic when only --epic is given', async () => {
+  it('lists every thread across epics when no filter flags are given', async () => {
     const options = await seedEpic()
     const environment = { FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }
 
     const allCode = await runFactoryPlan(environment, ['threads', 'list'])
+
+    expect(allCode).toBe(0)
+    expect(stdoutLines.join('\n')).toContain('thread-1 · prd · open · attached')
+  })
+
+  it('filters threads by epic when only --epic is passed', async () => {
+    const options = await seedEpic()
+    const environment = { FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }
+
     const epicCode = await runFactoryPlan(environment, ['threads', 'list', '--epic', EPIC_SLUG])
 
-    expect([allCode, epicCode]).toStrictEqual([0, 0])
+    expect(epicCode).toBe(0)
     expect(stdoutLines.join('\n')).toContain('thread-1 · prd · open · attached')
   })
 
@@ -145,7 +154,7 @@ describe('factory-plan command output', () => {
     expect(stdoutLines).toStrictEqual(['No comment threads found.'])
   })
 
-  it('replies to a thread as the agent and writes the message to the threads file', async () => {
+  it('appends an agent reply to threads.yml for a comment thread', async () => {
     const options = await seedEpic()
 
     const exitCode = await runFactoryPlan({ FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }, [
@@ -164,7 +173,7 @@ describe('factory-plan command output', () => {
     ).toContain('Adding it to the delivery plan.')
   })
 
-  it('records an agent edit and writes it to the threads file', async () => {
+  it('writes a recorded agent edit notice to threads.yml', async () => {
     const options = await seedEpic()
 
     const exitCode = await runFactoryPlan({ FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }, [
@@ -186,7 +195,7 @@ describe('factory-plan command output', () => {
     ).toContain('Added scope.')
   })
 
-  it('shows every epic with its stage and open planning work', async () => {
+  it('prints each epic with stage alongside open thread/edit counts', async () => {
     const options = await seedEpic()
 
     const exitCode = await runFactoryPlan({ FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }, [
@@ -259,19 +268,33 @@ describe('factory-plan command output', () => {
     expect(stderrLines.at(0)).toContain('factory-plan:')
   })
 
-  it('lets commander answer help and reject an unknown command', async () => {
+  it('exits 0 when invoked with --help', async () => {
     const options = await seedEpic()
     const environment = { FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }
 
     const helpCode = await runFactoryPlan(environment, ['--help'])
-    const unknownCode = await runFactoryPlan(environment, ['missing'])
 
-    expect([helpCode, unknownCode]).toStrictEqual([0, 1])
+    expect(helpCode).toBe(0)
   })
 
-  it('formats empty collections and a failure that is not an error object', () => {
+  it('exits 1 when invoked with an unknown subcommand', async () => {
+    const options = await seedEpic()
+    const environment = { FACTORY_ARTIFACTS_DIR: options.artifactsDirectory }
+
+    const unknownCode = await runFactoryPlan(environment, ['missing'])
+
+    expect(unknownCode).toBe(1)
+  })
+
+  it('returns empty-threads message from formatThreadLines when given empty array', () => {
     expect(formatThreadLines([])).toBe('No comment threads found.')
+  })
+
+  it('returns empty-epics message from formatEpicStatusLines when given empty array', () => {
     expect(formatEpicStatusLines([])).toBe('No epics found.')
+  })
+
+  it('formats a non-Error failure value returning exit code 1', () => {
     expect(reportFactoryPlanFailure('plain words')).toBe(1)
   })
 

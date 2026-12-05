@@ -3,8 +3,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
+import type {
+  DeliveryTicketDraft,
+  TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import {
-  JsonFileIssueTrackerAdapter,
+  ensureJsonIssueTicket,
   readIssueFixturesFile,
   writeIssueFixturesFile,
 } from '@software-factory/issue-tracking-use-cases/node'
@@ -72,7 +76,7 @@ interface SeededPlanningCompleteEpic {
   readonly artifactsDirectory: string
   readonly issuesFilePath: string
   readonly storage: GitFilesystemPlanningStorageClient
-  readonly issueTracker: JsonFileIssueTrackerAdapter
+  readonly createDeliveryTicket: (draft: DeliveryTicketDraft) => Promise<TrackedTicket>
   readonly highestCanonicalIssueNumber: number
 }
 
@@ -132,14 +136,14 @@ async function seedPlanningCompleteEpic(
       questions: [],
       agentRequests: seed.agentRequests ?? [],
     },
-    { isNew: true },
+    { kind: 'create-new' },
   )
 
   return {
     artifactsDirectory,
     issuesFilePath,
     storage,
-    issueTracker: new JsonFileIssueTrackerAdapter(issuesFilePath),
+    createDeliveryTicket: async (draft) => ensureJsonIssueTicket(issuesFilePath, draft),
     highestCanonicalIssueNumber: Math.max(
       ...canonicalIssues.tickets.map((ticket) => ticket.number),
     ),
@@ -164,7 +168,7 @@ describe('runMockAgentOnce', () => {
 
     const moves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -195,14 +199,14 @@ describe('runMockAgentOnce', () => {
     ])
   })
 
-  it('writes each issue number beside its deliverable heading and records it on the epic', async () => {
+  it('records created issue numbers inside delivery headings alongside epic snapshot', async () => {
     const seeded = await seedPlanningCompleteEpic()
     const expectedFirst = seeded.highestCanonicalIssueNumber + 1
     const expectedSecond = seeded.highestCanonicalIssueNumber + 2
 
     await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -223,14 +227,14 @@ describe('runMockAgentOnce', () => {
     const seeded = await seedPlanningCompleteEpic()
     await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
 
     const secondMoves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:01:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -247,7 +251,9 @@ describe('runMockAgentOnce', () => {
     const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
     const seed = createCanonicalPlanningFixtures()
     const targetEpic = firstCanonicalEpic()
-    const issueTracker = new JsonFileIssueTrackerAdapter(path.join(root, 'issues.json'))
+    const issuesFilePath = path.join(root, 'issues.json')
+    const createDeliveryTicket = async (draft: DeliveryTicketDraft): Promise<TrackedTicket> =>
+      ensureJsonIssueTicket(issuesFilePath, draft)
     await storage.saveEpicRecord(
       {
         epic: targetEpic,
@@ -257,7 +263,7 @@ describe('runMockAgentOnce', () => {
         questions: [],
         agentRequests: [],
       },
-      { isNew: true },
+      { kind: 'create-new' },
     )
 
     const notify = new NotifyAgentOfDocumentEdits(new EpicRepository(storage))
@@ -269,7 +275,7 @@ describe('runMockAgentOnce', () => {
 
     const initialMoves = await runMockAgentOnce({
       artifactsDirectory,
-      issueTracker,
+      createDeliveryTicket,
       nowIso: '2026-12-03T11:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -277,7 +283,7 @@ describe('runMockAgentOnce', () => {
 
     const completedMoves = await runMockAgentOnce({
       artifactsDirectory,
-      issueTracker,
+      createDeliveryTicket,
       nowIso: '2026-12-03T11:00:05.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -299,7 +305,7 @@ describe('runMockAgentOnce', () => {
 
     const moves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -316,7 +322,7 @@ describe('runMockAgentOnce', () => {
 
     const moves = await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -338,7 +344,7 @@ describe('runMockAgentOnce', () => {
 
     await runMockAgentOnce({
       artifactsDirectory: seeded.artifactsDirectory,
-      issueTracker: seeded.issueTracker,
+      createDeliveryTicket: seeded.createDeliveryTicket,
       nowIso: '2026-12-03T10:00:00.000Z',
       stageWriting: scriptedStageWriting(),
     })
@@ -349,7 +355,7 @@ describe('runMockAgentOnce', () => {
     ])
   })
 
-  it('opens no issue and serves no move for a delivery document nobody has written', async () => {
+  it('takes no action leaving task-creation request untouched when delivery status is missing', async () => {
     const seeded = await seedPlanningCompleteEpic({
       agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
       deliveryStatus: 'missing',
@@ -368,7 +374,7 @@ describe('runMockAgentOnce', () => {
     ])
   })
 
-  it('opens no issue and serves no move for an epic that holds no delivery document', async () => {
+  it('takes no action leaving task-creation request untouched when epic lacks delivery document', async () => {
     const seeded = await seedPlanningCompleteEpic({
       agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
       withoutDeliveryDocument: true,

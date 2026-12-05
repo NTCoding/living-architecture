@@ -124,7 +124,7 @@ const ROUND_CARRYING_A_FIRST_ATTEMPT: QuestionnaireView = {
 }
 
 describe('QuestionnairePanel', () => {
-  it('shows the questions of the stage and nothing between the header and the first question', () => {
+  it('renders stage questions omitting any first-attempt block below header', () => {
     render(
       <QuestionnairePanel
         questionnaire={ROUND_CARRYING_A_FIRST_ATTEMPT}
@@ -145,7 +145,7 @@ describe('QuestionnairePanel', () => {
     )
   })
 
-  it('keeps every question whole and every box four lines tall when the labels wrap', () => {
+  it('preserves untruncated question labels setting four-line textareas when wrapped', () => {
     render(
       <QuestionnairePanel
         questionnaire={OPENING_ROUND_WITH_WRAPPING_QUESTIONS}
@@ -163,7 +163,7 @@ describe('QuestionnairePanel', () => {
     }
   })
 
-  it('heads the panel with the stage and counts the questions of its round', () => {
+  it('displays stage heading summarizing the open question count', () => {
     render(
       <QuestionnairePanel
         questionnaire={CURRENT_ROUND}
@@ -178,7 +178,7 @@ describe('QuestionnairePanel', () => {
     expect(screen.getByRole('textbox', { name: 'Why does it matter?' })).toBeVisible()
   })
 
-  it('keeps 6.5px under a question and 22.75px between questions, as the mockup does', () => {
+  it('applies token spacing classes under question labels or between sections', () => {
     const { container } = render(
       <QuestionnairePanel
         questionnaire={CURRENT_ROUND}
@@ -195,7 +195,7 @@ describe('QuestionnairePanel', () => {
     )
   })
 
-  it('asks only the questions still open in a round that was partly answered, and counts the answer', () => {
+  it('displays only remaining unanswered questions updating the answered count line', () => {
     render(
       <QuestionnairePanel
         questionnaire={HALF_ANSWERED_ROUND}
@@ -221,7 +221,7 @@ describe('QuestionnairePanel', () => {
     expect(screen.getByText('Two more answers and I can write the draft.')).toBeVisible()
   })
 
-  it('asks the follow-ups on their own, with no row for the answers already sent and no round named', () => {
+  it('renders follow-up questions omitting prior answers or round labels', () => {
     const { container } = render(
       <QuestionnairePanel
         questionnaire={FOLLOW_UP_ROUND}
@@ -352,7 +352,7 @@ describe('QuestionnairePanel', () => {
     expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toBeDisabled()
   })
 
-  it('shows no boxes once every round of the stage was sent, and no row for what was sent', () => {
+  it('renders zero textboxes once every round is sent omitting prior sent rows', () => {
     const { container } = render(
       <QuestionnairePanel
         questionnaire={{ ...FOLLOW_UP_ROUND, currentRound: undefined }}
@@ -469,7 +469,7 @@ describe('resolveQuestionnaireView', () => {
     ],
   }
 
-  it('names the stage the reader is on and the round it is asking', () => {
+  it('returns active stage info paired with current round details', () => {
     expect(
       resolveQuestionnaireView({
         questions: [ASKED_AGAIN],

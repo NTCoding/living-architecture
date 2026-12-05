@@ -1,4 +1,4 @@
-export { MastraSqliteTelemetryAdapter } from './features/execution-telemetry/adapters/mastra/mastra-sqlite-telemetry-adapter'
+export { MastraSqliteTelemetryLoader } from './features/execution-telemetry/data-access/execution-telemetry/mastra-sqlite-telemetry-loader'
 export { MastraSqliteClient } from './infra/external-clients/mastra-sqlite/mastra-sqlite-client'
 export {
   MastraRowParseError,

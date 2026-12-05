@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { FactoryChangeWatcher } from '../../../../infra/external-clients/factory-changes/factory-change-watcher'
+import { NodeFsWatcher } from '../../../../infra/external-clients/node-fs-watcher/node-fs-watcher'
 import { streamFactoryEvents } from './entrypoint'
 
-const openWatchers: FactoryChangeWatcher[] = []
+const openWatchers: NodeFsWatcher[] = []
 
 afterEach(() => {
   const watcher = openWatchers.pop()
@@ -12,10 +12,10 @@ afterEach(() => {
   watcher.stop()
 })
 
-function createWatcher(): { readonly watcher: FactoryChangeWatcher; readonly change: () => void } {
+function createWatcher(): { readonly watcher: NodeFsWatcher; readonly change: () => void } {
   const listeners: (() => void)[] = []
-  const watcher = new FactoryChangeWatcher(
-    { planningDirectory: '/planning', telemetryDatabasePath: '/telemetry.db' },
+  const watcher = new NodeFsWatcher(
+    { directoryPath: '/planning', polledFilePath: '/telemetry.db' },
     {
       watchDirectory: (_directory, onChange) => {
         listeners.push(onChange)

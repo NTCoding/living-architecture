@@ -1,7 +1,6 @@
 export {
   ATTENTION_DEEP_LINK_SCREENS,
   ATTENTION_ITEM_KINDS,
-  parseInboxSnapshot,
   type AttentionDeepLink,
   type AttentionDeepLinkScreen,
   type AttentionItem,
@@ -9,7 +8,7 @@ export {
   type ChangeRequestReadyAttentionItem,
   type ExecutionAnomalyAttentionItem,
   type ExecutionSuspendedAttentionItem,
-  type InboxSnapshot,
   type PrdAgentReplyAttentionItem,
   type StageApprovalReadyAttentionItem,
-} from './published-language/inbox-contracts'
+} from './published-language/attention-item'
+export { parseInboxSnapshot, type InboxSnapshot } from './published-language/inbox-snapshot'

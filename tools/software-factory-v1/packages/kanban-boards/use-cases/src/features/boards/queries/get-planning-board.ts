@@ -1,11 +1,9 @@
-import {
-  projectPlanningBoard,
-  type BoardSourcePort,
-} from '@software-factory/kanban-boards-domain-model'
+import { PlanningBoardView } from '@software-factory/kanban-boards-domain-model'
 import type {
   PlanningBoard,
   PlanningBoardGrouping,
 } from '@software-factory/kanban-boards-published-language'
+import type { PlanningBoardSourceReader } from './board-source-snapshot'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetPlanningBoardInput {
@@ -19,12 +17,12 @@ export interface PlanningBoardQueryModel {
 
 /** @riviere-role query-model-use-case */
 export class GetPlanningBoard {
-  constructor(private readonly source: BoardSourcePort) {}
+  constructor(private readonly source: PlanningBoardSourceReader) {}
 
   async execute(input: GetPlanningBoardInput): Promise<PlanningBoardQueryModel> {
-    const epics = await this.source.listEpicSummaries()
+    const snapshot = await this.source.loadPlanningEpics()
     return {
-      board: projectPlanningBoard(epics, input.grouping),
+      board: PlanningBoardView.fromEpics(snapshot.epics, input.grouping).toSnapshot(),
     }
   }
 }

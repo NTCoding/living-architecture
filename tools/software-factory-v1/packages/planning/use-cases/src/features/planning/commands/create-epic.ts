@@ -3,11 +3,9 @@ import {
   EpicCode,
   EpicSlug,
   type EpicSnapshot,
-  type EpicSummary,
   type PlanningDocumentSnapshot,
 } from '@software-factory/planning-published-language'
 import type { EpicRepository } from '../data-access/planning/epic-repository'
-import type { EpicListLoader } from '../data-access/planning/planning-query-loaders'
 
 /** @riviere-role command-use-case-input */
 export interface CreateEpicInput {
@@ -24,9 +22,10 @@ export interface CreateEpicResult {
   readonly documents: readonly PlanningDocumentSnapshot[]
 }
 
-function nextEpicCode(existingEpics: readonly EpicSummary[]): string {
+function nextEpicCode(existingEpics: readonly Epic[]): string {
   const maxNumber = existingEpics.reduce(
-    (highest, epic) => Math.max(highest, Number.parseInt(epic.code.replace('EP-', ''), 10)),
+    (highest, epic) =>
+      Math.max(highest, Number.parseInt(epic.toSnapshot().code.replace('EP-', ''), 10)),
     0,
   )
   return EpicCode.fromNumber(maxNumber + 1).toString()
@@ -34,19 +33,15 @@ function nextEpicCode(existingEpics: readonly EpicSummary[]): string {
 
 /** @riviere-role command-use-case */
 export class CreateEpic {
-  constructor(
-    private readonly epics: EpicRepository,
-    private readonly epicList: EpicListLoader,
-  ) {}
+  constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: CreateEpicInput): Promise<CreateEpicResult> {
     const slug = (
       input.slug === undefined ? EpicSlug.fromTitle(input.title) : EpicSlug.parse(input.slug)
     ).toString()
-    const existingList = await this.epicList.load()
     const code =
       input.code === undefined
-        ? nextEpicCode(existingList.epics)
+        ? nextEpicCode(await this.epics.load())
         : EpicCode.parse(input.code).toString()
     const nowIso = input.nowIso ?? new Date().toISOString()
     const epic = Epic.createNew({

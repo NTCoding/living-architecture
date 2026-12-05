@@ -50,7 +50,7 @@ function wordingsOffered(body: string): readonly string[] {
   )
 }
 
-describe('the wording the agent proposes', () => {
+describe('proposalForDraft', () => {
   it('offers the two clauses of a sentence the person wrote as two wordings', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     const proposal = proposalFor({
@@ -225,7 +225,7 @@ function firstAttemptFrom(paragraph: string, stage: PlanningStage): AgentFirstAt
   return attempt
 }
 
-describe('the quote the first attempt is titled with', () => {
+describe('openingFirstAttempt title formatting', () => {
   it('shortens a phrase at a place a phrase ends, rather than in the middle of one', () => {
     const attempt = firstAttemptFrom(
       'The maintainer who runs this repository alone, and today they scroll every epic to find the one waiting on them.',
@@ -255,7 +255,7 @@ describe('the quote the first attempt is titled with', () => {
   })
 })
 
-describe('the quote a follow-up is asked with', () => {
+describe('followUpQuestions', () => {
   const LONG_ANSWER =
     'Every morning, and again after the agents have run overnight, I read every epic on the board to find the one that is waiting on me.'
 
@@ -285,7 +285,7 @@ describe('the quote a follow-up is asked with', () => {
 const LONG_URL =
   'https://example.com/a-path-that-goes-on-longer-than-the-phrase-the-block-has-room-for'
 
-describe('the first attempt a stage without a document before it cannot make', () => {
+describe('openingFirstAttempt missing source errors', () => {
   it('refuses to attempt the work when there is no document before it', () => {
     expect(() =>
       openingFirstAttempt({ stage: 'solution-exploration', previousMarkdown: undefined }),

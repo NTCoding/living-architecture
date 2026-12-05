@@ -1,12 +1,17 @@
-import type { DeliveryTicketCreationPort } from '@software-factory/issue-tracking-domain-model'
+import {
+  IssueTrackerUnavailableError,
+  type DeliveryTicketDraft,
+  type TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import {
   CreateDeliveryPlanTickets,
   GitHubCliClient,
-  GitHubCliIssueTrackerAdapter,
+  GitHubCliUnavailableError,
+  type GitHubIssueRecord,
 } from '@software-factory/issue-tracking-use-cases'
 import {
   createGhCommandRunner,
-  JsonFileIssueTrackerAdapter,
+  ensureJsonIssueTicket,
 } from '@software-factory/issue-tracking-use-cases/node'
 import {
   CompleteAgentRequest,
@@ -100,7 +105,7 @@ async function nextMoveFor(
  */
 export async function runMockAgentOnce(input: {
   readonly artifactsDirectory: string
-  readonly issueTracker: DeliveryTicketCreationPort
+  readonly createDeliveryTicket: (draft: DeliveryTicketDraft) => Promise<TrackedTicket>
   readonly nowIso: string
   readonly stageWriting: StageWriting
 }): Promise<readonly string[]> {
@@ -117,7 +122,7 @@ export async function runMockAgentOnce(input: {
     recordAgentEdit: new RecordAgentEdit(epics),
     completeAgentRequest: new CompleteAgentRequest(epics),
     linkGithubIssues: new LinkEpicGithubIssues(epics),
-    createDeliveryPlanTickets: new CreateDeliveryPlanTickets(input.issueTracker),
+    createDeliveryPlanTickets: new CreateDeliveryPlanTickets(input.createDeliveryTicket),
     stageWriting: input.stageWriting,
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
   }
@@ -128,19 +133,51 @@ export async function runMockAgentOnce(input: {
   return moves.filter((move): move is string => move !== undefined)
 }
 
-function deliveryTicketWriter(options: MockAgentOptions): DeliveryTicketCreationPort {
-  return options.issueTracker === 'fixture'
-    ? new JsonFileIssueTrackerAdapter(options.issuesFilePath)
-    : new GitHubCliIssueTrackerAdapter(new GitHubCliClient(createGhCommandRunner()))
+function toTrackedTicket(record: GitHubIssueRecord): TrackedTicket {
+  return {
+    number: record.number,
+    title: record.title,
+    state: record.state === 'OPEN' ? 'open' : 'closed',
+    url: record.url,
+    ...(record.milestone === null ? {} : { milestoneTitle: record.milestone.title }),
+    labels: record.labels.map((label) => label.name),
+    updatedAt: record.updatedAt,
+  }
+}
+
+function deliveryTicketWriter(
+  options: MockAgentOptions,
+): (draft: DeliveryTicketDraft) => Promise<TrackedTicket> {
+  if (options.issueTracker === 'fixture') {
+    return async (draft) => ensureJsonIssueTicket(options.issuesFilePath, draft)
+  }
+  const client = new GitHubCliClient(createGhCommandRunner())
+  return async (draft) => {
+    try {
+      return toTrackedTicket(
+        await client.ensureIssue({
+          title: draft.title,
+          body: draft.body,
+          milestoneTitle: draft.milestoneTitle,
+          labels: draft.labels,
+        }),
+      )
+    } catch (error) {
+      if (error instanceof GitHubCliUnavailableError) {
+        throw new IssueTrackerUnavailableError(error.reason)
+      }
+      throw error
+    }
+  }
 }
 
 export function startMockAgent(options: MockAgentOptions): void {
   const stageWriting = stageWritingFromEnvironment()
-  const issueTracker = deliveryTicketWriter(options)
+  const createDeliveryTicket = deliveryTicketWriter(options)
   const tick = (): void => {
     void runMockAgentOnce({
       artifactsDirectory: options.artifactsDirectory,
-      issueTracker,
+      createDeliveryTicket,
       nowIso: new Date().toISOString(),
       stageWriting,
     })

@@ -70,4 +70,21 @@ describe('WritePlanningDocument', () => {
 
     expect(written.document.status).toBe('draft')
   })
+
+  it('defaults updatedAt timestamp when nowIso is omitted', async () => {
+    const { epics, documentLoader } = setupStack()
+    const unwritten = await new ReadPlanningDocument(documentLoader).execute({
+      epicSlug: EPIC_SLUG,
+      docType: 'problem-definition',
+    })
+
+    const written = await new WritePlanningDocument(epics).execute({
+      epicSlug: EPIC_SLUG,
+      docType: 'problem-definition',
+      markdown: ['# Problem Definition: Cross-Repo Graph Linking', '', '## Who'].join('\n'),
+      expectedRevision: unwritten.document.revision,
+    })
+
+    expect(written.document.updatedAt.endsWith('Z')).toBe(true)
+  })
 })

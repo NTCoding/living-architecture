@@ -2,8 +2,8 @@ export {
   GitFilesystemPlanningStorageClient,
   resolveGitPrdArtifactsDirectory,
   type GitPrdStorageOptions,
-} from './infra/external-clients/planning-storage/git-filesystem-planning-storage-client'
+} from './features/planning/data-access/planning/git-filesystem-planning-storage-client'
 export {
   readGitPrdQuestionsFiles,
   writeGitPrdQuestionsFiles,
-} from './infra/external-clients/planning-storage/git-prd-questions-file'
+} from './features/planning/data-access/planning/git-prd-questions-file'

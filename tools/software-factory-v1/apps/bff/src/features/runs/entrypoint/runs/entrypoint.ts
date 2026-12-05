@@ -1,11 +1,15 @@
 import { ExecutionRunNotFoundError } from '@software-factory/execution-telemetry-domain-model'
 import {
-  type GetRunSpansAndTokens,
-  type GetRunToolCalls,
-  type GetRunTranscripts,
-  type ListExecutionRuns,
+  ExecutionTelemetryLoader,
+  GetRunSpansAndTokens,
+  GetRunToolCalls,
+  GetRunTranscripts,
+  ListExecutionRuns,
+  type ExecutionTelemetryReader,
 } from '@software-factory/execution-telemetry-use-cases'
 import { InvalidRunIdError } from '@software-factory/execution-telemetry-published-language'
+import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
+import type { ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import {
   errorResponse,
@@ -17,22 +21,29 @@ import {
 
 /** @riviere-role command-use-case-input */
 export interface RunsEntrypointInput {
-  readonly listExecutionRuns: ListExecutionRuns
-  readonly getRunSpansAndTokens: GetRunSpansAndTokens
-  readonly getRunToolCalls: GetRunToolCalls
-  readonly getRunTranscripts: GetRunTranscripts
+  readonly telemetry: ExecutionTelemetryReader
+  readonly listEpics: ListEpics
+  readonly issueTracker: IssueTrackerReader
 }
 
 /** @riviere-role http-entrypoint */
 export function createRunsListEntrypoint(
   input: RunsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const listExecutionRuns = new ListExecutionRuns(
+    new ExecutionTelemetryLoader({
+      listRunSummaries: async () => (await input.telemetry.loadRunSummaries()).runs,
+      attribution: {
+        listEpics: async () => (await input.listEpics.execute({})).epics,
+        listTicketsByNumbers: async (numbers) =>
+          (await input.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      },
+    }),
+  )
   return async (context) => {
     try {
       const epicSlug = context.req.query('epic')
-      const result = await input.listExecutionRuns.execute(
-        epicSlug === undefined ? {} : { epicSlug },
-      )
+      const result = await listExecutionRuns.execute(epicSlug === undefined ? {} : { epicSlug })
       return okResponse(context, result.runs)
     } catch (error) {
       return unexpectedErrorResponse(context, error)
@@ -44,13 +55,14 @@ export function createRunsListEntrypoint(
 export function createRunSpansEntrypoint(
   input: RunsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const getRunSpansAndTokens = new GetRunSpansAndTokens(input.telemetry)
   return async (context) => {
     const runId = readRequiredParameter(context, 'runId')
     if (!runId.found) {
       return runId.response
     }
     try {
-      const result = await input.getRunSpansAndTokens.execute({
+      const result = await getRunSpansAndTokens.execute({
         runId: runId.value,
       })
       return okResponse(context, result.spansAndTokens)
@@ -64,13 +76,14 @@ export function createRunSpansEntrypoint(
 export function createRunToolCallsEntrypoint(
   input: RunsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const getRunToolCalls = new GetRunToolCalls(input.telemetry)
   return async (context) => {
     const runId = readRequiredParameter(context, 'runId')
     if (!runId.found) {
       return runId.response
     }
     try {
-      const result = await input.getRunToolCalls.execute({ runId: runId.value })
+      const result = await getRunToolCalls.execute({ runId: runId.value })
       return okResponse(context, result.toolCalls)
     } catch (error) {
       return telemetryFailureResponse(context, error)
@@ -82,6 +95,7 @@ export function createRunToolCallsEntrypoint(
 export function createRunTranscriptsEntrypoint(
   input: RunsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const getRunTranscripts = new GetRunTranscripts(input.telemetry)
   return async (context) => {
     const runId = readRequiredParameter(context, 'runId')
     if (!runId.found) {
@@ -89,7 +103,7 @@ export function createRunTranscriptsEntrypoint(
     }
     const agentId = context.req.query('agentId')
     try {
-      const result = await input.getRunTranscripts.execute(
+      const result = await getRunTranscripts.execute(
         agentId === undefined ? { runId: runId.value } : { runId: runId.value, agentId },
       )
       return okResponse(context, result.transcripts)

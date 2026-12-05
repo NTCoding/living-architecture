@@ -20,8 +20,8 @@ function renderPanel(availability: FactoryMilestoneTicketsData['availability']):
   render(<MilestoneTicketsPanel data={ticketsData(availability)} loading={false} />)
 }
 
-describe('milestone tickets panel tracker status', () => {
-  it('puts the tracker status and its counts on a card instead of the page background', () => {
+describe('MilestoneTicketsPanel', () => {
+  it('places tracker status beside its summary counts inside a glass panel card', () => {
     renderPanel({ status: 'available' })
 
     const status = screen.getByText('GITHUB ISSUE TRACKER · CONNECTED')

@@ -114,7 +114,7 @@ describe('SendPlanningStageAnswers', () => {
     ).rejects.toBeInstanceOf(PlanningStageQuestionsNotFoundError)
   })
 
-  it('returns the questions of the epic workspace and counts the unanswered ones in the rail', async () => {
+  it('includes stage questions with unanswered counts on the epic workspace', async () => {
     const { workspaceLoader } = setupStack()
 
     const workspace = await new GetEpicWorkspace(workspaceLoader).execute({ epicSlug: EPIC_SLUG })
@@ -129,7 +129,7 @@ describe('SendPlanningStageAnswers', () => {
     })
   })
 
-  it('drops the questions of the stage once its artefact exists and says the artefact is there', async () => {
+  it('retires stage questions once the stage artefact is written transitioning phase to drafting', async () => {
     const { epics, workspaceLoader } = setupStack()
     const workspace = await new GetEpicWorkspace(workspaceLoader).execute({ epicSlug: EPIC_SLUG })
     const problemDefinition = must(

@@ -182,8 +182,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('the workspace row layout', () => {
-  it('lays the stage rail, the prose measure and the margin seat out in five token-driven tracks', async () => {
+describe('EpicStageDocsPanel', () => {
+  it('renders stage rail, prose measure, margin seat across five token-driven grid tracks', async () => {
     renderPanel(await WORKSPACE)
     const slots = Array.from({ length: rowSlotCount() }, (_unused, index) => rowSlot(index))
 
@@ -239,7 +239,7 @@ describe('the workspace row layout', () => {
   })
 })
 
-describe('the comment margin in a narrow row', () => {
+describe('EpicStageDocsPanel responsive margin', () => {
   it('keeps the margin on the page in the row a 1280 window gives the workspace', async () => {
     renderPanel(await WORKSPACE)
 
@@ -252,7 +252,7 @@ describe('the comment margin in a narrow row', () => {
     }).toStrictEqual({ margin: true, openState: 'true', plates: 2 })
   })
 
-  it('gives the margin seat back to the prose and keeps the control that opens it again', async () => {
+  it('collapses margin seat in narrow rows keeping expand control visible', async () => {
     renderPanel(await WORKSPACE)
     reportRowWidth(WIDE_ROW_WIDTH)
     const heldOpen = marginOpenState()

@@ -23,8 +23,8 @@ const QUESTIONS = {
   ],
 }
 
-describe('planning questions', () => {
-  it('parses a stage of answered and unanswered questions', () => {
+describe('parsePlanningStageQuestions', () => {
+  it('parses answered alongside unanswered stage questions', () => {
     const parsed = parsePlanningStageQuestions(QUESTIONS)
 
     expect(parsed.success).toBe(true)
@@ -83,7 +83,7 @@ describe('planning questions', () => {
     expect(parsed.success).toBe(false)
   })
 
-  it('parses a question with no options and no answer', () => {
+  it('parses an unasked question omitting options plus answer', () => {
     const parsed = parsePlanningQuestion({ id: 'Q1', round: 2, question: 'Why does it matter?' })
 
     expect(parsed.success && parsed.data.options).toBeUndefined()

@@ -1,9 +1,10 @@
 import { Epic } from '@software-factory/planning-domain-model'
 import {
+  computeEpicRecordRevision,
   StorageDuplicateEpicError,
   StorageRevisionConflictError,
   type PlanningStorageClient,
-} from '../../../../infra/external-clients/planning-storage/planning-storage-client'
+} from './planning-storage-client'
 import { DuplicateEpicError } from './duplicate-epic-error'
 import { EpicNotFoundError } from './epic-not-found-error'
 import { EpicRevisionConflictError } from './epic-revision-conflict-error'
@@ -12,12 +13,25 @@ import { EpicRevisionConflictError } from './epic-revision-conflict-error'
 export class EpicRepository {
   constructor(private readonly storage: PlanningStorageClient) {}
 
+  async load(): Promise<Epic[]> {
+    const records = await this.storage.listEpicRecords()
+    return records.map((record) =>
+      Epic.rehydrate({
+        ...record,
+        loadedRevision: computeEpicRecordRevision(record),
+      }),
+    )
+  }
+
   async loadBySlug(slug: string): Promise<Epic> {
     const record = await this.storage.getEpicRecord(slug)
     if (record === null) {
       throw new EpicNotFoundError(slug)
     }
-    return Epic.rehydrate(record)
+    return Epic.rehydrate({
+      ...record,
+      loadedRevision: computeEpicRecordRevision(record),
+    })
   }
 
   async saveNew(epic: Epic): Promise<void> {
@@ -31,7 +45,7 @@ export class EpicRepository {
           questions: epic.toQuestionSnapshots(),
           agentRequests: epic.toAgentRequestSnapshots(),
         },
-        { isNew: true },
+        { kind: 'create-new' },
       )
     } catch (error) {
       if (error instanceof StorageDuplicateEpicError) {
@@ -52,7 +66,11 @@ export class EpicRepository {
           questions: epic.toQuestionSnapshots(),
           agentRequests: epic.toAgentRequestSnapshots(),
         },
-        { expectedDocumentRevisions: epic.pendingDocumentRevisions() },
+        {
+          kind: 'update-existing',
+          expectedEpicRevision: epic.expectedRevision(),
+          expectedDocumentRevisions: epic.pendingDocumentRevisions(),
+        },
       )
     } catch (error) {
       if (error instanceof StorageRevisionConflictError) {

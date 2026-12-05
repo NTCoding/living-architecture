@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { parseDeliveryMilestones } from '@software-factory/issue-tracking-domain-model'
+import { DeliveryPlan } from '@software-factory/issue-tracking-domain-model'
 import type { MilestoneTicketGroup } from '@software-factory/issue-tracking-published-language'
 import type {
   AnsweredPlanningQuestion,
@@ -165,8 +165,7 @@ export function acceptedStageDraft(
 }
 
 function acceptedDeliveryPlan(briefing: StageDraftBriefing, draft: string): string {
-  const milestones = parseDeliveryMilestones({
-    deliveryMarkdown: draft,
+  const milestones = DeliveryPlan.fromMarkdown(draft).matchTickets({
     tickets: [],
     changeRequests: [],
   })

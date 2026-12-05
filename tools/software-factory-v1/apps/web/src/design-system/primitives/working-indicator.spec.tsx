@@ -45,7 +45,7 @@ function animationSeconds(className: string): number {
   return duration === undefined ? 0 : Number(duration.slice(0, -1))
 }
 
-describe('working indicator', () => {
+describe('WorkingIndicator', () => {
   it('renders the label with every variant', () => {
     for (const variant of WORKING_INDICATOR_VARIANTS) {
       const view = render(<WorkingIndicator variant={variant} label="Writing the draft" />)
@@ -62,7 +62,7 @@ describe('working indicator', () => {
     expect(view.container.querySelector('.cad-work-cube-face')).not.toBeNull()
   })
 
-  it('cycles each variant between one and 1.8 seconds so the work is visible from a metre away', () => {
+  it('sets animation cycle durations between 1s through 1.8s across all variants', () => {
     for (const variant of WORKING_INDICATOR_VARIANTS) {
       const seconds = animationSeconds(ANIMATED_CLASS[variant])
 

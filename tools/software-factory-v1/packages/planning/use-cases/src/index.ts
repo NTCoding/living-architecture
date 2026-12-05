@@ -113,14 +113,15 @@ export {
 export {
   createCanonicalPlanningFixtures,
   type PlanningFixtureSeed,
-} from './infra/external-clients/planning-storage/canonical-planning-fixtures'
-export { InMemoryPlanningStorageClient } from './infra/external-clients/planning-storage/in-memory-planning-storage-client'
-export { LocalStoragePlanningStorageClient } from './infra/external-clients/planning-storage/local-storage-planning-storage-client'
+} from './features/planning/data-access/planning/canonical-planning-fixtures'
+export { InMemoryPlanningStorageClient } from './features/planning/data-access/planning/in-memory-planning-storage-client'
+export { LocalStoragePlanningStorageClient } from './features/planning/data-access/planning/local-storage-planning-storage-client'
 export {
+  computeEpicRecordRevision,
   StorageDuplicateEpicError,
   StorageRevisionConflictError,
   type PlanningStorageClient,
-  type SaveEpicRecordOptions,
+  type SaveEpicRecordMode,
   type StoredEpicRecord,
-} from './infra/external-clients/planning-storage/planning-storage-client'
-export type { KeyValueStorage } from './infra/external-clients/planning-storage/storage-port'
+} from './features/planning/data-access/planning/planning-storage-client'
+export type { KeyValueStorage } from './infra/external-clients/browser-storage/key-value-storage'

@@ -27,9 +27,6 @@ export const bffApp = {
           importRules: { importableFrom: 'withinParentLocation' },
         },
       },
-      'adapters/{adapter}': {
-        roles: ['domain-port-adapter'],
-      },
       importRules: {
         allow: {
           root: ['infra'],
@@ -40,11 +37,7 @@ export const bffApp = {
     location('/infra', {
       http: ['http-response-formatter', ...externalClientRoles],
       'external-clients/{client}': externalClientRoles,
-      importRules: {
-        allow: {
-          anySubdomain: ['published-language'],
-        },
-      },
+      importRules: { allow: {} },
     }),
     location('/shell', ['main'], {
       importRules: {

@@ -120,7 +120,7 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
           questions: questions.filter((questions) => questions.epicSlug === epic.slug),
           agentRequests: seed.agentRequests[epic.slug] ?? [],
         },
-        { isNew: true },
+        { kind: 'create-new' },
       ),
     ),
   )

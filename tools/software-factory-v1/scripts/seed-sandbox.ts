@@ -116,7 +116,7 @@ function seedPlanningArtifacts(artifactsDirectory: string): void {
         questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),
         agentRequests: seed.agentRequests[epic.slug] ?? [],
       },
-      { isNew: true },
+      { kind: 'create-new' },
     )
   }
 }

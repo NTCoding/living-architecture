@@ -11,7 +11,7 @@ function renderStage(stage: number): void {
   )
 }
 
-describe('all stages mockups', () => {
+describe('AllStagesMockupsPage', () => {
   it('lists eight stages, one step per document', () => {
     renderStage(4)
 

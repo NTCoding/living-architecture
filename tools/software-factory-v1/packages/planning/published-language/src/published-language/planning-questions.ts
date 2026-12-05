@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PLANNING_STAGES, type PlanningStage } from './planning-enums'
+import { PLANNING_STAGES, type PlanningStage } from './planning-stage'
 
 const planningQuestionOptionSchema = z.object({
   label: z.string().min(1),

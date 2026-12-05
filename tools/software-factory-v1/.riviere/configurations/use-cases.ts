@@ -19,6 +19,8 @@ const queryRoles: RoleName[] = [
 const dataAccessRoles: RoleName[] = [
   'aggregate-repository',
   'query-model-loader',
+  'data-access-storage',
+  'data-access-model',
   'data-access-error',
 ]
 const adapterRoles: RoleName[] = ['domain-port-adapter']
@@ -77,11 +79,7 @@ export const useCases = {
     location('/infra', {
       'external-clients/{client}': {
         roles: externalClientRoles,
-        importRules: {
-          allow: {
-            anySubdomain: ['published-language'],
-          },
-        },
+        importRules: { allow: {} },
       },
       importRules: { allow: {} },
     }),

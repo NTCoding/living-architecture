@@ -65,7 +65,7 @@ const AGENT_WRITING_FIRST_DRAFT = railRow('current', {
   waitingOn: 'agent',
 })
 
-describe('crystallising draft', () => {
+describe('resolveCrystallisingDraft', () => {
   it('shows the sheet while the agent prepares the questions a stage opens on', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
@@ -98,7 +98,7 @@ describe('crystallising draft', () => {
     })
   })
 
-  it('stays off the screen while it waits on you, while drafting, and off every other stage state', () => {
+  it('returns undefined while waiting on user, drafting, completed, locked, or missing row', () => {
     const drafts = [
       resolveCrystallisingDraft({
         row: railRow('current', {
@@ -150,7 +150,7 @@ describe('crystallising draft', () => {
     expect(draft).toBeUndefined()
   })
 
-  it('reads section titles from the real artefact and ignores headings inside a code fence', () => {
+  it('extracts level-two heading titles ignoring headings inside fenced code blocks', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
       activeDocument: {

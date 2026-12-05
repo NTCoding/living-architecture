@@ -101,7 +101,7 @@ function recordingRuntime(epicSlugs: readonly string[]) {
 }
 
 describe('bffCommandOf', () => {
-  it('serves the sandbox it seeded, with the JSON issues and the sandbox telemetry', () => {
+  it('builds BFF args for sandbox artifacts, telemetry database, fixture issues', () => {
     expect(bffCommandOf(planOf(SCRIPTED_SANDBOX_JSON_RUN))).toStrictEqual({
       entrypoint: BFF_ENTRYPOINT,
       args: [
@@ -122,7 +122,7 @@ describe('bffCommandOf', () => {
     })
   })
 
-  it('serves the real PRDs with GitHub issues and no telemetry database', () => {
+  it('builds BFF args for live PRDs with GitHub issues omitting telemetry database', () => {
     expect(bffCommandOf(planOf(['--live']))).toStrictEqual({
       entrypoint: BFF_ENTRYPOINT,
       args: [
@@ -204,7 +204,7 @@ describe('piAgentCommandOf', () => {
 })
 
 describe('announcementOf', () => {
-  it('says which of the three switches is pi, and where to open the epic', () => {
+  it('announces pi agent, sandbox directory, fixture issues, target epic URL', () => {
     const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--port', '4952'])
     expect(announcementOf(plan, ['cross-repo-graph-linking', 'software-factory-ux'])).toStrictEqual(
       [
@@ -230,7 +230,7 @@ describe('announcementOf', () => {
     ])
   })
 
-  it('says the real PRDs and the GitHub issues when the agent is the only pi switch', () => {
+  it('announces real PRDs alongside GitHub issues when pi runs standalone', () => {
     expect(announcementOf(planOf(SCRIPTED_REAL_GITHUB_RUN), [])).toStrictEqual([
       'The factory is up at http://127.0.0.1:4848/.',
       'Agent: pi, started by this run for testing.',
@@ -269,7 +269,7 @@ describe('epicDirectoriesIn', () => {
 })
 
 describe('runFactoryFull', () => {
-  it('seeds the sandbox before it builds and starts anything', () => {
+  it('seeds sandbox before building web app or launching child processes', () => {
     const recording = recordingRuntime(['software-factory-ux'])
     runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     expect(recording.steps).toStrictEqual([
@@ -303,7 +303,7 @@ describe('runFactoryFull', () => {
     expect(recording.launched.map((command) => command.entrypoint)).toStrictEqual([BFF_ENTRYPOINT])
   })
 
-  it('tells the owner where the factory is and which epic to open', () => {
+  it('tells user factory URL, config summary, target epic URL', () => {
     const recording = recordingRuntime(['software-factory-ux'])
     runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     expect(recording.toldLines).toStrictEqual([
@@ -318,7 +318,7 @@ describe('runFactoryFull', () => {
     ])
   })
 
-  it('stops the agent and the BFF when the command is interrupted', () => {
+  it('stops agent then BFF child processes on interrupt signal', () => {
     const recording = recordingRuntime(['software-factory-ux'])
     runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     recording.interruptions[0]?.()
@@ -332,7 +332,7 @@ describe('runFactoryFull', () => {
     expect(recording.stopped).toStrictEqual(['main.ts'])
   })
 
-  it('stops the agent and reports the code when the BFF stops', () => {
+  it('stops agent exiting with failure code when BFF process stops', () => {
     const recording = recordingRuntime(['software-factory-ux'])
     runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     recording.stopListeners[0]?.(1)
@@ -355,7 +355,7 @@ describe('launchedProcessOf', () => {
     expect(await stoppedCodeOf(launched)).toBe(4)
   })
 
-  it('ends cleanly when it stops a process that was still running', async () => {
+  it('resolves with exit code 0 when stopping a still-running child process', async () => {
     const launched = launchedProcessOf(
       spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)']),
     )

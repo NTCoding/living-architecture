@@ -103,76 +103,90 @@ function toPlanningCard(epic: EpicSummary): PlanningBoardCard {
   }
 }
 
-/**
- * @riviere-role domain-service
- * @riviere-role-justification Projects AllEpicsBoard columns from active epic stage, runs, and change requests per ARCH.md placement rules.
- */
-export function projectAllEpicsBoard(input: {
-  readonly epics: readonly EpicSummary[]
-  readonly runs: readonly ExecutionRunSummary[]
-  readonly tickets: readonly TrackedTicket[]
-  readonly changeRequests: readonly ChangeRequest[]
-}): AllEpicsBoard {
-  const ticketByNumber = new Map(input.tickets.map((ticket) => [ticket.number, ticket]))
-  const activeEpics = input.epics.filter((epic) => epic.archiveState === 'active')
-  const cards: readonly AllEpicsCard[] = activeEpics.map((epic) => {
-    const epicRuns = input.runs.filter((run) => run.epicSlug === epic.slug)
-    const epicCrs = input.changeRequests.filter((cr) =>
-      cr.linkedTicketNumbers.some((issueNumber) => epic.githubIssueNumbers.includes(issueNumber)),
-    )
-    const column = classifyActiveEpicColumn(epic, epicRuns, epicCrs)
-    const anomalyRun = epicRuns.find((run) => run.hasAnomaly || run.status === 'suspended')
-    return {
-      slug: epic.slug,
-      code: epic.code,
-      title: epic.title,
-      summary: epic.summary,
-      column,
-      stage: epic.stage,
-      openThreadCount: epic.openThreadCount,
-      mergedTicketCount: countMergedTickets(epic.githubIssueNumbers, ticketByNumber, epicCrs),
-      totalTicketCount: epic.githubIssueNumbers.length,
-      activeRunCount: epicRuns.filter(
-        (run) => run.status === 'running' || run.status === 'suspended',
-      ).length,
-      hasAnomaly: anomalyRun !== undefined,
-      ...(anomalyRun?.anomalySummary === undefined
-        ? {}
-        : { anomalyLabel: anomalyRun.anomalySummary }),
-      updatedAt: epic.updatedAt,
-    }
-  })
-  return {
-    planning: cards.filter((card) => card.column === 'planning'),
-    backlog: cards.filter((card) => card.column === 'backlog'),
-    inProgress: cards.filter((card) => card.column === 'in-progress'),
+/** @riviere-role value-object */
+export class AllEpicsBoardView {
+  declare private readonly brand: 'AllEpicsBoardView'
+
+  private constructor(private readonly snapshot: AllEpicsBoard) {}
+
+  static fromSources(input: {
+    readonly epics: readonly EpicSummary[]
+    readonly runs: readonly ExecutionRunSummary[]
+    readonly tickets: readonly TrackedTicket[]
+    readonly changeRequests: readonly ChangeRequest[]
+  }): AllEpicsBoardView {
+    const ticketByNumber = new Map(input.tickets.map((ticket) => [ticket.number, ticket]))
+    const activeEpics = input.epics.filter((epic) => epic.archiveState === 'active')
+    const cards: readonly AllEpicsCard[] = activeEpics.map((epic) => {
+      const epicRuns = input.runs.filter((run) => run.epicSlug === epic.slug)
+      const epicCrs = input.changeRequests.filter((cr) =>
+        cr.linkedTicketNumbers.some((issueNumber) => epic.githubIssueNumbers.includes(issueNumber)),
+      )
+      const column = classifyActiveEpicColumn(epic, epicRuns, epicCrs)
+      const anomalyRun = epicRuns.find((run) => run.hasAnomaly || run.status === 'suspended')
+      return {
+        slug: epic.slug,
+        code: epic.code,
+        title: epic.title,
+        summary: epic.summary,
+        column,
+        stage: epic.stage,
+        openThreadCount: epic.openThreadCount,
+        mergedTicketCount: countMergedTickets(epic.githubIssueNumbers, ticketByNumber, epicCrs),
+        totalTicketCount: epic.githubIssueNumbers.length,
+        activeRunCount: epicRuns.filter(
+          (run) => run.status === 'running' || run.status === 'suspended',
+        ).length,
+        hasAnomaly: anomalyRun !== undefined,
+        ...(anomalyRun?.anomalySummary === undefined
+          ? {}
+          : { anomalyLabel: anomalyRun.anomalySummary }),
+        updatedAt: epic.updatedAt,
+      }
+    })
+    return new AllEpicsBoardView({
+      planning: cards.filter((card) => card.column === 'planning'),
+      backlog: cards.filter((card) => card.column === 'backlog'),
+      inProgress: cards.filter((card) => card.column === 'in-progress'),
+    })
+  }
+
+  toSnapshot(): AllEpicsBoard {
+    return this.snapshot
   }
 }
 
-/**
- * @riviere-role domain-service
- * @riviere-role-justification Projects active epics into either 5 grouped columns or every sequential planning stage.
- */
-export function projectPlanningBoard(
-  epics: readonly EpicSummary[],
-  grouping: PlanningBoardGrouping,
-): PlanningBoard {
-  const active = epics.filter((epic) => epic.archiveState === 'active')
-  const columns: readonly PlanningBoardColumn[] =
-    grouping === '5-grouped'
-      ? GROUPED_DEFINITIONS.map((group) => ({
-          id: group.id,
-          label: group.label,
-          stages: group.stages,
-          cards: active.filter((epic) => group.stages.includes(epic.stage)).map(toPlanningCard),
-        }))
-      : PLANNING_STAGES.map((stage) => ({
-          id: stage,
-          label: STAGE_LABELS[stage],
-          stages: [stage],
-          cards: active.filter((epic) => epic.stage === stage).map(toPlanningCard),
-        }))
-  return { grouping, columns }
+/** @riviere-role value-object */
+export class PlanningBoardView {
+  declare private readonly brand: 'PlanningBoardView'
+
+  private constructor(private readonly snapshot: PlanningBoard) {}
+
+  static fromEpics(
+    epics: readonly EpicSummary[],
+    grouping: PlanningBoardGrouping,
+  ): PlanningBoardView {
+    const active = epics.filter((epic) => epic.archiveState === 'active')
+    const columns: readonly PlanningBoardColumn[] =
+      grouping === '5-grouped'
+        ? GROUPED_DEFINITIONS.map((group) => ({
+            id: group.id,
+            label: group.label,
+            stages: group.stages,
+            cards: active.filter((epic) => group.stages.includes(epic.stage)).map(toPlanningCard),
+          }))
+        : PLANNING_STAGES.map((stage) => ({
+            id: stage,
+            label: STAGE_LABELS[stage],
+            stages: [stage],
+            cards: active.filter((epic) => epic.stage === stage).map(toPlanningCard),
+          }))
+    return new PlanningBoardView({ grouping, columns })
+  }
+
+  toSnapshot(): PlanningBoard {
+    return this.snapshot
+  }
 }
 
 function collectFinishedTicketNumbers(
@@ -187,53 +201,67 @@ function collectFinishedTicketNumbers(
   ])
 }
 
-/**
- * @riviere-role domain-service
- * @riviere-role-justification Groups the execution runs whose work is still open across the 4 read-only Kanban execution columns, leaving out every run whose ticket is closed or whose pull request was merged.
- */
-export function projectExecutionBoard(input: {
-  readonly runs: readonly ExecutionRunSummary[]
-  readonly tickets: readonly TrackedTicket[]
-  readonly changeRequests: readonly ChangeRequest[]
-}): ExecutionBoard {
-  const finishedTicketNumbers = collectFinishedTicketNumbers(input.tickets, input.changeRequests)
-  const runsStillInProgress = input.runs.filter(
-    (run) => !finishedTicketNumbers.has(run.issueNumber),
-  )
-  return {
-    columns: EXECUTION_BOARD_COLUMNS.map((column) => ({
-      column,
-      label: EXECUTION_COLUMN_LABELS[column],
-      runs: runsStillInProgress.filter((run) => run.boardColumn === column),
-    })),
+/** @riviere-role value-object */
+export class ExecutionBoardView {
+  declare private readonly brand: 'ExecutionBoardView'
+
+  private constructor(private readonly snapshot: ExecutionBoard) {}
+
+  static fromSources(input: {
+    readonly runs: readonly ExecutionRunSummary[]
+    readonly tickets: readonly TrackedTicket[]
+    readonly changeRequests: readonly ChangeRequest[]
+  }): ExecutionBoardView {
+    const finishedTicketNumbers = collectFinishedTicketNumbers(input.tickets, input.changeRequests)
+    const runsStillInProgress = input.runs.filter(
+      (run) => !finishedTicketNumbers.has(run.issueNumber),
+    )
+    return new ExecutionBoardView({
+      columns: EXECUTION_BOARD_COLUMNS.map((column) => ({
+        column,
+        label: EXECUTION_COLUMN_LABELS[column],
+        runs: runsStillInProgress.filter((run) => run.boardColumn === column),
+      })),
+    })
+  }
+
+  toSnapshot(): ExecutionBoard {
+    return this.snapshot
   }
 }
 
-/**
- * @riviere-role domain-service
- * @riviere-role-justification Builds the shipped archive list with merged ticket ratios for completed epics.
- */
-export function projectShippedArchive(input: {
-  readonly epics: readonly EpicSummary[]
-  readonly tickets: readonly TrackedTicket[]
-  readonly changeRequests: readonly ChangeRequest[]
-}): ShippedArchive {
-  const ticketByNumber = new Map(input.tickets.map((ticket) => [ticket.number, ticket]))
-  return {
-    epics: input.epics
-      .filter((epic) => epic.archiveState === 'shipped')
-      .map((epic) => ({
-        slug: epic.slug,
-        code: epic.code,
-        title: epic.title,
-        summary: epic.summary,
-        mergedTicketCount: countMergedTickets(
-          epic.githubIssueNumbers,
-          ticketByNumber,
-          input.changeRequests,
-        ),
-        totalTicketCount: epic.githubIssueNumbers.length,
-        updatedAt: epic.updatedAt,
-      })),
+/** @riviere-role value-object */
+export class ShippedArchiveView {
+  declare private readonly brand: 'ShippedArchiveView'
+
+  private constructor(private readonly snapshot: ShippedArchive) {}
+
+  static fromSources(input: {
+    readonly epics: readonly EpicSummary[]
+    readonly tickets: readonly TrackedTicket[]
+    readonly changeRequests: readonly ChangeRequest[]
+  }): ShippedArchiveView {
+    const ticketByNumber = new Map(input.tickets.map((ticket) => [ticket.number, ticket]))
+    return new ShippedArchiveView({
+      epics: input.epics
+        .filter((epic) => epic.archiveState === 'shipped')
+        .map((epic) => ({
+          slug: epic.slug,
+          code: epic.code,
+          title: epic.title,
+          summary: epic.summary,
+          mergedTicketCount: countMergedTickets(
+            epic.githubIssueNumbers,
+            ticketByNumber,
+            input.changeRequests,
+          ),
+          totalTicketCount: epic.githubIssueNumbers.length,
+          updatedAt: epic.updatedAt,
+        })),
+    })
+  }
+
+  toSnapshot(): ShippedArchive {
+    return this.snapshot
   }
 }

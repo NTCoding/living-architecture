@@ -7,7 +7,7 @@ import type {
 } from '@software-factory/planning-published-language'
 import { PLANNING_STAGES } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { PlanningProgress, planningStagesProducingDocument } from '../index'
+import { PlanningProgress } from '../index'
 
 const NO_DOCUMENTS: readonly PlanningDocumentSnapshot[] = []
 const NO_QUESTIONS: readonly PlanningStageQuestions[] = []
@@ -54,8 +54,8 @@ function railRow(stage: PlanningStage, documents: readonly PlanningDocumentSnaps
   return row
 }
 
-describe('planning stage rail', () => {
-  it('builds one row per stage in workflow order', () => {
+describe('PlanningProgress', () => {
+  it('returns one rail row per planning stage in workflow order', () => {
     const rail = PlanningProgress.fromSnapshots({
       stage: 'problem-definition',
       documents: NO_DOCUMENTS,
@@ -66,7 +66,7 @@ describe('planning stage rail', () => {
     expect(rail.map((row) => row.ordinal)).toStrictEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
 
-  it('gives every stage one document and never repeats a document on another stage', () => {
+  it('assigns each stage a distinct documentType with zero duplicates', () => {
     const documentTypes = PlanningProgress.fromSnapshots({
       stage: 'problem-definition',
       documents: NO_DOCUMENTS,
@@ -87,7 +87,7 @@ describe('planning stage rail', () => {
     expect(new Set(documentTypes).size).toBe(documentTypes.length)
   })
 
-  it('marks every earlier stage complete and every later stage locked', () => {
+  it('marks earlier stages complete while later stages remain locked', () => {
     const rail = PlanningProgress.fromSnapshots({
       stage: 'prd',
       documents: NO_DOCUMENTS,
@@ -104,7 +104,7 @@ describe('planning stage rail', () => {
     expect(rail.at(-1)?.state).toBe('locked')
   })
 
-  it('keeps the last stage current and nothing locked when planning is complete', () => {
+  it('marks planning-complete as current leaving zero stages locked', () => {
     const rail = PlanningProgress.fromSnapshots({
       stage: 'planning-complete',
       documents: NO_DOCUMENTS,
@@ -269,9 +269,10 @@ describe('planning stage rail', () => {
   })
 
   it('names the one stage whose document a document is', () => {
-    expect(planningStagesProducingDocument('prd')).toStrictEqual(['prd'])
-    expect(planningStagesProducingDocument('architecture')).toStrictEqual(['architecture'])
-    expect(planningStagesProducingDocument('dogfooding')).toStrictEqual(['dogfooding'])
-    expect(planningStagesProducingDocument('delivery')).toStrictEqual(['delivery-planning'])
+    const progress = progressOf('prd')
+    expect(progress.stagesProducingDocument('prd')).toStrictEqual(['prd'])
+    expect(progress.stagesProducingDocument('architecture')).toStrictEqual(['architecture'])
+    expect(progress.stagesProducingDocument('dogfooding')).toStrictEqual(['dogfooding'])
+    expect(progress.stagesProducingDocument('delivery')).toStrictEqual(['delivery-planning'])
   })
 })

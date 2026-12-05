@@ -88,8 +88,8 @@ const ALL_PHASES: readonly PlanningStagePhase[] = [
   DRAFTING,
 ]
 
-describe('stage gate bar', () => {
-  it('is one row: the stage signal, the filename and the approval control', () => {
+describe('StageGateBar', () => {
+  it('renders stage signal, document filename, APPROVE control in one row', () => {
     renderGateBar(railRow({ phase: DRAFTING }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · DRAFTING')).toBeInTheDocument()
@@ -97,7 +97,7 @@ describe('stage gate bar', () => {
     expect(screen.getByRole('button', { name: 'APPROVE' })).toBeEnabled()
   })
 
-  it('reads one step with the phase it is in, and counts only the stages the rail holds', () => {
+  it('formats active phase using the provided stageCount denominator', () => {
     renderGateBar(railRow({ phase: PREPARING_QUESTIONNAIRE }), { stageCount: 3 })
 
     expect(screen.getByText('STAGE 4 OF 3 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('stage gate bar', () => {
     expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
   })
 
-  it('draws the stage signal in the one mockup colour on every stage and every phase', () => {
+  it('renders stage signal in uniform accent colour across every stage phase', () => {
     for (const phase of [...ALL_PHASES, undefined]) {
       const view = render(
         <StageGateBar
@@ -144,7 +144,7 @@ describe('stage gate bar', () => {
     }
   })
 
-  it('leaves the filename and the phase word out on a stage that produces no document', () => {
+  it('omits document filename alongside phase word on non-document stages', () => {
     renderGateBar(railRow({ phase: DRAFTING, producesNoDocument: true }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
@@ -217,7 +217,7 @@ describe('stage gate bar', () => {
     }
   })
 
-  it('blocks the approval on an open comment and says so in the title', async () => {
+  it('disables approval explaining unresolved thread count in title tooltip', async () => {
     const user = userEvent.setup()
     const approvals = vi.fn()
 
@@ -248,7 +248,7 @@ describe('stage gate bar', () => {
     )
   })
 
-  it('blocks the approval while another transition runs and says so in the title', () => {
+  it('disables approval explaining concurrent transition in title tooltip', () => {
     renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { busy: true })
 
     const approve = screen.getByRole('button', { name: 'APPROVE' })

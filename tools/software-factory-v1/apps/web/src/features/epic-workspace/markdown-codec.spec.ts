@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
 
-describe('markdown codec headings', () => {
-  it('reads a milestone as a third level heading and its deliverables one level deeper', () => {
+describe('markdownToHtml', () => {
+  it('maps third-level milestone headings beside fourth-level deliverable headings', () => {
     const markdown = [
       '### M1: One that shows the waiting epic',
       '',

@@ -202,14 +202,14 @@ afterAll(async () => {
   server.kill()
 })
 
-describe('the factory web app on the live BFF', () => {
+describe('Factory web app', () => {
   it('shows every epic on the all epics board', async () => {
     await open('/')
 
     expect(await waitForText('Software Factory UX')).toContain('All Epics')
   })
 
-  it('groups the planning board by five groups and stage by stage', async () => {
+  it('switches planning board between five-group mode with stage-by-stage mode', async () => {
     await open('/planning')
     await waitForText('Planning Board')
 
@@ -218,7 +218,7 @@ describe('the factory web app on the live BFF', () => {
     expect(await waitForText('03 PRD')).toContain('01 Problem')
   })
 
-  it('opens an epic workspace with its planning documents and the milestone tickets task creation made', async () => {
+  it('opens epic workspace showing stage documents then milestone tickets on Task creation', async () => {
     await open(`/epics/${EPIC}`)
     expect(await waitForText('Stages (8)')).toContain('EP-15')
     expect(await waitForText('Software Factory UX')).not.toContain('GITHUB ISSUE TRACKER')
@@ -228,7 +228,7 @@ describe('the factory web app on the live BFF', () => {
     expect(await waitForText('M1 ·')).toContain('GITHUB ISSUE TRACKER')
   })
 
-  it('draws the epic code button, the sync control and no save control', async () => {
+  it('renders epic code menu trigger alongside agent sync control omitting save button', async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(`/epics/${EPIC}?doc=prd`)
     await waitForText('Stages (8)')
@@ -252,7 +252,7 @@ describe('the factory web app on the live BFF', () => {
     expect(realStageColour).toBe(await stageSignalColour())
   })
 
-  it('keeps every margin plate at or below the passage it is about and the first one level', async () => {
+  it('positions every margin plate at or below its passage with top plate at zero offset', async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(`/epics/${EPIC}?doc=prd`)
     await waitForText('Stages (8)')
@@ -294,7 +294,7 @@ describe('the factory web app on the live BFF', () => {
     expect(viewport?.scrollHeight ?? 0).toBeGreaterThan(viewport?.clientHeight ?? 0)
   })
 
-  it('holds the page height while a thread, a long message, and the composer grow', async () => {
+  it('preserves document viewport height while threads, long messages, or replies expand margin', async () => {
     await openEpicPrdWithEveryThread()
     const before = await pageHeights()
     const marginBeforeExpanding = await marginScrollHeight()
@@ -328,7 +328,7 @@ describe('the factory web app on the live BFF', () => {
     expect(afterTypingTwentyLines).toStrictEqual(before)
   })
 
-  it('removes every resolved plate when resolved threads are hidden and brings them back', async () => {
+  it('hides resolved margin plates until show-resolved toggle restores them', async () => {
     await openEpicPrdWithEveryThread()
 
     expect(await resolvedPlateCounts()).toStrictEqual([0, 0, 0, 0, 0, 0, 0, 0])
@@ -344,7 +344,7 @@ describe('the factory web app on the live BFF', () => {
     expect(await resolvedPlateCounts()).toStrictEqual([0, 0, 0, 0, 0, 0, 0, 0])
   })
 
-  it('wraps a two hundred character unbroken word in the plate and the full size view', async () => {
+  it('wraps a 200-character unbroken word without horizontal overflow across plate or full-size view', async () => {
     await openEpicPrdWithEveryThread()
 
     await page.getByRole('button', { name: 'Show thread T-07' }).click()
@@ -364,7 +364,7 @@ describe('the factory web app on the live BFF', () => {
     expect(fullSizeWidths.scrollWidth).toBe(fullSizeWidths.clientWidth)
   })
 
-  it('switches the in progress board between board and list, and opens run details', async () => {
+  it('switches in-progress board to list mode opening run details for issue #409', async () => {
     await open('/in-progress')
     expect(await waitForText('Human Review')).toContain('Implementing')
 
@@ -402,7 +402,7 @@ describe('the factory web app on the live BFF', () => {
     expect(await waitForText('Living CAD')).toContain('Living CAD')
   })
 
-  it('keeps every mockup text run at or above 4.5:1 and 10.5px', async () => {
+  it('keeps all mockup text runs at or above 4.5:1 contrast with 10.5px minimum size', async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const failures: string[] = []
 

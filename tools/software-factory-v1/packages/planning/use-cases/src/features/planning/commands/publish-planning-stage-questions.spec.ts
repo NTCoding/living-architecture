@@ -1,0 +1,77 @@
+import { QuestionRoundSizeError } from '@software-factory/planning-domain-model'
+import { describe, expect, it } from 'vitest'
+import {
+  EpicRepository,
+  InMemoryPlanningStorageClient,
+  PublishPlanningStageQuestions,
+} from '../../../index'
+import { createCanonicalPlanningFixtures } from '../data-access/planning/canonical-planning-fixtures'
+
+const PRD_OPENING_ROUND = [
+  {
+    id: 'scope-boundary',
+    round: 1,
+    question: 'What is out of scope?',
+    why: 'Defines release boundary.',
+  },
+  {
+    id: 'scope-owner',
+    round: 1,
+    question: 'Who decides when the scope changes?',
+    why: 'Names the person the release waits on.',
+  },
+  {
+    id: 'scope-change',
+    round: 1,
+    question: 'What change would make you stop the release?',
+    why: 'Sets the condition the PRD writes down.',
+  },
+  {
+    id: 'scope-proof',
+    round: 1,
+    question: 'How would you see the release worked?',
+    why: 'Gives the PRD its acceptance criteria.',
+  },
+] as const
+
+describe('PublishPlanningStageQuestions', () => {
+  it('publishes an opening round of stage questions onto the epic', async () => {
+    const epics = new EpicRepository(
+      new InMemoryPlanningStorageClient(createCanonicalPlanningFixtures()),
+    )
+
+    const published = await new PublishPlanningStageQuestions(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+      questions: PRD_OPENING_ROUND,
+      nowIso: '2026-12-03T12:12:00.000Z',
+    })
+    const republished = await new PublishPlanningStageQuestions(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+      questions: PRD_OPENING_ROUND,
+    })
+
+    expect(published.stageQuestions.questions.map((question) => question.id)).toStrictEqual([
+      'scope-boundary',
+      'scope-owner',
+      'scope-change',
+      'scope-proof',
+    ])
+    expect(republished.stageQuestions.updatedAt.length).toBeGreaterThan(0)
+  })
+
+  it('throws QuestionRoundSizeError when an opening round has fewer than four questions', async () => {
+    const epics = new EpicRepository(
+      new InMemoryPlanningStorageClient(createCanonicalPlanningFixtures()),
+    )
+
+    await expect(
+      new PublishPlanningStageQuestions(epics).execute({
+        epicSlug: 'software-factory-ux',
+        stage: 'prd',
+        questions: PRD_OPENING_ROUND.slice(0, 3),
+      }),
+    ).rejects.toThrow(QuestionRoundSizeError)
+  })
+})

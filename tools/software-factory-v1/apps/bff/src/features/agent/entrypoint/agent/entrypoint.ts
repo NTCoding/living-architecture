@@ -2,18 +2,20 @@ import { AGENT_REQUEST_JOBS, PLANNING_STAGES } from '@software-factory/planning-
 import {
   AgentRequestNotFoundError,
   EpicNotFoundError,
+  EpicRevisionConflictError,
   type CompleteAgentRequest,
   type ListPendingAgentWork,
 } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { z } from 'zod'
-import type { FactoryChangeWatcher } from '../../../../infra/external-clients/factory-changes/factory-change-watcher'
+import type { NodeFsWatcher } from '../../../../infra/external-clients/node-fs-watcher/node-fs-watcher'
 import {
   normalizeAgentWaitEpicFilter,
   parseAgentWaitTimeoutMs,
   waitForPendingAgentWork,
-} from '../../../../infra/external-clients/factory-changes/wait-for-pending-agent-work'
+} from '../_platform/wait-for-pending-agent-work'
 import {
+  conflictResponse,
   errorResponse,
   notFoundResponse,
   okResponse,
@@ -26,7 +28,7 @@ import {
 /** @riviere-role command-use-case-input */
 export interface AgentWaitEntrypointInput {
   readonly listPendingAgentWork: ListPendingAgentWork
-  readonly watcher: FactoryChangeWatcher
+  readonly watcher: NodeFsWatcher
 }
 
 /** @riviere-role command-use-case-input */
@@ -94,6 +96,9 @@ export function createCompleteAgentRequestEntrypoint(
       }
       if (error instanceof AgentRequestNotFoundError) {
         return errorResponse(context, 409, 'nothing-to-complete', error.message)
+      }
+      if (error instanceof EpicRevisionConflictError) {
+        return conflictResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

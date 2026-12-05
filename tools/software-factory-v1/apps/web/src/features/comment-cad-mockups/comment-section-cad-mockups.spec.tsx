@@ -40,7 +40,7 @@ function facetValues(
   )
 }
 
-describe('Living CAD comment section mockups', () => {
+describe('CommentSectionCadMockupsPage', () => {
   it('shows five numbered options, one per row', () => {
     render(<CommentSectionCadMockupsPage />)
 
@@ -182,25 +182,37 @@ describe('Living CAD comment section mockups', () => {
     )
   })
 
-  it('gives the five options five distinct materials, elevations and connections', () => {
+  it('assigns five distinct materials across options', () => {
     render(<CommentSectionCadMockupsPage />)
 
     const materials = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'material'),
     )
+
+    expect(new Set(materials).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns five distinct elevations across options', () => {
+    render(<CommentSectionCadMockupsPage />)
+
     const elevations = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'elevation'),
     )
+
+    expect(new Set(elevations).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns five distinct connections across options', () => {
+    render(<CommentSectionCadMockupsPage />)
+
     const connections = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'connection'),
     )
 
-    expect(new Set(materials).size).toBe(EXPECTED_OPTIONS.length)
-    expect(new Set(elevations).size).toBe(EXPECTED_OPTIONS.length)
     expect(new Set(connections).size).toBe(EXPECTED_OPTIONS.length)
   })
 
-  it('keeps every option off the muted grey and above the 10.5px text floor', () => {
+  it('keeps declared text sizes above 10.5px avoiding muted cad-ink-3 across options', () => {
     render(<CommentSectionCadMockupsPage />)
 
     for (const option of EXPECTED_OPTIONS) {

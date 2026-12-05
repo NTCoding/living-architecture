@@ -1,11 +1,13 @@
 import { PLANNING_STAGES } from '@software-factory/planning-published-language'
 import {
   EpicNotFoundError,
+  EpicRevisionConflictError,
   type NotifyAgentOfDocumentEdits,
 } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { z } from 'zod'
 import {
+  conflictResponse,
   notFoundResponse,
   okResponse,
   readOnlyResponse,
@@ -49,6 +51,9 @@ export function createNotifyAgentEntrypoint(
     } catch (error) {
       if (error instanceof EpicNotFoundError) {
         return notFoundResponse(context, error.message)
+      }
+      if (error instanceof EpicRevisionConflictError) {
+        return conflictResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

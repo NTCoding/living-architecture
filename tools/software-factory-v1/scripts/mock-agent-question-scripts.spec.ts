@@ -100,7 +100,7 @@ function unshownGroups(): readonly string[] {
   })
 }
 
-describe('the questions a stage asks', () => {
+describe('stageQuestionScript opening questions', () => {
   it('asks four opening questions on every stage that asks', () => {
     expect(STAGES_THAT_ASK.map((stage) => askingScript(stage).opening.length)).toStrictEqual(
       STAGES_THAT_ASK.map(() => 4),
@@ -148,7 +148,7 @@ describe('the questions a stage asks', () => {
   })
 })
 
-describe('the block a stage opens with', () => {
+describe('stageQuestionScript firstAttempt', () => {
   it('makes its first attempt on every stage that reads a document the stage before wrote', () => {
     const withoutAttempt = STAGES_THAT_ASK.filter((stage) => stage !== FIRST_STAGE).filter(
       (stage) => askingScript(stage).firstAttempt === undefined,
@@ -175,7 +175,7 @@ describe('the block a stage opens with', () => {
   })
 })
 
-describe('what an opening question can lean on', () => {
+describe('stageQuestionScript question references', () => {
   it('names the group a question points at, rather than a group the card never shows', () => {
     expect(unshownGroups()).toStrictEqual([])
   })
@@ -200,7 +200,7 @@ describe('what an opening question can lean on', () => {
   })
 })
 
-describe('the follow-ups the agent asks after the answers', () => {
+describe('stageQuestionScript followUps', () => {
   it('follows up on a question its stage asked in the opening round', () => {
     const orphaned = STAGES_THAT_ASK.flatMap((stage) => {
       const script = askingScript(stage)

@@ -54,6 +54,7 @@ function buildEpicWithQuestions(): Epic {
     agentEdits: [],
     questions: [buildStageQuestions().toSnapshot()],
     agentRequests: [],
+    loadedRevision: 'rev-1',
   })
 }
 
@@ -103,7 +104,7 @@ describe('StageQuestions', () => {
     expect(sent.unansweredCount()).toBe(0)
   })
 
-  it('keeps the question text, its why and its options when it answers', () => {
+  it('preserves question text, rationale, with option metadata when answering', () => {
     const sent = buildStageQuestions().sendAnswers({
       answers: [{ questionId: 'q-who', answer: 'Both of us.' }],
       nowIso: '2026-11-28T11:00:00.000Z',
@@ -156,7 +157,7 @@ function openingRound(idPrefix: string) {
   }))
 }
 
-describe('StageQuestions published by a stage', () => {
+describe('StageQuestions.parsePublishedRound', () => {
   it('holds the four questions a stage opens on, whatever else the round was sent with', () => {
     const published = StageQuestions.parsePublishedRound({
       epicSlug: 'software-factory-ux',
@@ -180,7 +181,7 @@ describe('StageQuestions published by a stage', () => {
     ).toThrow(QuestionRoundSizeError)
   })
 
-  it('says which round of which stage the agent sent and how many questions it holds', () => {
+  it('names stage, round number, with question count when opening round size is invalid', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',
@@ -203,8 +204,8 @@ describe('StageQuestions published by a stage', () => {
   })
 })
 
-describe('Epic aggregate questions', () => {
-  it('answers the round of the stage it belongs to and reports the new question set', () => {
+describe('Epic.sendStageAnswers', () => {
+  it('records answers on the matching stage question set returning updated snapshot', () => {
     const epic = buildEpicWithQuestions()
 
     const sent = epic.sendStageAnswers({
@@ -217,7 +218,7 @@ describe('Epic aggregate questions', () => {
     expect(epic.toQuestionSnapshots()[0]?.questions[0]?.answer).toBe('Maintainers.')
   })
 
-  it('stamps the question set and the epic with the time the round was sent', () => {
+  it('stamps both question set alongside epic snapshot updatedAt with send timestamp', () => {
     const epic = buildEpicWithQuestions()
 
     epic.sendStageAnswers({
@@ -246,6 +247,7 @@ describe('Epic aggregate questions', () => {
         },
       ],
       agentRequests: [],
+      loadedRevision: 'rev-1',
     })
 
     epic.sendStageAnswers({
@@ -282,7 +284,7 @@ describe('Epic aggregate questions', () => {
     ).toThrow(PlanningStageQuestionsNotFoundError)
   })
 
-  it('retires the rounds of the stages whose artefact was written and keeps the others', () => {
+  it('retires question rounds for stages producing the written document while keeping remaining stages', () => {
     const epic = Epic.rehydrate({
       epic: EPIC,
       documents: [],
@@ -298,9 +300,10 @@ describe('Epic aggregate questions', () => {
         },
       ],
       agentRequests: [],
+      loadedRevision: 'rev-1',
     })
 
-    epic.retireQuestionsOfStages(['problem-definition'])
+    epic.retireQuestionsForDocument('problem-definition')
 
     expect(epic.toQuestionSnapshots().map((questions) => questions.stage)).toStrictEqual([
       'dogfooding',

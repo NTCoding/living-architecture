@@ -1,0 +1,70 @@
+import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
+import { z } from 'zod'
+
+/** @riviere-role published-language-enumeration */
+export const ALL_EPICS_COLUMNS = ['planning', 'backlog', 'in-progress'] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type AllEpicsColumn = (typeof ALL_EPICS_COLUMNS)[number]
+
+/** @riviere-role published-language-data-structure */
+export interface AllEpicsCard {
+  readonly slug: string
+  readonly code: string
+  readonly title: string
+  readonly summary: string
+  readonly column: AllEpicsColumn
+  readonly stage: PlanningStage
+  readonly openThreadCount: number
+  readonly mergedTicketCount: number
+  readonly totalTicketCount: number
+  readonly activeRunCount: number
+  readonly hasAnomaly: boolean
+  readonly anomalyLabel?: string | undefined
+  readonly updatedAt: string
+}
+
+/** @riviere-role published-language-schema */
+export interface AllEpicsBoard {
+  readonly planning: readonly AllEpicsCard[]
+  readonly backlog: readonly AllEpicsCard[]
+  readonly inProgress: readonly AllEpicsCard[]
+}
+
+const allEpicsCardSchema = z.object({
+  slug: z.string().min(1),
+  code: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  column: z.enum(ALL_EPICS_COLUMNS),
+  stage: z.enum(PLANNING_STAGES),
+  openThreadCount: z.number().int().nonnegative(),
+  mergedTicketCount: z.number().int().nonnegative(),
+  totalTicketCount: z.number().int().nonnegative(),
+  activeRunCount: z.number().int().nonnegative(),
+  hasAnomaly: z.boolean(),
+  anomalyLabel: z.string().optional(),
+  updatedAt: z.string().min(1),
+})
+
+const allEpicsBoardSchema = z.object({
+  planning: z.array(allEpicsCardSchema),
+  backlog: z.array(allEpicsCardSchema),
+  inProgress: z.array(allEpicsCardSchema),
+})
+
+/** @riviere-role published-language-parser */
+export function parseAllEpicsBoard(
+  value: unknown,
+):
+  | { readonly success: true; readonly data: AllEpicsBoard }
+  | { readonly success: false; readonly issues: readonly string[] } {
+  const parsed = allEpicsBoardSchema.safeParse(value)
+  if (!parsed.success) {
+    return {
+      success: false,
+      issues: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    }
+  }
+  return { success: true, data: parsed.data }
+}

@@ -92,7 +92,7 @@ src/
         └── {client}/
 ```
 
-Features are isolated and cannot import one another. Commands and queries may import sibling `data-access`, own subdomain `domain`, and any subdomain `published-language`. Data access may import sibling query models, root `infra`, own subdomain `domain` (`aggregate`, `value-object`), and any subdomain `published-language`. Adapters may import root `infra`, own subdomain `domain` (`domain-port`), and any subdomain `published-language`. External clients in `infra/external-clients` cannot import domain code.
+Features are isolated and cannot import one another. Commands and queries may import sibling `data-access`, own subdomain `domain`, and any subdomain `published-language`. Data access hosts `aggregate-repository`, `query-model-loader`, `data-access-storage`, `data-access-model`, and `data-access-error`, and may import sibling query models, root `infra`, own subdomain `domain` (`aggregate`, `value-object`), and any subdomain `published-language`. Adapters may import root `infra`, own subdomain `domain` (`domain-port`), and any subdomain `published-language`. External clients in `infra/external-clients` have `importRules: { allow: {} }` and cannot import domain or `published-language` code.
 
 ## App Locations
 
@@ -112,9 +112,9 @@ src/
 └── shell/
 ```
 
-Roles: `http-entrypoint`, `http-response-formatter`, `sse-stream-entrypoint`, `command-use-case-input`, `external-client-service`, `external-client-model`, `external-client-error`, `domain-port-adapter`, `main`.
+Roles: `http-entrypoint`, `http-response-formatter`, `sse-stream-entrypoint`, `command-use-case-input`, `external-client-service`, `external-client-model`, `external-client-error`, `main`.
 
-`features/{feature}/adapters/{adapter}` carries `domain-port-adapter`, including the composition root at `features/execution/adapters/factory-composition/`, because joining planning, issue-tracking, and telemetry answers into the board and inbox ports is the BFF's whole job.
+Entrypoints in `features/{feature}/entrypoint` call use cases directly (`allow` on subdomain `commands`, `queries`, `data-access`, `domain`, `published-language`). External clients and helpers under `infra/` follow `importRules: { allow: {} }` and cannot import subdomain code.
 
 ### `apps/cli` (`cli-app.ts`)
 

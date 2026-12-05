@@ -41,15 +41,21 @@ describe('stageInstructionsOf', () => {
     })
   })
 
-  it('reads both files of the two stages the factory merged out of drafting and approval', () => {
+  it('reads prd-approval.md into approvalChecks for prd stage', () => {
     const directory = instructionsDirectoryHolding({
       'prd-drafting.md': '# prd-drafting\n',
       'prd-approval.md': '# prd-approval\n',
+    })
+
+    expect(stageInstructionsOf('prd', directory)?.approvalChecks).toBe('# prd-approval\n')
+  })
+
+  it('reads architecture-approval.md into approvalChecks for architecture stage', () => {
+    const directory = instructionsDirectoryHolding({
       'architecture-drafting.md': '# architecture-drafting\n',
       'architecture-approval.md': '# architecture-approval\n',
     })
 
-    expect(stageInstructionsOf('prd', directory)?.approvalChecks).toBe('# prd-approval\n')
     expect(stageInstructionsOf('architecture', directory)?.approvalChecks).toBe(
       '# architecture-approval\n',
     )

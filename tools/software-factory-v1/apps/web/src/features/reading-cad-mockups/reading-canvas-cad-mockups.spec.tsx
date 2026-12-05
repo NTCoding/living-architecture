@@ -34,8 +34,8 @@ function facetValues(
   )
 }
 
-describe('Centre reading and editing canvas mockups', () => {
-  it('shows five numbered reading and editing options with the sync lifecycle strip', () => {
+describe('ReadingCanvasCadMockupsPage', () => {
+  it('renders five numbered reading-canvas options alongside the sync lifecycle strip', () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     expect(
@@ -47,7 +47,7 @@ describe('Centre reading and editing canvas mockups', () => {
     expect(screen.getByText('Sync UX lifecycle')).toBeInTheDocument()
   })
 
-  it('renders both agent questions, draft hierarchy and type scale spec in every option', () => {
+  it('renders agent questions, draft hierarchy, typography spec in every option', () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     for (const option of EXPECTED_OPTIONS) {
@@ -62,7 +62,7 @@ describe('Centre reading and editing canvas mockups', () => {
     }
   })
 
-  it('switches cleanly between Both views, Agent questions only and Draft file only', async () => {
+  it('switches view filter between Agent questions only vs Draft file only', async () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Agent questions' }))
@@ -77,7 +77,7 @@ describe('Centre reading and editing canvas mockups', () => {
     expect(within(firstPanel).getByText('1. Who has the problem')).toBeInTheDocument()
   })
 
-  it('moves sync state from synced to desynced on edit and to notified when clicked', async () => {
+  it('moves sync control from synced to desynced on draft edit then to notified on click', async () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     const panel = optionPanel('02', 'Refractive Edge Aura')
@@ -94,7 +94,7 @@ describe('Centre reading and editing canvas mockups', () => {
     expect(within(panel).getByRole('button', { name: 'Agent notified' })).toBeDisabled()
   })
 
-  it('allows editing answers and notifying the agent across all five options', async () => {
+  it('marks sync state notified when editing answers across all five options', async () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     for (const option of EXPECTED_OPTIONS) {
@@ -111,25 +111,37 @@ describe('Centre reading and editing canvas mockups', () => {
     }
   })
 
-  it('gives the five options five distinct atmospheres, focus effects and type scales', () => {
+  it('assigns five distinct atmospheres across options', () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     const atmospheres = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'atmosphere'),
     )
+
+    expect(new Set(atmospheres).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns five distinct focus treatments across options', () => {
+    render(<ReadingCanvasCadMockupsPage />)
+
     const focuses = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'focus'),
     )
+
+    expect(new Set(focuses).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns five distinct type scales across options', () => {
+    render(<ReadingCanvasCadMockupsPage />)
+
     const scales = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'scale'),
     )
 
-    expect(new Set(atmospheres).size).toBe(EXPECTED_OPTIONS.length)
-    expect(new Set(focuses).size).toBe(EXPECTED_OPTIONS.length)
     expect(new Set(scales).size).toBe(EXPECTED_OPTIONS.length)
   })
 
-  it('keeps every option off muted grey text and above the 10.5px text floor', () => {
+  it('keeps declared text sizes above 10.5px avoiding cad-ink-3 across options', () => {
     render(<ReadingCanvasCadMockupsPage />)
 
     for (const option of EXPECTED_OPTIONS) {

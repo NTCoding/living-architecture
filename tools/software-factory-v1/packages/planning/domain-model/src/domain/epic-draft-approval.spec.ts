@@ -86,6 +86,7 @@ describe('Epic draft approval', () => {
       agentEdits: [],
       questions: [],
       agentRequests: [],
+      loadedRevision: 'rev-1',
     })
 
     expect(() => withoutProblemDefinition.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(
@@ -143,6 +144,7 @@ describe('Epic draft approval', () => {
       agentEdits: [],
       questions: [],
       agentRequests: [],
+      loadedRevision: 'rev-1',
     })
 
     expect(() => epic.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(InvalidStageTransitionError)

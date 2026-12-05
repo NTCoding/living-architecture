@@ -53,7 +53,7 @@ function activeAnchors(panel: HTMLElement, surfaceName: string): readonly (strin
     .map((surface) => surface.getAttribute('data-comment-anchor'))
 }
 
-describe('comment surface studies', () => {
+describe('CommentSurfacesMockupsPage', () => {
   it('shows two numbered studies, each over the same problem-definition document', () => {
     render(<CommentSurfacesMockupsPage />)
 
@@ -73,7 +73,7 @@ describe('comment surface studies', () => {
     ).toStrictEqual([])
   })
 
-  it('sets every comment on its own surface with the serial, the message, the quote, the status and the reply meta', () => {
+  it('renders each comment surface carrying message, quote, status, reply metadata', () => {
     render(<CommentSurfacesMockupsPage />)
 
     const surfaces = STUDIES.map((study) =>
@@ -96,7 +96,7 @@ describe('comment surface studies', () => {
     ])
   })
 
-  it('stamps both comment serials on the passage and on the surface', () => {
+  it('stamps both comment serials onto passage marks across all study surfaces', () => {
     render(<CommentSurfacesMockupsPage />)
 
     expect(

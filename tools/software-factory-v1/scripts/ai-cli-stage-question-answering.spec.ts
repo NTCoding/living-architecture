@@ -95,7 +95,7 @@ function assistant(command: string, contents: string): StageQuestionCli {
 }
 
 describe('cliStageQuestionAnswering', () => {
-  it('asks the configured assistant, hands it the prompt on stdin and reads its answer as JSON', async () => {
+  it('sends prompt on stdin to the configured assistant, parsing its JSON response', async () => {
     const answering = cliStageQuestionAnswering(assistant('answering', ANSWERING_ASSISTANT))
 
     await expect(answering.answer('who opens the board?')).resolves.toStrictEqual({
@@ -174,7 +174,7 @@ describe('cliStageQuestionAnswering', () => {
 })
 
 describe('stageQuestionCliOf', () => {
-  it('reads the command and its arguments from the environment of the run', () => {
+  it('parses CLI command with arguments from environment variables', () => {
     expect(
       stageQuestionCliOf({
         FACTORY_STAGE_QUESTION_CLI: 'pi',

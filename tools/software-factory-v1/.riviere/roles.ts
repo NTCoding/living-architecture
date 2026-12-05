@@ -71,7 +71,12 @@ export const allRoles = [
     targets: ['class', 'function'],
     allowedInputs: ['command-use-case-input'],
     allowedOutputs: ['command-use-case-result'],
-    forbiddenDependencies: ['command-use-case', 'domain-port-adapter', 'domain-port'],
+    forbiddenDependencies: [
+      'command-use-case',
+      'domain-port-adapter',
+      'domain-port',
+      'query-model-loader',
+    ],
     minPublicMethods: 1,
     maxPublicMethods: 1,
   }),
@@ -132,6 +137,27 @@ export const allRoles = [
     outputMethodNameMatches: '^load(?:By[A-Z][A-Za-z0-9]*)?$',
     forbiddenDependencies: ['aggregate-repository'],
   }),
+  role('data-access-storage', {
+    targets: ['class', 'function'],
+    allowedDependentRoles: [
+      'aggregate-repository',
+      'query-model-loader',
+      'data-access-storage',
+      'main',
+      'ui-client',
+    ],
+  }),
+  role('data-access-model', {
+    targets: ['interface', 'type-alias'],
+    allowedDependentRoles: [
+      'aggregate-repository',
+      'query-model-loader',
+      'data-access-storage',
+      'data-access-model',
+      'main',
+      'ui-client',
+    ],
+  }),
   role('data-access-error', { targets: ['class'] }),
   role('aggregate', {
     targets: ['interface', 'type-alias', 'class'],
@@ -190,12 +216,21 @@ export const allRoles = [
   }),
   role('domain-port', {
     targets: ['interface', 'type-alias'],
+    allowedDependentRoles: [
+      'aggregate',
+      'aggregate-entity',
+      'domain-service',
+      'domain-facade',
+      'domain-port-adapter',
+    ],
+    requiresDomainConsumer: true,
     requiresImplementerRole: 'domain-port-adapter',
     requiresJustification:
       'If the aggregate using this port loads any data through it, explain why that data is not previously created aggregate state that its repository should load as part of the aggregate.',
   }),
   role('domain-service', {
     targets: ['function', 'class'],
+    approvedInstances: [],
     forbiddenDependencies: ['domain-service'],
     requiresJustification:
       'If this behaviour operates on aggregate or value object state, explain why it should not be a method on the object that owns that state. Otherwise, explain why no aggregate or value object is the natural owner.',
@@ -218,7 +253,12 @@ export const allRoles = [
     targets: ['class'],
     allowedInputs: ['query-model-use-case-input'],
     allowedOutputs: ['query-model', 'query-model-value'],
-    forbiddenDependencies: ['query-model-use-case'],
+    forbiddenDependencies: [
+      'query-model-use-case',
+      'domain-port',
+      'domain-port-adapter',
+      'aggregate-repository',
+    ],
     minPublicMethods: 1,
     maxPublicMethods: 1,
   }),

@@ -25,16 +25,19 @@ function mustSegment(
 }
 
 describe('formatDuration', () => {
-  it('writes seconds alone under a minute and minutes with seconds above it', () => {
+  it('writes seconds alone when duration is under a minute', () => {
     expect(formatDuration(0)).toBe('0s')
     expect(formatDuration(45)).toBe('45s')
+  })
+
+  it('writes minutes alongside zero-padded seconds when duration reaches one minute', () => {
     expect(formatDuration(2622)).toBe('43m 42s')
     expect(formatDuration(60)).toBe('1m 00s')
   })
 })
 
 describe('buildTimeScaleTicks', () => {
-  it('starts at zero and ends at the total duration', () => {
+  it('builds minute ticks spanning from zero to total duration', () => {
     expect(buildTimeScaleTicks(2622)).toStrictEqual(['00m', '10m', '20m', '30m', '40m', '44m'])
   })
 
@@ -126,7 +129,7 @@ describe('buildGanttSegments', () => {
     expect(segments.map((segment) => segment.growFactor)).toStrictEqual([3, 3])
   })
 
-  it('marks a step crimson when it is an anomaly or suspended, and amber when it is over 20 minutes', () => {
+  it('assigns semantic tones by step status or 20-minute duration threshold', () => {
     const segments = buildGanttSegments([
       buildStep({
         step: 'setup',

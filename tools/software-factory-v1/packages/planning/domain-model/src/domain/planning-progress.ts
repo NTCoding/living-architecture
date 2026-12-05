@@ -81,16 +81,6 @@ function isDraftWritten(document: PlanningDocumentSnapshot | undefined): boolean
 }
 
 /**
- * @riviere-role domain-service
- * @riviere-role-justification Which stage writes a document is the same for every epic, so no aggregate instance owns it. A stage owns exactly one document, and that document is edited on that stage only.
- */
-export function planningStagesProducingDocument(
-  documentType: PlanningDocumentType,
-): readonly PlanningStage[] {
-  return PLANNING_STAGES.filter((stage) => STAGE_DEFINITIONS[stage].produces === documentType)
-}
-
-/**
  * @riviere-role value-object
  * How far one epic's planning has got: its stage, the documents written so far and the
  * questionnaires asked at each stage. Which phase the stage is in, which document the stage
@@ -148,6 +138,10 @@ export class PlanningProgress {
 
   documentType(): PlanningDocumentType | undefined {
     return this.definition().produces
+  }
+
+  stagesProducingDocument(documentType: PlanningDocumentType): readonly PlanningStage[] {
+    return PLANNING_STAGES.filter((stage) => STAGE_DEFINITIONS[stage].produces === documentType)
   }
 
   private stageDocument(documentType: PlanningDocumentType): PlanningDocumentSnapshot | undefined {

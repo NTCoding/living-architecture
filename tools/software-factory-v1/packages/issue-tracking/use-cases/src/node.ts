@@ -1,9 +1,10 @@
-export { JsonFileIssueTrackerAdapter } from './features/issue-tracking/adapters/json-file/json-file-issue-tracker-adapter'
+export { JsonFileIssueTrackerLoader } from './features/issue-tracking/data-access/issue-tracking/json-file-issue-tracker-loader'
 export {
   createGhCommandRunner,
   type GhCommandRunnerOptions,
 } from './infra/external-clients/github-cli/create-gh-command-runner'
 export {
+  ensureJsonIssueTicket,
   readIssueFixturesFile,
   writeIssueFixturesFile,
-} from './infra/external-clients/issue-fixtures/json-file-issue-store'
+} from './features/issue-tracking/data-access/issue-tracking/json-file-issue-store'

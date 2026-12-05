@@ -19,8 +19,8 @@ import {
   writingWith,
 } from './stage-draft-fixtures'
 
-describe('modelStageWriting, its stage draft', () => {
-  it('asks the model for the delivery plan from the answers and keeps the markdown it wrote', async () => {
+describe('modelStageWriting.stageDraft', () => {
+  it('prompts model for delivery plan returning generated markdown', async () => {
     const askedPrompts: string[] = []
     const answering: StageQuestionAnswering = {
       answer: async (prompt) => {
@@ -37,7 +37,7 @@ describe('modelStageWriting, its stage draft', () => {
     expect(plan).toBe(DELIVERY_PLAN)
   })
 
-  it('writes a non-delivery stage draft from the answers and requires section structure', async () => {
+  it('prompts model for non-delivery draft returning structured markdown', async () => {
     const askedPrompts: string[] = []
     const answering: StageQuestionAnswering = {
       answer: async (prompt) => {
@@ -106,7 +106,7 @@ describe('modelStageWriting, its stage draft', () => {
     ).rejects.toThrow(StageDraftIsTheAnswers)
   })
 
-  it('refuses a draft that keeps one heading of its own and the rest of the answers under their questions', async () => {
+  it('throws StageDraftIsTheAnswers when draft keeps one custom heading above question headings', async () => {
     const overviewOverTheirQuestions = [
       '# A board nobody can read',
       '',
@@ -140,7 +140,7 @@ describe('modelStageWriting, its stage draft', () => {
     ).rejects.toThrow(StageDraftIsTheAnswers)
   })
 
-  it('keeps a document whose headings are its own and whose bodies are its own words', async () => {
+  it('accepts draft using synthesized headings with original section prose', async () => {
     const settledSubject = [
       '# A board nobody can read',
       '',
@@ -161,7 +161,7 @@ describe('modelStageWriting, its stage draft', () => {
     expect(draft).toBe(settledSubject)
   })
 
-  it('refuses a draft that cites a record the repository does not have, and quotes the line', async () => {
+  it('throws StageDraftCitesMissingPath quoting offending line for nonexistent repository path', async () => {
     const citedRecord = 'project-memory/ideas/design-stage-waiting-visibility/'
     const citingDraft = [
       '# A board nobody can read',
@@ -279,7 +279,7 @@ describe('modelStageWriting, its stage draft', () => {
     await expect(refusal).rejects.toThrow('would read their interview back rather than a plan')
   })
 
-  it('keeps a plan whose milestone reuses a phrase of an answer and is written as a milestone', async () => {
+  it('accepts delivery plan reusing answer wording inside valid milestone structure', async () => {
     const agentPlan = [
       '# A board nobody can read',
       '',
@@ -297,7 +297,7 @@ describe('modelStageWriting, its stage draft', () => {
     expect(plan).toBe(agentPlan)
   })
 
-  it('refuses a plan the milestone parser reads no milestone out of, and says what the model wrote', async () => {
+  it('throws UnreadableStageDeliveryPlan quoting model output when parser finds zero milestones', async () => {
     await expect(
       writingWith({ draft: 'Two milestones, coming soon.' }).stageDraft(deliveryPlanBriefing()),
     ).rejects.toThrow(/Two milestones, coming soon\./u)

@@ -8,7 +8,7 @@ function renderSummary() {
 }
 
 describe('EpicCompletionSummary', () => {
-  it('confirms the planning with a mark, a headline and one line saying nothing more is needed', () => {
+  it('renders a checkmark icon, completion heading, short subtitle', () => {
     const summary = renderSummary()
 
     expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()

@@ -38,7 +38,7 @@ async function answerEveryOpenQuestion(user: UserEvent): Promise<void> {
   await user.click(screen.getByRole('button', { name: 'Send the answers' }))
 }
 
-describe('the questionnaire the agent replaced under the reader', () => {
+describe('FactoryApp questionnaire answer refusal', () => {
   it('shows the sentence the factory wrote instead of dropping the answers quietly', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })

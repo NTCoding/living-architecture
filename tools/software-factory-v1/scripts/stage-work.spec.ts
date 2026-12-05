@@ -58,6 +58,12 @@ const PRODUCED_DOC_TYPES: Readonly<Partial<Record<PlanningStage, PlanningDocumen
 
 const tempDirectories: string[] = []
 
+afterEach(() => {
+  for (const directory of tempDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 interface SeededStage {
   readonly artifactsDirectory: string
   readonly storage: GitFilesystemPlanningStorageClient
@@ -121,7 +127,7 @@ async function seedStage(
       questions,
       agentRequests: [{ job, stage }],
     },
-    { isNew: true },
+    { kind: 'create-new' },
   )
   return { artifactsDirectory, storage }
 }
@@ -224,12 +230,6 @@ function writingDrafting(markdown: string): StageWriting {
 }
 
 describe('pendingStageWorkOf', () => {
-  afterEach(() => {
-    for (const directory of tempDirectories.splice(0)) {
-      rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
   it('asks the opening round of a stage that has sent no questions yet', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [])
 
@@ -283,12 +283,6 @@ describe('pendingStageWorkOf', () => {
 })
 
 describe('nextStageMove', () => {
-  afterEach(() => {
-    for (const directory of tempDirectories.splice(0)) {
-      rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
   it('asks the opening round at once, because nothing has to be read first', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [])
 
@@ -366,12 +360,6 @@ describe('nextStageMove', () => {
 })
 
 describe('nextStageMove with a writer that has nothing left to ask', () => {
-  afterEach(() => {
-    for (const directory of tempDirectories.splice(0)) {
-      rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
   it('writes the draft instead of a follow-up round the writer does not ask', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()])
     const scripted = scriptedStageWriting()
@@ -393,13 +381,7 @@ describe('nextStageMove with a writer that has nothing left to ask', () => {
   })
 })
 
-describe('the draft a stage writes', () => {
-  afterEach(() => {
-    for (const directory of tempDirectories.splice(0)) {
-      rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
+describe('nextStageMove draft authoring', () => {
   it('comments on the prose of the draft the stand-in wrote', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [followedUpQuestions()], 'answers-sent')
 
@@ -419,7 +401,9 @@ describe('the draft a stage writes', () => {
     expect(workspace.threads[0]?.messages.map((message) => message.author)).toStrictEqual(['agent'])
     expect(workspace.agentEdits.map((edit) => edit.kind)).toStrictEqual(['proposed'])
   })
+})
 
+describe('writeStageMove', () => {
   it('writes the draft the agent handed in with no comment on it', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [followedUpQuestions()], 'answers-sent')
 
@@ -440,7 +424,7 @@ describe('the draft a stage writes', () => {
 })
 
 describe('standInThinkingAt', () => {
-  it('says no the first time it is asked and yes once the thinking time has passed', () => {
+  it('returns false until stand-in thinking time elapses', () => {
     expect(standInThinkingAt(0).hasThoughtLongEnough(THINKING_KEY)).toBe(false)
     expect(standInThinkingAt(0).hasThoughtLongEnough(THINKING_KEY)).toBe(false)
     expect(standInThinkingAt(4000).hasThoughtLongEnough(THINKING_KEY)).toBe(true)

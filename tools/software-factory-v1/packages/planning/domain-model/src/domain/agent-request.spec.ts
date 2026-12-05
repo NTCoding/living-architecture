@@ -21,7 +21,7 @@ function openingRound(idPrefix: string) {
 }
 
 describe('AgentRequest', () => {
-  it('holds the job and the stage an event asked the agent to work on', () => {
+  it('retains job plus stage metadata from an epic event', () => {
     const request = AgentRequest.fromEpicEvent({ job: 'answers-sent', stage: 'prd' })
 
     expect(request.toSnapshot()).toStrictEqual({ job: 'answers-sent', stage: 'prd' })
@@ -41,10 +41,12 @@ describe('AgentRequest', () => {
       agentEdits: [],
       questions: [],
       agentRequests: [{ job: 'comment-raised', stage: 'prd' }],
+      loadedRevision: 'rev-1',
     })
 
     epic.requestAgentWork({ job: 'answers-sent', stage: 'prd' })
 
+    expect(epic.expectedRevision()).toBe('rev-1')
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([
       { job: 'comment-raised', stage: 'prd' },
       { job: 'answers-sent', stage: 'prd' },
@@ -66,7 +68,7 @@ describe('AgentRequest', () => {
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([added])
   })
 
-  it('deduplicates identical requests and removes matching requests on completion', () => {
+  it('deduplicates identical agent work requests', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',
       code: 'EP-15',
@@ -77,15 +79,29 @@ describe('AgentRequest', () => {
 
     const first = epic.requestAgentWork({ job: 'agent-notified', stage: 'prd' })
     const duplicate = epic.requestAgentWork({ job: 'agent-notified', stage: 'prd' })
-    epic.requestAgentWork({ job: 'answers-sent', stage: 'prd' })
 
     expect(duplicate).toStrictEqual(first)
+    expect(epic.toAgentRequestSnapshots()).toStrictEqual([first])
+  })
+
+  it('removes only matching requests on completion', () => {
+    const epic = Epic.createNew({
+      slug: 'software-factory-ux',
+      code: 'EP-15',
+      title: 'Software Factory UX',
+      summary: 'Collaborative workspace.',
+      nowIso: '2026-11-30T10:00:00.000Z',
+    })
+
+    epic.requestAgentWork({ job: 'agent-notified', stage: 'prd' })
+    epic.requestAgentWork({ job: 'answers-sent', stage: 'prd' })
+
     expect(epic.completeAgentRequest({ job: 'agent-notified', stage: 'architecture' })).toBe(false)
     expect(epic.completeAgentRequest({ job: 'agent-notified', stage: 'prd' })).toBe(true)
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([{ job: 'answers-sent', stage: 'prd' }])
   })
 
-  it('links a GitHub milestone and issue numbers onto the epic snapshot', () => {
+  it('records linked GitHub milestone plus issue numbers on the epic snapshot', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',
       code: 'EP-15',
@@ -105,7 +121,7 @@ describe('AgentRequest', () => {
     expect(linked.updatedAt).toBe('2026-11-30T10:15:00.000Z')
   })
 
-  it('inserts and replaces published stage questions for an epic', () => {
+  it('replaces previously published stage questions for the same stage while preserving others', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',
       code: 'EP-15',

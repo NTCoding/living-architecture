@@ -2,9 +2,13 @@ import {
   PlanningQuestionNotFoundError,
   PlanningStageQuestionsNotFoundError,
 } from '@software-factory/planning-domain-model'
-import { EpicNotFoundError } from '@software-factory/planning-use-cases'
+import { EpicNotFoundError, EpicRevisionConflictError } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
-import { notFoundResponse, unexpectedErrorResponse } from '../../../../infra/http/http-responses'
+import {
+  conflictResponse,
+  notFoundResponse,
+  unexpectedErrorResponse,
+} from '../../../../infra/http/http-responses'
 
 /** @riviere-role http-response-formatter */
 export function questionFailureResponse(context: Context, error: unknown): Response {
@@ -16,6 +20,9 @@ export function questionFailureResponse(context: Context, error: unknown): Respo
   }
   if (error instanceof PlanningStageQuestionsNotFoundError) {
     return notFoundResponse(context, error.message)
+  }
+  if (error instanceof EpicRevisionConflictError) {
+    return conflictResponse(context, error.message)
   }
   return unexpectedErrorResponse(context, error)
 }

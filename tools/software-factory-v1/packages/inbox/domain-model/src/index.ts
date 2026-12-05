@@ -1,2 +1,1 @@
-export { prioritizeAttentionItems } from './domain/attention-prioritization'
-export type { AttentionFeedPort } from './domain/ports/attention-feed-port'
+export { DirectorInbox } from './domain/attention-prioritization'

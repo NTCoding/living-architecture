@@ -23,8 +23,8 @@ function completionOf(
   return { completeAgentRequest: { execute } }
 }
 
-describe('the line the agent logs for the work it served', () => {
-  it('is the line it was given when the factory was still waiting on the request', async () => {
+describe('servedAndCompleted', () => {
+  it('returns the completion line when the factory is waiting on the request', async () => {
     const completion = completionOf(async () => ({ agentRequests: [] }))
 
     expect(await servedAndCompleted(completion, ANSWERS_SENT_REQUEST, DRAFTED)).toStrictEqual(
@@ -32,7 +32,7 @@ describe('the line the agent logs for the work it served', () => {
     )
   })
 
-  it('names the refusal when the factory was no longer waiting on the request', async () => {
+  it('appends the refusal notice when the factory is no longer waiting on the request', async () => {
     const completion = completionOf(async () => {
       throw new AgentRequestNotFoundError(
         'waiting-on-you-queue',
@@ -46,7 +46,7 @@ describe('the line the agent logs for the work it served', () => {
     )
   })
 
-  it('stops the run on anything that is not a refusal, so the failure is not swallowed', async () => {
+  it('rethrows errors other than AgentRequestNotFoundError', async () => {
     const completion = completionOf(async () => {
       throw new UnwritableEpicDirectoryError()
     })

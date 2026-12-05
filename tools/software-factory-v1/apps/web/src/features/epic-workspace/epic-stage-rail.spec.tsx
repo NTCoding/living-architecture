@@ -55,8 +55,8 @@ function renderRail(
   return { onSelectStage, onCollapse }
 }
 
-describe('epic stage rail', () => {
-  it('lists every stage the rail holds and counts them, with no approval stage of its own', () => {
+describe('EpicStageRail', () => {
+  it('lists eight planning stages omitting legacy approval stages', () => {
     renderRail()
 
     expect(screen.getByText('Stages (8)')).toBeInTheDocument()
@@ -146,14 +146,21 @@ describe('epic stage rail', () => {
     expect(within(screen.getByRole('button', { name: /PRD/ })).getByText('1')).toBeInTheDocument()
   })
 
-  it('selects the stage you press and collapses on the rail control', async () => {
+  it('invokes onSelectStage when clicking an enabled stage button', async () => {
     const user = userEvent.setup()
-    const { onSelectStage, onCollapse } = renderRail()
+    const { onSelectStage } = renderRail()
 
     await user.click(screen.getByRole('button', { name: /Architecture/ }))
-    await user.click(screen.getByRole('button', { name: 'Collapse stage rail' }))
 
     expect(onSelectStage).toHaveBeenCalledWith('architecture')
+  })
+
+  it('invokes onCollapse when clicking the collapse rail control', async () => {
+    const user = userEvent.setup()
+    const { onCollapse } = renderRail()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse stage rail' }))
+
     expect(onCollapse).toHaveBeenCalledTimes(1)
   })
 })

@@ -41,6 +41,7 @@ export class Epic {
     private questions: readonly StageQuestions[],
     private agentRequests: readonly AgentRequest[],
     private modifiedDocumentExpectedRevisions: ReadonlyMap<PlanningDocumentType, string>,
+    private readonly loadedRevision: string,
   ) {}
 
   static createNew(input: {
@@ -76,6 +77,7 @@ export class Epic {
       [],
       [],
       new Map(),
+      'new-epic',
     )
   }
 
@@ -86,6 +88,7 @@ export class Epic {
     readonly agentEdits: readonly AgentEditNoticeSnapshot[]
     readonly questions: readonly PlanningStageQuestions[]
     readonly agentRequests: readonly AgentRequestSnapshot[]
+    readonly loadedRevision: string
   }): Epic {
     return new Epic(
       input.epic,
@@ -95,6 +98,7 @@ export class Epic {
       input.questions.map((questions) => StageQuestions.fromSnapshot(questions)),
       input.agentRequests.map((request) => AgentRequest.fromSnapshot(request)),
       new Map(),
+      input.loadedRevision,
     )
   }
 
@@ -127,11 +131,7 @@ export class Epic {
     this.documents = this.documents.map((doc) =>
       doc.toSnapshot().docType === docType ? doc.approve(nowIso) : doc,
     )
-    this.snapshot = {
-      ...this.snapshot,
-      stage: nextStage,
-      updatedAt: nowIso,
-    }
+    this.snapshot = { ...this.snapshot, stage: nextStage, updatedAt: nowIso }
     return nextStage
   }
 
@@ -141,11 +141,7 @@ export class Epic {
         `Cannot ship epic '${this.snapshot.slug}' while in stage '${this.snapshot.stage}'.`,
       )
     }
-    this.snapshot = {
-      ...this.snapshot,
-      archiveState: 'shipped',
-      updatedAt: nowIso,
-    }
+    this.snapshot = { ...this.snapshot, archiveState: 'shipped', updatedAt: nowIso }
   }
 
   writeDocument(input: {
@@ -184,10 +180,7 @@ export class Epic {
     ).reconcileWithDocument(input)
     this.threads = threads
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
-    return {
-      document: updatedDoc.toSnapshot(),
-      detachedThreadIds,
-    }
+    return { document: updatedDoc.toSnapshot(), detachedThreadIds }
   }
 
   addCommentThread(input: {
@@ -340,7 +333,13 @@ export class Epic {
     return next.toSnapshot()
   }
 
-  retireQuestionsOfStages(stages: readonly PlanningStage[]): void {
+  retireQuestionsForDocument(documentType: PlanningDocumentType): void {
+    const progress = PlanningProgress.fromSnapshots({
+      stage: this.snapshot.stage,
+      documents: this.toDocumentSnapshots(),
+      questions: this.toQuestionSnapshots(),
+    })
+    const stages = progress.stagesProducingDocument(documentType)
     this.questions = this.questions.filter((candidate) => !stages.includes(candidate.stage))
   }
 
@@ -424,5 +423,9 @@ export class Epic {
 
   pendingDocumentRevisions(): ReadonlyMap<PlanningDocumentType, string> {
     return this.modifiedDocumentExpectedRevisions
+  }
+
+  expectedRevision(): string {
+    return this.loadedRevision
   }
 }

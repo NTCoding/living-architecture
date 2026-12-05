@@ -7,7 +7,7 @@ import { parseMastraMessageText, parseMastraSpanLabel } from './mastra-sqlite-mo
 import {
   SandboxDatabase,
   removeSandboxes,
-} from '../../../features/execution-telemetry/adapters/__fixtures__/mastra-sqlite-sandbox'
+} from '../../../features/execution-telemetry/data-access/execution-telemetry/__fixtures__/mastra-sqlite-sandbox'
 
 afterEach(removeSandboxes)
 
@@ -15,17 +15,17 @@ describe('MastraSqliteClient', () => {
   it('returns empty results when the database file does not exist', async () => {
     const sandbox = new SandboxDatabase()
 
-    expect(await sandbox.adapter.listRunSummaries()).toStrictEqual([])
-    expect(await sandbox.adapter.getRunSpansAndTokens('any')).toBeNull()
-    expect(await sandbox.adapter.getRunToolCalls('any')).toBeNull()
-    expect(await sandbox.adapter.getRunTranscripts('any')).toBeNull()
+    expect((await sandbox.loader.loadRunSummaries()).runs).toStrictEqual([])
+    expect((await sandbox.loader.loadRunSpansAndTokens('any')).spansAndTokens).toBeNull()
+    expect((await sandbox.loader.loadRunToolCalls('any')).toolCalls).toBeNull()
+    expect((await sandbox.loader.loadRunTranscripts('any')).transcripts).toBeNull()
   })
 
   it('throws a read error when the database file is not a SQLite database', async () => {
     const sandbox = new SandboxDatabase()
     writeFileSync(path.join(sandbox.directory, 'mastra.db'), 'this is not sqlite')
 
-    await expect(sandbox.adapter.listRunSummaries()).rejects.toThrow(MastraSqliteReadError)
+    await expect(sandbox.loader.loadRunSummaries()).rejects.toThrow(MastraSqliteReadError)
   })
 
   it('throws a read error when the database path is a directory', async () => {

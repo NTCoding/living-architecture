@@ -30,8 +30,8 @@ const EPICS: readonly EpicSwitcherItem[] = [
   { slug: 'eclair-filters', code: 'EP-17', title: 'Éclair Filters' },
 ]
 
-describe('epic workspace header', () => {
-  it('opens the other epics from the code badge and leaves the current one out', async () => {
+describe('EpicWorkspaceHeader', () => {
+  it('opens epic switcher menu listing only non-current epics from badge click', async () => {
     const user = userEvent.setup()
 
     render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={() => {}} />)
@@ -53,7 +53,7 @@ describe('epic workspace header', () => {
     ).toStrictEqual(['EP-16Cross-Repo Graph Linking', 'EP-17Éclair Filters'])
   })
 
-  it('switches to the epic you choose and closes the menu', async () => {
+  it('invokes onSwitchEpic closing switcher menu when an epic menuitem is clicked', async () => {
     const user = userEvent.setup()
     const switchEpic = vi.fn()
 
@@ -66,7 +66,7 @@ describe('epic workspace header', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('closes the menu on Escape and leaves it open for every other key', async () => {
+  it('keeps switcher menu open on ArrowDown while closing it on Escape', async () => {
     const user = userEvent.setup()
 
     render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={() => {}} />)

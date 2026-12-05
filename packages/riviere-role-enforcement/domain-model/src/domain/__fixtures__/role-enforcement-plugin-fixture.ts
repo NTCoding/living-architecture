@@ -112,7 +112,7 @@ const config = RoleEnforcementConfiguration.parse({
 
 export function enforce(
   source: string,
-  options: { configDir?: string; filename?: string } = {},
+  options: { configDir?: string; filename?: string; roles?: typeof config.roles } = {},
 ): ReturnType<Linter['verify']> {
   return enforceWithRule(plugin.rules['enforce-roles'], source, options)
 }
@@ -121,10 +121,13 @@ export function enforceWithoutPluginRule(): ReturnType<Linter['verify']> {
   return enforceWithRule(undefined, '', {})
 }
 
+export { config as pluginFixtureConfig }
+export { role as createPluginFixtureRole } from '../../index'
+
 function enforceWithRule(
   enforceRolesRule: Parameters<Linter['defineRule']>[1] | undefined,
   source: string,
-  options: { configDir?: string; filename?: string },
+  options: { configDir?: string; filename?: string; roles?: typeof config.roles },
 ): ReturnType<Linter['verify']> {
   const configDir = options.configDir ?? '/workspace'
   const linter = new Linter({ configType: 'eslintrc' })
@@ -150,7 +153,7 @@ function enforceWithRule(
             configDisplayPath: '.riviere/roles.ts',
             locationHierarchy: config.locationHierarchy,
             roleDefinitionsDir: config.roleDefinitionsDir,
-            roles: config.roles,
+            roles: options.roles ?? config.roles,
           },
         ],
       },

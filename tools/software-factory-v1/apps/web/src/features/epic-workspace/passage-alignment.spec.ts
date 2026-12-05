@@ -176,7 +176,7 @@ describe('comment plate alignment', () => {
     expect(readPassageTops(editor)).toStrictEqual({ 'T-01': 400, 'T-08': 400, 'T-02': 700 })
   })
 
-  it('measures a passage and the plate layer in the same window, so the page cannot move them', () => {
+  it('computes viewport-relative passage offset unchanged across window scroll', () => {
     const passage = document.createElement('span')
     stubGeometry(passage, { top: 210, height: 37 })
     const plateLayer = document.createElement('div')
@@ -237,7 +237,7 @@ describe('comment plate alignment', () => {
     spin.mockRestore()
   })
 
-  it('keeps passage and plate layer tops invariant across scrolls inside a workspace row', () => {
+  it('preserves passage-to-plate relative top spacing when scrolling inside a workspace row', () => {
     const row = document.createElement('div')
     row.setAttribute('data-workspace-row', '')
     const editor = document.createElement('div')
@@ -265,7 +265,7 @@ describe('comment plate alignment', () => {
   })
 })
 
-describe('revealing a passage or a plate in the one scroll seat', () => {
+describe('revealScrollTop', () => {
   it('brings the head of a target that starts below the fold to the top of the seat', () => {
     expect(
       revealScrollTop({
@@ -302,7 +302,7 @@ describe('revealing a passage or a plate in the one scroll seat', () => {
     ).toBe(0)
   })
 
-  it('moves the workspace scroll seat, which is the only thing either direction of a thread scrolls', () => {
+  it('scrolls the workspace scroll seat when revealing an offscreen element', () => {
     const seat = document.createElement('main')
     seat.setAttribute('data-workspace-scroll', '')
     const plate = document.createElement('div')

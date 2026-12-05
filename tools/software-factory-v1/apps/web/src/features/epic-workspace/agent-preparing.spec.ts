@@ -31,7 +31,7 @@ const PHASES_WITHOUT_AGENT_WORK: readonly (PlanningStagePhase | undefined)[] = [
   undefined,
 ]
 
-describe('agent preparing', () => {
+describe('resolveAgentPreparing', () => {
   it('finds the agent working in every preparing phase it waits on itself for', () => {
     expect(
       AGENT_PHASES.map((phase) => resolveAgentPreparing(railRow('current', phase))),

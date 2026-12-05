@@ -66,8 +66,8 @@ function holdWorkspaceLoadsAfterNotify(client: LocalFactoryClient): HeldNotify {
   return { notifyCallCount: () => notifyAgent.mock.calls.length, release: heldLoad.release }
 }
 
-describe('epic workspace sync control', () => {
-  it('moves from synced to desynced on edit and stays desynced after autosave', async () => {
+describe('FactoryApp document sync control', () => {
+  it('marks sync state desynced upon editing remaining desynced after autosave', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')

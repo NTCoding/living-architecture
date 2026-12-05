@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { extractCrownDocumentText, serializeCrownDocumentText } from './document-crown-text'
 
-describe('document crown text', () => {
-  it('extracts a leading h1 into the crown and strips legacy answer-count notice from body', () => {
+describe('extractCrownDocumentText', () => {
+  it('extracts leading h1 title stripping legacy answer-count notice from markdown body', () => {
     const extracted = extractCrownDocumentText(
       '# Software Factory UX\n\nWritten from your 6 answers.\n\n## 1. Overview\n\nBody text.',
       'Fallback',

@@ -26,8 +26,8 @@ function planOf(argv: readonly string[]) {
   return factoryFullPlanOf({ argv })
 }
 
-describe('the sandbox a rehearsal names', () => {
-  it('seeds and serves the directory it was given', () => {
+describe('factoryFullPlanOf with --sandbox', () => {
+  it('resolves sandbox paths from the given directory', () => {
     expect(planOf(NAMED_SANDBOX_RUN)).toStrictEqual({
       port: 4848,
       sandboxDirectory: NAMED_SANDBOX_DIRECTORY,
@@ -38,14 +38,34 @@ describe('the sandbox a rehearsal names', () => {
     })
   })
 
-  it('hands the named sandbox to the BFF and the agent it starts', () => {
+  it('throws MissingSandboxDirectoryValue when --sandbox flag has no value', () => {
+    expect(() => planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--sandbox'])).toThrow(
+      new MissingSandboxDirectoryValue(),
+    )
+  })
+
+  it('keeps real PRDs directory on a --live run even when --sandbox is passed', () => {
+    expect(planOf(['--live', '--sandbox', NAMED_SANDBOX_DIRECTORY]).data).toBe('real')
+  })
+})
+
+describe('bffCommandOf with --sandbox', () => {
+  it('passes named sandbox artifacts directory plus telemetry database path to BFF args', () => {
     const plan = planOf(NAMED_SANDBOX_RUN)
     expect(bffCommandOf(plan).args).toContain(NAMED_SANDBOX_PATHS.artifactsDirectory)
     expect(bffCommandOf(plan).args).toContain(NAMED_SANDBOX_PATHS.telemetryDatabasePath)
+  })
+})
+
+describe('piAgentCommandOf with --sandbox', () => {
+  it('passes named sandbox issues file path to pi agent args', () => {
+    const plan = planOf(NAMED_SANDBOX_RUN)
     expect(piAgentCommandOf(plan).args).toContain(NAMED_SANDBOX_PATHS.issuesFilePath)
   })
+})
 
-  it('tells the owner which sandbox the run seeded', () => {
+describe('announcementOf with --sandbox', () => {
+  it('reports the named sandbox directory as the seeded data source', () => {
     expect(announcementOf(planOf(NAMED_SANDBOX_RUN), [])).toStrictEqual([
       'The factory is up at http://127.0.0.1:4848/.',
       'Agent: pi, started by this run for testing.',
@@ -55,8 +75,10 @@ describe('the sandbox a rehearsal names', () => {
       'Stop it with Ctrl-C.',
     ])
   })
+})
 
-  it('seeds the named sandbox rather than the fixed one', () => {
+describe('runFactoryFull with --sandbox', () => {
+  it('seeds the named sandbox directory rather than the default repository sandbox', () => {
     const seededDirectories: string[] = []
     runFactoryFull({
       argv: NAMED_SANDBOX_RUN,
@@ -71,15 +93,5 @@ describe('the sandbox a rehearsal names', () => {
       },
     })
     expect(seededDirectories).toStrictEqual([NAMED_SANDBOX_DIRECTORY])
-  })
-
-  it('refuses a sandbox flag left without a directory', () => {
-    expect(() => planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--sandbox'])).toThrow(
-      new MissingSandboxDirectoryValue(),
-    )
-  })
-
-  it('leaves a live run on the PRDs directory it plans in', () => {
-    expect(planOf(['--live', '--sandbox', NAMED_SANDBOX_DIRECTORY]).data).toBe('real')
   })
 })

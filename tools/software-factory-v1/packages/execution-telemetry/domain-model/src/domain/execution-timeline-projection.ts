@@ -37,11 +37,6 @@ interface GanttSegmentProjection {
   readonly status: ExecutionStepStatus
 }
 
-interface ProjectedRunTimeline {
-  readonly run: ExecutionRunSummary
-  readonly segments: readonly GanttSegmentProjection[]
-}
-
 function classifyStep(step: StepTiming, budget: StepAnomalyBudget): StepTiming {
   const exceeded = budget.isExceeded(step.durationSeconds)
   const status: ExecutionStepStatus =
@@ -66,23 +61,34 @@ function computeSegments(steps: readonly StepTiming[]): readonly GanttSegmentPro
   }))
 }
 
-/**
- * @riviere-role domain-service
- * @riviere-role-justification Computes step anomaly classifications and proportional Gantt timeline projections across read-only execution run summaries.
- */
-export function projectExecutionTimeline(
-  run: ExecutionRunSummary,
-  budgetSeconds = 1200,
-): ProjectedRunTimeline {
-  const budget = StepAnomalyBudget.fromSeconds(budgetSeconds)
-  const classifiedSteps = run.steps.map((step) => classifyStep(step, budget))
-  const hasAnomaly = run.hasAnomaly || classifiedSteps.some((step) => step.isAnomaly)
-  return {
-    run: {
-      ...run,
-      hasAnomaly,
-      steps: classifiedSteps,
-    },
-    segments: computeSegments(classifiedSteps),
+/** @riviere-role value-object */
+export class ExecutionTimeline {
+  declare private readonly brand: 'ExecutionTimeline'
+
+  private constructor(
+    private readonly projectedRun: ExecutionRunSummary,
+    private readonly projectedSegments: readonly GanttSegmentProjection[],
+  ) {}
+
+  static fromRun(run: ExecutionRunSummary, budgetSeconds = 1200): ExecutionTimeline {
+    const budget = StepAnomalyBudget.fromSeconds(budgetSeconds)
+    const classifiedSteps = run.steps.map((step) => classifyStep(step, budget))
+    const hasAnomaly = run.hasAnomaly || classifiedSteps.some((step) => step.isAnomaly)
+    return new ExecutionTimeline(
+      {
+        ...run,
+        hasAnomaly,
+        steps: classifiedSteps,
+      },
+      computeSegments(classifiedSteps),
+    )
+  }
+
+  run(): ExecutionRunSummary {
+    return this.projectedRun
+  }
+
+  segments(): readonly GanttSegmentProjection[] {
+    return this.projectedSegments
   }
 }

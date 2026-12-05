@@ -7,10 +7,7 @@ import {
   type PlanningStage,
   type ThreadStatus,
 } from '@software-factory/planning-published-language'
-import type {
-  PlanningStorageClient,
-  StoredEpicRecord,
-} from '../../../../infra/external-clients/planning-storage/planning-storage-client'
+import type { PlanningStorageClient, StoredEpicRecord } from './planning-storage-client'
 import type {
   CommentThreadListQueryModel,
   EpicListQueryModel,

@@ -78,8 +78,8 @@ function readCardPlacement(card: Element | null): CardPlacement {
   }
 }
 
-describe('Epic Workspace planning-complete stage', () => {
-  it('shows the completion summary and no editor on the last stage', async () => {
+describe('FactoryApp epic completion stage', () => {
+  it('renders completion summary omitting editor controls at planning-complete stage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
@@ -193,7 +193,7 @@ describe('Epic Workspace planning-complete stage', () => {
     ]).toStrictEqual([null, null, null])
   })
 
-  it('puts the milestone tickets on the task creation step and nowhere on the confirmation step', async () => {
+  it('displays milestone tickets panel on task-creation stage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     await client.createEpic({
       title: 'Sample Epic',
@@ -202,19 +202,29 @@ describe('Epic Workspace planning-complete stage', () => {
     })
     await approveSixStagesUpToTaskCreation(client)
 
-    const taskCreation = render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
+    render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
     await screen.findByText(/STAGE 7 OF 8 · TASK CREATION/)
+
     expect({
       tickets: await screen.findByText('GITHUB ISSUE TRACKER · CONNECTED'),
       confirmation: screen.queryByRole('region', { name: 'Planning completion summary' }),
       editor: document.querySelector('.ProseMirror'),
     }).toStrictEqual({ tickets: expect.anything(), confirmation: null, editor: null })
-    taskCreation.unmount()
+  })
 
+  it('hides milestone tickets panel once stage advances to planning-complete', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    await client.createEpic({
+      title: 'Sample Epic',
+      summary: 'A standing sample epic.',
+      slug: 'sample-epic',
+    })
+    await approveSixStagesUpToTaskCreation(client)
     await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
-    render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
 
+    render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
     await screen.findByRole('region', { name: 'Planning completion summary' })
+
     expect([
       screen.queryByText('GITHUB ISSUE TRACKER · CONNECTED'),
       document.getElementById('milestone-tickets'),

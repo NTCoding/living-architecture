@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAgentRequest, parseAgentRequestsFile } from '../index'
 
-describe('agent requests file', () => {
+describe('parseAgentRequestsFile', () => {
   it('parses a request for each of the four jobs the agent acts on', () => {
     const jobs = ['stage-moved', 'answers-sent', 'comment-raised', 'agent-notified'] as const
 
@@ -10,7 +10,7 @@ describe('agent requests file', () => {
     expect(parsed.every((entry) => entry.success)).toBe(true)
   })
 
-  it('reads the job and the stage of each entry of a file', () => {
+  it('parses each job-stage entry inside a requests file', () => {
     const parsed = parseAgentRequestsFile({
       requests: [
         { job: 'answers-sent', stage: 'prd' },

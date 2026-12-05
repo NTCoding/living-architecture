@@ -5,7 +5,7 @@ import { deliveryPlanBriefing, problemDefinitionDraftBriefing } from './stage-dr
 describe('stageDraftPrompt', () => {
   const prompt = stageDraftPrompt(deliveryPlanBriefing())
 
-  it('carries the answers the plan is read off, question and answer together', () => {
+  it('includes ordered question-answer pairs in delivery-plan prompt', () => {
     expect(prompt).toContain('The answers the person has sent you, in the order you asked:')
     expect(prompt).toContain('Q: Who opens the board first?')
     expect(prompt).toContain('A: The maintainer, and nobody else.')
@@ -27,10 +27,13 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('no acceptance line carries "I", "we", "my", "our" or "us"')
   })
 
-  it('forbids citing a record nobody created, in the plan and in every other document', () => {
+  it('forbids citing nonexistent repository records in delivery-plan prompt', () => {
     expect(prompt).toContain(
       'Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist.',
     )
+  })
+
+  it('forbids citing nonexistent repository records in non-delivery stage prompt', () => {
     expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
       'A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there',
     )
@@ -45,7 +48,7 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('{"draft":"<that markdown, with a \\n between lines>"}')
   })
 
-  it('forbids a question above a heading and an answer copied out as a section body', () => {
+  it('forbids copying questions as headings or answers verbatim as section bodies', () => {
     const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
 
     expect(prosePrompt).toContain(
@@ -55,7 +58,7 @@ describe('stageDraftPrompt', () => {
     expect(prosePrompt).toContain('it is never a section body copied out as the person typed it')
   })
 
-  it('forbids a preamble about the interview and asks for the draft as JSON carrying the markdown', () => {
+  it('forbids interview preambles while requesting markdown inside JSON payload', () => {
     const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
 
     expect(prosePrompt).toContain(

@@ -55,7 +55,10 @@ export const cliApp = {
     }),
     location('/infra', {
       'cli/presentation': cliPresentationRoles,
-      'external-clients/{client}': externalClientRoles,
+      'external-clients/{client}': {
+        roles: externalClientRoles,
+        importRules: { allow: {} },
+      },
       importRules: {
         allow: {
           anySubdomain: ['published-language'],

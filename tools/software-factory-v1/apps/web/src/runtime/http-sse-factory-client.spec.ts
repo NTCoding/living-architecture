@@ -110,7 +110,7 @@ describe('HttpSseFactoryClient reads', () => {
     expect(inbox.unreadCount).toBe(0)
   })
 
-  it('reads the runtime environment, the agent mode and the moment it last saw the agent', async () => {
+  it('reads runtime environment, agent mode, last-seen timestamp', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>

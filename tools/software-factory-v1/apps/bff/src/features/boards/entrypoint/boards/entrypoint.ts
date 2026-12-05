@@ -1,20 +1,32 @@
-import type {
+import {
+  ExecutionTelemetryLoader,
+  ListExecutionRuns,
+  type RunSummaryReader,
+} from '@software-factory/execution-telemetry-use-cases'
+import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
+import {
+  BoardSourceLoader,
   GetAllEpicsBoard,
   GetExecutionBoard,
   GetPlanningBoard,
   GetShippedArchive,
 } from '@software-factory/kanban-boards-use-cases'
 import type { PlanningBoardGrouping } from '@software-factory/kanban-boards-published-language'
+import type { EpicListQueryModel, ListEpicsInput } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { okResponse } from '../../../../infra/http/http-responses'
 import { boardsFailureResponse } from './boards-failure-response'
 
+interface EpicSummaryQuery {
+  execute(input: ListEpicsInput): Promise<EpicListQueryModel>
+}
+
 /** @riviere-role command-use-case-input */
 export interface BoardsEntrypointInput {
-  readonly getAllEpicsBoard: GetAllEpicsBoard
-  readonly getPlanningBoard: GetPlanningBoard
-  readonly getExecutionBoard: GetExecutionBoard
-  readonly getShippedArchive: GetShippedArchive
+  readonly listEpics: EpicSummaryQuery
+  readonly telemetry: RunSummaryReader
+  readonly issueTracker: IssueTrackerReader
+  readonly reportUnresolvedIssueNumbers?: ((lines: readonly string[]) => void) | undefined
 }
 
 /** @riviere-role http-response-formatter */
@@ -29,9 +41,33 @@ export function parsePlanningBoardGrouping(raw: string | undefined): PlanningBoa
 export function createAllEpicsBoardEntrypoint(
   input: BoardsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const listExecutionRuns = new ListExecutionRuns(
+    new ExecutionTelemetryLoader({
+      listRunSummaries: async () => (await input.telemetry.loadRunSummaries()).runs,
+      attribution: {
+        listEpics: async () => (await input.listEpics.execute({})).epics,
+        listTicketsByNumbers: async (numbers) =>
+          (await input.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      },
+    }),
+  )
+  const getAllEpicsBoard = new GetAllEpicsBoard(
+    new BoardSourceLoader({
+      listEpicSummaries: async () => (await input.listEpics.execute({})).epics,
+      listExecutionRuns: async () => (await listExecutionRuns.execute({})).runs,
+      listTicketsByNumbers: async (numbers) =>
+        (await input.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      listChangeRequestsForTickets: async (numbers) =>
+        (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
+      resolveTicketsIndividually: true,
+      reportUnresolvedIssueNumbers:
+        input.reportUnresolvedIssueNumbers ??
+        ((lines) => lines.forEach((line) => console.error(line))),
+    }),
+  )
   return async (context) => {
     try {
-      const result = await input.getAllEpicsBoard.execute({})
+      const result = await getAllEpicsBoard.execute({})
       return okResponse(context, result.board)
     } catch (error) {
       return boardsFailureResponse(context, error)
@@ -43,9 +79,12 @@ export function createAllEpicsBoardEntrypoint(
 export function createPlanningBoardEntrypoint(
   input: BoardsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const getPlanningBoard = new GetPlanningBoard({
+    loadPlanningEpics: async () => ({ epics: (await input.listEpics.execute({})).epics }),
+  })
   return async (context) => {
     try {
-      const result = await input.getPlanningBoard.execute({
+      const result = await getPlanningBoard.execute({
         grouping: parsePlanningBoardGrouping(context.req.query('grouping')),
       })
       return okResponse(context, result.board)
@@ -59,12 +98,34 @@ export function createPlanningBoardEntrypoint(
 export function createExecutionBoardEntrypoint(
   input: BoardsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const listExecutionRuns = new ListExecutionRuns(
+    new ExecutionTelemetryLoader({
+      listRunSummaries: async () => (await input.telemetry.loadRunSummaries()).runs,
+      attribution: {
+        listEpics: async () => (await input.listEpics.execute({})).epics,
+        listTicketsByNumbers: async (numbers) =>
+          (await input.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      },
+    }),
+  )
+  const getExecutionBoard = new GetExecutionBoard(
+    new BoardSourceLoader({
+      listEpicSummaries: async () => (await input.listEpics.execute({})).epics,
+      listExecutionRuns: async () => (await listExecutionRuns.execute({})).runs,
+      listTicketsByNumbers: async (numbers) =>
+        (await input.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      listChangeRequestsForTickets: async (numbers) =>
+        (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
+      resolveTicketsIndividually: true,
+      reportUnresolvedIssueNumbers:
+        input.reportUnresolvedIssueNumbers ??
+        ((lines) => lines.forEach((line) => console.error(line))),
+    }),
+  )
   return async (context) => {
     try {
       const epicSlug = context.req.query('epic')
-      const result = await input.getExecutionBoard.execute(
-        epicSlug === undefined ? {} : { epicSlug },
-      )
+      const result = await getExecutionBoard.execute(epicSlug === undefined ? {} : { epicSlug })
       return okResponse(context, result.board)
     } catch (error) {
       return boardsFailureResponse(context, error)
@@ -76,9 +137,23 @@ export function createExecutionBoardEntrypoint(
 export function createShippedArchiveEntrypoint(
   input: BoardsEntrypointInput,
 ): (context: Context) => Promise<Response> {
+  const getShippedArchive = new GetShippedArchive(
+    new BoardSourceLoader({
+      listEpicSummaries: async () => (await input.listEpics.execute({})).epics,
+      listExecutionRuns: async () => [],
+      listTicketsByNumbers: async (numbers) =>
+        (await input.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      listChangeRequestsForTickets: async (numbers) =>
+        (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
+      resolveTicketsIndividually: true,
+      reportUnresolvedIssueNumbers:
+        input.reportUnresolvedIssueNumbers ??
+        ((lines) => lines.forEach((line) => console.error(line))),
+    }),
+  )
   return async (context) => {
     try {
-      const result = await input.getShippedArchive.execute({})
+      const result = await getShippedArchive.execute({})
       return okResponse(context, result.archive)
     } catch (error) {
       return boardsFailureResponse(context, error)

@@ -18,8 +18,14 @@ import {
   StatusSignal,
 } from './index'
 
-describe('living-cad design system primitives', () => {
-  it('renders tokens, buttons, signals, cards, and flow node strip', async () => {
+describe('LIVING_CAD_TOKENS', () => {
+  it('defines uniform 5px corner radius', () => {
+    expect(LIVING_CAD_TOKENS.radiusPx).toBe(5)
+  })
+})
+
+describe('CadCard', () => {
+  it('renders an interactive card invoking onClick when pressed', async () => {
     const user = userEvent.setup()
     const onCardClick = vi.fn()
     render(
@@ -33,37 +39,65 @@ describe('living-cad design system primitives', () => {
           footerLeft="2 threads"
           footerRight="verified"
           onClick={onCardClick}
-        >
-          <FlowNodeStrip
-            nodes={[
-              { label: 'PROB', state: 'completed' },
-              { label: 'PRD', state: 'active' },
-              { label: 'REV', state: 'anomaly' },
-              { label: 'HUM', state: 'pending' },
-            ]}
-          />
-        </CadCard>
-        <CadCard>Plain static card</CadCard>
-        <FlowNodeStrip nodes={[{ label: 'IDLE', state: 'pending' }]} />
-        <Button variant="primary" size="sm" disabled>
-          Save
-        </Button>
-        <StatusSignal tone="teal" label="MERGED" />
+        />
       </GlassPanel>,
     )
 
     await user.click(screen.getByRole('button', { name: /EP-15/ }))
 
-    expect(LIVING_CAD_TOKENS.radiusPx).toBe(5)
     expect(onCardClick).toHaveBeenCalledTimes(1)
-    expect(screen.getAllByLabelText('Workflow progress nodes')).toHaveLength(2)
-    expect(screen.getByText('Plain static card')).toBeInTheDocument()
   })
 
-  it('renders command bar, ruler, layer rail, segmented control, table, and notices', async () => {
-    const user = userEvent.setup()
+  it('renders static children without button role when onClick is omitted', () => {
+    render(<CadCard>Plain static card</CadCard>)
+
+    expect(screen.getByText('Plain static card')).toBeInTheDocument()
+  })
+})
+
+describe('FlowNodeStrip', () => {
+  it('renders an accessible progress strip across node states', () => {
+    render(
+      <div>
+        <FlowNodeStrip
+          nodes={[
+            { label: 'PROB', state: 'completed' },
+            { label: 'PRD', state: 'active' },
+            { label: 'REV', state: 'anomaly' },
+            { label: 'HUM', state: 'pending' },
+          ]}
+        />
+        <FlowNodeStrip nodes={[{ label: 'IDLE', state: 'pending' }]} />
+      </div>,
+    )
+
+    expect(screen.getAllByLabelText('Workflow progress nodes')).toHaveLength(2)
+  })
+})
+
+describe('Button', () => {
+  it('renders disabled primary button markup', () => {
+    render(
+      <Button variant="primary" size="sm" disabled>
+        Save
+      </Button>,
+    )
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+})
+
+describe('StatusSignal', () => {
+  it('renders the signal label text', () => {
+    render(<StatusSignal tone="teal" label="MERGED" />)
+
+    expect(screen.getByText('MERGED')).toBeInTheDocument()
+  })
+})
+
+describe('CommandBar', () => {
+  it('renders runtime status pill tooltip alongside coordinate ruler', () => {
     const onToggle = vi.fn()
-    const onSegmentChange = vi.fn()
     const onReset = vi.fn()
     render(
       <div>
@@ -80,63 +114,98 @@ describe('living-cad design system primitives', () => {
           onResetDemoData={onReset}
         />
         <CoordinateRuler />
-        <LayerRail collapsed workItems={[]} futureItems={[]} />
-        <LayerRail
-          collapsed={false}
-          workItems={[
-            { id: 'epics', label: 'All Epics', count: 5, active: true, onSelect: onToggle },
-          ]}
-          futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' }]}
-        />
-        <SegmentedControl
-          ariaLabel="Grouping"
-          options={[
-            { value: 'a', label: '5 GROUPED' },
-            { value: 'b', label: '10 STAGES' },
-          ]}
-          value="a"
-          onValueChange={onSegmentChange}
-        />
-        <DataTable
-          headerLeft="M1"
-          rows={[
-            { key: '1', primary: 'Ticket #501', secondary: 'Done' },
-            { key: '2', primary: 'Ticket #502', onClick: onToggle },
-          ]}
-        />
-        <ErrorNotice title="Offline" message="Check network" />
-        <EmptyState title="Empty" description="Nothing queued" action={<Button>Retry</Button>} />
       </div>,
     )
 
-    await user.click(screen.getByRole('button', { name: '10 STAGES' }))
-    await user.click(screen.getByRole('button', { name: 'Ticket #502' }))
-
-    expect(onSegmentChange).toHaveBeenCalledWith('b')
-    expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.getByText('SANDBOX')).toHaveAttribute(
       'title',
       'Using disposable test data in .test-sandbox.',
     )
   })
+})
 
-  it('renders a disabled work layer with the note that explains it', () => {
+describe('LayerRail', () => {
+  it('renders a disabled work layer note instead of an interactive button', () => {
+    const onToggle = vi.fn()
     render(
-      <LayerRail
-        collapsed={false}
-        workItems={[
-          { id: 'workspace', label: 'Epic Workspace', disabled: true, disabledNote: 'NO EPICS' },
-        ]}
-        futureItems={[]}
-      />,
+      <div>
+        <LayerRail collapsed workItems={[]} futureItems={[]} />
+        <LayerRail
+          collapsed={false}
+          workItems={[
+            { id: 'epics', label: 'All Epics', count: 5, active: true, onSelect: onToggle },
+            { id: 'workspace', label: 'Epic Workspace', disabled: true, disabledNote: 'NO EPICS' },
+          ]}
+          futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' }]}
+        />
+      </div>,
     )
 
     expect(screen.queryByRole('button', { name: 'Epic Workspace' })).toBeNull()
     expect(screen.getByText('NO EPICS')).toBeInTheDocument()
   })
+})
 
-  it('renders accessible modal dialog primitive', async () => {
+describe('SegmentedControl', () => {
+  it('invokes onValueChange with the clicked segment value', async () => {
+    const user = userEvent.setup()
+    const onSegmentChange = vi.fn()
+    render(
+      <SegmentedControl
+        ariaLabel="Grouping"
+        options={[
+          { value: 'a', label: '5 GROUPED' },
+          { value: 'b', label: '10 STAGES' },
+        ]}
+        value="a"
+        onValueChange={onSegmentChange}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: '10 STAGES' }))
+
+    expect(onSegmentChange).toHaveBeenCalledWith('b')
+  })
+})
+
+describe('DataTable', () => {
+  it('invokes row onClick handler for interactive rows', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+    render(
+      <DataTable
+        headerLeft="M1"
+        rows={[
+          { key: '1', primary: 'Ticket #501', secondary: 'Done' },
+          { key: '2', primary: 'Ticket #502', onClick: onRowClick },
+        ]}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Ticket #502' }))
+
+    expect(onRowClick).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ErrorNotice', () => {
+  it('renders an alert banner with title alongside message', () => {
+    render(<ErrorNotice title="Offline" message="Check network" />)
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+})
+
+describe('EmptyState', () => {
+  it('renders heading, description, action slot', () => {
+    render(<EmptyState title="Empty" description="Nothing queued" action={<Button>Retry</Button>} />)
+
+    expect(screen.getByText('Nothing queued')).toBeInTheDocument()
+  })
+})
+
+describe('Modal', () => {
+  it('renders accessible dialog calling onOpenChange false on close button press', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
     render(
@@ -147,6 +216,7 @@ describe('living-cad design system primitives', () => {
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close modal' }))
+
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

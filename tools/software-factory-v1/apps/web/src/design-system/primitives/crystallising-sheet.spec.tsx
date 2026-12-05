@@ -30,8 +30,8 @@ function declaredTextSizes(container: HTMLElement): readonly number[] {
   )
 }
 
-describe('crystallising sheet', () => {
-  it('names the artefact being written over its mono sub-label and message', () => {
+describe('CrystallisingSheet', () => {
+  it('renders document heading, mono sub-label, waiting message', () => {
     render(<CrystallisingSheet {...SHEET} />)
 
     expect(screen.getByRole('heading', { name: 'Technical Architecture' })).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe('crystallising sheet', () => {
     expect(screen.queryByText('AI drafting')).not.toBeInTheDocument()
   })
 
-  it('falls still and says so when the agent is not writing', () => {
+  it('sets data-busy false updating aria-busy to false when busy is false', () => {
     const view = render(<CrystallisingSheet {...SHEET} busy={false} />)
 
     expect(view.container.querySelector('.cad-wait-crystal-sheet')).toHaveAttribute(
@@ -96,24 +96,29 @@ describe('crystallising sheet', () => {
     expect(view.container.querySelectorAll('.cad-wait-crystal-line')).toHaveLength(3)
   })
 
-  it('keeps every word above the 10.5px floor and off muted grey', () => {
+  it('keeps declared text sizes at or above 10.5px avoiding cad-ink-3', () => {
     const view = render(<CrystallisingSheet {...SHEET} />)
 
     expect(view.container.outerHTML).not.toContain('cad-ink-3')
     expect(Math.min(...declaredTextSizes(view.container))).toBeGreaterThanOrEqual(10.5)
   })
 
-  it('keeps the caustic wave, capsule and lens in the design-system token stylesheet', () => {
+  it('defines caustic wave, capsule, lens selectors inside design-system tokens.css', () => {
     expect(TOKENS_CSS).toContain('@keyframes cad-wait-caustic-wave')
     expect(TOKENS_CSS).toContain('@keyframes cad-wait-liquid-lens')
     expect(TOKENS_CSS).toContain('.cad-wait-crystal-capsule')
     expect(TOKENS_CSS).toContain('.cad-wait-liquid-lens')
   })
 
-  it('holds a still frame for the wave and the lens under reduced motion', () => {
+  it('disables wave animation under prefers-reduced-motion in tokens.css', () => {
     const reducedMotion = TOKENS_CSS.slice(TOKENS_CSS.indexOf(REDUCED_MOTION_MARKER))
 
     expect(reducedMotion).toContain('.cad-wait-crystal-line::after')
+  })
+
+  it('disables lens animation under prefers-reduced-motion in tokens.css', () => {
+    const reducedMotion = TOKENS_CSS.slice(TOKENS_CSS.indexOf(REDUCED_MOTION_MARKER))
+
     expect(reducedMotion).toContain('.cad-wait-liquid-lens')
   })
 

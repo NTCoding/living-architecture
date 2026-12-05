@@ -1,9 +1,8 @@
-import {
-  annotateDeliverableHeadingsWithIssueNumbers,
-  parseDeliveryMilestones,
-  type DeliveryTicketCreationPort,
-} from '@software-factory/issue-tracking-domain-model'
-import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import { DeliveryPlan } from '@software-factory/issue-tracking-domain-model'
+import type {
+  DeliveryTicketDraft,
+  TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 
 /** @riviere-role command-use-case-input */
 export interface CreateDeliveryPlanTicketsInput {
@@ -33,21 +32,6 @@ interface RaisedDeliverableTicket {
   readonly ticket: TrackedTicket
 }
 
-function unnumberedDeliverables(deliveryMarkdown: string): readonly DeliverableToRaise[] {
-  const milestones = parseDeliveryMilestones({
-    deliveryMarkdown,
-    tickets: [],
-    changeRequests: [],
-  })
-  return milestones.flatMap((milestone) =>
-    milestone.deliverables.flatMap((deliverable) =>
-      deliverable.ticketNumber === undefined
-        ? [{ milestoneCode: milestone.code, code: deliverable.code, title: deliverable.title }]
-        : [],
-    ),
-  )
-}
-
 function ticketBody(epicSlug: string, deliverable: DeliverableToRaise): string {
   return [
     `Deliverable ${deliverable.code} of milestone ${deliverable.milestoneCode}.`,
@@ -61,15 +45,13 @@ function ticketBody(epicSlug: string, deliverable: DeliverableToRaise): string {
  * @riviere-role-justification Approving task creation has to leave one tracker issue behind each deliverable, so the delivery document keeps the numbers and a second run finds nothing left to open.
  */
 export class CreateDeliveryPlanTickets {
-  constructor(private readonly tickets: DeliveryTicketCreationPort) {}
+  constructor(
+    private readonly createDeliveryTicket: (draft: DeliveryTicketDraft) => Promise<TrackedTicket>,
+  ) {}
 
   async execute(input: CreateDeliveryPlanTicketsInput): Promise<CreateDeliveryPlanTicketsResult> {
-    const raised = await this.raiseEach(
-      unnumberedDeliverables(input.deliveryMarkdown),
-      input,
-      0,
-      [],
-    )
+    const deliveryPlan = DeliveryPlan.fromMarkdown(input.deliveryMarkdown)
+    const raised = await this.raiseEach(deliveryPlan.unnumberedDeliverables(), input, 0, [])
     const githubIssueNumbers = Array.from(
       new Set([...input.recordedIssueNumbers, ...raised.map((item) => item.ticket.number)]),
     ).sort((left, right) => left - right)
@@ -77,12 +59,9 @@ export class CreateDeliveryPlanTickets {
       deliveryMarkdown:
         raised.length === 0
           ? input.deliveryMarkdown
-          : annotateDeliverableHeadingsWithIssueNumbers({
-              deliveryMarkdown: input.deliveryMarkdown,
-              issueNumberByDeliverableCode: new Map(
-                raised.map((item) => [item.deliverableCode, item.ticket.number]),
-              ),
-            }),
+          : deliveryPlan.annotateDeliverablesWithIssueNumbers(
+              new Map(raised.map((item) => [item.deliverableCode, item.ticket.number])),
+            ),
       createdTickets: raised.map((item) => item.ticket),
       githubIssueNumbers,
     }
@@ -98,7 +77,7 @@ export class CreateDeliveryPlanTickets {
     if (deliverable === undefined) {
       return raised
     }
-    const ticket = await this.tickets.createDeliveryTicket({
+    const ticket = await this.createDeliveryTicket({
       title: `${deliverable.code}: ${deliverable.title}`,
       body: ticketBody(input.epicSlug, deliverable),
       milestoneTitle: input.milestoneTitle,

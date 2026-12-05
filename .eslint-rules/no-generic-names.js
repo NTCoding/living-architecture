@@ -10,7 +10,8 @@ module.exports = {
     },
   },
   create(context) {
-    const filename = path.basename(context.getFilename() || '')
+    const fullPath = context.getFilename() || ''
+    const filename = path.basename(fullPath)
 
     const forbiddenWordsWithSuggestions = {
       utils: 'Use domain-specific name describing what it does',
@@ -25,9 +26,25 @@ module.exports = {
       data: 'Name by domain concept (e.g., OrderDetails, CustomerProfile)',
     }
 
-    const forbiddenWords = Object.keys(forbiddenWordsWithSuggestions)
+    const containerWordsWithSuggestions = {
+      enums: 'Group by domain concept instead of by language construct',
+      contracts: 'Split into domain-concept files instead of a generic contracts bucket',
+      'use-cases': 'One spec or file per use case instead of a generic use-cases bucket',
+      interfaces: 'Name by domain concept instead of by language construct',
+    }
+
+    const allForbiddenWordsWithSuggestions = {
+      ...forbiddenWordsWithSuggestions,
+      ...containerWordsWithSuggestions,
+    }
+
+    const forbiddenWords = Object.keys(allForbiddenWordsWithSuggestions)
     const forbiddenPattern = new RegExp(
-      `(^|/|-|[a-z])(${forbiddenWords.join('|')})(-|[.]ts$|[.]tsx$|/|$)`,
+      `(^|/|-|[a-z])(${Object.keys(forbiddenWordsWithSuggestions).join('|')})(-|[.]ts$|[.]tsx$|/|$)`,
+      'i',
+    )
+    const containerPattern = new RegExp(
+      `(^|/|-)(${Object.keys(containerWordsWithSuggestions).join('|')})(-|[.]spec[.]tsx?$|[.]ts$|[.]tsx$|/|$)`,
       'i',
     )
 
@@ -46,9 +63,10 @@ module.exports = {
     }
 
     const getFilenameMessage = (filepath) => {
-      const matchedWord = findForbiddenWord(filepath)
+      const patternMatch = filepath.match(forbiddenPattern) ?? filepath.match(containerPattern)
+      const matchedWord = patternMatch ? patternMatch[2].toLowerCase() : findForbiddenWord(filepath)
       if (matchedWord) {
-        const suggestion = forbiddenWordsWithSuggestions[matchedWord]
+        const suggestion = allForbiddenWordsWithSuggestions[matchedWord]
         return `Generic word "${matchedWord}" in filename. ${suggestion}`
       }
       return 'Generic filename. Use domain-specific naming.'
@@ -57,7 +75,7 @@ module.exports = {
     const getClassMessage = (className) => {
       const matchedWord = findForbiddenWord(className)
       if (matchedWord) {
-        const suggestion = forbiddenWordsWithSuggestions[matchedWord]
+        const suggestion = allForbiddenWordsWithSuggestions[matchedWord]
         return `Generic word "${matchedWord}" in class "${className}". ${suggestion}`
       }
       return `Generic class name "${className}". Use domain-specific naming.`
@@ -74,7 +92,10 @@ module.exports = {
       },
 
       Program(node) {
-        if (forbiddenPattern.test(filename)) {
+        if (/(?:^|[/\\])\.riviere[/\\]/.test(fullPath)) {
+          return
+        }
+        if (forbiddenPattern.test(filename) || containerPattern.test(filename)) {
           context.report({
             node,
             message: getFilenameMessage(filename),

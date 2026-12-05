@@ -4,7 +4,11 @@ import type {
   TransitionEpicStage,
 } from '@software-factory/planning-use-cases'
 import { InvalidStageTransitionError } from '@software-factory/planning-domain-model'
-import { DuplicateEpicError, EpicNotFoundError } from '@software-factory/planning-use-cases'
+import {
+  DuplicateEpicError,
+  EpicNotFoundError,
+  EpicRevisionConflictError,
+} from '@software-factory/planning-use-cases'
 import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import type { Context } from 'hono'
 import {
@@ -130,7 +134,10 @@ export function createEpicStageEntrypoint(
       if (error instanceof EpicNotFoundError) {
         return notFoundResponse(context, error.message)
       }
-      if (error instanceof InvalidStageTransitionError) {
+      if (
+        error instanceof InvalidStageTransitionError ||
+        error instanceof EpicRevisionConflictError
+      ) {
         return conflictResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)

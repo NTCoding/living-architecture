@@ -1,21 +1,14 @@
 import { serveStatic } from '@hono/node-server/serve-static'
-import { GetInbox } from '@software-factory/inbox-use-cases'
 import {
-  FixtureIssueTrackerAdapter,
+  FixtureIssueTrackerLoader,
   GetEpicMilestoneTickets,
   GitHubCliClient,
-  GitHubCliIssueTrackerAdapter,
+  GitHubCliIssueTrackerLoader,
 } from '@software-factory/issue-tracking-use-cases'
 import {
   createGhCommandRunner,
-  JsonFileIssueTrackerAdapter,
+  JsonFileIssueTrackerLoader,
 } from '@software-factory/issue-tracking-use-cases/node'
-import {
-  GetAllEpicsBoard,
-  GetExecutionBoard,
-  GetPlanningBoard,
-  GetShippedArchive,
-} from '@software-factory/kanban-boards-use-cases'
 import {
   AcknowledgeAgentEdit,
   CommentThreadListLoader,
@@ -43,14 +36,8 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import {
-  GetRunSpansAndTokens,
-  GetRunToolCalls,
-  GetRunTranscripts,
-  ListExecutionRuns,
-} from '@software-factory/execution-telemetry-use-cases'
-import {
   MastraSqliteClient,
-  MastraSqliteTelemetryAdapter,
+  MastraSqliteTelemetryLoader,
 } from '@software-factory/execution-telemetry-use-cases/node'
 import { Hono } from 'hono'
 import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
@@ -64,7 +51,6 @@ import {
   createPlanningBoardEntrypoint,
   createShippedArchiveEntrypoint,
 } from '../features/boards/entrypoint/boards/entrypoint'
-import { LiveBoardSourceAdapter } from '../features/boards/adapters/live-board-source/live-board-source-adapter'
 import {
   createReadDocumentEntrypoint,
   createWriteDocumentEntrypoint,
@@ -75,9 +61,7 @@ import {
   createEpicDetailEntrypoint,
   createEpicStageEntrypoint,
 } from '../features/epics/entrypoint/epics/entrypoint'
-import { AttributedTelemetryAdapter } from '../features/execution/adapters/telemetry-attribution/attributed-telemetry-adapter'
 import { createEventsEntrypoint } from '../features/events/entrypoint/events/entrypoint'
-import { LiveAttentionFeedAdapter } from '../features/inbox/adapters/live-attention-feed/live-attention-feed-adapter'
 import { createInboxEntrypoint } from '../features/inbox/entrypoint/inbox/entrypoint'
 import {
   createRunSpansEntrypoint,
@@ -98,8 +82,7 @@ import {
 import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threads/thread-read-entrypoint'
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
 import { readAgentLastSeenAt } from '../infra/external-clients/agent-presence/agent-presence-file-client'
-import { ChangeRequestRefresher } from '../infra/external-clients/change-request-refresh/change-request-refresher'
-import { FactoryChangeWatcher } from '../infra/external-clients/factory-changes/factory-change-watcher'
+import { NodeFsWatcher } from '../infra/external-clients/node-fs-watcher/node-fs-watcher'
 import type { parseFactoryServerOptions } from './factory-server-options'
 
 type FactoryServerOptions = Extract<
@@ -108,35 +91,30 @@ type FactoryServerOptions = Extract<
 >['options']
 
 type FactoryIssueTracker =
-  | GitHubCliIssueTrackerAdapter
-  | FixtureIssueTrackerAdapter
-  | JsonFileIssueTrackerAdapter
+  | GitHubCliIssueTrackerLoader
+  | FixtureIssueTrackerLoader
+  | JsonFileIssueTrackerLoader
 
-const CHANGE_REQUEST_REFRESH_INTERVAL_MILLISECONDS = 60_000
-const CHANGE_REQUEST_CACHE_LIFETIME_MILLISECONDS = 2 * CHANGE_REQUEST_REFRESH_INTERVAL_MILLISECONDS
+const GITHUB_CLI_CACHE_TTL_MILLISECONDS = 120_000
 
 interface RunningFactory {
   readonly app: Hono
-  readonly watcher: FactoryChangeWatcher
-  readonly changeRequestRefresher: ChangeRequestRefresher | undefined
+  readonly watcher: NodeFsWatcher
+  readonly githubCli: GitHubCliClient | undefined
 }
 
 interface ComposedIssueTracker {
   readonly issueTracker: FactoryIssueTracker
-  readonly changeRequestRefresher: ChangeRequestRefresher | undefined
+  readonly githubCli: GitHubCliClient | undefined
 }
 
 function composeGithubIssueTracker(): ComposedIssueTracker {
-  const issueTracker = new GitHubCliIssueTrackerAdapter(
-    new GitHubCliClient(createGhCommandRunner(), {
-      cacheTtlMilliseconds: CHANGE_REQUEST_CACHE_LIFETIME_MILLISECONDS,
-    }),
-  )
+  const githubCli = new GitHubCliClient(createGhCommandRunner(), {
+    cacheTtlMilliseconds: GITHUB_CLI_CACHE_TTL_MILLISECONDS,
+  })
   return {
-    issueTracker,
-    changeRequestRefresher: new ChangeRequestRefresher(issueTracker, {
-      intervalMilliseconds: CHANGE_REQUEST_REFRESH_INTERVAL_MILLISECONDS,
-    }),
+    issueTracker: new GitHubCliIssueTrackerLoader(githubCli),
+    githubCli,
   }
 }
 
@@ -147,9 +125,9 @@ function composeIssueTracker(options: FactoryServerOptions): ComposedIssueTracke
   return {
     issueTracker:
       options.issuesFilePath === undefined
-        ? new FixtureIssueTrackerAdapter()
-        : new JsonFileIssueTrackerAdapter(options.issuesFilePath),
-    changeRequestRefresher: undefined,
+        ? new FixtureIssueTrackerLoader()
+        : new JsonFileIssueTrackerLoader(options.issuesFilePath),
+    githubCli: undefined,
   }
 }
 
@@ -164,30 +142,18 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const documentLoader = new PlanningDocumentLoader(storage)
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
-  const { issueTracker, changeRequestRefresher } = composeIssueTracker(options)
-  const telemetry = new AttributedTelemetryAdapter(
-    new MastraSqliteTelemetryAdapter(new MastraSqliteClient(options.telemetryDatabasePath)),
-    listEpics,
-    issueTracker,
+  const { issueTracker, githubCli } = composeIssueTracker(options)
+  const telemetry = new MastraSqliteTelemetryLoader(
+    new MastraSqliteClient(options.telemetryDatabasePath),
   )
-  const listExecutionRuns = new ListExecutionRuns(telemetry)
-  const boardSource = new LiveBoardSourceAdapter(listEpics, listExecutionRuns, issueTracker)
-  const attentionFeed = new LiveAttentionFeedAdapter(
-    listEpics,
-    new ListCommentThreads(threadListLoader),
-    epicWorkspaceLoader,
-    listExecutionRuns,
-    issueTracker,
-  )
-  const watcher = new FactoryChangeWatcher({
-    planningDirectory: options.artifactsDirectory,
-    telemetryDatabasePath: options.telemetryDatabasePath,
+  const watcher = new NodeFsWatcher({
+    directoryPath: options.artifactsDirectory,
+    polledFilePath: options.telemetryDatabasePath,
   })
   const boards = {
-    getAllEpicsBoard: new GetAllEpicsBoard(boardSource),
-    getPlanningBoard: new GetPlanningBoard(boardSource),
-    getExecutionBoard: new GetExecutionBoard(boardSource),
-    getShippedArchive: new GetShippedArchive(boardSource),
+    listEpics,
+    telemetry,
+    issueTracker,
   }
   const app = new Hono()
 
@@ -195,7 +161,16 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   app.get('/api/boards/planning', createPlanningBoardEntrypoint(boards))
   app.get('/api/boards/execution', createExecutionBoardEntrypoint(boards))
   app.get('/api/boards/shipped', createShippedArchiveEntrypoint(boards))
-  app.get('/api/inbox', createInboxEntrypoint({ getInbox: new GetInbox(attentionFeed) }))
+  app.get(
+    '/api/inbox',
+    createInboxEntrypoint({
+      listEpics,
+      listCommentThreads: new ListCommentThreads(threadListLoader),
+      epicWorkspaceLoader,
+      telemetry,
+      issueTracker,
+    }),
+  )
   app.get('/api/events', createEventsEntrypoint({ watcher }))
   const environment =
     options.issueTracker === 'fixture' || options.artifactsDirectory.includes('.test-sandbox')
@@ -212,7 +187,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   app.use('/api/epics/*', async (context, next) => {
     await next()
     if (context.req.method !== 'GET' && context.res.status < 400) {
-      watcher.notifyPlanningChanged()
+      watcher.notifyDirectoryChanged()
     }
   })
   app.get(
@@ -226,23 +201,21 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     app,
     options,
     epics,
-    epicListLoader,
     epicWorkspaceLoader,
     documentLoader,
     threadListLoader,
     issueTracker,
   )
-  registerRunRoutes(app, telemetry, listExecutionRuns)
+  registerRunRoutes(app, telemetry, listEpics, issueTracker)
   app.use('*', serveStatic({ root: options.webDistDirectory }))
   app.get('*', serveStatic({ root: options.webDistDirectory, path: 'index.html' }))
-  return { app, watcher, changeRequestRefresher }
+  return { app, watcher, githubCli }
 }
 
 function registerEpicRoutes(
   app: Hono,
   options: FactoryServerOptions,
   epics: EpicRepository,
-  epicListLoader: EpicListLoader,
   epicWorkspaceLoader: EpicWorkspaceLoader,
   documentLoader: PlanningDocumentLoader,
   threadListLoader: CommentThreadListLoader,
@@ -252,7 +225,7 @@ function registerEpicRoutes(
     '/api/epics',
     createCreateEpicEntrypoint({
       getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
-      createEpic: new CreateEpic(epics, epicListLoader),
+      createEpic: new CreateEpic(epics),
       transitionEpicStage: new TransitionEpicStage(epics),
       readOnly: options.readOnly,
     }),
@@ -261,7 +234,7 @@ function registerEpicRoutes(
     '/api/epics/:slug',
     createEpicDetailEntrypoint({
       getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
-      createEpic: new CreateEpic(epics, epicListLoader),
+      createEpic: new CreateEpic(epics),
       transitionEpicStage: new TransitionEpicStage(epics),
       readOnly: options.readOnly,
     }),
@@ -270,7 +243,7 @@ function registerEpicRoutes(
     '/api/epics/:slug/stage',
     createEpicStageEntrypoint({
       getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
-      createEpic: new CreateEpic(epics, epicListLoader),
+      createEpic: new CreateEpic(epics),
       transitionEpicStage: new TransitionEpicStage(epics),
       readOnly: options.readOnly,
     }),
@@ -369,14 +342,14 @@ function registerThreadRoutes(
 
 function registerRunRoutes(
   app: Hono,
-  telemetry: AttributedTelemetryAdapter,
-  listExecutionRuns: ListExecutionRuns,
+  telemetry: MastraSqliteTelemetryLoader,
+  listEpics: ListEpics,
+  issueTracker: FactoryIssueTracker,
 ): void {
   const runs = {
-    listExecutionRuns,
-    getRunSpansAndTokens: new GetRunSpansAndTokens(telemetry),
-    getRunToolCalls: new GetRunToolCalls(telemetry),
-    getRunTranscripts: new GetRunTranscripts(telemetry),
+    telemetry,
+    listEpics,
+    issueTracker,
   }
   app.get('/api/runs', createRunsListEntrypoint(runs))
   app.get('/api/runs/:runId/spans', createRunSpansEntrypoint(runs))

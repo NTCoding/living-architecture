@@ -1,5 +1,5 @@
-export { FixtureIssueTrackerAdapter } from './features/issue-tracking/adapters/fixture/fixture-issue-tracker-adapter'
-export { GitHubCliIssueTrackerAdapter } from './features/issue-tracking/adapters/github-cli/github-cli-issue-tracker-adapter'
+export { FixtureIssueTrackerLoader } from './features/issue-tracking/data-access/issue-tracking/fixture-issue-tracker-loader'
+export { GitHubCliIssueTrackerLoader } from './features/issue-tracking/data-access/issue-tracking/github-cli-issue-tracker-loader'
 export {
   CreateDeliveryPlanTickets,
   type CreateDeliveryPlanTicketsInput,
@@ -10,8 +10,14 @@ export {
   type EpicMilestoneTicketsQueryModel,
   type GetEpicMilestoneTicketsInput,
 } from './features/issue-tracking/queries/get-epic-milestone-tickets'
+export type {
+  ChangeRequestsSnapshot,
+  IssueTrackerReader,
+  TrackedTicketsSnapshot,
+} from './features/issue-tracking/queries/issue-tracker-snapshot'
 export {
   GitHubCliClient,
+  type GitHubCliCacheWarmingOptions,
   type GitHubCliClientOptions,
 } from './infra/external-clients/github-cli/github-cli-client'
 export { GitHubCliUnavailableError } from './infra/external-clients/github-cli/github-cli-error'
@@ -31,4 +37,4 @@ export {
 export {
   createCanonicalIssueFixtures,
   type IssueTrackerFixtureSeed,
-} from './infra/external-clients/issue-fixtures/canonical-issue-fixtures'
+} from './features/issue-tracking/data-access/issue-tracking/canonical-issue-fixtures'

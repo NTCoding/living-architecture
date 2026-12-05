@@ -38,7 +38,7 @@ function surfacesOn(verdict: HTMLElement): readonly string[] {
   return [...(verdict.parentElement?.classList ?? [])].filter((name) => name.startsWith('bg-'))
 }
 
-describe('working indicator mockups', () => {
+describe('WorkingIndicatorMockupsPage', () => {
   it('shows six numbered options side by side', () => {
     render(<WorkingIndicatorMockupsPage />)
 
@@ -79,7 +79,7 @@ describe('working indicator mockups', () => {
   // The option panel tints the canvas, so the approved amber and teal tones need a surface of
   // their own to stay above 4.5:1. Losing that surface is how the contrast regresses, and the
   // tone class is the proof the verdict still uses the shared colour rather than a local one.
-  it('puts every verdict on its own painted surface and keeps the shared signal tone', () => {
+  it('places every review verdict on its own painted surface preserving signal tones', () => {
     render(<WorkingIndicatorMockupsPage />)
 
     const verdicts = EXPECTED_OPTIONS.map((option) => {

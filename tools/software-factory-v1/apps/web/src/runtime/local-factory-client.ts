@@ -1,5 +1,5 @@
 import {
-  FixtureTelemetryAdapter,
+  FixtureTelemetryLoader,
   GetRunSpansAndTokens,
   GetRunToolCalls,
   GetRunTranscripts,
@@ -8,9 +8,9 @@ import {
 } from '@software-factory/execution-telemetry-use-cases'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
-import { GetInbox, SnapshotAttentionFeedAdapter } from '@software-factory/inbox-use-cases'
+import { AttentionFeedLoader, GetInbox } from '@software-factory/inbox-use-cases'
 import {
-  FixtureIssueTrackerAdapter,
+  FixtureIssueTrackerLoader,
   GetEpicMilestoneTickets,
   type IssueTrackerFixtureSeed,
 } from '@software-factory/issue-tracking-use-cases'
@@ -22,11 +22,11 @@ import type {
   ShippedArchive,
 } from '@software-factory/kanban-boards-published-language'
 import {
+  BoardSourceLoader,
   GetAllEpicsBoard,
   GetExecutionBoard,
   GetPlanningBoard,
   GetShippedArchive,
-  SnapshotBoardSourceAdapter,
 } from '@software-factory/kanban-boards-use-cases'
 import type {
   AgentEditNoticeSnapshot,
@@ -113,10 +113,10 @@ export class LocalFactoryClient implements FactoryClient {
   private readonly epicWorkspaceLoader: EpicWorkspaceLoader
   private readonly documentLoader: PlanningDocumentLoader
   private readonly threadListLoader: CommentThreadListLoader
-  private readonly issueTracker: FixtureIssueTrackerAdapter
-  private readonly telemetryAdapter: FixtureTelemetryAdapter
-  private readonly boardAdapter: SnapshotBoardSourceAdapter
-  private readonly attentionAdapter: SnapshotAttentionFeedAdapter
+  private readonly issueTracker: FixtureIssueTrackerLoader
+  private readonly fixtureTelemetry: FixtureTelemetryLoader
+  private readonly boardLoader: BoardSourceLoader
+  private readonly attentionFeedLoader: AttentionFeedLoader
 
   constructor(options: LocalFactoryClientOptions) {
     this.planningStorage = new LocalStoragePlanningStorageClient(options.storage)
@@ -125,63 +125,65 @@ export class LocalFactoryClient implements FactoryClient {
     this.epicWorkspaceLoader = new EpicWorkspaceLoader(this.planningStorage)
     this.documentLoader = new PlanningDocumentLoader(this.planningStorage)
     this.threadListLoader = new CommentThreadListLoader(this.planningStorage)
-    this.issueTracker = new FixtureIssueTrackerAdapter(options.issueSeed)
-    this.telemetryAdapter = new FixtureTelemetryAdapter(options.telemetrySeed)
+    this.issueTracker = new FixtureIssueTrackerLoader(options.issueSeed)
+    this.fixtureTelemetry = new FixtureTelemetryLoader(options.telemetrySeed)
 
-    this.boardAdapter = new SnapshotBoardSourceAdapter({
+    this.boardLoader = new BoardSourceLoader({
       listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
-        (await new ListExecutionRuns(this.telemetryAdapter).execute({})).runs,
-      listTicketsByNumbers: (numbers) => this.issueTracker.listTicketsByNumbers(numbers),
-      listChangeRequestsForTickets: (numbers) =>
-        this.issueTracker.listChangeRequestsForTickets(numbers),
+        (await new ListExecutionRuns(this.fixtureTelemetry).execute({})).runs,
+      listTicketsByNumbers: async (numbers) =>
+        (await this.issueTracker.loadTicketsByNumbers(numbers)).tickets,
+      listChangeRequestsForTickets: async (numbers) =>
+        (await this.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
     })
 
-    this.attentionAdapter = new SnapshotAttentionFeedAdapter({
+    this.attentionFeedLoader = new AttentionFeedLoader({
       listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
-        (await new ListExecutionRuns(this.telemetryAdapter).execute({})).runs,
+        (await new ListExecutionRuns(this.fixtureTelemetry).execute({})).runs,
       listOpenThreads: async () =>
         (await new ListCommentThreads(this.threadListLoader).execute({ status: 'open' })).threads,
       listUnreadAgentEdits: async () => {
         const records = await this.planningStorage.listEpicRecords()
         return records.flatMap((record) => record.agentEdits.filter((edit) => !edit.acknowledged))
       },
-      listOpenChangeRequests: () => this.issueTracker.listOpenChangeRequests(),
+      listOpenChangeRequests: async () =>
+        (await this.issueTracker.loadOpenChangeRequests()).changeRequests,
     })
   }
 
   async getAllEpicsBoard(): Promise<AllEpicsBoard> {
-    const result = await new GetAllEpicsBoard(this.boardAdapter).execute({})
+    const result = await new GetAllEpicsBoard(this.boardLoader).execute({})
     return result.board
   }
 
   async getPlanningBoard(grouping: PlanningBoardGrouping): Promise<PlanningBoard> {
-    const result = await new GetPlanningBoard(this.boardAdapter).execute({ grouping })
+    const result = await new GetPlanningBoard(this.boardLoader).execute({ grouping })
     return result.board
   }
 
   async getExecutionBoard(epicSlug?: string): Promise<ExecutionBoard> {
-    const result = await new GetExecutionBoard(this.boardAdapter).execute(
+    const result = await new GetExecutionBoard(this.boardLoader).execute(
       epicSlug === undefined ? {} : { epicSlug },
     )
     return result.board
   }
 
   async listExecutionRuns(epicSlug?: string): Promise<readonly ExecutionRunSummary[]> {
-    const result = await new ListExecutionRuns(this.telemetryAdapter).execute(
+    const result = await new ListExecutionRuns(this.fixtureTelemetry).execute(
       epicSlug === undefined ? {} : { epicSlug },
     )
     return result.runs
   }
 
   async getShippedArchive(): Promise<ShippedArchive> {
-    const result = await new GetShippedArchive(this.boardAdapter).execute({})
+    const result = await new GetShippedArchive(this.boardLoader).execute({})
     return result.archive
   }
 
   async getInbox(): Promise<InboxSnapshot> {
-    const result = await new GetInbox(this.attentionAdapter).execute({})
+    const result = await new GetInbox(this.attentionFeedLoader).execute({})
     return result.inbox
   }
 
@@ -232,24 +234,24 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async getRunSpansAndTokens(runId: string) {
-    const result = await new GetRunSpansAndTokens(this.telemetryAdapter).execute({ runId })
+    const result = await new GetRunSpansAndTokens(this.fixtureTelemetry).execute({ runId })
     return result.spansAndTokens
   }
 
   async getRunToolCalls(runId: string) {
-    const result = await new GetRunToolCalls(this.telemetryAdapter).execute({ runId })
+    const result = await new GetRunToolCalls(this.fixtureTelemetry).execute({ runId })
     return result.toolCalls
   }
 
   async getRunTranscripts(runId: string, agentId?: string) {
-    const result = await new GetRunTranscripts(this.telemetryAdapter).execute(
+    const result = await new GetRunTranscripts(this.fixtureTelemetry).execute(
       agentId === undefined ? { runId } : { runId, agentId },
     )
     return result.transcripts
   }
 
   async createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot> {
-    const result = await new CreateEpic(this.epicRepository, this.epicListLoader).execute({
+    const result = await new CreateEpic(this.epicRepository).execute({
       title: payload.title,
       summary: payload.summary,
       ...(payload.slug === undefined ? {} : { slug: payload.slug }),

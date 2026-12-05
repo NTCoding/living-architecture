@@ -215,26 +215,33 @@ function compareAttentionItems(left: AttentionItem, right: AttentionItem): numbe
   return left.id.localeCompare(right.id)
 }
 
-/**
- * @riviere-role domain-service
- * @riviere-role-justification Stateless prioritization policy across planning, execution telemetry, and change-request signals producing the ordered director inbox snapshot.
- */
-export function prioritizeAttentionItems(input: {
-  readonly epics: readonly EpicSummary[]
-  readonly runs: readonly ExecutionRunSummary[]
-  readonly threads: readonly CommentThreadSnapshot[]
-  readonly agentEdits: readonly AgentEditNoticeSnapshot[]
-  readonly changeRequests: readonly ChangeRequest[]
-}): InboxSnapshot {
-  const items = [
-    ...mapRunAttentionItems(input.runs),
-    ...mapThreadReplyItems(input.threads),
-    ...mapAgentEditItems(input.agentEdits),
-    ...mapStageApprovalItems(input.epics),
-    ...mapChangeRequestItems(input.changeRequests, input.epics),
-  ].toSorted(compareAttentionItems)
-  return {
-    unreadCount: items.filter((item) => item.unread).length,
-    items,
+/** @riviere-role value-object */
+export class DirectorInbox {
+  declare private readonly brand: 'DirectorInbox'
+
+  private constructor(private readonly snapshot: InboxSnapshot) {}
+
+  static fromSignals(input: {
+    readonly epics: readonly EpicSummary[]
+    readonly runs: readonly ExecutionRunSummary[]
+    readonly threads: readonly CommentThreadSnapshot[]
+    readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+    readonly changeRequests: readonly ChangeRequest[]
+  }): DirectorInbox {
+    const items = [
+      ...mapRunAttentionItems(input.runs),
+      ...mapThreadReplyItems(input.threads),
+      ...mapAgentEditItems(input.agentEdits),
+      ...mapStageApprovalItems(input.epics),
+      ...mapChangeRequestItems(input.changeRequests, input.epics),
+    ].toSorted(compareAttentionItems)
+    return new DirectorInbox({
+      unreadCount: items.filter((item) => item.unread).length,
+      items,
+    })
+  }
+
+  toSnapshot(): InboxSnapshot {
+    return this.snapshot
   }
 }

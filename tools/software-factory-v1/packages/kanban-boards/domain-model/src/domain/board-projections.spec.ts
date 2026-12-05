@@ -12,10 +12,10 @@ import type {
 import type { EpicSummary } from '@software-factory/planning-published-language'
 import { PLANNING_STAGES } from '@software-factory/planning-published-language'
 import {
-  projectAllEpicsBoard,
-  projectExecutionBoard,
-  projectPlanningBoard,
-  projectShippedArchive,
+  AllEpicsBoardView,
+  ExecutionBoardView,
+  PlanningBoardView,
+  ShippedArchiveView,
 } from '../index'
 
 const SAMPLE_EPICS: readonly EpicSummary[] = [
@@ -172,9 +172,9 @@ function createChangeRequest(number: number, state: ChangeRequestState): ChangeR
   }
 }
 
-describe('kanban-boards domain projections', () => {
-  it('places active epics across Planning, Backlog, and In Progress and excludes shipped', () => {
-    const board = projectAllEpicsBoard({
+describe('AllEpicsBoardView', () => {
+  it('places active epics into Planning, Backlog, or In Progress while excluding shipped epics', () => {
+    const board = AllEpicsBoardView.fromSources({
       epics: SAMPLE_EPICS,
       runs: SAMPLE_RUNS,
       tickets: [
@@ -198,27 +198,82 @@ describe('kanban-boards domain projections', () => {
           updatedAt: '2026-11-28T10:00:00.000Z',
         },
       ],
-    })
+    }).toSnapshot()
 
     expect(board.planning).toHaveLength(1)
     expect(board.backlog).toHaveLength(1)
     expect(board.inProgress).toHaveLength(2)
     expect(board.inProgress[0]?.anomalyLabel).toBe('30m AI review')
   })
+})
 
-  it('projects planning board in both the grouped and the stage by stage modes', () => {
-    const grouped = projectPlanningBoard(SAMPLE_EPICS, '5-grouped')
-    const everyStage = projectPlanningBoard(SAMPLE_EPICS, 'stage-by-stage')
+describe('PlanningBoardView', () => {
+  it('projects epics into five grouped columns in 5-grouped mode', () => {
+    const grouped = PlanningBoardView.fromEpics(SAMPLE_EPICS, '5-grouped').toSnapshot()
 
     expect(grouped.columns).toHaveLength(5)
     expect(grouped.columns[1]?.cards).toHaveLength(1)
+  })
+
+  it('projects epics across every workflow stage in stage-by-stage mode', () => {
+    const everyStage = PlanningBoardView.fromEpics(SAMPLE_EPICS, 'stage-by-stage').toSnapshot()
+
     expect(everyStage.columns).toHaveLength(PLANNING_STAGES.length)
     expect(everyStage.columns.at(-1)?.cards).toHaveLength(3)
   })
+})
 
-  it('projects execution board and shipped archive', () => {
-    const execBoard = projectExecutionBoard({ runs: SAMPLE_RUNS, tickets: [], changeRequests: [] })
-    const archive = projectShippedArchive({
+describe('ExecutionBoardView', () => {
+  it('projects execution runs into four execution columns', () => {
+    const execBoard = ExecutionBoardView.fromSources({
+      runs: SAMPLE_RUNS,
+      tickets: [],
+      changeRequests: [],
+    }).toSnapshot()
+
+    expect(execBoard.columns).toHaveLength(4)
+    expect(execBoard.columns[2]?.runs).toHaveLength(1)
+  })
+
+  it('excludes a run whose linked pull request is merged', () => {
+    const board = ExecutionBoardView.fromSources({
+      runs: [
+        createRun({ runId: 'run-merged', issueNumber: 409, boardColumn: 'human-review' }),
+        createRun({ runId: 'run-open', issueNumber: 407, boardColumn: 'human-review' }),
+      ],
+      tickets: [createTicket(409, 'open'), createTicket(407, 'open')],
+      changeRequests: [
+        { ...createChangeRequest(431, 'merged'), linkedTicketNumbers: [409] },
+        { ...createChangeRequest(429, 'open'), linkedTicketNumbers: [407] },
+      ],
+    }).toSnapshot()
+
+    expect(board.columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
+      'run-open',
+    ])
+  })
+
+  it('retains a run whose linked issue stays open or unknown while excluding closed issues', () => {
+    const board = ExecutionBoardView.fromSources({
+      runs: [
+        createRun({ runId: 'run-closed', issueNumber: 411, boardColumn: 'human-review' }),
+        createRun({ runId: 'run-open', issueNumber: 412, boardColumn: 'human-review' }),
+        createRun({ runId: 'run-unknown', issueNumber: 413, boardColumn: 'human-review' }),
+      ],
+      tickets: [createTicket(411, 'closed'), createTicket(412, 'open')],
+      changeRequests: [],
+    }).toSnapshot()
+
+    expect(board.columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
+      'run-open',
+      'run-unknown',
+    ])
+  })
+})
+
+describe('ShippedArchiveView', () => {
+  it('projects shipped epics with merged ticket counts', () => {
+    const archive = ShippedArchiveView.fromSources({
       epics: SAMPLE_EPICS,
       tickets: [
         {
@@ -231,46 +286,9 @@ describe('kanban-boards domain projections', () => {
         },
       ],
       changeRequests: [],
-    })
+    }).toSnapshot()
 
-    expect(execBoard.columns).toHaveLength(4)
-    expect(execBoard.columns[2]?.runs).toHaveLength(1)
     expect(archive.epics).toHaveLength(1)
     expect(archive.epics[0]?.mergedTicketCount).toBe(1)
-  })
-
-  it('leaves out a run whose pull request is merged and keeps one whose pull request is open', () => {
-    const board = projectExecutionBoard({
-      runs: [
-        createRun({ runId: 'run-merged', issueNumber: 409, boardColumn: 'human-review' }),
-        createRun({ runId: 'run-open', issueNumber: 407, boardColumn: 'human-review' }),
-      ],
-      tickets: [createTicket(409, 'open'), createTicket(407, 'open')],
-      changeRequests: [
-        { ...createChangeRequest(431, 'merged'), linkedTicketNumbers: [409] },
-        { ...createChangeRequest(429, 'open'), linkedTicketNumbers: [407] },
-      ],
-    })
-
-    expect(board.columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
-      'run-open',
-    ])
-  })
-
-  it('leaves out a run whose issue is closed and keeps one whose issue is open or unknown', () => {
-    const board = projectExecutionBoard({
-      runs: [
-        createRun({ runId: 'run-closed', issueNumber: 411, boardColumn: 'human-review' }),
-        createRun({ runId: 'run-open', issueNumber: 412, boardColumn: 'human-review' }),
-        createRun({ runId: 'run-unknown', issueNumber: 413, boardColumn: 'human-review' }),
-      ],
-      tickets: [createTicket(411, 'closed'), createTicket(412, 'open')],
-      changeRequests: [],
-    })
-
-    expect(board.columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
-      'run-open',
-      'run-unknown',
-    ])
   })
 })

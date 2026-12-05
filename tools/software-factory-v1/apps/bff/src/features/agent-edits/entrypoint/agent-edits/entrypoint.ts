@@ -1,7 +1,12 @@
 import { AgentEditNoticeNotFoundError } from '@software-factory/planning-domain-model'
-import { EpicNotFoundError, type AcknowledgeAgentEdit } from '@software-factory/planning-use-cases'
+import {
+  EpicNotFoundError,
+  EpicRevisionConflictError,
+  type AcknowledgeAgentEdit,
+} from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import {
+  conflictResponse,
   notFoundResponse,
   okResponse,
   readOnlyResponse,
@@ -40,6 +45,9 @@ export function createAcknowledgeAgentEditEntrypoint(
     } catch (error) {
       if (error instanceof EpicNotFoundError || error instanceof AgentEditNoticeNotFoundError) {
         return notFoundResponse(context, error.message)
+      }
+      if (error instanceof EpicRevisionConflictError) {
+        return conflictResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

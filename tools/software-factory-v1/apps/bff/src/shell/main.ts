@@ -17,7 +17,7 @@ export function startFactoryServer(argv: readonly string[]): {
   }
   const running = createFactoryApp(parsed.options)
   running.watcher.start()
-  running.changeRequestRefresher?.start()
+  running.githubCli?.startPullRequestCacheWarming()
   const server = serve({
     fetch: running.app.fetch,
     port: parsed.options.port,
@@ -26,7 +26,7 @@ export function startFactoryServer(argv: readonly string[]): {
   return {
     port: parsed.options.port,
     close: () => {
-      running.changeRequestRefresher?.stop()
+      running.githubCli?.stopPullRequestCacheWarming()
       running.watcher.stop()
       server.close()
     },

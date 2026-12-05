@@ -12,8 +12,8 @@ function questionWith(answer: string): PlanningQuestion {
   return { ...QUESTION, answer }
 }
 
-describe('the draft the agent writes from the answers', () => {
-  it('carries every answer under the question it answered, and none for a question left open', () => {
+describe('draftMarkdown', () => {
+  it('renders each answered question under a heading while omitting unanswered questions', () => {
     expect(
       draftMarkdown({
         stage: 'problem-definition',
@@ -34,10 +34,7 @@ describe('the draft the agent writes from the answers', () => {
       ].join('\n'),
     )
   })
-})
-
-describe('the delivery plan the agent writes', () => {
-  it('names the milestones it was given, and leaves out a deliverable whose answer names none', () => {
+  it('renders milestone headings while omitting deliverables with empty answers', () => {
     expect(
       draftMarkdown({
         stage: 'delivery-planning',

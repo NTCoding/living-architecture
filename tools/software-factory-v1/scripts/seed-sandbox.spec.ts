@@ -15,7 +15,7 @@ function temporaryDirectory(): string {
 }
 
 describe('sandboxPathsIn', () => {
-  it('keeps the epics, the telemetry and the fixture issues inside the sandbox it was given', () => {
+  it('resolves all sandbox file paths inside the given root directory', () => {
     const sandboxDirectory = path.join(tmpdir(), 'sf-sandbox-option')
     expect(sandboxPathsIn(sandboxDirectory)).toStrictEqual({
       factoryDirectory: path.join(sandboxDirectory, '.factory'),
@@ -44,7 +44,7 @@ describe('sandboxDirectoryOf', () => {
 })
 
 describe('seedSandboxIn', () => {
-  it('writes the epics, the telemetry and the fixture issues into the directory it was given', () => {
+  it('creates sandbox artifacts directory, telemetry database, with fixture issues file', () => {
     const sandboxDirectory = temporaryDirectory()
     const seeded = seedSandboxIn(sandboxDirectory)
     expect(existsSync(seeded.artifactsDirectory)).toBe(true)

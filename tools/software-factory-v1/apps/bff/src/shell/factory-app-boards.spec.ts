@@ -39,7 +39,7 @@ afterEach(() => {
   removeFactoryFixture(last)
 })
 
-describe('factory board and inbox routes', () => {
+describe('createFactoryApp board routes', () => {
   it('serves the all epics board', async () => {
     const { running } = await fixture()
 
@@ -52,13 +52,19 @@ describe('factory board and inbox routes', () => {
     ).toStrictEqual(['eclair-filters', 'software-factory-ux'])
   })
 
-  it('serves the planning board grouped by five and stage by stage', async () => {
+  it('serves the planning board in grouped mode', async () => {
     const { running } = await fixture()
 
     const grouped = await running.app.request('/api/boards/planning?grouping=5-grouped')
-    const stagewise = await running.app.request('/api/boards/planning?grouping=stage-by-stage')
 
     expect((await parseJsonBody(planningBoardSchema, grouped)).grouping).toBe('5-grouped')
+  })
+
+  it('serves the planning board in stage-by-stage mode', async () => {
+    const { running } = await fixture()
+
+    const stagewise = await running.app.request('/api/boards/planning?grouping=stage-by-stage')
+
     expect((await parseJsonBody(planningBoardSchema, stagewise)).grouping).toBe('stage-by-stage')
   })
 
@@ -70,13 +76,19 @@ describe('factory board and inbox routes', () => {
     expect((await parseJsonBody(planningBoardSchema, response)).grouping).toBe('5-grouped')
   })
 
-  it('serves the execution board and the shipped archive', async () => {
+  it('serves the execution board columns', async () => {
     const { running } = await fixture()
 
     const execution = await running.app.request('/api/boards/execution')
-    const shipped = await running.app.request('/api/boards/shipped')
 
     expect((await parseJsonBody(executionBoardSchema, execution)).columns).toHaveLength(4)
+  })
+
+  it('serves the shipped archive entries', async () => {
+    const { running } = await fixture()
+
+    const shipped = await running.app.request('/api/boards/shipped')
+
     expect((await parseJsonBody(shippedArchiveSchema, shipped)).epics).toStrictEqual([])
   })
 
@@ -127,7 +139,7 @@ describe('factory board and inbox routes', () => {
     expect(await response.text()).toContain('factory')
   })
 
-  it('reports sandbox and repository runtime environment on /api/runtime', async () => {
+  it('reports sandbox runtime metadata on /api/runtime', async () => {
     const created = await fixture(true)
     const sandboxResponse = await created.running.app.request('/api/runtime')
     expect(sandboxResponse.status).toBe(200)
@@ -137,7 +149,10 @@ describe('factory board and inbox routes', () => {
       agentMode: 'connected',
       agentLastSeenAt: null,
     })
+  })
 
+  it('reports repository runtime metadata on /api/runtime when issueTracker is github', async () => {
+    const created = await fixture(true)
     const repoRunning = createFactoryApp({ ...created.options, issueTracker: 'github' })
     try {
       const repoResponse = await repoRunning.app.request('/api/runtime')
@@ -170,7 +185,7 @@ describe('factory board and inbox routes', () => {
     }
   })
 
-  it('reports the moment the agent bridge last looked for work', async () => {
+  it('reports agentLastSeenAt timestamp on /api/runtime from agent presence file', async () => {
     const created = await fixture()
     writeFileSync(
       created.agentPresenceFilePath,

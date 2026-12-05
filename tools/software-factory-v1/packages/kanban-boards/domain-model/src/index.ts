@@ -1,7 +1,6 @@
 export {
-  projectAllEpicsBoard,
-  projectExecutionBoard,
-  projectPlanningBoard,
-  projectShippedArchive,
+  AllEpicsBoardView,
+  ExecutionBoardView,
+  PlanningBoardView,
+  ShippedArchiveView,
 } from './domain/board-projections'
-export type { BoardSourcePort } from './domain/ports/board-source-port'

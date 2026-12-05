@@ -12,6 +12,7 @@ import {
 } from './github-cli-model'
 
 const DEFAULT_CACHE_TTL_MILLISECONDS = 30_000
+const DEFAULT_CACHE_WARMING_INTERVAL_MILLISECONDS = 60_000
 const LIST_LIMIT = '500'
 const ISSUE_FIELDS = 'number,title,state,url,labels,milestone,updatedAt'
 const PULL_REQUEST_FIELDS =
@@ -30,12 +31,19 @@ export interface GitHubCliClientOptions {
   readonly cacheTtlMilliseconds?: number | undefined
 }
 
+/** @riviere-role external-client-model */
+export interface GitHubCliCacheWarmingOptions {
+  readonly intervalMilliseconds?: number | undefined
+  readonly reportFailure?: ((error: unknown) => void) | undefined
+}
+
 /** @riviere-role external-client-service */
 export class GitHubCliClient {
   private readonly cache = new Map<string, CacheEntry>()
   private readonly readsInFlight = new Map<string, Promise<string>>()
   private readonly now: () => number
   private readonly cacheTtlMilliseconds: number
+  private cacheWarmingTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(
     private readonly runner: GitHubCommandRunner,
@@ -47,6 +55,27 @@ export class GitHubCliClient {
 
   refresh(): void {
     this.cache.clear()
+  }
+
+  startPullRequestCacheWarming(options: GitHubCliCacheWarmingOptions = {}): void {
+    if (this.cacheWarmingTimer !== null) {
+      return
+    }
+    const intervalMilliseconds =
+      options.intervalMilliseconds ?? DEFAULT_CACHE_WARMING_INTERVAL_MILLISECONDS
+    const reportFailure = options.reportFailure ?? reportFailureToStderr
+    this.cacheWarmingTimer = setInterval(() => {
+      void this.warmPullRequestCache(reportFailure)
+    }, intervalMilliseconds)
+    void this.warmPullRequestCache(reportFailure)
+  }
+
+  stopPullRequestCacheWarming(): void {
+    if (this.cacheWarmingTimer === null) {
+      return
+    }
+    clearInterval(this.cacheWarmingTimer)
+    this.cacheWarmingTimer = null
   }
 
   async listIssuesByMilestone(milestoneTitle: string): Promise<readonly GitHubIssueRecord[]> {
@@ -88,18 +117,28 @@ export class GitHubCliClient {
     return this.getIssue(issueNumber)
   }
 
+  async ensureIssue(request: GitHubIssueCreateRequest): Promise<GitHubIssueRecord> {
+    const alreadyOpened = (await this.listIssuesByMilestone(request.milestoneTitle)).find(
+      (record) => record.title === request.title,
+    )
+    if (alreadyOpened !== undefined) {
+      return alreadyOpened
+    }
+    return this.createIssue(request)
+  }
+
   async listPullRequests(state: 'open' | 'all'): Promise<readonly GitHubPullRequestRecord[]> {
-    const json = await this.readJson([
-      'pr',
-      'list',
-      '--state',
-      state,
-      '--limit',
-      LIST_LIMIT,
-      '--json',
-      PULL_REQUEST_FIELDS,
-    ])
+    const json = await this.readJson(pullRequestListArgs(state))
     return readOrUnavailable('gh pr list', parseGitHubPullRequestRecords(json))
+  }
+
+  private async warmPullRequestCache(reportFailure: (error: unknown) => void): Promise<void> {
+    const args = pullRequestListArgs('all')
+    try {
+      await this.startRead(args.join(' '), args)
+    } catch (error) {
+      reportFailure(error)
+    }
   }
 
   private async readJson(args: readonly string[]): Promise<unknown> {
@@ -108,7 +147,7 @@ export class GitHubCliClient {
       return JSON.parse(stdout)
     } catch {
       throw new GitHubCliUnavailableError(
-        `'gh ${args.join(' ')}' did not return JSON. Check that 'gh' is installed and authenticated.`,
+        `'${'gh'} ${args.join(' ')}' did not return JSON. Check that 'gh' is installed and authenticated.`,
       )
     }
   }
@@ -119,6 +158,10 @@ export class GitHubCliClient {
     if (cached !== undefined && cached.expiresAt > this.now()) {
       return cached.stdout
     }
+    return this.startRead(cacheKey, args)
+  }
+
+  private async startRead(cacheKey: string, args: readonly string[]): Promise<string> {
     const readInFlight = this.readsInFlight.get(cacheKey)
     if (readInFlight !== undefined) {
       return readInFlight
@@ -148,6 +191,14 @@ export class GitHubCliClient {
     }
     return output.stdout
   }
+}
+
+function reportFailureToStderr(error: unknown): void {
+  console.error(error)
+}
+
+function pullRequestListArgs(state: 'open' | 'all'): readonly string[] {
+  return ['pr', 'list', '--state', state, '--limit', LIST_LIMIT, '--json', PULL_REQUEST_FIELDS]
 }
 
 function readOrUnavailable<T>(command: string, result: GitHubParseResult<T>): T {

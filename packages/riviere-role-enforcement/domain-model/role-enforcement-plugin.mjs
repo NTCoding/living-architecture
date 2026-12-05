@@ -5,6 +5,13 @@ import { minimatch } from 'minimatch'
 
 const ROLE_TAG = /@riviere-role\s+(\S+)/g
 const ROLE_JUSTIFICATION_TAG = /@riviere-role-justification\s+([^\r\n*]+)/g
+const DOMAIN_CONSUMER_ROLES = [
+  'aggregate',
+  'aggregate-entity',
+  'domain-service',
+  'domain-facade',
+  'value-object',
+]
 const DECORATOR_CONTEXT_TYPES = new Set([
   'ClassAccessorDecoratorContext',
   'ClassDecoratorContext',
@@ -498,6 +505,7 @@ export default {
 
           validateRoleJustification(node, role, name, annotationNode)
           validateImplementerRole(node, role, name)
+          validateDomainConsumer(node, role, name)
           validateRoleContract(node, target, role, name)
         }
 
@@ -512,6 +520,24 @@ export default {
           report(
             node,
             `Role '${role.name}' must be implemented by at least one '${role.requiresImplementerRole}' declaration. No '${role.requiresImplementerRole}' references '${name}'. ${referenceForKnownRole(options, role.name)}`,
+          )
+        }
+
+        function validateDomainConsumer(node, role, name) {
+          if (role.requiresDomainConsumer !== true) {
+            return
+          }
+          const declarationKey = `${normalizePath(filename)}::${name}`
+          const implementers = readWorkspaceImplementers(options)
+          const hasDomainConsumer = DOMAIN_CONSUMER_ROLES.some(
+            (consumerRole) => implementers.get(consumerRole)?.has(declarationKey) === true,
+          )
+          if (hasDomainConsumer) {
+            return
+          }
+          report(
+            node,
+            `Role '${role.name}' must be referenced by at least one domain declaration (${DOMAIN_CONSUMER_ROLES.join(', ')}). No domain declaration references '${name}'. ${referenceForKnownRole(options, role.name)}`,
           )
         }
 
@@ -697,7 +723,7 @@ export default {
             return
           }
 
-          for (const statement of readRelativeImportStatements()) {
+          for (const statement of readAllImportStatements()) {
             reportForbiddenImports(statement)
           }
         }
@@ -1496,7 +1522,12 @@ export default {
         }
 
         function reportForbiddenImports(statement) {
-          const resolvedFile = resolveTypeFile(filename, statement.source.value)
+          const resolvedFile = resolveImportFile(
+            filename,
+            statement.source.value,
+            options.configDir,
+            options.importAliases,
+          )
           if (resolvedFile === null) {
             return
           }
@@ -2938,7 +2969,7 @@ function readRoleDeclarationName(lines, annotationLine) {
       continue
     }
     const match =
-      /^export\s+(?:declare\s+)?(?:interface|type|function|class|const|enum)\s+([A-Za-z_$][\w$]*)/.exec(
+      /^export\s+(?:declare\s+)?(?:async\s+)?(?:interface|type|function|class|const|enum)\s+([A-Za-z_$][\w$]*)/.exec(
         trimmed,
       )
     return match === null ? null : match[1]

@@ -90,8 +90,8 @@ async function startThreadFromSelectedPassage(user: UserEvent): Promise<void> {
   await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 }
 
-describe('Epic Workspace screen and TipTap collaborative editor', () => {
-  it('round-trips headings, lists, blockquotes, links, italic, and code fences cleanly', () => {
+describe('FactoryApp epic workspace', () => {
+  it('round-trips headings, lists, blockquotes, links, italic, code fences via Markdown codec', () => {
     const sample = [
       '# Epic PRD',
       '',
@@ -118,7 +118,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(roundTripped).toContain('```ts\nconst x = 1\n```')
   })
 
-  it('handles empty inputs cleanly in Markdown codec', () => {
+  it('converts blank or multiline inputs deterministically in Markdown codec', () => {
     expect(markdownToHtml('   ')).toBe('<p></p>')
     expect(htmlToMarkdown('')).toBe('')
     expect(markdownToHtml('Plain paragraph\nsecond line')).toBe(
@@ -127,7 +127,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(htmlToMarkdown('<p>Line 1<br>Line 2</p>')).toContain('Line 1\nLine 2')
   })
 
-  it('renders the 6 docs rail and keeps the document open inline T-01', async () => {
+  it('renders the eight-stage rail alongside inline thread T-01 on load', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
@@ -137,7 +137,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.getByText(/T-01/)).toBeInTheDocument()
   })
 
-  it('lets the document card fill the centre column and keeps the prose at its measure', async () => {
+  it('fills the centre column with the document card keeping prose constrained until threads panel collapses', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -170,7 +170,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(acknowledge).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves the notice unread and quiet when acknowledging it fails', async () => {
+  it('keeps notice unread without blocking subsequent edits when acknowledgement fails', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const acknowledge = vi
@@ -194,7 +194,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(acknowledge).toHaveBeenCalledTimes(1)
   })
 
-  it('shows no agent edit banner and no acknowledge button in the document', async () => {
+  it('omits agent-edit banners alongside Acknowledge buttons inside the document canvas', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
@@ -229,7 +229,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     })
   })
 
-  it('keeps no save control at the foot of the document and autosaves the draft', async () => {
+  it('omits manual Save controls while autosaving document edits', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')
@@ -339,7 +339,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(createdThread.anchor.headingPath).toBe('1. Overview')
   })
 
-  it('selects and expands the thread of a highlighted passage when the reader clicks the passage', async () => {
+  it('focuses then expands the matching margin plate on clicking a highlighted passage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
@@ -361,7 +361,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.getByLabelText('Reply to T-01')).toBeInTheDocument()
   })
 
-  it('adds the new thread to the margin as a callout plate and replies to T-01', async () => {
+  it('posts a new inline thread card to the margin plate area', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -379,7 +379,15 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
       'callout plate for the new thread',
     )
     expect(newThreadPlate).toHaveAttribute('data-comment-surface', 'callout-plate-thread')
+  })
 
+  it('appends a reply message inside an expanded callout plate', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByText(/T-01/)
     await user.click(screen.getByRole('button', { name: 'Show thread T-01' }))
     await user.type(screen.getByLabelText('Reply to T-01'), 'Confirmed ruler interval.')
     await user.click(
@@ -388,7 +396,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(await screen.findByText('Confirmed ruler interval.')).toBeInTheDocument()
   })
 
-  it('surfaces conflict notice when external revision advances and reloads latest', async () => {
+  it('surfaces conflict notice on stale save reloading latest content on Reload Latest click', async () => {
     const user = userEvent.setup()
     const storage = createMemoryStorage()
     const firstClient = new LocalFactoryClient({ storage })
@@ -424,9 +432,9 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(await screen.findByText(/External concurrent update/)).toBeInTheDocument()
   })
 
-  it('shows no comment margin on the last step and the margin on every document step', async () => {
+  it('renders an empty margin column on planning-complete stage', async () => {
     const lastStep = new LocalFactoryClient({ storage: createMemoryStorage() })
-    const view = render(
+    render(
       <FactoryApp client={lastStep} initialEntries={['/epics/role-check-incremental-cache']} />,
     )
 
@@ -438,8 +446,6 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
       screen.queryByLabelText('Collapse threads panel'),
       screen.queryByLabelText('Expand threads panel'),
     ]).toStrictEqual([null, null, null])
-    // The step has nothing to comment on, so the margin's column holds its width with no chrome at
-    // all: no panel, no header, no leader line and no control for a panel that is not there.
     const marginSlot = must(document.querySelector('[data-workspace-row]'), 'the workspace row')
       .children[2]
     expect({
@@ -447,8 +453,9 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
       text: marginSlot?.textContent,
       chrome: marginSlot?.querySelectorAll('aside, button, svg, header, hr').length,
     }).toStrictEqual({ tag: 'DIV', text: '', chrome: 0 })
-    view.unmount()
+  })
 
+  it('renders the comment margin panel on document stages', async () => {
     const documentStep = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={documentStep} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
@@ -469,7 +476,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.queryByText(/GITHUB ISSUE TRACKER/i)).not.toBeInTheDocument()
   })
 
-  it('hides the milestone tickets and the tab strip, and keeps the code badge as the epic selector', async () => {
+  it('hides milestone tickets alongside tab strip exposing the code badge switcher', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
@@ -497,7 +504,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.getByRole('button', { name: 'EP-16' })).toBeInTheDocument()
   })
 
-  it('collapses the stage rail and threads panel independently', async () => {
+  it('collapses then restores stage rail independently from threads margin panel', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -546,7 +553,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     })
   })
 
-  it('shows a refused approval in the bar and clears it once an approval succeeds', async () => {
+  it('displays failed approval error clearing it once a later approval succeeds', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const workspace = await client.getEpicWorkspace('software-factory-ux')
@@ -592,7 +599,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     ).toBeInTheDocument()
   })
 
-  it('says PREPARING in the strip, the rail and the card while the agent prepares the stage', async () => {
+  it('displays PREPARING phase label in the strip while the stage card shows PREPARING', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
@@ -606,7 +613,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(within(sheet).queryByText('AI drafting')).not.toBeInTheDocument()
   })
 
-  it('leaves the one working signal in the card and claims none in the strip', async () => {
+  it('displays working copy inside the card keeping agent working banner out of stage strip', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
@@ -655,11 +662,13 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
   })
 
-  it('renders degraded GitHub notice, loading skeleton, and unassigned tickets in MilestoneTicketsPanel', () => {
-    const view = render(<MilestoneTicketsPanel data={undefined} loading />)
-    expect(screen.getByText('LOADING GITHUB MILESTONES & ISSUES…')).toBeInTheDocument()
-    view.unmount()
+  it('displays loading indicator in MilestoneTicketsPanel while loading is true', () => {
+    render(<MilestoneTicketsPanel data={undefined} loading />)
 
+    expect(screen.getByText('LOADING GITHUB MILESTONES & ISSUES…')).toBeInTheDocument()
+  })
+
+  it('renders degraded GitHub alert alongside unassigned tickets in MilestoneTicketsPanel', () => {
     render(
       <MilestoneTicketsPanel
         loading={false}
@@ -698,7 +707,7 @@ describe('Epic Workspace screen and TipTap collaborative editor', () => {
     expect(screen.getByText('Orphan issue')).toBeInTheDocument()
   })
 
-  it('shows workspace error notice and retries when getEpicWorkspace fails once', async () => {
+  it('displays workspace error notice retrying recovery when getEpicWorkspace fails once', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const originalGetWorkspace = client.getEpicWorkspace.bind(client)

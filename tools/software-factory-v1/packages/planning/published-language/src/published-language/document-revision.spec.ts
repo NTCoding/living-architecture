@@ -11,7 +11,7 @@ describe('DocumentRevision', () => {
     }
   })
 
-  it('parses valid SHA-256 revisions and compares equality', () => {
+  it('treats uppercase equivalent SHA-256 digests as equal', () => {
     const revA = DocumentRevision.fromContent('# Hello')
     const revB = DocumentRevision.parse(revA.toString().toUpperCase())
     const revC = DocumentRevision.fromContent('# World')

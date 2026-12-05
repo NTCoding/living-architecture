@@ -1,7 +1,4 @@
-import {
-  parseDeliveryMilestones,
-  type IssueTrackerPort,
-} from '@software-factory/issue-tracking-domain-model'
+import { DeliveryPlan } from '@software-factory/issue-tracking-domain-model'
 import {
   IssueTrackerUnavailableError,
   type ChangeRequest,
@@ -10,6 +7,7 @@ import {
   type MilestoneTicketGroup,
   type TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
+import type { IssueTrackerReader } from './issue-tracker-snapshot'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetEpicMilestoneTicketsInput {
@@ -31,22 +29,21 @@ export interface EpicMilestoneTicketsQueryModel {
 
 /** @riviere-role query-model-use-case */
 export class GetEpicMilestoneTickets {
-  constructor(private readonly tracker: IssueTrackerPort) {}
+  constructor(private readonly tracker: IssueTrackerReader) {}
 
   async execute(input: GetEpicMilestoneTicketsInput): Promise<EpicMilestoneTicketsQueryModel> {
     try {
-      const tickets = await (input.githubMilestone === undefined
-        ? this.tracker.listTicketsByNumbers(input.githubIssueNumbers)
-        : this.tracker.listTicketsByMilestone(input.githubMilestone))
+      const { tickets } = await (input.githubMilestone === undefined
+        ? this.tracker.loadTicketsByNumbers(input.githubIssueNumbers)
+        : this.tracker.loadTicketsByMilestone(input.githubMilestone))
       const allIssueNumbers = Array.from(
         new Set([...input.githubIssueNumbers, ...tickets.map((ticket) => ticket.number)]),
       )
-      const changeRequests = await this.tracker.listChangeRequestsForTickets(allIssueNumbers)
+      const { changeRequests } = await this.tracker.loadChangeRequestsForTickets(allIssueNumbers)
       const milestones =
         input.deliveryMarkdown === undefined
           ? []
-          : parseDeliveryMilestones({
-              deliveryMarkdown: input.deliveryMarkdown,
+          : DeliveryPlan.fromMarkdown(input.deliveryMarkdown).matchTickets({
               tickets,
               changeRequests,
             })
@@ -75,8 +72,7 @@ export class GetEpicMilestoneTickets {
           milestones:
             input.deliveryMarkdown === undefined
               ? []
-              : parseDeliveryMilestones({
-                  deliveryMarkdown: input.deliveryMarkdown,
+              : DeliveryPlan.fromMarkdown(input.deliveryMarkdown).matchTickets({
                   tickets: [],
                   changeRequests: [],
                 }),

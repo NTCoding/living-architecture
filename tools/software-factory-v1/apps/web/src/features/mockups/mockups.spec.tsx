@@ -12,7 +12,7 @@ function renderStep(step: number): void {
   )
 }
 
-describe('stage flow mockups', () => {
+describe('StageFlowMockupsPage', () => {
   it('renders every micro step', () => {
     for (const step of [1, 2, 3, 4, 5, 6, 7]) {
       const view = render(
@@ -37,7 +37,7 @@ describe('stage flow mockups', () => {
     expect(screen.getByText(/answer them in any order/)).toBeInTheDocument()
   })
 
-  it('saves the whole questionnaire once, and only once every question has an answer', () => {
+  it('disables Send answers until all four questions contain answers', () => {
     renderStep(1)
 
     expect(screen.getAllByText('Your answer')).toHaveLength(4)
@@ -63,7 +63,7 @@ describe('stage flow mockups', () => {
     expect(screen.queryByText('1. Who has the problem')).not.toBeInTheDocument()
   })
 
-  it('shows the agent state in one icon, and marks notified once you press it', async () => {
+  it('transitions notify button from Desynced to Agent notified on click', async () => {
     renderStep(7)
 
     const notify = screen.getByRole('button', { name: 'Desynced · Notify agent' })
@@ -81,15 +81,18 @@ describe('stage flow mockups', () => {
     expect(screen.queryByRole('button', { name: 'Desynced · Notify agent' })).not.toBeInTheDocument()
   })
 
-  it('reads as one step with its phase, and turns to drafting once the draft exists', () => {
+  it('displays PREPARING banner headline at micro-step 5 prior to drafting', () => {
     const preparing = render(
       <MemoryRouter initialEntries={['/__mockups/stage-flow?step=5']}>
         <StageFlowMockupsPage />
       </MemoryRouter>,
     )
+
     expect(screen.getByText('STAGE 1 OF 8 · PROBLEM DEFINITION · PREPARING')).toBeInTheDocument()
     preparing.unmount()
+  })
 
+  it('displays DRAFTING banner headline at micro-step 6 once draft exists', () => {
     renderStep(6)
 
     expect(screen.getByText('STAGE 1 OF 8 · PROBLEM DEFINITION · DRAFTING')).toBeInTheDocument()

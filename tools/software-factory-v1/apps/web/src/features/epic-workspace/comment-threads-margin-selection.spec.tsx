@@ -13,7 +13,7 @@ import {
   thread,
 } from './__fixtures__/comment-thread-margin-fixtures'
 
-describe('a passage and its thread', () => {
+describe('CommentThreadsMargin', () => {
   it('brings the head of the selected plate to the top of the one scroll seat', () => {
     const margin = renderMargin({ passageTops: { 'T-01': 300 } })
     stubPlateHeights({ 'T-01': 63 })
@@ -54,7 +54,7 @@ describe('a passage and its thread', () => {
 })
 
 describe('the discussion the reader is looking at', () => {
-  it('hands the show and hide choice to the workspace that owns it', async () => {
+  it('forwards show-resolved toggle choice to parent workspace callback', async () => {
     const user = userEvent.setup()
     const onShowResolvedChange = vi.fn()
     renderMargin({

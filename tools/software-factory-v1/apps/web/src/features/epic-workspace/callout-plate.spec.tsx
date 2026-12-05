@@ -29,14 +29,14 @@ function renderStatefulPlate(active: boolean, resolved: boolean): SVGPolylineEle
   return view.container.querySelector('polyline')
 }
 
-describe('callout plate', () => {
-  it('keeps the plate rules in the design system tokens that the margin and the mockup share', () => {
+describe('CalloutPlateFrame', () => {
+  it('defines callout halo CSS rules solely inside design-system tokens.css', () => {
     expect(TOKENS_CSS).toContain('.cad-callout-halo {')
     expect(TOKENS_CSS).toContain('@keyframes cad-callout-arrive')
     expect(MOCKUP_CSS).not.toContain('.cad-callout-halo')
   })
 
-  it('lights the plate and its drafting elbow while the thread is in focus', () => {
+  it('highlights the plate frame alongside its SVG leader when active', () => {
     const leader = renderStatefulPlate(true, false)
     const plate = screen.getByTestId('callout-plate')
 
@@ -45,7 +45,7 @@ describe('callout plate', () => {
     expect(leader).toHaveAttribute('stroke', 'var(--cad-blue)')
   })
 
-  it('recesses a resolved plate and quiets its drafting elbow', () => {
+  it('recesses the plate frame softening its SVG leader stroke when resolved', () => {
     const leader = renderStatefulPlate(false, true)
     const plate = screen.getByTestId('callout-plate')
 
@@ -64,7 +64,7 @@ describe('callout plate', () => {
     expect(leader).toHaveAttribute('stroke', 'var(--cad-ink-2)')
   })
 
-  it('marks the plate as arriving and settles it at once under reduced motion', () => {
+  it('applies arrival animation class supported by reduced-motion override in tokens.css', () => {
     renderPlate(<span>A thread</span>)
     const reducedMotion = TOKENS_CSS.slice(TOKENS_CSS.indexOf('@media (prefers-reduced-motion'))
 
@@ -84,7 +84,7 @@ describe('comment surface tokens', () => {
     expect(TOKENS_CSS).toContain('overflow-wrap: anywhere;')
   })
 
-  it('grows the reply box to eight lines and then scrolls inside it', () => {
+  it('grows the reply box to 8lh overflowing via internal scroll beyond max height', () => {
     expect(TOKENS_CSS).toContain('.cad-comment-composer {')
     expect(TOKENS_CSS).toContain('field-sizing: content;')
     expect(TOKENS_CSS).toContain('max-height: 8lh;')

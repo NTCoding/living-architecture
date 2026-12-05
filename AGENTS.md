@@ -105,10 +105,7 @@ After generating a new project:
 
 ## Task Workflow
 
-There are two contribution workflows. Team membership determines the workflow, not the agent provider or harness being used.
-
-- **Maintainer workflow:** when working as part of the maintainer team, follow `docs/workflow/task-workflow.md` from start to finish. Maintainers can create GitHub issues and use `dev-workflow-v2` to run the full planning and implementation lifecycle.
-- **External contribution workflow:** anyone not explicitly working as part of the maintainer team follows `CONTRIBUTING.md`. This is a lightweight pull-request workflow. Do not create a GitHub issue and do not attempt to use or install the maintainer harness. The pull request description is the specification for the change.
+There are two contribution workflows. When working as part of the maintainer team, follow `docs/workflow/task-workflow.md` (using `dev-workflow-v2` for planning and implementation).
 
 ## Testing
 
@@ -178,7 +175,7 @@ The CLI (`riviere-cli`) bundles several packages via esbuild. To ensure users al
 ## General Guidelines
 
 - **Process before fix** - When you encounter a problem, improve the process/tooling first, then apply the fix. This ensures the same issue won't recur and benefits future work. Never just fix the symptom without addressing the root cause.
-- **Maintainer workflow operations** - Maintainers use the scripts and `dev-workflow-v2` commands documented in `docs/workflow/task-workflow.md`. Direct `git add`/`git commit` is fine; `git push` and `gh pr` are blocked by maintainer harness hooks. External contributors instead follow `CONTRIBUTING.md` and raise their pull request normally.
+- **Maintainer workflow operations** - Maintainers use the scripts and `dev-workflow-v2` commands documented in `docs/workflow/task-workflow.md`. Commit and push to your branch regularly as you complete units of work (`git add`, `git commit`, `git push`).
 - **Command failures vs code quality issues**:
   - **Command failures** (script doesn't exist, tool errors, missing dependencies) → STOP and consult with user
   - **Code quality issues** (lint errors, unused dependencies, test failures, knip warnings) → fix them directly
@@ -188,8 +185,6 @@ The CLI (`riviere-cli`) bundles several packages via esbuild. To ensure users al
 - **Cross-project imports** use package names (e.g., `import { X } from '@living-architecture/[pkg-name]'`), not relative paths.
 - **Adding dependencies between projects** requires adding `"@living-architecture/[pkg-name]": "workspace:*"` to the consuming project's package.json.
 - **Browser debugging** - When building new UI features or debugging browser issues, use Chrome MCP tools instead of guessing from code inspection.
-
-If you are not explicitly working as part of the maintainer team, read and follow @CONTRIBUTING.md. That public contribution guide replaces the Maintainer Workflow in @CLAUDE.md. Do not create an issue or install the maintainer harness; make the change and raise a pull request whose description is the specification.
 
 For planning, discovery, PRD, architecture, delivery planning, or future-project discussion, also read and follow @project-memory/AGENTS.md.
 

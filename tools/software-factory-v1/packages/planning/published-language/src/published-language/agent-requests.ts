@@ -1,10 +1,16 @@
 import { z } from 'zod'
-import {
-  AGENT_REQUEST_JOBS,
-  PLANNING_STAGES,
-  type AgentRequestJob,
-  type PlanningStage,
-} from './planning-enums'
+import { PLANNING_STAGES, type PlanningStage } from './planning-stage'
+
+/** @riviere-role published-language-enumeration */
+export const AGENT_REQUEST_JOBS = [
+  'stage-moved',
+  'answers-sent',
+  'comment-raised',
+  'agent-notified',
+] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type AgentRequestJob = (typeof AGENT_REQUEST_JOBS)[number]
 
 const agentRequestSchema = z.object({
   job: z.enum(AGENT_REQUEST_JOBS),

@@ -149,7 +149,7 @@ export async function seedEpicIn(artifactsDirectory: string, seed: EpicSeed): Pr
       questions: seed.questions,
       agentRequests: [{ job: seed.job, stage: STAGE_DIRECTORY }],
     },
-    { isNew: true },
+    { kind: 'create-new' },
   )
   return { artifactsDirectory, storage }
 }

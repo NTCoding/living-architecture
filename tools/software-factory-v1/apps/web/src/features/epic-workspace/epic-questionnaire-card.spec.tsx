@@ -33,7 +33,7 @@ function requireQuestionnaireCard(heading: HTMLElement | null): HTMLElement {
   return card
 }
 
-describe('questionnaire card', () => {
+describe('FactoryApp stage questionnaire card', () => {
   it('draws the questionnaire on the Option 3 Deep Navy Crown sheet with the send button inside it', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -46,7 +46,7 @@ describe('questionnaire card', () => {
     expect(within(card).getAllByRole('textbox')).toHaveLength(3)
   })
 
-  it('opens the problem definition on the card’s questions with a clean count line and no first-attempt block', async () => {
+  it('renders question count paragraph omitting any first-attempt block on Problem definition', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
@@ -60,7 +60,7 @@ describe('questionnaire card', () => {
     expect(within(card).queryByText('The agent’s first attempt')).not.toBeInTheDocument()
   })
 
-  it('hands the answered round to the agent from the card, and the stage moves on in one voice', async () => {
+  it('submits answered round advancing stage banner to DRAFTING hiding Send button', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 

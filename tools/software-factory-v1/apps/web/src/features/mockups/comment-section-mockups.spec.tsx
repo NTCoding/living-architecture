@@ -188,7 +188,7 @@ describe('comment section mockups', () => {
     expect(within(panel).getByText('Name the person, not the role.')).toBeInTheDocument()
   })
 
-  it('gives the split pane the comment it is showing and drops the other one', async () => {
+  it('shows only the focused comment in the Split pane removing unselected ones', async () => {
     render(<CommentSectionMockupsPage />)
 
     const panel = optionPanel('05', 'Split')
@@ -208,25 +208,37 @@ describe('comment section mockups', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('gives the eight options eight different positions, openings and surface shapes', () => {
+  it('assigns eight distinct positions across options', () => {
     render(<CommentSectionMockupsPage />)
 
     const positions = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'position'),
     )
+
+    expect(new Set(positions).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns eight distinct opening triggers across options', () => {
+    render(<CommentSectionMockupsPage />)
+
     const openings = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'opens'),
     )
+
+    expect(new Set(openings).size).toBe(EXPECTED_OPTIONS.length)
+  })
+
+  it('assigns eight distinct surface shapes across options', () => {
+    render(<CommentSectionMockupsPage />)
+
     const shapes = EXPECTED_OPTIONS.flatMap((option) =>
       facetValues(optionPanel(option.ordinal, option.name), 'shape'),
     )
 
-    expect(new Set(positions).size).toBe(EXPECTED_OPTIONS.length)
-    expect(new Set(openings).size).toBe(EXPECTED_OPTIONS.length)
     expect(new Set(shapes).size).toBe(EXPECTED_OPTIONS.length)
   })
 
-  it('keeps every option off the muted grey and above the 10.5px text floor', () => {
+  it('keeps declared font sizes above 10.5px avoiding cad-ink-3 across options', () => {
     render(<CommentSectionMockupsPage />)
 
     for (const option of EXPECTED_OPTIONS) {

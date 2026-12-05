@@ -1,4 +1,8 @@
-export { SnapshotAttentionFeedAdapter } from './features/inbox/adapters/snapshot/snapshot-attention-feed-adapter'
+export { AttentionFeedLoader } from './features/inbox/data-access/inbox/attention-feed-loader'
+export type {
+  AttentionFeedSnapshot,
+  AttentionFeedSources,
+} from './features/inbox/queries/attention-feed-snapshot'
 export {
   GetInbox,
   type GetInboxInput,

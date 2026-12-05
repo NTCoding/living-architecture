@@ -1,4 +1,20 @@
-export { FixtureTelemetryAdapter } from './features/execution-telemetry/adapters/fixture/fixture-telemetry-adapter'
+export { ExecutionTelemetryLoader } from './features/execution-telemetry/data-access/execution-telemetry/execution-telemetry-loader'
+export { FixtureTelemetryLoader } from './features/execution-telemetry/data-access/execution-telemetry/fixture-telemetry-loader'
+export type {
+  ExecutionRunSummariesSnapshot,
+  ExecutionTelemetryReader,
+  ExecutionTelemetrySources,
+  OptionalRunSpansAndTokens,
+  OptionalRunToolCalls,
+  OptionalRunTranscripts,
+  RunSpansReader,
+  RunSummaryReader,
+  RunToolCallsReader,
+  RunTranscriptsReader,
+  TelemetryAttributionEpic,
+  TelemetryAttributionSources,
+  TelemetryAttributionTicket,
+} from './features/execution-telemetry/queries/execution-telemetry-snapshot'
 export {
   GetRunSpansAndTokens,
   type GetRunSpansAndTokensInput,
@@ -22,4 +38,4 @@ export {
 export {
   createCanonicalTelemetryFixtures,
   type TelemetryFixtureSeed,
-} from './infra/external-clients/telemetry-fixtures/canonical-telemetry-fixtures'
+} from './features/execution-telemetry/data-access/execution-telemetry/canonical-telemetry-fixtures'

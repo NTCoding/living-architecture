@@ -215,7 +215,7 @@ describe('runAgentConnect', () => {
     expect(pass.exitCode).toBe(0)
   })
 
-  it('prints the prompt of the stage that waits and the file the answer goes in', async () => {
+  it('prints waiting stage prompt alongside answer file path', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
 
     const pass = await runInDirectory(seeded.artifactsDirectory)
@@ -227,7 +227,7 @@ describe('runAgentConnect', () => {
     expect(pass.exitCode).toBe(0)
   })
 
-  it('writes the answer into the epic and prints the prompt of the stage that waits next', async () => {
+  it('writes submitted answer into epic before printing next waiting stage prompt', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeAnswer(answerPath, OPENING_ROUND_ANSWER)
@@ -284,7 +284,7 @@ describe('runAgentConnect', () => {
     }).toStrictEqual({ threads: 0, agentEdits: 0, agentRequests: [] })
   })
 
-  it('prints the refusal alone and ends the run instead of asking for the next stage', async () => {
+  it('prints refusal line alone exiting with code 1 instead of prompting next stage', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeAnswer(answerPath, SHORT_ROUND_ANSWER)
@@ -295,7 +295,7 @@ describe('runAgentConnect', () => {
     expect(pass).toStrictEqual({ lines: [REFUSAL_LINE], exitCode: 1 })
   })
 
-  it('leaves the epic and the answer file as they were when the stage refuses the answer', async () => {
+  it('leaves epic questions with answer file untouched after stage refusal', async () => {
     const { seeded, answerPath } = await refusedAnswer()
 
     expect(existsSync(answerPath)).toBe(true)
@@ -305,7 +305,7 @@ describe('runAgentConnect', () => {
     ])
   })
 
-  it('names the planning directory that is not there and ends the run instead of waiting', async () => {
+  it('reports missing planning directory exiting with code 1 instead of waiting', async () => {
     const missingDirectory = path.join(makeTempDir(MISSING_DIRECTORY_PREFIX), 'PRDs')
 
     const pass = await runBridge({
@@ -334,7 +334,7 @@ describe('runAgentConnect', () => {
     ])
   })
 
-  it('refuses an answer file that is not JSON and leaves the epic as it was', async () => {
+  it('rejects non-JSON answer file leaving epic untouched', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeFileSync(answerPath, '{"questions": [')

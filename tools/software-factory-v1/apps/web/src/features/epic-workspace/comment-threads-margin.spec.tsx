@@ -34,7 +34,7 @@ afterEach(() => {
   }
 })
 
-describe('comment threads margin', () => {
+describe('CommentThreadsMargin', () => {
   it('counts the threads of the open document in the margin header', () => {
     renderMargin({
       threads: [
@@ -57,7 +57,7 @@ describe('comment threads margin', () => {
     expect(plateWrapper('T-01')).toHaveStyle({ top: '500px' })
   })
 
-  it('slides a plate below the plate above it, and drops a plate with no passage after it', async () => {
+  it('stacks attached callout plates sequentially with detached plates placed last', async () => {
     const user = userEvent.setup()
     const threads = [
       thread({}),
@@ -84,7 +84,7 @@ describe('comment threads margin', () => {
     expect(plateWrapper('draft-thread')).toHaveStyle({ top: '14px' })
   })
 
-  it('gives the plates one layer to sit on and no scroll seat of its own', () => {
+  it('places plates inside a non-scrolling data-plate-area layer', () => {
     renderMargin({})
 
     expect(plateArea()).toHaveAttribute('data-plate-area', 'threads')
@@ -129,7 +129,7 @@ describe('comment threads margin', () => {
     expect(plateWrapper('T-02')).toHaveStyle({ top: '614px' })
   })
 
-  it('sets a thread into a callout plate that starts collapsed with only its id and message count', () => {
+  it('renders each thread inside a collapsed plate displaying id with message count', () => {
     renderMargin({})
 
     const plate = within(screen.getByTestId('thread-card-T-01'))
@@ -141,7 +141,7 @@ describe('comment threads margin', () => {
     ).toStrictEqual(['Focus thread T-01', 'Show the passage for T-01', 'Show thread T-01'])
   })
 
-  it('names the disclosure control after the thread it reveals and hides', async () => {
+  it('updates disclosure aria-label from Show to Hide when expanded', async () => {
     const user = userEvent.setup()
     renderMargin({})
 
@@ -160,7 +160,7 @@ describe('comment threads margin', () => {
     )
   })
 
-  it('reveals the messages, the quote and the reply box from the disclosure control', async () => {
+  it('displays messages, quote, reply box, expand action once opened', async () => {
     const user = userEvent.setup()
     renderMargin({})
 
@@ -173,7 +173,7 @@ describe('comment threads margin', () => {
     expect(plate.getByRole('button', { name: 'Open T-01 full size' })).toBeInTheDocument()
   })
 
-  it('gives the reply the only filled button and leaves resolve quiet', async () => {
+  it('styles Reply as filled navy keeping Resolve ghost-styled in both plate or dialog', async () => {
     const user = userEvent.setup()
     renderMargin({})
 
@@ -190,18 +190,25 @@ describe('comment threads margin', () => {
     expect(within(dialog).getByRole('button', { name: 'Resolve' })).toHaveClass('bg-transparent')
   })
 
-  it('reveals only the plate whose control was clicked, and collapses it again', async () => {
+  it('expands only the clicked plate leaving sibling plates collapsed', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: [thread({}), thread({ id: 'T-02' })] })
 
     await revealThread(user, 'T-01')
+
     expect(
       within(screen.getByTestId('thread-card-T-01')).getByText('Say it plainer.'),
     ).toBeInTheDocument()
     expect(
       within(screen.getByTestId('thread-card-T-02')).queryByText('Say it plainer.'),
     ).not.toBeInTheDocument()
+  })
 
+  it('collapses an expanded plate back to collapsed disclosure on Hide click', async () => {
+    const user = userEvent.setup()
+    renderMargin({ threads: [thread({}), thread({ id: 'T-02' })] })
+
+    await revealThread(user, 'T-01')
     await user.click(screen.getByRole('button', { name: 'Hide thread T-01' }))
 
     const plate = within(screen.getByTestId('thread-card-T-01'))
@@ -241,7 +248,7 @@ describe('comment threads margin', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps the sixteen open threads of a twenty five thread discussion and hides the nine resolved ones', () => {
+  it('displays the sixteen open threads hiding all nine resolved threads initially', () => {
     renderMargin({ threads: discussionThreads() })
 
     expect(screen.getByText('Threads (25)')).toBeInTheDocument()
@@ -252,7 +259,7 @@ describe('comment threads margin', () => {
     expect(screen.queryByText('RESOLVED')).not.toBeInTheDocument()
   })
 
-  it('brings the nine resolved threads back from the margin control and puts them away again', async () => {
+  it('toggles visibility of all nine resolved threads via Show resolved control', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: discussionThreads() })
 
@@ -270,7 +277,7 @@ describe('comment threads margin', () => {
     )
   })
 
-  it('collapses a resolved thread to one row of its id and its status', async () => {
+  it('collapses a resolved thread to a single row showing id beside status', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: [thread({ status: 'resolved' })] })
 
@@ -313,14 +320,21 @@ describe('comment threads margin', () => {
       'true',
     )
   })
-  it('focuses a thread and folds the margin away from its two controls', async () => {
+  it('invokes onSelectThread when Focus thread button is pressed', async () => {
     const user = userEvent.setup()
     const handlers = renderMargin({})
 
     await user.click(screen.getByRole('button', { name: 'Focus thread T-01' }))
-    await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
 
     expect(handlers.onSelectThread).toHaveBeenCalledWith('T-01')
+  })
+
+  it('invokes onCollapse when Collapse threads panel control is pressed', async () => {
+    const user = userEvent.setup()
+    const handlers = renderMargin({})
+
+    await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
+
     expect(handlers.onCollapse).toHaveBeenCalledTimes(1)
   })
 
@@ -395,7 +409,7 @@ describe('comment threads margin', () => {
     expect(handlers.onReplyThread).toHaveBeenCalledWith('T-01', 'Answered in the modal.')
   })
 
-  it('resolves and reopens a resolved thread from the full thread', async () => {
+  it('resolves a thread from the full-size thread dialog', async () => {
     const user = userEvent.setup()
     const handlers = renderMargin({})
 
@@ -416,7 +430,7 @@ describe('comment threads margin', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('reopens a resolved thread from its plate and from its full thread', async () => {
+  it('invokes onReopenThread from the resolved plate Reopen control', async () => {
     const user = userEvent.setup()
     const handlers = renderMargin({ threads: [thread({ status: 'resolved' })] })
 
@@ -425,11 +439,18 @@ describe('comment threads margin', () => {
     await user.click(screen.getByRole('button', { name: 'Reopen' }))
 
     expect(handlers.onReopenThread).toHaveBeenCalledWith('T-01')
+  })
 
+  it('invokes onReopenThread from the full-size thread dialog Reopen control', async () => {
+    const user = userEvent.setup()
+    const handlers = renderMargin({ threads: [thread({ status: 'resolved' })] })
+
+    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
+    await revealThread(user, 'T-01')
     await user.click(screen.getByRole('button', { name: 'Open T-01 full size' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reopen' }))
 
-    expect(handlers.onReopenThread).toHaveBeenCalledTimes(2)
+    expect(handlers.onReopenThread).toHaveBeenCalledWith('T-01')
   })
 
   it('holds a posted message to four lines until the reader asks for the rest', async () => {
@@ -560,15 +581,17 @@ describe('comment threads margin', () => {
     expect(handlers.onCancelDraftThread).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps an empty new thread and a new thread written while busy out of the workspace', async () => {
+  it('does not submit an empty new thread draft', async () => {
     const user = userEvent.setup()
     const empty = renderMargin({ threads: [], draftAnchor: PASSAGE })
 
     await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 
     expect(empty.onCreateThread).not.toHaveBeenCalled()
+  })
 
-    empty.unmount()
+  it('blocks posting a new comment thread while the workspace is busy', async () => {
+    const user = userEvent.setup()
     const busy = renderMargin({ threads: [], draftAnchor: PASSAGE, busy: true })
 
     await user.type(screen.getByLabelText('New comment body'), 'Written while busy.')
@@ -588,7 +611,7 @@ describe('comment threads margin', () => {
     expect(screen.queryByTestId('thread-card-T-01')).not.toBeInTheDocument()
   })
 
-  it('leaves the margin empty when the document has no threads and no draft', () => {
+  it('renders an empty margin header when neither threads nor draft exist', () => {
     renderMargin({ threads: [] })
 
     expect(screen.getByText('Threads (0)')).toBeInTheDocument()
@@ -598,7 +621,7 @@ describe('comment threads margin', () => {
   })
 })
 
-describe('the unread chip on a thread plate', () => {
+describe('CommentThreadsMargin unread badges', () => {
   it('shows the count of messages created after the read mark', () => {
     renderMargin({
       threads: [

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   CreateEpic,
-  EpicListLoader,
   EpicRepository,
   InMemoryPlanningStorageClient,
   RecordAgentEdit,
@@ -11,7 +10,7 @@ function setupStack() {
   const storage = new InMemoryPlanningStorageClient()
   return {
     epics: new EpicRepository(storage),
-    createEpic: new CreateEpic(new EpicRepository(storage), new EpicListLoader(storage)),
+    createEpic: new CreateEpic(new EpicRepository(storage)),
   }
 }
 
@@ -53,5 +52,23 @@ describe('RecordAgentEdit', () => {
     })
 
     expect(recorded.notice.threadId).toBeUndefined()
+  })
+
+  it('defaults notice identifier with timestamp when omitted', async () => {
+    const { epics, createEpic } = setupStack()
+    const created = await createEpic.execute({
+      title: 'Waiting On Me Queue',
+      summary: 'A queue.',
+      nowIso: '2026-11-30T09:00:00.000Z',
+    })
+
+    const recorded = await new RecordAgentEdit(epics).execute({
+      epicSlug: created.epic.slug,
+      docType: 'prd',
+      kind: 'proposed',
+      summary: 'Default id notice',
+    })
+
+    expect(recorded.notice.id).toBe('E-01')
   })
 })
