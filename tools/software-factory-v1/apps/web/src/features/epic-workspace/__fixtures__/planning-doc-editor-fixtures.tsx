@@ -1,6 +1,6 @@
 import type { PlanningDocumentSnapshot } from '@software-factory/planning-published-language'
 import { render } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { PlanningDocEditor } from '../planning-doc-editor'
 
 const STAGE_LABEL = 'Stage 01 · Problem definition'
@@ -13,7 +13,7 @@ function ignoreSelection(): void {
   return undefined
 }
 
-function WorkspaceScrollSeat({ children }: Readonly<{ children: ReactElement }>): ReactElement {
+function WorkspaceScrollSeat({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return <div data-workspace-scroll="">{children}</div>
 }
 
