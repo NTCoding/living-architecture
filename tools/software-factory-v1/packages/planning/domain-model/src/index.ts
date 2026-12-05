@@ -4,6 +4,7 @@ export { CommentThread } from './domain/comment-thread'
 export { Epic } from './domain/epic'
 export { DraftMarkdown } from './domain/draft-approval-claim'
 export { PlanningDocument } from './domain/planning-document'
+export { PlanningDocumentMarkdown } from './domain/planning-document-markdown'
 export { StageQuestions } from './domain/stage-questions'
 export { PlanningProgress } from './domain/planning-progress'
 export {

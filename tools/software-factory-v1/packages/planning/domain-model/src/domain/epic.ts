@@ -177,7 +177,7 @@ export class Epic {
     }
     const { threads, detachedThreadIds } = CommentThreadCollection.fromThreads(
       this.threads,
-    ).reconcileWithDocument(input)
+    ).reconcileWithDocument({ document: updatedDoc.toSnapshot(), nowIso: input.nowIso })
     this.threads = threads
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return { document: updatedDoc.toSnapshot(), detachedThreadIds }

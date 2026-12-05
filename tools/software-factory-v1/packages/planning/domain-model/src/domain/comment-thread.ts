@@ -3,6 +3,7 @@ import type {
   CommentMessageSnapshot,
   CommentThreadSnapshot,
   PlanningAuthorRole,
+  PlanningDocumentSnapshot,
   PlanningDocumentType,
   TextPassageAnchor,
   ThreadAnchorState,
@@ -132,8 +133,7 @@ export class CommentThreadCollection {
   }
 
   reconcileWithDocument(input: {
-    readonly docType: PlanningDocumentType
-    readonly markdown: string
+    readonly document: PlanningDocumentSnapshot
     readonly nowIso: string
   }): {
     readonly threads: readonly CommentThread[]
@@ -142,10 +142,10 @@ export class CommentThreadCollection {
     const detachedThreadIds: string[] = []
     const updated = this.items.map((thread) => {
       const current = thread.toSnapshot()
-      if (current.docType !== input.docType) {
+      if (current.docType !== input.document.docType) {
         return thread
       }
-      const reconciled = thread.reconcileWithMarkdown(input.markdown, input.nowIso)
+      const reconciled = thread.reconcileWithMarkdown(input.document.markdown, input.nowIso)
       if (
         current.anchorState !== 'detached' &&
         reconciled.toSnapshot().anchorState === 'detached'

@@ -5,6 +5,7 @@ import {
   type PlanningDocumentType,
 } from '@software-factory/planning-published-language'
 import { DocumentRevisionConflictError } from './planning-errors'
+import { PlanningDocumentMarkdown } from './planning-document-markdown'
 
 const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
   'problem-definition': 'Problem Definition',
@@ -69,10 +70,11 @@ export class PlanningDocument {
     if (input.expectedRevision !== this.snapshot.revision) {
       throw new DocumentRevisionConflictError(input.expectedRevision, this.snapshot.revision)
     }
-    const nextRevision = DocumentRevision.fromContent(input.markdown).toString()
+    const markdown = PlanningDocumentMarkdown.fromText(input.markdown).toString()
+    const nextRevision = DocumentRevision.fromContent(markdown).toString()
     return new PlanningDocument({
       ...this.snapshot,
-      markdown: input.markdown,
+      markdown,
       revision: nextRevision,
       status: input.status ?? this.snapshot.status,
       updatedAt: input.updatedAt,
