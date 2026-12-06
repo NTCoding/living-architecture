@@ -11,8 +11,6 @@ export const REHEARSAL_PORTS = {
   missing: 4904,
   sourceBff: 4905,
   source: 5181,
-  epicPageBff: 4906,
-  epicPage: 5182,
 } as const
 
 /** @riviere-role cli-option */

@@ -49,7 +49,7 @@ describe('tallyOf', () => {
 
     expect(tally.rows[0]?.id).toBe('A1')
     expect(tally.rows[1]?.id).toBe('A2')
-    expect(tally.rows.at(-1)?.id).toBe('I2')
+    expect(tally.rows.at(-1)?.id).toBe('H1')
   })
 
   it('keeps the place of a row recorded twice and reports the later evidence', () => {
@@ -84,11 +84,11 @@ describe('tallyLineOf', () => {
   it('says how many of the rows passed', () => {
     const tally = tallyOf(rowsWithOnlyFailures(['B4', 'F2']).recorded())
 
-    expect(tallyLineOf(tally)).toBe('43 of 45 rows pass')
+    expect(tallyLineOf(tally)).toBe('41 of 43 rows pass')
   })
 
   it('says all of them passed when every row passed', () => {
-    expect(tallyLineOf(tallyOf(rowsWithOnlyFailures([]).recorded()))).toBe('45 of 45 rows pass')
+    expect(tallyLineOf(tallyOf(rowsWithOnlyFailures([]).recorded()))).toBe('43 of 43 rows pass')
   })
 })
 

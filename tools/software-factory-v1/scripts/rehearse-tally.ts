@@ -49,8 +49,6 @@ export const REHEARSAL_ROW_IDS = [
   'F3',
   'G1',
   'H1',
-  'I1',
-  'I2',
 ] as const
 
 /** @riviere-role cli-option */
@@ -105,8 +103,6 @@ export const FEATURES: Readonly<Record<RehearsalRowId, string>> = {
   F3: 'A card leaves the board when its ticket closes or its PR merges',
   G1: 'Shipped lists archived epics',
   H1: 'Inbox lists what is waiting; its type filter narrows the list',
-  I1: 'A busy factory is not an epic that is missing',
-  I2: 'A stale tab reloads itself instead of calling the epic missing',
 }
 
 /**
