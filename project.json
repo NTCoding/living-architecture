@@ -31,6 +31,14 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "software-factory-role-check": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "pnpm exec tsx tools/software-factory-v1/scripts/run-role-check.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "local-registry": {
       "executor": "@nx/js:verdaccio",
       "options": {

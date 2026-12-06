@@ -16,10 +16,21 @@
     "knip": "knip",
     "lint:md": "markdownlint-cli2 \"**/*.md\" \"!**/node_modules/**\"",
     "depcruise:eclair": "depcruise --config .dependency-cruiser.frontend.mjs apps/eclair/src",
-    "verify": "nx run-many -t lint-md role-check build depcruise-eclair lint typecheck test check-generated-docs knip --exclude=eclair",
+    "verify": "nx run-many -t lint-md role-check software-factory-role-check build depcruise-eclair lint typecheck test check-generated-docs knip --exclude=eclair",
     "prepare": "husky",
     "factory": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/main.ts",
-    "mastra-ui": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/server.ts"
+    "mastra-ui": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/dev-workflow-v3/src/shell/server.ts",
+    "factory:ui": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/apps/bff/src/shell/main.ts --artifacts-dir tools/software-factory-v1/artifacts/planning/PRDs",
+    "factory:full": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-factory.ts",
+    "factory:full:live": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-factory.ts --live",
+    "factory:sandbox:seed": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/seed-sandbox.ts",
+    "factory:sandbox:serve": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/serve-sandbox.ts",
+    "factory:sandbox:teardown": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/teardown-sandbox.ts",
+    "factory:e2e": "vitest run --config tools/software-factory-v1/e2e/vitest.config.mts",
+    "factory:scripts:test": "vitest run --config tools/software-factory-v1/scripts/vitest.config.mts",
+    "factory:rehearse": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/rehearse-every-feature.ts",
+    "factory:sandbox:agent": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/mock-agent.ts",
+    "agent-connect": "NODE_OPTIONS=--conditions=@living-architecture/source tsx tools/software-factory-v1/scripts/agent-connect.ts"
   },
   "lint-staged": {
     "patches/**": "node -e \"console.error('Dependency patches are forbidden'); process.exit(1)\"",
@@ -82,7 +93,8 @@
     "vite": "^7.0.0",
     "vitepress": "^1.5.0",
     "vitest": "^4.0.8",
-    "vue": "^3.5.0"
+    "vue": "^3.5.0",
+    "playwright": "^1.57.0"
   },
   "nx": {
     "includedScripts": [],

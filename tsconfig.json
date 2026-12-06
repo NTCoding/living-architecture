@@ -65,6 +65,60 @@
     },
     {
       "path": "./tools/dev-workflow-v3"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/planning/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/planning/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/planning/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/execution-telemetry/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/issue-tracking/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/execution-telemetry/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/execution-telemetry/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/issue-tracking/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/issue-tracking/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/kanban-boards/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/kanban-boards/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/inbox/published-language"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/kanban-boards/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/inbox/domain-model"
+    },
+    {
+      "path": "./tools/software-factory-v1/packages/inbox/use-cases"
+    },
+    {
+      "path": "./tools/software-factory-v1/apps/web"
+    },
+    {
+      "path": "./tools/software-factory-v1/apps/cli"
+    },
+    {
+      "path": "./tools/software-factory-v1/apps/bff"
     }
   ]
 }

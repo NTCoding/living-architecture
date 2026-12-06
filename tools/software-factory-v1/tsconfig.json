@@ -1,0 +1,58 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@living-architecture/riviere-role-enforcement-domain-model": [
+        "../../packages/riviere-role-enforcement/domain-model/src/index.ts"
+      ],
+      "@living-architecture/riviere-role-enforcement-use-cases": [
+        "../../packages/riviere-role-enforcement/use-cases/src/index.ts"
+      ],
+      "@software-factory/planning-domain-model": ["./packages/planning/domain-model/src/index.ts"],
+      "@software-factory/planning-use-cases": ["./packages/planning/use-cases/src/index.ts"],
+      "@software-factory/planning-use-cases/node": ["./packages/planning/use-cases/src/node.ts"],
+      "@software-factory/planning-published-language": [
+        "./packages/planning/published-language/src/index.ts"
+      ],
+      "@software-factory/issue-tracking-domain-model": [
+        "./packages/issue-tracking/domain-model/src/index.ts"
+      ],
+      "@software-factory/issue-tracking-published-language": [
+        "./packages/issue-tracking/published-language/src/index.ts"
+      ],
+      "@software-factory/issue-tracking-use-cases": [
+        "./packages/issue-tracking/use-cases/src/index.ts"
+      ],
+      "@software-factory/issue-tracking-use-cases/node": [
+        "./packages/issue-tracking/use-cases/src/node.ts"
+      ],
+      "@software-factory/execution-telemetry-use-cases": [
+        "./packages/execution-telemetry/use-cases/src/index.ts"
+      ],
+      "@software-factory/execution-telemetry-use-cases/node": [
+        "./packages/execution-telemetry/use-cases/src/node.ts"
+      ],
+      "@software-factory/execution-telemetry-published-language": [
+        "./packages/execution-telemetry/published-language/src/index.ts"
+      ]
+    },
+    "lib": ["es2023", "dom", "dom.iterable"]
+  },
+  "include": [".riviere/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts"],
+  "references": [
+    {
+      "path": "./packages/planning/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/planning/published-language/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/execution-telemetry/use-cases/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/execution-telemetry/published-language/tsconfig.lib.json"
+    }
+  ]
+}

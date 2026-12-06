@@ -1,0 +1,448 @@
+/* Isolated CSS tokens and keyframes for /__mockups/working-animation-cad */
+
+/* Shared Problem Definition locked-answer framing */
+.cad-wait-sheet {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cad-radius);
+  background-color: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 26px -8px rgba(9, 21, 38, 0.08);
+}
+
+.cad-wait-navy-bar {
+  background-color: var(--cad-navy);
+  background-image: linear-gradient(90deg, #091526 0%, #12233b 65%, #0e2444 100%);
+  border-bottom: 1px solid rgba(124, 192, 255, 0.28);
+}
+
+/* Option 01 — Blueprint Laser Scanner */
+@keyframes cad-wait-laser-sweep {
+  0% {
+    top: -58px;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes cad-wait-signal-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleY(0.45);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.cad-wait-scan-canvas {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cad-radius);
+  background-color: rgba(246, 250, 255, 0.92);
+  background-image:
+    linear-gradient(to right, rgba(0, 102, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 102, 255, 0.045) 1px, transparent 1px);
+  background-size: 21px 21px;
+  border: 1px solid rgba(0, 102, 255, 0.16);
+}
+
+.cad-wait-laser-beam {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 58px;
+  pointer-events: none;
+  background-image: linear-gradient(
+    180deg,
+    rgba(0, 102, 255, 0) 0%,
+    rgba(2, 132, 199, 0.08) 58%,
+    rgba(0, 102, 255, 0.22) 94%,
+    rgba(0, 102, 255, 0.95) 97%,
+    rgba(124, 192, 255, 0.95) 100%
+  );
+  box-shadow: 0 4px 20px rgba(0, 102, 255, 0.28);
+  animation: cad-wait-laser-sweep 3.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.cad-wait-answer-locked {
+  border-radius: var(--cad-radius-inner);
+  background-color: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(11, 22, 38, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.cad-wait-eq-bar {
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+  background-color: #7cc0ff;
+  transform-origin: bottom;
+  animation: cad-wait-signal-pulse 1.15s ease-in-out infinite;
+}
+
+.cad-wait-eq-bar:nth-child(2) {
+  animation-delay: -0.35s;
+}
+
+.cad-wait-eq-bar:nth-child(3) {
+  animation-delay: -0.7s;
+}
+
+/* Option 02 — Isometric CAD Blueprint Chamber */
+@keyframes cad-wait-iso-trace {
+  0% {
+    stroke-dashoffset: 180;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cad-wait-iso-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cad-wait-iso-facet {
+  0%,
+  100% {
+    fill-opacity: 0.12;
+  }
+  50% {
+    fill-opacity: 0.34;
+  }
+}
+
+@keyframes cad-wait-iso-ring {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.cad-wait-chamber {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cad-radius);
+  background-color: #091526;
+  background-image:
+    radial-gradient(360px circle at 50% 48%, rgba(0, 102, 255, 0.22), transparent 66%),
+    linear-gradient(to right, rgba(124, 192, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(124, 192, 255, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 21px 21px, 21px 21px;
+  border: 1px solid rgba(124, 192, 255, 0.28);
+  box-shadow:
+    0 24px 48px -14px rgba(9, 21, 38, 0.34),
+    inset 0 1px 0 rgba(148, 178, 216, 0.36);
+}
+
+.cad-wait-iso-wire {
+  fill: none;
+  stroke: #7cc0ff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 18 162;
+  animation: cad-wait-iso-trace 2.2s linear infinite;
+}
+
+.cad-wait-iso-wire-delay-1 {
+  animation-delay: -0.55s;
+}
+
+.cad-wait-iso-wire-delay-2 {
+  animation-delay: -1.1s;
+}
+
+.cad-wait-iso-wire-delay-3 {
+  animation-delay: -1.65s;
+}
+
+.cad-wait-iso-prism {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cad-wait-iso-float 2.8s ease-in-out infinite;
+}
+
+.cad-wait-iso-face-a {
+  fill: #0066ff;
+  stroke: #7cc0ff;
+  stroke-width: 1.3;
+  animation: cad-wait-iso-facet 2.4s ease-in-out infinite;
+}
+
+.cad-wait-iso-face-b {
+  fill: #0284c7;
+  stroke: #5eead4;
+  stroke-width: 1.3;
+  animation: cad-wait-iso-facet 2.4s ease-in-out infinite;
+  animation-delay: -0.8s;
+}
+
+.cad-wait-iso-face-c {
+  fill: #38bdf8;
+  stroke: #dce6f5;
+  stroke-width: 1.3;
+  animation: cad-wait-iso-facet 2.4s ease-in-out infinite;
+  animation-delay: -1.6s;
+}
+
+.cad-wait-iso-orbit {
+  fill: none;
+  stroke: rgba(94, 234, 212, 0.55);
+  stroke-width: 1.1;
+  stroke-dasharray: 6 6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cad-wait-iso-ring 9s linear infinite;
+}
+
+.cad-wait-iso-plot-line {
+  stroke: #5eead4;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 90;
+  animation: cad-wait-iso-trace 2.4s ease-in-out infinite;
+}
+
+/* Option 03 — Liquid Glass Crystallisation. Its caustic wave, frosted lines, capsule and liquid
+   lens live in src/design-system/tokens/tokens.css, shared with the CrystallisingSheet primitive. */
+
+/* Option 04 — Precision CAD Vernier & Signal Bus */
+@keyframes cad-wait-vernier-glide {
+  0%,
+  100% {
+    left: 0%;
+  }
+  50% {
+    left: calc(100% - 84px);
+  }
+}
+
+@keyframes cad-wait-bus-pulse {
+  0% {
+    left: -24%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes cad-wait-datum-step {
+  0%,
+  100% {
+    border-color: rgba(11, 22, 38, 0.12);
+    box-shadow: none;
+  }
+  25% {
+    border-color: rgba(0, 102, 255, 0.55);
+    box-shadow: 0 4px 14px -4px rgba(0, 102, 255, 0.24);
+  }
+}
+
+.cad-wait-vernier-track {
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+  border-radius: var(--cad-radius-inner);
+  background-color: rgba(236, 243, 252, 0.94);
+  border: 1px solid rgba(0, 102, 255, 0.2);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(0, 102, 255, 0.22) 0,
+    rgba(0, 102, 255, 0.22) 1px,
+    transparent 1px,
+    transparent 12px
+  );
+}
+
+.cad-wait-vernier-slider-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cad-wait-vernier-caliper {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 84px;
+  border-radius: var(--cad-radius-inner);
+  background-color: rgba(0, 102, 255, 0.14);
+  border-left: 2px solid var(--cad-blue);
+  border-right: 2px solid var(--cad-blue);
+  box-shadow: 0 0 18px rgba(0, 102, 255, 0.22);
+  animation: cad-wait-vernier-glide 3.2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+.cad-wait-bus-rail {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--cad-radius-inner);
+  background-color: rgba(0, 102, 255, 0.14);
+}
+
+.cad-wait-bus-packet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 22%;
+  border-radius: var(--cad-radius-inner);
+  background-image: linear-gradient(90deg, transparent 0%, #0066ff 55%, #38bdf8 100%);
+  animation: cad-wait-bus-pulse 2.2s linear infinite;
+}
+
+.cad-wait-datum-chip {
+  border-radius: var(--cad-radius-inner);
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(11, 22, 38, 0.12);
+  animation: cad-wait-datum-step 3.2s ease-in-out infinite;
+}
+
+.cad-wait-datum-chip-2 {
+  animation-delay: -2.4s;
+}
+
+.cad-wait-datum-chip-3 {
+  animation-delay: -1.6s;
+}
+
+.cad-wait-datum-chip-4 {
+  animation-delay: -0.8s;
+}
+
+/* Option 05 — Floating Optical Compass */
+@keyframes cad-wait-compass-cw {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cad-wait-compass-ccw {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes cad-wait-core-breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.cad-wait-veil {
+  border-radius: var(--cad-radius);
+  background-color: rgba(243, 247, 252, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.cad-wait-compass-card {
+  border-radius: var(--cad-radius);
+  background-color: rgba(245, 249, 255, 0.92);
+  background-image: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(226, 239, 255, 0.78) 100%
+  );
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow:
+    0 32px 64px -16px rgba(9, 21, 38, 0.28),
+    0 12px 24px -8px rgba(0, 102, 255, 0.16),
+    0 0 0 1px rgba(0, 102, 255, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 0 -1.5px 0 rgba(0, 102, 255, 0.24);
+}
+
+.cad-wait-compass-outer {
+  fill: none;
+  stroke: #091526;
+  stroke-opacity: 0.35;
+  stroke-width: 1.4;
+  stroke-dasharray: 10 5 2 5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cad-wait-compass-cw 7.5s linear infinite;
+}
+
+.cad-wait-compass-inner {
+  fill: none;
+  stroke: #0066ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 28 18;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cad-wait-compass-ccw 3.4s linear infinite;
+}
+
+.cad-wait-compass-core {
+  fill: #0066ff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cad-wait-core-breathe 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-wait-laser-beam,
+  .cad-wait-eq-bar,
+  .cad-wait-iso-wire,
+  .cad-wait-iso-prism,
+  .cad-wait-iso-face-a,
+  .cad-wait-iso-face-b,
+  .cad-wait-iso-face-c,
+  .cad-wait-iso-orbit,
+  .cad-wait-iso-plot-line,
+  .cad-wait-vernier-caliper,
+  .cad-wait-bus-packet,
+  .cad-wait-datum-chip,
+  .cad-wait-compass-outer,
+  .cad-wait-compass-inner,
+  .cad-wait-compass-core {
+    animation: none;
+  }
+}

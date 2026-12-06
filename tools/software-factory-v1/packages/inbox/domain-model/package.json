@@ -1,0 +1,26 @@
+{
+  "name": "@software-factory/inbox-domain-model",
+  "description": "Browser-safe domain model for ranking and counting Software Factory director attention items.",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@living-architecture/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "!**/*.tsbuildinfo"],
+  "dependencies": {
+    "@software-factory/execution-telemetry-published-language": "workspace:*",
+    "@software-factory/inbox-published-language": "workspace:*",
+    "@software-factory/issue-tracking-published-language": "workspace:*",
+    "@software-factory/planning-published-language": "workspace:*"
+  }
+}
