@@ -39,7 +39,7 @@ The reliability of the view comes from determinism. The graph is constructed fir
 
 ## Capabilities and Constraints
 
-The confirmed views all live under `apps/eclair/src/features/`. There's a full graph with domain and type filters, plus a domain map whose detail view breaks a domain down into its components. Every feature area gets a view of its own, while a comparison view shows two schema versions side by side. An empty state appears before any graph loads.
+The confirmed views all live under `apps/eclair/src/features/`. There's a full graph with domain and type filters, plus a domain map whose detail view breaks a domain down into its components. Every feature area gets a view of its own. A comparison view loads two graphs and presents the changes to nodes and connections as a diff. An empty state appears before any graph loads.
 
 - Tracing a flow across domains and filtering the graph by domain.
 - Export of the graph to an image.

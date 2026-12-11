@@ -215,7 +215,7 @@ These values sit outside the theme ladder. A domain badge keeps its meaning in e
 | Voltage integration badge | #FBBF24 |
 | Circuit purple | #8250DF |
 
-A domain badge paints a 15 per cent tint of its colour behind solid text. The semantic values mark a positive or warning state wherever one appears.
+A domain badge pairs a solid text colour with a 15 per cent tint behind it. The purple badge, for example, sets #7C3AED text on a 15 per cent tint of #8B5CF6. Text and tint therefore come from different hues. The semantic values mark a positive or warning state wherever one appears.
 
 ### Rules
 
@@ -324,7 +324,7 @@ Borders stay at 1px except on Stream cards, where a 2px border shows the hover c
 
 **The flow item** is a bordered card. A monospace flow title runs at 14px, above a lowercase domain label at 12px. A row of 32px actions aligns to the right. Hover lights the border and adds the shadow.
 
-**The node type badge** is a 24px label in uppercase, set at 11px. Its fill comes from the component type colour. Its text takes whichever foreground clears 4.5:1 against that fill.
+**The node type badge** is a 24px label in uppercase, set at 11px. Its fill comes from the component type colour, while the stylesheet sets white text on every one. That white gives only 2.15:1 on the Stream Event amber, so the label contrast rule is the target rather than current behaviour.
 
 **The floating panel** gives filters and the inspector a translucent, blurred surface. It never covers the whole canvas. Below 768px it hides its divider rules.
 
