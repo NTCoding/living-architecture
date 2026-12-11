@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T14:48:01Z",
+  "title": "Design System: Éclair",
+  "extensions": {
+    "colorMeta": {
+      "stream-flow": {
+        "role": "primary",
+        "displayName": "Stream Flow Teal",
+        "canonical": "#0D9488",
+        "tonalRamp": [
+          "#042F2E",
+          "#115E59",
+          "#0F766E",
+          "#0D9488",
+          "#14B8A6",
+          "#2DD4BF",
+          "#5EEAD4",
+          "#99F6E4"
+        ]
+      },
+      "stream-current": {
+        "role": "primary",
+        "displayName": "Stream Current",
+        "canonical": "#06B6D4",
+        "tonalRamp": [
+          "#083344",
+          "#155E75",
+          "#0E7490",
+          "#0891B2",
+          "#06B6D4",
+          "#22D3EE",
+          "#67E8F9",
+          "#A5F3FC"
+        ]
+      },
+      "voltage-current": {
+        "role": "primary",
+        "displayName": "Voltage Current",
+        "canonical": "#00D4FF",
+        "tonalRamp": [
+          "#00303D",
+          "#005A73",
+          "#0087A8",
+          "#00A8D1",
+          "#00D4FF",
+          "#4DE2FF",
+          "#8AEDFF",
+          "#C7F6FF"
+        ]
+      },
+      "circuit-blue": {
+        "role": "primary",
+        "displayName": "Circuit Blue",
+        "canonical": "#0969DA",
+        "tonalRamp": [
+          "#0A1F33",
+          "#0B2E4F",
+          "#0B4072",
+          "#0A5599",
+          "#0969DA",
+          "#3B8BE8",
+          "#7AB1F0",
+          "#C3DCFA"
+        ]
+      },
+      "stream-coral": {
+        "role": "secondary",
+        "displayName": "Stream Coral",
+        "canonical": "#FF6B6B",
+        "tonalRamp": [
+          "#3D0F0F",
+          "#6B1B1B",
+          "#9E2626",
+          "#D14040",
+          "#FF6B6B",
+          "#FF9494",
+          "#FFBABA",
+          "#FFE0E0"
+        ]
+      },
+      "voltage-hot-pink": {
+        "role": "secondary",
+        "displayName": "Voltage Hot Pink",
+        "canonical": "#FF006E",
+        "tonalRamp": [
+          "#3D0019",
+          "#6B002C",
+          "#9E0042",
+          "#D10058",
+          "#FF006E",
+          "#FF4D96",
+          "#FF99BE",
+          "#FFD9E8"
+        ]
+      },
+      "graph-link-violet": {
+        "role": "tertiary",
+        "displayName": "Graph Link Violet",
+        "canonical": "#8B5CF6",
+        "tonalRamp": [
+          "#1E1033",
+          "#331B57",
+          "#4C2A80",
+          "#6941B8",
+          "#8B5CF6",
+          "#AC86F9",
+          "#CDB4FB",
+          "#EDE3FE"
+        ]
+      },
+      "stream-ground": {
+        "role": "neutral",
+        "displayName": "Slate Ground",
+        "canonical": "#F8FAFC",
+        "tonalRamp": [
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F8FAFC"
+        ]
+      },
+      "stream-ink": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#1E293B",
+        "tonalRamp": [
+          "#020617",
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#475569",
+          "#64748B",
+          "#94A3B8",
+          "#E2E8F0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and stat values. Rubik in Stream, Space Grotesk in Voltage, JetBrains Mono in Circuit."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Modal headers and inspector headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose and control labels at 14px. Lato in Stream, Inter elsewhere."
+      },
+      "micro-label": {
+        "displayName": "Micro-label",
+        "purpose": "Uppercase 11px labels for stat readouts and node-type badges."
+      },
+      "identifier": {
+        "displayName": "Identifier",
+        "purpose": "Monospace for flow steps and component references."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-floating-stream",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.08)",
+        "purpose": "Floating panels in Stream."
+      },
+      {
+        "name": "control-hover",
+        "value": "0 2px 8px rgba(0, 0, 0, 0.1)",
+        "purpose": "Secondary button hover."
+      },
+      {
+        "name": "panel-floating-voltage",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.3)",
+        "purpose": "Floating panels in Voltage, which also glow softly."
+      },
+      {
+        "name": "card-lit-stream",
+        "value": "0 8px 24px rgba(13, 148, 136, 0.15)",
+        "purpose": "A lit flow card in Stream."
+      },
+      {
+        "name": "panel-floating-circuit",
+        "value": "0 1px 3px rgba(0, 0, 0, 0.1)",
+        "purpose": "Floating panels in Circuit."
+      },
+      {
+        "name": "modal",
+        "value": "0 20px 25px -5px rgba(0, 0, 0, 0.1)",
+        "purpose": "Domain detail modal."
+      },
+      {
+        "name": "node-stream",
+        "value": "drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25))",
+        "purpose": "Graph nodes in Stream."
+      },
+      {
+        "name": "node-voltage",
+        "value": "drop-shadow(0 0 12px rgba(0, 212, 255, 0.4))",
+        "purpose": "Graph nodes in Voltage."
+      },
+      {
+        "name": "node-circuit",
+        "value": "drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15))",
+        "purpose": "Graph nodes in Circuit."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-fast",
+        "value": "0.15s",
+        "purpose": "Circuit theme interactions."
+      },
+      {
+        "name": "transition-standard",
+        "value": "0.2s",
+        "purpose": "Hover and focus transitions on controls."
+      },
+      {
+        "name": "transition-flow",
+        "value": "0.3s",
+        "purpose": "Theme swap and canvas fades."
+      },
+      {
+        "name": "ease-fade-in",
+        "value": "ease-out",
+        "purpose": "Panel entry animation, 0.4s fade with a small rise."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "768px"
+      },
+      {
+        "name": "tablet",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Bordered control for the second action in a row. 40px tall on the base radius.",
+      "html": "<button class=\"ds-btn-secondary\"><span>Export graph</span></button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--bg-tertiary, #F1F5F9); color: var(--text-primary, #1E293B); border: 1px solid var(--border-color, #E2E8F0); border-radius: var(--radius, 12px); font: 500 14px \"Lato\", sans-serif; cursor: pointer; transition: all 0.2s; } .ds-btn-secondary:hover { background: var(--bg-secondary, #FFFFFF); border-color: var(--primary, #0D9488); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--primary, #0D9488); outline-offset: 2px; } .ds-btn-secondary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "description": "A 32px square for graph links and close affordances.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Close panel\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg></button>",
+      "css": ".ds-icon-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; background: var(--bg-tertiary, #F1F5F9); color: var(--text-secondary, #334155); border: 1px solid var(--border-color, #E2E8F0); border-radius: calc(var(--radius, 12px) / 2); cursor: pointer; transition: all 0.2s; } .ds-icon-btn:hover { background: var(--bg-secondary, #FFFFFF); border-color: var(--primary, #0D9488); color: var(--primary, #0D9488); } .ds-icon-btn:focus-visible { outline: 2px solid var(--primary, #0D9488); outline-offset: 2px; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "filter-chip",
+      "description": "Pill toggle for domain filtering, in rest and selected states.",
+      "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip\">orders</button><button class=\"ds-chip ds-chip-active\">shipping</button></div>",
+      "css": ".ds-chip-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { padding: 6px 14px; background: var(--bg-tertiary, #F1F5F9); color: var(--text-secondary, #334155); border: none; border-radius: 20px; font: 500 12px \"Lato\", sans-serif; cursor: pointer; transition: all 0.2s; } .ds-chip:hover { color: var(--text-primary, #1E293B); } .ds-chip-active { background: var(--primary, #0D9488); color: #FFFFFF; } .ds-chip:focus-visible { outline: 2px solid var(--primary, #0D9488); outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "40px field with a leading icon and a border-lit focus state.",
+      "html": "<label class=\"ds-search\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M10.5 10.5L14 14\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg><input type=\"search\" placeholder=\"Search components\" /></label>",
+      "css": ".ds-search { position: relative; display: block; } .ds-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-tertiary, #64748B); } .ds-search input { width: 100%; padding: 10px 16px 10px 40px; background: var(--bg-tertiary, #F1F5F9); color: var(--text-primary, #1E293B); border: 1px solid var(--border-color, #E2E8F0); border-radius: var(--radius, 12px); font: 400 14px \"Lato\", sans-serif; transition: all 0.2s; } .ds-search input::placeholder { color: var(--text-tertiary, #64748B); } .ds-search input:focus { outline: none; border-color: var(--primary, #0D9488); background: var(--bg-secondary, #FFFFFF); }"
+    },
+    {
+      "name": "Node Type Badge",
+      "kind": "chip",
+      "refersTo": "node-type-badge",
+      "description": "Filled uppercase label marking a component type.",
+      "html": "<span class=\"ds-badge\" style=\"--badge: var(--node-api, #0D9488)\">API</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 10px; background: var(--badge, #0D9488); color: #FFFFFF; border-radius: calc(var(--radius, 12px) / 2); font: 600 11px \"Rubik\", sans-serif; letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }"
+    },
+    {
+      "name": "Stats Bar",
+      "kind": "card",
+      "description": "Bordered row of readouts with uppercase micro-labels.",
+      "html": "<div class=\"ds-stats\"><div class=\"ds-stat\"><span class=\"ds-stat-label\">Components</span><span class=\"ds-stat-value\">128</span></div><div class=\"ds-stat\"><span class=\"ds-stat-label\">Domains</span><span class=\"ds-stat-value\">6</span></div></div>",
+      "css": ".ds-stats { display: flex; gap: 24px; padding: 16px 24px; background: var(--bg-secondary, #FFFFFF); border: 1px solid var(--border-color, #E2E8F0); border-radius: var(--radius, 12px); } .ds-stat { display: flex; flex-direction: column; gap: 2px; padding-right: 24px; border-right: 1px solid var(--border-color, #E2E8F0); } .ds-stat:last-child { border-right: none; padding-right: 0; } .ds-stat-label { font: 600 11px \"Rubik\", sans-serif; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-tertiary, #64748B); } .ds-stat-value { font: 700 24px \"Rubik\", sans-serif; color: var(--text-primary, #1E293B); }"
+    },
+    {
+      "name": "Flow Item",
+      "kind": "card",
+      "description": "Card holding one end-to-end flow, with its domain and actions.",
+      "html": "<article class=\"ds-flow\"><div class=\"ds-flow-head\"><code class=\"ds-flow-title\">POST /bff/orders/place</code><span class=\"ds-flow-domain\">orders</span></div><div class=\"ds-flow-actions\"><button class=\"ds-flow-btn\" aria-label=\"Open in graph\">View</button></div></article>",
+      "css": ".ds-flow { background: var(--bg-secondary, #FFFFFF); border: 1px solid var(--border-color, #E2E8F0); border-radius: var(--radius, 12px); padding: 20px; transition: all 0.2s; } .ds-flow:hover { border-color: var(--primary, #0D9488); box-shadow: 0 8px 24px rgba(13, 148, 136, 0.15); } .ds-flow-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .ds-flow-title { font: 600 14px \"Fira Code\", monospace; color: var(--text-primary, #1E293B); } .ds-flow-domain { font: 500 12px \"Lato\", sans-serif; letter-spacing: 0.3px; text-transform: lowercase; color: var(--text-secondary, #334155); } .ds-flow-btn { height: 28px; padding: 0 10px; background: rgba(139, 92, 246, 0.1); color: #8B5CF6; border: 1px solid #8B5CF6; border-radius: calc(var(--radius, 12px) / 2); font: 600 12px \"Lato\", sans-serif; cursor: pointer; transition: all 0.2s; } .ds-flow-btn:hover { background: #8B5CF6; color: #FFFFFF; }"
+    },
+    {
+      "name": "Floating Panel",
+      "kind": "custom",
+      "refersTo": "floating-panel",
+      "description": "Translucent blurred surface for filters and the inspector.",
+      "html": "<aside class=\"ds-panel\"><h2 class=\"ds-panel-title\">Filters</h2><p class=\"ds-panel-body\">Domain: shipping</p></aside>",
+      "css": ".ds-panel { padding: 12px 16px; background: rgba(255, 255, 255, 0.9); border: 1px solid var(--border-color, #E2E8F0); border-radius: var(--radius, 12px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); backdrop-filter: blur(8px); } .ds-panel-title { font: 700 12px \"Rubik\", sans-serif; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-tertiary, #64748B); margin-bottom: 8px; } .ds-panel-body { font: 400 13px \"Lato\", sans-serif; color: var(--text-secondary, #334155); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Switchyard",
+    "overview": "Éclair shows where work flows and where it arrives. A switchyard makes that legible from a distance, because every track stays visible at once. Signals there are lights rather than sentences. The graph is the yard; the interface around it is the control room.",
+    "keyCharacteristics": [
+      "The canvas means the most, so chrome stays quiet.",
+      "A single behaviour under three different lights.",
+      "Saturated component colours against a calm ground.",
+      "Monospace for anything a developer would type.",
+      "Depth from shadow and stroke, not from heavy borders."
+    ],
+    "rules": [
+      {
+        "name": "The Three Lights Rule",
+        "body": "A component reads colour from the active theme's variables. A literal hex value inside a component is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Exception Rule",
+        "body": "The violet #8B5CF6 marks the jump from a written flow into the graph. It stays constant across themes, because that affordance should look identical wherever it appears.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ground Rule",
+        "body": "The canvas never competes with its nodes. If a surface draws the eye before the data does, the surface is too loud.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do read every colour from the theme variables, so all three themes keep working.",
+      "Do run component references in the mono face, including flow steps.",
+      "Do keep edges quieter than nodes, at 0.5 to 0.6 opacity.",
+      "Do outline labels in the canvas colour using paint-order: stroke fill.",
+      "Do honour the 44px touch target minimum on mobile.",
+      "Do respect prefers-reduced-motion, which the stylesheet already collapses.",
+      "Do keep focus visible at a 2px offset, using the theme's ring."
+    ],
+    "donts": [
+      "Don't hard-code a hex value inside a component. The violet graph-link affordance is the sole exception.",
+      "Don't paint gradients across panels or cards, because the ground should stay calm.",
+      "Don't draw grid lines on the canvas. The pattern is dotted and radial.",
+      "Don't change behaviour between themes. Radius and colour are the only differences.",
+      "Don't let chrome compete with the canvas, since a full-bleed panel defeats the graph.",
+      "Don't use the Stream teal for small body text. At 3.5:1 it only passes at large sizes."
+    ]
+  }
+}
