@@ -1,19 +1,19 @@
 # Graph Visualization
 
-Canvas, node, edge, and tooltip specifications for graph views.
+Specifications for the graph canvas and the shapes drawn on it.
 
 ## Design Principles
 
-1. **Dotted pattern** (not grid lines) — Subtle, unobtrusive reference points
-2. **Visual hierarchy** — Canvas recedes, nodes "pop" forward
-3. **Depth separation** — Foreground elements distinct from background
-4. **Theme consistency** — Same pattern structure, only colors change
+1. **Dotted pattern** rather than grid lines, giving subtle reference points without competing with the graph.
+2. **Visual hierarchy**: the canvas recedes, so nodes read as the foreground.
+3. **Depth separation**: foreground elements stay distinct from the background.
+4. **Theme consistency**: every theme shares the same pattern structure, while only the colours change.
 
 ## Visual Hierarchy Layers
 
 | Layer | Z-Index | Purpose |
 |-------|---------|---------|
-| Background gradient | 0 | Base color, theme mood |
+| Background gradient | 0 | Base colour, theme mood |
 | Dot pattern | 1 | Spatial reference, aids panning |
 | Edges/Links | 2 | Connection lines |
 | Nodes | 3 | Primary interactive elements |
@@ -25,8 +25,8 @@ Canvas, node, edge, and tooltip specifications for graph views.
 ## Canvas Background
 
 **Pattern:** Radial gradient dots (NOT linear gradient lines)
-**Dot size:** 1.5px diameter
-**Dot spacing:** 24px grid
+**Dot size:** 0.75px radius
+**Dot spacing:** 20px grid
 **Dot opacity:** Subtle, visible but not distracting
 
 ### Stream
@@ -40,8 +40,8 @@ Canvas, node, edge, and tooltip specifications for graph views.
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, rgba(100, 116, 139, 0.22) 1.5px, transparent 1.5px);
-  background-size: 24px 24px;
+  background-image: radial-gradient(circle, rgba(100, 116, 139, 0.22) 0.75px, transparent 0.8px);
+  background-size: 20px 20px;
   pointer-events: none;
 }
 ```
@@ -57,8 +57,8 @@ Canvas, node, edge, and tooltip specifications for graph views.
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, rgba(160, 160, 176, 0.18) 1.5px, transparent 1.5px);
-  background-size: 24px 24px;
+  background-image: radial-gradient(circle, rgba(160, 160, 176, 0.18) 0.75px, transparent 0.8px);
+  background-size: 20px 20px;
   pointer-events: none;
 }
 ```
@@ -74,8 +74,8 @@ Canvas, node, edge, and tooltip specifications for graph views.
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, rgba(36, 41, 47, 0.12) 1.5px, transparent 1.5px);
-  background-size: 24px 24px;
+  background-image: radial-gradient(circle, rgba(36, 41, 47, 0.12) 0.75px, transparent 0.8px);
+  background-size: 20px 20px;
   pointer-events: none;
 }
 ```
@@ -95,7 +95,7 @@ Nodes must stand out from canvas through:
 | Property | Stream | Voltage | Circuit |
 |----------|--------|---------|---------|
 | Radius | 14px | 12px | 10px |
-| Stroke color | white | #00D4FF | white |
+| Stroke colour | white | #00D4FF | white |
 | Stroke width | 3px | 2px | 2px |
 | Shadow blur | 10px | 12px (glow) | 6px |
 
@@ -147,26 +147,25 @@ Nodes must stand out from canvas through:
 
 ## Component Type Colors
 
-See [Global Brand Colors](/docs/brand/colors.md#architectural-component-colors) for the authoritative color values per component type.
+See [Global Brand Colours](/docs/brand/colors.md#architectural-component-colors) for the authoritative colour values per component type.
 
 In Éclair, built-in and graph-defined custom types are resolved through
-`src/platform/domain/node-type-presentation.ts`. Built-in types use the documented brand colours;
-custom type names use one stable, theme-aware colour mapping shared by graphs, badges, filters and
-legends.
+`src/platform/domain/node-type-presentation.ts`. Built-in types use the documented brand colours, though custom types keep one stable colour per theme.
+Graphs and legends share that colour.
 
 ---
 
 ## Edge Styling
 
-Edges connect nodes but should not compete visually.
+Edges connect nodes but shouldn't compete visually.
 
 | Property | Stream | Voltage | Circuit |
 |----------|--------|---------|---------|
-| Color | `#0D9488` | `#00D4FF` | `#0969DA` |
+| Colour | `#0D9488` | `#00D4FF` | `#0969DA` |
 | Width | 2.5px | 2px | 2px |
 | Opacity | 0.6 | 0.6 | 0.5 |
 | Event dash | 6,4 | 5,3 | 4,3 |
-| Event color | `#FF6B6B` | `#39FF14` | `#1A7F37` |
+| Event colour | `#FF6B6B` | `#39FF14` | `#1A7F37` |
 
 ### Stream Edges
 
