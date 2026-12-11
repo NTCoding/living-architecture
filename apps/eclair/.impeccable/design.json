@@ -264,7 +264,7 @@
       "refersTo": "filter-chip",
       "description": "Pill toggle for domain filtering, in rest and selected states.",
       "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip\">orders</button><button class=\"ds-chip ds-chip-active\">shipping</button></div>",
-      "css": ".ds-chip-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { padding: 6px 14px; background: var(--bg-tertiary, #F1F5F9); color: var(--text-secondary, #334155); border: none; border-radius: 20px; font: 500 12px \"Lato\", sans-serif; cursor: pointer; transition: all 0.2s; } .ds-chip:hover { color: var(--text-primary, #1E293B); } .ds-chip-active { background: var(--primary, #0D9488); color: #FFFFFF; } .ds-chip:focus-visible { outline: 2px solid var(--primary, #0D9488); outline-offset: 2px; }"
+      "css": ".ds-chip-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { padding: 6px 14px; background: var(--bg-tertiary, #F1F5F9); color: var(--text-secondary, #334155); border: none; border-radius: 20px; font: 500 12px \"Lato\", sans-serif; cursor: pointer; transition: all 0.2s; } .ds-chip:hover { color: var(--text-primary, #1E293B); } .ds-chip-active { background: var(--primary, #0D9488); color: var(--chip-ink, #0A0A0F); } .ds-chip:focus-visible { outline: 2px solid var(--primary, #0D9488); outline-offset: 2px; }"
     },
     {
       "name": "Search Input",
@@ -279,8 +279,8 @@
       "kind": "chip",
       "refersTo": "node-type-badge",
       "description": "Filled uppercase label marking a component type.",
-      "html": "<span class=\"ds-badge\" style=\"--badge: var(--node-api, #0D9488)\">API</span>",
-      "css": ".ds-badge { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 10px; background: var(--badge, #0D9488); color: #FFFFFF; border-radius: calc(var(--radius, 12px) / 2); font: 600 11px \"Rubik\", sans-serif; letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }"
+      "html": "<span class=\"ds-badge\" style=\"--badge: var(--node-api, #0D9488); --badge-ink: #0A0A0F\">API</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 10px; background: var(--badge, #0D9488); color: var(--badge-ink, #0A0A0F); border-radius: calc(var(--radius, 12px) / 2); font: 600 11px \"Rubik\", sans-serif; letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }"
     },
     {
       "name": "Stats Bar",
@@ -338,7 +338,7 @@
       "Do keep edges quieter than nodes, at 0.5 to 0.6 opacity.",
       "Do outline labels in the canvas colour using paint-order: stroke fill.",
       "Do honour the 44px touch target minimum on mobile.",
-      "Do respect prefers-reduced-motion, which the stylesheet already collapses.",
+      "Do respect prefers-reduced-motion. The stylesheet has no media query for it yet, so new motion needs one.",
       "Do keep focus visible at a 2px offset, using the theme's ring."
     ],
     "donts": [

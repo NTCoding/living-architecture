@@ -39,10 +39,11 @@ The reliability of the view comes from determinism. The graph is constructed fir
 
 ## Capabilities and Constraints
 
-The confirmed views all live under `apps/eclair/src/features/`. There's a full graph with search, plus a domain map whose detail view breaks a domain down into its components. Every feature area gets a view of its own, while a comparison view shows two schema versions side by side. An empty state appears before any graph loads.
+The confirmed views all live under `apps/eclair/src/features/`. There's a full graph with domain and type filters, plus a domain map whose detail view breaks a domain down into its components. Every feature area gets a view of its own, while a comparison view shows two schema versions side by side. An empty state appears before any graph loads.
 
 - Tracing a flow across domains and filtering the graph by domain.
-- Search over component identifiers, plus export of the graph to an image.
+- Export of the graph to an image.
+- Not yet available: search over component identifiers. A `GraphSearch` component exists, although no view wires it in.
 - Reads the Rivière graph contract from `@living-architecture/riviere-schema-published-language` and queries it through `@living-architecture/riviere-builder-domain-model`.
 - Language agnostic, because the schema is. Éclair doesn't know anything about TypeScript, Java, or any other source language.
 - Undecided: whether a graph can be loaded from a URL or only from a local file isn't recorded here.
@@ -51,7 +52,7 @@ The confirmed views all live under `apps/eclair/src/features/`. There's a full g
 
 - The product is called Éclair. It belongs to the Living Architecture family alongside Rivière (schema, CLI, libraries).
 - Global brand guidelines in `docs/brand/` are binding. They cover the logo, the colour palettes, the typography, plus the Phosphor icon system.
-- The three themes are an existing commitment, documented in `apps/eclair/docs/brand/themes.md`. Voltage is the dark theme and takes its cues from GitHub, while the remaining two are light. Their appearance belongs in DESIGN.md, not here.
+- The three themes are an existing commitment, documented in `apps/eclair/docs/brand/themes.md`. Circuit takes its cues from GitHub. Voltage is the dark theme, while Stream is the light default. Their appearance belongs in DESIGN.md, not here.
 - Apache 2.0, developed in the open at `github.com/ntcoding/living-architecture`.
 
 ## Evidence on Hand

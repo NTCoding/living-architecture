@@ -25,7 +25,7 @@ Specifications for the graph canvas and the shapes drawn on it.
 ## Canvas Background
 
 **Pattern:** Radial gradient dots (NOT linear gradient lines)
-**Dot size:** 0.75px diameter
+**Dot size:** 0.75px radius
 **Dot spacing:** 20px grid
 **Dot opacity:** Subtle, visible but not distracting
 
@@ -147,7 +147,7 @@ Nodes must stand out from canvas through:
 
 ## Component Type Colors
 
-See [Global Brand Colours](/docs/brand/colours.md#architectural-component-colours) for the authoritative colour values per component type.
+See [Global Brand Colours](/docs/brand/colors.md#architectural-component-colors) for the authoritative colour values per component type.
 
 In Éclair, built-in and graph-defined custom types are resolved through
 `src/platform/domain/node-type-presentation.ts`. Built-in types use the documented brand colours, though custom types keep one stable colour per theme.

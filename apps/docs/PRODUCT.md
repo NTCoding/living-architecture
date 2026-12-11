@@ -29,7 +29,7 @@ Determinism is the promise behind it. Where a codebase follows conventions, extr
 ## Operating Context
 
 - Navigation starts at Get Started. Extract and Visualize explain the workflow, while Reference keeps the lookups.
-- **Extract** describes a six-step workflow that exists in two forms. The AI-assisted form leans on a coding assistant, while the deterministic TypeScript form relies on config rules. Both follow the same sequence: Understand, Define, Extract, Link, Enrich, Validate.
+- **Extract** describes a six-step workflow that exists in two forms. The AI-assisted form leans on a coding assistant throughout, while the deterministic TypeScript form runs config-driven tooling for Step 3 alone. Both follow the same sequence: Understand, Define, Extract, Link, Enrich, Validate.
 - **Visualize** documents Éclair one view at a time. Overview, Full Graph, Domain Map, Flows, Entities, Events, Compare, Domain Detail.
 - **Reference** covers the Rivière schema and the library API. It also documents extraction config down to its rules and predicates. The CLI has its own pages too.
 - Significant pages are generated from source rather than written by hand. The CLI reference and the extraction config schema are copied in during the build, as are the AI workflow step files. The source of truth for those pages lives in `apps/cli` and `packages/riviere-extract-config`, so editing the docs copy alone would be lost on the next build.

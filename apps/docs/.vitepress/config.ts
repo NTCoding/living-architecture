@@ -4,6 +4,9 @@ export default defineConfig({
   title: 'Rivière',
   description: 'Living Architecture - See how operations flow through your system',
 
+  // PRODUCT.md documents the docs app for agent and contributor context, not for readers.
+  srcExclude: ['PRODUCT.md'],
+
   // Ignore /eclair/ links - they're valid but point to a separate app on the same domain
   ignoreDeadLinks: [/^\/eclair\//],
 

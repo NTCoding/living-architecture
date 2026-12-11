@@ -33,6 +33,19 @@ colors:
   circuit-ink: "#24292F"
   circuit-ink-secondary: "#57606A"
   circuit-ink-muted: "#6E7781"
+  domain-violet: "#7C3AED"
+  domain-green: "#059669"
+  domain-amber: "#D97706"
+  domain-pink: "#DB2777"
+  domain-blue: "#2563EB"
+  domain-orange: "#EA580C"
+  domain-indigo: "#4F46E5"
+  semantic-green: "#10B981"
+  semantic-amber: "#F59E0B"
+  semantic-cyan: "#06B6D4"
+  voltage-surface-deep: "#12121C"
+  voltage-badge-amber: "#FBBF24"
+  circuit-purple: "#8250DF"
   graph-link-violet: "#8B5CF6"
 typography:
   display:
@@ -181,6 +194,29 @@ Component type brings its own semantic palette, used by graph nodes. Badges and 
 
 Custom types defined inside a graph draw from a fixed per-theme palette, so a type keeps its colour in every view.
 
+### Domain and Semantic Colours
+
+These values sit outside the theme ladder. A domain badge keeps its meaning in every theme. A status colour does the same.
+
+| Role | Value |
+|---|---|
+| Domain badge violet | #7C3AED |
+| Domain badge green | #059669 |
+| Domain badge amber | #D97706 |
+| Domain badge pink | #DB2777 |
+| Domain badge blue | #2563EB |
+| Domain badge orange | #EA580C |
+| Domain badge indigo | #4F46E5 |
+| Semantic green | #10B981 |
+| Semantic amber | #F59E0B |
+| Semantic cyan | #06B6D4 |
+| Semantic purple | #8B5CF6, the same value as the graph link |
+| Voltage canvas deep stop | #12121C |
+| Voltage integration badge | #FBBF24 |
+| Circuit purple | #8250DF |
+
+A domain badge paints a 15 per cent tint of its colour behind solid text. The semantic values mark a positive or warning state wherever one appears.
+
 ### Rules
 
 **The Three Lights Rule.** A component reads colour from the active theme's variables. A literal hex value inside a component is a bug.
@@ -188,6 +224,8 @@ Custom types defined inside a graph draw from a fixed per-theme palette, so a ty
 **The One Exception Rule.** The violet #8B5CF6 marks the jump from a written flow into the graph. It stays constant across themes, because that affordance should look identical wherever it appears.
 
 **The Ground Rule.** The canvas never competes with its nodes. If a surface draws the eye before the data does, the surface is too loud.
+
+**The Label Contrast Rule.** A small label takes the foreground that clears 4.5:1 against its own fill. White works on Circuit blue and on the darker component colours. The teal and cyan fills need near-black ink instead.
 
 ## Typography
 
@@ -211,7 +249,7 @@ Stat readouts use the display face at 24px. The flow gradient clips to the text.
 
 ## Layout
 
-The app fills the viewport. A fixed header stands above a sidebar, while the routed view takes what remains. The graph canvas is sized from the viewport with `height: calc(100vh - 200px)`. Its 500px minimum keeps it the largest object on screen.
+The app fills the viewport. A fixed header stands above a sidebar, while the routed view takes what remains. The domain detail page sizes its graph panel with `h-[min(70vh,720px)]`, which also sets the `min-h-[500px]` floor. Other canvases take whatever space their view gives them.
 
 Control gaps land at 8px or 12px, on a spacing rhythm of 4px. Section padding runs between 16px and 24px, while page headers take 32px. Panels that float over the canvas are clamped to `min(320px, calc(100% - 32px))`, which keeps them usable on a narrow window.
 
@@ -268,7 +306,7 @@ Borders stay at 1px except on Stream cards, where a 2px border shows the hover c
 
 **The header and wordmark** set an 18px heading at 600 weight, using the flow gradient clipped to the text. The gradient is the brand, so it appears on the wordmark. Stat readouts borrow it too. Chrome stays flat.
 
-**The theme switcher** presents the themes as a tablist. Arrow keys move between tabs. `aria-selected` marks the active one. The choice persists in `localStorage`.
+**The theme switcher** presents the themes as a tablist. Tab moves between the tabs. Enter or Space selects one. `aria-selected` marks the active tab, while the choice persists in `localStorage`.
 
 **The secondary button** stands 40px tall, at 10px by 18px padding on the base radius. Hover swaps to the secondary surface and lights the border in the primary colour.
 
@@ -276,7 +314,7 @@ Borders stay at 1px except on Stream cards, where a 2px border shows the hover c
 
 ### Inputs and Filters
 
-**The filter chip** is a 20px pill on the tertiary surface, set at 12px. A selected chip inverts to the primary fill and white text.
+**The filter chip** is a 20px pill on the tertiary surface, set at 12px. A selected chip inverts to the primary fill. Its label then needs the foreground that passes 4.5:1 there, which is near-black ink in Stream.
 
 **The search input** is a 40px field. A 16px icon leads it at a 12px offset. Focus removes the outline and lights the border, which is the house pattern across the app.
 
@@ -286,7 +324,7 @@ Borders stay at 1px except on Stream cards, where a 2px border shows the hover c
 
 **The flow item** is a bordered card. A monospace flow title runs at 14px, above a lowercase domain label at 12px. A row of 32px actions aligns to the right. Hover lights the border and adds the shadow.
 
-**The node type badge** is a 24px label in uppercase, set at 11px. Its fill comes from the component type colour, while its text stays white.
+**The node type badge** is a 24px label in uppercase, set at 11px. Its fill comes from the component type colour. Its text takes whichever foreground clears 4.5:1 against that fill.
 
 **The floating panel** gives filters and the inspector a translucent, blurred surface. It never covers the whole canvas. Below 768px it hides its divider rules.
 
@@ -303,7 +341,7 @@ Borders stay at 1px except on Stream cards, where a 2px border shows the hover c
 - **Do** keep edges quieter than nodes, at 0.5 to 0.6 opacity.
 - **Do** outline labels in the canvas colour using `paint-order: stroke fill`.
 - **Do** honour the 44px touch target minimum on mobile.
-- **Do** respect `prefers-reduced-motion`, which the stylesheet already collapses.
+- **Do** respect `prefers-reduced-motion`. The stylesheet has no media query for it yet, so new motion needs one.
 - **Do** keep focus visible at a 2px offset, using the theme's ring.
 
 ### Don't
@@ -314,3 +352,4 @@ Borders stay at 1px except on Stream cards, where a 2px border shows the hover c
 - **Don't** change behaviour between themes. Radius and colour are the only differences.
 - **Don't** let chrome compete with the canvas, since a full-bleed panel defeats the graph.
 - **Don't** use the Stream teal for small body text. At 3.5:1 it only passes at large sizes.
+- **Don't** set white label text on a light fill such as the teal or the cyan. Use near-black ink there instead.
