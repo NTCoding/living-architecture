@@ -110,6 +110,18 @@ describe('createFactoryApp comment thread routes', () => {
     expect(response.status).toBe(404)
   })
 
+  it('returns 409 when the agent replies to a resolved thread', async () => {
+    const { running } = await openFactoryFixture()
+    await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/resolve`, { method: 'POST' })
+
+    const response = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/replies`, {
+      method: 'POST',
+      body: JSON.stringify({ body: 'Updated based on your comment.', author: 'agent' }),
+    })
+
+    expect(response.status).toBe(409)
+  })
+
   it('resolves an open comment thread', async () => {
     const { running } = await openFactoryFixture()
 

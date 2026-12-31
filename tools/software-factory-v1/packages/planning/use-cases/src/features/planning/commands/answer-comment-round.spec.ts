@@ -1,5 +1,6 @@
 import {
   CommentThreadNotFoundError,
+  CommentThreadResolvedError,
   PassageNotReplaceableError,
 } from '@software-factory/planning-domain-model'
 import { describe, expect, it } from 'vitest'
@@ -9,6 +10,7 @@ import {
   CreateEpic,
   EpicRepository,
   InMemoryPlanningStorageClient,
+  ResolveCommentThread,
   WritePlanningDocument,
 } from '../../../index'
 
@@ -133,6 +135,26 @@ describe('AnswerCommentRound', () => {
     expect((await epics.loadBySlug(EPIC_SLUG)).toAgentRequestSnapshots()).not.toContainEqual(
       COMMENT_RAISED,
     )
+  })
+
+  it('saves no reply when one of the threads is resolved', async () => {
+    const epics = await epicWithTwoComments()
+    await new ResolveCommentThread(epics).execute({ epicSlug: EPIC_SLUG, threadId: 'T-02' })
+
+    await expect(
+      new AnswerCommentRound(epics).execute({
+        epicSlug: EPIC_SLUG,
+        replies: [
+          { threadId: 'T-01', body: 'It is a SHA-256.' },
+          { threadId: 'T-02', body: 'Renamed.' },
+        ],
+        servedRequests: [],
+        nowIso: '2026-11-29T10:03:00.000Z',
+      }),
+    ).rejects.toThrow(CommentThreadResolvedError)
+
+    const threads = (await epics.loadBySlug(EPIC_SLUG)).toThreadSnapshots()
+    expect(threads.map((thread) => thread.messages.length)).toStrictEqual([1, 1])
   })
 
   it('saves no reply when one of the threads does not exist', async () => {

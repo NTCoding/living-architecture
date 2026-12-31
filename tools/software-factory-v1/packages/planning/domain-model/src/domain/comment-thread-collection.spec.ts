@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CommentThread, CommentThreadNotFoundError } from '../index'
+import { CommentThread, CommentThreadNotFoundError, CommentThreadResolvedError } from '../index'
 import { CommentThreadCollection } from './comment-thread-collection'
 
 const RAISED_AT = '2026-11-28T10:00:00.000Z'
@@ -60,6 +60,18 @@ describe('CommentThreadCollection', () => {
 
   it('throws CommentThreadNotFoundError for an id it does not have', () => {
     expect(() => collectionOf(ON_PRD).withId('T-99')).toThrow(CommentThreadNotFoundError)
+  })
+
+  it('finds an open thread by its id', () => {
+    expect(collectionOf(ON_PRD, ON_ARCHITECTURE).openWithId('T-02').toSnapshot()).toStrictEqual(
+      ON_ARCHITECTURE.toSnapshot(),
+    )
+  })
+
+  it('throws CommentThreadResolvedError when the thread that has to be open is resolved', () => {
+    expect(() => collectionOf(ON_PRD.resolve(EDITED_AT)).openWithId('T-01')).toThrow(
+      new CommentThreadResolvedError('T-01'),
+    )
   })
 
   it('adds a thread after the ones it has', () => {

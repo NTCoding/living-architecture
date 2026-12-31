@@ -2,7 +2,11 @@ import {
   GitHubCliUnavailableError,
   type GitHubCliClient,
 } from '@software-factory/issue-tracking-use-cases'
-import { DeliveryPlan, PlanningProgress } from '@software-factory/planning-domain-model'
+import {
+  DeliveryPlan,
+  EpicGitHubMilestone,
+  PlanningProgress,
+} from '@software-factory/planning-domain-model'
 import type {
   CommentThreadSnapshot,
   PlannedDeliverable,
@@ -55,13 +59,17 @@ export function pendingIssueWorkOf(input: {
 }): IssueWorkPending | undefined {
   const { epic, documents, questions, stageRail } = input.workspace
   const planThreads = input.workspace.threads.filter((thread) => thread.docType === 'delivery')
-  const deliverable = deliverableWaitingForIssue({ stage: epic.stage, documents, questions })
+  const deliverable = PlanningProgress.fromSnapshots({
+    stage: epic.stage,
+    documents,
+    questions,
+  }).deliverableForNextIssue()
   if (deliverable === undefined || planThreads.some((thread) => thread.status === 'open')) {
     return undefined
   }
   return {
     working: { epicSlug: input.epicSlug },
-    githubMilestone: epic.githubMilestone ?? epic.slug,
+    githubMilestone: EpicGitHubMilestone.fromEpic(epic).title,
     briefing: {
       epicTitle: epic.title,
       planTitle: planTitleIn(documents) ?? epic.title,
@@ -72,16 +80,6 @@ export function pendingIssueWorkOf(input: {
       comments: planThreads.filter((thread) => isAbout(thread, deliverable)),
     },
   }
-}
-
-function deliverableWaitingForIssue(
-  planning: Parameters<typeof PlanningProgress.fromSnapshots>[0],
-): PlannedDeliverable | undefined {
-  const progress = PlanningProgress.fromSnapshots(planning)
-  const phase = progress.phase()
-  return phase?.status === 'preparing' && phase.preparation === 'github-issues'
-    ? progress.deliverablesWithoutIssue()[0]
-    : undefined
 }
 
 function planTitleIn(documents: readonly PlanningDocumentSnapshot[]): string | undefined {
@@ -158,7 +156,6 @@ async function openIssue(input: IssueToWrite): Promise<string> {
     epicSlug: working.epicSlug,
     deliverableCode: code,
     issueNumber: opened.number,
-    githubMilestone,
     nowIso,
   })
   return `opened issue #${String(opened.number)} for ${code} of ${working.epicSlug}`

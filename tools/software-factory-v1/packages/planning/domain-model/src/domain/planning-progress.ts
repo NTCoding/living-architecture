@@ -7,6 +7,7 @@ import {
   type PlanningDocumentType,
   type PlanningStage,
   type PlanningStageDefinition,
+  type PlanningStageMove,
   type PlanningStagePhase,
   type PlanningStageQuestions,
   type PlanningStageRailRow,
@@ -185,7 +186,7 @@ export class PlanningProgress {
         : { status: 'preparing', preparation: 'github-issues', waitingOn: 'agent' }
     }
     const draftIsWritten = this.isDraftWritten(definition.produces)
-    const stageQuestions = this.questions.find((candidate) => candidate.stage === this.stage)
+    const stageQuestions = this.stageQuestions()
     if (stageQuestions === undefined) {
       if (draftIsWritten) {
         return { status: 'drafting' }
@@ -203,6 +204,37 @@ export class PlanningProgress {
       return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }
     }
     return { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }
+  }
+
+  /**
+   * This is what the agent has to write next for the document of the stage. It is undefined when the
+   * document of the stage doesn't wait on the agent.
+   */
+  agentMove(): PlanningStageMove | undefined {
+    const phase = this.phase()
+    if (phase?.status !== 'preparing' || phase.waitingOn !== 'agent') {
+      return undefined
+    }
+    switch (phase.preparation) {
+      case 'questionnaire':
+        return this.stageQuestions() === undefined ? 'opening round' : 'follow-up round'
+      case 'first-draft':
+        return 'draft'
+      case 'github-issues':
+        return undefined
+    }
+  }
+
+  private stageQuestions(): PlanningStageQuestions | undefined {
+    return this.questions.find((candidate) => candidate.stage === this.stage)
+  }
+
+  /** This is the deliverable whose GitHub issue the agent has to write next. */
+  deliverableForNextIssue(): PlannedDeliverable | undefined {
+    const phase = this.phase()
+    return phase?.status === 'preparing' && phase.preparation === 'github-issues'
+      ? this.deliverablesWithoutIssue()[0]
+      : undefined
   }
 
   /** The deliverables of the delivery plan that have no GitHub issue yet, in the plan's order. */

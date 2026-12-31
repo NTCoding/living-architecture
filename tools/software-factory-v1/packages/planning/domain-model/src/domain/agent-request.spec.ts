@@ -1,3 +1,4 @@
+import { AGENT_REQUEST_JOBS } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
 import { AgentRequest, Epic } from '../index'
 
@@ -31,6 +32,14 @@ describe('AgentRequest', () => {
     const snapshot = { job: 'comment-raised', stage: 'prd' } as const
 
     expect(AgentRequest.fromSnapshot(snapshot).toSnapshot()).toStrictEqual(snapshot)
+  })
+
+  it('asks for stage work only with the jobs stage-moved and answers-sent', () => {
+    const jobs = AGENT_REQUEST_JOBS.filter((job) =>
+      AgentRequest.fromEpicEvent({ job, stage: 'prd' }).asksForStageWork(),
+    )
+
+    expect(jobs).toStrictEqual(['stage-moved', 'answers-sent'])
   })
 
   it('adds one request per event to the epic it belongs to', () => {

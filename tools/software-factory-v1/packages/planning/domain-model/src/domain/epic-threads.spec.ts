@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { CommentThreadNotFoundError, Epic, PlanningDocumentNotFoundError } from '../index'
+import {
+  CommentThreadNotFoundError,
+  CommentThreadResolvedError,
+  Epic,
+  PlanningDocumentNotFoundError,
+} from '../index'
 
 const ANCHOR = {
   quote: 'collaborative review',
@@ -55,6 +60,13 @@ function commentOnThePrd(epic: Epic) {
     body: 'Confirm scope.',
     author: 'human',
     nowIso: '2026-11-28T10:02:00.000Z',
+  })
+}
+
+function resolvedCommentOnThePrd(epic: Epic) {
+  return epic.resolveCommentThread({
+    threadId: commentOnThePrd(epic).id,
+    nowIso: '2026-11-28T10:03:00.000Z',
   })
 }
 
@@ -159,6 +171,37 @@ describe('Epic comment threads', () => {
     ])
   })
 
+  it('throws CommentThreadResolvedError when the agent replies to a resolved thread', () => {
+    const epic = newEpic()
+    const thread = resolvedCommentOnThePrd(epic)
+
+    expect(() =>
+      epic.replyToCommentThread({
+        threadId: thread.id,
+        author: 'agent',
+        body: 'Answer',
+        nowIso: '2026-11-28T10:04:00.000Z',
+      }),
+    ).toThrow(CommentThreadResolvedError)
+  })
+
+  it('adds the reply of a person to a resolved thread', () => {
+    const epic = newEpic()
+    const thread = resolvedCommentOnThePrd(epic)
+
+    const replied = epic.replyToCommentThread({
+      threadId: thread.id,
+      author: 'human',
+      body: 'One more thing.',
+      nowIso: '2026-11-28T10:04:00.000Z',
+    })
+
+    expect(replied.messages.map((message) => message.body)).toStrictEqual([
+      'Confirm scope.',
+      'One more thing.',
+    ])
+  })
+
   it('marks an open thread resolved when it resolves the thread', () => {
     const epic = newEpic()
     const thread = commentOnThePrd(epic)
@@ -173,8 +216,7 @@ describe('Epic comment threads', () => {
 
   it('marks a resolved thread open when it reopens the thread', () => {
     const epic = newEpic()
-    const thread = commentOnThePrd(epic)
-    epic.resolveCommentThread({ threadId: thread.id, nowIso: '2026-11-28T10:03:00.000Z' })
+    const thread = resolvedCommentOnThePrd(epic)
 
     const reopened = epic.reopenCommentThread({
       threadId: thread.id,

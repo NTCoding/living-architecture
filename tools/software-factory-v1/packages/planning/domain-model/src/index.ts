@@ -1,9 +1,13 @@
 export { AgentEditNotice, AgentEditNoticeNotFoundError } from './domain/agent-edit-notice'
 export { AgentRequest } from './domain/agent-request'
 export { CommentThread } from './domain/comment-thread'
-export { CommentThreadNotFoundError } from './domain/comment-thread-collection'
+export {
+  CommentThreadNotFoundError,
+  CommentThreadResolvedError,
+} from './domain/comment-thread-collection'
 export { DeliveryPlan, PlannedDeliverableNotFoundError } from './domain/delivery-plan'
 export { Epic } from './domain/epic'
+export { EpicGitHubMilestone } from './domain/epic-github-milestone'
 export { DraftClaimsApprovalError, DraftMarkdown } from './domain/draft-approval-claim'
 export {
   DocumentChangedSinceReadError,

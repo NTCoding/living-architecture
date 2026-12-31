@@ -50,7 +50,6 @@ describe('RecordDeliverableIssue', () => {
       epicSlug: 'role-cache',
       deliverableCode: 'D1.1',
       issueNumber: 501,
-      githubMilestone: 'role-cache',
       nowIso: NOW,
     })
 
@@ -69,7 +68,6 @@ describe('RecordDeliverableIssue', () => {
         epicSlug: 'nobody-planned-this',
         deliverableCode: 'D1.1',
         issueNumber: 501,
-        githubMilestone: 'nobody-planned-this',
         nowIso: NOW,
       }),
     ).rejects.toThrow(EpicNotFoundError)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Epic, PassageNotReplaceableError } from '../index'
+import { CommentThreadResolvedError, Epic, PassageNotReplaceableError } from '../index'
 
 const NOW = '2026-11-30T09:10:00.000Z'
 const DRAFT = '# Queue\n\nThe queue shows forty questions.\n'
@@ -100,6 +100,13 @@ describe('Epic.changeCommentedPassage', () => {
     expect(() => changeForty(epic)).toThrow(
       new PassageNotReplaceableError('problem-definition', reason),
     )
+  })
+
+  it('throws CommentThreadResolvedError when the comment is resolved', () => {
+    const epic = epicWithComment({ markdown: DRAFT, status: 'draft' })
+    epic.resolveCommentThread({ threadId: 'T-01', nowIso: NOW })
+
+    expect(() => changeForty(epic)).toThrow(CommentThreadResolvedError)
   })
 
   it('throws PassageNotReplaceableError for an empty passage', () => {

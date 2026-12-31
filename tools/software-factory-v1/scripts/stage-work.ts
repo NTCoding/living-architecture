@@ -7,7 +7,7 @@ import {
   type PlanningDocumentType,
   type PlanningQuestion,
   type PlanningStage,
-  type PlanningStageQuestions,
+  type PlanningStageMove,
 } from '@software-factory/planning-published-language'
 import type {
   CreateCommentThread,
@@ -19,12 +19,7 @@ import type {
 import { standInProposalOfDraft } from './stand-in-draft-proposal'
 import type { PlanningPath } from './planning-paths'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
-import {
-  interviewRulesOf,
-  sharedRulesOf,
-  stageHasStageFile,
-  stageRulesOf,
-} from './stage-instructions'
+import { interviewRulesOf, sharedRulesOf, stageRulesOf } from './stage-instructions'
 import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './stage-prompts'
 import type {
   StageContext,
@@ -69,9 +64,6 @@ function hasThoughtLongEnough(thinkingKey: string, nowMs: number): boolean {
   return true
 }
 
-/** The three moves a stage can wait on the agent to make. */
-export type StageMove = 'opening round' | 'follow-up round' | 'draft'
-
 /**
  * What one stage's work needs: when the run says it is, where the rules for the agent are, and the
  * commands that record the work.
@@ -106,53 +98,10 @@ export interface StageUnderWork {
  */
 export interface StageWorkPending {
   readonly working: StageUnderWork
-  readonly move: StageMove
+  readonly move: PlanningStageMove
   readonly context: StageContext
   readonly questions: readonly PlanningQuestion[]
   readonly answeredQuestions: readonly AnsweredPlanningQuestion[]
-}
-
-/**
- * The stage of this epic that has work the agent can write now, or nothing when the stage asks
- * nothing or has already written its document. A stage without a stage file is task creation or
- * planning complete: it asks nothing and produces no document, so it is no work for the agent.
- */
-function stageUnderWorkOf(
-  epicSlug: string,
-  workspace: EpicWorkspaceQueryModel,
-): StageUnderWork | undefined {
-  const stage = workspace.epic.stage
-  const docType = PlanningProgress.fromSnapshots({
-    stage,
-    documents: workspace.documents,
-    questions: workspace.questions,
-  }).documentType()
-  if (docType === undefined || !stageHasStageFile(stage)) {
-    return undefined
-  }
-  const document = workspace.documents.find((candidate) => candidate.docType === docType)
-  if (document?.status !== 'missing') {
-    return undefined
-  }
-  return {
-    epicSlug,
-    title: workspace.epic.title,
-    summary: workspace.epic.summary,
-    stage,
-    docType,
-    document,
-  }
-}
-
-function moveOf(stageQuestions: PlanningStageQuestions | undefined): StageMove | undefined {
-  if (stageQuestions === undefined) {
-    return 'opening round'
-  }
-  const rounds = PlanningQuestionRounds.fromStageQuestions(stageQuestions)
-  if (rounds.beingAsked() !== undefined) {
-    return undefined
-  }
-  return rounds.needsAnotherRound() ? 'follow-up round' : 'draft'
 }
 
 function stageContextOf(
@@ -193,17 +142,22 @@ export function pendingStageWorkOf(
     readonly workspace: EpicWorkspaceQueryModel
   },
 ): StageWorkPending | undefined {
-  const working = stageUnderWorkOf(input.epicSlug, input.workspace)
-  if (working === undefined) {
+  const { epic, documents, questions } = input.workspace
+  const progress = PlanningProgress.fromSnapshots({ stage: epic.stage, documents, questions })
+  const move = progress.agentMove()
+  const document = documents.find((candidate) => candidate.docType === progress.documentType())
+  if (move === undefined || document === undefined) {
     return undefined
   }
-  const stageQuestions = input.workspace.questions.find(
-    (candidate) => candidate.stage === working.stage,
-  )
-  const move = moveOf(stageQuestions)
-  if (move === undefined) {
-    return undefined
+  const working = {
+    epicSlug: input.epicSlug,
+    title: epic.title,
+    summary: epic.summary,
+    stage: epic.stage,
+    docType: document.docType,
+    document,
   }
+  const stageQuestions = questions.find((candidate) => candidate.stage === epic.stage)
   return {
     working,
     move,
@@ -289,8 +243,8 @@ export async function writeOpeningRound(input: {
 }
 
 /**
- * The stage's follow-up round, written beside the round it follows. The questions it was given are
- * published again beside the new ones, so a reader sees both rounds in the order they were asked.
+ * The agent publishes only the questions of the follow-up round. The epic keeps the round that they
+ * follow.
  * @riviere-role main
  */
 export async function writeFollowUpRound(input: {
@@ -302,7 +256,7 @@ export async function writeFollowUpRound(input: {
   const { requestCompleted } = await input.commands.publishQuestions.execute({
     epicSlug: input.pending.working.epicSlug,
     stage: input.pending.working.stage,
-    questions: [...input.pending.questions, ...input.followUps],
+    questions: input.followUps,
     servedRequest: request,
     nowIso: input.commands.nowIso,
   })

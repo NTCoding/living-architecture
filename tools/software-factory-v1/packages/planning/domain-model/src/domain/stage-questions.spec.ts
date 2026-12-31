@@ -164,7 +164,53 @@ describe('StageQuestions.parsePublishedRound', () => {
     ).toThrow("A stage opens on 4 questions, and round 1 of 'problem-definition' holds 5.")
   })
 
-  it('refuses a second round that is published without the opening round', () => {
+  it('keeps the rounds that were asked before the published round', () => {
+    const published = StageQuestions.parsePublishedRound({
+      epicSlug: 'software-factory-ux',
+      stage: 'problem-definition',
+      questions: [{ id: 'q-follow-up', round: 2, question: 'And then?' }],
+      alreadyAsked: StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: openingRound('q'),
+        nowIso: '2026-11-28T09:00:00.000Z',
+      }),
+      nowIso: '2026-11-28T10:00:00.000Z',
+    })
+
+    expect(published.toSnapshot().questions.map((question) => question.id)).toStrictEqual([
+      'q-1',
+      'q-2',
+      'q-3',
+      'q-4',
+      'q-follow-up',
+    ])
+  })
+
+  it('replaces an earlier version of the published round', () => {
+    const published = StageQuestions.parsePublishedRound({
+      epicSlug: 'software-factory-ux',
+      stage: 'problem-definition',
+      questions: [{ id: 'q-better-follow-up', round: 2, question: 'And after that?' }],
+      alreadyAsked: StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: OPENING_ROUND_WITH_A_FOLLOW_UP,
+        nowIso: '2026-11-28T09:00:00.000Z',
+      }),
+      nowIso: '2026-11-28T10:00:00.000Z',
+    })
+
+    expect(published.toSnapshot().questions.map((question) => question.id)).toStrictEqual([
+      'q-1',
+      'q-2',
+      'q-3',
+      'q-4',
+      'q-better-follow-up',
+    ])
+  })
+
+  it('refuses a second round for a stage that never asked an opening round', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',

@@ -46,32 +46,40 @@ function epicAt(stage: PlanningStage, agentRequests: readonly AgentRequestSnapsh
 }
 
 function recordIssue(epic: Epic, deliverableCode: string, issueNumber: number): void {
-  epic.recordDeliverableIssue({
-    deliverableCode,
-    issueNumber,
-    githubMilestone: 'role-cache',
-    nowIso: NOW,
-  })
+  epic.recordDeliverableIssue({ deliverableCode, issueNumber, nowIso: NOW })
 }
 
 describe('Epic task creation', () => {
-  it('writes the issue number beside its deliverable and keeps the plan approved', () => {
+  it('writes the issue number beside its deliverable', () => {
     const epic = epicAt('task-creation')
 
     recordIssue(epic, 'D1.1', 501)
 
-    const [delivery] = epic.toDocumentSnapshots()
-    expect(delivery?.markdown).toContain('#### D1.1: Build the store (#501)')
-    expect(delivery?.status).toBe('approved')
+    expect(epic.toDocumentSnapshots()[0]?.markdown).toContain('#### D1.1: Build the store (#501)')
   })
 
-  it('remembers the GitHub milestone and every issue number', () => {
+  it('keeps the delivery plan approved after it writes an issue number', () => {
+    const epic = epicAt('task-creation')
+
+    recordIssue(epic, 'D1.1', 501)
+
+    expect(epic.toDocumentSnapshots()[0]?.status).toBe('approved')
+  })
+
+  it('records its own slug as the GitHub milestone', () => {
+    const epic = epicAt('task-creation')
+
+    recordIssue(epic, 'D1.1', 501)
+
+    expect(epic.toSnapshot().githubMilestone).toBe('role-cache')
+  })
+
+  it('remembers every issue number', () => {
     const epic = epicAt('task-creation')
 
     recordIssue(epic, 'D1.1', 501)
     recordIssue(epic, 'D1.2', 502)
 
-    expect(epic.toSnapshot().githubMilestone).toBe('role-cache')
     expect(epic.toSnapshot().githubIssueNumbers).toStrictEqual([501, 502])
   })
 
