@@ -47,6 +47,7 @@ describe('ReviewCycle', () => {
       'architecture-review',
       'code-review',
       'bug-scanner',
+      'task-check',
     ])
     expect(plan.excluded()).toStrictEqual([])
   })
@@ -57,6 +58,7 @@ describe('ReviewCycle', () => {
     expect(plan.included().map((reviewer) => reviewer.name())).toStrictEqual([
       'architecture-review',
       'bug-scanner',
+      'task-check',
     ])
     expect(plan.excluded().map((reviewer) => reviewer.name())).toStrictEqual(['code-review'])
   })

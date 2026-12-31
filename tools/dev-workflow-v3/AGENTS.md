@@ -1,58 +1,106 @@
-# dev-workflow-v3 — the software factory
+# dev-workflow-v3: the software factory
 
-A Mastra app that carries a GitHub issue to a pull request that is ready for a person to review.
-Run it from the repository root with `pnpm factory <command>`.
+This is a Mastra app that turns a GitHub issue into a pull request that's ready for a person to review. `README.md` explains the commands. This file explains how the app works.
 
-## What a session is
+## Factory state
 
-A session is one working copy of this repository with its own factory state in
-`<workingDirectory>/.factory/`:
+Every working copy of this repository has its own factory state in `<workingDirectory>/.factory/`:
 
-- `mastra.db` — the LibSQL database holding workflow runs, messages, scores and observability spans
-- `logs/` — run logs, command logs, and `<agentId>-failed-request.json` files written when a model
-  provider rejects a request
-- `worktrees/` — the git worktrees the implementer works in
+- `mastra.db` is the LibSQL database. It contains the runs and their messages. It also contains the scores and the spans.
+- `mastra-logs.jsonl` contains the log of Mastra with the stack trace of every failed step. Nothing of it is shown in the terminal.
+- `logs/` contains the run log and the log of every failed command. It also contains `<agentId>-failed-request.json`, which is written when a model provider rejects a request.
+- `worktrees/` contains the git worktrees where the agents work.
+- `locks/` contains one lock file for each issue or pull request. Only one command at a time can work on the same number. The operating system releases the lock when the command ends.
+
+## Workflows
+
+`BuildWorkflow` in `packages/dev-workflow-v3/use-cases` builds these workflows:
+
+| Workflow | Command that starts it |
+| --- | --- |
+| `start-implementation` | `pnpm factory start-implementation` |
+| `review-cycle` | None. `start-implementation` runs it once per review cycle. |
+| `review-pull-request` | `pnpm factory review-pull-request` |
+| `address-pull-request-feedback` | `pnpm factory address-feedback` |
+
+The last 2 workflows reuse the steps of the review cycle.
+
+The id of a run is `issue-<number>` or `pull-request-<number>`. A second attempt ends with `-2`. A review cycle adds `-review-<cycle>` to the id of the run it belongs to.
+
+## Waiting for a person
+
+A step that needs a person suspends the run with a `PersonRequest`. The person replies with a `PersonReply`. `PersonRequest.replies()` returns the replies that fit. A reply that doesn't fit never resumes the run.
+
+If the review cycle suspends, its parent run suspends with the same request. `resume` on the parent resumes the review cycle.
+
+`FollowRun` starts or resumes a run. When the run waits, it reads the reply of the person from the terminal. `ContinueRun` finds the newest run that waits for a number.
+
+A change to the shape of a `PersonRequest` breaks the runs that already wait. `status` shows that this version of the factory can't continue them.
+
+## What other programs read
+
+The Software Factory page doesn't import these packages. It starts the commands with `--no-input` and reads the runs from the table `mastra_workflow_snapshot`. Change these things together with the page:
+
+- the ids of the workflows and their steps
+- the line on stdout that shows that a command was accepted
+- the exit codes and the one line on stderr that explains a failure
+- the fields of the snapshot in the table below
+
+A program has to start the commands with `pnpm --silent factory`. Without `--silent` pnpm adds its own lines to stdout and stderr.
+
+All checks of a command happen before the run starts or continues. If they pass, the first line on stdout is `The run issue-600 has started.` or `The run issue-600 continues.` If a check fails, stdout stays empty.
+
+The column `snapshot` is binary JSON. Read it with `json(snapshot)`.
+
+| Path in the snapshot | Content |
+| --- | --- |
+| `status` | `running`, `suspended`, `success` or `failed`. If the process of a run was killed, its status stays `running`. |
+| `context.input` | `issueNumber` or `pullRequestNumber`. It also contains the options that the command was started with. |
+| `suspendedPaths` | The key is the id of the step that waits. |
+| `context.<step>.suspendPayload` | What the run waits for. `kind` is `plan`, `responses`, `question` or `stopped`. `text` is Markdown. `replies` lists the replies that fit. |
+| `context.open-pull-request.output` | `pullRequestNumber` and `pullRequestUrl` as soon as the pull request is open |
+| `result` | `pullRequestNumber` and `pullRequestUrl` of a run that finished |
+
+The text can contain comments that strangers wrote on GitHub. Never render it as raw HTML.
+
+## Rules for the agents
+
+`AgentAction` in the domain model contains the rules for what an agent may do. `create-workspace.ts` checks every tool call before the tool runs. An agent can't do these things:
+
+- use `--no-verify`, `--force` or `--hard`
+- run `git push`, `gh pr` or `gh api`, because the workflow does this work itself
+- pipe the output of a check into another command
+- write `nx.json`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.*` or `vite.config.*`
+
+The planner and the reviewers can't write files at all.
+
+`RequiredReading` lists the documents that an agent reads before it starts.
 
 ## Mastra wiring
 
-`src/infra/external-clients/mastra/` builds everything Mastra needs:
+`src/shell/build-factory.ts` connects the use cases to Mastra, git and GitHub. `src/infra/external-clients/mastra/` contains the Mastra parts:
 
-- **Storage and memory** (`create-mastra.ts`): one `LibSQLStore` over `.factory/mastra.db`, shared by
-  the `Memory` instance and the `Mastra` instance.
-- **Observability** (`createObservability()` in `create-mastra.ts`): service name
-  `dev-workflow-v3` with a `MastraStorageExporter`, so spans persist to the `mastra_ai_spans` table
-  in the same database. No external exporters, nothing paid.
-- **Agents** (`create-agent.ts`): one registered `Agent` per factory name (`planner`, `implementer`,
-  `pull-request-writer`, `architecture-review`, `code-review`, `bug-scanner`), all carried on the
-  `Mastra` instance. Registration is what makes Studio show the agents, their threads and their
-  transcripts, and what makes every model call join the workflow trace. Each request carries its
-  model, instructions, tools flag and workspace through a Mastra request context, so one
-  registered agent serves every generation request.
-- **Generation** (`generate-with-agent.ts`): the single path every model call goes through. The
-  thinking level is passed to Mastra as the neutral `modelSettings.reasoning` setting (AI SDK v7
-  models), and a provider that rejects a request is recorded to
-  `.factory/logs/<agentId>-failed-request.json` before the error is rethrown unchanged.
-- **Prompt handling**: history trimming and message sanitisation are left to Mastra memory; the
-  factory registers no custom prompt processors. Observational memory is enabled and needs a model
-  set through `--observer-model`.
-- **Threads** (`build-workflow.ts`): every generate call names a per-run thread
-  (`issue-<number>-<agentId>`), so each agent's full transcript persists to `mastra_messages`.
+- **Storage and memory** (`create-mastra.ts`): one `LibSQLStore` on `.factory/mastra.db`. The `Memory` instance and the `Mastra` instance share it.
+- **Observability** (`createObservability()` in `create-mastra.ts`): the service is called `dev-workflow-v3`. A `MastraStorageExporter` writes the spans to the `mastra_ai_spans` table in the same database. There aren't any external exporters.
+- **Agents** (`create-agent.ts`): one registered `Agent` for each factory agent. `ListFactoryAgents` returns all of them. Studio only shows registered agents. Model calls only join the trace of the workflow when the agent is registered. The settings of a request are in a Mastra request context.
+- **Generation** (`generate-with-agent.ts`): every model call uses this function. It passes the thinking level as the neutral `modelSettings.reasoning` setting. If a provider rejects a request, the function writes the request to `.factory/logs/<agentId>-failed-request.json` and rethrows the error.
+- **Prompt handling**: Mastra memory trims the history and sanitises the messages. Don't add custom prompt processors. Observational memory needs the model from `--observer-model`.
+- **Threads** (`run-agent.ts`): the thread of an agent is `issue-<number>-<agentId>` or `pull-request-<number>-<agentId>`. The complete transcript is in `mastra_messages`.
 
 ## Observability tips
 
-Start the server that serves the same Mastra instance with:
+This command starts a server with the same Mastra instance:
 
 ```bash
 pnpm mastra-ui
 ```
 
-Then open `http://localhost:4111` for the Mastra UI (Studio).
+Open `http://localhost:4111` for the Mastra UI (Studio).
 
-To prove tracing is on, run any factory command and then query the spans in the database:
+Tracing works if a run adds spans to the database. Count them before and after a factory command:
 
 ```bash
 sqlite3 .factory/mastra.db 'SELECT COUNT(*) FROM mastra_ai_spans'
 ```
 
-If the count grows after a run, spans are being persisted. In Studio, each run shows a trace tree
-with per-span durations and token usage.
+Studio shows a trace tree for each run. Every span has a duration and a token usage.

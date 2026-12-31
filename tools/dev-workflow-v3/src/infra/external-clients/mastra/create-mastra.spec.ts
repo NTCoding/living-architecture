@@ -1,7 +1,7 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Mastra } from '@mastra/core'
 import { createScorer } from '@mastra/core/evals'
 import { Observability } from '@mastra/observability'
@@ -71,5 +71,25 @@ describe('createMastraInstance', () => {
 
     expect(mastra).toBeInstanceOf(Mastra)
     expect(mastra.getStorage()).toBeDefined()
+  })
+
+  it('logs to the log file instead of the terminal', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'factory-mastra-'))
+    const logFilePath = join(directory, 'mastra-logs.jsonl')
+    const terminal = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const mastra = createMastraInstance({
+      storage: createMastraStorage(`file:${directory}/mastra.db`).storage,
+      logFilePath,
+      agents: {},
+      workflows: {},
+      scorers: {},
+    })
+
+    mastra.getLogger().error('The step failed.')
+
+    await vi.waitFor(() => {
+      expect(readFileSync(logFilePath, 'utf8')).toContain('The step failed.')
+    })
+    expect(terminal).not.toHaveBeenCalled()
   })
 })

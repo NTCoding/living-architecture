@@ -12,6 +12,7 @@ describe('ListFactoryAgents', () => {
       'architecture-review',
       'code-review',
       'bug-scanner',
+      'task-check',
     ])
   })
 

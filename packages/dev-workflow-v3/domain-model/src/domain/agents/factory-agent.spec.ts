@@ -29,6 +29,7 @@ describe('AgentNames', () => {
       'architecture-review',
       'code-review',
       'bug-scanner',
+      'task-check',
     ])
   })
 })

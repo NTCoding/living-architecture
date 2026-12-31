@@ -4,6 +4,7 @@ import type { Memory } from '@mastra/memory'
 import { RequestContext } from '@mastra/core/request-context'
 import type { IdentifiedModelConfig, OpenAICompatibleConfig } from '@mastra/core/llm'
 import { createWorkspace } from './create-workspace'
+import type { RefusalOf } from './create-workspace'
 
 const OPENCODE_PROVIDER_PREFIX = 'opencode-go/'
 const OPENCODE_INFERENCE_URL = 'https://opencode.ai/inference/go/v1'
@@ -49,6 +50,7 @@ export function createAgents(dependencies: {
   readonly memory: Memory
   readonly tools: ToolsInput
   readonly agentNames: readonly string[]
+  readonly refusalOf: RefusalOf
 }): Record<string, Agent> {
   return Object.fromEntries(
     dependencies.agentNames.map((name) => [name, registeredAgent(name, dependencies)]),
@@ -77,7 +79,11 @@ export class UnregisteredAgent extends Error {
 
 function registeredAgent(
   name: string,
-  dependencies: { readonly memory: Memory; readonly tools: ToolsInput },
+  dependencies: {
+    readonly memory: Memory
+    readonly tools: ToolsInput
+    readonly refusalOf: RefusalOf
+  },
 ): Agent {
   return new Agent({
     id: name,
@@ -87,7 +93,7 @@ function registeredAgent(
     tools: ({ requestContext }) =>
       requiredBoolean(requestContext, 'useTools') ? dependencies.tools : {},
     memory: dependencies.memory,
-    workspace: ({ requestContext }) => workspaceOf(requestContext),
+    workspace: ({ requestContext }) => workspaceOf(requestContext, dependencies.refusalOf),
   })
 }
 
@@ -154,11 +160,12 @@ function openCodeApiKey(): string {
   return apiKey
 }
 
-function workspaceOf(requestContext: RequestContext) {
+function workspaceOf(requestContext: RequestContext, refusalOf: RefusalOf) {
   const workspacePath = requiredStringOrNull(requestContext, 'workspacePath')
   if (workspacePath === null) return undefined
   return createWorkspace(workspacePath, {
     readOnly: !requiredBoolean(requestContext, 'workspaceWritable'),
+    refusalOf,
   })
 }
 
@@ -203,7 +210,7 @@ export class MissingThreadForOpenCodeSession extends Error {
 /** @riviere-role external-client-error */
 export class UnroutedModelId extends Error {
   constructor(model: string) {
-    super(`The model id "${model}" carries no provider route prefix such as "opencode-go/".`)
+    super(`The model "${model}" doesn't start with a provider such as "opencode-go/".`)
     this.name = 'UnroutedModelId'
   }
 }

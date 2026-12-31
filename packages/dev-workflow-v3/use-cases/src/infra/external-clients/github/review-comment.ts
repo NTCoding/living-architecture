@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import type { CommandOutput, CommandRequest } from '../process/run-command'
-import { ghOutput } from './github'
+import { requireSuccess } from '../process/run-command'
+import { ghOutput, toGithubCommand } from './github'
+
+const OUTSIDE_THE_DIFF = /HTTP 422|Unprocessable Entity/
 
 const CREATED_COMMENT_SCHEMA = z.object({ id: z.number().int().positive() })
 
@@ -13,7 +16,12 @@ export interface GithubReviewComment {
   readonly body: string
 }
 
-/** @riviere-role external-client-service */
+/**
+ * Posts a comment on a line of the diff. Returns null when GitHub refuses the line, because it
+ * only accepts lines that the diff shows.
+ *
+ * @riviere-role external-client-service
+ */
 export async function createGithubReviewComment(
   runCommand: (request: CommandRequest) => Promise<CommandOutput>,
   request: {
@@ -21,9 +29,9 @@ export async function createGithubReviewComment(
     readonly pullRequestNumber: number
     readonly comment: GithubReviewComment
   },
-): Promise<number> {
+): Promise<number | null> {
   const commitId = await pullRequestHead(runCommand, request)
-  const output = await ghOutput(runCommand, {
+  const command = toGithubCommand({
     workingDirectory: request.workingDirectory,
     arguments: [
       'api',
@@ -31,18 +39,20 @@ export async function createGithubReviewComment(
       'POST',
       `repos/{owner}/{repo}/pulls/${request.pullRequestNumber}/comments`,
       '--field',
-      `commit_id=${commitId}`,
-      '--field',
-      `path=${request.comment.path}`,
-      '--field',
       `line=${request.comment.line}`,
-      '--field',
+      '--raw-field',
+      `commit_id=${commitId}`,
+      '--raw-field',
+      `path=${request.comment.path}`,
+      '--raw-field',
       'side=RIGHT',
-      '--field',
+      '--raw-field',
       `body=${request.comment.body}`,
     ],
   })
-  return CREATED_COMMENT_SCHEMA.parse(JSON.parse(output)).id
+  const output = await runCommand(command)
+  if (output.exitCode !== 0 && OUTSIDE_THE_DIFF.test(output.stderr + output.stdout)) return null
+  return CREATED_COMMENT_SCHEMA.parse(JSON.parse(requireSuccess(output, command))).id
 }
 
 async function pullRequestHead(

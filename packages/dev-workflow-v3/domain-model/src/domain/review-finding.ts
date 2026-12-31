@@ -8,8 +8,8 @@ const RULE_NAME_SCHEMA = z.string().trim().min(1)
 
 type ReviewFindingInput = {
   readonly reviewer: Reviewer
-  readonly file: string
-  readonly line: number
+  readonly file: string | null
+  readonly line: number | null
   readonly rule: string | null
   readonly summary: string
 }
@@ -20,8 +20,8 @@ export class ReviewFinding {
 
   private constructor(
     private readonly findingReviewer: Reviewer,
-    private readonly findingFile: string,
-    private readonly findingLine: number,
+    private readonly findingFile: string | null,
+    private readonly findingLine: number | null,
     private readonly findingRule: string | null,
     private readonly findingSummary: string,
   ) {}
@@ -29,8 +29,8 @@ export class ReviewFinding {
   static parse(input: ReviewFindingInput): ReviewFinding {
     return new ReviewFinding(
       input.reviewer,
-      FILE_PATH_SCHEMA.parse(input.file),
-      LINE_NUMBER_SCHEMA.parse(input.line),
+      FILE_PATH_SCHEMA.nullable().parse(input.file),
+      LINE_NUMBER_SCHEMA.nullable().parse(input.line),
       input.rule === null ? null : RULE_NAME_SCHEMA.parse(input.rule),
       SUMMARY_SCHEMA.parse(input.summary),
     )
@@ -40,12 +40,25 @@ export class ReviewFinding {
     return this.findingReviewer
   }
 
-  file(): string {
+  file(): string | null {
     return this.findingFile
   }
 
-  line(): number {
+  line(): number | null {
     return this.findingLine
+  }
+
+  /** The line to comment on, or null when the finding is about the whole pull request. */
+  commentLine(): { readonly path: string; readonly line: number } | null {
+    if (this.findingFile === null || this.findingLine === null) return null
+    return { path: this.findingFile, line: this.findingLine }
+  }
+
+  place(): string {
+    if (this.findingFile === null) return 'the pull request'
+    return this.findingLine === null
+      ? this.findingFile
+      : `${this.findingFile}:${String(this.findingLine)}`
   }
 
   rule(): string | null {

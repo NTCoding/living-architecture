@@ -2,6 +2,8 @@ import { createStep, createWorkflow } from '@mastra/core/workflows'
 import type { DefaultEngineType, Step, Workflow } from '@mastra/core/workflows'
 import type { MastraScorers } from '@mastra/core/evals'
 import type { z } from 'zod'
+import { resumeMastraRun, startMastraRun } from './mastra-run'
+import type { MastraRunOutcome } from './mastra-run'
 
 /**
  * The same graph, seen as one whose last step handed on an array. Mastra only offers `foreach`
@@ -22,13 +24,18 @@ export interface MastraNestedWorkflow {
   readonly start: (request: {
     readonly runId: string
     readonly input: unknown
-  }) => Promise<{ readonly status: string; readonly result: unknown }>
+  }) => Promise<MastraRunOutcome>
+  readonly resume: (request: {
+    readonly runId: string
+    readonly resumeData: unknown
+  }) => Promise<MastraRunOutcome>
 }
 
 /** @riviere-role external-client-model */
 export interface MastraStepBehaviour {
   readonly data: unknown
   readonly resumeData: unknown
+  readonly suspendData: unknown
   readonly suspend: (payload: unknown) => Promise<unknown>
   readonly workflow: (id: string) => MastraNestedWorkflow
 }
@@ -181,18 +188,15 @@ function createMastraStep(declaration: MastraStepDeclaration) {
     ...(declaration.resumeSchema === null ? {} : { resumeSchema: declaration.resumeSchema }),
     ...(declaration.retries === null ? {} : { retries: declaration.retries }),
     scorers: declaration.scorers,
-    execute: async ({ inputData, resumeData, suspend, mastra }) =>
+    execute: async ({ inputData, resumeData, suspendData, suspend, mastra }) =>
       declaration.run({
         data: inputData,
         resumeData,
+        suspendData,
         suspend: async (payload) => await suspend(payload),
         workflow: (id) => ({
-          start: async (request) => {
-            const run = await mastra.getWorkflow(id).createRun({ runId: request.runId })
-            const result = await run.start({ inputData: request.input })
-            if (result.status !== 'success') return { status: result.status, result: undefined }
-            return { status: result.status, result: result.result }
-          },
+          start: async (request) => await startMastraRun(mastra.getWorkflow(id), request),
+          resume: async (request) => await resumeMastraRun(mastra.getWorkflow(id), request),
         }),
       }),
   })

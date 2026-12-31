@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { formatWaitingRuns } from './format-waiting-runs'
+
+const run = {
+  runId: 'issue-600-2',
+  number: 600,
+  status: 'suspended',
+  startedAt: '2026-10-18T10:00:00.000Z',
+  waitsFor: 'plan',
+} as const
+
+describe('formatWaitingRuns', () => {
+  it('confirms that nothing waits', () => {
+    expect(formatWaitingRuns({ runs: [] }).text).toBe('Nothing waits for you.')
+  })
+
+  it('shows how to reply to a run', () => {
+    expect(formatWaitingRuns({ runs: [run] }).text).toBe(
+      [
+        'issue-600-2 waits for your decision on the plan. It started at 2026-10-18T10:00:00.000Z.',
+        '  See it and reply:  pnpm factory chat 600',
+      ].join('\n'),
+    )
+  })
+
+  it.each([
+    ['responses', 'waits for your decision on the responses to the feedback.'],
+    ['question', 'waits for your answer to a question.'],
+    ['stopped', 'waits because an agent stopped before its work was done.'],
+  ] as const)('explains a wait for %s', (waitsFor, explanation) => {
+    expect(formatWaitingRuns({ runs: [{ ...run, waitsFor }] }).text).toContain(explanation)
+  })
+
+  it('admits that it cannot continue a run of an older version', () => {
+    expect(formatWaitingRuns({ runs: [{ ...run, waitsFor: null }] }).text).toBe(
+      "issue-600-2 waits for something that this version of the factory can't continue. It started at 2026-10-18T10:00:00.000Z.",
+    )
+  })
+})

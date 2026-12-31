@@ -19,8 +19,7 @@ describe('IssueNumber', () => {
     expect(() => IssueNumber.parse(1.5)).toThrow(InvalidIssueNumber)
   })
 
-  it('derives the run id from the issue number', () => {
-    expect(IssueNumber.parse(455).runId()).toBe('issue-455')
+  it('is written as its digits', () => {
     expect(IssueNumber.parse(455).toString()).toBe('455')
   })
 })

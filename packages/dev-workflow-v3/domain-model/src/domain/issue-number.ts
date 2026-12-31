@@ -32,10 +32,6 @@ export class IssueNumber {
     return this.number
   }
 
-  runId(): string {
-    return `issue-${this.number}`
-  }
-
   toString(): string {
     return String(this.number)
   }

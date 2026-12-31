@@ -24,6 +24,12 @@
       "import": "./dist/features/implementation/queries/*.js",
       "default": "./dist/features/implementation/queries/*.js"
     },
+    "./data-access/*": {
+      "@living-architecture/source": "./src/features/implementation/data-access/*.ts",
+      "types": "./dist/features/implementation/data-access/*.d.ts",
+      "import": "./dist/features/implementation/data-access/*.js",
+      "default": "./dist/features/implementation/data-access/*.js"
+    },
     "./adapters/*": {
       "@living-architecture/source": "./src/features/implementation/adapters/*.ts",
       "types": "./dist/features/implementation/adapters/*.d.ts",

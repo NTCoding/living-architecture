@@ -60,4 +60,26 @@ describe('ReviewFinding', () => {
       'String must contain at least 1 character(s)',
     )
   })
+
+  it('comments on the line that it is about', () => {
+    expect(reviewFinding().commentLine()).toStrictEqual({ path: 'src/order.ts', line: 12 })
+  })
+
+  it.each([
+    ['the pull request', { file: null, line: null }],
+    ['src/order.ts', { file: 'src/order.ts', line: null }],
+  ])('has no line to comment on when it is about %s', (place, location) => {
+    const finding = ReviewFinding.parse({
+      reviewer: codeReviewer,
+      rule: null,
+      summary: 'The issue asks for a list command.',
+      ...location,
+    })
+
+    expect([finding.commentLine(), finding.place()]).toStrictEqual([null, place])
+  })
+
+  it('is placed at its file and line', () => {
+    expect(reviewFinding().place()).toBe('src/order.ts:12')
+  })
 })

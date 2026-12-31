@@ -29,4 +29,8 @@ describe('Planner', () => {
     )
     expect(brief).toContain('"items"')
   })
+
+  it('asks for every difference from the issue', () => {
+    expect(Planner.singleton().brief()).toContain('"scopeChanges"')
+  })
 })

@@ -1,0 +1,221 @@
+import { AddressFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/address-feedback'
+import { AnswerFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/answer-feedback'
+import { BuildWorkflow } from '@living-architecture/dev-workflow-v3-use-cases/commands/build-workflow'
+import { CheckAgentAction } from '@living-architecture/dev-workflow-v3-use-cases/commands/check-agent-action'
+import { CheckWorkCommitted } from '@living-architecture/dev-workflow-v3-use-cases/commands/check-work-committed'
+import { CloseReviewCycle } from '@living-architecture/dev-workflow-v3-use-cases/commands/close-review-cycle'
+import { CollectFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/collect-feedback'
+import { CommentOnIssue } from '@living-architecture/dev-workflow-v3-use-cases/commands/comment-on-issue'
+import { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-use-cases/commands/comment-on-pull-request'
+import { DraftPlan } from '@living-architecture/dev-workflow-v3-use-cases/commands/draft-plan'
+import { DraftPullRequest } from '@living-architecture/dev-workflow-v3-use-cases/commands/draft-pull-request'
+import { ImplementPlan } from '@living-architecture/dev-workflow-v3-use-cases/commands/implement-plan'
+import { InstallDependencies } from '@living-architecture/dev-workflow-v3-use-cases/commands/install-dependencies'
+import { ListFactoryAgents } from '@living-architecture/dev-workflow-v3-use-cases/commands/list-factory-agents'
+import { OpenPullRequest } from '@living-architecture/dev-workflow-v3-use-cases/commands/open-pull-request'
+import { OpenPullRequestBranch } from '@living-architecture/dev-workflow-v3-use-cases/commands/open-pull-request-branch'
+import { OpenPullRequestForReview } from '@living-architecture/dev-workflow-v3-use-cases/commands/open-pull-request-for-review'
+import { PrepareBranch } from '@living-architecture/dev-workflow-v3-use-cases/commands/prepare-branch'
+import { ProposeResponses } from '@living-architecture/dev-workflow-v3-use-cases/commands/propose-responses'
+import { PublishPlan } from '@living-architecture/dev-workflow-v3-use-cases/commands/publish-plan'
+import { PublishReviewFindings } from '@living-architecture/dev-workflow-v3-use-cases/commands/publish-review-findings'
+import { PushBranch } from '@living-architecture/dev-workflow-v3-use-cases/commands/push-branch'
+import { ReadPullRequestDiff } from '@living-architecture/dev-workflow-v3-use-cases/commands/read-pull-request-diff'
+import { RecordApprovedResponses } from '@living-architecture/dev-workflow-v3-use-cases/commands/record-approved-responses'
+import { ReportReview } from '@living-architecture/dev-workflow-v3-use-cases/commands/report-review'
+import { ReviewChange } from '@living-architecture/dev-workflow-v3-use-cases/commands/review-change'
+import { RunAgent } from '@living-architecture/dev-workflow-v3-use-cases/commands/run-agent'
+import { StartReview } from '@living-architecture/dev-workflow-v3-use-cases/commands/start-review'
+import { WaitForCodeRabbit } from '@living-architecture/dev-workflow-v3-use-cases/commands/wait-for-code-rabbit'
+import { checkWorkCommittedWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/check-work-committed'
+import { installDependenciesWithPnpm } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/install-dependencies'
+import { prepareWorktreeWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/prepare-worktree'
+import { pushBranchWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/push-branch'
+import { commentOnIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-issue'
+import { commentOnPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-pull-request'
+import { openPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/open-pull-request'
+import { publishReviewFindingWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/publish-review-finding'
+import { readIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-issue'
+import { readPullRequestDiffWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-pull-request-diff'
+import { replyToReviewCommentWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/reply-to-review-comment'
+import { adaptWorkflowToMastra } from '@living-architecture/dev-workflow-v3-use-cases/adapters/mastra/adapt-workflow'
+import {
+  readGitBranchCheckout,
+  readGitBranchState,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/branch-state'
+import {
+  addGitPullRequestWorktree,
+  addGitWorktree,
+  readGitChangesSince,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
+import {
+  readGithubPullRequestBody,
+  replaceGithubPullRequestBody,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/pull-request'
+import {
+  readGithubPullRequestConversation,
+  readGithubPullRequestDetails,
+  resolveGithubReviewThread,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/pull-request-conversation'
+import { writeTextOutput } from '../infra/cli/presentation/write-text-output'
+import { readRepoGuidance } from '../infra/external-clients/fs/read-repo-guidance'
+import { appendToRunLog } from '../infra/external-clients/fs/run-log'
+import { createAskUserTool } from '../infra/external-clients/mastra/ask-user-tool'
+import { agentFrom, createAgents } from '../infra/external-clients/mastra/create-agent'
+import {
+  createMastraInstance,
+  createMastraStorage,
+} from '../infra/external-clients/mastra/create-mastra'
+import { createAgentGeneration } from '../infra/external-clients/mastra/generate-with-agent'
+import { runProcess } from '../infra/external-clients/process/run-process'
+
+const SECONDS = 1000
+
+/**
+ * Wires the workflows and the Mastra instance of the factory for one repository.
+ *
+ * @riviere-role main
+ */
+export async function buildFactory(workingDirectory: string) {
+  const state = `${workingDirectory}/.factory`
+  const runCommand = runProcess
+  const github = { runCommand, workingDirectory }
+  const git = { runCommand, repositoryPath: workingDirectory }
+  const mastraStorage = createMastraStorage(`file:${state}/mastra.db`)
+  const agents = createAgents({
+    memory: mastraStorage.memory,
+    tools: { 'ask-user': createAskUserTool() },
+    agentNames: new ListFactoryAgents().execute({ names: undefined }).agents,
+    refusalOf: (action) => new CheckAgentAction().execute(action).refusal,
+  })
+  const runAgent = new RunAgent(
+    createAgentGeneration({
+      workingDirectory,
+      agentFor: (request) => agentFrom(agents, request.id),
+    }),
+    readRepoGuidance,
+  )
+  const letAgentWork: ConstructorParameters<typeof DraftPlan>[0] = async (request) =>
+    await runAgent.execute(request)
+  const checkWorkCommitted = checkWorkCommittedWithGit(git)
+  const commentOnIssue = commentOnIssueWithGithub(github)
+  const commentOnPullRequest = commentOnPullRequestWithGithub(github)
+  const replyToReviewComment = replyToReviewCommentWithGithub(github)
+  const readDetails = async (pullRequestNumber: number) =>
+    await readGithubPullRequestDetails(runCommand, { workingDirectory, pullRequestNumber })
+  const readConversation = async (pullRequestNumber: number) =>
+    await readGithubPullRequestConversation(runCommand, { workingDirectory, pullRequestNumber })
+  const resolveReviewThread = async ({ threadId }: { readonly threadId: string }) =>
+    await resolveGithubReviewThread(runCommand, { workingDirectory, threadId })
+
+  const built = await new BuildWorkflow().execute({
+    loadIssue: readIssueWithGithub(github),
+    prepareBranch: async (request) =>
+      await new PrepareBranch(
+        async (branch) =>
+          await readGitBranchState(runCommand, { repositoryPath: workingDirectory, branch }),
+        prepareWorktreeWithGit(git),
+        (notice) => {
+          writeTextOutput({ text: `\n${notice}\n`, exitCode: 0 })
+        },
+      ).execute(request),
+    openPullRequestForReview: async (request) =>
+      await new OpenPullRequestForReview(
+        readDetails,
+        async (worktree) =>
+          await addGitPullRequestWorktree(runCommand, {
+            repositoryPath: workingDirectory,
+            ...worktree,
+          }),
+      ).execute(request),
+    openPullRequestBranch: async (request) =>
+      await new OpenPullRequestBranch(
+        readDetails,
+        async (branch) =>
+          await readGitBranchCheckout(runCommand, { repositoryPath: workingDirectory, branch }),
+        async (worktree) =>
+          await addGitWorktree(runCommand, { repositoryPath: workingDirectory, ...worktree }),
+      ).execute(request),
+    installDependencies: async (request) => {
+      await new InstallDependencies(installDependenciesWithPnpm({ runCommand })).execute(request)
+    },
+    readRepoGuidance,
+    draftPlan: async (request) => await new DraftPlan(letAgentWork).execute(request),
+    implementPlan: async (request) =>
+      await new ImplementPlan(letAgentWork, checkWorkCommitted).execute(request),
+    draftPullRequest: async (request) => await new DraftPullRequest(letAgentWork).execute(request),
+    reviewChange: async (request) => await new ReviewChange(letAgentWork).execute(request),
+    proposeResponses: async (request) => await new ProposeResponses(letAgentWork).execute(request),
+    addressFeedback: async (request) =>
+      await new AddressFeedback(letAgentWork, checkWorkCommitted).execute(request),
+    checkWorkCommitted: async (request) =>
+      await new CheckWorkCommitted(checkWorkCommitted).execute(request),
+    pushBranch: async (request) => {
+      await new PushBranch(pushBranchWithGit({ runCommand })).execute(request)
+    },
+    openPullRequest: async (request) =>
+      await new OpenPullRequest(openPullRequestWithGithub({ runCommand })).execute(request),
+    commentOnIssue: async (request) => await new CommentOnIssue(commentOnIssue).execute(request),
+    commentOnPullRequest: async (request) =>
+      await new CommentOnPullRequest(commentOnPullRequest).execute(request),
+    publishPlan: async (request) => await new PublishPlan(commentOnIssue).execute(request),
+    recordApprovedResponses: async (request) =>
+      await new RecordApprovedResponses({
+        replyToReviewComment,
+        commentOnPullRequest,
+        resolveReviewThread,
+        readBody: async (pullRequestNumber) =>
+          await readGithubPullRequestBody(runCommand, { workingDirectory, pullRequestNumber }),
+        replaceBody: async (body) =>
+          await replaceGithubPullRequestBody(runCommand, { workingDirectory, ...body }),
+      }).execute(request),
+    answerFeedback: async (request) =>
+      await new AnswerFeedback(replyToReviewComment, commentOnPullRequest).execute(request),
+    startReview: async (request) => await new StartReview(commentOnPullRequest).execute(request),
+    reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
+    readPullRequestDiff: async (request) =>
+      await new ReadPullRequestDiff(
+        readPullRequestDiffWithGithub(github),
+        async (since) => await readGitChangesSince(runCommand, since),
+      ).execute(request),
+    closeReviewCycle: async (request) => new CloseReviewCycle().execute(request),
+    publishReviewFindings: async (request) =>
+      await new PublishReviewFindings(
+        publishReviewFindingWithGithub(github),
+        commentOnPullRequest,
+      ).execute(request),
+    waitForCodeRabbit: async (request) =>
+      await new WaitForCodeRabbit(
+        readConversation,
+        (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * SECONDS)),
+      ).execute(request),
+    collectFeedback: async (request) =>
+      await new CollectFeedback(readConversation).execute(request),
+    resolveReviewThread,
+    recordRunOutcome: async (outcome) => appendToRunLog(`${state}/logs`, outcome),
+    adaptWorkflow: adaptWorkflowToMastra(),
+  })
+  const runnable = {
+    'start-implementation': built.startImplementation,
+    'review-pull-request': built.reviewPullRequest,
+    'address-pull-request-feedback': built.addressPullRequestFeedback,
+  }
+  const workflows = { ...runnable, 'review-cycle': built.reviewCycle }
+  const scorers = await Promise.all(
+    Object.values(workflows).map(async (workflow) => await workflow.listScorers()),
+  )
+  return {
+    mastra: createMastraInstance({
+      storage: mastraStorage.storage,
+      logFilePath: `${state}/mastra-logs.jsonl`,
+      agents,
+      workflows,
+      scorers: Object.fromEntries(scorers.flatMap((each) => Object.entries(each))),
+    }),
+    runnable,
+    locksDirectory: `${state}/locks`,
+    reviewCycle: built.reviewCycle,
+    worktreesDirectory: `${state}/worktrees`,
+    setObservationalMemoryModel: mastraStorage.setObservationalMemoryModel,
+  }
+}
