@@ -73,6 +73,14 @@ describe('FactoryApp', () => {
     window.localStorage.clear()
   })
 
+  it('says so when nothing lives at the address', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/no-such-page']} />)
+
+    expect(await screen.findByText('Page not found')).toBeDefined()
+    expect(screen.getByLabelText('Primary work layers')).toBeDefined()
+  })
+
   it('mounts the Design System workbench exposing modal open/close controls', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
@@ -129,7 +137,9 @@ describe('FactoryApp', () => {
     expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Epic Workspace/ }))
-    expect(await screen.findByRole('heading', { name: 'Extraction Workflows V1' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Extraction Workflows V1' }),
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^All Epics/ }))
     await user.click(screen.getByRole('button', { name: /RESET DEMO DATA/ }))
@@ -155,7 +165,9 @@ describe('FactoryApp', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Epic Workspace/ }))
 
-    expect(await screen.findByRole('heading', { name: 'Extraction Workflows V1' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Extraction Workflows V1' }),
+    ).toBeInTheDocument()
   })
 
   it('opens the epic it opened last when the rail is asked for the workspace', async () => {
@@ -183,7 +195,9 @@ describe('FactoryApp', () => {
     await user.click(screen.getByRole('button', { name: /^All Epics/ }))
     await user.click(await screen.findByRole('button', { name: /^Epic Workspace/ }))
 
-    expect(await screen.findByRole('heading', { name: 'Extraction Workflows V1' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Extraction Workflows V1' }),
+    ).toBeInTheDocument()
   })
 
   it('disables the Epic Workspace rail item when the factory holds no epic', async () => {
@@ -321,9 +335,7 @@ describe('FactoryApp', () => {
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(
-      await screen.findByLabelText(/^AGENT: last seen \d{2}:\d{2}:\d{2}$/),
-    ).toBeInTheDocument()
+    expect(await screen.findByLabelText(/^AGENT: last seen \d{2}:\d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
   it('says nothing about an agent when the page reads demo data', async () => {

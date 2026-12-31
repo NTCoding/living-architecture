@@ -73,6 +73,24 @@ describe('FlowNodeStrip', () => {
 
     expect(screen.getAllByLabelText('Workflow progress nodes')).toHaveLength(2)
   })
+
+  it('draws every node above the middle of its own label', () => {
+    render(
+      <FlowNodeStrip
+        nodes={[
+          { label: 'PROB', state: 'completed' },
+          { label: 'PRD', state: 'pending' },
+        ]}
+      />,
+    )
+
+    const nodes = Array.from(
+      screen.getByLabelText('Workflow progress nodes').querySelectorAll('circle'),
+    )
+
+    expect(nodes.map((node) => node.getAttribute('cx'))).toStrictEqual(['25%', '75%'])
+    expect(screen.getByText('PROB').className).toContain('flex-1 basis-0 text-center')
+  })
 })
 
 describe('Button', () => {
@@ -198,7 +216,9 @@ describe('ErrorNotice', () => {
 
 describe('EmptyState', () => {
   it('renders heading, description, action slot', () => {
-    render(<EmptyState title="Empty" description="Nothing queued" action={<Button>Retry</Button>} />)
+    render(
+      <EmptyState title="Empty" description="Nothing queued" action={<Button>Retry</Button>} />,
+    )
 
     expect(screen.getByText('Nothing queued')).toBeInTheDocument()
   })

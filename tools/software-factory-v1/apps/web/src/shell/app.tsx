@@ -8,6 +8,7 @@ import { RunDetailsPage } from '../features/execution-board/run-details-page'
 import { InboxPage } from '../features/inbox/inbox-page'
 import { PlanningBoardPage } from '../features/planning-board/planning-board-page'
 import { ShippedArchivePage } from '../features/shipped-archive/shipped-archive-page'
+import { EmptyState } from '../design-system/primitives'
 import type { FactoryClient } from '../runtime/factory-client'
 import { FactoryClientProvider } from '../runtime/factory-context'
 import { FactoryShell } from './factory-shell'
@@ -30,6 +31,15 @@ function AppRouteTree(): ReactElement {
         <Route path="/shipped" element={<ShippedArchivePage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/__design-system" element={<DesignSystemWorkbenchPage />} />
+        <Route
+          path="*"
+          element={
+            <EmptyState
+              title="Page not found"
+              description="Nothing lives at this address. Choose a page from the menu on the left."
+            />
+          }
+        />
       </Route>
     </Routes>
   )

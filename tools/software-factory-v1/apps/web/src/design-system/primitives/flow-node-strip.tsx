@@ -14,9 +14,13 @@ export interface FlowNodeStripProps {
   readonly nodes: readonly FlowNodeItem[]
 }
 
-const NODE_COORDS = [12, 51, 90, 129, 168, 208] as const
+const MOST_NODES = 6
 
-function renderNodeCircle(cx: number, state: FlowNodeState, label: string): ReactElement {
+function centreOfColumn(index: number, columnCount: number): string {
+  return `${String(((index + 0.5) / columnCount) * 100)}%`
+}
+
+function renderNodeCircle(cx: string, state: FlowNodeState, label: string): ReactElement {
   if (state === 'completed') {
     return <circle key={label} cx={cx} cy={11} r={4.5} fill="var(--cad-teal)" />
   }
@@ -61,39 +65,44 @@ function getLabelColorClass(state: FlowNodeState): string {
 
 /** @riviere-role ui-design-system-primitive */
 export function FlowNodeStrip({ nodes }: Readonly<FlowNodeStripProps>): ReactElement {
-  const visibleNodes = nodes.slice(0, NODE_COORDS.length)
+  const visibleNodes = nodes.slice(0, MOST_NODES)
+  const centres = visibleNodes.map((_, index) => centreOfColumn(index, visibleNodes.length))
   const lastActiveIndex = visibleNodes.findLastIndex((node) => node.state !== 'pending')
-  const progressX = lastActiveIndex >= 0 ? (NODE_COORDS[lastActiveIndex] ?? 12) : 12
   const hasAnomaly = visibleNodes.some((node) => node.state === 'anomaly')
   const progressStroke = hasAnomaly ? 'var(--cad-crimson)' : 'var(--cad-blue)'
 
   return (
     <div className="mb-2">
-      <svg
-        className="mb-1 block h-[22px] w-full"
-        viewBox="0 0 220 22"
-        aria-label="Workflow progress nodes"
-      >
+      <svg className="mb-1 block h-[22px] w-full" aria-label="Workflow progress nodes">
         <line
-          x1={12}
+          x1={centres[0]}
           y1={11}
-          x2={208}
+          x2={centres.at(-1)}
           y2={11}
           stroke="var(--cad-line)"
           strokeWidth={1.5}
           strokeDasharray="3 3"
         />
         {lastActiveIndex > 0 ? (
-          <line x1={12} y1={11} x2={progressX} y2={11} stroke={progressStroke} strokeWidth={2.2} />
+          <line
+            x1={centres[0]}
+            y1={11}
+            x2={centres[lastActiveIndex]}
+            y2={11}
+            stroke={progressStroke}
+            strokeWidth={2.2}
+          />
         ) : null}
-        {visibleNodes.map((node, index) => {
-          const cx = NODE_COORDS[index] ?? 12
-          return renderNodeCircle(cx, node.state, node.label)
-        })}
+        {visibleNodes.map((node, index) =>
+          renderNodeCircle(centreOfColumn(index, visibleNodes.length), node.state, node.label),
+        )}
       </svg>
-      <div className="flex justify-between font-mono text-[10.5px]">
+      <div className="flex font-mono text-[10.5px]">
         {visibleNodes.map((node) => (
-          <span key={node.label} className={getLabelColorClass(node.state)}>
+          <span
+            key={node.label}
+            className={`flex-1 basis-0 text-center ${getLabelColorClass(node.state)}`}
+          >
             {node.label}
           </span>
         ))}

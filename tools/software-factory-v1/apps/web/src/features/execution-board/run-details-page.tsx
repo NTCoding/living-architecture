@@ -7,7 +7,13 @@ import type {
 import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-language'
 import { Fragment, useEffect, useState, type ReactElement } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Button, EmptyState, ErrorNotice, GlassPanel, StatusSignal } from '../../design-system/primitives'
+import {
+  Button,
+  EmptyState,
+  ErrorNotice,
+  GlassPanel,
+  StatusSignal,
+} from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { RunTelemetryTabs } from './run-telemetry-tabs'
@@ -108,6 +114,7 @@ function RunGanttTimeline({
             key={segment.step.step}
             data-tone={segment.tone}
             aria-label={`${segment.step.label} ${formatDuration(segment.step.durationSeconds)}`}
+            title={`${segment.step.label} ${formatDuration(segment.step.durationSeconds)}`}
             style={{ flexGrow: segment.growFactor, flexBasis: 0 }}
             className={`flex min-w-0 items-center overflow-hidden rounded-cad px-2 font-mono text-[10.5px] font-semibold whitespace-nowrap ${SEGMENT_TONE_CLASSES[segment.tone]}`}
           >
@@ -170,9 +177,7 @@ function RunDetailsHeader({
               ← Back to In Progress
             </Link>
             <span>·</span>
-            <span className="font-bold text-[var(--cad-blue-ink)]">
-              #{String(run.issueNumber)}
-            </span>
+            <span className="font-bold text-[var(--cad-blue-ink)]">#{String(run.issueNumber)}</span>
             {run.epicSlug === undefined ? null : (
               <>
                 <span>·</span>
@@ -269,9 +274,7 @@ export function RunDetailsPage(): ReactElement {
   if (loading && run === undefined) {
     return (
       <GlassPanel padding="sm">
-        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-          LOADING RUN DETAILS…
-        </span>
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">LOADING RUN DETAILS…</span>
       </GlassPanel>
     )
   }
