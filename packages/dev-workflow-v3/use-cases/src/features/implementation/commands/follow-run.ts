@@ -75,6 +75,8 @@ type FollowedRun = {
 type Collaborators = {
   readonly start: (run: FollowedRun, input: unknown) => Promise<RunRest>
   readonly resume: (run: FollowedRun, resumeData: unknown) => Promise<RunRest>
+  /** Announces that nothing refuses the command any more and that the run works from now on. */
+  readonly announce: (runId: string, begin: FollowRunInput['begin']['kind']) => void
   readonly notifyPerson: (runId: string) => Promise<void>
   /**
    * Shows the person what the run waits for and hears what they say, if they say anything. Null
@@ -93,23 +95,29 @@ export class FollowRun {
   constructor(private readonly collaborators: Collaborators) {}
 
   async execute(input: FollowRunInput): Promise<FollowRunResult> {
-    const { start, resume, useObserverModel } = this.collaborators
     const id = RunId.parse(input.runId)
     const run = {
       workflow: input.workflow,
       runId: id.value(),
       reviewCycleRunIds: id.reviewCycles(),
     }
-    useObserverModel(input.observerModel)
-    const rest =
-      input.begin.kind === 'start'
-        ? await start(run, input.begin.input)
-        : await resume(run, input.begin.reply)
+    this.collaborators.useObserverModel(input.observerModel)
+    const rest = await this.begin(run, input.begin)
     return {
       workflow: run.workflow,
       runId: run.runId,
       number: id.number(),
       ending: await this.followOn(run, rest, input.interactive),
+    }
+  }
+
+  private async begin(run: FollowedRun, begin: FollowRunInput['begin']): Promise<RunRest> {
+    this.collaborators.announce(run.runId, begin.kind)
+    switch (begin.kind) {
+      case 'start':
+        return await this.collaborators.start(run, begin.input)
+      case 'resume':
+        return await this.collaborators.resume(run, begin.reply)
     }
   }
 
@@ -130,7 +138,11 @@ export class FollowRun {
         if (ask === null) return wait
         const reply = await ask(wait)
         if (reply === null) return { ...wait, seen: true }
-        return await this.followOn(run, await this.collaborators.resume(run, reply), interactive)
+        return await this.followOn(
+          run,
+          await this.begin(run, { kind: 'resume', reply }),
+          interactive,
+        )
       }
     }
   }

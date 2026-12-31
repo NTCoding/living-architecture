@@ -9,6 +9,7 @@ import {
   Reviewers,
   RunId,
   SoftwareFactoryWorkflow,
+  ThinkingLevel,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { AdaptWorkflow } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/adapt-workflow'
 import type { AddressFeedbackInput, AddressFeedbackResult } from './address-feedback'
@@ -73,7 +74,7 @@ const cycleVerdictSchema = z.object({
   findings: z.array(reviewedFindingSchema),
 })
 
-const thinkingSchema = z.enum(['off', 'low', 'medium', 'high'])
+const thinkingSchema = z.string().transform((level) => ThinkingLevel.parse(level).value())
 
 const linkedIssueSchema = z.object({
   number: z.number().int().positive(),

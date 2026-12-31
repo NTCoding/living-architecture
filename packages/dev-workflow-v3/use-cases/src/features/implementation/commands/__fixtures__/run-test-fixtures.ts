@@ -43,6 +43,7 @@ export function aroundARun(overrides: Partial<Collaborators> = {}) {
       kind: 'finished',
       result: finishedState,
     })),
+    announce: vi.fn<Collaborators['announce']>(),
     notifyPerson: vi.fn<Collaborators['notifyPerson']>(async () => undefined),
     askPerson: vi.fn<NonNullable<Collaborators['askPerson']>>(async () => null),
     useObserverModel: vi.fn<Collaborators['useObserverModel']>(),

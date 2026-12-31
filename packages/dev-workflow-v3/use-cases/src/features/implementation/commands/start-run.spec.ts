@@ -107,6 +107,14 @@ describe('StartRun', () => {
     expect(followRun).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [{ model: 'nonsense' }, '"nonsense" isn\'t a model of a provider.'],
+    [{ observerModel: 'nonsense' }, '"nonsense" isn\'t a model of a provider.'],
+    [{ thinking: 'huge' }, '"huge" isn\'t a thinking level.'],
+  ])('rejects %j', async (setting, reason) => {
+    await expect(started(setting)).rejects.toThrow(reason)
+  })
+
   it('rejects a reviewer that the factory does not have', async () => {
     await expect(started({ reviewers: ['style-police'] })).rejects.toThrow('style-police')
   })

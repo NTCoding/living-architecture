@@ -42,14 +42,19 @@ A change to the shape of a `PersonRequest` breaks the runs that already wait. `s
 The Software Factory page doesn't import these packages. It starts the commands with `--no-input` and reads the runs from the table `mastra_workflow_snapshot`. Change these things together with the page:
 
 - the ids of the workflows and their steps
+- the line on stdout that shows that a command was accepted
 - the exit codes and the one line on stderr that explains a failure
 - the fields of the snapshot in the table below
+
+A program has to start the commands with `pnpm --silent factory`. Without `--silent` pnpm adds its own lines to stdout and stderr.
+
+All checks of a command happen before the run starts or continues. If they pass, the first line on stdout is `The run issue-600 has started.` or `The run issue-600 continues.` If a check fails, stdout stays empty.
 
 The column `snapshot` is binary JSON. Read it with `json(snapshot)`.
 
 | Path in the snapshot | Content |
 | --- | --- |
-| `status` | `running`, `suspended`, `success` or `failed` |
+| `status` | `running`, `suspended`, `success` or `failed`. If the process of a run was killed, its status stays `running`. |
 | `context.input` | `issueNumber` or `pullRequestNumber`. It also contains the options that the command was started with. |
 | `suspendedPaths` | The key is the id of the step that waits. |
 | `context.<step>.suspendPayload` | What the run waits for. `kind` is `plan`, `responses`, `question` or `stopped`. `text` is Markdown. `replies` lists the replies that fit. |

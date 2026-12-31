@@ -1,7 +1,9 @@
 import {
   IssueOrPullRequestNumber,
+  ModelIdentifier,
   Reviewers,
   RunHistory,
+  ThinkingLevel,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { FollowRunInput, FollowRunResult } from './follow-run'
 
@@ -52,10 +54,11 @@ export class StartRun {
     )
     const reviewers =
       input.reviewers === undefined ? Reviewers.singleton() : Reviewers.parse(input.reviewers)
+    const observerModel = ModelIdentifier.parse(input.observerModel).value()
     return await this.followRun({
       workflow: input.workflow,
       runId: runId.value(),
-      observerModel: input.observerModel,
+      observerModel,
       interactive: input.interactive,
       begin: {
         kind: 'start',
@@ -67,9 +70,9 @@ export class StartRun {
                 runId: runId.value(),
                 subject: runId.subject(),
               }),
-          model: input.model,
-          observerModel: input.observerModel,
-          thinking: input.thinking,
+          model: ModelIdentifier.parse(input.model).value(),
+          observerModel,
+          thinking: ThinkingLevel.parse(input.thinking).value(),
           reviewers: reviewers.all().map((reviewer) => reviewer.name()),
           approvals: input.approvals,
           worktreesDirectory: this.worktreesDirectory,

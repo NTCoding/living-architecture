@@ -34,6 +34,7 @@ import { createStartImplementationCommand } from '../features/implementation/ent
 import { createStatusCommand } from '../features/implementation/entrypoint/status/entrypoint'
 import { formatWaitingRuns } from '../features/implementation/entrypoint/status/format-waiting-runs'
 import { formatFollowedRun } from '../infra/cli/presentation/followed-run'
+import { formatRunBegin } from '../infra/cli/presentation/run-begin'
 import { formatPrompt, formatWait } from '../infra/cli/presentation/run-wait'
 import { formatProgress } from '../infra/cli/presentation/step-progress'
 import { formatFailure } from '../infra/cli/presentation/failure'
@@ -89,6 +90,9 @@ function createCommandLine(factory: Factory): Command {
           resumeData,
         })
       }),
+    announce: (runId, begin) => {
+      writeTextOutput(formatRunBegin(runId, begin))
+    },
     notifyPerson: async (runId) =>
       await notifyOnDesktop(
         { title: 'Software factory', text: `The run ${runId} waits for you.` },

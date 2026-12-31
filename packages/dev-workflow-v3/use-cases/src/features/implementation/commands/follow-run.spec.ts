@@ -21,6 +21,25 @@ async function waitsForThePlan() {
   return { kind: 'suspended' as const, payload: planRequest }
 }
 
+/** Everything around a followed run and the order in which the run was announced and worked. */
+function recorded() {
+  const events: string[] = []
+  const around = aroundARun({
+    announce: (runId, begin) => {
+      events.push(`${runId} ${begin}`)
+    },
+    start: async () => {
+      events.push('started')
+      return { kind: 'finished', result: finishedState }
+    },
+    resume: async () => {
+      events.push('resumed')
+      return { kind: 'finished', result: finishedState }
+    },
+  })
+  return { around, events }
+}
+
 describe('FollowRun', () => {
   it('starts the run with its input', async () => {
     const around = aroundARun()
@@ -55,6 +74,24 @@ describe('FollowRun', () => {
     expect(around.resume).toHaveBeenCalledWith(expect.objectContaining({ runId: 'issue-600' }), {
       kind: 'approve',
     })
+  })
+
+  it('announces a new run before it starts', async () => {
+    const { around, events } = recorded()
+
+    await new FollowRun(around).execute(followedRun())
+
+    expect(events).toStrictEqual(['issue-600 start', 'started'])
+  })
+
+  it('announces a run that continues before it resumes', async () => {
+    const { around, events } = recorded()
+
+    await new FollowRun(around).execute(
+      followedRun({ begin: { kind: 'resume', reply: { kind: 'approve' } } }),
+    )
+
+    expect(events).toStrictEqual(['issue-600 resume', 'resumed'])
   })
 
   it('observes with the model of the run', async () => {
@@ -128,6 +165,17 @@ describe('FollowRun', () => {
       const { ending } = await new FollowRun(around).execute(followedRun({ interactive: true }))
 
       expect(ending).toStrictEqual(planWait)
+    })
+
+    it('announces that the run continues with the reply', async () => {
+      const around = aroundARun({
+        start: waitsForThePlan,
+        askPerson: async () => ({ kind: 'approve' }),
+      })
+
+      await new FollowRun(around).execute(followedRun({ interactive: true }))
+
+      expect(around.announce).toHaveBeenLastCalledWith('issue-600', 'resume')
     })
 
     it('carries on with every reply until the run ends', async () => {

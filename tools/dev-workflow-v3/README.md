@@ -127,9 +127,11 @@ pnpm mastra-ui
 
 A failed run can't be continued. Start again on the same issue. The new run is a new attempt with its own branch and worktree.
 
-## Exit codes
+## What a command prints
 
-| Code | Meaning |
+The factory checks the options and the reply before the run works. After these checks the command prints `The run issue-600 has started.` or `The run issue-600 continues.` Then it prints a line for every step that ends.
+
+| Exit code | Meaning |
 | --- | --- |
 | 0 | The command finished. |
 | 1 | The run or the command failed. The reason is on stderr. |
