@@ -1,32 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { StageThatAsksNothing, scriptedStageWriting } from './scripted-stage-writing'
-import type {
-  StageDraftBriefing,
-  StageFollowUpBriefing,
-  StageQuestionBriefing,
-} from './stage-writing'
+import type { StageDraftBriefing, StageFollowUpBriefing, StageContext } from './stage-writing'
 
 const OPENING_ROUND = 1
 const FOLLOW_UP_ROUND = 2
 
-function problemDefinitionBriefing(): StageQuestionBriefing {
+function problemDefinitionBriefing(): StageContext {
   return {
     stage: 'problem-definition',
-    objectives: undefined,
-    approvalChecks: undefined,
+    stageRules: undefined,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
-    firstAttempt: undefined,
   }
 }
 
 function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
   return {
     stage: 'problem-definition',
-    objectives: undefined,
-    approvalChecks: undefined,
+    stageRules: undefined,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
@@ -55,8 +52,9 @@ function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
 function deliveryPlanningBriefing(): StageDraftBriefing {
   return {
     stage: 'delivery-planning',
-    objectives: undefined,
-    approvalChecks: undefined,
+    stageRules: undefined,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
@@ -65,7 +63,7 @@ function deliveryPlanningBriefing(): StageDraftBriefing {
       {
         id: 'q-milestones',
         round: OPENING_ROUND,
-        question: 'Does each of these milestones end at a point you could show somebody?',
+        question: 'Which milestones end at a point you could show somebody?',
         why: 'The delivery plan is a set of milestones with one outcome each.',
         answer: 'Two milestones, the waiting state and the badge.',
         answeredAt: '2026-11-29T09:00:00.000Z',
@@ -111,7 +109,7 @@ describe('scriptedStageWriting.openingQuestions', () => {
       ...problemDefinitionBriefing(),
       stage: 'delivery-planning',
       epicTitle: 'Another epic entirely',
-      objectives: '# delivery-planning\n',
+      stageRules: '# delivery-planning\n',
     })
 
     expect(questions.map((question) => question.id)).toStrictEqual([

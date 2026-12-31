@@ -187,7 +187,7 @@ describe('reusable pull request orchestration', () => {
     expect(JSON.parse(piProjectSettings)).toMatchObject({
       packages: expect.arrayContaining(['npm:pi-subagents']),
       subagents: {
-        agentScanDirs: ['tools/dev-workflow-v2/agents'],
+        agentScanDirs: ['tools/software-factory-v1/agents'],
         defaultSubagentContext: 'fresh',
       },
     })

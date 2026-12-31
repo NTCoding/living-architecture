@@ -1,106 +1,143 @@
-# dogfooding
+# Dogfooding
 
-Create and approve:
+## What the stage decides
 
-```text
-docs/project/PRD/<planning-id>/dogfooding.md
+This stage decides how we use the new functionality ourselves before a customer does. We need a high level of confidence that the product meets the needs of our users. We also want to understand what it's like to use the tool from their perspective.
+
+Mistakes here are expensive. A gap means that customers receive a broken product without anybody on our side noticing. Leave no stone unturned.
+
+## Rules
+
+There's no choice about these.
+
+### The demo application
+
+The dogfooding source is `ecommerce-demo-app`. It's in the folder `../ecommerce-demo-app` beside the repository. It's also on GitHub at <https://github.com/ntcoding/ecommerce-demo-app>.
+
+- Read its `README.md` first. Then read the parts of the application that the README points at.
+- It's a demo for users and customers rather than a set of fixtures. It shows supported capabilities through a realistic journey that somebody can run.
+- Every dogfooding deliverable must use the capability through the product. Source files, mappings, fixtures or tooling are evidence for that journey. They aren't the outcome for the customer.
+- When the product doesn't support a capability yet, describe the work as preparation. Never claim that preparation demonstrates the capability. The demo has to wait until the product can run the journey.
+- Every change to the demo application updates its README. List the README change as a part of the deliverable.
+- When you can't find the folder, read the application on GitHub. When that fails too, it's a blocker.
+
+### Coverage
+
+- List all the functionality that the PRD or the architecture adds or changes. Each item refers to the section it comes from.
+- Every item in that list has a dogfooding deliverable that uses it, or a reason why it can't have one.
+
+### The description of a deliverable
+
+Write these before anything else:
+
+1. the high-level purpose of the change to the demo
+2. the supported capability and the journey that uses it
+3. why that journey matters to a user or a customer
+
+High-level doesn't mean abstract. Describe the capability and what the user does with it. Then describe the result they see.
+
+Never use an undefined reference such as “the Workflow”, “the demo”, “the customer journey”, “the result”, “all capabilities”, or “everything”. Use the file, the command, the stage or the output instead, or link to the source that defines it.
+
+Bad: "Update the Workflow so that the demo covers everything."
+
+Good: "Add the stage `eventcatalog-import` to `riviere-workflow.yaml`, so that `riviere extract` includes the services from EventCatalog."
+
+A list of files isn't a dogfooding solution. Write the files only after the purpose is clear.
+
+### The specification
+
+- It has to be so detailed that an engineer can't misunderstand it. Too much detail is better than too little.
+- When a deliverable creates a file, write the full file. Include its path in the demo application. That applies to a configuration, a lint rule, a script or a GitHub workflow.
+- Explain how the change fits beside what is already there. It has to work with the application as it is today.
+- This is a specification that somebody can implement rather than a wish list.
+
+### Blockers
+
+When something is unclear, underspecified or missing, write it down as a blocker. Never work around a problem. A workaround only leads to a worse solution, so the problem comes back.
+
+When the blocker comes from the PRD or the architecture, tell the person which stage to return to.
+
+## Guidelines
+
+Use your judgement for these.
+
+New functionality is often one of these:
+
+- a new or improved CLI command
+- a new use case or user journey
+- a new or improved page
+- better observability
+- a new option for an existing capability
+
+Ways to dogfood it:
+
+- a CI job that runs `riviere` and fails the build when the result is incorrect
+- a pre-commit hook that stops a commit when `riviere` produces the incorrect result
+- unit tests
+- lint rules
+- a script
+- a tool for exploring the output
+
+Don't limit yourself to these lists. Look for new ways to use the product as well. When `ecommerce-demo-app` isn't the right place, propose something else. Explain why it serves our users better.
+
+## What the questions must find out
+
+Read the approved documents and the demo application before you write the questions. The person knows things that aren't in them:
+
+- which part of the new functionality would hurt a customer most if it were incorrect
+- what a customer would actually do with it on a normal day
+- which existing checks in the demo application the person trusts and which ones they don't
+- what the person would want to see with their own eyes before they ship
+
+The 2 follow-ups go to a journey that's still vague or to a blocker that only the person can remove.
+
+## The document
+
+Use exactly these 4 sections:
+
+```markdown
+# <the epic title>
+
+## 1. New functionality added in this PRD to verify
+
+<a short summary of the changes>
+
+1. <the change, such as: the new command `riviere parallel` runs several steps at the same time>. Reference: <PRD or architecture, with the section>
+
+## 2. What dogfooding exists today
+
+<how `ecommerce-demo-app` validates the product today>
+
+- <what is relevant to the changes in this epic>
+
+## 3. What new dogfooding to add
+
+### <the outcome of the deliverable>
+
+- Purpose: <the high-level purpose>
+- Capability and journey: <what the user does and what they see>
+- Why it matters: <the reason for a user or a customer>
+- Verifies: <the numbers of the changes in section 1>
+
+<the files with their full content and their location, then how they fit beside what is there>
+
+## 4. Blockers
+
+<the blockers, or "There aren't any blockers.">
 ```
 
-This stage happens after architecture approval and before delivery planning.
+The headings are part of the contract. The delivery plan refers to "What new dogfooding to add".
 
-## Purpose
+## Check your draft
 
-We need a high level of confidence that our product functionality meets the needs of our users, and we want to understand what is like from their perspective to use the tool. Therefore, we leverage dogfooding. We have example projects that try to simulate the real experience of consumers.
+Correct the draft until all of these are true:
 
-In this step of the planning process, your objective is to look at the new PRD.md and ARCH.md and identify what new functionality is being added and how can we dogfood it to verify it works as expected and to ensure it provides the optimal experience for our users. It's a crucial step that must be done with care and high levels of rigour to leave no stone unturned.
-
-`ecommerce-demo-app` is a user and customer demo, not merely a fixture repository. Its purpose is to demonstrate supported Living Architecture capabilities through a realistic, runnable customer journey. A dogfooding deliverable must exercise the capability it names through the product. Source files, mappings, generated fixtures, and tooling are evidence for that journey; they are not the customer outcome on their own.
-
-If a capability is not supported yet, source preparation may be planned separately, but it must be described as preparation and must not claim to demonstrate that capability. The executable demo and customer validation must wait until the product can run the relevant journey.
-
-You will produce the document `docs/project/PRD/<planning-id>/dogfooding.md` with this exact top level structure:
-
-1. New functionality added in this PRD to verify
-2. What dogfooding exists today
-3. What new dogfooding to add
-4. Blockers
-
-## Required inputs
-
-Use the approved planning artefacts passed in the runtime context:
-
-- `problemDefinitionPath`
-- `prdPath`
-- `architecturePath`
-- `dogfoodingPath`
-
-The known dogfooding source for this repository is:
-
-| Field | Value |
-|---|---|
-| Dogfooding source | `ecommerce-demo-app` |
-| Location | `../ecommerce-demo-app` |
-| README | `../ecommerce-demo-app/README.md` |
-
-## Step 1: Extract dogfooding requirements from PRD.md and ARCH.md
-
-Read `problem-statement.md`, `PRD.md`, `solution-exploration.md` and `ARCH.md`. Extract a list of new and modified functionality that needs to be verified via dogfooding.
-
-Examples to look for (non-exhaustive):
-
-1. New /enhanced CLI commands
-2. New use cases and user journeys
-3. New / improved UI pages
-4. Observability enhancements
-5. Advanced options adding to existing capabilities
-
-Output them into the first section of the document `New functionality added in this PRD to verify`.
-
-The output should be a simple a summary of the changes with a list of specific changes with references to the source of truth, for example:
-
-```text
-1. New CLI command "riviere parallel", this runs multiple steps in parallel. Reference: PRD.md line 5
-```
-
-In this section it is crucial to capture all new functionality
-
-## Step 2: Review existing dogfooding
-
-The current dogfooding project is ../ecommerce-demo-app / github.com/ntcoding/ecommerce-demo-app. The `README.md` of the repository provides a detailed guide explaining how it validates existing functionalty. After reading the README, scan the interesting parts of the repository referenced in the README so that you understand how it works.
-
-In the output document, write section 2 `What dogfooding exists today`. This should contain a textual summary along with key bullet points that seem relevant to the changes introduced by this PRD.
-
-## Step 3: Designing new dogfooding solutions
-
-This step is crucial. It is important to design a detailed solution that fully exercises the capability. Mistakes here will result in customers having a bad or broken product and we don't realise because it falls through our net.
-
-For every proposed dogfooding deliverable, first state:
-
-1. the high-level purpose of the demo update;
-2. the supported capability and customer journey it exercises; and
-3. why that journey matters to a user or customer.
-
-High-level purpose does not mean abstract wording. Name the product capability, the action the user takes, and the result the user sees. Never use an undefined reference such as “the Workflow”, “the demo”, “the customer journey”, “the result”, “all capabilities”, or “everything”. At the point of reference, name the file, stages, sources, commands, outputs, or decision involved, or link to the exact source that defines it. For a Workflow deliverable, an agent must write `riviere-workflow.yaml` with its named stages, not “the Workflow”.
-
-Only then specify the files, configurations, fixtures, scripts, and README changes that make the journey executable and repeatable. Do not present an artefact list as the dogfooding solution or as user value.
-
-Another crucial objective for this step is to ensure the requirements for engineers are sufficiently detailed so there are no mistakes or misassumptions when planning or implementing the dogfooding solution. So detail is crucial, it's better to over-specify the solution than unders-specify. Lots of code / configuration samples are encouraged showing exactly how this solution will look in the target repository and it must be implementable.
-
-If your dogfooding solution is to create a new configuration file: the full file should be specified here along with it's location in the dogfooding repo. If your solution is a new CI step the github workflow YAML should be fully defined here. If your solution is to create a new lint it should be fully defined and here. You get the picture - this is not a whishlist, this a detailed, implementable specification that is compatible with the existing dogfooding application. You must explain how the solution will fit into the dogfooding repo and how it will fit alongside what is already there.
-
-There is not specific solution for implementing dogfooding but ideas include:
-
-1. CI jobs that automatically run riviere and fail the build if riviere doesn't function correctly
-2. Pre-commit hooks that prevent the code being commited if riviere doesn't produce the correct result
-3. Unit tests
-4. Lint rules
-5. Custom scripts
-6. Custom tools for exploring the outputs
-
-Do not be constrained by this list. Think hard about the best but also new and novel ways to dogofod the product. If the existing ecommerce-demo-app is not ideal, then propose something else. Full freedom to innovate and allow us to better serve the needs of users.
-
-When working in the dogfooding repo, you MUST always update the README. README changes should be listed here as deliverables.
-
-## Step 4: Blockers
-
-If anything is unclear, under-specified or otherwise blocking the production of dogfooding requirements then list them here and it will block the planning process. Do not workaround problems, it will only result in worse solutions and recurring problems. Stop. seek clarification, discuss with the user and do things properly. It's what our users need and deserve. Quality over speed every time.
+- Every new or changed capability from the PRD and the architecture is in the first section.
+- Every one of them has a deliverable or a reason why it can't have one.
+- Every deliverable starts with its purpose. The journey and the reason it matters come straight after that.
+- An engineer could implement each deliverable without a question.
+- Every file that's created is there in full, including its location.
+- The README change is part of every deliverable that changes the demo application.
+- There aren't any undefined references.
+- Preparation is described as preparation.
+- Every open problem is under the blockers.

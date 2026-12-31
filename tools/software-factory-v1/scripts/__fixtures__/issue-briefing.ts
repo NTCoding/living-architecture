@@ -36,7 +36,7 @@ export function issueBriefing(overrides: Partial<IssueBriefing> = {}): IssueBrie
     approvedArtefacts: [
       { documentType: 'prd', markdown: `# PRD\n\n${'A long PRD. '.repeat(2000)}The last line.` },
     ],
-    paths: [{ name: 'prdPath', path: 'planning/role-cache/PRD.md' }],
+    paths: [{ documentType: 'prd', path: 'planning/role-cache/PRD.md' }],
     comments: [],
     ...overrides,
   }

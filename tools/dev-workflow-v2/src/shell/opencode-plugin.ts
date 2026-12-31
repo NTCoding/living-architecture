@@ -47,14 +47,7 @@ const bashForbidden = {
 type StateName = WorkflowStateNameValue
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const AGENT_NAMES = [
-  'architecture-review',
-  'code-review',
-  'bug-scanner',
-  'task-check',
-  'component-design-architect',
-  'component-design-review',
-] as const
+const AGENT_NAMES = ['architecture-review', 'code-review', 'bug-scanner', 'task-check'] as const
 
 const OPEN_CODE_WORKFLOW_COMMAND = 'dev-workflow-v2:workflow'
 

@@ -172,7 +172,7 @@ export function acceptedStageDraft(
     briefing.stage === 'delivery-planning'
       ? acceptedDeliveryPlan(briefing, draft)
       : acceptedProseDraft(briefing, draft)
-  if (!planNewFiles(briefing.stage)) {
+  if (!plansNewFiles(briefing.stage)) {
     refuseCitedPathTheRepositoryDoesNotHave(briefing.stage, accepted, repositoryPaths)
   }
   return accepted
@@ -181,8 +181,9 @@ export function acceptedStageDraft(
 /**
  * Whether the document of a stage is about files the work still has to create, so a path that isn't
  * in the repository yet is part of the plan and no mistake.
+ * @riviere-role main
  */
-function planNewFiles(stage: PlanningStage): boolean {
+export function plansNewFiles(stage: PlanningStage): boolean {
   switch (stage) {
     case 'architecture':
     case 'dogfooding':

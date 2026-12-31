@@ -13,7 +13,19 @@ import {
   workspaceOf,
 } from './__fixtures__/pending-comment-work'
 import { commentThreadOf, EPIC_SLUG } from './agent-connect-fixtures'
-import { commentWorkPromptOf, pendingCommentWorkOf, servedByCommentLoop } from './comment-work'
+import {
+  commentWorkPromptOf,
+  pendingCommentWorkOf,
+  servedByCommentLoop,
+  type CommentWorkPending,
+} from './comment-work'
+
+function promptOf(pending: CommentWorkPending): string {
+  return commentWorkPromptOf(pending, {
+    sharedRules: '# Rules for every stage\n',
+    commentRules: '# Replying to comments\n',
+  })
+}
 
 describe('servedByCommentLoop', () => {
   it('returns true only for the jobs comment-raised, agent-notified', () => {
@@ -87,7 +99,7 @@ describe('pendingCommentWorkOf', () => {
 describe('commentWorkPromptOf', () => {
   it('returns the whole prompt for one open thread of three messages', () => {
     expect(
-      commentWorkPromptOf(
+      promptOf(
         pendingWith([
           commentThreadOf({
             id: 'th-wrong',
@@ -118,16 +130,28 @@ describe('commentWorkPromptOf', () => {
         '# Problem\n\nMaintainers wait for a stage, and the agent writes it.',
         '</document>',
         '',
+        'The rules for every stage:',
+        '',
+        '<rules>',
+        '# Rules for every stage',
+        '</rules>',
+        '',
+        'The rules for a reply:',
+        '',
+        '<rules>',
+        '# Replying to comments',
+        '</rules>',
+        '',
         'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
         'Reply to each thread above that waits on you, and to no thread that is not named above.',
-        'If the person wants something changed and you agree, change it with "edits" and say in the reply what you changed. If you disagree, say why and leave "edits" out.',
+        'Change a document with "edits", and leave "edits" out of a reply that changes nothing.',
         'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
       ].join('\n'),
     )
   })
 
   it('leaves out a document without an open thread', () => {
-    expect(commentWorkPromptOf(pendingWith([openThread('th-wrong')]))).not.toContain(
+    expect(promptOf(pendingWith([openThread('th-wrong')]))).not.toContain(
       'type="solution-exploration"',
     )
   })
@@ -135,7 +159,7 @@ describe('commentWorkPromptOf', () => {
   it('leaves out a resolved thread', () => {
     const pending = pendingWith([openThread('th-wrong'), resolvedThread('th-settled')])
 
-    expect(commentWorkPromptOf(pending)).not.toContain('th-settled')
+    expect(promptOf(pending)).not.toContain('th-settled')
   })
 
   it('quotes every line of a passage that has two lines', () => {
@@ -147,9 +171,7 @@ describe('commentWorkPromptOf', () => {
       }),
     ])
 
-    expect(commentWorkPromptOf(pending)).toContain(
-      '> Maintainers wait.\n> Nothing says what to write next.',
-    )
+    expect(promptOf(pending)).toContain('> Maintainers wait.\n> Nothing says what to write next.')
   })
 
   it('says that the document changed when the quoted passage is no longer in it', () => {
@@ -157,7 +179,7 @@ describe('commentWorkPromptOf', () => {
       commentThreadOf({ id: 'th-wrong', messages: [PERSON_WROTE], anchorState: 'detached' }),
     ])
 
-    expect(commentWorkPromptOf(pending)).toContain(
+    expect(promptOf(pending)).toContain(
       'The document has changed since this passage was quoted, so those words are no longer in it.',
     )
   })
@@ -167,6 +189,6 @@ describe('commentWorkPromptOf', () => {
       commentThreadOf({ id: 'th-quiet', messages: [PERSON_WROTE, AGENT_WROTE] }),
     ])
 
-    expect(commentWorkPromptOf(pending)).not.toContain('waits on your reply')
+    expect(promptOf(pending)).not.toContain('waits on your reply')
   })
 })

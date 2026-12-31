@@ -1,12 +1,14 @@
+import type { PlanningStage } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { stageDraftPrompt } from './model-stage-writing'
-import { deliveryPlanBriefing, problemDefinitionDraftBriefing } from './stage-draft-fixtures'
+import { problemDefinitionDraftBriefing } from './stage-draft-fixtures'
+import { stageDraftPrompt } from './stage-prompts'
 
-const DOCUMENT_ANSWER_RULE =
-  'Answer with the document itself, as markdown: no JSON around it, no code fence, and no sentence before or after it.'
+function promptOf(stage: PlanningStage): string {
+  return stageDraftPrompt({ ...problemDefinitionDraftBriefing(), stage })
+}
 
 describe('stageDraftPrompt', () => {
-  const prompt = stageDraftPrompt(deliveryPlanBriefing())
+  const prompt = promptOf('problem-definition')
 
   it('shows each question with its answer', () => {
     expect(prompt).toContain('The answers the person has sent you, in the order you asked:')
@@ -14,77 +16,56 @@ describe('stageDraftPrompt', () => {
     expect(prompt).toContain('A: The maintainer, and nobody else.')
   })
 
-  it('shows the milestone format that the parser reads', () => {
-    expect(prompt).toContain('### M1: <the name of the first milestone the person asked for>')
-    expect(prompt).toContain('#### D1.1: <one deliverable that gets that milestone to its end>')
-    expect(prompt).toContain('- Acceptance criteria:')
-    expect(prompt).toContain(
-      '<a condition that is true once this deliverable is done, in the third person or the imperative>',
-    )
+  it.each([
+    { rules: 'the rules for every stage', text: '<rules>\n# Rules for every stage\n</rules>' },
+    { rules: 'the stage file', text: '### W1 — Who\nThe people affected.\n</rules>' },
+  ])('has $rules', ({ text }) => {
+    expect(prompt).toContain(text)
   })
 
-  it('asks for an acceptance line that states a condition someone can check', () => {
-    expect(prompt).toContain(
-      'Every acceptance line states a condition someone could check once the deliverable is done, in the third person or the imperative',
-    )
+  it('leaves out the rules for writing questions', () => {
+    expect(prompt).not.toContain('# Interviewing')
   })
 
-  it('forbids the first person in an acceptance line', () => {
-    expect(prompt).toContain('no acceptance line carries "I", "we", "my", "our" or "us"')
-  })
-
-  it('forbids a delivery plan that cites a record that does not exist', () => {
-    expect(prompt).toContain(
-      'Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist.',
-    )
-  })
-
-  it('forbids a problem definition that cites a record that does not exist', () => {
-    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
-      'A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there',
-    )
-  })
-
-  it('asks for one milestone heading per milestone the person named', () => {
-    expect(prompt).toContain('One `### M<n>` heading per milestone the person named')
-    expect(prompt).toContain('If they named two, the plan has two.')
-  })
+  it.each<PlanningStage>(['problem-definition', 'architecture', 'delivery-planning'])(
+    'refers to the structure and the check in the stage file of %s',
+    (stage) => {
+      expect(promptOf(stage)).toContain(
+        'Give it the structure under "The document" in the stage file. Then compare your draft with "Check your draft", and correct it before you answer.',
+      )
+    },
+  )
 
   it.each([
-    { stage: 'delivery-planning', stagePrompt: prompt },
-    {
-      stage: 'problem-definition',
-      stagePrompt: stageDraftPrompt(problemDefinitionDraftBriefing()),
+    { rule: 'a question as a heading', text: 'Never use a question from the interview' },
+    { rule: 'a question label or an answer label', text: 'a label such as "Q1", "Question 1"' },
+    { rule: 'a copied answer', text: 'Never copy an answer as the text of a section.' },
+    { rule: 'a sentence about the interview', text: 'such as "Written from your 4 answers."' },
+  ])('forbids $rule', ({ text }) => {
+    expect(prompt).toContain(text)
+  })
+
+  it.each<PlanningStage>(['problem-definition', 'solution-exploration', 'prd'])(
+    'only allows paths that exist in the document of %s',
+    (stage) => {
+      expect(promptOf(stage)).toContain(
+        'Only mention a file or a folder that exists in this repository',
+      )
     },
-  ])('ends by asking for the $stage document itself as markdown', ({ stagePrompt }) => {
-    expect(stagePrompt.endsWith(DOCUMENT_ANSWER_RULE)).toBe(true)
-  })
+  )
 
-  it('does not ask for the document as a field of a JSON answer', () => {
-    expect(prompt).not.toContain('{"draft":')
-  })
+  it.each<PlanningStage>(['architecture', 'dogfooding', 'delivery-planning'])(
+    'allows a new file in the document of %s',
+    (stage) => {
+      expect(promptOf(stage)).toContain('When you mention a file that does not exist yet')
+    },
+  )
 
-  it('forbids a question of the interview as a heading', () => {
-    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
-      'Never make a question above a heading, in its own words or in yours',
-    )
-  })
-
-  it('forbids a question label or an answer label', () => {
-    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
-      'never write a "Q1", "Question 1" or "A:" label',
-    )
-  })
-
-  it('forbids an answer that is copied out as the body of a section', () => {
-    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
-      'it is never a section body copied out as the person typed it',
-    )
-  })
-
-  it('forbids an opening line about the interview', () => {
-    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
-      'Do not open with a line about the interview, such as "Written from your 4 answers."',
-    )
+  it('ends by asking for the document itself as markdown', () => {
+    expect(
+      prompt.endsWith(
+        'Answer with the document itself, as markdown: no JSON around it, no code fence, and no sentence before or after it.',
+      ),
+    ).toBe(true)
   })
 })

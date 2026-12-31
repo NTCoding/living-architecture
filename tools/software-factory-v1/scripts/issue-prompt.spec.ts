@@ -14,7 +14,10 @@ describe('issuePrompt', () => {
   it.each([
     { part: 'the rules for an issue', text: 'The rules for an issue.' },
     { part: 'the deliverable', text: '- The store opens an empty file.' },
-    { part: 'the path of each document', text: '- `prdPath`: planning/role-cache/PRD.md' },
+    {
+      part: 'the path of each document',
+      text: '<document type="prd" file="planning/role-cache/PRD.md">',
+    },
     { part: 'the last line of a long document', text: 'The last line.' },
     { part: 'the milestone line', text: milestoneLineOf(issueBriefing()) },
   ])('has $part', ({ text }) => {
