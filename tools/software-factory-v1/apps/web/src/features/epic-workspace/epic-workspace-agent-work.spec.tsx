@@ -89,7 +89,7 @@ describe('FactoryApp epic workspace agent work', () => {
     render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
 
     expect(
-      await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · PREPARING'),
+      await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · QUESTIONS'),
     ).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Send the answers' })).toBeInTheDocument()
     expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()

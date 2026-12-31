@@ -48,7 +48,7 @@ function ThreadStatusWord({
   if (isDetached) {
     return (
       <span className="shrink-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-amber-ink)] uppercase">
-        PASSAGE GONE
+        PASSAGE CHANGED
       </span>
     )
   }

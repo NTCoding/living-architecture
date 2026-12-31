@@ -181,10 +181,10 @@ describe('CommentThreadsMargin', () => {
     expect(screen.queryByLabelText('Reply to T-01')).not.toBeInTheDocument()
   })
 
-  it('marks a detached thread PASSAGE GONE', () => {
+  it('marks a detached thread PASSAGE CHANGED', () => {
     renderMargin({ threads: [thread({ anchorState: 'detached' })] })
 
-    expect(screen.getByText('PASSAGE GONE')).toBeInTheDocument()
+    expect(screen.getByText('PASSAGE CHANGED')).toBeInTheDocument()
   })
 
   it('tells assistive technology that a thread is detached from its passage', () => {

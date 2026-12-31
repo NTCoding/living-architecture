@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -7,6 +7,7 @@ import { isGitPrdLegacyDirectoryName } from '@software-factory/planning-use-case
 import { agentCommandOf, trackerArgumentsOf } from './agent-command'
 import { DEMO_EPIC_SLUG } from './demo-comment-threads'
 import { factoryFullPlanOf, type FactoryFullPlan } from './factory-full-plan'
+import { launchedProcessOf, type LaunchedFactoryProcess } from './launched-factory-process'
 import { requireReadablePlanningDirectoryOf } from './planning-directory'
 import { sandboxPathsIn, seedSandboxIn } from './seed-sandbox'
 
@@ -59,12 +60,6 @@ export interface FactoryFullCommand {
   readonly environment: Readonly<Record<string, string>>
   readonly workingDirectory: string
   readonly startsChildProcesses: boolean
-}
-
-/** @riviere-role main */
-export interface LaunchedFactoryProcess {
-  readonly stop: () => void
-  readonly whenStopped: (listener: (exitCode: number) => void) => void
 }
 
 /** @riviere-role main */
@@ -227,45 +222,6 @@ export function epicDirectoriesIn(artifactsDirectory: string): readonly string[]
     .map((entry) => entry.name)
     .filter((name) => !name.startsWith('.') && !isGitPrdLegacyDirectoryName(name))
     .sort((earlier, later) => earlier.localeCompare(later))
-}
-
-/**
- * The handle the run stops a started process with, and the code it reports when that process stops.
- * Ctrl-C stops the run, stops the processes the run started and frees the port, and pnpm prints its
- * own lifecycle line and exit code because pnpm is the process the terminal interrupted. A child
- * killed by a signal reaches this process with no code of its own, and it is reported as the failure
- * it is, because a crash must not read as a stop that was asked for. A child that starts processes
- * of its own, Vite and the esbuild it runs, is spawned as the leader of its own group, so stopping
- * it is one signal to the group and nothing it started outlives the run.
- * @riviere-role main
- */
-export function launchedProcessOf(
-  child: ChildProcess,
-  startsChildProcesses: boolean,
-): LaunchedFactoryProcess {
-  return {
-    stop: () => {
-      if (hasAlreadyStopped(child)) {
-        return
-      }
-      const pid = child.pid
-      if (pid !== undefined) {
-        process.kill(startsChildProcesses ? -pid : pid, 'SIGTERM')
-      }
-    },
-    whenStopped: (listener) => {
-      child.on('exit', (exitCode) => listener(exitCode ?? 1))
-    },
-  }
-}
-
-/**
- * Whether a process the run started has already ended. Ctrl-C stops everything the run started, and
- * the stop of the BFF ends the run through the same handler, so one process is stopped twice: the
- * second stop must do nothing rather than signal a pid the system has already given away.
- */
-function hasAlreadyStopped(child: ChildProcess): boolean {
-  return child.exitCode !== null || child.signalCode !== null
 }
 
 function agentCommandsOf(plan: FactoryFullPlan): readonly FactoryFullCommand[] {

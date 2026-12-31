@@ -1,6 +1,6 @@
 import type { PlanningStageRailRow } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { agentPhaseLabel, stagePhaseLabel } from './stage-phase-label'
+import { phaseLabel, stagePhaseLabel } from './stage-phase-label'
 
 function railRow(overrides: Partial<PlanningStageRailRow>): PlanningStageRailRow {
   return {
@@ -30,18 +30,18 @@ const PLANNING_COMPLETE_ROW = railRow({
 })
 
 describe('stagePhaseLabel', () => {
-  it('returns DRAFTING for a stage that is drafting', () => {
-    expect(stagePhaseLabel(railRow({ phase: { status: 'drafting' } }))).toBe('DRAFTING')
+  it('returns REVIEW for a stage with a finished draft', () => {
+    expect(stagePhaseLabel(railRow({ phase: { status: 'drafting' } }))).toBe('REVIEW')
   })
 
-  it('returns PREPARING for a stage that waits for the answers of the reader', () => {
+  it('returns QUESTIONS for a stage that waits for the answers of the reader', () => {
     expect(
       stagePhaseLabel(
         railRow({
           phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
         }),
       ),
-    ).toBe('PREPARING')
+    ).toBe('QUESTIONS')
   })
 
   it('returns undefined for a drafting stage that writes no document', () => {
@@ -57,26 +57,26 @@ describe('stagePhaseLabel', () => {
   })
 })
 
-describe('agentPhaseLabel', () => {
-  it('returns PREPARING while the questionnaire waits for the reader', () => {
+describe('phaseLabel', () => {
+  it('returns QUESTIONS while the questionnaire waits for the reader', () => {
     expect(
-      agentPhaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }),
-    ).toBe('PREPARING')
+      phaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }),
+    ).toBe('QUESTIONS')
   })
 
   it('returns PREPARING while the agent prepares the questionnaire', () => {
     expect(
-      agentPhaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }),
+      phaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }),
     ).toBe('PREPARING')
   })
 
   it('returns DRAFTING while the agent prepares the first draft', () => {
     expect(
-      agentPhaseLabel({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }),
+      phaseLabel({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }),
     ).toBe('DRAFTING')
   })
 
-  it('returns DRAFTING once the draft is written', () => {
-    expect(agentPhaseLabel({ status: 'drafting' })).toBe('DRAFTING')
+  it('returns REVIEW once the draft is written', () => {
+    expect(phaseLabel({ status: 'drafting' })).toBe('REVIEW')
   })
 })

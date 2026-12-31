@@ -12,13 +12,15 @@ const PREPARING_PHASE_LABELS: Readonly<Record<PlanningPreparation, string>> = {
 
 /**
  * @riviere-role ui-state-hook
- * The one word for the work the agent is doing in an agent phase. A stage asking questions is
- * preparing whatever the agent's work is; a stage with nothing left to ask is drafting, because
- * the draft is all the agent has left to do.
+ * The one word for what happens in a phase, chosen so that the person sees whose turn it is.
+ * QUESTIONS and REVIEW wait for the person. PREPARING and DRAFTING are the agent's own work.
  */
-export function agentPhaseLabel(phase: PlanningStagePhase): string {
+export function phaseLabel(phase: PlanningStagePhase): string {
   if (phase.status === 'drafting') {
-    return 'DRAFTING'
+    return 'REVIEW'
+  }
+  if (phase.waitingOn === 'you') {
+    return 'QUESTIONS'
   }
   return PREPARING_PHASE_LABELS[phase.preparation]
 }
@@ -36,5 +38,5 @@ export function stagePhaseLabel(row: PlanningStageRailRow): string | undefined {
   if (row.documentType === undefined && row.phase.status === 'drafting') {
     return undefined
   }
-  return agentPhaseLabel(row.phase)
+  return phaseLabel(row.phase)
 }

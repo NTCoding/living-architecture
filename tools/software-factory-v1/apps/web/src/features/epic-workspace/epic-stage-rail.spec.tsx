@@ -90,7 +90,7 @@ describe('EpicStageRail', () => {
     renderRail()
 
     expect(
-      within(screen.getByRole('button', { name: /PRD/ })).getByText('DRAFTING'),
+      within(screen.getByRole('button', { name: /PRD/ })).getByText('REVIEW'),
     ).toBeInTheDocument()
   })
 
@@ -100,7 +100,7 @@ describe('EpicStageRail', () => {
     expect(screen.getByRole('button', { name: /PRD/ })).toHaveAttribute('aria-current', 'step')
   })
 
-  it('shows PREPARING on the current stage while it is being prepared', () => {
+  it('shows QUESTIONS on the current stage while it waits for the answers of the reader', () => {
     const preparingRow = railRow(
       'problem-definition',
       1,
@@ -113,7 +113,7 @@ describe('EpicStageRail', () => {
     renderRail([preparingRow, ...ROWS.slice(1)], 'problem-definition')
 
     expect(
-      within(screen.getByRole('button', { name: /Problem definition/ })).getByText('PREPARING'),
+      within(screen.getByRole('button', { name: /Problem definition/ })).getByText('QUESTIONS'),
     ).toBeInTheDocument()
   })
 
@@ -126,7 +126,7 @@ describe('EpicStageRail', () => {
 
     const current = screen.getByRole('button', { name: /Task creation/ })
 
-    expect(within(current).queryByText('DRAFTING')).not.toBeInTheDocument()
+    expect(within(current).queryByText('REVIEW')).not.toBeInTheDocument()
     expect(within(current).getByText('·')).toBeInTheDocument()
   })
 

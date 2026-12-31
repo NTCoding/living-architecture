@@ -123,7 +123,7 @@ describe('StageGateBar', () => {
   it('reads the number, the name, the phase of the stage', () => {
     renderGateBar(railRow({ phase: DRAFTING }))
 
-    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · DRAFTING')).toBeInTheDocument()
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · REVIEW')).toBeInTheDocument()
   })
 
   it('names the file of the document the stage writes', () => {
@@ -141,7 +141,7 @@ describe('StageGateBar', () => {
   it('counts the stages it is given', () => {
     renderGateBar(railRow({ phase: PREPARING_QUESTIONNAIRE }), { stageCount: 3 })
 
-    expect(screen.getByText('STAGE 4 OF 3 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
+    expect(screen.getByText('STAGE 4 OF 3 · ARCHITECTURE · QUESTIONS')).toBeInTheDocument()
   })
 
   it('names no phase on a stage that has none', () => {
@@ -162,7 +162,7 @@ describe('StageGateBar', () => {
     )
 
     expect(screen.getByText('STAGE 7 OF 8 · TASK CREATION')).toBeInTheDocument()
-    expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
+    expect(screen.queryByText(/REVIEW/u)).not.toBeInTheDocument()
   })
 
   it('names no file on a stage that writes no document', () => {

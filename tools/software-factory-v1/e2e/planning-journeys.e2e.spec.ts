@@ -85,7 +85,7 @@ describe('Planning journeys', () => {
     const plate = page.getByTestId('thread-card-T-02')
     await plate.getByText('amber pulsing badge in the left rail').waitFor()
 
-    expect((await plate.innerText()).toLowerCase()).toContain('passage gone')
+    expect((await plate.innerText()).toLowerCase()).toContain('passage changed')
   })
 
   it('shows a factory-plan reply in the open page without a reload', async () => {

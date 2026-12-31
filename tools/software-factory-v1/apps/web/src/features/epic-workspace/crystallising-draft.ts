@@ -6,7 +6,7 @@ import type {
 import { resolveAgentPreparing } from './agent-preparing'
 import { readDocumentHeadings } from './document-outline'
 import { planningDocumentLabel } from './planning-document-labels'
-import { agentPhaseLabel } from './stage-phase-label'
+import { phaseLabel } from './stage-phase-label'
 
 interface CrystallisingDraftInput {
   readonly row: PlanningStageRailRow | undefined
@@ -68,7 +68,7 @@ export function resolveCrystallisingDraft(
   if (preparing.preparation === 'github-issues') {
     return undefined
   }
-  const signalLabel = agentPhaseLabel(preparing)
+  const signalLabel = phaseLabel(preparing)
   return {
     heading: input.activeDocument?.title ?? asHeading(planningDocumentLabel(documentType)),
     subLabel: PREPARING_SUB_LABELS[preparing.preparation],

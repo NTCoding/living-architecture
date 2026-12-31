@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { launchedProcessOf } from './serve-factory'
+import { launchedProcessOf } from './launched-factory-process'
 
 function stoppedCodeOf(launched: {
   readonly whenStopped: (listener: (exitCode: number) => void) => void
@@ -43,6 +43,18 @@ describe('launchedProcessOf', () => {
   it('does not throw when it stops a process that has already exited', async () => {
     const launched = launchedProcessOf(spawn(process.execPath, ['-e', 'process.exit(0)']), false)
     await stoppedCodeOf(launched)
+
+    expect(() => {
+      launched.stop()
+    }).not.toThrow()
+  })
+
+  it('does not throw when the leader of a process group ended a moment before the stop', () => {
+    const launched = launchedProcessOf(
+      spawn(process.execPath, ['-e', 'process.exit(0)'], { detached: true }),
+      true,
+    )
+    spawnSync(process.execPath, ['-e', 'setTimeout(() => undefined, 1000)'])
 
     expect(() => {
       launched.stop()

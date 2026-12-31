@@ -54,16 +54,16 @@ describe('FactoryApp stage questionnaire card', () => {
     expect(within(card).getByText(/^\d+ questions · \d+ answered$/u).tagName).toBe('P')
   })
 
-  it('moves the stage to DRAFTING once the reader sent every answer', async () => {
+  it('moves the stage to REVIEW once the reader sent every answer', async () => {
     const user = userEvent.setup()
     const card = await openQuestionnaireCard()
 
     await sendEveryAnswer(user, card)
 
     expect(
-      await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · DRAFTING'),
+      await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · REVIEW'),
     ).toBeInTheDocument()
-    expect(screen.getByText('DRAFTING')).toBeInTheDocument()
+    expect(screen.getByText('REVIEW')).toBeInTheDocument()
   })
 
   it('offers no Send the answers button once the reader sent every answer', async () => {
@@ -72,7 +72,7 @@ describe('FactoryApp stage questionnaire card', () => {
 
     await sendEveryAnswer(user, card)
 
-    await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · DRAFTING')
+    await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · REVIEW')
     expect(screen.queryByRole('button', { name: 'Send the answers' })).not.toBeInTheDocument()
   })
 })
