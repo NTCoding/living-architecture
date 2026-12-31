@@ -1,9 +1,7 @@
-import path from 'node:path'
 import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
   PLANNING_STAGES,
   PlanningQuestionRounds,
-  type AgentFirstAttempt,
   type AnsweredPlanningQuestion,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
@@ -14,10 +12,10 @@ import {
 import type {
   CreateCommentThread,
   EpicWorkspaceQueryModel,
+  PublishPlanningStageQuestions,
   RecordAgentEdit,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
-import { writeGitPrdQuestionsFiles } from '@software-factory/planning-use-cases/node'
 import { servedAndCompleted, type AgentRequestCompletion } from './agent-request-completion'
 import { openingFirstAttempt } from './mock-agent-questions'
 import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './model-stage-writing'
@@ -73,12 +71,12 @@ export type StageMove = 'opening round' | 'follow-up round' | 'draft'
 
 /**
  * What one stage's work needs: where its questions and documents are written, when the run says it
- * is, the instruction the maintainer workflow wrote for it, and the commands that record it.
+ * is, the instruction in its stage file, and the commands that record it.
  */
 export interface StageWorkPorts extends AgentRequestCompletion {
-  readonly artifactsDirectory: string
   readonly nowIso: string
   readonly stageInstructionsDirectory: string
+  readonly publishQuestions: Pick<PublishPlanningStageQuestions, 'execute'>
   readonly writeDocument: Pick<WritePlanningDocument, 'execute'>
   readonly createCommentThread: Pick<CreateCommentThread, 'execute'>
   readonly recordAgentEdit: Pick<RecordAgentEdit, 'execute'>
@@ -127,9 +125,8 @@ function writtenMarkdownOf(document: PlanningDocumentSnapshot | undefined): stri
 
 /**
  * The stage of this epic that has work the agent can write now, or nothing when the stage asks
- * nothing or has already written its document. A stage the maintainer workflow writes no stage file
- * for is task creation or planning complete: it asks nothing and produces no document, so it is no
- * work for the agent, whatever it is standing in for.
+ * nothing or has already written its document. A stage without a stage file is task creation or
+ * planning complete: it asks nothing and produces no document, so it is no work for the agent.
  */
 function stageUnderWorkOf(
   epicSlug: string,
@@ -281,24 +278,6 @@ function answersSentRequestOf(working: StageUnderWork): {
   return { epicSlug: working.epicSlug, job: 'answers-sent', stage: working.stage }
 }
 
-async function writeQuestionsFile(input: {
-  readonly pending: StageWorkPending
-  readonly ports: StageWorkPorts
-  readonly firstAttempt: AgentFirstAttempt | undefined
-  readonly questions: readonly PlanningQuestion[]
-}): Promise<void> {
-  const { epicSlug, stage } = input.pending.working
-  await writeGitPrdQuestionsFiles(path.join(input.ports.artifactsDirectory, epicSlug), [
-    {
-      epicSlug,
-      stage,
-      updatedAt: input.ports.nowIso,
-      ...(input.firstAttempt === undefined ? {} : { firstAttempt: input.firstAttempt }),
-      questions: input.questions,
-    },
-  ])
-}
-
 /**
  * The stage's opening round, asked and written down. The questions are the agent's own reading of
  * the work before it, so the file the page reads holds the first attempt beside them.
@@ -311,11 +290,12 @@ export async function writeOpeningRound(input: {
 }): Promise<string> {
   const briefing = stageQuestionBriefingOf(input.pending)
   const questions = await input.stageWriting.openingQuestions(briefing)
-  await writeQuestionsFile({
-    pending: input.pending,
-    ports: input.ports,
-    firstAttempt: briefing.firstAttempt,
+  await input.ports.publishQuestions.execute({
+    epicSlug: input.pending.working.epicSlug,
+    stage: input.pending.working.stage,
     questions,
+    firstAttempt: briefing.firstAttempt,
+    nowIso: input.ports.nowIso,
   })
   return servedAndCompleted(
     input.ports,
@@ -326,8 +306,7 @@ export async function writeOpeningRound(input: {
 
 /**
  * The stage's follow-up round, written beside the round it follows. The questions it was given are
- * carried through the file as they were sent, so a reader sees both rounds in the order they were
- * asked.
+ * published again beside the new ones, so a reader sees both rounds in the order they were asked.
  * @riviere-role main
  */
 export async function writeFollowUpRound(input: {
@@ -335,11 +314,11 @@ export async function writeFollowUpRound(input: {
   readonly ports: StageWorkPorts
   readonly followUps: readonly PlanningQuestion[]
 }): Promise<string> {
-  await writeQuestionsFile({
-    pending: input.pending,
-    ports: input.ports,
-    firstAttempt: undefined,
+  await input.ports.publishQuestions.execute({
+    epicSlug: input.pending.working.epicSlug,
+    stage: input.pending.working.stage,
     questions: [...input.pending.questions, ...input.followUps],
+    nowIso: input.ports.nowIso,
   })
   return servedAndCompleted(
     input.ports,

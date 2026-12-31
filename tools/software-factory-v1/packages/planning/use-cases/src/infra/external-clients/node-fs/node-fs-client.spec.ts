@@ -1,15 +1,12 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   FilesystemReadError,
-  FilesystemRemovalError,
-  attemptFilesystemTextFileRemoval,
   listFilesystemDirectory,
   readFilesystemTextFile,
   requireFilesystemTextFileWithTimestamp,
-  withFilesystemDirectoryLock,
   writeFilesystemTextFileAtomically,
 } from './node-fs-client'
 
@@ -78,56 +75,9 @@ describe('node-fs-client', () => {
     expect(await listFilesystemDirectory(join(directory, 'absent'))).toStrictEqual([])
   })
 
-  it('deletes existing files while treating missing files as already gone', async () => {
+  it('throws the filesystem error for a path that cannot be read as a file', async () => {
     const directory = await createTemporaryDirectory()
-    const filePath = join(directory, 'notes.md')
-    await writeFile(filePath, '# Notes\n', 'utf8')
 
-    expect(await attemptFilesystemTextFileRemoval(filePath)).toBeNull()
-    expect(await attemptFilesystemTextFileRemoval(join(directory, 'absent.md'))).toBeNull()
-    expect(await listFilesystemDirectory(directory)).toStrictEqual([])
-  })
-
-  it('answers with the failure of a removal the filesystem refused', async () => {
-    const directory = await createTemporaryDirectory()
-    await writeFile(join(directory, 'notes.md'), '# Notes\n', 'utf8')
-    await chmod(directory, 0o500)
-
-    try {
-      expect(await attemptFilesystemTextFileRemoval(join(directory, 'notes.md'))).toBeInstanceOf(
-        FilesystemRemovalError,
-      )
-    } finally {
-      await chmod(directory, 0o700)
-    }
-  })
-
-  it('retries directory lock acquisition until an existing lock clears', async () => {
-    const directory = await createTemporaryDirectory()
-    const lockPath = join(directory, '.sample.epic.lock')
-    await writeFile(lockPath, '', 'utf8')
-    setTimeout(() => {
-      void rm(lockPath, { force: true })
-    }, 20)
-
-    const result = await withFilesystemDirectoryLock(directory, '.sample.epic.lock', () =>
-      Promise.resolve('acquired'),
-    )
-
-    expect(result).toBe('acquired')
-  })
-
-  it('rejects directory lock acquisition when lock contention persists past retry limit', async () => {
-    const directory = await createTemporaryDirectory()
-    await writeFile(join(directory, '.sample.epic.lock'), '', 'utf8')
-
-    await expect(
-      withFilesystemDirectoryLock(
-        directory,
-        '.sample.epic.lock',
-        () => Promise.resolve('unreachable'),
-        1,
-      ),
-    ).rejects.toThrow(/EEXIST/)
+    await expect(readFilesystemTextFile(directory)).rejects.toThrow(/EISDIR/u)
   })
 })

@@ -17,6 +17,7 @@ import {
   EpicRepository,
   EpicWorkspaceLoader,
   GetEpicWorkspace,
+  PublishPlanningStageQuestions,
   RecordAgentEdit,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
@@ -210,8 +211,8 @@ async function pendingStageWorkIn(seeded: SeededStage): Promise<StageWorkPending
 function portsOf(seeded: SeededStage): StageWorkPorts {
   const epics = new EpicRepository(seeded.storage)
   return {
-    artifactsDirectory: seeded.artifactsDirectory,
     nowIso: '2026-12-04T09:05:00.000Z',
+    publishQuestions: new PublishPlanningStageQuestions(epics),
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
     writeDocument: new WritePlanningDocument(epics),
     createCommentThread: new CreateCommentThread(epics),

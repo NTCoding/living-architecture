@@ -7,10 +7,8 @@ import {
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { z } from 'zod'
-import {
-  readFilesystemTextFile,
-  writeFilesystemTextFileAtomically,
-} from '../../../../infra/external-clients/node-fs/node-fs-client'
+import { readFilesystemTextFile } from '../../../../infra/external-clients/node-fs/node-fs-client'
+import type { FilesystemFileChange } from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import { GitPrdFileContentError } from './git-prd-file-content-error'
 
 const THREADS_FILE_NAME = 'threads.yml'
@@ -92,18 +90,15 @@ export async function readGitPrdThreadsFile(directoryPath: string): Promise<GitP
 }
 
 /** @riviere-role data-access-storage */
-export async function writeGitPrdThreadsFile(
-  directoryPath: string,
-  threadsFile: GitPrdThreadsFile,
-): Promise<void> {
-  await writeFilesystemTextFileAtomically(
-    join(directoryPath, THREADS_FILE_NAME),
-    stringifyYaml(
+export function gitPrdThreadsFileChange(threadsFile: GitPrdThreadsFile): FilesystemFileChange {
+  return {
+    relativePath: THREADS_FILE_NAME,
+    content: stringifyYaml(
       {
         threads: threadsFile.threads.map((thread) => ({ ...thread })),
         agentEdits: threadsFile.agentEdits.map((notice) => ({ ...notice })),
       },
       { lineWidth: 0 },
     ),
-  )
+  }
 }

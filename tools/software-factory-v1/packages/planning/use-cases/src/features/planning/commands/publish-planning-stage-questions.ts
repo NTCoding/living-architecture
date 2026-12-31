@@ -1,4 +1,5 @@
 import type {
+  AgentFirstAttempt,
   PlanningQuestion,
   PlanningStage,
   PlanningStageQuestions,
@@ -10,6 +11,7 @@ export interface PublishPlanningStageQuestionsInput {
   readonly epicSlug: string
   readonly stage: PlanningStage
   readonly questions: readonly PlanningQuestion[]
+  readonly firstAttempt?: AgentFirstAttempt | undefined
   readonly nowIso?: string
 }
 
@@ -30,6 +32,7 @@ export class PublishPlanningStageQuestions {
     const stageQuestions = epic.publishStageQuestions({
       stage: input.stage,
       questions: input.questions,
+      firstAttempt: input.firstAttempt,
       nowIso,
     })
     await this.epics.save(epic)

@@ -1,7 +1,6 @@
 import {
   DocumentRevision,
   PLANNING_DOCUMENT_TYPES,
-  type DocumentStatus,
   type EpicSnapshot,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
@@ -9,15 +8,23 @@ import {
 import { join } from 'node:path'
 import {
   readGitPrdAgentRequestsFile,
-  writeGitPrdAgentRequestsFile,
+  gitPrdAgentRequestsFileChange,
 } from './git-prd-agent-requests-file'
 import {
-  FilesystemRemovalError,
+  filesystemPathExists,
   listFilesystemDirectory,
   requireFilesystemTextFileWithTimestamp,
-  withFilesystemDirectoryLock,
-  writeFilesystemTextFileAtomically,
 } from '../../../../infra/external-clients/node-fs/node-fs-client'
+import {
+  withFilesystemDirectoryLock,
+  type DirectoryLockLocation,
+} from '../../../../infra/external-clients/node-fs/node-fs-directory-lock'
+import {
+  readFilesystemFileSet,
+  replaceFilesystemFileSet,
+  restoreInterruptedFilesystemFileSet,
+  type FilesystemFileSet,
+} from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import {
   buildGitPrdLegacyRecord,
   readGitPrdMarkdownHeading,
@@ -31,17 +38,9 @@ import {
   resolveGitPrdMarkdownFileName,
   slugifyGitPrdFileName,
 } from './git-prd-layout'
-import {
-  readGitPrdMarkerFile,
-  writeGitPrdMarkerFile,
-  type GitPrdMarkerDocument,
-} from './git-prd-marker-file'
-import {
-  readGitPrdQuestionsFiles,
-  removeGitPrdQuestionsFilesExceptStages,
-  writeGitPrdQuestionsFiles,
-} from './git-prd-questions-file'
-import { readGitPrdThreadsFile, writeGitPrdThreadsFile } from './git-prd-threads-file'
+import { readGitPrdMarkerFile, gitPrdMarkerFileChange } from './git-prd-marker-file'
+import { gitPrdQuestionsFileChanges, readGitPrdQuestionsFiles } from './git-prd-questions-file'
+import { gitPrdThreadsFileChange, readGitPrdThreadsFile } from './git-prd-threads-file'
 import {
   computeEpicRecordRevision,
   StorageDuplicateEpicError,
@@ -54,11 +53,6 @@ import {
 /** @riviere-role data-access-model */
 export interface GitPrdStorageOptions {
   readonly artifactsDirectory: string
-  readonly reportQuestionsFileRemovalFailure?: ((error: FilesystemRemovalError) => void) | undefined
-}
-
-function reportQuestionsFileRemovalFailureToStderr(error: FilesystemRemovalError): void {
-  console.error(error.message)
 }
 
 interface GitPrdLegacyFile {
@@ -70,14 +64,6 @@ interface GitPrdLegacyFile {
 
 interface GitPrdLoadedDocument {
   readonly snapshot: PlanningDocumentSnapshot
-}
-
-interface GitPrdMarkerDocumentDraft {
-  readonly docType: PlanningDocumentType
-  readonly fileName: string
-  readonly title: string
-  readonly status: DocumentStatus
-  readonly updatedAt: string
 }
 
 const FALLBACK_TIMESTAMP = '1970-01-01T00:00:00.000Z'
@@ -191,16 +177,22 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
       ...new Set([...epicDirectoryNames, ...legacyFiles.map((file) => file.slug)]),
     ].sort((first, second) => first.localeCompare(second))
     const epicDirectoryNameSet = new Set(epicDirectoryNames)
-    return Promise.all(
+    const records = await Promise.all(
       epicSlugs.map((slug, position) =>
-        this.readRecordForSlug(
-          slug,
-          epicCodeForPosition(position),
-          legacyFiles,
-          epicDirectoryNameSet,
-        ),
+        readFilesystemFileSet({
+          fileSet: this.epicFileSetOf(slug),
+          read: () =>
+            this.readRecordForSlug(
+              slug,
+              epicCodeForPosition(position),
+              legacyFiles,
+              epicDirectoryNameSet,
+            ),
+          waitForChangeInProgress: () => this.settleSaveInProgress(slug),
+        }),
       ),
     )
+    return records.filter((record) => record !== null)
   }
 
   async getEpicRecord(slug: string): Promise<StoredEpicRecord | null> {
@@ -209,13 +201,33 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
   }
 
   async saveEpicRecord(record: StoredEpicRecord, mode: SaveEpicRecordMode): Promise<void> {
-    const directoryPath = join(this.options.artifactsDirectory, record.epic.slug)
+    const fileSet = this.epicFileSetOf(record.epic.slug)
     return this.enqueueWrite(record.epic.slug, () =>
-      withFilesystemDirectoryLock(
-        this.options.artifactsDirectory,
-        `.${record.epic.slug}.epic.lock`,
-        () => this.saveLockedEpicRecord(record, mode, directoryPath),
-      ),
+      withFilesystemDirectoryLock(this.epicLockOf(record.epic.slug), async () => {
+        await restoreInterruptedFilesystemFileSet(fileSet)
+        await this.saveLockedEpicRecord(record, mode, fileSet)
+      }),
+    )
+  }
+
+  private epicFileSetOf(slug: string): FilesystemFileSet {
+    return {
+      directoryPath: join(this.options.artifactsDirectory, slug),
+      journalPath: join(this.options.artifactsDirectory, `.${slug}.epic.undo.json`),
+    }
+  }
+
+  private epicLockOf(slug: string): DirectoryLockLocation {
+    return { lockDirectory: this.options.artifactsDirectory, lockFileName: `.${slug}.epic.lock` }
+  }
+
+  /**
+   * Waits for a save that is still running. A save whose process stopped halfway is undone instead,
+   * so the epic is read as it was before that save.
+   */
+  private settleSaveInProgress(slug: string): Promise<void> {
+    return withFilesystemDirectoryLock(this.epicLockOf(slug), () =>
+      restoreInterruptedFilesystemFileSet(this.epicFileSetOf(slug)),
     )
   }
 
@@ -237,8 +249,9 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
   private async saveLockedEpicRecord(
     record: StoredEpicRecord,
     mode: SaveEpicRecordMode,
-    directoryPath: string,
+    fileSet: FilesystemFileSet,
   ): Promise<void> {
+    const { directoryPath } = fileSet
     const existing = await this.getEpicRecord(record.epic.slug)
     if (mode.kind === 'create-new' && existing !== null) {
       throw new StorageDuplicateEpicError(record.epic.slug)
@@ -251,54 +264,41 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
       assertGitPrdDocumentRevisions(existing, mode.expectedDocumentRevisions)
     }
     const existingFileNames = listFileNames(await listFilesystemDirectory(directoryPath))
-    const markerDocuments: GitPrdMarkerDocumentDraft[] = []
-    for (const document of record.documents) {
-      const fileName =
+    const documentFiles = record.documents.map((document) => ({
+      document,
+      fileName:
         resolveGitPrdMarkdownFileName(document.docType, existingFileNames) ??
-        resolveGitPrdCanonicalMarkdownFileName(document.docType)
-      await writeFilesystemTextFileAtomically(join(directoryPath, fileName), document.markdown)
-      markerDocuments.push({
-        docType: document.docType,
-        fileName,
-        title: document.title,
-        status: document.status,
-        updatedAt: document.updatedAt,
-      })
-    }
-    await writeGitPrdThreadsFile(directoryPath, {
-      threads: record.threads,
-      agentEdits: record.agentEdits,
-    })
-    await writeGitPrdQuestionsFiles(directoryPath, record.questions)
-    await removeGitPrdQuestionsFilesExceptStages({
-      directoryPath,
-      keptStages: record.questions.map((questions) => questions.stage),
-      reportFileRemovalFailure:
-        this.options.reportQuestionsFileRemovalFailure ?? reportQuestionsFileRemovalFailureToStderr,
-    })
-    await writeGitPrdAgentRequestsFile(directoryPath, record.agentRequests)
+        resolveGitPrdCanonicalMarkdownFileName(document.docType),
+    }))
     const existingMarker = await readGitPrdMarkerFile(directoryPath, record.epic.slug)
-    await writeGitPrdMarkerFile(directoryPath, {
-      slug: record.epic.slug,
-      code: record.epic.code,
-      title: record.epic.title,
-      summary: record.epic.summary,
-      stage: record.epic.stage,
-      archiveState: record.epic.archiveState,
-      updatedAt: record.epic.updatedAt,
-      githubMilestone: record.epic.githubMilestone,
-      githubIssueNumbers: record.epic.githubIssueNumbers,
-      documents: markerDocuments.map(
-        (document): GitPrdMarkerDocument => ({
+    await replaceFilesystemFileSet(fileSet, [
+      ...documentFiles.map(({ document, fileName }) => ({
+        relativePath: fileName,
+        content: document.markdown,
+      })),
+      gitPrdThreadsFileChange({ threads: record.threads, agentEdits: record.agentEdits }),
+      ...(await gitPrdQuestionsFileChanges(directoryPath, record.questions)),
+      gitPrdAgentRequestsFileChange(record.agentRequests),
+      gitPrdMarkerFileChange({
+        slug: record.epic.slug,
+        code: record.epic.code,
+        title: record.epic.title,
+        summary: record.epic.summary,
+        stage: record.epic.stage,
+        archiveState: record.epic.archiveState,
+        updatedAt: record.epic.updatedAt,
+        githubMilestone: record.epic.githubMilestone,
+        githubIssueNumbers: record.epic.githubIssueNumbers,
+        documents: documentFiles.map(({ document, fileName }) => ({
           docType: document.docType,
-          fileName: document.fileName,
+          fileName,
           title: document.title,
           status: document.status,
           updatedAt: document.updatedAt,
-        }),
-      ),
-      unknownFields: existingMarker?.unknownFields ?? {},
-    })
+        })),
+        unknownFields: existingMarker?.unknownFields ?? {},
+      }),
+    ])
   }
 
   private async readRecordForSlug(
@@ -306,7 +306,7 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     code: string,
     legacyFiles: readonly GitPrdLegacyFile[],
     epicDirectoryNames: ReadonlySet<string>,
-  ): Promise<StoredEpicRecord> {
+  ): Promise<StoredEpicRecord | null> {
     const legacyFile = epicDirectoryNames.has(slug)
       ? undefined
       : legacyFiles.find((file) => file.slug === slug)
@@ -343,8 +343,17 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     return legacyFiles
   }
 
-  private async readDirectoryRecord(slug: string, fallbackCode: string): Promise<StoredEpicRecord> {
+  /**
+   * The epic in its own directory, or null when the save that created the directory was undone.
+   */
+  private async readDirectoryRecord(
+    slug: string,
+    fallbackCode: string,
+  ): Promise<StoredEpicRecord | null> {
     const directoryPath = join(this.options.artifactsDirectory, slug)
+    if (!filesystemPathExists(directoryPath)) {
+      return null
+    }
     const fileNames = listFileNames(await listFilesystemDirectory(directoryPath))
     const marker = await readGitPrdMarkerFile(directoryPath, slug)
     const documents = await this.readDocuments(directoryPath, slug, fileNames, marker)

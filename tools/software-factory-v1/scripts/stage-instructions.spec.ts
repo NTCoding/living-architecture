@@ -61,7 +61,7 @@ describe('stageInstructionsOf', () => {
     )
   })
 
-  it('hands the model no status line of the maintainer workflow to copy into its draft', () => {
+  it('hands the model no status line to copy into its draft', () => {
     const directory = instructionsDirectoryHolding({
       'problem-definition.md': [
         '# problem-definition',

@@ -22,6 +22,7 @@ import {
   GetEpicWorkspace,
   LinkEpicGithubIssues,
   ListEpics,
+  PublishPlanningStageQuestions,
   RecordAgentEdit,
   WritePlanningDocument,
   type EpicWorkspaceQueryModel,
@@ -114,8 +115,8 @@ export async function runMockAgentOnce(input: {
   })
   const epics = new EpicRepository(storage)
   const deps: MockAgentDependencies = {
-    artifactsDirectory: input.artifactsDirectory,
     nowIso: input.nowIso,
+    publishQuestions: new PublishPlanningStageQuestions(epics),
     writeDocument: new WritePlanningDocument(epics),
     getEpicWorkspace: new GetEpicWorkspace(new EpicWorkspaceLoader(storage)),
     createCommentThread: new CreateCommentThread(epics),

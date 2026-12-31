@@ -1,4 +1,5 @@
 import type {
+  AgentFirstAttempt,
   PlanningQuestion,
   PlanningQuestionAnswer,
   PlanningStage,
@@ -27,11 +28,16 @@ export class StageQuestions {
    * before it has read an answer, so a round of any other size is refused here rather than asked of
    * the person: a stage that opens on three questions has no way to tell the agent afterwards that
    * one was never asked. A later round is left to the answers it follows up on.
+   *
+   * The agent writes a round from the answers it read a while ago. An answer the person sent since
+   * then is kept, so publishing a round never takes an answer back.
    */
   static parsePublishedRound(input: {
     readonly epicSlug: string
     readonly stage: PlanningStage
     readonly questions: readonly PlanningQuestion[]
+    readonly firstAttempt?: AgentFirstAttempt | undefined
+    readonly alreadyAsked?: StageQuestions | undefined
     readonly nowIso: string
   }): StageQuestions {
     const openingRound = openingRoundOf(input.questions)
@@ -44,11 +50,15 @@ export class StageQuestions {
         openingQuestions.length,
       )
     }
+    const firstAttempt = input.firstAttempt ?? input.alreadyAsked?.snapshot.firstAttempt
     return new StageQuestions({
       epicSlug: input.epicSlug,
       stage: input.stage,
       updatedAt: input.nowIso,
-      questions: [...input.questions],
+      ...(firstAttempt === undefined ? {} : { firstAttempt }),
+      questions: input.questions.map(
+        (question) => input.alreadyAsked?.answeredVersionOf(question) ?? question,
+      ),
     })
   }
 
@@ -79,6 +89,12 @@ export class StageQuestions {
 
   toSnapshot(): PlanningStageQuestions {
     return this.snapshot
+  }
+
+  private answeredVersionOf(question: PlanningQuestion): PlanningQuestion | undefined {
+    return this.snapshot.questions.find(
+      (candidate) => candidate.id === question.id && candidate.answer !== undefined,
+    )
   }
 
   private answeredQuestion(answer: PlanningQuestionAnswer, nowIso: string): PlanningQuestion {

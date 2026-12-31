@@ -4,6 +4,7 @@ import {
   CompleteAgentRequest,
   CreateCommentThread,
   EpicRepository,
+  PublishPlanningStageQuestions,
   RecordAgentEdit,
   ReplyToCommentThread,
   WritePlanningDocument,
@@ -257,8 +258,8 @@ function planningEpicsIn(artifactsDirectory: string): EpicRepository {
 function stageWorkPortsOf(artifactsDirectory: string): StageWorkPorts {
   const epics = planningEpicsIn(artifactsDirectory)
   return {
-    artifactsDirectory,
     nowIso: new Date().toISOString(),
+    publishQuestions: new PublishPlanningStageQuestions(epics),
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
     writeDocument: new WritePlanningDocument(epics),
     createCommentThread: new CreateCommentThread(epics),

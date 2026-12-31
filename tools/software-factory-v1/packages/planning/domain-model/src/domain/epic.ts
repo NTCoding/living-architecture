@@ -1,6 +1,7 @@
 import {
   PLANNING_DOCUMENT_TYPES,
   type AgentEditKind,
+  type AgentFirstAttempt,
   type AgentEditNoticeSnapshot,
   type AgentRequestJob,
   type AgentRequestSnapshot,
@@ -21,14 +22,13 @@ import { AgentRequest } from './agent-request'
 import { CommentThread, CommentThreadCollection } from './comment-thread'
 import { PlanningDocument } from './planning-document'
 import { PlanningProgress } from './planning-progress'
-import { StageQuestions } from './stage-questions'
+import { StageQuestionsCollection } from './stage-questions-collection'
 import {
   AgentEditNoticeNotFoundError,
   CommentThreadNotFoundError,
   DocumentNotDraftableError,
   InvalidStageTransitionError,
   PlanningDocumentNotFoundError,
-  PlanningStageQuestionsNotFoundError,
 } from './planning-errors'
 
 /** @riviere-role aggregate */
@@ -38,7 +38,7 @@ export class Epic {
     private documents: readonly PlanningDocument[],
     private threads: readonly CommentThread[],
     private agentEdits: readonly AgentEditNotice[],
-    private questions: readonly StageQuestions[],
+    private questions: StageQuestionsCollection,
     private agentRequests: readonly AgentRequest[],
     private modifiedDocumentExpectedRevisions: ReadonlyMap<PlanningDocumentType, string>,
     private readonly loadedRevision: string,
@@ -74,7 +74,7 @@ export class Epic {
       documents,
       [],
       [],
-      [],
+      StageQuestionsCollection.fromSnapshots(input.slug, []),
       [],
       new Map(),
       'new-epic',
@@ -95,7 +95,7 @@ export class Epic {
       input.documents.map((doc) => PlanningDocument.fromSnapshot(doc)),
       input.threads.map((thread) => CommentThread.fromSnapshot(thread)),
       input.agentEdits.map((notice) => AgentEditNotice.fromSnapshot(notice)),
-      input.questions.map((questions) => StageQuestions.fromSnapshot(questions)),
+      StageQuestionsCollection.fromSnapshots(input.epic.slug, input.questions),
       input.agentRequests.map((request) => AgentRequest.fromSnapshot(request)),
       new Map(),
       input.loadedRevision,
@@ -303,34 +303,20 @@ export class Epic {
     readonly answers: readonly PlanningQuestionAnswer[]
     readonly nowIso: string
   }): PlanningStageQuestions {
-    const current = this.questions.find((candidate) => candidate.stage === input.stage)
-    if (current === undefined) {
-      throw new PlanningStageQuestionsNotFoundError(this.snapshot.slug, input.stage)
-    }
-    const answered = current.sendAnswers({ answers: input.answers, nowIso: input.nowIso })
-    this.questions = this.questions.map((candidate) =>
-      candidate.stage === answered.toSnapshot().stage ? answered : candidate,
-    )
+    this.questions = this.questions.sendAnswers(input)
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
-    return answered.toSnapshot()
+    return this.questions.forStage(input.stage).toSnapshot()
   }
 
   publishStageQuestions(input: {
     readonly stage: PlanningStage
     readonly questions: readonly PlanningQuestion[]
+    readonly firstAttempt?: AgentFirstAttempt | undefined
     readonly nowIso: string
   }): PlanningStageQuestions {
-    const next = StageQuestions.parsePublishedRound({
-      epicSlug: this.snapshot.slug,
-      stage: input.stage,
-      questions: input.questions,
-      nowIso: input.nowIso,
-    })
-    this.questions = this.questions.some((candidate) => candidate.stage === input.stage)
-      ? this.questions.map((candidate) => (candidate.stage === input.stage ? next : candidate))
-      : [...this.questions, next]
+    this.questions = this.questions.publish(input)
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
-    return next.toSnapshot()
+    return this.questions.forStage(input.stage).toSnapshot()
   }
 
   retireQuestionsForDocument(documentType: PlanningDocumentType): void {
@@ -339,8 +325,7 @@ export class Epic {
       documents: this.toDocumentSnapshots(),
       questions: this.toQuestionSnapshots(),
     })
-    const stages = progress.stagesProducingDocument(documentType)
-    this.questions = this.questions.filter((candidate) => !stages.includes(candidate.stage))
+    this.questions = this.questions.withoutStages(progress.stagesProducingDocument(documentType))
   }
 
   requestAgentWork(input: {
@@ -414,7 +399,7 @@ export class Epic {
   }
 
   toQuestionSnapshots(): readonly PlanningStageQuestions[] {
-    return this.questions.map((questions) => questions.toSnapshot())
+    return this.questions.toSnapshots()
   }
 
   toAgentRequestSnapshots(): readonly AgentRequestSnapshot[] {

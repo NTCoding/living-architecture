@@ -86,6 +86,11 @@ export {
   PlanningDocumentLoader,
 } from './features/planning/data-access/planning/planning-query-loaders'
 export {
+  GetAgentLastSeen,
+  type AgentLastSeenQueryModel,
+  type GetAgentLastSeenInput,
+} from './features/planning/queries/get-agent-last-seen'
+export {
   GetEpicWorkspace,
   type GetEpicWorkspaceInput,
 } from './features/planning/queries/get-epic-workspace'
