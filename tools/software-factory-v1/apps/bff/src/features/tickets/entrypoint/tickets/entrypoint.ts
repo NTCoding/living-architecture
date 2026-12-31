@@ -2,10 +2,10 @@ import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-p
 import type { GetEpicMilestoneTickets } from '@software-factory/issue-tracking-use-cases'
 import { EpicNotFoundError, type EpicWorkspaceLoader } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
+import { readRequiredParameter } from '../../../../infra/http/http-requests'
 import {
   notFoundResponse,
   okResponse,
-  readRequiredParameter,
   unavailableResponse,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'

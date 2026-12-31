@@ -4,11 +4,11 @@ import {
 } from '@software-factory/planning-domain-model'
 import { EpicNotFoundError, EpicRevisionConflictError } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
+import { readRequiredParameter } from '../../../../infra/http/http-requests'
 import {
   conflictResponse,
   epicChangedResponse,
   notFoundResponse,
-  readRequiredParameter,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 

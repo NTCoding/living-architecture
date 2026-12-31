@@ -14,14 +14,13 @@ import {
   parseAgentWaitTimeoutMs,
   waitForPendingAgentWork,
 } from '../_platform/wait-for-pending-agent-work'
+import { readRequiredParameter, readValidatedBody } from '../../../../infra/http/http-requests'
 import {
   epicChangedResponse,
   errorResponse,
   notFoundResponse,
   okResponse,
   readOnlyResponse,
-  readRequiredParameter,
-  readValidatedBody,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 

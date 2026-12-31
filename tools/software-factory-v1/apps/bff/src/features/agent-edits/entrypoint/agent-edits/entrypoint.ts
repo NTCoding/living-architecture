@@ -5,12 +5,12 @@ import {
   type AcknowledgeAgentEdit,
 } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
+import { readRequiredParameter } from '../../../../infra/http/http-requests'
 import {
   epicChangedResponse,
   notFoundResponse,
   okResponse,
   readOnlyResponse,
-  readRequiredParameter,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 

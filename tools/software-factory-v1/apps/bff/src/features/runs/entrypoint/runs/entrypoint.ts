@@ -11,11 +11,11 @@ import { InvalidRunIdError } from '@software-factory/execution-telemetry-publish
 import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
 import type { ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
+import { readRequiredParameter } from '../../../../infra/http/http-requests'
 import {
   errorResponse,
   notFoundResponse,
   okResponse,
-  readRequiredParameter,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 
