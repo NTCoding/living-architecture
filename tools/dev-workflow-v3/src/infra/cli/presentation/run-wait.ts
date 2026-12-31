@@ -21,7 +21,7 @@ export function formatWait(wait: WaitView): string {
  * @riviere-role cli-output-formatter
  */
 export function formatPrompt(wait: Pick<WaitView, 'replies'>): string {
-  return `${instructionFor(wait.replies)} Press Enter to leave the run waiting.\n> `
+  return `\n${instructionFor(wait.replies)} Press Enter to leave the run waiting.\n> `
 }
 
 /**

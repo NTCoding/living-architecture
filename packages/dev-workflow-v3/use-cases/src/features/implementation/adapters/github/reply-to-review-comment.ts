@@ -20,7 +20,7 @@ export function replyToReviewCommentWithGithub(dependencies: {
         '--method',
         'POST',
         `repos/{owner}/{repo}/pulls/${request.pullRequestNumber}/comments/${request.commentId}/replies`,
-        '--field',
+        '--raw-field',
         `body=${request.body}`,
       ],
     })

@@ -233,7 +233,7 @@ describe('a run that builds an issue', () => {
     expect(recorded).toContainEqual({ runId: 'issue-455', status: 'success' })
   })
 
-  it('records why it failed', async () => {
+  it('records once why it failed', async () => {
     const recorded: unknown[] = []
     await startedRun({
       generate: async () => generated('prose'),
@@ -242,10 +242,12 @@ describe('a run that builds an issue', () => {
       },
     })
 
-    expect(recorded).toContainEqual({
-      status: 'failed',
-      message: expect.stringContaining('The planner did not return the expected data'),
-    })
+    expect(recorded).toStrictEqual([
+      {
+        status: 'failed',
+        message: expect.stringContaining('The planner did not return the expected data'),
+      },
+    ])
   })
 
   it('tells the person on the issue how to start again when it failed', async () => {
@@ -342,6 +344,26 @@ describe('the approval of the plan', () => {
     await run.resume({ resumeData: { kind: 'approve' } })
 
     expect(prompts[0]).toContain('### 1. the smaller thing')
+  })
+
+  it('shows the reviewers the words of the person before the plan they approved', async () => {
+    const reviews: string[] = []
+    const { run } = await startedRun(
+      {
+        generate: async (request) => {
+          if (isReviewer(request.agentId)) reviews.push(request.prompt)
+          return await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+    await run.resume({ resumeData: { kind: 'change', changes: 'Leave the adapter alone.' } })
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(reviews[0]).toMatch(
+      /<decision>\nA person said about the plan: Leave the adapter alone\.\n<\/decision>\n<decision>\nA person approved this plan:\n### 1\./,
+    )
   })
 
   it('keeps waiting when the reply does not fit', async () => {

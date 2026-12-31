@@ -65,7 +65,7 @@ export class StartingPoint {
       return 'This checkout is on a detached HEAD. Check out a branch. Then start again.'
     }
     if (checkout.fromDefault.ahead > 0) {
-      return `The branch ${checkout.branch} has commits that origin/${defaultBranch} doesn't have. The run would start without them. Merge them or switch to ${defaultBranch}. Then start again.`
+      return `The branch ${checkout.branch} has commits that origin/${defaultBranch} doesn't have. The run would start without them. Merge them or switch to a branch without them. Then start again.`
     }
     return null
   }

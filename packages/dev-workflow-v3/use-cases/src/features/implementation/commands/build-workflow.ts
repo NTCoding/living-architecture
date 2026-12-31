@@ -287,7 +287,10 @@ export class BuildWorkflow {
       readonly workflowId: string
       readonly runId: string
       readonly status: string
-    }): Promise<void> => await input.recordRunOutcome({ ...outcome, message: '' })
+    }): Promise<void> => {
+      // `onFailure` records a failed run with its reason.
+      if (outcome.status !== 'failed') await input.recordRunOutcome({ ...outcome, message: '' })
+    }
     const startImplementation = await input.adaptWorkflow({
       plan: workflow.startImplementation(),
       loopUntil: (state) => reviewIsComplete(reviewStateSchema.parse(state)),
@@ -527,7 +530,9 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
           linkedIssues: [
             { number: state.issueNumber, title: state.issueTitle, body: state.issueBody },
           ],
-          decisions: [`The plan:\n${state.planMarkdown}`, ...state.decisions],
+          decisions: state.approvals
+            ? state.decisions
+            : [`The plan that nobody approved:\n${state.planMarkdown}`, ...state.decisions],
         })
       },
     },
@@ -603,16 +608,11 @@ async function decideOnPlan(
 ): Promise<unknown> {
   const { request } = heard
   if (heard.reply.kind() === 'approve') {
-    const earlierWords = request.earlierWords()
     return {
       ...state,
       planMarkdown: request.plan(),
       approvedScopeChanges: request.scopeChanges(),
-      decisions: [
-        ...state.decisions,
-        'A person approved the plan.',
-        ...earlierWords.map((words) => `A person said about the plan: ${words}`),
-      ],
+      decisions: [...state.decisions, ...request.settledByApproval()],
     }
   }
   if (!state.approvals) {

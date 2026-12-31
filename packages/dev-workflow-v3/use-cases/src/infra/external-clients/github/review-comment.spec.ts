@@ -3,7 +3,7 @@ import { createGithubReviewComment } from './review-comment'
 import { fakeCommands } from '../process/__fixtures__/command-test-fixtures'
 
 describe('createGithubReviewComment', () => {
-  it('posts one review comment against the current head and returns its id', async () => {
+  it('returns the id of the comment that GitHub created', async () => {
     const runCommand = fakeCommands([
       { stdout: '{"headRefOid":"ba7946652b65"}', stderr: '', exitCode: 0 },
       { stdout: '{"id":991}', stderr: '', exitCode: 0 },
@@ -16,8 +16,32 @@ describe('createGithubReviewComment', () => {
     })
 
     expect(commentId).toBe(991)
-    expect(runCommand.requests[1]?.arguments).toContain('commit_id=ba7946652b65')
-    expect(runCommand.requests[1]?.arguments).toContain('line=12')
+  })
+
+  it('sends the line as a number and everything else as text', async () => {
+    const runCommand = fakeCommands([
+      { stdout: '{"headRefOid":"ba7946652b65"}', stderr: '', exitCode: 0 },
+      { stdout: '{"id":991}', stderr: '', exitCode: 0 },
+    ])
+
+    await createGithubReviewComment(runCommand, {
+      workingDirectory: '/worktree',
+      pullRequestNumber: 549,
+      comment: { path: '@types/order.d.ts', line: 12, body: '@octocat please look.' },
+    })
+
+    expect(runCommand.requests[1]?.arguments.slice(-10)).toStrictEqual([
+      '--field',
+      'line=12',
+      '--raw-field',
+      'commit_id=ba7946652b65',
+      '--raw-field',
+      'path=@types/order.d.ts',
+      '--raw-field',
+      'side=RIGHT',
+      '--raw-field',
+      'body=@octocat please look.',
+    ])
   })
 
   it('returns null when GitHub refuses the line', async () => {

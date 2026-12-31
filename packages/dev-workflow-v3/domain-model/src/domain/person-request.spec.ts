@@ -149,6 +149,19 @@ describe('PersonRequest', () => {
     expect(openPlan.plan()).toBe('### 1. Do it')
   })
 
+  it('settles what the person said before the plan they approve', () => {
+    const revised = PersonRequest.parse({ ...writtenPlan, earlierWords: ['Leave the adapter.'] })
+
+    expect(revised.settledByApproval()).toStrictEqual([
+      'A person said about the plan: Leave the adapter.',
+      'A person approved this plan:\n### 1. Do it',
+    ])
+  })
+
+  it('settles nothing about a plan when the run waits for an answer', () => {
+    expect(question.settledByApproval()).toStrictEqual([])
+  })
+
   it('has no plan when the run waits for an answer', () => {
     expect(question.plan()).toBeNull()
   })

@@ -144,6 +144,15 @@ export class PersonRequest {
     return this.written.kind === 'plan' ? this.written.plan : null
   }
 
+  /** What later agents have to respect once the person approves the plan, oldest first. */
+  settledByApproval(): readonly string[] {
+    if (this.written.kind !== 'plan') return []
+    return [
+      ...this.written.earlierWords.map((words) => `A person said about the plan: ${words}`),
+      `A person approved this plan:\n${this.written.plan}`,
+    ]
+  }
+
   toJSON(): Readonly<Record<string, unknown>> {
     return this.written
   }
