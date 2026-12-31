@@ -18,17 +18,20 @@ import {
 const SPAN_COLUMNS = `spanId, spanType, name, startedAt, endedAt, threadId, errorPreview`
 
 const WORKFLOW_RUNS_SQL = `
+  with run_ends as materialized (
+    select runId, max(endedAt) as endedAt
+    from mastra_ai_spans
+    where spanType = 'workflow_run'
+    group by runId
+  )
   select
     snapshot.run_id as runId,
     snapshot.workflow_name as workflowName,
     snapshot.createdAt as startedAt,
     snapshot.updatedAt as updatedAt,
-    (
-      select max(span.endedAt)
-      from mastra_ai_spans span
-      where span.runId = snapshot.run_id and span.spanType = 'workflow_run'
-    ) as endedAt
+    run_ends.endedAt as endedAt
   from mastra_workflow_snapshot snapshot
+  left join run_ends on run_ends.runId = snapshot.run_id
   where snapshot.workflow_name = ?
   order by snapshot.createdAt desc
 `
