@@ -1230,6 +1230,37 @@ describe('the feedback on a pull request without a run', () => {
     expect(started).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
   })
 
+  it('is not planned again when a person already agreed to the response', async () => {
+    const { written, world } = recordedWorld()
+    await startedOnPullRequest(
+      'address-pull-request-feedback',
+      {
+        ...world,
+        readConversation: async () =>
+          conversation({
+            threads: [
+              reviewThread({
+                comments: [
+                  writtenComment(),
+                  writtenComment({
+                    id: 4307,
+                    body: '[main-agent] Confirmed with user: The port is missing.',
+                  }),
+                ],
+              }),
+            ],
+          }),
+      },
+      { approvals: true },
+    )
+
+    expect(written).toStrictEqual([
+      'pushed',
+      'reply to 4306: [dev-workflow-v3] [cycle 1] Done as planned: The port is used now.',
+      'resolved PRRT_1',
+    ])
+  })
+
   it('reports what is still open at the end', async () => {
     const { started } = await startedOnPullRequest('address-pull-request-feedback', {
       readConversation: async () =>

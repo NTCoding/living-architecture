@@ -106,6 +106,8 @@ With `--no-approvals` the factory ignores what somebody outside the repository t
 
 The factory resolves a thread in two cases. Either the feedback was addressed or you approved the rejection. All other threads stay open. The command lists them at the end.
 
+You approve a response once. If a thread already contains an approved response that starts with "Confirmed with user:", the implementer makes that change without a new approval. A later comment from a person in the same thread needs a new response.
+
 If you approve a change to the scope, the run adds it to the body of the pull request under "Approved scope amendment".
 
 ## See what happened

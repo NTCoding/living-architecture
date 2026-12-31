@@ -11,11 +11,10 @@ function itemAt(
   place: typeof inThread | typeof inConversation,
   comment: Readonly<Record<string, unknown>> = {},
 ): FeedbackItem {
-  return FeedbackItem.from(
-    PullRequestComment.parse(writtenComment(comment)),
-    place,
-    'Please rename this.\n\nhubot: To what?',
-  )
+  return FeedbackItem.from(PullRequestComment.parse(writtenComment(comment)), place, {
+    words: 'Please rename this.\n\nhubot: To what?',
+    agreed: 'The name is wrong.',
+  })
 }
 
 describe('FeedbackItem', () => {
@@ -31,6 +30,7 @@ describe('FeedbackItem', () => {
       line: 12,
       headline: 'Please rename this.',
       summary: 'Please rename this.\n\nhubot: To what?',
+      agreed: 'The name is wrong.',
     })
   })
 

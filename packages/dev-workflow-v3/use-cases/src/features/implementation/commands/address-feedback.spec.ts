@@ -69,8 +69,20 @@ describe('AddressFeedback', () => {
     const asked = await askedWith({ approvedResponses: [approvedResponse()] })
 
     expect(asked?.prompt).toContain(
-      'The person approved these responses. Do exactly this:\n- comment 501: src/order.ts:12 [code-review] A domain decision sits in the adapter.\n  fix: The rule moves to the value object.',
+      'A person approved these responses. Do exactly this:\n- comment 501: src/order.ts:12 [code-review] A domain decision sits in the adapter.\n  fix: The rule moves to the value object.',
     )
+  })
+
+  it('gives the implementer the response that a person agreed to earlier', async () => {
+    const asked = await askedWith({ items: [feedbackItem({ agreed: 'The rule moves.' })] })
+
+    expect(asked?.prompt).toContain(
+      'A person approved these responses. Do exactly this:\n- comment 501: The rule moves.',
+    )
+  })
+
+  it('shows no approved responses when nobody approved any', async () => {
+    expect((await askedWith({}))?.prompt).not.toContain('Do exactly this')
   })
 
   it('has another brief when the responses are approved', async () => {

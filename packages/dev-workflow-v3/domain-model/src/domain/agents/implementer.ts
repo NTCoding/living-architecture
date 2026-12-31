@@ -66,7 +66,7 @@ Investigate every item in the code. Then choose one action for it:
 - "discuss" when it needs a decision that the person has to make. The response is the question with the options and your recommendation.
 
 When a person wrote the item, treat it as direction and plan the fix. When you disagree with that person or the direction is unclear, choose "discuss". Never reject it before they answer.
-When the item already has a reply that starts with "Confirmed with user:", that decision is binding. Plan it as a fix and do not ask again.
+When the item has a reply that starts with "Confirmed with user:", a person approved that response earlier and wrote something after it. Plan that response again with the later words.
 When a fix does more than the linked issue asks for, describe the extra work and the reason for it in scopeChange. Otherwise scopeChange is null.
 
 Return one response for every item.

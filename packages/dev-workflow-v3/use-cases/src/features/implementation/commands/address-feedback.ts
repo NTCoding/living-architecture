@@ -133,7 +133,7 @@ function feedbackPrompt(input: AddressFeedbackInput): string {
     ...answerPrompt(input.answer),
     'Feedback:',
     ...input.items.map((item) => itemPrompt(item)),
-    ...approvedPrompt(input.approvedResponses),
+    ...approvedPrompt(input),
     '',
     'Your response:',
     '- resolutions: one per item.',
@@ -149,15 +149,17 @@ function itemPrompt(item: CollectedFeedbackItem): string {
   return `- comment ${String(item.commentId)} ${place} [${author}] ${item.rule ?? 'no rule'} ${item.summary}`
 }
 
-function approvedPrompt(approved: readonly unknown[] | null): readonly string[] {
-  if (approved === null) return []
-  return [
-    '',
-    'The person approved these responses. Do exactly this:',
-    ...FeedbackResponses.parse(approved)
+function approvedPrompt(input: AddressFeedbackInput): readonly string[] {
+  const approved = [
+    ...FeedbackResponses.parse(input.approvedResponses ?? [])
       .all()
       .map((response) => `- comment ${String(response.commentId())}: ${response.agreement()}`),
+    ...input.items.flatMap((item) =>
+      item.agreed === null ? [] : [`- comment ${String(item.commentId)}: ${item.agreed}`],
+    ),
   ]
+  if (approved.length === 0) return []
+  return ['', 'A person approved these responses. Do exactly this:', ...approved]
 }
 
 function answerPrompt(answer: PersonAnswer | null): readonly string[] {

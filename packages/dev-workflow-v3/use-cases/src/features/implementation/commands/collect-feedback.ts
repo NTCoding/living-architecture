@@ -14,6 +14,8 @@ export interface CollectedFeedbackItem {
   readonly url: string
   /** False when the item is in the conversation, where nobody can reply in a thread. */
   readonly inThread: boolean
+  /** The response that a person approved earlier and that still needs its change. */
+  readonly agreed: string | null
 }
 
 /** @riviere-role command-use-case-input */

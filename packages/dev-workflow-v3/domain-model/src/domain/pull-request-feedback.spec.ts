@@ -95,6 +95,7 @@ describe('PullRequestFeedback', () => {
       line: null,
       headline: 'The whole approach needs a test.',
       summary: 'The whole approach needs a test.',
+      agreed: null,
     })
   })
 

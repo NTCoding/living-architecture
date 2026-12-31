@@ -15,6 +15,7 @@ export function feedbackItem(
     threadId: 'PRRT_1',
     url: 'https://github.test/pull/600#discussion_r501',
     inThread: true,
+    agreed: null,
     ...overrides,
   }
 }

@@ -116,7 +116,11 @@ export class PullRequestFeedback {
     return this.blockingReviews()
       .filter((review) => review.comment.body().trim() !== '' && !this.isAnswered(review.comment))
       .map(({ comment }) =>
-        FeedbackItem.from(comment, { threadId: null, file: null, line: null }, comment.body()),
+        FeedbackItem.from(
+          comment,
+          { threadId: null, file: null, line: null },
+          { words: comment.body(), agreed: null },
+        ),
       )
   }
 

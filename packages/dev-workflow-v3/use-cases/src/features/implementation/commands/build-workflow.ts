@@ -58,6 +58,7 @@ const feedbackItemSchema = foundByReviewerSchema.extend({
   threadId: z.string().nullable(),
   url: z.string(),
   inThread: z.boolean(),
+  agreed: z.string().nullable().default(null),
 })
 
 const resolutionSchema = z.object({
@@ -748,7 +749,7 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
         const state = reviewStateSchema.parse(behaviour.data)
         const heard = heardFrom(behaviour)
         if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-        if (!state.approvals || state.findings.length === 0) return state
+        if (!state.approvals || itemsToPlan(state).length === 0) return state
         const revision = heard.kind === 'nothing' ? null : { responses: [], words: wordsOf(heard) }
         const { outcome: planned } = await input.proposeResponses(proposalInputOf(state, revision))
         if (planned.kind === 'waiting') return await behaviour.suspend(planned.request)
@@ -913,9 +914,14 @@ function proposalInputOf(
     thinking: state.thinking,
     worktreePath: state.worktreePath,
     subject: state.subject,
-    items: state.findings,
+    items: itemsToPlan(state),
     revision,
   }
+}
+
+/** A response that a person approved earlier needs its change. It doesn't need a new approval. */
+function itemsToPlan(state: ReviewState): ReviewState['findings'] {
+  return state.findings.filter((item) => item.agreed === null)
 }
 
 function responsesRequestOf(

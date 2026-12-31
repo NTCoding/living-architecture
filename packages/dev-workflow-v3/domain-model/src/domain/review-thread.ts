@@ -105,7 +105,18 @@ export class ReviewThread {
 
   item(): FeedbackItem {
     const { id: threadId, path: file, line } = this.facts
-    return FeedbackItem.from(this.root, { threadId, file, line }, this.conversation())
+    return FeedbackItem.from(
+      this.root,
+      { threadId, file, line },
+      { words: this.conversation(), agreed: this.agreement() },
+    )
+  }
+
+  /** The approved response that nobody has carried out or questioned since. */
+  private agreement(): string | null {
+    const last = this.replies.at(-1)
+    if (last?.writer() !== 'agent' || last.marker().kind() !== 'agreed') return null
+    return last.marker().textAfter(last.body())
   }
 
   private conversation(): string {

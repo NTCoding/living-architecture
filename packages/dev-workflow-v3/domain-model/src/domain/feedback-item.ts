@@ -9,6 +9,13 @@ const PLACE_SCHEMA = z.object({
 
 type FeedbackPlace = z.infer<typeof PLACE_SCHEMA>
 
+type FeedbackConversation = {
+  /** Every word that was said about the feedback. */
+  readonly words: string
+  /** The response that a person approved earlier and that still needs its change. */
+  readonly agreed: string | null
+}
+
 /**
  * One piece of feedback on a pull request that somebody still has to deal with.
  *
@@ -20,12 +27,15 @@ export class FeedbackItem {
   private constructor(
     private readonly asked: PullRequestComment,
     private readonly place: FeedbackPlace,
-    private readonly words: string,
+    private readonly conversation: FeedbackConversation,
   ) {}
 
-  /** Feedback with every word that was said about it. */
-  static from(asked: PullRequestComment, place: FeedbackPlace, words: string): FeedbackItem {
-    return new FeedbackItem(asked, PLACE_SCHEMA.parse(place), words)
+  static from(
+    asked: PullRequestComment,
+    place: FeedbackPlace,
+    conversation: FeedbackConversation,
+  ): FeedbackItem {
+    return new FeedbackItem(asked, PLACE_SCHEMA.parse(place), conversation)
   }
 
   isFromOutsider(): boolean {
@@ -43,6 +53,7 @@ export class FeedbackItem {
     readonly line: number | null
     readonly headline: string
     readonly summary: string
+    readonly agreed: string | null
   } {
     return {
       ...this.place,
@@ -52,7 +63,8 @@ export class FeedbackItem {
       raisedBy: this.asked.raisedBy(),
       source: this.asked.writer(),
       headline: this.asked.headline(),
-      summary: this.words,
+      summary: this.conversation.words,
+      agreed: this.conversation.agreed,
     }
   }
 }

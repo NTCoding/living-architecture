@@ -41,6 +41,7 @@ describe('CollectFeedback', () => {
         threadId: 'PRRT_1',
         url: 'https://github.test/pull/549#discussion_r4306',
         inThread: true,
+        agreed: null,
       },
     ])
   })
