@@ -93,9 +93,31 @@ describe('writeCommentReplies', () => {
 
     expect(rounds.map((round) => round.replies)).toStrictEqual([
       [
-        { threadId: 'th-wrong', body: 'The sentence names the agent.' },
-        { threadId: 'th-again', body: 'Rewritten, and the wait is now the agent’s.' },
+        { threadId: 'th-wrong', body: 'The sentence names the agent.', edits: [] },
+        { threadId: 'th-again', body: 'Rewritten, and the wait is now the agent’s.', edits: [] },
       ],
+    ])
+  })
+
+  it('writes the changes a reply makes in the document', async () => {
+    const { commands, rounds } = recordingCommands()
+
+    await writeCommentReplies({
+      pending: pendingWith([openThread('th-wrong')]),
+      commands,
+      answer: {
+        replies: [
+          {
+            threadId: 'th-wrong',
+            body: 'Changed.',
+            edits: [{ replace: 'Maintainers wait', with: 'The agent waits' }],
+          },
+        ],
+      },
+    })
+
+    expect(rounds.flatMap((round) => round.replies).map((reply) => reply.edits)).toStrictEqual([
+      [{ passage: 'Maintainers wait', replacement: 'The agent waits' }],
     ])
   })
 
@@ -111,7 +133,7 @@ describe('writeCommentReplies', () => {
     expect(rounds).toStrictEqual([
       {
         epicSlug: EPIC_SLUG,
-        replies: [{ threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.' }],
+        replies: [{ threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.', edits: [] }],
         servedRequests: [COMMENT_RAISED, AGENT_NOTIFIED],
         nowIso: NOW_ISO,
       },
@@ -173,6 +195,17 @@ describe('writeCommentReplies', () => {
     },
     { answer: 'a reply', problem: 'the answer is not a JSON object.' },
     { answer: { replies: ['th-wrong'] }, problem: 'reply 1 is not a JSON object.' },
+    {
+      answer: { replies: [{ threadId: 'th-wrong', body: 'Changed.', edits: 'all of it' }] },
+      problem: 'the edits of reply 1 are not a list.',
+    },
+    ...[{ with: 'new words' }, { replace: '', with: 'new words' }, { replace: 'old words' }].map(
+      (edit) => ({
+        answer: { replies: [{ threadId: 'th-wrong', body: 'Changed.', edits: [edit] }] },
+        problem:
+          'an edit of reply 1 has to have "replace" with the words it changes, and "with" with the new words.',
+      }),
+    ),
     { answer: { replies: [{ body: 'Named.' }] }, problem: 'reply 1 names no thread.' },
     {
       answer: { replies: [{ threadId: 'th-wrong', body: '' }] },

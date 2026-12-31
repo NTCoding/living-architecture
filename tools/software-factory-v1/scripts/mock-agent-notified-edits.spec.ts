@@ -1,6 +1,4 @@
 import path from 'node:path'
-import type { DeliveryTicketDraft } from '@software-factory/issue-tracking-published-language'
-import { ensureJsonIssueTicket } from '@software-factory/issue-tracking-use-cases/node'
 import {
   createCanonicalPlanningFixtures,
   EpicRepository,
@@ -10,7 +8,8 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { describe, expect, it } from 'vitest'
-import { firstCanonicalEpic, makeTempDir } from './__fixtures__/planning-complete-epic'
+import { firstCanonicalEpic, makeTempDir } from './__fixtures__/task-creation-epic'
+import { gitHubCliOf } from './issue-tracker-cli'
 import { runMockAgentOnce } from './mock-agent'
 import { scriptedStageWriting } from './scripted-stage-writing'
 
@@ -44,8 +43,7 @@ async function seedEpicWithNotifiedEdits(slug: string) {
     runTheAgentAt: (nowIso: string) =>
       runMockAgentOnce({
         artifactsDirectory,
-        createDeliveryTicket: async (draft: DeliveryTicketDraft) =>
-          ensureJsonIssueTicket(path.join(root, 'issues.json'), draft),
+        gitHub: gitHubCliOf(path.join(root, 'issues.json')),
         nowIso,
         stageWriting: scriptedStageWriting(),
       }),

@@ -1,5 +1,6 @@
 import { existsSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import { GitHubCliUnavailableError } from '@software-factory/issue-tracking-use-cases'
 import { DocumentRevisionConflictError } from '@software-factory/planning-domain-model'
 import {
   AnswerCommentRound,
@@ -8,6 +9,7 @@ import {
   EpicRevisionConflictError,
   PublishPlanningStageQuestions,
   RecordAgentEdit,
+  RecordDeliverableIssue,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
@@ -17,6 +19,7 @@ import {
   StageDraftAnsweredAsJson,
   UnreadableAgentAnswer,
 } from './agent-answer'
+import { agentOptionsOf, UnreadableAgentOption, type AgentOptions } from './agent-options'
 import {
   agentPresenceBeaconIn,
   presenceFilePathIn,
@@ -26,9 +29,11 @@ import { answerPathOf, promptLinesOf, worksIn, type AgentWork } from './agent-wo
 import {
   isCommentReplyRefusal,
   writeCommentReplies,
-  type CommentWorkPending,
   type CommentRoundCommands,
 } from './comment-work'
+import { UnacceptableDeliverableIssue } from './issue-acceptance'
+import { gitHubCliOf } from './issue-tracker-cli'
+import { writeIssue, type IssueWorkCommands } from './issue-work'
 import {
   modelStageWriting,
   StageFollowUpCountNotTwo,
@@ -38,6 +43,7 @@ import {
 import {
   repositoryPathsUnder,
   StageAcceptanceLineIsFirstPerson,
+  StageDeliverableCodeIsRepeated,
   StageDeliveryPlanIsTheAnswers,
   StageDraftCitesMissingPath,
   StageDraftIsTheAnswers,
@@ -45,42 +51,35 @@ import {
   UnreadableStageDraft,
 } from './stage-draft-acceptance'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
-import { writeStageMove, type StageWorkPending, type StageWorkCommands } from './stage-work'
+import { writeStageMove, type StageWorkCommands } from './stage-work'
+import type { StageWriting } from './stage-writing'
 
-const ARTIFACTS_DIRECTORY_FLAG = '--artifacts-dir'
-const ARTIFACTS_DIRECTORY_VARIABLE = 'FACTORY_ARTIFACTS_DIR'
-const DEFAULT_ARTIFACTS_DIRECTORY: readonly string[] = [
+const PLANNING_ARTIFACTS_DIRECTORY = path.join(
   'tools',
   'software-factory-v1',
   'artifacts',
   'planning',
   'PRDs',
-]
+)
 const CHECK_INTERVAL_MS = 1000
-const VALUE_FLAGS: readonly string[] = [ARTIFACTS_DIRECTORY_FLAG]
 
-/** @riviere-role cli-error */
-export class UnreadableAgentConnectOption extends Error {
-  constructor(detail: string) {
-    super(`The agent bridge takes "${ARTIFACTS_DIRECTORY_FLAG} <path>", and this is not: ${detail}`)
-    this.name = 'UnreadableAgentConnectOption'
-  }
-}
-
-const STAGE_ANSWER_REFUSALS = [
+const WRITTEN_ANSWER_REFUSALS = [
+  GitHubCliUnavailableError,
   StageAcceptanceLineIsFirstPerson,
+  StageDeliverableCodeIsRepeated,
   StageDeliveryPlanIsTheAnswers,
   StageDraftAnsweredAsJson,
   StageDraftCitesMissingPath,
   StageDraftIsTheAnswers,
   StageFollowUpCountNotTwo,
   StageQuestionCountNotFour,
+  UnacceptableDeliverableIssue,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
   UnreadableStageQuestionAnswer,
 ]
 
-const REFUSALS = [UnreadableAgentConnectOption, UnreadableAgentAnswer, ...STAGE_ANSWER_REFUSALS]
+const REFUSALS = [UnreadableAgentOption, UnreadableAgentAnswer, ...WRITTEN_ANSWER_REFUSALS]
 
 /**
  * A refusal the bridge models is a sentence the person can act on, so it is printed alone and reads as
@@ -90,11 +89,6 @@ const REFUSALS = [UnreadableAgentConnectOption, UnreadableAgentAnswer, ...STAGE_
  */
 export function isRefusal(error: unknown): error is Error {
   return REFUSALS.some((refusal) => error instanceof refusal)
-}
-
-/** @riviere-role main */
-export interface AgentConnectOptions {
-  readonly artifactsDirectory: string
 }
 
 /** @riviere-role main */
@@ -130,76 +124,10 @@ export interface AgentConnectInput {
   readonly wait?: AgentConnectWait
 }
 
-/**
- * The work the epic holds the answer file for, and the file itself: either the stage whose move waits
- * on the agent, or the comment round the person asked for.
- */
-interface StageAnswerAwaiting {
-  readonly kind: 'stage'
-  readonly pending: StageWorkPending
+/** The work the epic holds the answer file for, and the file itself. */
+interface AwaitingAnswer {
+  readonly work: AgentWork
   readonly answerPath: string
-}
-
-interface CommentAnswerAwaiting {
-  readonly kind: 'comment'
-  readonly pending: CommentWorkPending
-  readonly answerPath: string
-}
-
-type AwaitingAnswer = StageAnswerAwaiting | CommentAnswerAwaiting
-
-function reportedValueOf(argv: readonly string[], flag: string): string | undefined {
-  const index = argv.findIndex((argument) => argument === flag)
-  if (index === -1) {
-    return undefined
-  }
-  const value = argv[index + 1]
-  if (value === undefined || VALUE_FLAGS.some((known) => known === value)) {
-    throw new UnreadableAgentConnectOption(`${flag} needs a value.`)
-  }
-  return value
-}
-
-/**
- * The planning directory the bridge reads: the one the person named, else the one the environment
- * names, else the factory's own planning artefacts, so a bridge started in this repository needs no
- * flag at all.
- * @riviere-role main
- */
-export function artifactsDirectoryOf(input: {
-  readonly argv: readonly string[]
-  readonly environment: Readonly<Record<string, string | undefined>>
-}): string {
-  const named = reportedValueOf(input.argv, ARTIFACTS_DIRECTORY_FLAG)
-  if (named !== undefined) {
-    return path.resolve(named)
-  }
-  const configured = input.environment[ARTIFACTS_DIRECTORY_VARIABLE]
-  if (configured !== undefined && configured.trim().length > 0) {
-    return path.resolve(configured)
-  }
-  return path.join(process.cwd(), ...DEFAULT_ARTIFACTS_DIRECTORY)
-}
-
-function unreadableArgumentsIn(argv: readonly string[]): readonly string[] {
-  const artifactsPosition = argv.findIndex((argument) => argument === ARTIFACTS_DIRECTORY_FLAG)
-  if (artifactsPosition === -1) {
-    return [...argv]
-  }
-  return [...argv.slice(0, artifactsPosition), ...argv.slice(artifactsPosition + 2)]
-}
-
-/** @riviere-role main */
-export function parseAgentConnectOptions(input: {
-  readonly argv: readonly string[]
-  readonly environment: Readonly<Record<string, string | undefined>>
-}): AgentConnectOptions {
-  const artifactsDirectory = artifactsDirectoryOf(input)
-  const unreadable = unreadableArgumentsIn(input.argv)
-  if (unreadable.length > 0) {
-    throw new UnreadableAgentConnectOption(`"${unreadable.join(' ')}" is no option of the bridge.`)
-  }
-  return { artifactsDirectory }
 }
 
 function planningEpicsIn(artifactsDirectory: string): EpicRepository {
@@ -226,15 +154,13 @@ function commentRoundCommandsOf(artifactsDirectory: string): CommentRoundCommand
   }
 }
 
-function awaitingAnswerOf(candidate: {
-  readonly work: AgentWork
-  readonly answerPath: string
-}): AwaitingAnswer {
-  switch (candidate.work.kind) {
-    case 'stage':
-      return { kind: 'stage', pending: candidate.work.pending, answerPath: candidate.answerPath }
-    case 'comment':
-      return { kind: 'comment', pending: candidate.work.pending, answerPath: candidate.answerPath }
+function issueWorkCommandsOf(options: AgentOptions): IssueWorkCommands {
+  const epics = planningEpicsIn(options.artifactsDirectory)
+  return {
+    nowIso: new Date().toISOString(),
+    gitHub: gitHubCliOf(options.issuesFilePath),
+    recordDeliverableIssue: new RecordDeliverableIssue(epics),
+    createCommentThread: new CreateCommentThread(epics),
   }
 }
 
@@ -247,14 +173,13 @@ function awaitingAnswerIn(
   works: readonly AgentWork[],
   artifactsDirectory: string,
 ): AwaitingAnswer | undefined {
-  const found = works
+  return works
     .map((work) => ({ work, answerPath: answerPathOf(work, artifactsDirectory) }))
     .find((candidate) => existsSync(candidate.answerPath))
-  return found === undefined ? undefined : awaitingAnswerOf(found)
 }
 
-function isStageAnswerRefusal(error: unknown): error is Error {
-  return STAGE_ANSWER_REFUSALS.some((refusal) => error instanceof refusal)
+function isWrittenAnswerRefusal(error: unknown): error is Error {
+  return WRITTEN_ANSWER_REFUSALS.some((refusal) => error instanceof refusal)
 }
 
 /**
@@ -266,76 +191,55 @@ function takeAnswer(answerPath: string): void {
 }
 
 /**
- * The answer file written into the epic through the same commands the stand-in writes with, so an
- * answer the agent wrote by hand lands exactly as one written inside the run. Writing it is the whole
- * of the pass: nothing is said about it, and a draft it holds is written as the agent wrote it, with
- * no comment on it. A stage that refuses the answer writes nothing, and the answer stays where the
- * agent left it to be rewritten.
- */
-async function writtenStageAnswerPassOf(
-  awaiting: StageAnswerAwaiting,
-  artifactsDirectory: string,
-): Promise<AgentConnectPass | undefined> {
-  const stageWriting = modelStageWriting(
-    stageAnsweringIn(awaiting.answerPath),
-    repositoryPathsUnder(process.cwd()),
-  )
-  try {
-    await writeStageMove({
-      pending: awaiting.pending,
-      commands: stageWorkCommandsOf(artifactsDirectory),
-      stageWriting,
-    })
-  } catch (error) {
-    if (!isStageAnswerRefusal(error)) {
-      throw error
-    }
-    return { lines: [error.message], exitCode: 1 }
-  }
-  takeAnswer(awaiting.answerPath)
-  return undefined
-}
-
-/**
- * The replies written into the epic as the agent wrote them, one message per reply, and the requests
- * the round served completed. A reply the prompt does not cover writes nothing at all, and the answer
- * stays where the agent left it to be rewritten.
- */
-async function writtenRepliesPassOf(
-  awaiting: CommentAnswerAwaiting,
-  artifactsDirectory: string,
-): Promise<AgentConnectPass | undefined> {
-  try {
-    await writeCommentReplies({
-      pending: awaiting.pending,
-      commands: commentRoundCommandsOf(artifactsDirectory),
-      answer: jsonAnswerIn(awaiting.answerPath),
-    })
-  } catch (error) {
-    if (!isCommentReplyRefusal(error)) {
-      throw error
-    }
-    return { lines: [error.message], exitCode: 1 }
-  }
-  takeAnswer(awaiting.answerPath)
-  return undefined
-}
-
-/**
- * The answer written into the epic, whichever kind of work it answers. The work the epic holds says
- * which answer it takes, so a stage that waits is answered with questions or a draft and a comment
- * round is answered with replies.
+ * The answer written into the epic, whichever kind of work it answers. It goes through the same
+ * commands the stand-in writes with, so an answer the agent wrote by hand lands exactly as one written
+ * inside the run. An answer that is refused writes nothing and stays where the agent left it, so the
+ * agent reads the refusal and writes the answer again.
  */
 async function writtenAnswerPassOf(
   awaiting: AwaitingAnswer,
-  artifactsDirectory: string,
+  options: AgentOptions,
 ): Promise<AgentConnectPass | undefined> {
-  switch (awaiting.kind) {
-    case 'stage':
-      return writtenStageAnswerPassOf(awaiting, artifactsDirectory)
-    case 'comment':
-      return writtenRepliesPassOf(awaiting, artifactsDirectory)
+  try {
+    await writeAnswer(awaiting, options)
+  } catch (error) {
+    if (!isWrittenAnswerRefusal(error) && !isCommentReplyRefusal(error)) {
+      throw error
+    }
+    return { lines: [error.message], exitCode: 1 }
   }
+  takeAnswer(awaiting.answerPath)
+  return undefined
+}
+
+async function writeAnswer(awaiting: AwaitingAnswer, options: AgentOptions): Promise<void> {
+  const { work, answerPath } = awaiting
+  switch (work.kind) {
+    case 'stage':
+      await writeStageMove({
+        pending: work.pending,
+        commands: stageWorkCommandsOf(options.artifactsDirectory),
+        stageWriting: answeredIn(answerPath),
+      })
+      return
+    case 'issue':
+      await writeIssue({
+        pending: work.pending,
+        commands: issueWorkCommandsOf(options),
+        stageWriting: answeredIn(answerPath),
+      })
+      return
+    case 'comment':
+      await writeCommentReplies({
+        pending: work.pending,
+        commands: commentRoundCommandsOf(options.artifactsDirectory),
+        answer: jsonAnswerIn(answerPath),
+      })
+  }
+}
+
+function answeredIn(answerPath: string): StageWriting {
+  return modelStageWriting(stageAnsweringIn(answerPath), repositoryPathsUnder(process.cwd()))
 }
 
 /**
@@ -396,14 +300,14 @@ export async function lookAfterHandingIn(input: {
  * the work that waits next is asked for. A refused answer is all the look says, so the agent reads
  * why and writes the answer again.
  */
-async function lookPassOf(options: AgentConnectOptions): Promise<AgentConnectLook> {
+async function lookPassOf(options: AgentOptions): Promise<AgentConnectLook> {
   const works = await worksIn(options.artifactsDirectory)
   const awaiting = awaitingAnswerIn(works, options.artifactsDirectory)
   if (awaiting === undefined) {
     return askedLookOf(promptLinesOf(works, options.artifactsDirectory))
   }
   return lookAfterHandingIn({
-    handIn: () => writtenAnswerPassOf(awaiting, options.artifactsDirectory),
+    handIn: () => writtenAnswerPassOf(awaiting, options),
     nextLook: async () =>
       handedInLookOf(await worksIn(options.artifactsDirectory), options.artifactsDirectory),
   })
@@ -423,7 +327,7 @@ function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnec
  * for one.
  */
 async function passWhileNothingWaits(
-  options: AgentConnectOptions,
+  options: AgentOptions,
   wait: AgentConnectWait,
   presence: AgentPresenceBeacon,
 ): Promise<AgentConnectPass> {
@@ -452,7 +356,11 @@ async function passWhileNothingWaits(
  * @riviere-role main
  */
 export async function runAgentConnect(input: AgentConnectInput): Promise<AgentConnectPass> {
-  const options = parseAgentConnectOptions(input)
+  const options = agentOptionsOf({
+    argv: input.argv,
+    environment: input.environment,
+    defaultArtifactsDirectory: PLANNING_ARTIFACTS_DIRECTORY,
+  })
   if (!existsSync(options.artifactsDirectory)) {
     return missingPlanningDirectoryPassOf(options.artifactsDirectory)
   }

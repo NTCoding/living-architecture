@@ -18,6 +18,7 @@
   },
   "files": ["dist", "!**/*.tsbuildinfo"],
   "dependencies": {
-    "@software-factory/issue-tracking-published-language": "workspace:*"
+    "@software-factory/issue-tracking-published-language": "workspace:*",
+    "@software-factory/planning-published-language": "workspace:*"
   }
 }

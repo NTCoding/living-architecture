@@ -63,6 +63,7 @@ function deliveryPlanBriefing(): StageDraftBriefing {
     stage: 'delivery-planning',
     objectives: OBJECTIVES,
     approvalChecks: undefined,
+    paths: [],
     approvedArtefacts: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once, so the one that needs work is lost.',

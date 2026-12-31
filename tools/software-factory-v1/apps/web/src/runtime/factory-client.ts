@@ -84,7 +84,7 @@ export interface FactoryCreateEpicPayload {
 /** @riviere-role ui-client */
 export interface FactoryTransitionStagePayload {
   readonly epicSlug: string
-  readonly action: 'approve-draft' | 'set-stage' | 'ship'
+  readonly action: 'approve-draft' | 'return-to-stage' | 'ship'
   readonly targetStage?: PlanningStage | undefined
   readonly readRevision?: string | undefined
 }
@@ -119,12 +119,7 @@ export interface FactoryClient {
     epicSlug: string,
     docType: PlanningDocumentType,
   ): Promise<PlanningDocumentSnapshot>
-  getMilestoneTickets(input: {
-    readonly epicSlug: string
-    readonly deliveryMarkdown?: string | undefined
-    readonly githubMilestone?: string | undefined
-    readonly githubIssueNumbers: readonly number[]
-  }): Promise<FactoryMilestoneTicketsData>
+  getMilestoneTickets(epicSlug: string): Promise<FactoryMilestoneTicketsData>
   getRunSpansAndTokens(runId: string): Promise<RunSpansAndTokens | null>
   getRunToolCalls(runId: string): Promise<RunToolCalls | null>
   getRunTranscripts(runId: string, agentId?: string): Promise<RunTranscripts | null>

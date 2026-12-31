@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { DeliveryPlan } from '@software-factory/issue-tracking-domain-model'
-import type { MilestoneTicketGroup } from '@software-factory/issue-tracking-published-language'
+import { DeliveryPlan } from '@software-factory/planning-domain-model'
 import type {
   AnsweredPlanningQuestion,
+  PlannedMilestone,
   PlanningStage,
 } from '@software-factory/planning-published-language'
 import type { StageDraftBriefing } from './stage-writing'
@@ -58,6 +58,18 @@ export class StageAcceptanceLineIsFirstPerson extends Error {
       `The acceptance line for deliverable ${acceptance.deliverable} in the delivery plan is the person's own sentence rather than a condition someone could check: "${acceptance.line}". An acceptance line states what is true once the deliverable is done, in the third person or the imperative.`,
     )
     this.name = 'StageAcceptanceLineIsFirstPerson'
+  }
+}
+
+/**
+ * Two deliverables of the plan have the same code, so an issue for that code could be for either.
+ */
+export class StageDeliverableCodeIsRepeated extends Error {
+  constructor(code: string) {
+    super(
+      `The delivery plan has more than one deliverable with the code ${code}. Give each deliverable its own code, because its GitHub issue is found by it.`,
+    )
+    this.name = 'StageDeliverableCodeIsRepeated'
   }
 }
 
@@ -160,27 +172,46 @@ export function acceptedStageDraft(
     briefing.stage === 'delivery-planning'
       ? acceptedDeliveryPlan(briefing, draft)
       : acceptedProseDraft(briefing, draft)
-  refuseCitedPathTheRepositoryDoesNotHave(briefing.stage, accepted, repositoryPaths)
+  if (!planNewFiles(briefing.stage)) {
+    refuseCitedPathTheRepositoryDoesNotHave(briefing.stage, accepted, repositoryPaths)
+  }
   return accepted
 }
 
+/**
+ * Whether the document of a stage is about files the work still has to create, so a path that isn't
+ * in the repository yet is part of the plan and no mistake.
+ */
+function planNewFiles(stage: PlanningStage): boolean {
+  switch (stage) {
+    case 'architecture':
+    case 'dogfooding':
+    case 'delivery-planning':
+      return true
+    case 'problem-definition':
+    case 'solution-exploration':
+    case 'prd':
+    case 'task-creation':
+    case 'planning-complete':
+      return false
+  }
+}
+
 function acceptedDeliveryPlan(briefing: StageDraftBriefing, draft: string): string {
-  const milestones = DeliveryPlan.fromMarkdown(draft).matchTickets({
-    tickets: [],
-    changeRequests: [],
-  })
-  const deliverableCount = milestones.reduce(
-    (total, milestone) => total + milestone.deliverables.length,
-    0,
-  )
-  if (milestones.length === 0 || deliverableCount === 0) {
+  const plan = DeliveryPlan.fromMarkdown(draft)
+  const milestones = plan.milestones()
+  if (milestones.every((milestone) => milestone.deliverables.length === 0)) {
     throw new UnreadableStageDeliveryPlan(draft)
   }
-  const firstPersonAcceptance = firstPersonAcceptanceLineIn(draft)
+  const repeatedCode = plan.repeatedDeliverableCode()
+  if (repeatedCode !== undefined) {
+    throw new StageDeliverableCodeIsRepeated(repeatedCode)
+  }
+  const firstPersonAcceptance = firstPersonAcceptanceLineIn(milestones)
   if (firstPersonAcceptance !== undefined) {
     throw new StageAcceptanceLineIsFirstPerson(firstPersonAcceptance)
   }
-  const copiedAnswer = copiedAnswerInPlan(draft, milestones, briefing.answeredQuestions)
+  const copiedAnswer = copiedAnswerInPlan(milestones, briefing.answeredQuestions)
   if (copiedAnswer !== undefined) {
     throw new StageDeliveryPlanIsTheAnswers(copiedAnswer)
   }
@@ -255,30 +286,24 @@ function namesARepositoryPath(token: string): boolean {
   return TRAILING_SLASH.test(token) || FILE_EXTENSION.test(token) || SECOND_SLASH.test(token)
 }
 
-const DELIVERABLE_HEADING = /^#### (D\d+\.\d+)[:·-] (.+)$/u
-const SECTION_HEADING = /^#{1,6} /u
-const ACCEPTANCE_LABEL = /^[-*]\s*acceptance criteria:?$/iu
-const BULLET_PREFIX = /^[-*]\s+/u
 const WORD_BREAK = /[^\p{L}]+/u
 const FIRST_PERSON_WORDS = ['i', 'we', 'us', 'my', 'our']
-
-interface DeliverableSection {
-  readonly deliverable: string
-  readonly acceptanceLines: readonly string[]
-}
 
 /**
  * The first acceptance line of a delivery plan written in the person's own voice. An acceptance
  * line is what the check reads once the deliverable is done, so "Do not plan on two of us every
  * morning" is refused and "Two people are not planned for every morning" is kept.
- * @riviere-role main
  */
-export function firstPersonAcceptanceLineIn(
-  deliveryPlan: string,
+function firstPersonAcceptanceLineIn(
+  milestones: readonly PlannedMilestone[],
 ): DeliverableAcceptanceLine | undefined {
-  return deliverableSectionsIn(deliveryPlan)
-    .flatMap((section) =>
-      section.acceptanceLines.map((line) => ({ deliverable: section.deliverable, line })),
+  return milestones
+    .flatMap((milestone) => milestone.deliverables)
+    .flatMap((deliverable) =>
+      deliverable.acceptanceCriteria.map((line) => ({
+        deliverable: `${deliverable.code}: ${deliverable.title}`,
+        line,
+      })),
     )
     .find((acceptance) => isFirstPerson(acceptance.line))
 }
@@ -286,47 +311,6 @@ export function firstPersonAcceptanceLineIn(
 function isFirstPerson(acceptanceLine: string): boolean {
   const spokenWords = acceptanceLine.toLowerCase().split(WORD_BREAK)
   return spokenWords.some((spokenWord) => FIRST_PERSON_WORDS.includes(spokenWord))
-}
-
-function deliverableSectionsIn(deliveryPlan: string): readonly DeliverableSection[] {
-  const lines = deliveryPlan.split('\n')
-  const headingPositions = lines.flatMap((line, position) =>
-    SECTION_HEADING.test(line) ? [position] : [],
-  )
-  return lines.flatMap((line, position) => {
-    const deliverable = describedDeliverableIn(line)
-    if (deliverable === undefined) {
-      return []
-    }
-    const nextHeadingPosition =
-      headingPositions.find((candidate) => candidate > position) ?? lines.length
-    return [
-      {
-        deliverable,
-        acceptanceLines: acceptanceLinesIn(lines.slice(position + 1, nextHeadingPosition)),
-      },
-    ]
-  })
-}
-
-function describedDeliverableIn(line: string): string | undefined {
-  const match = DELIVERABLE_HEADING.exec(line.trim())
-  return match === null ? undefined : `${String(match[1])}: ${String(match[2]).trim()}`
-}
-
-function acceptanceLinesIn(sectionLines: readonly string[]): readonly string[] {
-  const labelPosition = sectionLines.findIndex((line) => ACCEPTANCE_LABEL.test(line.trim()))
-  if (labelPosition === -1) {
-    return []
-  }
-  return bulletLinesIn(sectionLines.slice(labelPosition + 1))
-}
-
-function bulletLinesIn(lines: readonly string[]): readonly string[] {
-  const firstLineThatIsNotABullet = lines.findIndex((line) => !BULLET_PREFIX.test(line.trim()))
-  const bullets =
-    firstLineThatIsNotABullet === -1 ? lines : lines.slice(0, firstLineThatIsNotABullet)
-  return bullets.map((line) => line.trim().replace(BULLET_PREFIX, ''))
 }
 
 interface PlanPartInDraft {
@@ -340,11 +324,10 @@ interface PlanPartInDraft {
  * the interview the stage exists to replace.
  */
 function copiedAnswerInPlan(
-  draft: string,
-  milestones: readonly MilestoneTicketGroup[],
+  milestones: readonly PlannedMilestone[],
   answeredQuestions: readonly AnsweredPlanningQuestion[],
 ): AnswerCopiedIntoThePlan | undefined {
-  return planPartsIn(draft, milestones)
+  return planPartsIn(milestones)
     .flatMap((planPart) => {
       const answer = repeatedAnswerIn(planPart.text, answeredQuestions)
       return answer === undefined ? [] : [{ ...planPart, answer }]
@@ -352,18 +335,14 @@ function copiedAnswerInPlan(
     .at(0)
 }
 
-function planPartsIn(
-  draft: string,
-  milestones: readonly MilestoneTicketGroup[],
-): readonly PlanPartInDraft[] {
+function planPartsIn(milestones: readonly PlannedMilestone[]): readonly PlanPartInDraft[] {
   const milestoneTitles = milestones.map(
     (milestone): PlanPartInDraft => ({ part: 'milestone title', text: milestone.title }),
   )
-  const acceptanceLines = deliverableSectionsIn(draft).flatMap((section) =>
-    section.acceptanceLines.map(
-      (line): PlanPartInDraft => ({ part: 'acceptance line', text: line }),
-    ),
-  )
+  const acceptanceLines = milestones
+    .flatMap((milestone) => milestone.deliverables)
+    .flatMap((deliverable) => deliverable.acceptanceCriteria)
+    .map((line): PlanPartInDraft => ({ part: 'acceptance line', text: line }))
   return [...milestoneTitles, ...acceptanceLines]
 }
 

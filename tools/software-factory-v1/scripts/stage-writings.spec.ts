@@ -1,3 +1,5 @@
+import { issueBriefing } from './__fixtures__/issue-briefing'
+import { scriptedIssue } from './scripted-issue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import path from 'node:path'
 import type { PlanningStage } from '@software-factory/planning-published-language'
@@ -76,6 +78,7 @@ function briefing(overrides: Partial<StageQuestionBriefing> = {}): StageQuestion
     objectives: '# problem-definition\n',
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
     firstAttempt: undefined,
@@ -89,6 +92,7 @@ function planBriefing(overrides: Partial<StageDraftBriefing> = {}): StageDraftBr
     objectives: '# delivery-planning\n',
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [
@@ -111,6 +115,7 @@ function followUpBriefing(overrides: Partial<StageFollowUpBriefing> = {}): Stage
     objectives: '# problem-definition\n',
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [
@@ -272,6 +277,39 @@ describe('stageWritingOf with the assistant pi in the environment', () => {
     await expect(writing.stageDraft(planBriefing({ stage: 'problem-definition' }))).rejects.toThrow(
       StageDraftCitesMissingPath,
     )
+  })
+})
+
+describe('stageWritingOf for a GitHub issue', () => {
+  it('returns the issue that pi wrote', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith('# Build the store'))
+
+    expect(await writing.deliverableIssue(issueBriefing())).toBe('# Build the store')
+  })
+
+  it('returns the scripted issue without an assistant', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith('# nothing'), {
+      environment: {},
+    })
+
+    expect(await writing.deliverableIssue(issueBriefing())).toBe(scriptedIssue(issueBriefing()))
+  })
+})
+
+describe('stageWritingOf for a comment', () => {
+  it('returns the replies that pi wrote', async () => {
+    const replies = { replies: [{ threadId: 'T-01', body: 'Changed.' }] }
+    const { writing } = writingWithAssistant(answeringQuestionsWith(replies))
+
+    expect(await writing.commentReplies?.('the comments')).toStrictEqual(replies)
+  })
+
+  it('leaves comments to a person without an assistant', () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER), {
+      environment: {},
+    })
+
+    expect(writing.commentReplies).toBeUndefined()
   })
 })
 

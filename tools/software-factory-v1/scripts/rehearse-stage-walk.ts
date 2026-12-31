@@ -5,13 +5,7 @@ import type { AgentLog } from './rehearse-agent-events'
 import { openPage, reloadPage, stageLabelText, textOf } from './rehearse-browser'
 import type { RehearsalRun } from './rehearse-context'
 import { EPIC_TITLE, STAGES, type WalkedStage } from './rehearse-plan'
-import {
-  httpJson,
-  runCommandWithDeadline,
-  runWithDeadlinePnpm,
-  sleep,
-  waitFor,
-} from './rehearse-processes'
+import { runCommandWithDeadline, runWithDeadlinePnpm, sleep, waitFor } from './rehearse-processes'
 import { questionsFor } from './rehearse-scripted-answers'
 import { extrasOfCommentStage } from './rehearse-comment-rows'
 import {
@@ -33,6 +27,8 @@ const STAGE_SETTLE_MS = 900
 const APPROVE_SETTLE_MS = 1200
 const OPENING_ROUND = 4
 const FOLLOW_UP_ROUND = 2
+const PLANNED_DELIVERABLES = 3
+const ISSUES_TIME_BUDGET_MS = 90_000
 const FOLLOW_UP_MARKER =
   'Write the 2 questions you still need answered before you can write the draft.'
 
@@ -346,8 +342,8 @@ async function refusedAnswerProof(agentLog: AgentLog, run: RehearsalRun): Promis
 }
 
 /**
- * E16, E17 and G1: task creation lists the plan's tickets, planning complete replaces the document with
- * what to do next, and a shipped epic moves to the archive.
+ * E16, E17 and G1: at task creation the agent opens the issues, planning complete replaces the document
+ * with what to do next, and a shipped epic moves to the archive.
  * @riviere-role main
  */
 export async function provePlanningEnd(
@@ -355,20 +351,31 @@ export async function provePlanningEnd(
   epicSlug: string,
   run: RehearsalRun,
 ): Promise<void> {
-  run.log.say('\n=== E16: the milestone tickets step ===')
+  run.log.say('\n=== E16: the agent opens one GitHub issue for each deliverable ===')
+  const issueNumbers = await waitFor(
+    async () => {
+      const workspace = await epicWorkspaceAt(addressOn('main'), epicSlug)
+      return workspace.epic.githubIssueNumbers.length === PLANNED_DELIVERABLES
+        ? workspace.epic.githubIssueNumbers
+        : undefined
+    },
+    ISSUES_TIME_BUDGET_MS,
+    'the agent to open one issue for each deliverable',
+  )
   await reloadPage(page, 1500)
   const ticketsText = await textOf(page)
-  const ticketNumbers = (ticketsText.match(/D1\.1/gu) ?? []).length
+  const issueReferences = issueNumbers.map((number) => `#${number}`).join(', ')
+  const issuesOnThePage = issueNumbers.filter((number) => ticketsText.includes(`#${number}`))
   if (
     ticketsText.includes('GITHUB ISSUE TRACKER · CONNECTED') &&
     ticketsText.includes(
       'M1 · A row above the board names the epic that waits on the maintainer',
     ) &&
-    ticketNumbers > 0
+    issuesOnThePage.length === PLANNED_DELIVERABLES
   ) {
     run.rows.pass(
       'E16',
-      `at task-creation the workspace listed the plan's milestones and deliverables from delivery.md ("M1 · A row above the board names the epic that waits on the maintainer", rows D1.1 and D1.2), with the tracker reported as connected`,
+      `at task-creation the agent opened one issue for each deliverable of delivery.md (${issueReferences}), and the workspace listed each one under its milestone with the tracker reported as connected`,
     )
   } else {
     run.rows.fail('E16', `the task-creation step showed: ${ticketsText.replaceAll('\n', ' | ')}`)
@@ -402,26 +409,26 @@ export async function provePlanningEnd(
   }
 
   run.log.say('\n=== G1: Shipped lists archived epics ===')
-  const shipped = await httpJson(`${addressOn('main')}/api/epics/${epicSlug}/stage`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ action: 'ship' }),
-  })
+  await page.getByRole('button', { name: 'Mark as shipped' }).click()
+  const archiveState = await waitFor(
+    async () => {
+      const workspace = await epicWorkspaceAt(addressOn('main'), epicSlug)
+      return workspace.epic.archiveState === 'shipped' ? workspace.epic.archiveState : undefined
+    },
+    ANSWER_WAIT_TIME_BUDGET_MS,
+    'the epic to be shipped',
+  )
   await openPage(page, addressOn('main'), '/shipped')
   const shippedText = await textOf(page)
-  if (
-    shipped.status === 200 &&
-    shippedText.includes(EPIC_TITLE) &&
-    shippedText.includes('SHIPPED · PRD.md')
-  ) {
+  if (shippedText.includes(EPIC_TITLE) && shippedText.includes('SHIPPED · PRD.md')) {
     run.rows.pass(
       'G1',
-      `after {"action":"ship"} answered HTTP 200, /shipped listed "${EPIC_TITLE}" as EP-1 with "SHIPPED · PRD.md"`,
+      `after pressing "Mark as shipped", /shipped listed "${EPIC_TITLE}" as EP-1 with "SHIPPED · PRD.md"`,
     )
   } else {
     run.rows.fail(
       'G1',
-      `ship answered HTTP ${String(shipped.status)} and /shipped showed: ${shippedText.replaceAll('\n', ' | ')}`,
+      `the epic was ${archiveState} and /shipped showed: ${shippedText.replaceAll('\n', ' | ')}`,
     )
   }
 }

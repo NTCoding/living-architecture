@@ -5,7 +5,8 @@ import type { EpicRepository } from '../data-access/planning/epic-repository'
 /** @riviere-role command-use-case-input */
 export interface TransitionEpicStageInput {
   readonly epicSlug: string
-  readonly action: 'approve-draft' | 'set-stage' | 'ship'
+  readonly action: 'approve-draft' | 'return-to-stage' | 'ship'
+  /** The earlier stage the epic returns to. */
   readonly targetStage?: PlanningStage
   /** The revision of the stage's document that the person read before approving it. */
   readonly readRevision?: string | undefined
@@ -26,15 +27,17 @@ export class TransitionEpicStage {
     const nowIso = input.nowIso ?? new Date().toISOString()
     if (input.action === 'approve-draft') {
       epic.approveDraft({ readRevision: input.readRevision, nowIso })
-      epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
+      epic.requestStageWork()
     } else if (input.action === 'ship') {
       epic.ship(nowIso)
     } else {
       if (input.targetStage === undefined) {
-        throw new InvalidStageTransitionError('targetStage is required when action is set-stage.')
+        throw new InvalidStageTransitionError(
+          'targetStage is required when action is return-to-stage.',
+        )
       }
-      epic.transitionTo(input.targetStage, nowIso)
-      epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
+      epic.returnToStage({ stage: input.targetStage, nowIso })
+      epic.requestStageWork()
     }
     await this.epics.save(epic)
     return { epic: epic.toSnapshot() }

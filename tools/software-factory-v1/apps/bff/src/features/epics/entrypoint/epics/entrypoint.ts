@@ -40,7 +40,7 @@ const createEpicBodySchema = z.object({
 })
 
 const stageBodySchema = z.object({
-  action: z.enum(['approve-draft', 'set-stage', 'ship']),
+  action: z.enum(['approve-draft', 'return-to-stage', 'ship']),
   targetStage: z.enum(PLANNING_STAGES).optional(),
   readRevision: z.string().min(1).optional(),
 })

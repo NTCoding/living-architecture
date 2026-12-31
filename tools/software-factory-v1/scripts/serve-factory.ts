@@ -3,12 +3,9 @@ import { readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { agentCommandOf, trackerArgumentsOf } from './agent-command'
 import { DEMO_EPIC_SLUG } from './demo-comment-threads'
-import {
-  factoryFullPlanOf,
-  type FactoryAgentChoice,
-  type FactoryFullPlan,
-} from './factory-full-plan'
+import { factoryFullPlanOf, type FactoryFullPlan } from './factory-full-plan'
 import { requireReadablePlanningDirectoryOf } from './planning-directory'
 import { SANDBOX_FLAG, sandboxPathsIn } from './seed-sandbox'
 
@@ -170,7 +167,7 @@ export function announcementOf(
 ): readonly string[] {
   return [
     `The factory is up at ${addressOf(plan)}.`,
-    ...agentLinesOf(plan.agent),
+    ...agentLinesOf(plan),
     dataLineOf(plan),
     issuesLineOf(plan),
     epicLineOf(plan, epicToOpenOf(epicSlugs)),
@@ -335,13 +332,13 @@ async function pause(milliseconds: number): Promise<void> {
   })
 }
 
-function agentLinesOf(agent: FactoryAgentChoice): readonly string[] {
-  switch (agent) {
+function agentLinesOf(plan: FactoryFullPlan): readonly string[] {
+  switch (plan.agent) {
     case 'pi':
       return ['Agent: pi, started by this run for testing.']
     case 'connected':
       return [
-        'Agent: the agent you connect. You run `pnpm --silent agent-connect` beside this run.',
+        `Agent: the agent you connect. You run \`${agentCommandOf(plan)}\` beside this run.`,
         `Agent skill: ${AGENT_SKILL_FILE}`,
       ]
   }
@@ -414,20 +411,6 @@ function bffAddressOf(plan: FactoryFullPlan): string {
 
 function bffOriginOf(plan: FactoryFullPlan): string {
   return `http://${LOOPBACK_HOST}:${String(plan.port)}`
-}
-
-function trackerArgumentsOf(plan: FactoryFullPlan): readonly string[] {
-  switch (plan.issues) {
-    case 'json':
-      return [
-        '--issue-tracker',
-        'fixture',
-        '--issues-file',
-        sandboxPathsIn(plan.sandboxDirectory).issuesFilePath,
-      ]
-    case 'github':
-      return ['--issue-tracker', 'github']
-  }
 }
 
 function telemetryArgumentsOf(plan: FactoryFullPlan): readonly string[] {

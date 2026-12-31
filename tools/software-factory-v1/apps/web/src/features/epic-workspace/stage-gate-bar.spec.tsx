@@ -40,7 +40,9 @@ interface RenderGateBarOptions {
   readonly busy?: boolean
   readonly saveState?: StageGateBarProps['saveState']
   readonly errorMessage?: string | undefined
+  readonly shipped?: boolean
   readonly onApprove?: () => void
+  readonly onReturn?: () => void
 }
 
 function renderGateBar(
@@ -51,7 +53,9 @@ function renderGateBar(
     busy = false,
     saveState = 'saved',
     errorMessage = undefined,
+    shipped = false,
     onApprove = vi.fn(),
+    onReturn = vi.fn(),
   }: RenderGateBarOptions = {},
 ): void {
   render(
@@ -62,7 +66,9 @@ function renderGateBar(
       busy={busy}
       saveState={saveState}
       errorMessage={errorMessage}
+      shipped={shipped}
       onApprove={onApprove}
+      onReturn={onReturn}
     />,
   )
 }
@@ -262,6 +268,27 @@ describe('StageGateBar', () => {
 
     expect(screen.getByRole('button', { name: 'APPROVE' })).toBeInTheDocument()
     expect(screen.queryByText(/failed/)).not.toBeInTheDocument()
+  })
+
+  it('calls onReturn once the reader confirms the return to a finished stage', async () => {
+    const user = userEvent.setup()
+    const onReturn = vi.fn()
+    renderGateBar(railRow({ state: 'complete' }), { onReturn })
+
+    await user.click(screen.getByRole('button', { name: 'Return to this stage' }))
+    await user.click(screen.getByRole('button', { name: 'Return' }))
+
+    expect(onReturn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { moment: 'the current stage', row: railRow({ state: 'current' }), shipped: false },
+    { moment: 'a locked stage', row: railRow({ state: 'locked' }), shipped: false },
+    { moment: 'a shipped epic', row: railRow({ state: 'complete' }), shipped: true },
+  ])('offers no return on $moment', ({ row, shipped }) => {
+    renderGateBar(row, { shipped })
+
+    expect(screen.queryByRole('button', { name: 'Return to this stage' })).not.toBeInTheDocument()
   })
 
   it.each([

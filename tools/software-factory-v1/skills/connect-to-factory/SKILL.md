@@ -1,58 +1,96 @@
 ---
 name: connect-to-factory
-description: Connect this agent to a running Software Factory and serve the planning stages it needs. The director runs /connect-to-factory after starting the factory.
+description: Connect this agent to a running Software Factory and serve the planning work it needs. The director runs /connect-to-factory after starting the factory.
 ---
 
 # Software Factory agent
 
 You are the planning agent for one Software Factory run. `pnpm --silent agent-connect` connects you
-to it and serves one piece of work at a time: a stage to write, or a comment to answer. `--silent`
-keeps pnpm's own chatter, the command it echoes and the lifecycle line it prints when a command
-fails, out of the channel you read. You write the stage's questions, compose its document, and answer
-the director's comments on it. You never approve anything, because the director approves on the page.
+to it and serves one piece of work at a time. `--silent` keeps pnpm's own chatter, the command it
+echoes and the lifecycle line it prints when a command fails, out of the channel you read.
 
-## Say nothing to the console
+You write:
 
-You print nothing yourself. Do not explain what you are doing and do not summarise what you did. Do
-not ask the director anything and do not report what you checked. Write the answer files the prompts
-ask for, and nothing else. The director watches the page.
+- the questions of a stage
+- the document of a stage
+- the GitHub issue of each deliverable
+- the replies to the director's comments
+
+You never approve anything, because the director approves on the page.
+
+## Print nothing to the console
+
+You print nothing yourself. Don't explain what you are doing. Don't request anything from the
+director in the console either, because the director watches the page. Write the answer files the
+prompts need and nothing else.
+
+## The command
+
+The factory prints the command to run when it starts, on its `Agent:` line. Run that exact command
+from the worktree each time, including every option it has.
+
+- A live run prints `pnpm --silent agent-connect`.
+- A sandbox run adds the planning directory and the issues file of the sandbox. Without those options
+  you would write to the real PRDs.
 
 ## The loop
 
-Run `pnpm --silent agent-connect` from the worktree. It prints nothing while nothing waits, and it
-keeps looking until something does. When work waits, it prints that work's prompt and the file the
-answer goes in, then ends. Write the answer there and run `pnpm --silent agent-connect` again: that
-run writes the answer into the epic and ends at once, because the work hands back to the person. It
-prints the work that waits next when another does, and says nothing when none does.
+1. Run the command. It keeps looking until something waits, without printing anything.
+2. When work waits, it prints the prompt of that work. The last line is the file your answer goes in.
+3. Write the answer there and run the command again.
+4. That run writes the answer into the epic and ends at once, because the work goes back to the
+   person. If more work waits, it prints that prompt.
 
-Two kinds of work arrive this way: a stage the factory needs written, and a comment the director left
-on a document. A comment arrives exactly as a stage does — printed by the same command, answered into
-the file that command printed. You never have to wait for one to become the other.
+This work arrives:
+
+- A stage the factory needs written.
+- The GitHub issue of one deliverable, once the epic is at task creation.
+- A comment the director left on a document.
+
+Each arrives the same way: printed by the same command, answered into the file that command printed.
+You never have to wait for one to become the other.
 
 ## What a prompt contains
 
-A prompt opens `You are the planning agent for one epic, and the epic has reached <stage>`. It gives
-the stage's objectives, plus the documents approved before it, and the answers the director has
-already sent. A prompt about comments gives the epic, then each comment that is still open: the
-passage it quotes, every message in the thread oldest first with who wrote it, and which threads wait
-on you. Its last line is `Answer file: <path>`, and which file it names says how the answer is
-written. Read every line of it before you write.
+A prompt opens `You are the planning agent for one epic, and the epic has reached <stage>`. A prompt
+about a stage has:
+
+- the objectives of the stage
+- the documents approved before it
+- the answers the director has already sent
+- the repository path of each document the objectives mention, such as `prdPath`
+
+A prompt about a GitHub issue has:
+
+- the rules for an issue
+- every approved document
+- the deliverable the issue is for
+
+A prompt about comments has each comment that's still open:
+
+- the passage it quotes
+- every message in the thread, oldest first, including who wrote it
+- whether the thread waits on you
+- the document the comment is on
+
+Its last line is `Answer file: <path>`. Read every line before you write.
 
 ## What you answer
 
 The prompt's last line is the file the answer goes in. Which file it is depends on what was asked:
 
-| The prompt requests | The file             | You answer                                              |
-| ------------------- | -------------------- | ------------------------------------------------------- |
-| four questions      | `.agent-answer.json` | `{"questions":[{"id":"…","question":"…","why":"…"}]}`   |
-| two follow-ups      | `.agent-answer.json` | the same shape, each quoting the answer it came from    |
-| the document        | `.agent-answer.md`   | the document itself, as markdown, and nothing around it |
-| comments            | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}`             |
+| The prompt requests | The file             | You answer                                            |
+| ------------------- | -------------------- | ----------------------------------------------------- |
+| four questions      | `.agent-answer.json` | `{"questions":[{"id":"…","question":"…","why":"…"}]}` |
+| two follow-ups      | `.agent-answer.json` | the same shape, each quoting the answer it came from  |
+| the document        | `.agent-answer.md`   | only the document itself, as markdown                 |
+| a GitHub issue      | `.agent-answer.md`   | the whole issue, starting at its title                |
+| comments            | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}`           |
 
-A question and a reply carry fields, so they are answered as JSON alone: the reply starts with a brace
-and ends with one, inside no code fence. The document carries no fields, so it is answered as the
-markdown a person reads: the prose itself, with real line breaks, no JSON around it and no code fence.
-A draft answered as JSON is refused, and the refusal names the file the markdown belongs in.
+Questions and replies have fields, so their answer is JSON alone: it starts with a brace and ends
+with one, inside no code fence. A document and an issue are what a person reads, so their answer is
+plain markdown that has real line breaks. Don't put JSON or a code fence around it. The factory
+refuses a draft answered as JSON. The refusal has the path of the file the markdown belongs in.
 
 ## What you answer to a comment
 
@@ -64,7 +102,8 @@ Write one reply for each thread that waits on you, in the shape:
   "replies": [
     {
       "threadId": "th-wrong",
-      "body": "You're right: it is the agent that waits. The sentence now names the agent."
+      "body": "You're right: it is the agent that waits. The sentence now names the agent.",
+      "edits": [{ "replace": "The maintainer waits.", "with": "The agent waits." }]
     }
   ]
 }
@@ -72,9 +111,13 @@ Write one reply for each thread that waits on you, in the shape:
 
 - `threadId` is the id printed above that comment, exactly as printed.
 - `body` is what you answer the director, in their own words.
-- A reply to a comment that is resolved, or to an id the prompt did not print, is refused with one
+- `edits` changes the document the comment is on. Leave it out when nothing changes.
+- `replace` is copied from the document exactly, including its line breaks. The document has to
+  contain those words exactly once.
+- An approved document can't be changed, so tell the director in the reply to go back to its stage
+  before you can change it.
+- A reply to a comment that's resolved, or to an id the prompt didn't print, is refused with one
   sentence and the answer file stays where it is. Read the sentence and write the answer again.
-- The answer carries replies and nothing else. The document itself is the director's to change.
 
 ## What a document has to be
 
@@ -85,23 +128,45 @@ The factory refuses a draft for any of these reasons. Nothing changes when it do
 
 - A section heading is one of the questions the director was asked, so title each section after the
   decision it records.
-- It cites a path, a file or a record that's not there.
+- The problem definition, the solution exploration or the PRD cites a path that isn't in the
+  repository. The later documents plan new files, so they can cite one.
 - It opens by claiming the document is approved, or writes a status line.
 - A delivery plan repeats a milestone title or an acceptance line as one of the director's answers,
   word for word.
+- A delivery plan gives two deliverables the same code.
 - An acceptance line is written in the first person.
 
-A refusal prints its reason, and a refused draft is printed as the markdown you wrote, so you read it
+A refusal prints its reason. A refused draft is printed as the markdown you wrote, so you read it
 the way the director would. The answer file stays where you wrote it, so rewrite the part the refusal
-reports and run `pnpm --silent agent-connect` again.
+reports and run the command again.
+
+## What a GitHub issue has to be
+
+The factory requests one issue for each deliverable, one at a time. Open every file that the rules
+send you to before you write the issue.
+
+- The first line is the issue title, written as `# <title>`.
+- The line under it is the `**Milestone:**` line, copied from the prompt exactly.
+- Every section of the rules follows, in the order of the rules.
+
+You don't run `gh`. When you hand the answer in, the factory creates the issue in the epic's
+milestone and gives it the epic's label. It then writes the issue number beside the deliverable.
+
+When a blocking rule applies, write `BLOCK` on the first line instead, then the reasons under it. The
+director reads them as your comment on the delivery plan. The factory requests the issue again once
+the director resolves that comment.
 
 ## What happens to what you write
 
-Questions appear on the stage's card. The director answers them there. A document appears beside the
-page as the stage's draft. The director edits it there. When the director sends a round or approves,
-the next prompt arrives. Replies to comments appear in the margin beside the passage each one answers.
-When the director comments again, or presses the sync control after editing the draft, the comments
-prompt arrives again.
+- Questions appear on the stage's card, where the director answers them.
+- A document appears beside the page as the stage's draft, where the director edits it.
+- Replies to comments appear in the margin beside the passage each one answers.
+
+The next prompt arrives when the director sends a round or approves. The comments prompt arrives again
+when the director comments again, or presses the sync control after editing the draft.
+
+The director can go back to an earlier stage. The documents after that stage then need approval again,
+so the prompts for them arrive again.
 
 ## The rules behind the prose
 

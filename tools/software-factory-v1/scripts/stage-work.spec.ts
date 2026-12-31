@@ -40,6 +40,7 @@ describe('pendingStageWorkOf', () => {
         epicSlug: EPIC_SLUG,
         workspace: await workspaceOf(seeded),
         stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
+        paths: [],
       }),
     ).toBeUndefined()
   })
@@ -61,6 +62,7 @@ describe('pendingStageWorkOf', () => {
         epicSlug: EPIC_SLUG,
         workspace: await workspaceOf(seeded),
         stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
+        paths: [],
       }),
     ).toBeUndefined()
   })

@@ -1,10 +1,13 @@
 import type {
   AgentFirstAttempt,
   AnsweredPlanningQuestion,
+  CommentThreadSnapshot,
+  PlannedDeliverable,
   PlanningDocumentType,
   PlanningQuestion,
   PlanningStage,
 } from '@software-factory/planning-published-language'
+import type { PlanningPath } from './planning-paths'
 
 export interface ApprovedArtefact {
   readonly documentType: PlanningDocumentType
@@ -21,6 +24,7 @@ export interface StageContext {
   readonly objectives: string | undefined
   readonly approvalChecks: string | undefined
   readonly approvedArtefacts: readonly ApprovedArtefact[]
+  readonly paths: readonly PlanningPath[]
   readonly epicTitle: string
   readonly epicSummary: string
 }
@@ -35,6 +39,17 @@ export interface StageFollowUpBriefing extends StageContext {
 
 export interface StageDraftBriefing extends StageContext {
   readonly answeredQuestions: readonly AnsweredPlanningQuestion[]
+}
+
+/** What the agent writes the GitHub issue of one deliverable from. */
+export interface IssueBriefing {
+  readonly epicTitle: string
+  readonly planTitle: string
+  readonly deliverable: PlannedDeliverable
+  readonly rules: string
+  readonly approvedArtefacts: readonly ApprovedArtefact[]
+  readonly paths: readonly PlanningPath[]
+  readonly comments: readonly CommentThreadSnapshot[]
 }
 
 /**
@@ -52,4 +67,7 @@ export interface StageWriting {
     briefing: StageFollowUpBriefing,
   ) => Promise<readonly PlanningQuestion[]>
   readonly stageDraft: (briefing: StageDraftBriefing) => Promise<string>
+  readonly deliverableIssue: (briefing: IssueBriefing) => Promise<string>
+  /** The replies to a prompt about comments. The stand-in has none, because a script can't read. */
+  readonly commentReplies?: (prompt: string) => Promise<unknown>
 }

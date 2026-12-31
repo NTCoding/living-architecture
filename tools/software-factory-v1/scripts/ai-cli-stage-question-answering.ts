@@ -3,9 +3,10 @@ import type { StageAnswering } from './model-stage-writing'
 
 const MAXIMUM_ANSWER_BYTES = 1_048_576
 const ANSWER_FENCE = '```'
+const WHOLE_DOCUMENT_IN_A_FENCE = /^```(?:markdown|md)?\n([\s\S]*)\n```$/u
 const STAGE_QUESTION_CLI_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI'
 const STAGE_QUESTION_CLI_ARGS_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI_ARGS'
-const ASKING_TIME_BUDGET_SECONDS = 180
+const ASKING_TIME_BUDGET_SECONDS = 600
 
 export interface StageQuestionCli {
   readonly command: string
@@ -54,7 +55,7 @@ export class UnreadableModelAnswer extends Error {
 export function cliStageQuestionAnswering(cli: StageQuestionCli): StageAnswering {
   return {
     answerQuestions: async (prompt) => jsonAnswerOf(outputOf(cli, await runCli(cli, prompt))),
-    answerDocument: async (prompt) => answerTextOf(outputOf(cli, await runCli(cli, prompt))),
+    answerDocument: async (prompt) => documentOf(outputOf(cli, await runCli(cli, prompt))),
   }
 }
 
@@ -185,6 +186,16 @@ function jsonAnswerOf(output: string): unknown {
   } catch {
     throw new UnreadableModelAnswer(output)
   }
+}
+
+/**
+ * The document without the code fence an assistant can put around the whole of it. The code blocks
+ * inside a document are part of it.
+ */
+function documentOf(output: string): string {
+  const text = output.trim()
+  const fenced = WHOLE_DOCUMENT_IN_A_FENCE.exec(text)
+  return fenced === null ? text : String(fenced[1]).trim()
 }
 
 function answerTextOf(text: string): string {

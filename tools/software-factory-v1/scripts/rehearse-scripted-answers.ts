@@ -1,4 +1,8 @@
+import { ISSUE_HEADINGS } from './issue-acceptance'
+
 const STAGE_OPENING = /^You are the planning agent for one epic, and the epic has reached (.+)\.$/mu
+const DELIVERABLE_HEADING = /^#### (D\d+\.\d+): (.+)$/mu
+const MILESTONE_LINE = /^\*\*Milestone:\*\* .+$/mu
 const THREAD_HEADING = /^### (T-\d+), on the ([\w-]+) document, quoted under /gmu
 
 /**
@@ -170,6 +174,46 @@ export const DRAFTS_BY_STAGE: Readonly<Record<string, string>> = {
     '  - An epic at planning complete is not named in the queue.',
     '',
   ].join('\n'),
+}
+
+/**
+ * The prompt asks for an issue and doesn't have the deliverable or the milestone line the issue is
+ * written from.
+ * @riviere-role cli-error
+ */
+export class IssuePromptWithoutDeliverable extends Error {
+  constructor(prompt: string) {
+    super(`the prompt asks for an issue and has no deliverable to write it from:\n${prompt}`)
+    this.name = 'IssuePromptWithoutDeliverable'
+  }
+}
+
+/**
+ * The GitHub issue for the deliverable a prompt asks about, with every section an issue has.
+ * @riviere-role external-client-service
+ */
+export function issueFor(prompt: string): string {
+  const [ruled, deliverable] = prompt.split('The deliverable this issue is for,')
+  const heading = DELIVERABLE_HEADING.exec(String(deliverable))
+  const milestoneLine = MILESTONE_LINE.exec(String(deliverable))
+  if (ruled === undefined || heading === null || milestoneLine === null) {
+    throw new IssuePromptWithoutDeliverable(prompt)
+  }
+  return [
+    `# ${String(heading[2])}`,
+    '',
+    milestoneLine[0],
+    '**PRD:** `prd.md`',
+    '**Architecture:** `architecture.md`',
+    `**Delivery plan:** \`delivery.md\` ${String(heading[1])}`,
+    '',
+    ...ISSUE_HEADINGS.flatMap((title) => [
+      title,
+      '',
+      `What the approved documents say about ${String(heading[1])}.`,
+      '',
+    ]),
+  ].join('\n')
 }
 
 /**

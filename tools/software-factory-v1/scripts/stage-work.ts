@@ -20,6 +20,7 @@ import type {
 import { openingFirstAttempt } from './opening-first-attempt'
 import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './model-stage-writing'
 import { standInProposalOfDraft } from './stand-in-draft-proposal'
+import type { PlanningPath } from './planning-paths'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
 import { stageHasStageFile, stageInstructionsOf } from './stage-instructions'
 import type {
@@ -170,9 +171,9 @@ function moveOf(stageQuestions: PlanningStageQuestions | undefined): StageMove |
 function stageContextOf(
   working: StageUnderWork,
   workspace: EpicWorkspaceQueryModel,
-  stageInstructionsDirectory: string,
+  input: StageWorkSources,
 ): StageContext {
-  const instructions = stageInstructionsOf(working.stage, stageInstructionsDirectory)
+  const instructions = stageInstructionsOf(working.stage, input.stageInstructionsDirectory)
   return {
     stage: working.stage,
     objectives: instructions?.objectives,
@@ -182,9 +183,16 @@ function stageContextOf(
       stageRail: workspace.stageRail,
       documents: workspace.documents,
     }),
+    paths: input.paths,
     epicTitle: working.title,
     epicSummary: working.summary,
   }
+}
+
+/** Where the instruction for a stage is, and where the files it mentions by name are. */
+interface StageWorkSources {
+  readonly stageInstructionsDirectory: string
+  readonly paths: readonly PlanningPath[]
 }
 
 /**
@@ -192,11 +200,12 @@ function stageContextOf(
  * whose last round is still being answered has no work the agent could do.
  * @riviere-role main
  */
-export function pendingStageWorkOf(input: {
-  readonly epicSlug: string
-  readonly workspace: EpicWorkspaceQueryModel
-  readonly stageInstructionsDirectory: string
-}): StageWorkPending | undefined {
+export function pendingStageWorkOf(
+  input: StageWorkSources & {
+    readonly epicSlug: string
+    readonly workspace: EpicWorkspaceQueryModel
+  },
+): StageWorkPending | undefined {
   const working = stageUnderWorkOf(input.epicSlug, input.workspace)
   if (working === undefined) {
     return undefined
@@ -211,7 +220,7 @@ export function pendingStageWorkOf(input: {
   return {
     working,
     move,
-    context: stageContextOf(working, input.workspace, input.stageInstructionsDirectory),
+    context: stageContextOf(working, input.workspace, input),
     questions: stageQuestions?.questions ?? [],
     answeredQuestions:
       stageQuestions === undefined
@@ -418,6 +427,7 @@ export interface NextStageMoveInput {
   readonly commands: StageWorkCommands
   readonly stageWriting: StageWriting
   readonly thinking: StageThinking
+  readonly paths: readonly PlanningPath[]
 }
 
 async function followUpRoundOrDraft(
@@ -461,6 +471,7 @@ export async function nextStageMove(input: NextStageMoveInput): Promise<string |
     epicSlug: input.epicSlug,
     workspace: input.workspace,
     stageInstructionsDirectory: input.commands.stageInstructionsDirectory,
+    paths: input.paths,
   })
   if (pending === undefined) {
     return undefined

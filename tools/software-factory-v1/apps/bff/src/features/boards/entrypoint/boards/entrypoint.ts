@@ -3,7 +3,7 @@ import {
   ListExecutionRuns,
   type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
-import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
+import type { GitHubCliIssueTrackerLoader } from '@software-factory/issue-tracking-use-cases'
 import {
   BoardSourceLoader,
   GetAllEpicsBoard,
@@ -21,7 +21,7 @@ import { boardsFailureResponse } from './boards-failure-response'
 export interface BoardsEntrypointInput {
   readonly listEpics: ListEpics
   readonly telemetry: RecordedRunLoader
-  readonly issueTracker: IssueTrackerReader
+  readonly issueTracker: GitHubCliIssueTrackerLoader
   readonly reportUnresolvedIssueNumbers?: ((lines: readonly string[]) => void) | undefined
 }
 

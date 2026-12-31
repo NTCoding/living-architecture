@@ -16,12 +16,14 @@ interface CrystallisingDraftInput {
 const MAX_SECTION_TITLES = 4
 const SECTION_TITLE_LEVELS: readonly number[] = [2, 3]
 
-const PREPARING_SUB_LABELS: Readonly<Record<PlanningPreparation, string>> = {
+type DocumentPreparation = Exclude<PlanningPreparation, 'github-issues'>
+
+const PREPARING_SUB_LABELS: Readonly<Record<DocumentPreparation, string>> = {
   questionnaire: 'Composing your questions',
   'first-draft': 'Composing the first draft',
 }
 
-const PREPARING_MESSAGES: Readonly<Record<PlanningPreparation, string>> = {
+const PREPARING_MESSAGES: Readonly<Record<DocumentPreparation, string>> = {
   questionnaire: 'The agent is composing your questions.',
   'first-draft': 'The agent is writing the draft.',
 }
@@ -54,6 +56,9 @@ export function resolveCrystallisingDraft(
   const preparing = resolveAgentPreparing(input.row)
   const documentType = input.row?.documentType
   if (preparing === undefined || documentType === undefined) {
+    return undefined
+  }
+  if (preparing.preparation === 'github-issues') {
     return undefined
   }
   const signalLabel = agentPhaseLabel(preparing)

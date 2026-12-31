@@ -12,11 +12,3 @@ export interface TrackedTicketsSnapshot {
 export interface ChangeRequestsSnapshot {
   readonly changeRequests: readonly ChangeRequest[]
 }
-
-/** @riviere-role query-model-value */
-export interface IssueTrackerReader {
-  loadTicketsByMilestone(milestoneName: string): Promise<TrackedTicketsSnapshot>
-  loadTicketsByNumbers(numbers: readonly number[]): Promise<TrackedTicketsSnapshot>
-  loadOpenChangeRequests(): Promise<ChangeRequestsSnapshot>
-  loadChangeRequestsForTickets(numbers: readonly number[]): Promise<ChangeRequestsSnapshot>
-}

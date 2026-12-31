@@ -61,14 +61,10 @@ describe('createAllEpicsBoardEntrypoint', () => {
   })
 
   it('answers with 503 when the issue tracker is unavailable', async () => {
-    const input = createBoardEntrypointInput({
-      issueTracker: {
-        ...issueTracker,
-        loadChangeRequestsForTickets: async () => {
-          throw new IssueTrackerUnavailableError('GitHub rate limit exceeded')
-        },
-      },
-    })
+    vi.spyOn(issueTracker, 'loadChangeRequestsForTickets').mockRejectedValueOnce(
+      new IssueTrackerUnavailableError('GitHub rate limit exceeded'),
+    )
+    const input = createBoardEntrypointInput({ issueTracker })
     const app = new Hono().get('/board', createAllEpicsBoardEntrypoint(input))
 
     expect((await app.request('/board')).status).toBe(503)

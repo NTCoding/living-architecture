@@ -96,7 +96,7 @@ export const FEATURES: Readonly<Record<RehearsalRowId, string>> = {
   E13: 'The rail collapses and reopens',
   E14: 'The document shows its outline (task 52)',
   E15: 'A bullet list renders as a list (task 52)',
-  E16: "The milestone tickets step lists the plan's tickets",
+  E16: 'Task creation opens one GitHub issue for each deliverable',
   E17: 'Planning complete shows a summary instead of a document',
   F1: 'In Progress lists the runs',
   F2: 'A run opens its details',

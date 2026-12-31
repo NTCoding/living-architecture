@@ -4,7 +4,7 @@ import {
   type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import { AttentionFeedLoader, GetInbox } from '@software-factory/inbox-use-cases'
-import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
+import type { GitHubCliIssueTrackerLoader } from '@software-factory/issue-tracking-use-cases'
 import type {
   EpicWorkspaceLoader,
   ListCommentThreads,
@@ -19,7 +19,7 @@ export interface InboxEntrypointInput {
   readonly listCommentThreads: ListCommentThreads
   readonly epicWorkspaceLoader: EpicWorkspaceLoader
   readonly telemetry: RecordedRunLoader
-  readonly issueTracker: IssueTrackerReader
+  readonly issueTracker: GitHubCliIssueTrackerLoader
 }
 
 /** @riviere-role http-entrypoint */

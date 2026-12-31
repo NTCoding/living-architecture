@@ -101,26 +101,6 @@ describe('AgentRequest', () => {
     expect(epic.toAgentRequestSnapshots()).toStrictEqual([{ job: 'answers-sent', stage: 'prd' }])
   })
 
-  it('records linked GitHub milestone plus issue numbers on the epic snapshot', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-30T10:00:00.000Z',
-    })
-
-    const linked = epic.linkGithubIssues({
-      githubMilestone: 'software-factory-ux',
-      githubIssueNumbers: [501, 502],
-      nowIso: '2026-11-30T10:15:00.000Z',
-    })
-
-    expect(linked.githubMilestone).toBe('software-factory-ux')
-    expect(linked.githubIssueNumbers).toStrictEqual([501, 502])
-    expect(linked.updatedAt).toBe('2026-11-30T10:15:00.000Z')
-  })
-
   it('replaces previously published stage questions for the same stage while preserving others', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',

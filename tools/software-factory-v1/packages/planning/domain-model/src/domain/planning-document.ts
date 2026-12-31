@@ -55,6 +55,14 @@ export class DocumentChangedSinceReadError extends Error {
   }
 }
 
+/** @riviere-role domain-error */
+export class PassageNotReplaceableError extends Error {
+  constructor(docType: PlanningDocumentType, reason: string) {
+    super(`The ${DOCUMENT_TITLES[docType]} stays as it is: ${reason}`)
+    this.name = 'PassageNotReplaceableError'
+  }
+}
+
 /** @riviere-role value-object */
 export class PlanningDocument {
   declare private readonly brand: 'PlanningDocument'
@@ -128,6 +136,31 @@ export class PlanningDocument {
     })
   }
 
+  /**
+   * The words of the draft with one passage changed. The passage has to be in the draft exactly once,
+   * so a change never lands somewhere else than where it was meant.
+   */
+  markdownWithPassageReplaced(input: {
+    readonly passage: string
+    readonly replacement: string
+  }): string {
+    const { docType, markdown, status } = this.snapshot
+    if (status !== 'draft') {
+      throw new PassageNotReplaceableError(
+        docType,
+        `it is ${status}, and only a draft can be changed.`,
+      )
+    }
+    const parts = input.passage === '' ? [markdown] : markdown.split(input.passage)
+    if (parts.length !== 2) {
+      throw new PassageNotReplaceableError(
+        docType,
+        `"${input.passage}" is in it ${String(parts.length - 1)} times, and it has to be there once.`,
+      )
+    }
+    return parts.join(input.replacement)
+  }
+
   approve(input: {
     readonly readRevision: string | undefined
     readonly updatedAt: string
@@ -140,6 +173,13 @@ export class PlanningDocument {
       status: 'approved',
       updatedAt: input.updatedAt,
     })
+  }
+
+  /** An approved document is a draft again. A document nobody approved stays as it is. */
+  reopen(updatedAt: string): PlanningDocument {
+    return this.snapshot.status === 'approved'
+      ? new PlanningDocument({ ...this.snapshot, status: 'draft', updatedAt })
+      : this
   }
 
   toSnapshot(): PlanningDocumentSnapshot {

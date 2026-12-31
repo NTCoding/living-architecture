@@ -8,7 +8,7 @@ import {
   type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import { InvalidRunIdError } from '@software-factory/execution-telemetry-published-language'
-import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
+import type { GitHubCliIssueTrackerLoader } from '@software-factory/issue-tracking-use-cases'
 import type { ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { readRequiredParameter } from '../../../../infra/http/http-requests'
@@ -23,7 +23,7 @@ import {
 export interface RunsEntrypointInput {
   readonly telemetry: RecordedRunLoader
   readonly listEpics: ListEpics
-  readonly issueTracker: IssueTrackerReader
+  readonly issueTracker: GitHubCliIssueTrackerLoader
 }
 
 /** @riviere-role http-entrypoint */

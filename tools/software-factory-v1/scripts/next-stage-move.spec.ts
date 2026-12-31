@@ -31,6 +31,7 @@ async function moveOf(
     commands: commandsOf(seeded),
     stageWriting: input.stageWriting ?? scriptedStageWriting(),
     thinking: input.thinking,
+    paths: [],
   })
 }
 

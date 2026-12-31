@@ -7,10 +7,8 @@ import type { RehearsalRun } from './rehearse-context'
 import { FactoryRun } from './rehearse-factory-run'
 import { httpJson, runPnpm, sleep, waitFor } from './rehearse-processes'
 import { createdEpicIn, epicWorkspaceAt, milestoneTicketGroupsIn } from './rehearse-workspace'
-import {
-  readIssueFixturesFile,
-  writeIssueFixturesFile,
-} from '@software-factory/issue-tracking-use-cases/node'
+import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
+import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
 
 const SEEDED_EPIC_COUNT = 9
 const EPIC_AT_PLANNING_COMPLETE = 'riviere-extraction-workflows-v1'
@@ -94,6 +92,10 @@ export async function sandboxPhase(run: RehearsalRun): Promise<void> {
   }
 }
 
+function ticketsFileOf(filePath: string): StandInGhJsonFile {
+  return new StandInGhJsonFile(filePath, createCanonicalIssueFixtures())
+}
+
 function sandboxPathsIn(run: RehearsalRun): {
   readonly sandboxDirectory: string
   readonly epicsDirectory: string
@@ -147,7 +149,7 @@ async function proveTheSeededSandbox(
     .split('\n')
     .find((line) => line.startsWith('Issues: '))
   const issuesFileAsTheRunNamesIt = realpathSync(sandbox.issuesFile)
-  const issues = readIssueFixturesFile(sandbox.issuesFile)
+  const { issues } = ticketsFileOf(sandbox.issuesFile).read()
   const tickets = await httpJson(
     `${addressOn('sandbox')}/api/epics/${EPIC_AT_PLANNING_COMPLETE}/tickets`,
   )
@@ -159,7 +161,7 @@ async function proveTheSeededSandbox(
       deliverable.ticketNumber === undefined ? [] : [deliverable.ticketNumber],
     ),
   )
-  const numbersInFile = new Set(issues.tickets.map((ticket) => ticket.number))
+  const numbersInFile = new Set(issues.map((issue) => issue.number))
   await openPage(
     page,
     addressOn('sandbox'),
@@ -227,40 +229,40 @@ async function proveTheRuns(page: Page, run: RehearsalRun): Promise<void> {
 async function proveTheClosedTicketLeaves(page: Page, run: RehearsalRun): Promise<void> {
   const sandbox = sandboxPathsIn(run)
   run.log.say('  F3: a card leaves the board when its ticket is closed')
-  const seed = readIssueFixturesFile(sandbox.issuesFile)
+  const ticketsFile = ticketsFileOf(sandbox.issuesFile)
+  const seed = ticketsFile.read()
   const closedTicket =
-    seed.tickets.find(
-      (ticket) => ticket.state === 'closed' && ticket.number === TICKET_AT_SANDBOX,
-    ) ?? seed.tickets.find((ticket) => ticket.state === 'closed')
-  const mergedChangeRequest = seed.changeRequests.find((request) => request.state === 'merged')
+    seed.issues.find((issue) => issue.state === 'CLOSED' && issue.number === TICKET_AT_SANDBOX) ??
+    seed.issues.find((issue) => issue.state === 'CLOSED')
+  const mergedPullRequest = seed.pullRequests.find((request) => request.state === 'MERGED')
   if (closedTicket === undefined) {
     run.rows.fail(
       'F3',
-      `the JSON tickets held no closed ticket to reopen: ${JSON.stringify(seed.tickets).slice(0, 200)}`,
+      `the JSON tickets held no closed ticket to reopen: ${JSON.stringify(seed.issues).slice(0, 200)}`,
     )
     return
   }
-  writeIssueFixturesFile(sandbox.issuesFile, {
-    tickets: seed.tickets.map((ticket) =>
-      ticket.number === closedTicket.number ? { ...ticket, state: 'open' } : ticket,
+  ticketsFile.write({
+    ...seed,
+    issues: seed.issues.map((issue) =>
+      issue.number === closedTicket.number ? { ...issue, state: 'OPEN' } : issue,
     ),
-    changeRequests: seed.changeRequests,
   })
   await openPage(page, addressOn('sandbox'), '/in-progress')
   await sleep(TICKETS_SETTLE_MS)
   const withOpenTicket = await textOf(page)
   const cardAppeared = withOpenTicket.includes(`#${String(closedTicket.number)}`)
-  writeIssueFixturesFile(sandbox.issuesFile, seed)
+  ticketsFile.write(seed)
   await reloadPage(page, TICKETS_SETTLE_MS)
   const withClosedTicket = await textOf(page)
   const cardLeft = !withClosedTicket.includes(`#${String(closedTicket.number)}`)
-  const mergedCardGone =
-    mergedChangeRequest === undefined ||
-    mergedChangeRequest.linkedTicketNumbers.every(
-      (issueNumber) => !withClosedTicket.includes(`#${String(issueNumber)}`),
-    )
-  const mergedTicket =
-    mergedChangeRequest === undefined ? '—' : String(mergedChangeRequest.linkedTicketNumbers[0])
+  const mergedTickets = (mergedPullRequest?.closingIssuesReferences ?? []).map(
+    (issue) => issue.number,
+  )
+  const mergedCardGone = mergedTickets.every(
+    (issueNumber) => !withClosedTicket.includes(`#${String(issueNumber)}`),
+  )
+  const mergedTicket = String(mergedTickets[0] ?? '—')
   if (cardAppeared && cardLeft && mergedCardGone) {
     run.rows.pass(
       'F3',

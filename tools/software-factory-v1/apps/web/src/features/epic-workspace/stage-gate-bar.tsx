@@ -3,6 +3,7 @@ import { StatusSignal } from '../../design-system/primitives'
 import type { ReactElement } from 'react'
 import type { DocumentSaveState } from './planning-doc-editor'
 import { planningDocumentFileName } from './planning-document-labels'
+import { ReturnToStageControl } from './return-to-stage-control'
 import { stagePhaseLabel } from './stage-phase-label'
 
 function stageLabel(row: PlanningStageRailRow, stageCount: number): string {
@@ -16,7 +17,7 @@ function showsDraftingPhase(row: PlanningStageRailRow): boolean {
 }
 
 /**
- * Approval is the bar's only action, so the reason it cannot be pressed belongs in its title.
+ * The reason an approval cannot be pressed belongs in the title of its button.
  * A permanent complaint line would tell every reader about a block that only the approver meets.
  */
 function describeApproveBlocker(input: {
@@ -73,7 +74,9 @@ export interface StageGateBarProps {
   readonly busy: boolean
   readonly saveState: DocumentSaveState
   readonly errorMessage: string | undefined
+  readonly shipped: boolean
   readonly onApprove: () => void
+  readonly onReturn: () => void
 }
 
 /** @riviere-role ui-component */
@@ -84,7 +87,9 @@ export function StageGateBar({
   busy,
   saveState,
   errorMessage,
+  shipped,
   onApprove,
+  onReturn,
 }: Readonly<StageGateBarProps>): ReactElement {
   const fileName =
     row.documentType === undefined ? undefined : planningDocumentFileName(row.documentType)
@@ -106,6 +111,9 @@ export function StageGateBar({
             blockedReason={describeApproveBlocker({ openCommentCount, busy, saveState })}
             onApprove={onApprove}
           />
+        ) : null}
+        {row.state === 'complete' && !shipped ? (
+          <ReturnToStageControl stageLabel={row.label} busy={busy} onReturn={onReturn} />
         ) : null}
       </div>
 

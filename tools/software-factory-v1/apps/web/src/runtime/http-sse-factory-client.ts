@@ -167,14 +167,9 @@ export class HttpSseFactoryClient implements FactoryClient {
     return unwrap(parsePlanningDocumentSnapshot(await this.readJson(path)), 'planning document')
   }
 
-  async getMilestoneTickets(input: {
-    readonly epicSlug: string
-    readonly deliveryMarkdown?: string | undefined
-    readonly githubMilestone?: string | undefined
-    readonly githubIssueNumbers: readonly number[]
-  }): Promise<FactoryMilestoneTicketsData> {
+  async getMilestoneTickets(epicSlug: string): Promise<FactoryMilestoneTicketsData> {
     return parseMilestoneTicketsResponse(
-      await this.readJson(`/api/epics/${encodeURIComponent(input.epicSlug)}/tickets`),
+      await this.readJson(`/api/epics/${encodeURIComponent(epicSlug)}/tickets`),
     )
   }
 

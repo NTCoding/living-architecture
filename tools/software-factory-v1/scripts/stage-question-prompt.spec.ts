@@ -75,24 +75,16 @@ describe('stageQuestionPrompt', () => {
     expect(promptOf()).not.toContain('The documents approved before this stage')
   })
 
-  it('does not say that it cut a short document', () => {
-    expect(
-      promptOf({ approvedArtefacts: PROBLEM_DEFINITION_AND_SOLUTION_EXPLORATION }),
-    ).not.toContain('characters that the interview leaves out')
+  it('has the whole of a long approved document', () => {
+    expect(promptOf({ approvedArtefacts: DOCUMENT_OF_12050_CHARACTERS })).toContain(
+      'A'.repeat(12_050),
+    )
   })
 
-  it('cuts an approved document after 12000 characters', () => {
-    const prompt = promptOf({ approvedArtefacts: DOCUMENT_OF_12050_CHARACTERS })
-
-    expect(prompt).toContain('A'.repeat(12_000))
-    expect(prompt).not.toContain('A'.repeat(12_001))
-  })
-
-  it('states how many characters of a long document it left out', () => {
-    const prompt = promptOf({ approvedArtefacts: DOCUMENT_OF_12050_CHARACTERS })
-
-    expect(prompt).toContain('continues for 50 characters that the interview leaves out')
-    expect(prompt).toContain('it carries 12000 of each document')
+  it('has the path of each document that the stage file mentions', () => {
+    expect(promptOf({ paths: [{ name: 'prdPath', path: 'planning/PRD.md' }] })).toContain(
+      '- `prdPath`: planning/PRD.md',
+    )
   })
 
   it('states the approval checks of the document', () => {

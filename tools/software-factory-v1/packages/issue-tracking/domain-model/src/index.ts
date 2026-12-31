@@ -1,1 +1,1 @@
-export { DeliveryPlan } from './domain/delivery-plan'
+export { MilestoneTickets } from './domain/milestone-tickets'

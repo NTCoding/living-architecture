@@ -2,7 +2,9 @@ import path from 'node:path'
 import { sandboxDirectoryOf, sandboxPathsIn } from './seed-sandbox'
 
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
-const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_ROOT, 'artifacts', 'planning', 'PRDs')
+
+/** @riviere-role main */
+export const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_ROOT, 'artifacts', 'planning', 'PRDs')
 const DEFAULT_PORT = 4848
 const DEFAULT_WEB_PORT = 5179
 const LIVE_FLAG = '--live'

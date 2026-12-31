@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanonicalTelemetryFixtures } from '@software-factory/execution-telemetry-use-cases'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
-import { writeIssueFixturesFile } from '@software-factory/issue-tracking-use-cases/node'
+import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
@@ -230,7 +230,8 @@ export function seedSandboxIn(sandboxDirectory: string): SandboxPaths {
   mkdirSync(paths.artifactsDirectory, { recursive: true })
   seedPlanningArtifacts(paths.artifactsDirectory)
   seedTelemetry(paths)
-  writeIssueFixturesFile(paths.issuesFilePath, createCanonicalIssueFixtures())
+  const issues = createCanonicalIssueFixtures()
+  new StandInGhJsonFile(paths.issuesFilePath, issues).write(issues)
   return paths
 }
 

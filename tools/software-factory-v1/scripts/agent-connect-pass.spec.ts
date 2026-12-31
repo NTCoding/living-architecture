@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { UnreadableAgentAnswer } from './agent-answer'
-import { agentConnectPassOf, isRefusal, UnreadableAgentConnectOption } from './agent-connect'
+import { agentConnectPassOf, isRefusal } from './agent-connect'
 import {
   STAGE_DIRECTORY,
   answerPathPrintedIn,
@@ -12,6 +12,7 @@ import {
   runInDirectory,
   seedEpic,
 } from './agent-connect-fixtures'
+import { UnreadableAgentOption } from './agent-options'
 import { StageDraftIsTheAnswers } from './stage-draft-acceptance'
 
 class UnplannedFailure extends Error {
@@ -23,9 +24,7 @@ class UnplannedFailure extends Error {
 
 describe('isRefusal', () => {
   it('returns true for an option the bridge does not take', () => {
-    expect(
-      isRefusal(new UnreadableAgentConnectOption('"--once" is no option of the bridge.')),
-    ).toBe(true)
+    expect(isRefusal(new UnreadableAgentOption('"--once"'))).toBe(true)
   })
 
   it('returns true for an answer file that is not JSON', () => {
@@ -57,7 +56,7 @@ describe('agentConnectPassOf', () => {
 
     expect(pass).toStrictEqual({
       lines: [
-        'The agent bridge takes "--artifacts-dir <path>", and this is not: "--bogus" is no option of the bridge.',
+        'The agent takes "--artifacts-dir <path>", "--issue-tracker github" and "--issue-tracker fixture --issues-file <path>", and this is none of them: "--bogus"',
       ],
       exitCode: 1,
     })

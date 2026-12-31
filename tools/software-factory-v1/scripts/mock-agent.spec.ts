@@ -1,200 +1,155 @@
+import { DocumentRevisionConflictError } from '@software-factory/planning-domain-model'
+import type { CommentThreadSnapshot } from '@software-factory/planning-published-language'
+import { EpicRevisionConflictError } from '@software-factory/planning-use-cases'
 import { describe, expect, it } from 'vitest'
 import {
   EPIC_SLUG,
   ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
   loadWorkspace,
-  openedTickets,
+  openedIssues,
   runTheAgentAt,
-  seedPlanningCompleteEpic,
-} from './__fixtures__/planning-complete-epic'
+  seedTaskCreationEpic,
+  type SeededTaskCreationEpic,
+} from './__fixtures__/task-creation-epic'
+import { pauseAfterFailure } from './mock-agent'
+import { scriptedStageWriting } from './scripted-stage-writing'
+import type { StageWriting } from './stage-writing'
 
-const NOW_ISO = '2026-12-03T10:00:00.000Z'
+const FIRST_PASS = '2026-12-03T10:00:00.000Z'
+const SECOND_PASS = '2026-12-03T10:00:01.000Z'
 
-const EPICS_WITHOUT_A_WRITTEN_DELIVERY_PLAN = [
-  { state: 'has the status missing', seed: { deliveryStatus: 'missing' } },
-  { state: 'does not exist', seed: { withoutDeliveryDocument: true } },
-] as const
+async function afterTwoPasses(): Promise<SeededTaskCreationEpic> {
+  const seeded = await seedTaskCreationEpic()
+  await runTheAgentAt(seeded, FIRST_PASS)
+  await runTheAgentAt(seeded, SECOND_PASS)
+  return seeded
+}
 
-describe('runMockAgentOnce at the end of planning', () => {
-  it('opens one issue per deliverable of an epic at planning-complete', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [{ job: 'stage-moved', stage: 'planning-complete' }],
-    })
+function openComment(docType: CommentThreadSnapshot['docType']): CommentThreadSnapshot {
+  return {
+    id: 'T-01',
+    epicSlug: EPIC_SLUG,
+    docType,
+    anchor: { quote: 'M1', prefix: '', suffix: '', headingPath: 'M1: Foundation' },
+    anchorState: 'attached',
+    status: 'open',
+    messages: [{ id: 'm-1', author: 'human', body: 'Say who reads it.', createdAt: FIRST_PASS }],
+    createdAt: FIRST_PASS,
+    updatedAt: FIRST_PASS,
+  }
+}
 
-    await runTheAgentAt(seeded, NOW_ISO)
+describe('runMockAgentOnce at task-creation', () => {
+  it('opens the issue of one deliverable in each pass', async () => {
+    const seeded = await seedTaskCreationEpic()
 
-    expect(
-      openedTickets(seeded).map(({ number, state, title, milestoneTitle }) => ({
-        number,
-        state,
-        title,
-        milestoneTitle,
-      })),
-    ).toStrictEqual([
-      {
-        number: seeded.highestCanonicalIssueNumber + 1,
-        state: 'open',
-        title: 'D1.1: Build the store',
-        milestoneTitle: EPIC_SLUG,
-      },
-      {
-        number: seeded.highestCanonicalIssueNumber + 2,
-        state: 'open',
-        title: 'D1.2: Wire the adapter',
-        milestoneTitle: EPIC_SLUG,
-      },
+    const moves = [
+      ...(await runTheAgentAt(seeded, FIRST_PASS)),
+      ...(await runTheAgentAt(seeded, SECOND_PASS)),
+    ]
+
+    const first = seeded.highestCanonicalIssueNumber + 1
+    expect(moves).toStrictEqual([
+      `opened issue #${String(first)} for D1.1 of ${EPIC_SLUG}`,
+      `opened issue #${String(first + 1)} for D1.2 of ${EPIC_SLUG}`,
     ])
   })
 
-  it('returns one line that states how many issues it created', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [
-        { job: 'stage-moved', stage: 'task-creation' },
-        { job: 'stage-moved', stage: 'planning-complete' },
-      ],
-    })
+  it('opens every issue in the milestone of the epic', async () => {
+    const issues = openedIssues(await afterTwoPasses())
 
-    expect(await runTheAgentAt(seeded, NOW_ISO)).toStrictEqual([
-      `created 2 issues for ${EPIC_SLUG}`,
+    expect(issues.map((issue) => [issue.title, issue.milestone?.title])).toStrictEqual([
+      ['Build the store', EPIC_SLUG],
+      ['Wire the adapter', EPIC_SLUG],
     ])
   })
 
   it('writes the number of each issue into the heading of its deliverable', async () => {
-    const seeded = await seedPlanningCompleteEpic()
-
-    await runTheAgentAt(seeded, NOW_ISO)
+    const seeded = await afterTwoPasses()
 
     const { documents } = await loadWorkspace(seeded.storage)
     const deliveryPlan = documents.find((document) => document.docType === 'delivery')
-    expect(deliveryPlan?.markdown).toContain(
-      `#### D1.1: Build the store (#${String(seeded.highestCanonicalIssueNumber + 1)})`,
-    )
-    expect(deliveryPlan?.markdown).toContain(
-      `#### D1.2: Wire the adapter (#${String(seeded.highestCanonicalIssueNumber + 2)})`,
-    )
+    const first = seeded.highestCanonicalIssueNumber + 1
+    expect(deliveryPlan?.markdown).toContain(`#### D1.1: Build the store (#${String(first)})`)
+    expect(deliveryPlan?.markdown).toContain(`#### D1.2: Wire the adapter (#${String(first + 1)})`)
   })
 
-  it('records the GitHub milestone and the issue numbers on the epic', async () => {
-    const seeded = await seedPlanningCompleteEpic()
-
-    await runTheAgentAt(seeded, NOW_ISO)
-
-    const { epic } = await loadWorkspace(seeded.storage)
-    expect(epic.githubMilestone).toBe(EPIC_SLUG)
-    expect(epic.githubIssueNumbers).toStrictEqual([
-      seeded.highestCanonicalIssueNumber + 1,
-      seeded.highestCanonicalIssueNumber + 2,
-    ])
-  })
-
-  it('returns no move on a second run', async () => {
-    const seeded = await seedPlanningCompleteEpic()
-    await runTheAgentAt(seeded, NOW_ISO)
-
-    expect(await runTheAgentAt(seeded, '2026-12-03T10:01:00.000Z')).toStrictEqual([])
-  })
-
-  it('opens no issue twice on a second run', async () => {
-    const seeded = await seedPlanningCompleteEpic()
-    await runTheAgentAt(seeded, NOW_ISO)
-
-    await runTheAgentAt(seeded, '2026-12-03T10:01:00.000Z')
-
-    expect(openedTickets(seeded)).toHaveLength(2)
-  })
-
-  it('completes the requests about task-creation and planning-complete', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [
-        { job: 'stage-moved', stage: 'task-creation' },
-        { job: 'stage-moved', stage: 'planning-complete' },
-      ],
-    })
-
-    await runTheAgentAt(seeded, NOW_ISO)
+  it('completes the request about task-creation with the last issue', async () => {
+    const seeded = await afterTwoPasses()
 
     expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([])
   })
 
-  it('keeps the requests about delivery-planning', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [
-        { job: 'agent-notified', stage: 'delivery-planning' },
-        { job: 'stage-moved', stage: 'delivery-planning' },
-        { job: 'stage-moved', stage: 'task-creation' },
-      ],
+  it('opens no issue once every deliverable has one', async () => {
+    const seeded = await seedTaskCreationEpic({
+      deliveryMarkdown: ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
     })
 
-    await runTheAgentAt(seeded, NOW_ISO)
+    await runTheAgentAt(seeded, FIRST_PASS)
+
+    expect(openedIssues(seeded)).toStrictEqual([])
+  })
+
+  it('opens no issue while a comment on the delivery plan is open', async () => {
+    const seeded = await seedTaskCreationEpic({ threads: [openComment('delivery')] })
+
+    await runTheAgentAt(seeded, FIRST_PASS)
+
+    expect(openedIssues(seeded)).toStrictEqual([])
+  })
+
+  it('opens no issue for an epic without a delivery plan', async () => {
+    const seeded = await seedTaskCreationEpic({ withoutDeliveryDocument: true })
+
+    expect(await runTheAgentAt(seeded, FIRST_PASS)).toStrictEqual([])
+  })
+})
+
+describe('runMockAgentOnce for an epic with a comment', () => {
+  const answering: StageWriting = {
+    ...scriptedStageWriting(),
+    commentReplies: async () => ({ replies: [{ threadId: 'T-01', body: 'The maintainer.' }] }),
+  }
+
+  async function commentedEpic(): Promise<SeededTaskCreationEpic> {
+    return seedTaskCreationEpic({
+      threads: [openComment('delivery')],
+      agentRequests: [{ job: 'comment-raised', stage: 'task-creation' }],
+    })
+  }
+
+  it('saves the reply of an agent that reads comments', async () => {
+    const seeded = await commentedEpic()
+
+    await runTheAgentAt(seeded, FIRST_PASS, answering)
+
+    const { threads } = await loadWorkspace(seeded.storage)
+    expect(threads[0]?.messages.at(-1)).toMatchObject({
+      author: 'agent',
+      body: 'The maintainer.',
+    })
+  })
+
+  it('keeps the request when the agent is the scripted stand-in', async () => {
+    const seeded = await commentedEpic()
+
+    await runTheAgentAt(seeded, FIRST_PASS)
 
     expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([
-      { job: 'agent-notified', stage: 'delivery-planning' },
-      { job: 'stage-moved', stage: 'delivery-planning' },
+      { job: 'comment-raised', stage: 'task-creation' },
     ])
   })
 })
 
-describe('runMockAgentOnce for a delivery plan whose deliverables all have an issue', () => {
-  it('returns a line that says every deliverable is already an issue', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
-      deliveryMarkdown: ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
-    })
-
-    expect(await runTheAgentAt(seeded, NOW_ISO)).toStrictEqual([
-      `listed the deliveries of ${EPIC_SLUG}, every one of them already an issue`,
-    ])
+describe('pauseAfterFailure', () => {
+  it.each([
+    { error: new EpicRevisionConflictError('one', 'two') },
+    { error: new DocumentRevisionConflictError('one', 'two') },
+  ])('tries again at once after $error.name', ({ error }) => {
+    expect(pauseAfterFailure(error)).toBeLessThan(1000)
   })
 
-  it('opens no issue', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
-      deliveryMarkdown: ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
-    })
-
-    await runTheAgentAt(seeded, NOW_ISO)
-
-    expect(openedTickets(seeded)).toStrictEqual([])
+  it('waits 30 seconds after any other failure', () => {
+    expect(pauseAfterFailure(new RangeError('The assistant stopped.'))).toBe(30_000)
   })
-
-  it('completes the request about task-creation', async () => {
-    const seeded = await seedPlanningCompleteEpic({
-      agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
-      deliveryMarkdown: ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
-    })
-
-    await runTheAgentAt(seeded, NOW_ISO)
-
-    expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([])
-  })
-})
-
-describe('runMockAgentOnce without a written delivery plan', () => {
-  it.each(EPICS_WITHOUT_A_WRITTEN_DELIVERY_PLAN)(
-    'returns no move when the delivery plan $state',
-    async ({ seed }) => {
-      const seeded = await seedPlanningCompleteEpic({
-        ...seed,
-        agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
-      })
-
-      expect(await runTheAgentAt(seeded, NOW_ISO)).toStrictEqual([])
-    },
-  )
-
-  it.each(EPICS_WITHOUT_A_WRITTEN_DELIVERY_PLAN)(
-    'keeps the request about task-creation when the delivery plan $state',
-    async ({ seed }) => {
-      const seeded = await seedPlanningCompleteEpic({
-        ...seed,
-        agentRequests: [{ job: 'stage-moved', stage: 'task-creation' }],
-      })
-
-      await runTheAgentAt(seeded, NOW_ISO)
-
-      expect((await loadWorkspace(seeded.storage)).agentRequests).toStrictEqual([
-        { job: 'stage-moved', stage: 'task-creation' },
-      ])
-    },
-  )
 })

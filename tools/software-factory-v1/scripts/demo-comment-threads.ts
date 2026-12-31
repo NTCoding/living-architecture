@@ -342,8 +342,8 @@ function buildMessageBody(plan: DemoThreadPlan, messageIndex: number): string {
   if (plan.carriesLongBody === 'unbroken-token' && messageIndex === 2) {
     return `The extraction run reported ${UNBROKEN_TOKEN} for the unchanged packages.`
   }
-  const humanLine = HUMAN_BODIES[messageIndex % HUMAN_BODIES.length] ?? HUMAN_BODIES[0]
-  const agentLine = AGENT_BODIES[messageIndex % AGENT_BODIES.length] ?? AGENT_BODIES[0]
+  const humanLine = String(HUMAN_BODIES[messageIndex % HUMAN_BODIES.length])
+  const agentLine = String(AGENT_BODIES[messageIndex % AGENT_BODIES.length])
   return messageIndex % 2 === 0 ? humanLine : agentLine
 }
 

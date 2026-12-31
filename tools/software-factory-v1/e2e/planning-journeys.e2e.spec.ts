@@ -2,6 +2,7 @@ import type { Locator } from 'playwright'
 import { afterAll, describe, expect, it } from 'vitest'
 import { openFactoryPage } from './support/factory-page'
 import { EPIC } from './support/factory-screens'
+import { answerBothRounds, createEpic } from './support/planning-walk'
 
 const { factory, page, pageErrors, close } = await openFactoryPage('planning', 4852)
 factory.startStandInAgent()
@@ -11,23 +12,10 @@ async function openPrd(): Promise<void> {
   await page.getByRole('button', { name: 'Show thread T-01' }).waitFor()
 }
 
-async function answerEveryQuestion(expectedCount: number): Promise<void> {
-  const answers = page.locator('.cad-read-crown-sheet textarea[aria-label]')
-  await expect.poll(() => answers.count(), { timeout: 30_000 }).toBe(expectedCount)
-  for (const answer of await answers.all()) {
-    await answer.fill('The maintainer, every morning, before any other work starts.')
-  }
-  await page.getByRole('button', { name: 'Send the answers' }).click()
-}
-
 async function draftTheProblemDefinitionOfANewEpic(title: string): Promise<void> {
   await page.goto(factory.url)
-  await page.getByRole('button', { name: '+ New Epic' }).click()
-  await page.locator('#new-epic-title').fill(title)
-  await page.locator('#new-epic-summary').fill('One queue that shows what waits on me.')
-  await page.getByRole('button', { name: 'Create Epic' }).click()
-  await answerEveryQuestion(4)
-  await answerEveryQuestion(2)
+  await createEpic(page, title)
+  await answerBothRounds(page)
   await page.getByRole('button', { name: 'Show thread T-01' }).click()
 }
 

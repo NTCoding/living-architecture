@@ -1,13 +1,14 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import {
-  FixtureIssueTrackerLoader,
+  createCanonicalIssueFixtures,
   GetEpicMilestoneTickets,
   GitHubCliClient,
   GitHubCliIssueTrackerLoader,
+  StandInGh,
 } from '@software-factory/issue-tracking-use-cases'
 import {
   createGhCommandRunner,
-  JsonFileIssueTrackerLoader,
+  StandInGhJsonFile,
 } from '@software-factory/issue-tracking-use-cases/node'
 import {
   AcknowledgeAgentEdit,
@@ -19,6 +20,7 @@ import {
   EpicRepository,
   EpicWorkspaceLoader,
   GetAgentLastSeen,
+  GetEpicDeliveryPlan,
   GetEpicWorkspace,
   ListCommentThreads,
   ListEpics,
@@ -94,11 +96,6 @@ type FactoryServerOptions = Extract<
   { readonly ok: true }
 >['options']
 
-type FactoryIssueTracker =
-  | GitHubCliIssueTrackerLoader
-  | FixtureIssueTrackerLoader
-  | JsonFileIssueTrackerLoader
-
 const GITHUB_CLI_CACHE_TTL_MILLISECONDS = 120_000
 
 interface RunningFactory {
@@ -108,7 +105,7 @@ interface RunningFactory {
 }
 
 interface ComposedIssueTracker {
-  readonly issueTracker: FactoryIssueTracker
+  readonly issueTracker: GitHubCliIssueTrackerLoader
   readonly githubCli: GitHubCliClient | undefined
 }
 
@@ -122,15 +119,21 @@ function composeGithubIssueTracker(): ComposedIssueTracker {
   }
 }
 
+function standInGhOf(issuesFilePath: string | undefined): StandInGh {
+  const issues = createCanonicalIssueFixtures()
+  return issuesFilePath === undefined
+    ? StandInGh.fromRecords(issues)
+    : new StandInGh(new StandInGhJsonFile(issuesFilePath, issues))
+}
+
 function composeIssueTracker(options: FactoryServerOptions): ComposedIssueTracker {
   if (options.issueTracker !== 'fixture') {
     return composeGithubIssueTracker()
   }
   return {
-    issueTracker:
-      options.issuesFilePath === undefined
-        ? new FixtureIssueTrackerLoader()
-        : new JsonFileIssueTrackerLoader(options.issuesFilePath),
+    issueTracker: new GitHubCliIssueTrackerLoader(
+      new GitHubCliClient(standInGhOf(options.issuesFilePath), { cacheTtlMilliseconds: 0 }),
+    ),
     githubCli: undefined,
   }
 }
@@ -225,7 +228,7 @@ function registerEpicRoutes(
   epicWorkspaceLoader: EpicWorkspaceLoader,
   documentLoader: PlanningDocumentLoader,
   threadListLoader: CommentThreadListLoader,
-  issueTracker: FactoryIssueTracker,
+  issueTracker: GitHubCliIssueTrackerLoader,
 ): void {
   app.post(
     '/api/epics',
@@ -268,7 +271,7 @@ function registerEpicRoutes(
     '/api/epics/:slug/tickets',
     createTicketsEntrypoint({
       getEpicMilestoneTickets: new GetEpicMilestoneTickets(issueTracker),
-      epicWorkspaceLoader,
+      getEpicDeliveryPlan: new GetEpicDeliveryPlan(epicWorkspaceLoader),
     }),
   )
 }
@@ -350,7 +353,7 @@ function registerRunRoutes(
   app: Hono,
   telemetry: RecordedRunLoader,
   listEpics: ListEpics,
-  issueTracker: FactoryIssueTracker,
+  issueTracker: GitHubCliIssueTrackerLoader,
 ): void {
   const runs = {
     telemetry,

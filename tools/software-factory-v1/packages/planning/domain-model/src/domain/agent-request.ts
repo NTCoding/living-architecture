@@ -21,11 +21,20 @@ export class AgentRequest {
     return new AgentRequest({ job: input.job, stage: input.stage })
   }
 
-  matches(input: {
-    readonly job: AgentRequestJob
-    readonly stage: PlanningStage
-  }): boolean {
+  matches(input: { readonly job: AgentRequestJob; readonly stage: PlanningStage }): boolean {
     return this.snapshot.job === input.job && this.snapshot.stage === input.stage
+  }
+
+  /** Whether the request asks for the work of a stage, so it ends when the epic leaves the stage. */
+  asksForStageWork(): boolean {
+    switch (this.snapshot.job) {
+      case 'stage-moved':
+      case 'answers-sent':
+        return true
+      case 'comment-raised':
+      case 'agent-notified':
+        return false
+    }
   }
 
   toSnapshot(): AgentRequestSnapshot {

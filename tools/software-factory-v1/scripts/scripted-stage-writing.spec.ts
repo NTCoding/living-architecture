@@ -15,6 +15,7 @@ function problemDefinitionBriefing(): StageQuestionBriefing {
     objectives: undefined,
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
     firstAttempt: undefined,
@@ -27,6 +28,7 @@ function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
     objectives: undefined,
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [
@@ -56,6 +58,7 @@ function deliveryPlanningBriefing(): StageDraftBriefing {
     objectives: undefined,
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [

@@ -26,6 +26,7 @@
   "dependencies": {
     "@software-factory/issue-tracking-domain-model": "workspace:*",
     "@software-factory/issue-tracking-published-language": "workspace:*",
+    "@software-factory/planning-published-language": "workspace:*",
     "zod": "^4.1.13"
   }
 }

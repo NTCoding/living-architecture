@@ -1,10 +1,28 @@
+import type { PlannedMilestone } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-published-language'
 import {
-  FixtureIssueTrackerLoader,
+  createCanonicalIssueFixtures,
   GetEpicMilestoneTickets,
-  type IssueTrackerReader,
+  GitHubCliClient,
+  GitHubCliIssueTrackerLoader,
+  StandInGh,
+  type GitHubCommandRunner,
 } from '../../../index'
+
+const SHELL_MILESTONE: PlannedMilestone = {
+  code: 'M1',
+  title: 'Shell',
+  deliverables: [
+    {
+      milestoneCode: 'M1',
+      code: 'D1.1',
+      title: 'Shell',
+      markdown: '#### D1.1: Shell (#501)',
+      acceptanceCriteria: [],
+      issueNumber: 501,
+    },
+  ],
+}
 
 class UnexpectedTrackerFailure extends Error {
   constructor() {
@@ -13,114 +31,94 @@ class UnexpectedTrackerFailure extends Error {
   }
 }
 
+function ticketsReadThrough(gh: GitHubCommandRunner): GetEpicMilestoneTickets {
+  return new GetEpicMilestoneTickets(new GitHubCliIssueTrackerLoader(new GitHubCliClient(gh)))
+}
+
+function ticketsOfTheSandbox(): GetEpicMilestoneTickets {
+  return ticketsReadThrough(StandInGh.fromRecords(createCanonicalIssueFixtures()))
+}
+
+const loggedOutGh: GitHubCommandRunner = {
+  runGhCommand: async () => ({ exitCode: 4, stdout: '', stderr: 'gh auth expired' }),
+}
+
 describe('GetEpicMilestoneTickets', () => {
-  it('joins milestone deliverables with tracked tickets into milestone groups', async () => {
-    const result = await new GetEpicMilestoneTickets(new FixtureIssueTrackerLoader()).execute({
+  it('groups the tickets of a milestone by the deliverables of the plan', async () => {
+    const result = await ticketsOfTheSandbox().execute({
       epicSlug: 'software-factory-ux',
       githubMilestone: 'software-factory-ux',
       githubIssueNumbers: [501, 502, 503, 504],
-      deliveryMarkdown: '### M1: Shell\n\n#### D1.1: Shell (#501)\n',
+      plannedMilestones: [SHELL_MILESTONE],
     })
 
     expect(result.deliveryPlan).toBe('present')
-    expect(result.milestones).toHaveLength(1)
+    expect(result.milestones[0]?.deliverables[0]?.ticket?.number).toBe(501)
     expect(result.milestones[0]?.mergedCount).toBe(1)
   })
 
-  it('collects milestone tickets omitted from the delivery plan into unassignedTickets', async () => {
-    const result = await new GetEpicMilestoneTickets(new FixtureIssueTrackerLoader()).execute({
+  it('lists the tickets of the milestone that the plan does not mention', async () => {
+    const result = await ticketsOfTheSandbox().execute({
       epicSlug: 'software-factory-ux',
       githubMilestone: 'software-factory-ux',
       githubIssueNumbers: [501, 502, 503, 504],
-      deliveryMarkdown: '### M1: Shell\n\n#### D1.1: Shell (#501)\n',
+      plannedMilestones: [SHELL_MILESTONE],
     })
 
-    expect(result.unassignedTickets).toHaveLength(3)
+    expect(result.unassignedTickets.map((ticket) => ticket.number)).toStrictEqual([502, 503, 504])
   })
 
-  it('reports a missing delivery plan when the epic has no delivery document', async () => {
-    const result = await new GetEpicMilestoneTickets(new FixtureIssueTrackerLoader()).execute({
+  it('reports a missing delivery plan when the epic has none', async () => {
+    const result = await ticketsOfTheSandbox().execute({
       epicSlug: 'software-factory-ux',
       githubMilestone: 'software-factory-ux',
       githubIssueNumbers: [501, 502],
     })
 
     expect(result.deliveryPlan).toBe('missing')
-    expect(result.availability.status).toBe('available')
     expect(result.milestones).toStrictEqual([])
     expect(result.unassignedTickets).toHaveLength(4)
   })
 
-  it('queries by issue numbers when no milestone is configured', async () => {
-    const result = await new GetEpicMilestoneTickets(new FixtureIssueTrackerLoader()).execute({
+  it('reads the tickets by number when the epic has no milestone', async () => {
+    const result = await ticketsOfTheSandbox().execute({
       epicSlug: 'pr-architecture-diff-summaries',
       githubIssueNumbers: [425],
-      deliveryMarkdown: '### M1: Diff\n\n#### D1.1: Unlinked',
+      plannedMilestones: [],
     })
 
-    expect(result.unassignedTickets).toHaveLength(1)
-    expect(result.changeRequests).toHaveLength(1)
+    expect(result.unassignedTickets.map((ticket) => ticket.number)).toStrictEqual([425])
+    expect(result.changeRequests.map((request) => request.number)).toStrictEqual([425])
   })
 
-  it('degrades to unavailable availability while preserving milestone structure when the tracker throws IssueTrackerUnavailableError', async () => {
-    const offlineTracker: IssueTrackerReader = {
-      loadTicketsByMilestone: async () => {
-        throw new IssueTrackerUnavailableError('gh auth expired')
-      },
-      loadTicketsByNumbers: async () => ({ tickets: [] }),
-      loadOpenChangeRequests: async () => ({ changeRequests: [] }),
-      loadChangeRequestsForTickets: async () => ({ changeRequests: [] }),
-    }
-
-    const result = await new GetEpicMilestoneTickets(offlineTracker).execute({
+  it('still shows the plan when GitHub cannot be read', async () => {
+    const result = await ticketsReadThrough(loggedOutGh).execute({
       epicSlug: 'software-factory-ux',
       githubMilestone: 'software-factory-ux',
       githubIssueNumbers: [501],
-      deliveryMarkdown: '### M1: Shell\n\n#### D1.1: Shell (#501)\n',
+      plannedMilestones: [SHELL_MILESTONE],
     })
 
-    expect(result.availability.status).toBe('unavailable')
-    expect(result.milestones[0]?.totalCount).toBe(1)
-  })
-
-  it('returns empty milestones on IssueTrackerUnavailableError when no delivery plan exists', async () => {
-    const offlineTracker: IssueTrackerReader = {
-      loadTicketsByMilestone: async () => {
-        throw new IssueTrackerUnavailableError('gh auth expired')
-      },
-      loadTicketsByNumbers: async () => {
-        throw new IssueTrackerUnavailableError('gh auth expired')
-      },
-      loadOpenChangeRequests: async () => ({ changeRequests: [] }),
-      loadChangeRequestsForTickets: async () => ({ changeRequests: [] }),
-    }
-
-    const result = await new GetEpicMilestoneTickets(offlineTracker).execute({
-      epicSlug: 'software-factory-ux',
-      githubIssueNumbers: [],
+    expect(result.availability).toStrictEqual({
+      status: 'unavailable',
+      reason: expect.stringContaining('gh auth expired'),
     })
-
-    expect(result.deliveryPlan).toBe('missing')
-    expect(result.milestones).toStrictEqual([])
+    expect(result.milestones[0]?.deliverables[0]?.ticketNumber).toBe(501)
   })
 
-  it('rethrows unexpected non-tracker errors', async () => {
-    const brokenTracker: IssueTrackerReader = {
-      loadTicketsByMilestone: async () => {
+  it('passes on a failure that is not about reaching GitHub', async () => {
+    const brokenGh: GitHubCommandRunner = {
+      runGhCommand: async () => {
         throw new UnexpectedTrackerFailure()
       },
-      loadTicketsByNumbers: async () => ({ tickets: [] }),
-      loadOpenChangeRequests: async () => ({ changeRequests: [] }),
-      loadChangeRequestsForTickets: async () => ({ changeRequests: [] }),
     }
 
     await expect(
-      new GetEpicMilestoneTickets(brokenTracker).execute({
+      ticketsReadThrough(brokenGh).execute({
         epicSlug: 'software-factory-ux',
         githubMilestone: 'software-factory-ux',
         githubIssueNumbers: [501],
-        deliveryMarkdown: '',
       }),
-    ).rejects.toThrow('unexpected failure')
+    ).rejects.toThrow(UnexpectedTrackerFailure)
   })
 })

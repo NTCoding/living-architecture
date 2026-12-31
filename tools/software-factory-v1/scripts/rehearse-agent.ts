@@ -7,6 +7,7 @@ import { answerFileNamedIn, firstLineOf, refusedAnswerFileIn } from './rehearse-
 import {
   commentRepliesFor,
   DRAFTS_BY_STAGE,
+  issueFor,
   questionsFor,
   stageOf,
 } from './rehearse-scripted-answers'
@@ -28,6 +29,7 @@ const FOLLOW_UP_MARKER =
 const DRAFT_MARKER = 'Answer with the document itself, as markdown'
 const DELIVERY_PLAN_MARKER =
   'Write the delivery plan this stage produces, from those answers and nothing else.'
+const ISSUE_MARKER = 'Write the GitHub issue for deliverable '
 const COMMENT_MARKER =
   'The person has written to you about it. These are the comments on it that are still open'
 
@@ -46,8 +48,8 @@ export interface RehearsalAgentOptions {
 }
 
 /**
- * The answer one look is answered with: the questions a round asks, the draft a stage produces, or the
- * replies to the comments the prompt quotes.
+ * The answer one look is answered with: the questions a round asks, the draft a stage produces, the
+ * GitHub issue of a deliverable, or the replies to the comments the prompt quotes.
  * @riviere-role external-client-model
  */
 export type ScriptedAnswer =
@@ -56,7 +58,7 @@ export type ScriptedAnswer =
       readonly stage: string
       readonly body: string
     }
-  | { readonly kind: 'draft'; readonly stage: string; readonly body: string }
+  | { readonly kind: 'draft' | 'issue'; readonly stage: string; readonly body: string }
 
 /**
  * The agent was started without the two paths it cannot work without, so nothing it did could be
@@ -131,11 +133,14 @@ export function agentOptionsIn(
 }
 
 /**
- * The answer a prompt is answered with. Every move a stage makes asks for one of four things, and each
+ * The answer a prompt is answered with. Every move a stage makes asks for one of five things, and each
  * of them is written in the shape the bridge that printed the prompt reads back.
  * @riviere-role external-client-service
  */
 export function scriptedAnswerFor(prompt: string, answerFile: string): ScriptedAnswer {
+  if (prompt.includes(ISSUE_MARKER)) {
+    return { kind: 'issue', stage: stageNamedIn(prompt), body: issueFor(prompt) }
+  }
   if (prompt.includes(OPENING_MARKER)) {
     return {
       kind: 'opening questions',

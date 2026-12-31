@@ -317,6 +317,57 @@ describe('PlanningProgress', () => {
     },
   )
 
+  it.each([
+    { why: 'no milestone', markdown: '# Delivery plan' },
+    { why: 'a milestone without deliverables', markdown: '### M1: Foundation' },
+  ])('refuses to approve a delivery plan with $why', ({ markdown }) => {
+    const progress = PlanningProgress.fromSnapshots({
+      stage: 'delivery-planning',
+      documents: [{ ...document('delivery', 'draft'), markdown }],
+      questions: NO_QUESTIONS,
+    })
+
+    expect(() => progress.requireDrafting()).toThrow(
+      'Cannot approve a delivery plan without deliverables.',
+    )
+  })
+
+  it('refuses to approve a delivery plan where two deliverables have the same code', () => {
+    const progress = PlanningProgress.fromSnapshots({
+      stage: 'delivery-planning',
+      documents: [
+        {
+          ...document('delivery', 'draft'),
+          markdown: '### M1: One\n#### D1.1: Do it\n#### D1.1: Do more',
+        },
+      ],
+      questions: NO_QUESTIONS,
+    })
+
+    expect(() => progress.requireDrafting()).toThrow('D1.1')
+  })
+
+  it('lets a delivery plan with a deliverable be approved', () => {
+    const progress = PlanningProgress.fromSnapshots({
+      stage: 'delivery-planning',
+      documents: [{ ...document('delivery', 'draft'), markdown: '### M1: One\n#### D1.1: Do it' }],
+      questions: NO_QUESTIONS,
+    })
+
+    expect(() => progress.requireDrafting()).not.toThrow()
+  })
+
+  it('waits on the agent at task creation until every deliverable has its GitHub issue', () => {
+    const deliveryPlan = (markdown: string) => [{ ...document('delivery', 'approved'), markdown }]
+
+    expect(
+      railRow('task-creation', deliveryPlan('### M1: One\n#### D1.1: Do it')).phase,
+    ).toStrictEqual({ status: 'preparing', preparation: 'github-issues', waitingOn: 'agent' })
+    expect(
+      railRow('task-creation', deliveryPlan('### M1: One\n#### D1.1: Do it (#7)')).phase,
+    ).toStrictEqual({ status: 'drafting' })
+  })
+
   it('keeps the delivery plan open at the stages that write no document of their own', () => {
     expect(progressOf('task-creation').activeDocumentType()).toBe(
       progressOf('delivery-planning').activeDocumentType(),

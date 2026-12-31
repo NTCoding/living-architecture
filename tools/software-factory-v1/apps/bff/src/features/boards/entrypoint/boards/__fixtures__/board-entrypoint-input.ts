@@ -3,8 +3,11 @@ import {
   RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
-import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import {
+  GitHubCliClient,
+  GitHubCliIssueTrackerLoader,
+  StandInGh,
+} from '@software-factory/issue-tracking-use-cases'
 import {
   EpicListLoader,
   InMemoryPlanningStorageClient,
@@ -28,15 +31,6 @@ export const EPIC: EpicSnapshot = {
 export const MISSING_ISSUE_LINE =
   "marker.yml githubIssueNumbers for epic 'riviere-extraction-workflows-v1' names GitHub issue 422, which this repository does not have."
 
-const TICKET: TrackedTicket = {
-  number: 405,
-  title: 'Introduce ExtractionStage and graph extraction services',
-  state: 'open',
-  url: 'https://github.com/NTCoding/living-architecture/issues/405',
-  labels: ['software-factory'],
-  updatedAt: '2026-11-30T09:00:00.000Z',
-}
-
 const RUN: ExecutionRunSummary = {
   runId: 'issue-405-1',
   issueNumber: 405,
@@ -49,13 +43,6 @@ const RUN: ExecutionRunSummary = {
   updatedAt: '2026-11-30T09:30:00.000Z',
 }
 
-class MissingIssueError extends Error {
-  constructor(issueNumber: number) {
-    super(`'gh issue view ${String(issueNumber)}' exited with 1: Could not resolve to an issue.`)
-    this.name = 'MissingIssueError'
-  }
-}
-
 class UnexpectedBoardFailureError extends Error {
   constructor(message: string) {
     super(message)
@@ -63,17 +50,27 @@ class UnexpectedBoardFailureError extends Error {
   }
 }
 
-export const issueTracker: IssueTrackerReader = {
-  loadTicketsByMilestone: async () => ({ tickets: [TICKET] }),
-  loadTicketsByNumbers: async (numbers) => {
-    if (numbers.includes(422)) {
-      throw new MissingIssueError(422)
-    }
-    return { tickets: [TICKET].filter((ticket) => numbers.includes(ticket.number)) }
-  },
-  loadOpenChangeRequests: async () => ({ changeRequests: [] }),
-  loadChangeRequestsForTickets: async () => ({ changeRequests: [] }),
-}
+export const issueTracker = new GitHubCliIssueTrackerLoader(
+  new GitHubCliClient(
+    StandInGh.fromRecords({
+      issues: [
+        {
+          number: 405,
+          title: 'Introduce ExtractionStage and graph extraction services',
+          state: 'OPEN',
+          url: 'https://github.com/NTCoding/living-architecture/issues/405',
+          labels: [{ name: 'software-factory' }],
+          updatedAt: '2026-11-30T09:00:00.000Z',
+          body: '',
+          milestone: null,
+        },
+      ],
+      pullRequests: [],
+      milestones: [],
+      labels: ['software-factory'],
+    }),
+  ),
+)
 
 export function listEpicsOf(epics: readonly EpicSnapshot[]): ListEpics {
   return new ListEpics(

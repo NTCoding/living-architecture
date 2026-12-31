@@ -5,3 +5,4 @@ export {
   type GitPrdStorageOptions,
 } from './features/planning/data-access/planning/git-filesystem-planning-storage-client'
 export { readGitPrdQuestionsFiles } from './features/planning/data-access/planning/git-prd-questions-file'
+export { resolveGitPrdMarkdownFileName } from './features/planning/data-access/planning/git-prd-layout'

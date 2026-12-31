@@ -1,8 +1,10 @@
+import { PassageNotReplaceableError } from '@software-factory/planning-domain-model'
 import type {
   AgentRequestJob,
   AgentRequestSnapshot,
   CommentMessageSnapshot,
   CommentThreadSnapshot,
+  PlanningDocumentSnapshot,
   PlanningStage,
 } from '@software-factory/planning-published-language'
 import type {
@@ -43,13 +45,14 @@ export interface CommentWorkUnderWork {
 }
 
 /**
- * The whole of one comment round, read once: the epic it is asked on, every thread the epic holds,
- * and the requests the person raised that this round serves. The prompt is written from this, and so
+ * The whole of one comment round, read once: the epic it is asked on, its documents, every thread the
+ * epic holds, and the requests the person raised that this round serves. The prompt is written from this, and so
  * is the answer, so a reply the agent writes by hand lands exactly where the prompt said it would.
  * @riviere-role main
  */
 export interface CommentWorkPending {
   readonly working: CommentWorkUnderWork
+  readonly documents: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly requests: readonly AgentRequestSnapshot[]
 }
@@ -121,14 +124,26 @@ export function isCommentReplyRefusal(error: unknown): error is Error {
     CommentRepliesAreEmpty,
     CommentThreadIsNotOpen,
     CommentThreadNotInPrompt,
+    PassageNotReplaceableError,
     UnreadableCommentReplies,
   ].some((refusal) => error instanceof refusal)
+}
+
+/**
+ * One change the agent made in the document a comment is on: the exact words it took out, and the
+ * words that are there now.
+ * @riviere-role main
+ */
+export interface CommentEdit {
+  readonly passage: string
+  readonly replacement: string
 }
 
 /** @riviere-role main */
 export interface CommentReply {
   readonly threadId: string
   readonly body: string
+  readonly edits: readonly CommentEdit[]
 }
 
 /**
@@ -155,19 +170,20 @@ export function pendingCommentWorkOf(input: {
       summary: input.workspace.epic.summary,
       stage: input.workspace.epic.stage,
     },
+    documents: input.workspace.documents,
     threads: input.workspace.threads,
     requests,
   }
 }
 
 /**
- * The prompt the comment round is answered from. The comments are the whole of what the agent is
- * asked to answer, so the epic is named, every thread that still waits is quoted with the passage it
- * was written on and every message in it, and the answer is spelled out: a model reading this needs
- * nothing else.
+ * The prompt the comment round is answered from. It has every open thread with the passage it was
+ * written on, the documents those threads are on as they are now, and the shape of the answer: a
+ * model reading this needs nothing else.
  * @riviere-role main
  */
 export function commentWorkPromptOf(pending: CommentWorkPending): string {
+  const openThreads = openThreadsOf(pending.threads)
   return [
     `You are the planning agent for one epic, and the epic has reached ${pending.working.stage}.`,
     '',
@@ -177,9 +193,16 @@ export function commentWorkPromptOf(pending: CommentWorkPending): string {
     '',
     'The person has written to you about it. These are the comments on it that are still open, in the order they were written. Each quotes the passage it was written on, then every message in the thread, oldest first, with who wrote it.',
     '',
-    ...openThreadsOf(pending.threads).flatMap(threadLines),
-    'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>"}]}.',
-    'Reply to each thread above that waits on you, and to no thread that is not named above. The answer carries your replies and nothing else: the documents themselves are the person’s to change.',
+    ...openThreads.flatMap(threadLines),
+    'These are the documents the comments are on, as they are now.',
+    '',
+    ...pending.documents
+      .filter((document) => openThreads.some((thread) => thread.docType === document.docType))
+      .flatMap(documentLines),
+    'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
+    'Reply to each thread above that waits on you, and to no thread that is not named above.',
+    'If the person wants something changed and you agree, change it with "edits" and say in the reply what you changed. If you disagree, say why and leave "edits" out.',
+    'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
   ].join('\n')
 }
 
@@ -239,6 +262,15 @@ function threadLines(thread: CommentThreadSnapshot): readonly string[] {
   ]
 }
 
+function documentLines(document: PlanningDocumentSnapshot): readonly string[] {
+  return [
+    `<document type="${document.docType}" status="${document.status}">`,
+    document.markdown.trim(),
+    '</document>',
+    '',
+  ]
+}
+
 function quotedLines(quote: string): readonly string[] {
   return quote.split('\n').map((line) => `> ${line}`)
 }
@@ -294,7 +326,30 @@ function replyOf(candidate: unknown, position: number): CommentReply {
   if (typeof body !== 'string' || body.length === 0) {
     throw new UnreadableCommentReplies([`reply ${String(position + 1)} says nothing.`])
   }
-  return { threadId, body }
+  return { threadId, body, edits: editsOf(candidate['edits'], position) }
+}
+
+function editsOf(candidate: unknown, position: number): readonly CommentEdit[] {
+  if (candidate === undefined) {
+    return []
+  }
+  if (!Array.isArray(candidate)) {
+    throw new UnreadableCommentReplies([
+      `the edits of reply ${String(position + 1)} are not a list.`,
+    ])
+  }
+  return candidate.map((edit) => editOf(edit, position))
+}
+
+function editOf(candidate: unknown, position: number): CommentEdit {
+  const passage = isRecord(candidate) ? candidate['replace'] : undefined
+  const replacement = isRecord(candidate) ? candidate['with'] : undefined
+  if (typeof passage !== 'string' || passage === '' || typeof replacement !== 'string') {
+    throw new UnreadableCommentReplies([
+      `an edit of reply ${String(position + 1)} has to have "replace" with the words it changes, and "with" with the new words.`,
+    ])
+  }
+  return { passage, replacement }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

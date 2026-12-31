@@ -23,7 +23,7 @@ export const PLANNING_STAGE_RAIL_STATES = ['complete', 'current', 'locked'] as c
 export type PlanningStageRailState = (typeof PLANNING_STAGE_RAIL_STATES)[number]
 
 /** @riviere-role published-language-enumeration */
-export const PLANNING_PREPARATIONS = ['questionnaire', 'first-draft'] as const
+export const PLANNING_PREPARATIONS = ['questionnaire', 'first-draft', 'github-issues'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type PlanningPreparation = (typeof PLANNING_PREPARATIONS)[number]
@@ -35,9 +35,9 @@ export const PLANNING_WAITING_PARTIES = ['you', 'agent'] as const
 export type PlanningWaitingParty = (typeof PLANNING_WAITING_PARTIES)[number]
 
 /**
- * Every stage has a preparing phase and then a drafting phase. Preparing is the agent's turn:
- * it either asks you a questionnaire or writes the first draft straight away. Drafting is your
- * turn on that stage's one document, and it ends when you approve the draft.
+ * Every stage has a preparing phase and then a drafting phase. Preparing is the agent's turn: it
+ * asks you a questionnaire, writes the first draft, or opens the GitHub issues of a stage that
+ * writes no document. Drafting is your turn, and it ends when you approve what the agent prepared.
  *
  * @riviere-role published-language-union
  */
@@ -49,7 +49,7 @@ export type PlanningStagePhase =
     }
   | {
       readonly status: 'preparing'
-      readonly preparation: 'first-draft'
+      readonly preparation: 'first-draft' | 'github-issues'
       readonly waitingOn: 'agent'
     }
   | { readonly status: 'drafting' }
@@ -82,7 +82,7 @@ const planningStagePhaseSchema = z.union([
   }),
   z.object({
     status: z.literal('preparing'),
-    preparation: z.literal('first-draft'),
+    preparation: z.enum(['first-draft', 'github-issues']),
     waitingOn: z.literal('agent'),
   }),
   z.object({ status: z.literal('drafting') }),

@@ -7,6 +7,7 @@ import type {
 const PREPARING_PHASE_LABELS: Readonly<Record<PlanningPreparation, string>> = {
   questionnaire: 'PREPARING',
   'first-draft': 'DRAFTING',
+  'github-issues': 'PREPARING',
 }
 
 /**
@@ -24,15 +25,15 @@ export function agentPhaseLabel(phase: PlanningStagePhase): string {
 
 /**
  * @riviere-role ui-state-hook
- * The phase word names what the agent is doing on the one document the stage writes, so the strip,
- * the rail and the card all read it through here and cannot name different things for one stage.
- * A stage that writes no document has nothing being drafted, so it earns no word: the strip reads
- * as the stage alone and the rail row carries none, exactly as the last stage does. Asking the
- * stage rather than the phase keeps that true for every stage that writes no document, however
- * its gate is read.
+ * The strip, the rail and the card all read the phase word through here, so they cannot name
+ * different things for one stage. A stage that writes no document has a word only while the agent
+ * prepares something else for it, because it never has a draft.
  */
 export function stagePhaseLabel(row: PlanningStageRailRow): string | undefined {
-  if (row.phase === undefined || row.documentType === undefined) {
+  if (row.phase === undefined) {
+    return undefined
+  }
+  if (row.documentType === undefined && row.phase.status === 'drafting') {
     return undefined
   }
   return agentPhaseLabel(row.phase)

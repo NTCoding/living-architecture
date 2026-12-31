@@ -1,6 +1,6 @@
 import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-published-language'
 import type { GetEpicMilestoneTickets } from '@software-factory/issue-tracking-use-cases'
-import { EpicNotFoundError, type EpicWorkspaceLoader } from '@software-factory/planning-use-cases'
+import { EpicNotFoundError, type GetEpicDeliveryPlan } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { readRequiredParameter } from '../../../../infra/http/http-requests'
 import {
@@ -13,7 +13,7 @@ import {
 /** @riviere-role command-use-case-input */
 export interface TicketsEntrypointInput {
   readonly getEpicMilestoneTickets: GetEpicMilestoneTickets
-  readonly epicWorkspaceLoader: EpicWorkspaceLoader
+  readonly getEpicDeliveryPlan: GetEpicDeliveryPlan
 }
 
 /** @riviere-role http-entrypoint */
@@ -26,16 +26,8 @@ export function createTicketsEntrypoint(
       return slug.response
     }
     try {
-      const workspace = await input.epicWorkspaceLoader.load(slug.value)
-      const delivery = workspace.documents.find((document) => document.docType === 'delivery')
-      const result = await input.getEpicMilestoneTickets.execute({
-        epicSlug: slug.value,
-        ...(delivery === undefined ? {} : { deliveryMarkdown: delivery.markdown }),
-        ...(workspace.epic.githubMilestone === undefined
-          ? {}
-          : { githubMilestone: workspace.epic.githubMilestone }),
-        githubIssueNumbers: workspace.epic.githubIssueNumbers,
-      })
+      const plan = await input.getEpicDeliveryPlan.execute({ epicSlug: slug.value })
+      const result = await input.getEpicMilestoneTickets.execute(plan)
       return okResponse(context, {
         epicSlug: result.epicSlug,
         deliveryPlan: result.deliveryPlan,

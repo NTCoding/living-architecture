@@ -1,6 +1,7 @@
 import type { PlanningQuestion, PlanningStage } from '@software-factory/planning-published-language'
 import { draftMarkdown } from './draft-markdown'
 import { stageQuestionScript } from './mock-agent-question-scripts'
+import { scriptedIssue } from './scripted-issue'
 import { followUpQuestions } from './stand-in-follow-up-questions'
 import type { StageDraftBriefing, StageFollowUpBriefing, StageWriting } from './stage-writing'
 
@@ -23,6 +24,7 @@ export function scriptedStageWriting(): StageWriting {
     openingQuestions: async (briefing) => scriptedOpeningQuestions(briefing.stage),
     followUpQuestions: async (briefing) => scriptedFollowUpQuestions(briefing),
     stageDraft: async (briefing) => scriptedStageDraft(briefing),
+    deliverableIssue: async (briefing) => scriptedIssue(briefing),
   }
 }
 

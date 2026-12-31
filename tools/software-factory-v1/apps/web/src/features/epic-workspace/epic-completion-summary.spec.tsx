@@ -1,9 +1,10 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { EpicCompletionSummary } from './epic-completion-summary'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { EpicCompletionSummary, type EpicCompletionSummaryProps } from './epic-completion-summary'
 
-function renderSummary() {
-  render(<EpicCompletionSummary />)
+function renderSummary(props: Partial<EpicCompletionSummaryProps> = {}) {
+  render(<EpicCompletionSummary shipped={false} busy={false} onShip={vi.fn()} {...props} />)
   return within(screen.getByRole('region', { name: 'Planning completion summary' }))
 }
 
@@ -52,6 +53,27 @@ describe('EpicCompletionSummary', () => {
     renderSummary()
 
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('calls onShip when the reader presses “Mark as shipped”', async () => {
+    const onShip = vi.fn()
+    const summary = renderSummary({ onShip })
+
+    await userEvent.click(summary.getByRole('button', { name: 'Mark as shipped' }))
+
+    expect(onShip).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables “Mark as shipped” while a stage transition is running', () => {
+    const summary = renderSummary({ busy: true })
+
+    expect(summary.getByRole('button', { name: 'Mark as shipped' })).toBeDisabled()
+  })
+
+  it('shows no “Mark as shipped” button on a shipped epic', () => {
+    const summary = renderSummary({ shipped: true })
+
+    expect(summary.queryByRole('button', { name: 'Mark as shipped' })).not.toBeInTheDocument()
   })
 
   it('offers nothing to edit', () => {

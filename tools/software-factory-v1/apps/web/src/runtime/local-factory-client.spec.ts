@@ -114,13 +114,8 @@ describe('LocalFactoryClient', () => {
   it('returns the milestone tickets of the epic it is asked for', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const demoEpic = firstPlanningEpicOf(await client.getAllEpicsBoard())
-    const workspace = await client.getEpicWorkspace(demoEpic.slug)
 
-    const tickets = await client.getMilestoneTickets({
-      epicSlug: workspace.epic.slug,
-      deliveryMarkdown: '### M1: Core\n#### D1.1: #501 Core ticket',
-      githubIssueNumbers: workspace.epic.githubIssueNumbers,
-    })
+    const tickets = await client.getMilestoneTickets(demoEpic.slug)
 
     expect(tickets.epicSlug).toBe(demoEpic.slug)
   })
@@ -176,17 +171,17 @@ describe('LocalFactoryClient', () => {
     expect(stored?.status).toBe('open')
   })
 
-  it('returns the epic at the stage it was moved to', async () => {
+  it('returns the epic at the stage it returned to', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const demoEpic = firstPlanningEpicOf(await client.getAllEpicsBoard())
 
     const transitioned = await client.transitionEpicStage({
       epicSlug: demoEpic.slug,
-      action: 'set-stage',
-      targetStage: 'architecture',
+      action: 'return-to-stage',
+      targetStage: 'problem-definition',
     })
 
-    expect(transitioned.stage).toBe('architecture')
+    expect(transitioned.stage).toBe('problem-definition')
   })
 
   it('stores an agent edit notice as acknowledged once it is acknowledged', async () => {

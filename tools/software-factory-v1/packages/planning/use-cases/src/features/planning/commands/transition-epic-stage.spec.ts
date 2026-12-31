@@ -16,7 +16,7 @@ function must<T>(value: T | null | undefined, label: string): T {
 }
 
 describe('TransitionEpicStage', () => {
-  it('moves an epic with an approved draft to the stage it is given', async () => {
+  it('makes the document of the stage an epic returns to a draft again', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     const created = await new CreateEpic(epics).execute({
       title: 'Role Cache Engine',
@@ -41,14 +41,18 @@ describe('TransitionEpicStage', () => {
       readRevision: drafted.document.revision,
       nowIso: '2026-11-29T10:07:00.000Z',
     })
-    const setStageResult = await new TransitionEpicStage(epics).execute({
+    await new TransitionEpicStage(epics).execute({
       epicSlug: created.epic.slug,
-      action: 'set-stage',
-      targetStage: 'prd',
+      action: 'return-to-stage',
+      targetStage: 'problem-definition',
       nowIso: '2026-11-29T10:08:00.000Z',
     })
 
-    expect(setStageResult.epic.stage).toBe('prd')
+    const reloaded = await epics.loadBySlug(created.epic.slug)
+    expect(
+      reloaded.toDocumentSnapshots().find((document) => document.docType === 'problem-definition')
+        ?.status,
+    ).toBe('draft')
   })
 
   it('marks a planning-complete epic shipped on the ship action', async () => {
@@ -62,13 +66,13 @@ describe('TransitionEpicStage', () => {
     expect(shipped.epic.archiveState).toBe('shipped')
   })
 
-  it('throws InvalidStageTransitionError when set-stage is given no target stage', async () => {
+  it('throws InvalidStageTransitionError when return-to-stage has no target stage', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
 
     await expect(
       new TransitionEpicStage(epics).execute({
         epicSlug: 'software-factory-ux',
-        action: 'set-stage',
+        action: 'return-to-stage',
       }),
     ).rejects.toThrow(InvalidStageTransitionError)
   })

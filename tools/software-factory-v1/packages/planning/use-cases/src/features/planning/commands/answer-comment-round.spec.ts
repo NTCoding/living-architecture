@@ -1,4 +1,7 @@
-import { CommentThreadNotFoundError } from '@software-factory/planning-domain-model'
+import {
+  CommentThreadNotFoundError,
+  PassageNotReplaceableError,
+} from '@software-factory/planning-domain-model'
 import { describe, expect, it } from 'vitest'
 import {
   AnswerCommentRound,
@@ -6,6 +9,7 @@ import {
   CreateEpic,
   EpicRepository,
   InMemoryPlanningStorageClient,
+  WritePlanningDocument,
 } from '../../../index'
 
 const EPIC_SLUG = 'role-cache-engine'
@@ -31,7 +35,68 @@ async function epicWithTwoComments(): Promise<EpicRepository> {
   return epics
 }
 
+async function epicWithCommentedDraft(): Promise<EpicRepository> {
+  const epics = await epicWithTwoComments()
+  const [problemDefinition] = (await epics.loadBySlug(EPIC_SLUG)).toDocumentSnapshots()
+  await new WritePlanningDocument(epics).execute({
+    epicSlug: EPIC_SLUG,
+    docType: 'problem-definition',
+    markdown: '# Cache\n\nThe key is a hash.\n',
+    expectedRevision: String(problemDefinition?.revision),
+    status: 'draft',
+    nowIso: '2026-11-29T10:02:30.000Z',
+  })
+  return epics
+}
+
+async function problemDefinitionIn(epics: EpicRepository): Promise<string | undefined> {
+  const documents = (await epics.loadBySlug(EPIC_SLUG)).toDocumentSnapshots()
+  return documents.find((document) => document.docType === 'problem-definition')?.markdown
+}
+
 describe('AnswerCommentRound', () => {
+  it('saves the change a reply makes in the document', async () => {
+    const epics = await epicWithCommentedDraft()
+
+    await new AnswerCommentRound(epics).execute({
+      epicSlug: EPIC_SLUG,
+      replies: [
+        {
+          threadId: 'T-01',
+          body: 'Changed.',
+          edits: [{ passage: 'a hash', replacement: 'a SHA-256' }],
+        },
+      ],
+      servedRequests: [],
+      nowIso: '2026-11-29T10:03:00.000Z',
+    })
+
+    expect(await problemDefinitionIn(epics)).toContain('The key is a SHA-256.')
+  })
+
+  it('saves no reply when one of the changes fails', async () => {
+    const epics = await epicWithCommentedDraft()
+
+    await expect(
+      new AnswerCommentRound(epics).execute({
+        epicSlug: EPIC_SLUG,
+        replies: [
+          { threadId: 'T-01', body: 'It is a SHA-256.' },
+          {
+            threadId: 'T-02',
+            body: 'Changed.',
+            edits: [{ passage: 'not in the draft', replacement: 'anything' }],
+          },
+        ],
+        servedRequests: [],
+        nowIso: '2026-11-29T10:03:00.000Z',
+      }),
+    ).rejects.toThrow(PassageNotReplaceableError)
+
+    const threads = (await epics.loadBySlug(EPIC_SLUG)).toThreadSnapshots()
+    expect(threads.map((thread) => thread.messages.length)).toStrictEqual([1, 1])
+  })
+
   it('saves every reply as the agent’s', async () => {
     const epics = await epicWithTwoComments()
 

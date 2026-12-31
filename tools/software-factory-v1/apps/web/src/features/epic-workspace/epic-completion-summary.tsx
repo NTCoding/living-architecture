@@ -1,9 +1,20 @@
 import { CircleCheck } from 'lucide-react'
 import type { ReactElement } from 'react'
-import { GlassPanel } from '../../design-system/primitives'
+import { Button, GlassPanel } from '../../design-system/primitives'
 
 /** @riviere-role ui-component */
-export function EpicCompletionSummary(): ReactElement {
+export interface EpicCompletionSummaryProps {
+  readonly shipped: boolean
+  readonly busy: boolean
+  readonly onShip: () => void
+}
+
+/** @riviere-role ui-component */
+export function EpicCompletionSummary({
+  shipped,
+  busy,
+  onShip,
+}: Readonly<EpicCompletionSummaryProps>): ReactElement {
   return (
     // The card takes the prose measure, the width a document's own text column keeps on every step
     // before this one, and adds no padding or vertical centring, so the confirmation starts on the
@@ -39,6 +50,16 @@ export function EpicCompletionSummary(): ReactElement {
             >
               Look at the milestone tickets.
             </a>
+            {shipped ? null : (
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <span className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">
+                  Mark the epic as shipped once its tickets are done.
+                </span>
+                <Button type="button" size="sm" disabled={busy} onClick={onShip}>
+                  Mark as shipped
+                </Button>
+              </div>
+            )}
           </div>
         </section>
       </GlassPanel>

@@ -79,7 +79,7 @@ describe('ListPendingAgentWork', () => {
     ])
   })
 
-  it('returns stage-moved work for the stage an epic moved to', async () => {
+  it('returns stage-moved work for the next stage once a stage is approved', async () => {
     const { epics, listPendingAgentWork } = setupStack()
     const created = await new CreateEpic(epics).execute(NEW_EPIC)
     const drafted = await new WritePlanningDocument(epics).execute({
@@ -96,17 +96,13 @@ describe('ListPendingAgentWork', () => {
       readRevision: drafted.document.revision,
       nowIso: '2026-12-03T12:02:00.000Z',
     })
-    await new TransitionEpicStage(epics).execute({
-      epicSlug: created.epic.slug,
-      action: 'set-stage',
-      targetStage: 'prd',
-      nowIso: '2026-12-03T12:03:00.000Z',
-    })
 
     const pending = await listPendingAgentWork.execute({})
 
     expect(
-      pending.items.some((item) => item.epicSlug === created.epic.slug && item.stage === 'prd'),
+      pending.items.some(
+        (item) => item.epicSlug === created.epic.slug && item.stage === 'solution-exploration',
+      ),
     ).toBe(true)
   })
 

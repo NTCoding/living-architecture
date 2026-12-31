@@ -32,11 +32,30 @@ export interface GitHubIssueMilestoneRecord {
 }
 
 /** @riviere-role external-client-model */
+export interface GitHubLabelCreateRequest {
+  readonly name: string
+  readonly description: string
+  readonly color: string
+}
+
+/** @riviere-role external-client-model */
 export interface GitHubIssueCreateRequest {
   readonly title: string
   readonly body: string
   readonly milestoneTitle: string
   readonly labels: readonly string[]
+}
+
+/** @riviere-role external-client-model */
+export interface GitHubIssueEnsureRequest extends GitHubIssueCreateRequest {
+  /** The line of the body that no other issue of the milestone has. */
+  readonly identifyingLine: string
+}
+
+/** @riviere-role external-client-model */
+export interface GitHubIssueBodyRecord {
+  readonly number: number
+  readonly body: string
 }
 
 /** @riviere-role external-client-model */
@@ -65,6 +84,11 @@ export interface GitHubPullRequestRecord {
 const issueLabelSchema = z.object({ name: z.string().min(1) })
 
 const issueMilestoneSchema = z.object({ title: z.string().min(1) })
+
+const issueBodyRecordSchema: z.ZodType<GitHubIssueBodyRecord> = z.object({
+  number: z.number().int().positive(),
+  body: z.string(),
+})
 
 const issueRecordSchema: z.ZodType<GitHubIssueRecord> = z.object({
   number: z.number().int().positive(),
@@ -97,6 +121,20 @@ export function parseGitHubIssueRecords(
   value: unknown,
 ): GitHubParseResult<readonly GitHubIssueRecord[]> {
   return readWithSchema(z.array(issueRecordSchema), value)
+}
+
+/** @riviere-role external-client-service */
+export function parseGitHubIssueBodyRecords(
+  value: unknown,
+): GitHubParseResult<readonly GitHubIssueBodyRecord[]> {
+  return readWithSchema(z.array(issueBodyRecordSchema), value)
+}
+
+/** @riviere-role external-client-service */
+export function parseGitHubLabelRecords(
+  value: unknown,
+): GitHubParseResult<readonly GitHubIssueLabelRecord[]> {
+  return readWithSchema(z.array(issueLabelSchema), value)
 }
 
 /** @riviere-role external-client-service */

@@ -2,10 +2,10 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   acceptedStageDraft,
-  firstPersonAcceptanceLineIn,
   missingCitedPathIn,
   repositoryPathsUnder,
   StageAcceptanceLineIsFirstPerson,
+  StageDeliverableCodeIsRepeated,
   StageDraftCitesMissingPath,
   type RepositoryPaths,
 } from './stage-draft-acceptance'
@@ -33,6 +33,7 @@ function problemDefinitionBriefing(): StageDraftBriefing {
     objectives: OBJECTIVES,
     approvalChecks: undefined,
     approvedArtefacts: [],
+    paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once, so the one that needs work is lost.',
     answeredQuestions: ANSWERS_SENT,
@@ -138,84 +139,42 @@ describe('missingCitedPathIn', () => {
   })
 })
 
-describe('firstPersonAcceptanceLineIn', () => {
-  it('returns a first-person acceptance line with the heading of its deliverable', () => {
-    expect(
-      firstPersonAcceptanceLineIn(acceptancePlan('Do not plan on two of us every morning.')),
-    ).toStrictEqual({
-      deliverable: 'D1.1: Read the waiting state',
-      line: 'Do not plan on two of us every morning.',
-    })
-  })
+describe('acceptedStageDraft for a delivery plan', () => {
+  function accept(draft: string): string {
+    return acceptedStageDraft(deliveryPlanBriefing(), draft, CITES_NOTHING)
+  }
 
   it.each([
+    'Do not plan on two of us every morning.',
     'I open every epic one by one.',
     'We plan two people on it.',
     'My morning is lost.',
     'Our board stays unread.',
     'Nobody tells us what waits.',
-  ])('returns the acceptance line "%s"', (acceptanceLine) => {
-    expect(firstPersonAcceptanceLineIn(acceptancePlan(acceptanceLine))).toStrictEqual({
-      deliverable: 'D1.1: Read the waiting state',
-      line: acceptanceLine,
-    })
+  ])('refuses the acceptance line “%s”', (line) => {
+    expect(() => accept(acceptancePlan(line))).toThrow(
+      new StageAcceptanceLineIsFirstPerson({ deliverable: 'D1.1: Read the waiting state', line }),
+    )
   })
 
-  it('returns undefined for acceptance lines in the third person', () => {
-    expect(
-      firstPersonAcceptanceLineIn(
-        acceptancePlan(
-          'The board marks the epic waiting on its maintainer.',
-          'Your board stays unread.',
-        ),
-      ),
-    ).toBe(undefined)
+  it('accepts acceptance lines in the third person', () => {
+    const plan = acceptancePlan(
+      'The board marks the epic waiting on its maintainer.',
+      'Your board stays unread.',
+    )
+
+    expect(accept(plan)).toBe(plan)
   })
 
-  it('returns undefined for a deliverable without acceptance criteria', () => {
-    const planWithoutAcceptance = [
-      '# A board nobody can read',
-      '',
-      '### M1: The waiting state on the epic',
-      '',
-      '#### D1.1: Read the waiting state',
-      '',
-      'The board marks the epic waiting on its maintainer, and I read it first.',
-      '',
-    ].join('\n')
+  it('accepts a first-person sentence outside the acceptance criteria', () => {
+    const plan = `${acceptancePlan('The board marks the waiting epic.')}\nI open it first.\n`
 
-    expect(firstPersonAcceptanceLineIn(planWithoutAcceptance)).toBe(undefined)
+    expect(accept(plan)).toBe(plan)
   })
 
-  it('returns undefined for a first-person sentence after the list of acceptance criteria', () => {
-    const planWithProseBelowTheList = [
-      '# A board nobody can read',
-      '',
-      '### M1: The waiting state on the epic',
-      '',
-      '#### D1.1: Read the waiting state',
-      '',
-      '- Acceptance criteria:',
-      '  - The board marks the epic waiting on its maintainer.',
-      '',
-      'I open it first, which is why this line is not an acceptance line.',
-      '',
-    ].join('\n')
-
-    expect(firstPersonAcceptanceLineIn(planWithProseBelowTheList)).toBe(undefined)
-  })
-
-  it('returns the heading of the second deliverable for its first-person line', () => {
-    const planWithTwoDeliverables = [
-      '# A board nobody can read',
-      '',
-      '### M1: The waiting state on the epic',
-      '',
-      '#### D1.1: Read the waiting state',
-      '',
-      '- Acceptance criteria:',
-      '  - The board marks the epic waiting on its maintainer.',
-      '',
+  it('states the deliverable of a first-person line in the second deliverable', () => {
+    const plan = [
+      acceptancePlan('The board marks the waiting epic.'),
       '#### D1.2: Show the waiting state',
       '',
       '- Acceptance criteria:',
@@ -223,10 +182,19 @@ describe('firstPersonAcceptanceLineIn', () => {
       '',
     ].join('\n')
 
-    expect(firstPersonAcceptanceLineIn(planWithTwoDeliverables)).toStrictEqual({
-      deliverable: 'D1.2: Show the waiting state',
-      line: 'I see the waiting epic first.',
-    })
+    expect(() => accept(plan)).toThrow('deliverable D1.2: Show the waiting state')
+  })
+
+  it('refuses two deliverables with the same code', () => {
+    const plan = `${acceptancePlan('The board marks the waiting epic.')}\n#### D1.1: Show it\n`
+
+    expect(() => accept(plan)).toThrow(new StageDeliverableCodeIsRepeated('D1.1'))
+  })
+
+  it('accepts a path that is not in the repository yet', () => {
+    const plan = acceptancePlan('The board reads `apps/web/src/waiting-epic.ts`.')
+
+    expect(accept(plan)).toBe(plan)
   })
 })
 
@@ -249,17 +217,6 @@ describe('acceptedStageDraft', () => {
         CITES_NOTHING,
       ),
     ).toThrow('The problem-definition draft names a repository path that does not exist')
-  })
-
-  it('throws StageAcceptanceLineIsFirstPerson for a first-person acceptance line', () => {
-    const refusal = (): string =>
-      acceptedStageDraft(
-        deliveryPlanBriefing(),
-        acceptancePlan('Do not plan on two of us every morning.'),
-        CITES_NOTHING,
-      )
-
-    expect(refusal).toThrow(StageAcceptanceLineIsFirstPerson)
   })
 
   it('returns a draft that cites no path unchanged', () => {

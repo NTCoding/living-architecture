@@ -123,6 +123,7 @@ function renderPanel(workspace: FactoryEpicWorkspaceData): void {
         resetDocumentFeedback={vi.fn()}
         reloadWorkspace={vi.fn(async () => undefined)}
         runBusyAction={vi.fn(async () => undefined)}
+        onEpicMoved={vi.fn()}
       />
     </FactoryClientProvider>,
   )

@@ -182,6 +182,7 @@ export async function pendingStageWorkIn(seeded: SeededStage): Promise<StageWork
     epicSlug: EPIC_SLUG,
     workspace: await workspaceOf(seeded),
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
+    paths: [],
   })
   if (pending === undefined) {
     throw new MissingPendingStageWork()
@@ -202,10 +203,5 @@ export function commandsOf(seeded: SeededStage): StageWorkCommands {
 }
 
 export function writingDrafting(markdown: string): StageWriting {
-  const scripted = scriptedStageWriting()
-  return {
-    openingQuestions: scripted.openingQuestions,
-    followUpQuestions: scripted.followUpQuestions,
-    stageDraft: async () => markdown,
-  }
+  return { ...scriptedStageWriting(), stageDraft: async () => markdown }
 }

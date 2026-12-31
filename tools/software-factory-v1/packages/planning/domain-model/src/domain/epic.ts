@@ -3,7 +3,6 @@ import {
   type AgentEditKind,
   type AgentFirstAttempt,
   type AgentEditNoticeSnapshot,
-  type AgentRequestJob,
   type AgentRequestSnapshot,
   type CommentThreadSnapshot,
   type DocumentStatus,
@@ -17,10 +16,11 @@ import {
   type PlanningStageQuestions,
   type TextPassageAnchor,
 } from '@software-factory/planning-published-language'
-import { AgentEditNotice, AgentEditNoticeNotFoundError } from './agent-edit-notice'
-import { AgentRequest } from './agent-request'
+import { AgentEditNoticeCollection } from './agent-edit-notice-collection'
+import { AgentRequestCollection } from './agent-request-collection'
 import { CommentThread } from './comment-thread'
 import { CommentThreadCollection } from './comment-thread-collection'
+import { DeliveryPlan } from './delivery-plan'
 import {
   DocumentNotDraftableError,
   PlanningDocument,
@@ -35,9 +35,9 @@ export class Epic {
     private snapshot: EpicSnapshot,
     private documents: readonly PlanningDocument[],
     private threads: CommentThreadCollection,
-    private agentEdits: readonly AgentEditNotice[],
+    private agentEdits: AgentEditNoticeCollection,
     private questions: StageQuestionsCollection,
-    private agentRequests: readonly AgentRequest[],
+    private agentRequests: AgentRequestCollection,
     private modifiedDocumentExpectedRevisions: ReadonlyMap<PlanningDocumentType, string>,
     private readonly loadedRevision: string,
   ) {}
@@ -71,9 +71,9 @@ export class Epic {
       },
       documents,
       CommentThreadCollection.fromSnapshots([]),
-      [],
+      AgentEditNoticeCollection.fromSnapshots([]),
       StageQuestionsCollection.fromSnapshots(input.slug, []),
-      [],
+      AgentRequestCollection.fromSnapshots([]),
       new Map(),
       'new-epic',
     )
@@ -92,21 +92,26 @@ export class Epic {
       input.epic,
       input.documents.map((doc) => PlanningDocument.fromSnapshot(doc)),
       CommentThreadCollection.fromSnapshots(input.threads),
-      input.agentEdits.map((notice) => AgentEditNotice.fromSnapshot(notice)),
+      AgentEditNoticeCollection.fromSnapshots(input.agentEdits),
       StageQuestionsCollection.fromSnapshots(input.epic.slug, input.questions),
-      input.agentRequests.map((request) => AgentRequest.fromSnapshot(request)),
+      AgentRequestCollection.fromSnapshots(input.agentRequests),
       new Map(),
       input.loadedRevision,
     )
   }
 
-  transitionTo(nextStage: PlanningStage, nowIso: string): void {
-    PlanningProgress.fromSnapshots({
-      stage: this.snapshot.stage,
-      documents: [],
-      questions: [],
-    }).assertTransitionAllowed(nextStage, this.snapshot.archiveState)
-    this.snapshot = { ...this.snapshot, stage: nextStage, updatedAt: nowIso }
+  /**
+   * Takes the epic back to an earlier stage. The documents of that stage and of every stage after it
+   * were approved on what is about to change, so each of them needs your approval again.
+   */
+  returnToStage(input: { readonly stage: PlanningStage; readonly nowIso: string }): void {
+    this.progress().requireEarlierStage(input.stage, this.snapshot.archiveState)
+    this.snapshot = { ...this.snapshot, stage: input.stage, updatedAt: input.nowIso }
+    const reopened = this.progress().documentTypesFromHere()
+    this.documents = this.documents.map((document) =>
+      reopened.includes(document.docType) ? document.reopen(input.nowIso) : document,
+    )
+    this.agentRequests = this.agentRequests.withoutStageWork()
   }
 
   /**
@@ -117,11 +122,7 @@ export class Epic {
     readonly readRevision?: string | undefined
     readonly nowIso: string
   }): PlanningStage {
-    const progress = PlanningProgress.fromSnapshots({
-      stage: this.snapshot.stage,
-      documents: this.toDocumentSnapshots(),
-      questions: this.toQuestionSnapshots(),
-    })
+    const progress = this.progress()
     const nextStage = progress.nextStageAfter(this.snapshot.archiveState)
     progress.requireDrafting()
     const openThreadCount = this.threads.openCount()
@@ -159,10 +160,7 @@ export class Epic {
     readonly document: PlanningDocumentSnapshot
     readonly detachedThreadIds: readonly string[]
   } {
-    const currentDoc = this.documents.find((doc) => doc.docType === input.docType)
-    if (currentDoc === undefined) {
-      throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
-    }
+    const currentDoc = this.requireDocument(input.docType)
     if (input.status === 'draft' && currentDoc.toSnapshot().status === 'approved') {
       throw new DocumentNotDraftableError(input.docType, currentDoc.toSnapshot().status)
     }
@@ -196,9 +194,7 @@ export class Epic {
     readonly messageId?: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    if (!this.documents.some((doc) => doc.docType === input.docType)) {
-      throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
-    }
+    this.requireDocument(input.docType)
     const id = input.threadId ?? `T-${String(this.threads.nextOrdinal()).padStart(2, '0')}`
     const messageId = input.messageId ?? `m-${input.nowIso}-${String(this.threads.nextOrdinal())}`
     const created = CommentThread.fromNewThread({
@@ -272,34 +268,44 @@ export class Epic {
     readonly threadId?: string
     readonly nowIso: string
   }): AgentEditNoticeSnapshot {
-    if (!this.documents.some((doc) => doc.docType === input.docType)) {
-      throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
-    }
-    const id = input.noticeId ?? `E-${String(this.agentEdits.length + 1).padStart(2, '0')}`
-    const created = AgentEditNotice.fromNewNotice({
-      id,
+    this.requireDocument(input.docType)
+    const { notices, recorded } = this.agentEdits.record({
+      ...input,
       epicSlug: this.snapshot.slug,
-      docType: input.docType,
-      kind: input.kind,
-      summary: input.summary,
-      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+    })
+    this.agentEdits = notices
+    this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
+    return recorded
+  }
+
+  /** Changes one passage of the draft a comment is on, and tells the person the agent changed it. */
+  changeCommentedPassage(input: {
+    readonly threadId: string
+    readonly passage: string
+    readonly replacement: string
+    readonly nowIso: string
+  }): AgentEditNoticeSnapshot {
+    const { docType } = this.threads.withId(input.threadId).toSnapshot()
+    const document = this.requireDocument(docType)
+    this.writeDocument({
+      docType,
+      markdown: document.markdownWithPassageReplaced(input),
+      expectedRevision: document.toSnapshot().revision,
       nowIso: input.nowIso,
     })
-    this.agentEdits = [...this.agentEdits, created]
-    this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
-    return created.toSnapshot()
+    return this.recordAgentEdit({
+      docType,
+      kind: 'applied',
+      summary: `The agent changed this document for comment ${input.threadId}.`,
+      threadId: input.threadId,
+      nowIso: input.nowIso,
+    })
   }
 
   acknowledgeAgentEdit(input: { readonly noticeId: string }): AgentEditNoticeSnapshot {
-    const current = this.agentEdits.find((notice) => notice.toSnapshot().id === input.noticeId)
-    if (current === undefined) {
-      throw new AgentEditNoticeNotFoundError(input.noticeId)
-    }
-    const updated = current.acknowledge()
-    this.agentEdits = this.agentEdits.map((notice) =>
-      notice.toSnapshot().id === input.noticeId ? updated : notice,
-    )
-    return updated.toSnapshot()
+    const { notices, acknowledged } = this.agentEdits.acknowledge(input.noticeId)
+    this.agentEdits = notices
+    return acknowledged
   }
 
   sendStageAnswers(input: {
@@ -324,51 +330,76 @@ export class Epic {
   }
 
   retireQuestionsForDocument(documentType: PlanningDocumentType): void {
-    const progress = PlanningProgress.fromSnapshots({
+    const progress = this.progress()
+    this.questions = this.questions.withoutStages(progress.stagesProducingDocument(documentType))
+  }
+
+  requestAgentWork(work: AgentRequestSnapshot): AgentRequestSnapshot {
+    this.agentRequests = this.agentRequests.with(work)
+    return work
+  }
+
+  completeAgentRequest(work: AgentRequestSnapshot): boolean {
+    const requested = this.agentRequests.includes(work)
+    this.agentRequests = this.agentRequests.without(work)
+    return requested
+  }
+
+  /** Asks the agent for the work the epic's stage waits on, if the stage waits on the agent. */
+  requestStageWork(): void {
+    const phase = this.progress().phase()
+    if (phase?.status === 'preparing' && phase.waitingOn === 'agent') {
+      this.requestAgentWork({ job: 'stage-moved', stage: this.snapshot.stage })
+    }
+  }
+
+  /**
+   * Writes the number of a deliverable's GitHub issue beside the deliverable in the delivery plan.
+   * The last number is the end of the work the stage asked the agent for.
+   */
+  recordDeliverableIssue(input: {
+    readonly deliverableCode: string
+    readonly issueNumber: number
+    readonly githubMilestone: string
+    readonly nowIso: string
+  }): void {
+    const { stage } = this.snapshot
+    if (stage !== 'task-creation') {
+      throw new InvalidStageTransitionError(
+        `Epic '${this.snapshot.slug}' is at stage '${stage}', which creates no GitHub issues.`,
+      )
+    }
+    const delivery = this.requireDocument('delivery').toSnapshot()
+    this.writeDocument({
+      docType: 'delivery',
+      markdown: DeliveryPlan.fromMarkdown(delivery.markdown).withIssue(input).toString(),
+      expectedRevision: delivery.revision,
+      nowIso: input.nowIso,
+    })
+    this.snapshot = {
+      ...this.snapshot,
+      githubMilestone: input.githubMilestone,
+      githubIssueNumbers: [...this.snapshot.githubIssueNumbers, input.issueNumber],
+    }
+    if (this.progress().phase()?.status === 'drafting') {
+      this.completeAgentRequest({ job: 'stage-moved', stage })
+    }
+  }
+
+  private progress(): PlanningProgress {
+    return PlanningProgress.fromSnapshots({
       stage: this.snapshot.stage,
       documents: this.toDocumentSnapshots(),
       questions: this.toQuestionSnapshots(),
     })
-    this.questions = this.questions.withoutStages(progress.stagesProducingDocument(documentType))
   }
 
-  requestAgentWork(input: {
-    readonly job: AgentRequestJob
-    readonly stage: PlanningStage
-  }): AgentRequestSnapshot {
-    const existing = this.agentRequests.find((candidate) => candidate.matches(input))
-    if (existing !== undefined) {
-      return existing.toSnapshot()
+  private requireDocument(docType: PlanningDocumentType): PlanningDocument {
+    const document = this.documents.find((candidate) => candidate.docType === docType)
+    if (document === undefined) {
+      throw new PlanningDocumentNotFoundError(this.snapshot.slug, docType)
     }
-    const request = AgentRequest.fromEpicEvent(input)
-    this.agentRequests = [...this.agentRequests, request]
-    return request.toSnapshot()
-  }
-
-  completeAgentRequest(input: {
-    readonly job: AgentRequestJob
-    readonly stage: PlanningStage
-  }): boolean {
-    const remaining = this.agentRequests.filter((candidate) => !candidate.matches(input))
-    if (remaining.length === this.agentRequests.length) {
-      return false
-    }
-    this.agentRequests = remaining
-    return true
-  }
-
-  linkGithubIssues(input: {
-    readonly githubMilestone: string
-    readonly githubIssueNumbers: readonly number[]
-    readonly nowIso: string
-  }): EpicSnapshot {
-    this.snapshot = {
-      ...this.snapshot,
-      githubMilestone: input.githubMilestone,
-      githubIssueNumbers: [...input.githubIssueNumbers],
-      updatedAt: input.nowIso,
-    }
-    return this.snapshot
+    return document
   }
 
   private replaceThread(updated: CommentThread, nowIso: string): void {
@@ -389,7 +420,7 @@ export class Epic {
   }
 
   toAgentEditSnapshots(): readonly AgentEditNoticeSnapshot[] {
-    return this.agentEdits.map((notice) => notice.toSnapshot())
+    return this.agentEdits.toSnapshots()
   }
 
   toQuestionSnapshots(): readonly PlanningStageQuestions[] {
@@ -397,7 +428,7 @@ export class Epic {
   }
 
   toAgentRequestSnapshots(): readonly AgentRequestSnapshot[] {
-    return this.agentRequests.map((request) => request.toSnapshot())
+    return this.agentRequests.toSnapshots()
   }
 
   pendingDocumentRevisions(): ReadonlyMap<PlanningDocumentType, string> {

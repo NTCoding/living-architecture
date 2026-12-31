@@ -4,6 +4,8 @@ import {
   type PlanningQuestion,
   type PlanningStage,
 } from '@software-factory/planning-published-language'
+import { issuePrompt } from './issue-prompt'
+import { artefactLines, planningPathLines } from './planning-prompt-lines'
 import { acceptedStageDraft, type RepositoryPaths } from './stage-draft-acceptance'
 import type {
   ApprovedArtefact,
@@ -18,7 +20,6 @@ const OPENING_ROUND = 1
 const OPENING_QUESTION_COUNT = 4
 const FOLLOW_UP_ROUND = 2
 const FOLLOW_UP_QUESTION_COUNT = 2
-const MAXIMUM_ARTEFACT_CHARACTERS = 12_000
 
 /**
  * One assistant answering one stage: the questions it asks as the JSON its prompt shapes, and the
@@ -92,6 +93,8 @@ export function modelStageWriting(
         await answering.answerDocument(stageDraftPrompt(briefing)),
         repositoryPaths,
       ),
+    deliverableIssue: async (briefing) => answering.answerDocument(issuePrompt(briefing)),
+    commentReplies: (prompt) => answering.answerQuestions(prompt),
   }
 }
 
@@ -205,6 +208,7 @@ function stageInstruction(briefing: StageContext): string {
     '',
     requiredObjectives(briefing),
     '',
+    ...planningPathLines(briefing.paths),
   ].join('\n')
 }
 
@@ -250,39 +254,6 @@ function approvedArtefactsSection(artefacts: readonly ApprovedArtefact[]): reado
     '',
     ...artefacts.flatMap(artefactLines),
   ]
-}
-
-function artefactLines(artefact: ApprovedArtefact): readonly string[] {
-  const carried = carriedMarkdown(artefact.markdown)
-  return [
-    `### ${artefact.documentType}`,
-    '',
-    carried.text,
-    ...leftOutLine(carried.leftOutCharacters),
-    '',
-  ]
-}
-
-function leftOutLine(leftOutCharacters: number): readonly string[] {
-  if (leftOutCharacters === 0) {
-    return []
-  }
-  return [
-    `[This document continues for ${String(leftOutCharacters)} characters that the interview leaves out, because it carries ${String(MAXIMUM_ARTEFACT_CHARACTERS)} of each document.]`,
-  ]
-}
-
-function carriedMarkdown(markdown: string): {
-  readonly text: string
-  readonly leftOutCharacters: number
-} {
-  if (markdown.length <= MAXIMUM_ARTEFACT_CHARACTERS) {
-    return { text: markdown, leftOutCharacters: 0 }
-  }
-  return {
-    text: markdown.slice(0, MAXIMUM_ARTEFACT_CHARACTERS),
-    leftOutCharacters: markdown.length - MAXIMUM_ARTEFACT_CHARACTERS,
-  }
 }
 
 function approvalChecksSection(checks: string | undefined): readonly string[] {

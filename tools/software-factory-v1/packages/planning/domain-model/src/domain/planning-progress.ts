@@ -2,6 +2,7 @@ import {
   PLANNING_STAGES,
   PlanningQuestionRounds,
   type ArchiveState,
+  type PlannedDeliverable,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
   type PlanningStage,
@@ -10,6 +11,7 @@ import {
   type PlanningStageQuestions,
   type PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
+import { DeliveryPlan } from './delivery-plan'
 import { PlanningDocument } from './planning-document'
 
 /** @riviere-role domain-error */
@@ -112,18 +114,13 @@ export class PlanningProgress {
     )
   }
 
-  assertTransitionAllowed(next: PlanningStage, archiveState: ArchiveState): void {
+  requireEarlierStage(target: PlanningStage, archiveState: ArchiveState): void {
     if (archiveState === 'shipped') {
-      throw new InvalidStageTransitionError('Cannot transition a shipped epic.')
+      throw new InvalidStageTransitionError('Cannot return a shipped epic to a planning stage.')
     }
-    if (this.stage === next) {
-      throw new InvalidStageTransitionError(`Epic is already at stage '${this.stage}'.`)
-    }
-    const currentIdx = PLANNING_STAGES.indexOf(this.stage)
-    const nextIdx = PLANNING_STAGES.indexOf(next)
-    if (nextIdx > currentIdx + 1) {
+    if (PLANNING_STAGES.indexOf(target) >= PLANNING_STAGES.indexOf(this.stage)) {
       throw new InvalidStageTransitionError(
-        `Cannot skip planning stages from '${this.stage}' directly to '${next}'.`,
+        `Epic is at stage '${this.stage}' and can only return to an earlier stage than that, not to '${target}'. Approving a stage is what moves an epic forward.`,
       )
     }
   }
@@ -152,6 +149,13 @@ export class PlanningProgress {
     return PLANNING_STAGES.filter((stage) => STAGE_DEFINITIONS[stage].produces === documentType)
   }
 
+  /** The documents of this stage and of every stage after it. */
+  documentTypesFromHere(): readonly PlanningDocumentType[] {
+    return PLANNING_STAGES.slice(PLANNING_STAGES.indexOf(this.stage))
+      .map((stage) => STAGE_DEFINITIONS[stage].produces)
+      .filter((documentType) => documentType !== undefined)
+  }
+
   /**
    * The document a reader sees first: the one the stage produces, or the last one produced before a
    * stage that produces none.
@@ -176,7 +180,9 @@ export class PlanningProgress {
       return undefined
     }
     if (definition.produces === undefined) {
-      return { status: 'drafting' }
+      return this.deliverablesWithoutIssue().length === 0
+        ? { status: 'drafting' }
+        : { status: 'preparing', preparation: 'github-issues', waitingOn: 'agent' }
     }
     const draftIsWritten = this.isDraftWritten(definition.produces)
     const stageQuestions = this.questions.find((candidate) => candidate.stage === this.stage)
@@ -199,12 +205,49 @@ export class PlanningProgress {
     return { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }
   }
 
-  requireDrafting(): void {
-    if (this.phase()?.status !== 'drafting') {
+  /** The deliverables of the delivery plan that have no GitHub issue yet, in the plan's order. */
+  deliverablesWithoutIssue(): readonly PlannedDeliverable[] {
+    return this.deliveryPlan().deliverablesWithoutIssue()
+  }
+
+  private deliveryPlan(): DeliveryPlan {
+    const delivery = this.documents.find((document) => document.docType === 'delivery')
+    return DeliveryPlan.fromMarkdown(delivery === undefined ? '' : delivery.toSnapshot().markdown)
+  }
+
+  private requireDeliverables(): void {
+    const plan = this.deliveryPlan()
+    const milestones = plan.milestones()
+    if (milestones.every((milestone) => milestone.deliverables.length === 0)) {
       throw new InvalidStageTransitionError(
-        `Cannot approve the draft of stage '${this.stage}' before its drafting phase.`,
+        'Cannot approve a delivery plan without deliverables. Write each one under a milestone heading, for example "### M1: Foundation" and then "#### D1.1: Build the store".',
       )
     }
+    const repeatedCode = plan.repeatedDeliverableCode()
+    if (repeatedCode !== undefined) {
+      throw new InvalidStageTransitionError(
+        `Cannot approve a delivery plan in which two deliverables have the code ${repeatedCode}. Each deliverable gets its own GitHub issue, so give each one its own code.`,
+      )
+    }
+  }
+
+  requireDrafting(): void {
+    const phase = this.phase()
+    if (phase?.status === 'drafting') {
+      if (this.documentType() === 'delivery') {
+        this.requireDeliverables()
+      }
+      return
+    }
+    if (phase?.preparation === 'github-issues') {
+      const codes = this.deliverablesWithoutIssue().map((deliverable) => deliverable.code)
+      throw new InvalidStageTransitionError(
+        `Cannot finish stage '${this.stage}' while these deliverables have no GitHub issue: ${codes.join(', ')}.`,
+      )
+    }
+    throw new InvalidStageTransitionError(
+      `Cannot approve the draft of stage '${this.stage}' before its drafting phase.`,
+    )
   }
 
   rail(): readonly PlanningStageRailRow[] {

@@ -1,36 +1,32 @@
+import { DocumentRevisionConflictError } from '@software-factory/planning-domain-model'
 import {
-  IssueTrackerUnavailableError,
-  type DeliveryTicketDraft,
-  type TrackedTicket,
-} from '@software-factory/issue-tracking-published-language'
-import {
-  CreateDeliveryPlanTickets,
-  GitHubCliClient,
-  GitHubCliUnavailableError,
-  type GitHubIssueRecord,
-} from '@software-factory/issue-tracking-use-cases'
-import {
-  createGhCommandRunner,
-  ensureJsonIssueTicket,
-} from '@software-factory/issue-tracking-use-cases/node'
-import {
+  AnswerCommentRound,
   CompleteAgentRequest,
   CreateCommentThread,
   EpicListLoader,
   EpicRepository,
+  EpicRevisionConflictError,
   EpicWorkspaceLoader,
   GetEpicWorkspace,
-  LinkEpicGithubIssues,
   ListEpics,
   PublishPlanningStageQuestions,
   RecordAgentEdit,
+  RecordDeliverableIssue,
   WritePlanningDocument,
   type EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
-import type { AgentRequestCompletion } from './agent-request-completion'
-import { parseMockAgentOptions, type MockAgentOptions } from './mock-agent-options'
-import { openIssuesForCompletedPlanning } from './planning-completion-issues'
+import { agentOptionsOf, type AgentOptions } from './agent-options'
+import {
+  commentWorkPromptOf,
+  pendingCommentWorkOf,
+  writeCommentReplies,
+  type CommentRoundCommands,
+} from './comment-work'
+import { gitHubCliOf } from './issue-tracker-cli'
+import { pendingIssueWorkOf, writeIssue, type IssueWorkCommands } from './issue-work'
+import { planningPathsOf } from './planning-paths'
+import { SANDBOX_ARTIFACTS_DIRECTORY } from './seed-sandbox'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
 import {
   nextStageMove,
@@ -42,11 +38,12 @@ import type { StageWriting } from './stage-writing'
 import { stageWritingFromEnvironment } from './stage-writings'
 
 const POLL_INTERVAL_MS = 600
+const PAUSE_AFTER_FAILURE_MS = 30_000
 
-interface MockAgentDependencies extends StageWorkCommands, AgentRequestCompletion {
+interface MockAgentDependencies extends StageWorkCommands, IssueWorkCommands, CommentRoundCommands {
+  readonly artifactsDirectory: string
+  readonly completeAgentRequest: Pick<CompleteAgentRequest, 'execute'>
   readonly getEpicWorkspace: Pick<GetEpicWorkspace, 'execute'>
-  readonly linkGithubIssues: Pick<LinkEpicGithubIssues, 'execute'>
-  readonly createDeliveryPlanTickets: Pick<CreateDeliveryPlanTickets, 'execute'>
   readonly stageWriting: StageWriting
 }
 
@@ -71,24 +68,55 @@ async function acknowledgeNotifiedRequests(input: {
   return `reviewed edits for ${notified.stage} of ${input.epicSlug}`
 }
 
+/**
+ * Answers the comments the person wants answered. The scripted stand-in can't read a comment, so it
+ * leaves them for the agent somebody connects.
+ */
+async function answerComments(input: {
+  readonly epicSlug: string
+  readonly workspace: EpicWorkspaceQueryModel
+  readonly deps: MockAgentDependencies
+}): Promise<string | undefined> {
+  const { commentReplies } = input.deps.stageWriting
+  const pending = pendingCommentWorkOf(input)
+  if (commentReplies === undefined || pending === undefined) {
+    return undefined
+  }
+  await writeCommentReplies({
+    pending,
+    commands: input.deps,
+    answer: await commentReplies(commentWorkPromptOf(pending)),
+  })
+  return `answered the comments on ${input.epicSlug}`
+}
+
 async function nextMoveFor(
   epicSlug: string,
   deps: MockAgentDependencies,
 ): Promise<string | undefined> {
   const workspace = await deps.getEpicWorkspace.execute({ epicSlug })
+  const answered = await answerComments({ epicSlug, workspace, deps })
+  if (answered !== undefined) {
+    return answered
+  }
   const thinking = standInThinkingAt(Date.parse(deps.nowIso))
   const acknowledged = await acknowledgeNotifiedRequests({ epicSlug, workspace, deps, thinking })
   if (acknowledged !== undefined) {
     return acknowledged
   }
-  const createdIssues = await openIssuesForCompletedPlanning({
+  const paths = planningPathsOf({
+    artifactsDirectory: deps.artifactsDirectory,
+    epicSlug,
+    repositoryRoot: process.cwd(),
+  })
+  const pendingIssue = pendingIssueWorkOf({
     epicSlug,
     workspace,
-    commands: deps,
-    nowIso: deps.nowIso,
+    stageInstructionsDirectory: deps.stageInstructionsDirectory,
+    paths,
   })
-  if (createdIssues !== undefined) {
-    return createdIssues
+  if (pendingIssue !== undefined) {
+    return writeIssue({ pending: pendingIssue, commands: deps, stageWriting: deps.stageWriting })
   }
   return nextStageMove({
     epicSlug,
@@ -96,6 +124,7 @@ async function nextMoveFor(
     commands: deps,
     stageWriting: deps.stageWriting,
     thinking,
+    paths,
   })
 }
 
@@ -103,11 +132,11 @@ async function nextMoveFor(
  * One pass of the mock agent. The sandbox has no agent of its own, so this stands in for it the
  * way the fixture issue tracker stands in for GitHub: it asks the stage's opening round as the
  * stage opens, follows it up with a round read from your answers, and then writes the draft and the
- * one comment it had to make.
+ * one comment it had to make. At task creation it opens the GitHub issues, one in each pass.
  */
 export async function runMockAgentOnce(input: {
   readonly artifactsDirectory: string
-  readonly createDeliveryTicket: (draft: DeliveryTicketDraft) => Promise<TrackedTicket>
+  readonly gitHub: IssueWorkCommands['gitHub']
   readonly nowIso: string
   readonly stageWriting: StageWriting
 }): Promise<readonly string[]> {
@@ -116,15 +145,17 @@ export async function runMockAgentOnce(input: {
   })
   const epics = new EpicRepository(storage)
   const deps: MockAgentDependencies = {
+    artifactsDirectory: input.artifactsDirectory,
     nowIso: input.nowIso,
+    gitHub: input.gitHub,
+    answerCommentRound: new AnswerCommentRound(epics),
     publishQuestions: new PublishPlanningStageQuestions(epics),
     writeDocument: new WritePlanningDocument(epics),
     getEpicWorkspace: new GetEpicWorkspace(new EpicWorkspaceLoader(storage)),
     createCommentThread: new CreateCommentThread(epics),
     recordAgentEdit: new RecordAgentEdit(epics),
     completeAgentRequest: new CompleteAgentRequest(epics),
-    linkGithubIssues: new LinkEpicGithubIssues(epics),
-    createDeliveryPlanTickets: new CreateDeliveryPlanTickets(input.createDeliveryTicket),
+    recordDeliverableIssue: new RecordDeliverableIssue(epics),
     stageWriting: input.stageWriting,
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
   }
@@ -135,65 +166,45 @@ export async function runMockAgentOnce(input: {
   return moves.filter((move): move is string => move !== undefined)
 }
 
-function toTrackedTicket(record: GitHubIssueRecord): TrackedTicket {
-  return {
-    number: record.number,
-    title: record.title,
-    state: record.state === 'OPEN' ? 'open' : 'closed',
-    url: record.url,
-    ...(record.milestone === null ? {} : { milestoneTitle: record.milestone.title }),
-    labels: record.labels.map((label) => label.name),
-    updatedAt: record.updatedAt,
-  }
+/**
+ * How long the agent waits after a pass that failed. The person can change an epic at the same moment,
+ * and then the agent looks again at once. After any other failure it waits, because each try can cost
+ * money.
+ */
+export function pauseAfterFailure(error: unknown): number {
+  const changedMeanwhile =
+    error instanceof EpicRevisionConflictError || error instanceof DocumentRevisionConflictError
+  return changedMeanwhile ? POLL_INTERVAL_MS : PAUSE_AFTER_FAILURE_MS
 }
 
-function deliveryTicketWriter(
-  options: MockAgentOptions,
-): (draft: DeliveryTicketDraft) => Promise<TrackedTicket> {
-  if (options.issueTracker === 'fixture') {
-    return async (draft) => ensureJsonIssueTicket(options.issuesFilePath, draft)
-  }
-  const client = new GitHubCliClient(createGhCommandRunner())
-  return async (draft) => {
-    try {
-      return toTrackedTicket(
-        await client.ensureIssue({
-          title: draft.title,
-          body: draft.body,
-          milestoneTitle: draft.milestoneTitle,
-          labels: draft.labels,
-        }),
-      )
-    } catch (error) {
-      if (error instanceof GitHubCliUnavailableError) {
-        throw new IssueTrackerUnavailableError(error.reason)
-      }
-      throw error
-    }
-  }
-}
-
-export function startMockAgent(options: MockAgentOptions): void {
+export function startMockAgent(options: AgentOptions): void {
   const stageWriting = stageWritingFromEnvironment()
-  const createDeliveryTicket = deliveryTicketWriter(options)
+  const gitHub = gitHubCliOf(options.issuesFilePath)
   const tick = (): void => {
     void runMockAgentOnce({
       artifactsDirectory: options.artifactsDirectory,
-      createDeliveryTicket,
+      gitHub,
       nowIso: new Date().toISOString(),
       stageWriting,
     })
-      .then((moves) => moves.forEach((move) => console.log(`[mock agent] ${move}`)))
-      .catch((error: unknown) => console.error('[mock agent] failed', error))
-      .finally(() => {
+      .then((moves) => {
+        moves.forEach((move) => console.log(`[mock agent] ${move}`))
         setTimeout(tick, POLL_INTERVAL_MS)
+      })
+      .catch((error: unknown) => {
+        console.error('[mock agent] failed', error)
+        setTimeout(tick, pauseAfterFailure(error))
       })
   }
   tick()
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const options = parseMockAgentOptions(process.argv.slice(2))
+  const options = agentOptionsOf({
+    argv: process.argv.slice(2),
+    environment: process.env,
+    defaultArtifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
+  })
   startMockAgent(options)
   console.log('[mock agent] watching', options.artifactsDirectory)
 }

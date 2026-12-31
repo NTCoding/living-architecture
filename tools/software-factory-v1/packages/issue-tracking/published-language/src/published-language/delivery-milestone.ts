@@ -26,15 +26,6 @@ export interface MilestoneTicketGroup {
   readonly totalCount: number
 }
 
-/** @riviere-role published-language-data-structure */
-export interface DeliveryTicketDraft {
-  readonly title: string
-  readonly body: string
-  readonly milestoneTitle: string
-  readonly labels: readonly string[]
-  readonly requestedAt: string
-}
-
 const milestoneTicketGroupSchema = z.object({
   code: z.string().min(1),
   title: z.string().min(1),

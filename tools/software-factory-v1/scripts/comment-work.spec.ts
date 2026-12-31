@@ -43,6 +43,7 @@ describe('pendingCommentWorkOf', () => {
       },
       threads: [openThread('th-wrong')],
       requests: [COMMENT_RAISED],
+      documents: workspaceOf({ agentRequests: [], threads: [] }).documents,
     })
   })
 
@@ -111,9 +112,23 @@ describe('commentWorkPromptOf', () => {
         '- human (2026-12-05T09:14:00.000Z): It still reads wrong.',
         'The person wrote last in this thread, so it waits on your reply.',
         '',
-        'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>"}]}.',
-        'Reply to each thread above that waits on you, and to no thread that is not named above. The answer carries your replies and nothing else: the documents themselves are the person’s to change.',
+        'These are the documents the comments are on, as they are now.',
+        '',
+        '<document type="problem-definition" status="draft">',
+        '# Problem\n\nMaintainers wait for a stage, and the agent writes it.',
+        '</document>',
+        '',
+        'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
+        'Reply to each thread above that waits on you, and to no thread that is not named above.',
+        'If the person wants something changed and you agree, change it with "edits" and say in the reply what you changed. If you disagree, say why and leave "edits" out.',
+        'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
       ].join('\n'),
+    )
+  })
+
+  it('leaves out a document without an open thread', () => {
+    expect(commentWorkPromptOf(pendingWith([openThread('th-wrong')]))).not.toContain(
+      'type="solution-exploration"',
     )
   })
 

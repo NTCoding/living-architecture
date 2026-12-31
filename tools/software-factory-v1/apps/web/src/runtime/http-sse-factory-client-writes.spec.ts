@@ -156,12 +156,12 @@ describe('HttpSseFactoryClient writes', () => {
 
     await client.transitionEpicStage({
       epicSlug: 'epic-a',
-      action: 'set-stage',
+      action: 'return-to-stage',
       targetStage: 'prd',
     })
 
     expect(calls[0]?.url).toBe('/api/epics/epic-a/stage')
-    expect(calls[0]?.init?.body).toBe('{"action":"set-stage","targetStage":"prd"}')
+    expect(calls[0]?.init?.body).toBe('{"action":"return-to-stage","targetStage":"prd"}')
   })
 
   it('approves the revision that the person read', async () => {

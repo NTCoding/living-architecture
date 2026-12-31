@@ -5,14 +5,7 @@ import type {
   PlanningStageRailRow,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type ReactElement,
-} from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { CrystallisingSheet } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import type {
@@ -25,10 +18,11 @@ import { resolveAnsweredProposals } from './answered-proposals'
 import { EpicCompletionSummary } from './epic-completion-summary'
 import { EpicStageRail } from './epic-stage-rail'
 import { StageGateBar } from './stage-gate-bar'
+import { StageQuestionnaire } from './stage-questionnaire'
 import { renderActiveDocumentColumn } from './render-active-document-column'
 import type { DocumentSaveState } from './planning-doc-editor'
-import { QuestionnairePanel } from './questionnaire-panel'
 import { resolveQuestionnaireView } from './questionnaire-view'
+import { IssueCreationNotice } from './issue-creation-notice'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
 import { marginFitsRow } from './margin-seat'
 import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alignment'
@@ -38,7 +32,8 @@ import { PanelEdgeTab } from './panel-edge-tab'
 import { RefusedActionNotice } from './refused-action-notice'
 import type { SavePlanningDraft } from './use-planning-draft'
 import { useRefusableAction } from './use-refusable-action'
-import { useStageApproval } from './use-stage-approval'
+import { useElementWidth } from './use-element-width'
+import { useStageMoves } from './use-stage-moves'
 
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
 
@@ -61,6 +56,7 @@ export interface EpicStageDocsPanelProps {
   readonly resetDocumentFeedback: () => void
   readonly reloadWorkspace: () => Promise<void>
   readonly runBusyAction: (task: () => Promise<void>) => Promise<void>
+  readonly onEpicMoved: () => void
 }
 
 /** @riviere-role ui-component */
@@ -82,20 +78,26 @@ export function EpicStageDocsPanel({
   resetDocumentFeedback,
   reloadWorkspace,
   runBusyAction,
+  onEpicMoved,
 }: Readonly<EpicStageDocsPanelProps>): ReactElement {
   const { client } = useFactoryRuntime()
   const [railOpen, setRailOpen] = useState(true)
   const [threadsOpen, setThreadsOpen] = useState(true)
   const [showResolved, setShowResolved] = useState(false)
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
-  const [answerRefusal, setAnswerRefusal] = useState<string | undefined>(undefined)
   const { refusal: actionRefusal, attempt } = useRefusableAction(runBusyAction)
   const [hasUnnotifiedEdits, setHasUnnotifiedEdits] = useState(false)
   const [passageTops, setPassageTops] = useState<Readonly<Record<string, number>>>({})
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
-  const [rowWidth, setRowWidth] = useState<number | undefined>(undefined)
+  const rowWidth = useElementWidth(rowElement)
   const epicSlug = workspace.epic.slug
-  const approval = useStageApproval({ epicSlug, row: selectedRailRow, runBusyAction })
+  const shipped = workspace.epic.archiveState === 'shipped'
+  const moves = useStageMoves({
+    epicSlug,
+    row: selectedRailRow,
+    runBusyAction,
+    onMoved: onEpicMoved,
+  })
   const discussion = useMemo(
     () =>
       resolveDocumentDiscussion({
@@ -127,21 +129,6 @@ export function EpicStageDocsPanel({
   useEffect(() => {
     setHasUnnotifiedEdits(false)
   }, [epicSlug, activeDocType])
-
-  useLayoutEffect(() => {
-    if (rowElement === null) {
-      return
-    }
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setRowWidth(entry.contentRect.width)
-      }
-    })
-    observer.observe(rowElement)
-    return () => {
-      observer.disconnect()
-    }
-  }, [rowElement])
 
   useEffect(() => {
     if (!marginFitsRow(rowWidth)) {
@@ -212,40 +199,37 @@ export function EpicStageDocsPanel({
 
   function renderStageBody(): ReactElement {
     if (selectedRailRow?.ordinal === workspace.stageRail.length) {
-      return <EpicCompletionSummary />
+      return (
+        <EpicCompletionSummary
+          shipped={shipped}
+          busy={busy}
+          onShip={() => {
+            void moves.ship()
+          }}
+        />
+      )
     }
     if (selectedRailRow?.stage === TICKET_CREATION_STAGE) {
-      return <MilestoneTicketsPanel data={milestones} loading={milestonesLoading} />
+      return (
+        <>
+          <IssueCreationNotice
+            row={selectedRailRow}
+            data={milestones}
+            threads={workspace.threads}
+          />
+          <MilestoneTicketsPanel data={milestones} loading={milestonesLoading} />
+        </>
+      )
     }
     if (questionnaire !== undefined) {
       return (
-        <>
-          <QuestionnairePanel
-            questionnaire={questionnaire}
-            busy={busy}
-            onSendAnswers={async (answers) => {
-              try {
-                await runBusyAction(async () => {
-                  await client.sendPlanningStageAnswers({
-                    epicSlug,
-                    stage: questionnaire.stage,
-                    answers,
-                  })
-                  setAnswerRefusal(undefined)
-                  await reloadWorkspace()
-                })
-              } catch (error) {
-                setAnswerRefusal(
-                  error instanceof Error ? error.message : 'The answers were not accepted.',
-                )
-                throw error
-              }
-            }}
-          />
-          {answerRefusal === undefined ? null : (
-            <p className="m-0 px-8 text-[11px] text-[var(--cad-crimson-ink)]">{answerRefusal}</p>
-          )}
-        </>
+        <StageQuestionnaire
+          epicSlug={epicSlug}
+          questionnaire={questionnaire}
+          busy={busy}
+          reloadWorkspace={reloadWorkspace}
+          runBusyAction={runBusyAction}
+        />
       )
     }
     if (crystallisingDraft !== undefined) {
@@ -271,7 +255,7 @@ export function EpicStageDocsPanel({
       expanded: !threadsOpen,
       onNotifyAgent: handleNotifyAgent,
       onPassageTopsChange: handlePassageTopsChange,
-      onRevisionShown: approval.onRevisionShown,
+      onRevisionShown: moves.onRevisionShown,
       onMarkDirty: handleMarkDirty,
       onSaveMarkdown,
       onReloadLatest: async () => {
@@ -399,9 +383,13 @@ export function EpicStageDocsPanel({
               openCommentCount={openCommentCount}
               busy={busy}
               saveState={saveState}
-              errorMessage={approval.refusal}
+              errorMessage={moves.refusal}
+              shipped={shipped}
               onApprove={() => {
-                void approval.approve()
+                void moves.approve()
+              }}
+              onReturn={() => {
+                void moves.returnTo(selectedRailRow.stage)
               }}
             />
           </div>

@@ -347,34 +347,4 @@ describe('GitHubCliClient', () => {
       }),
     ).rejects.toThrow('did not print the URL of the issue it created: no output')
   })
-
-  it('reuses an existing milestone issue matched by title in ensureIssue', async () => {
-    const existingRunner = createRecordingRunner([completed(ISSUE_LIST_JSON)])
-    const existingClient = new GitHubCliClient(existingRunner.runner)
-    const reused = await existingClient.ensureIssue({
-      title: 'Living CAD shell',
-      body: 'Body.',
-      milestoneTitle: 'software-factory-ux',
-      labels: ['factory'],
-    })
-    expect(reused.number).toBe(501)
-    expect(existingRunner.calls).toHaveLength(1)
-  })
-
-  it('creates a new milestone issue in ensureIssue when no title matches', async () => {
-    const createRunner = createRecordingRunner([
-      completed('[]'),
-      completed('https://github.com/NTCoding/living-architecture/issues/503'),
-      completed(ISSUE_JSON),
-    ])
-    const createClient = new GitHubCliClient(createRunner.runner)
-    const created = await createClient.ensureIssue({
-      title: 'Hybrid Markdown canvas',
-      body: 'Body.',
-      milestoneTitle: 'software-factory-ux',
-      labels: [],
-    })
-    expect(created.number).toBe(503)
-    expect(createRunner.calls).toHaveLength(3)
-  })
 })

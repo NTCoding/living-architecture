@@ -12,9 +12,12 @@ import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
 import { AttentionFeedLoader, GetInbox } from '@software-factory/inbox-use-cases'
 import {
-  FixtureIssueTrackerLoader,
+  createCanonicalIssueFixtures,
   GetEpicMilestoneTickets,
-  type IssueTrackerFixtureSeed,
+  GitHubCliClient,
+  GitHubCliIssueTrackerLoader,
+  StandInGh,
+  type StandInGhRecords,
 } from '@software-factory/issue-tracking-use-cases'
 import type {
   AllEpicsBoard,
@@ -49,6 +52,7 @@ import {
   EpicListLoader,
   EpicRepository,
   EpicWorkspaceLoader,
+  GetEpicDeliveryPlan,
   GetEpicWorkspace,
   type KeyValueStorage,
   ListCommentThreads,
@@ -79,7 +83,7 @@ import type {
 /** @riviere-role ui-client */
 export interface LocalFactoryClientOptions {
   readonly storage: KeyValueStorage
-  readonly issueSeed?: IssueTrackerFixtureSeed | undefined
+  readonly issueSeed?: StandInGhRecords | undefined
   readonly telemetrySeed?: TelemetryFixtureSeed | undefined
 }
 
@@ -115,7 +119,7 @@ export class LocalFactoryClient implements FactoryClient {
   private readonly epicWorkspaceLoader: EpicWorkspaceLoader
   private readonly documentLoader: PlanningDocumentLoader
   private readonly threadListLoader: CommentThreadListLoader
-  private readonly issueTracker: FixtureIssueTrackerLoader
+  private readonly issueTracker: GitHubCliIssueTrackerLoader
   private readonly executionTelemetryLoader: ExecutionTelemetryLoader
   private readonly recordedRunLoader: RecordedRunLoader
   private readonly boardLoader: BoardSourceLoader
@@ -128,7 +132,12 @@ export class LocalFactoryClient implements FactoryClient {
     this.epicWorkspaceLoader = new EpicWorkspaceLoader(this.planningStorage)
     this.documentLoader = new PlanningDocumentLoader(this.planningStorage)
     this.threadListLoader = new CommentThreadListLoader(this.planningStorage)
-    this.issueTracker = new FixtureIssueTrackerLoader(options.issueSeed)
+    this.issueTracker = new GitHubCliIssueTrackerLoader(
+      new GitHubCliClient(
+        StandInGh.fromRecords(options.issueSeed ?? createCanonicalIssueFixtures()),
+        { cacheTtlMilliseconds: 0 },
+      ),
+    )
     const telemetryStorage = new InMemoryTelemetryStorageClient(options.telemetrySeed)
     this.executionTelemetryLoader = new ExecutionTelemetryLoader({
       listRunSummaries: () => telemetryStorage.listRunSummaries(),
@@ -218,18 +227,9 @@ export class LocalFactoryClient implements FactoryClient {
     return result.document
   }
 
-  async getMilestoneTickets(input: {
-    readonly epicSlug: string
-    readonly deliveryMarkdown?: string | undefined
-    readonly githubMilestone?: string | undefined
-    readonly githubIssueNumbers: readonly number[]
-  }): Promise<FactoryMilestoneTicketsData> {
-    const result = await new GetEpicMilestoneTickets(this.issueTracker).execute({
-      epicSlug: input.epicSlug,
-      githubIssueNumbers: input.githubIssueNumbers,
-      ...(input.deliveryMarkdown === undefined ? {} : { deliveryMarkdown: input.deliveryMarkdown }),
-      ...(input.githubMilestone === undefined ? {} : { githubMilestone: input.githubMilestone }),
-    })
+  async getMilestoneTickets(epicSlug: string): Promise<FactoryMilestoneTicketsData> {
+    const plan = await new GetEpicDeliveryPlan(this.epicWorkspaceLoader).execute({ epicSlug })
+    const result = await new GetEpicMilestoneTickets(this.issueTracker).execute(plan)
     return {
       epicSlug: result.epicSlug,
       deliveryPlan: result.deliveryPlan,

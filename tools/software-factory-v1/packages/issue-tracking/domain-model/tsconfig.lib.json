@@ -10,6 +10,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../planning/published-language/tsconfig.lib.json"
+    },
+    {
       "path": "../published-language/tsconfig.lib.json"
     }
   ],

@@ -170,6 +170,9 @@ export function EpicWorkspacePage(): ReactElement {
         resetDocumentFeedback={state.resetDocumentFeedback}
         reloadWorkspace={state.loadWorkspace}
         runBusyAction={state.runBusyAction}
+        onEpicMoved={() => {
+          setSearchParams(new URLSearchParams())
+        }}
       />
     </div>
   )

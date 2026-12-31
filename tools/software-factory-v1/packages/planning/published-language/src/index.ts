@@ -29,6 +29,7 @@ export {
   CommentThreadReading,
   InvalidCommentThreadReadMarkError,
 } from './published-language/comment-thread-reading'
+export type { PlannedDeliverable, PlannedMilestone } from './published-language/delivery-plan'
 export { DocumentRevision } from './published-language/document-revision'
 export {
   ARCHIVE_STATES,

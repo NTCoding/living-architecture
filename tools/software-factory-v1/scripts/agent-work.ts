@@ -7,6 +7,9 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { commentWorkPromptOf, pendingCommentWorkOf, type CommentWorkPending } from './comment-work'
+import { issuePrompt } from './issue-prompt'
+import { pendingIssueWorkOf, type IssueWorkPending } from './issue-work'
+import { planningPathsOf } from './planning-paths'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
 import {
   pendingStageWorkOf,
@@ -20,33 +23,30 @@ const MARKDOWN_ANSWER_FILE = '.agent-answer.md'
 const ANSWER_FILE_PREFIX = 'Answer file: '
 
 /**
- * One thing an epic waits on the agent for: the move a stage is to make, or the comment round the
- * person asked for.
+ * One thing an epic waits on the agent for: the move a stage is to make, the GitHub issue of a
+ * deliverable, or the comment round the person asked for.
  * @riviere-role main
  */
 export type AgentWork =
   | { readonly kind: 'stage'; readonly pending: StageWorkPending }
+  | { readonly kind: 'issue'; readonly pending: IssueWorkPending }
   | { readonly kind: 'comment'; readonly pending: CommentWorkPending }
 
 /**
  * The two files an agent answers in, and which move answers in which. A round of questions and a round
- * of replies carry fields, so their answers are the JSON file; a draft is the document a person reads,
- * so its answer is the markdown file, where the prose is the prose and nothing escapes its line breaks.
+ * of replies carry fields, so their answers are the JSON file; a draft and an issue are what a person
+ * reads, so each is the markdown file, where the prose is the prose and nothing escapes its line breaks.
  * The move decides the file, so a move the factory adds does not compile until somebody decides its.
  * @riviere-role main
  */
 export type AgentAnswerFile = typeof JSON_ANSWER_FILE | typeof MARKDOWN_ANSWER_FILE
 
-/** What one active epic waits on the agent for, read from one look at its workspace. */
-interface EpicWork {
-  readonly stage: StageWorkPending | undefined
-  readonly comments: CommentWorkPending | undefined
-}
-
 function answerFileOf(work: AgentWork): AgentAnswerFile {
   switch (work.kind) {
     case 'stage':
       return stageAnswerFileOf(work.pending.move)
+    case 'issue':
+      return MARKDOWN_ANSWER_FILE
     case 'comment':
       return JSON_ANSWER_FILE
   }
@@ -77,6 +77,8 @@ export function workPromptOf(work: AgentWork): string {
   switch (work.kind) {
     case 'stage':
       return stageWorkPromptOf(work.pending)
+    case 'issue':
+      return issuePrompt(work.pending.briefing)
     case 'comment':
       return commentWorkPromptOf(work.pending)
   }
@@ -101,37 +103,37 @@ export function promptLinesOf(
   ]
 }
 
-async function workOfEpic(
-  epicSlug: string,
-  storage: GitFilesystemPlanningStorageClient,
-): Promise<EpicWork> {
-  const workspace = await new GetEpicWorkspace(new EpicWorkspaceLoader(storage)).execute({
+async function worksOfEpic(input: {
+  readonly epicSlug: string
+  readonly artifactsDirectory: string
+  readonly storage: GitFilesystemPlanningStorageClient
+}): Promise<readonly AgentWork[]> {
+  const { epicSlug, artifactsDirectory } = input
+  const workspace = await new GetEpicWorkspace(new EpicWorkspaceLoader(input.storage)).execute({
     epicSlug,
   })
-  return {
-    stage: pendingStageWorkOf({
-      epicSlug,
-      workspace,
-      stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
-    }),
-    comments: pendingCommentWorkOf({ epicSlug, workspace }),
+  const sources = {
+    epicSlug,
+    workspace,
+    stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
+    paths: planningPathsOf({ artifactsDirectory, epicSlug, repositoryRoot: process.cwd() }),
   }
-}
-
-function stageWorkOf(work: EpicWork): readonly AgentWork[] {
-  return work.stage === undefined ? [] : [{ kind: 'stage', pending: work.stage }]
-}
-
-function commentWorkOf(work: EpicWork): readonly AgentWork[] {
-  return work.comments === undefined ? [] : [{ kind: 'comment', pending: work.comments }]
+  const stage = pendingStageWorkOf(sources)
+  const issue = pendingIssueWorkOf(sources)
+  const comment = pendingCommentWorkOf({ epicSlug, workspace })
+  return [
+    ...(stage === undefined ? [] : [{ kind: 'stage', pending: stage } as const]),
+    ...(issue === undefined ? [] : [{ kind: 'issue', pending: issue } as const]),
+    ...(comment === undefined ? [] : [{ kind: 'comment', pending: comment } as const]),
+  ]
 }
 
 /**
- * The work the active epics wait on the agent for, in the order the epics are held: every stage that
- * waits on the agent, then every comment round the person asked for. A stage whose last round the
- * person is still answering waits on the person instead and asks nothing, so it is no work at all. A
- * stage's move is what carries the epic on, and a comment is answered between two moves, so a stage
- * that waits is put to the agent before the comments on the epic are.
+ * The work the active epics wait on the agent for, in the order the epics are held: every stage and
+ * every GitHub issue that waits on the agent, then every comment round the person asked for. A stage
+ * whose last round the person is still answering waits on the person instead and asks nothing, so it
+ * is no work at all. A stage's move is what carries the epic on, and a comment is answered between two
+ * moves, so a stage that waits is put to the agent before the comments on the epic are.
  * @riviere-role main
  */
 export async function worksIn(artifactsDirectory: string): Promise<readonly AgentWork[]> {
@@ -139,6 +141,15 @@ export async function worksIn(artifactsDirectory: string): Promise<readonly Agen
   const activeEpics = await new ListEpics(new EpicListLoader(storage)).execute({
     archiveState: 'active',
   })
-  const works = await Promise.all(activeEpics.epics.map((epic) => workOfEpic(epic.slug, storage)))
-  return [...works.flatMap(stageWorkOf), ...works.flatMap(commentWorkOf)]
+  const works = (
+    await Promise.all(
+      activeEpics.epics.map((epic) =>
+        worksOfEpic({ epicSlug: epic.slug, artifactsDirectory, storage }),
+      ),
+    )
+  ).flat()
+  return [
+    ...works.filter((work) => work.kind !== 'comment'),
+    ...works.filter((work) => work.kind === 'comment'),
+  ]
 }

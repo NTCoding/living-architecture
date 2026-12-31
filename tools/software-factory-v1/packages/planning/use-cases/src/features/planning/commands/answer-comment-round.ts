@@ -7,7 +7,12 @@ import type { EpicRepository } from '../data-access/planning/epic-repository'
 /** @riviere-role command-use-case-input */
 export interface AnswerCommentRoundInput {
   readonly epicSlug: string
-  readonly replies: readonly { readonly threadId: string; readonly body: string }[]
+  readonly replies: readonly {
+    readonly threadId: string
+    readonly body: string
+    /** What the agent changed in the document the comment is on. */
+    readonly edits?: readonly { readonly passage: string; readonly replacement: string }[]
+  }[]
   readonly servedRequests: readonly AgentRequestSnapshot[]
   readonly nowIso: string
 }
@@ -18,7 +23,8 @@ export interface AnswerCommentRoundResult {
 }
 
 /**
- * The agent's replies to the comments of one epic, saved together with the requests they answer.
+ * The agent's replies to the comments of one epic, saved together with the changes it made for them
+ * and the requests they answer.
  * @riviere-role command-use-case
  */
 export class AnswerCommentRound {
@@ -26,9 +32,11 @@ export class AnswerCommentRound {
 
   async execute(input: AnswerCommentRoundInput): Promise<AnswerCommentRoundResult> {
     const epic = await this.epics.loadBySlug(input.epicSlug)
-    const threads = input.replies.map((reply) =>
-      epic.replyToCommentThread({ ...reply, author: 'agent', nowIso: input.nowIso }),
-    )
+    const { nowIso } = input
+    const threads = input.replies.map(({ threadId, body, edits = [] }) => {
+      edits.forEach((edit) => epic.changeCommentedPassage({ ...edit, threadId, nowIso }))
+      return epic.replyToCommentThread({ threadId, body, author: 'agent', nowIso })
+    })
     input.servedRequests.forEach((request) => epic.completeAgentRequest(request))
     await this.epics.save(epic)
     return { threads }

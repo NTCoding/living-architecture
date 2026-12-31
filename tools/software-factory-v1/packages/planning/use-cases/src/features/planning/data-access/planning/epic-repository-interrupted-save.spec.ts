@@ -1,4 +1,5 @@
 import { Epic } from '@software-factory/planning-domain-model'
+import type { PlanningDocumentType } from '@software-factory/planning-published-language'
 import { spawnSync } from 'node:child_process'
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -30,9 +31,28 @@ async function createEpicAtFirstStage(): Promise<void> {
 
 async function moveToSecondStage(): Promise<void> {
   const epic = await epics().loadBySlug(SLUG)
-  epic.transitionTo('solution-exploration', '2026-12-31T11:00:00.000Z')
-  epic.requestAgentWork({ job: 'stage-moved', stage: 'solution-exploration' })
+  approveProblemDefinition(epic)
+  epic.requestStageWork()
   await epics().save(epic)
+}
+
+function requireRevision(epic: Epic, docType: PlanningDocumentType): string {
+  const document = epic.toDocumentSnapshots().find((candidate) => candidate.docType === docType)
+  if (document === undefined) {
+    throw new RangeError(`Missing document ${docType}`)
+  }
+  return document.revision
+}
+
+function approveProblemDefinition(epic: Epic): void {
+  const { document } = epic.writeDocument({
+    docType: 'problem-definition',
+    markdown: '# Problem definition',
+    expectedRevision: requireRevision(epic, 'problem-definition'),
+    status: 'draft',
+    nowIso: '2026-12-31T11:00:00.000Z',
+  })
+  epic.approveDraft({ readRevision: document.revision, nowIso: '2026-12-31T11:00:00.000Z' })
 }
 
 /**
@@ -115,7 +135,7 @@ describe('EpicRepository when a save stops halfway', () => {
     await epics().save(epic)
     const answered = await epics().loadBySlug(SLUG)
     answered.retireQuestionsForDocument('problem-definition')
-    answered.transitionTo('solution-exploration', '2026-12-31T11:00:00.000Z')
+    approveProblemDefinition(answered)
     const questionsDirectory = join(workspace.directory, SLUG, 'questions')
     await chmod(questionsDirectory, 0o500)
 

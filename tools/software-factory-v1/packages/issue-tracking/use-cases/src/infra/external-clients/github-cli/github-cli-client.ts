@@ -1,12 +1,16 @@
 import { GitHubCliUnavailableError } from './github-cli-error'
 import {
+  parseGitHubIssueBodyRecords,
   parseGitHubIssueRecord,
   parseGitHubIssueRecords,
+  parseGitHubLabelRecords,
   parseGitHubPullRequestRecords,
   type GitHubCommandOutput,
   type GitHubCommandRunner,
   type GitHubIssueCreateRequest,
+  type GitHubIssueEnsureRequest,
   type GitHubIssueRecord,
+  type GitHubLabelCreateRequest,
   type GitHubParseResult,
   type GitHubPullRequestRecord,
 } from './github-cli-model'
@@ -19,6 +23,7 @@ const PULL_REQUEST_FIELDS =
   'number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt'
 const CREATED_ISSUE_NUMBER_PATTERN = /\/(\d+)\/*$/
 const NON_EMPTY_LINE_PATTERN = /\S/
+const REPOSITORY_MILESTONES = 'repos/{owner}/{repo}/milestones'
 
 interface CacheEntry {
   readonly expiresAt: number
@@ -117,14 +122,74 @@ export class GitHubCliClient {
     return this.getIssue(issueNumber)
   }
 
-  async ensureIssue(request: GitHubIssueCreateRequest): Promise<GitHubIssueRecord> {
-    const alreadyOpened = (await this.listIssuesByMilestone(request.milestoneTitle)).find(
-      (record) => record.title === request.title,
-    )
-    if (alreadyOpened !== undefined) {
-      return alreadyOpened
+  /** Opens the issue, unless the milestone already has one whose body has the identifying line. */
+  async ensureIssue(request: GitHubIssueEnsureRequest): Promise<GitHubIssueRecord> {
+    const alreadyOpened = await this.findIssueNumber(request)
+    return alreadyOpened === undefined ? this.createIssue(request) : this.getIssue(alreadyOpened)
+  }
+
+  async ensureMilestone(title: string): Promise<void> {
+    const titles = await this.runStdout([
+      'api',
+      `${REPOSITORY_MILESTONES}?state=all&per_page=100`,
+      '--paginate',
+      '--jq',
+      '.[].title',
+    ])
+    if (!titles.split('\n').includes(title)) {
+      await this.runStdout(['api', '-X', 'POST', REPOSITORY_MILESTONES, '-f', `title=${title}`])
     }
-    return this.createIssue(request)
+  }
+
+  async ensureLabel(request: GitHubLabelCreateRequest): Promise<void> {
+    const args = [
+      'label',
+      'list',
+      '--search',
+      request.name,
+      '--limit',
+      LIST_LIMIT,
+      '--json',
+      'name',
+    ]
+    const labels = readOrUnavailable(
+      'gh label list',
+      parseGitHubLabelRecords(jsonFrom(args, await this.runStdout(args))),
+    )
+    if (labels.some((label) => label.name === request.name)) {
+      return
+    }
+    await this.runStdout([
+      'label',
+      'create',
+      request.name,
+      '--description',
+      request.description,
+      '--color',
+      request.color,
+    ])
+  }
+
+  /** Asks GitHub itself rather than the cache, because a second issue can't be taken back. */
+  private async findIssueNumber(request: GitHubIssueEnsureRequest): Promise<number | undefined> {
+    const args = [
+      'issue',
+      'list',
+      '--milestone',
+      request.milestoneTitle,
+      '--state',
+      'all',
+      '--limit',
+      LIST_LIMIT,
+      '--json',
+      'number,body',
+    ]
+    const issues = readOrUnavailable(
+      'gh issue list',
+      parseGitHubIssueBodyRecords(jsonFrom(args, await this.runStdout(args))),
+    )
+    return issues.find((issue) => issue.body.split(/\r?\n/u).includes(request.identifyingLine))
+      ?.number
   }
 
   async listPullRequests(state: 'open' | 'all'): Promise<readonly GitHubPullRequestRecord[]> {
@@ -142,14 +207,7 @@ export class GitHubCliClient {
   }
 
   private async readJson(args: readonly string[]): Promise<unknown> {
-    const stdout = await this.readStdout(args)
-    try {
-      return JSON.parse(stdout)
-    } catch {
-      throw new GitHubCliUnavailableError(
-        `'${'gh'} ${args.join(' ')}' did not return JSON. Check that 'gh' is installed and authenticated.`,
-      )
-    }
+    return jsonFrom(args, await this.readStdout(args))
   }
 
   private async readStdout(args: readonly string[]): Promise<string> {
@@ -190,6 +248,16 @@ export class GitHubCliClient {
       throw new GitHubCliUnavailableError(describeFailure(args, output))
     }
     return output.stdout
+  }
+}
+
+function jsonFrom(args: readonly string[], stdout: string): unknown {
+  try {
+    return JSON.parse(stdout)
+  } catch {
+    throw new GitHubCliUnavailableError(
+      `'gh ${args.join(' ')}' did not return JSON. Check that 'gh' is installed and authenticated.`,
+    )
   }
 }
 

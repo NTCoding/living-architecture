@@ -11,8 +11,8 @@ interface StageInstructionFileNames {
 /**
  * The rules each stage's document has to follow, in `planning-stages/`. The PRD and architecture
  * stages have two files: the drafting objectives are what the questions have to satisfy, and the
- * approval checks are what the answers have to survive. Task creation and planning complete ask
- * nothing, so they have no file here.
+ * approval checks are what the answers have to survive. Task creation has its rules in
+ * `task-creation.md`, but it asks nothing and writes no document, so it isn't in this list.
  */
 const STAGE_INSTRUCTION_FILES: Readonly<Partial<Record<PlanningStage, StageInstructionFileNames>>> =
   {
@@ -31,6 +31,7 @@ export const STAGE_INSTRUCTIONS_DIRECTORY = fileURLToPath(
   new URL('../planning-stages/', import.meta.url),
 )
 
+const ISSUE_RULES_FILE = 'task-creation.md'
 const WORKFLOW_STATUS_LINE = '**Status:**'
 const COLLAPSED_BLANK_LINES = /\n{3,}/gu
 
@@ -98,4 +99,12 @@ function approvalChecksOf(files: StageInstructionFileNames, directory: string): 
   return withoutWorkflowStatusLines(
     readFileSync(path.join(directory, files.approvalChecks), 'utf8'),
   )
+}
+
+/**
+ * The rules the GitHub issue of a deliverable has to follow.
+ * @riviere-role main
+ */
+export function issueRulesOf(directory: string): string {
+  return readFileSync(path.join(directory, ISSUE_RULES_FILE), 'utf8')
 }

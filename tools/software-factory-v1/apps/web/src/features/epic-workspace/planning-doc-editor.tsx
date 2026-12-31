@@ -128,16 +128,14 @@ export function resolvePassageCommentTarget(input: {
 }
 
 function findNearestHeadingText(doc: ProseMirrorNode, targetPos: number): string {
-  let nearestHeading = 'Document'
+  const headings: string[] = []
   doc.descendants((node, pos) => {
-    if (pos <= targetPos && node.type.name === 'heading') {
-      const text = node.textContent.trim()
-      if (text.length > 0) {
-        nearestHeading = text
-      }
+    const text = node.textContent.trim()
+    if (pos <= targetPos && node.type.name === 'heading' && text.length > 0) {
+      headings.push(text)
     }
   })
-  return nearestHeading
+  return headings.at(-1) ?? 'Document'
 }
 
 /** @riviere-role ui-component */
@@ -294,7 +292,7 @@ export function PlanningDocEditor({
   function revealHeading(headingIndex: number): void {
     const headings = editorSurface?.querySelectorAll<HTMLElement>(DRAWN_HEADING_SELECTOR) ?? []
     const heading = Array.from(headings).filter(
-      (drawn) => (drawn.textContent ?? '').trim().length > 0,
+      (drawn) => String(drawn.textContent).trim().length > 0,
     )[headingIndex]
     if (heading !== undefined) {
       revealInWorkspaceSeat(heading)

@@ -24,11 +24,6 @@ export {
   type CreateEpicResult,
 } from './features/planning/commands/create-epic'
 export {
-  LinkEpicGithubIssues,
-  type LinkEpicGithubIssuesInput,
-  type LinkEpicGithubIssuesResult,
-} from './features/planning/commands/link-epic-github-issues'
-export {
   MarkCommentThreadRead,
   type MarkCommentThreadReadInput,
   type MarkCommentThreadReadResult,
@@ -48,6 +43,11 @@ export {
   type RecordAgentEditInput,
   type RecordAgentEditResult,
 } from './features/planning/commands/record-agent-edit'
+export {
+  RecordDeliverableIssue,
+  type RecordDeliverableIssueInput,
+  type RecordDeliverableIssueResult,
+} from './features/planning/commands/record-deliverable-issue'
 export {
   ReopenCommentThread,
   type ReopenCommentThreadInput,
@@ -99,6 +99,11 @@ export {
   type EpicWorkspaceQueryModel,
   type GetEpicWorkspaceInput,
 } from './features/planning/queries/get-epic-workspace'
+export {
+  GetEpicDeliveryPlan,
+  type EpicDeliveryPlanQueryModel,
+  type GetEpicDeliveryPlanInput,
+} from './features/planning/queries/get-epic-delivery-plan'
 export {
   ListCommentThreads,
   type CommentThreadListQueryModel,

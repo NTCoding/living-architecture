@@ -81,15 +81,8 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
         ...shipped.epics,
       ])
       setErrorMessage(undefined)
-      const deliveryDoc = loaded.documents.find((doc) => doc.docType === 'delivery')
       setMilestonesLoading(true)
-      const milestoneResult = await client.getMilestoneTickets({
-        epicSlug: loaded.epic.slug,
-        ...(deliveryDoc === undefined ? {} : { deliveryMarkdown: deliveryDoc.markdown }),
-        githubMilestone: loaded.epic.githubMilestone,
-        githubIssueNumbers: loaded.epic.githubIssueNumbers,
-      })
-      setMilestones(milestoneResult)
+      setMilestones(await client.getMilestoneTickets(loaded.epic.slug))
     } catch (error) {
       if (isEpicNotFoundError(error)) {
         setWorkspace(undefined)

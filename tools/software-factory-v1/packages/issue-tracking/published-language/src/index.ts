@@ -10,7 +10,6 @@ export {
   DELIVERY_PLAN_PRESENCE,
   parseMilestoneTicketGroup,
   type DeliveryPlanPresence,
-  type DeliveryTicketDraft,
   type MilestoneTicketGroup,
   type MilestoneTicketItem,
 } from './published-language/delivery-milestone'

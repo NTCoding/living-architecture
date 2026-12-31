@@ -141,7 +141,7 @@ const planningStagePhaseSchema = z.union([
   }),
   z.object({
     status: z.literal('preparing'),
-    preparation: z.literal('first-draft'),
+    preparation: z.enum(['first-draft', 'github-issues']),
     waitingOn: z.literal('agent'),
   }),
   z.object({ status: z.literal('drafting') }),

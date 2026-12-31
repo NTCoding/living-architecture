@@ -22,7 +22,7 @@ export class FactoryE2eError extends Error {
 
 export interface FactoryServer {
   readonly url: string
-  readonly startStandInAgent: () => void
+  readonly startStandInAgent: () => { readonly stop: () => void }
   readonly replyThroughFactoryPlan: (threadId: string, epicSlug: string, reply: string) => void
   readonly stop: () => void
 }
@@ -34,6 +34,7 @@ export async function startFactoryServer(
   const url = `http://127.0.0.1:${String(port)}`
   const sandbox = path.join(FACTORY_ROOT, '.test-sandbox', 'e2e', sandboxName)
   const artifacts = path.join(sandbox, 'artifacts', 'planning', 'PRDs')
+  const issues = path.join(sandbox, '.factory', 'issues.json')
   const environment = {
     ...process.env,
     FACTORY_ARTIFACTS_DIR: artifacts,
@@ -55,6 +56,8 @@ export async function startFactoryServer(
       path.join(sandbox, '.factory', 'mastra.db'),
       '--issue-tracker',
       'fixture',
+      '--issues-file',
+      issues,
       '--port',
       String(port),
     ],
@@ -65,22 +68,27 @@ export async function startFactoryServer(
   return {
     url,
     startStandInAgent: () => {
-      running.push(
-        spawn(
-          process.execPath,
-          [
-            TSX_CLI,
-            path.join(FACTORY_ROOT, 'scripts/mock-agent.ts'),
-            '--artifacts-dir',
-            artifacts,
-            '--issue-tracker',
-            'fixture',
-            '--issues-file',
-            path.join(sandbox, '.factory', 'issues.json'),
-          ],
-          { env: environment, stdio: ['ignore', 'pipe', 'ignore'] },
-        ),
+      const agent = spawn(
+        process.execPath,
+        [
+          TSX_CLI,
+          path.join(FACTORY_ROOT, 'scripts/mock-agent.ts'),
+          '--artifacts-dir',
+          artifacts,
+          '--issue-tracker',
+          'fixture',
+          '--issues-file',
+          issues,
+        ],
+        { env: environment, stdio: ['ignore', 'pipe', 'ignore'] },
       )
+      agent.stdout.resume()
+      running.push(agent)
+      return {
+        stop: () => {
+          agent.kill()
+        },
+      }
     },
     replyThroughFactoryPlan: (threadId, epicSlug, reply) => {
       execFileSync(

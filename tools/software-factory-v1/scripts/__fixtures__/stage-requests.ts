@@ -2,15 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { onTestFinished } from 'vitest'
-import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
-import type {
-  DeliveryTicketDraft,
-  TrackedTicket,
-} from '@software-factory/issue-tracking-published-language'
-import {
-  ensureJsonIssueTicket,
-  writeIssueFixturesFile,
-} from '@software-factory/issue-tracking-use-cases/node'
 import {
   EpicRepository,
   EpicWorkspaceLoader,
@@ -30,6 +21,7 @@ import {
   type PlanningStage,
   type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
+import { gitHubCliOf } from '../issue-tracker-cli'
 import { runMockAgentOnce } from '../mock-agent'
 import { scriptedStageWriting } from '../scripted-stage-writing'
 
@@ -69,7 +61,7 @@ interface StageEpicSeed {
 export interface SeededStageWorkspace {
   readonly artifactsDirectory: string
   readonly storage: GitFilesystemPlanningStorageClient
-  readonly createDeliveryTicket: (draft: DeliveryTicketDraft) => Promise<TrackedTicket>
+  readonly gitHub: ReturnType<typeof gitHubCliOf>
 }
 
 interface AgentStep {
@@ -110,9 +102,7 @@ export async function seedStageWorkspace(
 ): Promise<SeededStageWorkspace> {
   const root = makeTempDir('sf-mock-agent-requests-')
   const artifactsDirectory = path.join(root, 'PRDs')
-  const issuesFilePath = path.join(root, 'issues.json')
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
-  writeIssueFixturesFile(issuesFilePath, createCanonicalIssueFixtures())
   const fixture = createCanonicalPlanningFixtures()
   const template = canonicalProblemDefinitionEpic()
   for (const seed of seeds) {
@@ -141,7 +131,7 @@ export async function seedStageWorkspace(
   return {
     artifactsDirectory,
     storage,
-    createDeliveryTicket: async (draft) => ensureJsonIssueTicket(issuesFilePath, draft),
+    gitHub: gitHubCliOf(path.join(root, 'issues.json')),
   }
 }
 
@@ -162,7 +152,7 @@ export async function agentStepAt(input: {
 }): Promise<AgentStep> {
   const moves = await runMockAgentOnce({
     artifactsDirectory: input.seeded.artifactsDirectory,
-    createDeliveryTicket: input.seeded.createDeliveryTicket,
+    gitHub: input.seeded.gitHub,
     nowIso: input.nowIso,
     stageWriting: scriptedStageWriting(),
   })

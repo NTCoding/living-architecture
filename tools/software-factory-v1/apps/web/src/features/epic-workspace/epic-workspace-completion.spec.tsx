@@ -90,7 +90,7 @@ async function writeAgentDraft(
   const outcome = await client.writeDocument({
     epicSlug: 'sample-epic',
     docType,
-    markdown: `# ${document.title}\n\nWritten for the test.\n`,
+    markdown: `# ${document.title}\n\n### M1: Foundation\n\n#### D1.1: Build the store (#501)\n`,
     expectedRevision: document.revision,
     status: 'draft',
   })

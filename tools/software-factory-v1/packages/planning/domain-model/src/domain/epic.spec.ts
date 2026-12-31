@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Epic, InvalidStageTransitionError, PlanningDocument } from '../index'
+import { Epic, PlanningDocument } from '../index'
 
 function must<T>(value: T | undefined, label: string): T {
   if (value === undefined) {
@@ -19,48 +19,6 @@ describe('Epic', () => {
     })
 
     expect(epic.toDocumentSnapshots()).toHaveLength(6)
-  })
-
-  it('updates epic stage when transitioning to an allowed next planning stage', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-
-    epic.transitionTo('solution-exploration', '2026-11-28T10:05:00.000Z')
-
-    expect(epic.toSnapshot().stage).toBe('solution-exploration')
-  })
-
-  it('throws InvalidStageTransitionError when transitioning to the current stage', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-
-    expect(() => epic.transitionTo('problem-definition', '2026-11-28T10:01:00.000Z')).toThrow(
-      InvalidStageTransitionError,
-    )
-  })
-
-  it('throws InvalidStageTransitionError when skipping planning stages', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-
-    expect(() => epic.transitionTo('architecture', '2026-11-28T10:01:00.000Z')).toThrow(
-      'Cannot skip planning stages',
-    )
   })
 
   it('refuses shipping before reaching planning-complete', () => {
@@ -100,7 +58,7 @@ describe('Epic', () => {
     )
   })
 
-  it('ships a completed epic barring further transitions or approvals', () => {
+  it('ships a completed epic, which nobody can approve again', () => {
     const epic = Epic.rehydrate({
       epic: {
         slug: 'connection-detection',
@@ -122,9 +80,6 @@ describe('Epic', () => {
 
     epic.ship('2026-11-28T10:02:00.000Z')
     expect(epic.toSnapshot().archiveState).toBe('shipped')
-    expect(() => epic.transitionTo('prd', '2026-11-28T10:03:00.000Z')).toThrow(
-      'Cannot transition a shipped epic',
-    )
     expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:03:00.000Z' })).toThrow(
       'Cannot advance a shipped epic',
     )

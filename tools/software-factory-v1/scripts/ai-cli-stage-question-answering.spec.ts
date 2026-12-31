@@ -37,6 +37,13 @@ process.stdin.on('end', () => {
 })
 `
 
+const CODE_SAMPLE_ASSISTANT = `#!/usr/bin/env node
+process.stdin.resume()
+process.stdin.on('end', () => {
+  process.stdout.write('# The store\\n\\n\\u0060\\u0060\\u0060ts\\nopen()\\n\\u0060\\u0060\\u0060\\n\\nThe last line.\\n')
+})
+`
+
 const FENCED_ASSISTANT = `#!/usr/bin/env node
 process.stdin.resume()
 process.stdin.on('end', () => {
@@ -208,6 +215,14 @@ describe('cliStageQuestionAnswering.answerDocument', () => {
     )
   })
 
+  it('returns the whole of a document that has a code sample', async () => {
+    const answering = cliStageQuestionAnswering(assistant('code-sample', CODE_SAMPLE_ASSISTANT))
+
+    await expect(answering.answerDocument('the prompt')).resolves.toBe(
+      '# The store\n\n```ts\nopen()\n```\n\nThe last line.',
+    )
+  })
+
   it('throws an error with the exit code and the stderr text of the assistant', async () => {
     const answering = cliStageQuestionAnswering(assistant('failing-document', FAILING_ASSISTANT))
 
@@ -224,14 +239,14 @@ describe('stageQuestionCliOf', () => {
         FACTORY_STAGE_QUESTION_CLI: 'pi',
         FACTORY_STAGE_QUESTION_CLI_ARGS: '["--print","--mode","text"]',
       }),
-    ).toStrictEqual({ command: 'pi', args: ['--print', '--mode', 'text'], timeoutSeconds: 180 })
+    ).toStrictEqual({ command: 'pi', args: ['--print', '--mode', 'text'], timeoutSeconds: 600 })
   })
 
   it('returns the command without arguments when the environment names none', () => {
     expect(stageQuestionCliOf({ FACTORY_STAGE_QUESTION_CLI: 'pi' })).toStrictEqual({
       command: 'pi',
       args: [],
-      timeoutSeconds: 180,
+      timeoutSeconds: 600,
     })
   })
 

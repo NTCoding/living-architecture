@@ -215,11 +215,7 @@ describe('HttpSseFactoryClient reads', () => {
       }),
     )
 
-    const tickets = await client.getMilestoneTickets({
-      epicSlug: 'epic-a',
-      deliveryMarkdown: '# Delivery',
-      githubIssueNumbers: [501],
-    })
+    const tickets = await client.getMilestoneTickets('epic-a')
 
     expect(tickets.availability).toStrictEqual({ status: 'available' })
   })
