@@ -275,4 +275,20 @@ describe('PlanningProgress', () => {
     expect(progress.stagesProducingDocument('dogfooding')).toStrictEqual(['dogfooding'])
     expect(progress.stagesProducingDocument('delivery')).toStrictEqual(['delivery-planning'])
   })
+
+  it.each([
+    { stage: 'problem-definition', activeDocument: 'problem-definition' },
+    { stage: 'prd', activeDocument: 'prd' },
+  ] as const)(
+    'opens the $activeDocument document at the $stage stage',
+    ({ stage, activeDocument }) => {
+      expect(progressOf(stage).activeDocumentType()).toBe(activeDocument)
+    },
+  )
+
+  it('keeps the delivery plan open at the stages that write no document of their own', () => {
+    expect(progressOf('task-creation').activeDocumentType()).toBe(
+      progressOf('delivery-planning').activeDocumentType(),
+    )
+  })
 })

@@ -87,4 +87,29 @@ describe('WritePlanningDocument', () => {
 
     expect(written.document.updatedAt.endsWith('Z')).toBe(true)
   })
+
+  it('completes the request the draft answers in the same save', async () => {
+    const { epics, documentLoader } = setupStack()
+    const served = { job: 'answers-sent', stage: 'problem-definition' } as const
+    const epic = await epics.loadBySlug(EPIC_SLUG)
+    epic.requestAgentWork(served)
+    await epics.save(epic)
+    const unwritten = await new ReadPlanningDocument(documentLoader).execute({
+      epicSlug: EPIC_SLUG,
+      docType: 'problem-definition',
+    })
+
+    const written = await new WritePlanningDocument(epics).execute({
+      epicSlug: EPIC_SLUG,
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\nMaintainers wait.\n',
+      expectedRevision: unwritten.document.revision,
+      status: 'draft',
+      servedRequest: served,
+      nowIso: '2026-11-30T09:10:00.000Z',
+    })
+
+    expect(written.requestCompleted).toBe(true)
+    expect((await epics.loadBySlug(EPIC_SLUG)).toAgentRequestSnapshots()).not.toContainEqual(served)
+  })
 })

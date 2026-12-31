@@ -4,6 +4,11 @@ export {
   type AcknowledgeAgentEditResult,
 } from './features/planning/commands/acknowledge-agent-edit'
 export {
+  AnswerCommentRound,
+  type AnswerCommentRoundInput,
+  type AnswerCommentRoundResult,
+} from './features/planning/commands/answer-comment-round'
+export {
   CompleteAgentRequest,
   type CompleteAgentRequestInput,
   type CompleteAgentRequestResult,
@@ -75,16 +80,15 @@ export {
 } from './features/planning/commands/write-planning-document'
 export { AgentRequestNotFoundError } from './features/planning/data-access/planning/agent-request-not-found-error'
 export { DuplicateEpicError } from './features/planning/data-access/planning/duplicate-epic-error'
+export { EpicCodeTakenError } from './features/planning/data-access/planning/epic-code-taken-error'
 export { EpicNotFoundError } from './features/planning/data-access/planning/epic-not-found-error'
 export { EpicRepository } from './features/planning/data-access/planning/epic-repository'
 export { EpicRevisionConflictError } from './features/planning/data-access/planning/epic-revision-conflict-error'
 export { PlanningDocumentMissingError } from './features/planning/data-access/planning/planning-document-missing-error'
-export {
-  CommentThreadListLoader,
-  EpicListLoader,
-  EpicWorkspaceLoader,
-  PlanningDocumentLoader,
-} from './features/planning/data-access/planning/planning-query-loaders'
+export { CommentThreadListLoader } from './features/planning/data-access/planning/comment-thread-list-loader'
+export { EpicListLoader } from './features/planning/data-access/planning/epic-list-loader'
+export { EpicWorkspaceLoader } from './features/planning/data-access/planning/epic-workspace-loader'
+export { PlanningDocumentLoader } from './features/planning/data-access/planning/planning-document-loader'
 export {
   GetAgentLastSeen,
   type AgentLastSeenQueryModel,
@@ -92,27 +96,28 @@ export {
 } from './features/planning/queries/get-agent-last-seen'
 export {
   GetEpicWorkspace,
+  type EpicWorkspaceQueryModel,
   type GetEpicWorkspaceInput,
 } from './features/planning/queries/get-epic-workspace'
 export {
   ListCommentThreads,
+  type CommentThreadListQueryModel,
   type ListCommentThreadsInput,
 } from './features/planning/queries/list-comment-threads'
-export { ListEpics, type ListEpicsInput } from './features/planning/queries/list-epics'
+export {
+  ListEpics,
+  type EpicListQueryModel,
+  type ListEpicsInput,
+} from './features/planning/queries/list-epics'
 export {
   ListPendingAgentWork,
   type ListPendingAgentWorkInput,
   type ListPendingAgentWorkResult,
   type PendingAgentWorkItem,
 } from './features/planning/queries/list-pending-agent-work'
-export type {
-  CommentThreadListQueryModel,
-  EpicListQueryModel,
-  EpicWorkspaceQueryModel,
-  PlanningDocumentQueryModel,
-} from './features/planning/queries/planning-query-models'
 export {
   ReadPlanningDocument,
+  type PlanningDocumentQueryModel,
   type ReadPlanningDocumentInput,
 } from './features/planning/queries/read-planning-document'
 export {
@@ -124,6 +129,8 @@ export { LocalStoragePlanningStorageClient } from './features/planning/data-acce
 export {
   computeEpicRecordRevision,
   StorageDuplicateEpicError,
+  StorageEpicCodeTakenError,
+  StorageMissingEpicError,
   StorageRevisionConflictError,
   type PlanningStorageClient,
   type SaveEpicRecordMode,

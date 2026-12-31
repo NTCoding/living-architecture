@@ -17,26 +17,24 @@ import {
   type PlanningStageQuestions,
   type TextPassageAnchor,
 } from '@software-factory/planning-published-language'
-import { AgentEditNotice } from './agent-edit-notice'
+import { AgentEditNotice, AgentEditNoticeNotFoundError } from './agent-edit-notice'
 import { AgentRequest } from './agent-request'
-import { CommentThread, CommentThreadCollection } from './comment-thread'
-import { PlanningDocument } from './planning-document'
-import { PlanningProgress } from './planning-progress'
-import { StageQuestionsCollection } from './stage-questions-collection'
+import { CommentThread } from './comment-thread'
+import { CommentThreadCollection } from './comment-thread-collection'
 import {
-  AgentEditNoticeNotFoundError,
-  CommentThreadNotFoundError,
   DocumentNotDraftableError,
-  InvalidStageTransitionError,
+  PlanningDocument,
   PlanningDocumentNotFoundError,
-} from './planning-errors'
+} from './planning-document'
+import { InvalidStageTransitionError, PlanningProgress } from './planning-progress'
+import { StageQuestionsCollection } from './stage-questions-collection'
 
 /** @riviere-role aggregate */
 export class Epic {
   private constructor(
     private snapshot: EpicSnapshot,
     private documents: readonly PlanningDocument[],
-    private threads: readonly CommentThread[],
+    private threads: CommentThreadCollection,
     private agentEdits: readonly AgentEditNotice[],
     private questions: StageQuestionsCollection,
     private agentRequests: readonly AgentRequest[],
@@ -72,7 +70,7 @@ export class Epic {
         updatedAt: input.nowIso,
       },
       documents,
-      [],
+      CommentThreadCollection.fromSnapshots([]),
       [],
       StageQuestionsCollection.fromSnapshots(input.slug, []),
       [],
@@ -93,7 +91,7 @@ export class Epic {
     return new Epic(
       input.epic,
       input.documents.map((doc) => PlanningDocument.fromSnapshot(doc)),
-      input.threads.map((thread) => CommentThread.fromSnapshot(thread)),
+      CommentThreadCollection.fromSnapshots(input.threads),
       input.agentEdits.map((notice) => AgentEditNotice.fromSnapshot(notice)),
       StageQuestionsCollection.fromSnapshots(input.epic.slug, input.questions),
       input.agentRequests.map((request) => AgentRequest.fromSnapshot(request)),
@@ -126,9 +124,7 @@ export class Epic {
     })
     const nextStage = progress.nextStageAfter(this.snapshot.archiveState)
     progress.requireDrafting()
-    const openThreadCount = this.toThreadSnapshots().filter(
-      (thread) => thread.status === 'open',
-    ).length
+    const openThreadCount = this.threads.openCount()
     if (openThreadCount > 0) {
       throw new InvalidStageTransitionError(
         `Cannot approve stage '${this.snapshot.stage}' while ${String(openThreadCount)} comment thread(s) are open.`,
@@ -136,7 +132,7 @@ export class Epic {
     }
     const docType = progress.documentType()
     this.documents = this.documents.map((doc) =>
-      doc.toSnapshot().docType === docType
+      doc.docType === docType
         ? doc.approve({ readRevision: input.readRevision, updatedAt: input.nowIso })
         : doc,
     )
@@ -163,7 +159,7 @@ export class Epic {
     readonly document: PlanningDocumentSnapshot
     readonly detachedThreadIds: readonly string[]
   } {
-    const currentDoc = this.documents.find((doc) => doc.toSnapshot().docType === input.docType)
+    const currentDoc = this.documents.find((doc) => doc.docType === input.docType)
     if (currentDoc === undefined) {
       throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
     }
@@ -176,17 +172,16 @@ export class Epic {
       ...(input.status === undefined ? {} : { status: input.status }),
       updatedAt: input.nowIso,
     })
-    this.documents = this.documents.map((doc) =>
-      doc.toSnapshot().docType === input.docType ? updatedDoc : doc,
-    )
+    this.documents = this.documents.map((doc) => (doc.docType === input.docType ? updatedDoc : doc))
     if (!this.modifiedDocumentExpectedRevisions.has(input.docType)) {
       const nextRevisions = new Map(this.modifiedDocumentExpectedRevisions)
       nextRevisions.set(input.docType, input.expectedRevision)
       this.modifiedDocumentExpectedRevisions = nextRevisions
     }
-    const { threads, detachedThreadIds } = CommentThreadCollection.fromThreads(
-      this.threads,
-    ).reconcileWithDocument({ document: updatedDoc.toSnapshot(), nowIso: input.nowIso })
+    const { threads, detachedThreadIds } = this.threads.reconcileWithDocument({
+      document: updatedDoc.toSnapshot(),
+      nowIso: input.nowIso,
+    })
     this.threads = threads
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return { document: updatedDoc.toSnapshot(), detachedThreadIds }
@@ -201,11 +196,11 @@ export class Epic {
     readonly messageId?: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    if (!this.documents.some((doc) => doc.toSnapshot().docType === input.docType)) {
+    if (!this.documents.some((doc) => doc.docType === input.docType)) {
       throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
     }
-    const id = input.threadId ?? `T-${String(this.threads.length + 1).padStart(2, '0')}`
-    const messageId = input.messageId ?? `m-${input.nowIso}-${String(this.threads.length + 1)}`
+    const id = input.threadId ?? `T-${String(this.threads.nextOrdinal()).padStart(2, '0')}`
+    const messageId = input.messageId ?? `m-${input.nowIso}-${String(this.threads.nextOrdinal())}`
     const created = CommentThread.fromNewThread({
       id,
       epicSlug: this.snapshot.slug,
@@ -216,7 +211,7 @@ export class Epic {
       body: input.body,
       nowIso: input.nowIso,
     })
-    this.threads = [...this.threads, created]
+    this.threads = this.threads.add(created)
     this.snapshot = { ...this.snapshot, updatedAt: input.nowIso }
     return created.toSnapshot()
   }
@@ -228,7 +223,7 @@ export class Epic {
     readonly messageId?: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    const current = this.requireThread(input.threadId)
+    const current = this.threads.withId(input.threadId)
     const currentSnapshot = current.toSnapshot()
     const updated = current.reply({
       messageId:
@@ -245,9 +240,9 @@ export class Epic {
     readonly thread: CommentThreadSnapshot
     readonly changed: boolean
   } {
-    const current = this.requireThread(input.threadId)
+    const current = this.threads.withId(input.threadId)
     const marked = current.markRead()
-    this.threads = this.threads.map((thread) => (thread === current ? marked : thread))
+    this.threads = this.threads.replace(marked)
     return { thread: marked.toSnapshot(), changed: marked !== current }
   }
 
@@ -255,7 +250,7 @@ export class Epic {
     readonly threadId: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    const updated = this.requireThread(input.threadId).resolve(input.nowIso)
+    const updated = this.threads.withId(input.threadId).resolve(input.nowIso)
     this.replaceThread(updated, input.nowIso)
     return updated.toSnapshot()
   }
@@ -264,7 +259,7 @@ export class Epic {
     readonly threadId: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    const updated = this.requireThread(input.threadId).reopen(input.nowIso)
+    const updated = this.threads.withId(input.threadId).reopen(input.nowIso)
     this.replaceThread(updated, input.nowIso)
     return updated.toSnapshot()
   }
@@ -277,7 +272,7 @@ export class Epic {
     readonly threadId?: string
     readonly nowIso: string
   }): AgentEditNoticeSnapshot {
-    if (!this.documents.some((doc) => doc.toSnapshot().docType === input.docType)) {
+    if (!this.documents.some((doc) => doc.docType === input.docType)) {
       throw new PlanningDocumentNotFoundError(this.snapshot.slug, input.docType)
     }
     const id = input.noticeId ?? `E-${String(this.agentEdits.length + 1).padStart(2, '0')}`
@@ -376,18 +371,8 @@ export class Epic {
     return this.snapshot
   }
 
-  private requireThread(threadId: string): CommentThread {
-    const current = this.threads.find((thread) => thread.toSnapshot().id === threadId)
-    if (current === undefined) {
-      throw new CommentThreadNotFoundError(threadId)
-    }
-    return current
-  }
-
   private replaceThread(updated: CommentThread, nowIso: string): void {
-    this.threads = this.threads.map((thread) =>
-      thread.toSnapshot().id === updated.toSnapshot().id ? updated : thread,
-    )
+    this.threads = this.threads.replace(updated)
     this.snapshot = { ...this.snapshot, updatedAt: nowIso }
   }
 
@@ -400,7 +385,7 @@ export class Epic {
   }
 
   toThreadSnapshots(): readonly CommentThreadSnapshot[] {
-    return this.threads.map((thread) => thread.toSnapshot())
+    return this.threads.toSnapshots()
   }
 
   toAgentEditSnapshots(): readonly AgentEditNoticeSnapshot[] {

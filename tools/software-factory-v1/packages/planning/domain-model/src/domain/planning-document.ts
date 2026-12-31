@@ -4,7 +4,6 @@ import {
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
 } from '@software-factory/planning-published-language'
-import { DocumentRevisionConflictError } from './planning-errors'
 import { PlanningDocumentMarkdown } from './planning-document-markdown'
 
 const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
@@ -14,6 +13,36 @@ const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
   architecture: 'Technical Architecture',
   dogfooding: 'Dogfooding Plan',
   delivery: 'Delivery Plan',
+}
+
+/** @riviere-role domain-error */
+export class DocumentRevisionConflictError extends Error {
+  constructor(
+    readonly expectedRevision: string,
+    readonly actualRevision: string,
+  ) {
+    super(`Document revision conflict: expected '${expectedRevision}', actual '${actualRevision}'.`)
+    this.name = 'DocumentRevisionConflictError'
+  }
+}
+
+/** @riviere-role domain-error */
+export class PlanningDocumentNotFoundError extends Error {
+  constructor(slug: string, docType: string) {
+    super(`Planning document '${docType}' for epic '${slug}' was not found.`)
+    this.name = 'PlanningDocumentNotFoundError'
+  }
+}
+
+/** @riviere-role domain-error */
+export class DocumentNotDraftableError extends Error {
+  constructor(
+    readonly docType: string,
+    readonly status: string,
+  ) {
+    super(`The '${docType}' document is ${status}, so it cannot be written as a draft again.`)
+    this.name = 'DocumentNotDraftableError'
+  }
 }
 
 /** @riviere-role domain-error */
@@ -69,6 +98,14 @@ export class PlanningDocument {
       status: input.status,
       updatedAt: input.updatedAt,
     })
+  }
+
+  get docType(): PlanningDocumentType {
+    return this.snapshot.docType
+  }
+
+  isWritten(): boolean {
+    return this.snapshot.status !== 'missing'
   }
 
   writeNextRevision(input: {

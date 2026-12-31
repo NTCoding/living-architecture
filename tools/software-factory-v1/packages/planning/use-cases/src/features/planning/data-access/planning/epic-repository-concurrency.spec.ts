@@ -7,6 +7,7 @@ import { GitFilesystemPlanningStorageClient } from './git-filesystem-planning-st
 import { InMemoryPlanningStorageClient } from './in-memory-planning-storage-client'
 import {
   computeEpicRecordRevision,
+  StorageEpicCodeTakenError,
   StorageRevisionConflictError,
   type StoredEpicRecord,
 } from './planning-storage-client'
@@ -126,5 +127,30 @@ describe('GitFilesystemPlanningStorageClient concurrent saves', () => {
 
     const reloaded = await client.getEpicRecord('software-factory-ux')
     expect(reloaded?.threads.find((thread) => thread.id === 'T-01')?.status).toBe('resolved')
+  })
+
+  it('saves only one of two new epics that take the same code at the same moment', async () => {
+    const artifactsDirectory = await createArtifactsDirectory()
+    const client = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+    const first = buildSeedRecord('software-factory-ux')
+    const second: StoredEpicRecord = {
+      ...first,
+      epic: { ...first.epic, slug: 'same-code-epic' },
+      documents: [],
+      threads: [],
+      agentEdits: [],
+      questions: [],
+      agentRequests: [],
+    }
+
+    const results = await Promise.allSettled([
+      client.saveEpicRecord(first, { kind: 'create-new' }),
+      client.saveEpicRecord(second, { kind: 'create-new' }),
+    ])
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.find((result) => result.status === 'rejected')?.reason).toBeInstanceOf(
+      StorageEpicCodeTakenError,
+    )
   })
 })

@@ -5,7 +5,29 @@ import type {
   PlanningStage,
   PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
-import { PlanningQuestionNotFoundError, QuestionRoundSizeError } from './planning-errors'
+
+/** @riviere-role domain-error */
+export class PlanningQuestionNotFoundError extends Error {
+  constructor(questionId: string) {
+    super(`Planning question '${questionId}' was not found.`)
+    this.name = 'PlanningQuestionNotFoundError'
+  }
+}
+
+/** @riviere-role domain-error */
+export class QuestionRoundSizeError extends Error {
+  constructor(
+    readonly stage: string,
+    readonly round: number,
+    readonly expectedCount: number,
+    readonly actualCount: number,
+  ) {
+    super(
+      `A stage opens on ${String(expectedCount)} questions, and round ${String(round)} of '${stage}' holds ${String(actualCount)}.`,
+    )
+    this.name = 'QuestionRoundSizeError'
+  }
+}
 
 const OPENING_ROUND_QUESTION_COUNT = 4
 

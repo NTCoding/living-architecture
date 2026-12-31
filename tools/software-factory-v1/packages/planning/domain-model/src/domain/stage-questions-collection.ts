@@ -5,8 +5,15 @@ import type {
   PlanningStage,
   PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
-import { PlanningStageQuestionsNotFoundError } from './planning-errors'
 import { StageQuestions } from './stage-questions'
+
+/** @riviere-role domain-error */
+export class PlanningStageQuestionsNotFoundError extends Error {
+  constructor(slug: string, stage: string) {
+    super(`Planning questions for stage '${stage}' of epic '${slug}' were not found.`)
+    this.name = 'PlanningStageQuestionsNotFoundError'
+  }
+}
 
 /**
  * @riviere-role value-object

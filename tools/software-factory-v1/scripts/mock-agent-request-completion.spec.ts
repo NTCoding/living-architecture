@@ -304,10 +304,8 @@ describe('runMockAgentOnce request completion', () => {
     expect(
       await agentStepAt({ seeded, epicSlug, nowIso: '2026-12-04T09:00:20.000Z' }),
     ).toStrictEqual({
-      moves: [
-        `asked problem-definition of ${epicSlug} a second round, but the factory was not waiting on stage-moved for problem-definition`,
-      ],
-      requests: [ANSWERS_SENT],
+      moves: [`asked problem-definition of ${epicSlug} a second round`],
+      requests: [],
     })
 
     await personAnswers({
@@ -336,7 +334,7 @@ describe('runMockAgentOnce request completion', () => {
       {
         slug: 'served-completion-check',
         code: 'EP-24',
-        agentRequests: [STAGE_MOVED],
+        agentRequests: [ANSWERS_SENT],
         questions: [openingRoundOf('served-completion-check')],
       },
     ])
@@ -347,7 +345,7 @@ describe('runMockAgentOnce request completion', () => {
         epicSlug: 'served-completion-check',
         nowIso: '2026-12-04T10:00:00.000Z',
       }),
-    ).toStrictEqual({ moves: [], requests: [STAGE_MOVED] })
+    ).toStrictEqual({ moves: [], requests: [ANSWERS_SENT] })
 
     expect(
       await agentStepAt({
@@ -357,7 +355,7 @@ describe('runMockAgentOnce request completion', () => {
       }),
     ).toStrictEqual({
       moves: [
-        'asked problem-definition of refused-completion-check a second round, but the factory was not waiting on stage-moved for problem-definition',
+        'asked problem-definition of refused-completion-check a second round, but the factory was not waiting on answers-sent for problem-definition',
         'asked problem-definition of served-completion-check a second round',
       ],
       requests: [],

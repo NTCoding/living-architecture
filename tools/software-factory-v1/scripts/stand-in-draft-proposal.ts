@@ -1,5 +1,5 @@
-import { proposalForDraft } from './mock-agent-questions'
-import type { StageWorkPending, StageWorkPorts, WrittenStageDraft } from './stage-work'
+import { proposalForDraft } from './draft-proposal'
+import type { StageWorkPending, StageWorkCommands, WrittenStageDraft } from './stage-work'
 
 /**
  * The one comment the stand-in had to make about the draft it wrote itself: a passage it can say in
@@ -11,7 +11,7 @@ import type { StageWorkPending, StageWorkPorts, WrittenStageDraft } from './stag
  */
 export async function standInProposalOfDraft(input: {
   readonly pending: StageWorkPending
-  readonly ports: StageWorkPorts
+  readonly commands: StageWorkCommands
   readonly draft: WrittenStageDraft
 }): Promise<string> {
   const { epicSlug, docType } = input.pending.working
@@ -22,7 +22,7 @@ export async function standInProposalOfDraft(input: {
   if (proposal === undefined) {
     return input.draft.line
   }
-  const { thread } = await input.ports.createCommentThread.execute({
+  const { thread } = await input.commands.createCommentThread.execute({
     epicSlug,
     docType,
     author: 'agent',
@@ -33,15 +33,15 @@ export async function standInProposalOfDraft(input: {
       headingPath: proposal.heading,
     },
     body: proposal.body,
-    nowIso: input.ports.nowIso,
+    nowIso: input.commands.nowIso,
   })
-  await input.ports.recordAgentEdit.execute({
+  await input.commands.recordAgentEdit.execute({
     epicSlug,
     docType,
     kind: 'proposed',
     summary: `Proposed two other wordings for “${proposal.quote}” in comment ${thread.id}.`,
     threadId: thread.id,
-    nowIso: input.ports.nowIso,
+    nowIso: input.commands.nowIso,
   })
   return `${input.draft.line} and proposed a wording`
 }

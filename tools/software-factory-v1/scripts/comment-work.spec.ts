@@ -7,11 +7,8 @@ import {
   type ThreadStatus,
 } from '@software-factory/planning-published-language'
 import type {
-  CompleteAgentRequest,
-  CompleteAgentRequestInput,
+  AnswerCommentRoundInput,
   EpicWorkspaceQueryModel,
-  ReplyToCommentThread,
-  ReplyToCommentThreadInput,
 } from '@software-factory/planning-use-cases'
 import {
   commentWorkPromptOf,
@@ -23,7 +20,7 @@ import {
   UnreadableCommentReplies,
   writeCommentReplies,
   type CommentWorkPending,
-  type CommentWorkPorts,
+  type CommentRoundCommands,
 } from './comment-work'
 import { agentMessage, commentThreadOf, personMessage } from './agent-connect-fixtures'
 
@@ -64,30 +61,23 @@ class NothingWasRefused extends Error {
 }
 
 interface RecordingCommands {
-  readonly ports: CommentWorkPorts
-  readonly replies: readonly ReplyToCommentThreadInput[]
-  readonly completed: readonly CompleteAgentRequestInput[]
+  readonly commands: CommentRoundCommands
+  readonly rounds: readonly AnswerCommentRoundInput[]
 }
 
 function recordingCommands(): RecordingCommands {
-  const replies: ReplyToCommentThreadInput[] = []
-  const completed: CompleteAgentRequestInput[] = []
-  const replyToCommentThread: Pick<ReplyToCommentThread, 'execute'> = {
-    execute: async (input) => {
-      replies.push(input)
-      return { thread: commentThreadOf({ id: input.threadId, messages: [PERSON_WROTE] }) }
-    },
-  }
-  const completeAgentRequest: Pick<CompleteAgentRequest, 'execute'> = {
-    execute: async (input) => {
-      completed.push(input)
-      return { agentRequests: [] }
-    },
-  }
+  const rounds: AnswerCommentRoundInput[] = []
   return {
-    ports: { nowIso: NOW_ISO, replyToCommentThread, completeAgentRequest },
-    replies,
-    completed,
+    commands: {
+      nowIso: NOW_ISO,
+      answerCommentRound: {
+        execute: async (input) => {
+          rounds.push(input)
+          return { threads: [] }
+        },
+      },
+    },
+    rounds,
   }
 }
 
@@ -142,9 +132,9 @@ function pendingWith(
 }
 
 async function refusalOf(answer: unknown, pending: CommentWorkPending): Promise<Error> {
-  const commands = recordingCommands()
+  const recorded = recordingCommands()
   try {
-    await writeCommentReplies({ pending, ports: commands.ports, answer })
+    await writeCommentReplies({ pending, commands: recorded.commands, answer })
   } catch (error) {
     if (!(error instanceof Error)) {
       throw new NothingWasRefused()
@@ -321,11 +311,11 @@ describe('writeCommentReplies', () => {
       quietThread('th-wrong'),
       commentThreadOf({ id: 'th-again', messages: [SECOND_PERSON_WROTE] }),
     ])
-    const commands = recordingCommands()
+    const recorded = recordingCommands()
 
     await writeCommentReplies({
       pending,
-      ports: commands.ports,
+      commands: recorded.commands,
       answer: {
         replies: [
           { threadId: 'th-wrong', body: 'The sentence names the agent.' },
@@ -334,37 +324,31 @@ describe('writeCommentReplies', () => {
       },
     })
 
-    expect(commands.replies).toStrictEqual([
-      {
-        epicSlug: EPIC_SLUG,
-        threadId: 'th-wrong',
-        author: 'agent',
-        body: 'The sentence names the agent.',
-        nowIso: NOW_ISO,
-      },
-      {
-        epicSlug: EPIC_SLUG,
-        threadId: 'th-again',
-        author: 'agent',
-        body: 'Rewritten, and the wait is now the agent’s.',
-        nowIso: NOW_ISO,
-      },
+    expect(recorded.rounds.map((round) => round.replies)).toStrictEqual([
+      [
+        { threadId: 'th-wrong', body: 'The sentence names the agent.' },
+        { threadId: 'th-again', body: 'Rewritten, and the wait is now the agent’s.' },
+      ],
     ])
   })
 
-  it('completes every request the round served, once the replies are written', async () => {
+  it('completes every request the round served in the same save as the replies', async () => {
     const pending = pendingWith([quietThread('th-wrong')], [COMMENT_RAISED, AGENT_NOTIFIED])
-    const commands = recordingCommands()
+    const recorded = recordingCommands()
 
     await writeCommentReplies({
       pending,
-      ports: commands.ports,
+      commands: recorded.commands,
       answer: { replies: [{ threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.' }] },
     })
 
-    expect(commands.completed).toStrictEqual([
-      { epicSlug: EPIC_SLUG, job: 'comment-raised', stage: STAGE },
-      { epicSlug: EPIC_SLUG, job: 'agent-notified', stage: STAGE },
+    expect(recorded.rounds).toStrictEqual([
+      {
+        epicSlug: EPIC_SLUG,
+        replies: [{ threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.' }],
+        servedRequests: [COMMENT_RAISED, AGENT_NOTIFIED],
+        nowIso: NOW_ISO,
+      },
     ])
   })
 
@@ -373,7 +357,7 @@ describe('writeCommentReplies', () => {
       quietThread('th-wrong'),
       quietThread('th-settled', { status: 'resolved' }),
     ])
-    const commands = recordingCommands()
+    const recorded = recordingCommands()
     const answer = {
       replies: [
         { threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.' },
@@ -382,19 +366,19 @@ describe('writeCommentReplies', () => {
     }
 
     expect(await refusalOf(answer, pending)).toStrictEqual(new CommentThreadIsNotOpen('th-settled'))
-    expect(commands.replies).toStrictEqual([])
+    expect(recorded.rounds).toStrictEqual([])
   })
 
   it('completes no request when a reply is refused', async () => {
     const pending = pendingWith([quietThread('th-wrong')])
-    const commands = recordingCommands()
+    const recorded = recordingCommands()
 
     await refusalOf(
       { replies: [{ threadId: 'th-elsewhere', body: 'About something else.' }] },
       pending,
     )
 
-    expect(commands.completed).toStrictEqual([])
+    expect(recorded.rounds).toStrictEqual([])
   })
 
   it('refuses a reply to a thread the prompt never showed', async () => {

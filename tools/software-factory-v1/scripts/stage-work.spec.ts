@@ -12,7 +12,6 @@ import {
   type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 import {
-  CompleteAgentRequest,
   CreateCommentThread,
   EpicRepository,
   EpicWorkspaceLoader,
@@ -35,7 +34,7 @@ import {
   writeStageMove,
   type StageThinking,
   type StageWorkPending,
-  type StageWorkPorts,
+  type StageWorkCommands,
 } from './stage-work'
 
 const EPIC_SLUG = 'stage-work-check'
@@ -208,7 +207,7 @@ async function pendingStageWorkIn(seeded: SeededStage): Promise<StageWorkPending
   return pending
 }
 
-function portsOf(seeded: SeededStage): StageWorkPorts {
+function commandsOf(seeded: SeededStage): StageWorkCommands {
   const epics = new EpicRepository(seeded.storage)
   return {
     nowIso: '2026-12-04T09:05:00.000Z',
@@ -217,7 +216,6 @@ function portsOf(seeded: SeededStage): StageWorkPorts {
     writeDocument: new WritePlanningDocument(epics),
     createCommentThread: new CreateCommentThread(epics),
     recordAgentEdit: new RecordAgentEdit(epics),
-    completeAgentRequest: new CompleteAgentRequest(epics),
   }
 }
 
@@ -290,7 +288,7 @@ describe('nextStageMove', () => {
     const line = await nextStageMove({
       epicSlug: EPIC_SLUG,
       workspace: await workspaceOf(seeded),
-      ports: portsOf(seeded),
+      commands: commandsOf(seeded),
       stageWriting: scriptedStageWriting(),
       thinking: standInThinkingAt(Date.parse('2026-12-04T09:05:00.000Z')),
     })
@@ -303,14 +301,14 @@ describe('nextStageMove', () => {
   })
 
   it('thinks the follow-up round over before it asks it', async () => {
-    const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()])
+    const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()], 'answers-sent')
     const workspace = await workspaceOf(seeded)
 
     expect(
       await nextStageMove({
         epicSlug: EPIC_SLUG,
         workspace,
-        ports: portsOf(seeded),
+        commands: commandsOf(seeded),
         stageWriting: scriptedStageWriting(),
         thinking: standInThinkingAt(Date.parse('2026-12-04T09:05:00.000Z')),
       }),
@@ -320,7 +318,7 @@ describe('nextStageMove', () => {
       await nextStageMove({
         epicSlug: EPIC_SLUG,
         workspace,
-        ports: portsOf(seeded),
+        commands: commandsOf(seeded),
         stageWriting: scriptedStageWriting(),
         thinking: standInThinkingAt(Date.parse('2026-12-04T09:05:04.000Z')),
       }),
@@ -333,7 +331,7 @@ describe('nextStageMove', () => {
     const line = await nextStageMove({
       epicSlug: EPIC_SLUG,
       workspace: await workspaceOf(seeded),
-      ports: portsOf(seeded),
+      commands: commandsOf(seeded),
       stageWriting: scriptedStageWriting(),
       thinking: standInThinkingAt(Date.parse('2026-12-04T09:05:00.000Z')),
     })
@@ -352,7 +350,7 @@ describe('nextStageMove', () => {
       await nextStageMove({
         epicSlug: EPIC_SLUG,
         workspace: await workspaceOf(seeded),
-        ports: portsOf(seeded),
+        commands: commandsOf(seeded),
         stageWriting: scriptedStageWriting(),
         thinking: standInThinkingAt(Date.parse('2026-12-04T09:05:00.000Z')),
       }),
@@ -373,7 +371,7 @@ describe('nextStageMove with a writer that has nothing left to ask', () => {
     const line = await nextStageMove({
       epicSlug: EPIC_SLUG,
       workspace: await workspaceOf(seeded),
-      ports: portsOf(seeded),
+      commands: commandsOf(seeded),
       stageWriting: askingNothingMore,
       thinking: ALREADY_THOUGHT_OVER,
     })
@@ -389,7 +387,7 @@ describe('nextStageMove draft authoring', () => {
     const line = await nextStageMove({
       epicSlug: EPIC_SLUG,
       workspace: await workspaceOf(seeded),
-      ports: portsOf(seeded),
+      commands: commandsOf(seeded),
       stageWriting: writingDrafting(DRAFT_TO_COMMENT_ON),
       thinking: ALREADY_THOUGHT_OVER,
     })
@@ -410,7 +408,7 @@ describe('writeStageMove', () => {
 
     const line = await writeStageMove({
       pending: await pendingStageWorkIn(seeded),
-      ports: portsOf(seeded),
+      commands: commandsOf(seeded),
       stageWriting: writingDrafting(DRAFT_TO_COMMENT_ON),
     })
 

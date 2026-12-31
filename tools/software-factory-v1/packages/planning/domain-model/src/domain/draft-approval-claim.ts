@@ -1,5 +1,23 @@
 import type { PlanningDocumentType } from '@software-factory/planning-published-language'
-import { DraftClaimsApprovalError } from './planning-errors'
+
+/**
+ * A draft that takes the document's status on itself says it was approved when nobody approved it.
+ * The line is quoted, because the writer has to be told which line claimed an approval the epic
+ * never gave.
+ *
+ * @riviere-role domain-error
+ */
+export class DraftClaimsApprovalError extends Error {
+  constructor(
+    readonly docType: PlanningDocumentType,
+    readonly claim: string,
+  ) {
+    super(
+      `The '${docType}' draft declares its own approval with the line "${claim}". A document's status is recorded by the epic that owns it, so a draft that claims one is refused.`,
+    )
+    this.name = 'DraftClaimsApprovalError'
+  }
+}
 
 const APPROVAL_CLAIM = /^\*\*status:\*\*\s+approved$/iu
 const SECTION_HEADING = /^#{2,}[ \t]/u

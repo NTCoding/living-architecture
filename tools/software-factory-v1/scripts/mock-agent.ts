@@ -28,6 +28,7 @@ import {
   type EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import type { AgentRequestCompletion } from './agent-request-completion'
 import { parseMockAgentOptions, type MockAgentOptions } from './mock-agent-options'
 import { openIssuesForCompletedPlanning } from './planning-completion-issues'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
@@ -35,14 +36,14 @@ import {
   nextStageMove,
   standInThinkingAt,
   type StageThinking,
-  type StageWorkPorts,
+  type StageWorkCommands,
 } from './stage-work'
 import type { StageWriting } from './stage-writing'
 import { stageWritingFromEnvironment } from './stage-writings'
 
 const POLL_INTERVAL_MS = 600
 
-interface MockAgentDependencies extends StageWorkPorts {
+interface MockAgentDependencies extends StageWorkCommands, AgentRequestCompletion {
   readonly getEpicWorkspace: Pick<GetEpicWorkspace, 'execute'>
   readonly linkGithubIssues: Pick<LinkEpicGithubIssues, 'execute'>
   readonly createDeliveryPlanTickets: Pick<CreateDeliveryPlanTickets, 'execute'>
@@ -83,7 +84,7 @@ async function nextMoveFor(
   const createdIssues = await openIssuesForCompletedPlanning({
     epicSlug,
     workspace,
-    ports: deps,
+    commands: deps,
     nowIso: deps.nowIso,
   })
   if (createdIssues !== undefined) {
@@ -92,7 +93,7 @@ async function nextMoveFor(
   return nextStageMove({
     epicSlug,
     workspace,
-    ports: deps,
+    commands: deps,
     stageWriting: deps.stageWriting,
     thinking,
   })

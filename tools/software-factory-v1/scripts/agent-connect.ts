@@ -1,12 +1,13 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import { DocumentRevisionConflictError } from '@software-factory/planning-domain-model'
 import {
-  CompleteAgentRequest,
+  AnswerCommentRound,
   CreateCommentThread,
   EpicRepository,
+  EpicRevisionConflictError,
   PublishPlanningStageQuestions,
   RecordAgentEdit,
-  ReplyToCommentThread,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
@@ -16,12 +17,17 @@ import {
   StageDraftAnsweredAsJson,
   UnreadableAgentAnswer,
 } from './agent-answer'
+import {
+  agentPresenceBeaconIn,
+  presenceFilePathIn,
+  type AgentPresenceBeacon,
+} from './agent-presence-beacon'
 import { answerPathOf, promptLinesOf, worksIn, type AgentWork } from './agent-work'
 import {
   isCommentReplyRefusal,
   writeCommentReplies,
   type CommentWorkPending,
-  type CommentWorkPorts,
+  type CommentRoundCommands,
 } from './comment-work'
 import {
   modelStageWriting,
@@ -39,7 +45,7 @@ import {
   UnreadableStageDraft,
 } from './stage-draft-acceptance'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
-import { writeStageMove, type StageWorkPending, type StageWorkPorts } from './stage-work'
+import { writeStageMove, type StageWorkPending, type StageWorkCommands } from './stage-work'
 
 const ARTIFACTS_DIRECTORY_FLAG = '--artifacts-dir'
 const ARTIFACTS_DIRECTORY_VARIABLE = 'FACTORY_ARTIFACTS_DIR'
@@ -51,9 +57,6 @@ const DEFAULT_ARTIFACTS_DIRECTORY: readonly string[] = [
   'PRDs',
 ]
 const CHECK_INTERVAL_MS = 1000
-const AGENT_PRESENCE_DIRECTORY = '.factory'
-const AGENT_PRESENCE_FILE_NAME = 'agent-presence.json'
-const PRESENCE_WRITE_INTERVAL_MS = 5000
 const VALUE_FLAGS: readonly string[] = [ARTIFACTS_DIRECTORY_FLAG]
 
 /** @riviere-role cli-error */
@@ -119,64 +122,12 @@ export function waitOfInterval(pauseMs: number): AgentConnectWait {
   }
 }
 
-/**
- * The clock the presence record is written by, so a spec can say when the bridge last looked instead
- * of waiting five seconds for it.
- * @riviere-role main
- */
-export interface AgentPresenceClock {
-  readonly nowMs: () => number
-}
-
-/**
- * How the bridge tells the page it is attached. The bridge runs exactly while it waits for work, and
- * it ends when it prints a prompt, so the page reads the last moment it looked and never a statement
- * that an agent is still there.
- * @riviere-role main
- */
-export interface AgentPresenceBeacon {
-  readonly recordSeen: () => void
-}
-
 /** @riviere-role main */
 export interface AgentConnectInput {
   readonly argv: readonly string[]
   readonly environment: Readonly<Record<string, string | undefined>>
   readonly presence: AgentPresenceBeacon
   readonly wait?: AgentConnectWait
-}
-
-/**
- * Where the bridge keeps the record of its last look: beside the telemetry database, under the
- * working directory the run was started in. It never goes in the planning directory, because a file
- * written there every second wakes the watcher and refetches every board once a second.
- * @riviere-role main
- */
-export function presenceFilePathIn(workingDirectory: string): string {
-  return path.join(workingDirectory, AGENT_PRESENCE_DIRECTORY, AGENT_PRESENCE_FILE_NAME)
-}
-
-/**
- * The record of a look, written at most once every five seconds however often the bridge looks, so
- * the watcher that watches the working directory is not woken for nothing.
- * @riviere-role main
- */
-export function agentPresenceBeaconIn(
-  presenceFilePath: string,
-  clock: AgentPresenceClock,
-): AgentPresenceBeacon {
-  const writtenAt = { ms: Number.NEGATIVE_INFINITY }
-  return {
-    recordSeen: () => {
-      const nowMs = clock.nowMs()
-      if (nowMs - writtenAt.ms < PRESENCE_WRITE_INTERVAL_MS) {
-        return
-      }
-      writtenAt.ms = nowMs
-      mkdirSync(path.dirname(presenceFilePath), { recursive: true })
-      writeFileSync(presenceFilePath, JSON.stringify({ lastSeenAt: new Date(nowMs).toISOString() }))
-    },
-  }
 }
 
 /**
@@ -255,7 +206,7 @@ function planningEpicsIn(artifactsDirectory: string): EpicRepository {
   return new EpicRepository(new GitFilesystemPlanningStorageClient({ artifactsDirectory }))
 }
 
-function stageWorkPortsOf(artifactsDirectory: string): StageWorkPorts {
+function stageWorkCommandsOf(artifactsDirectory: string): StageWorkCommands {
   const epics = planningEpicsIn(artifactsDirectory)
   return {
     nowIso: new Date().toISOString(),
@@ -264,16 +215,14 @@ function stageWorkPortsOf(artifactsDirectory: string): StageWorkPorts {
     writeDocument: new WritePlanningDocument(epics),
     createCommentThread: new CreateCommentThread(epics),
     recordAgentEdit: new RecordAgentEdit(epics),
-    completeAgentRequest: new CompleteAgentRequest(epics),
   }
 }
 
-function commentWorkPortsOf(artifactsDirectory: string): CommentWorkPorts {
+function commentRoundCommandsOf(artifactsDirectory: string): CommentRoundCommands {
   const epics = planningEpicsIn(artifactsDirectory)
   return {
     nowIso: new Date().toISOString(),
-    replyToCommentThread: new ReplyToCommentThread(epics),
-    completeAgentRequest: new CompleteAgentRequest(epics),
+    answerCommentRound: new AnswerCommentRound(epics),
   }
 }
 
@@ -334,7 +283,7 @@ async function writtenStageAnswerPassOf(
   try {
     await writeStageMove({
       pending: awaiting.pending,
-      ports: stageWorkPortsOf(artifactsDirectory),
+      commands: stageWorkCommandsOf(artifactsDirectory),
       stageWriting,
     })
   } catch (error) {
@@ -359,7 +308,7 @@ async function writtenRepliesPassOf(
   try {
     await writeCommentReplies({
       pending: awaiting.pending,
-      ports: commentWorkPortsOf(artifactsDirectory),
+      commands: commentRoundCommandsOf(artifactsDirectory),
       answer: jsonAnswerIn(awaiting.answerPath),
     })
   } catch (error) {
@@ -394,8 +343,9 @@ async function writtenAnswerPassOf(
  * ends the run whether or not a stage waits next, because the agent's move is finished and the person
  * is the one being waited on now. A look that found a stage waiting, or an answer to refuse, ends the
  * run too. A look that found neither is the bridge's own wait, and it says nothing.
+ * @riviere-role main
  */
-type AgentConnectLook =
+export type AgentConnectLook =
   | { readonly kind: 'looks again' }
   | { readonly kind: 'ends the run'; readonly pass: AgentConnectPass }
 
@@ -418,6 +368,30 @@ function handedInLookOf(works: readonly AgentWork[], artifactsDirectory: string)
 }
 
 /**
+ * The look that writes the agent's answer into its epic. The person can change the epic at the same
+ * moment. Nothing of the answer is saved then and its file is still there, so the bridge looks again
+ * and writes the answer into the epic as it is by then.
+ * @riviere-role main
+ */
+export async function lookAfterHandingIn(input: {
+  readonly handIn: () => Promise<AgentConnectPass | undefined>
+  readonly nextLook: () => Promise<AgentConnectLook>
+}): Promise<AgentConnectLook> {
+  try {
+    const refusal = await input.handIn()
+    return refusal === undefined ? await input.nextLook() : { kind: 'ends the run', pass: refusal }
+  } catch (error) {
+    if (
+      error instanceof EpicRevisionConflictError ||
+      error instanceof DocumentRevisionConflictError
+    ) {
+      return { kind: 'looks again' }
+    }
+    throw error
+  }
+}
+
+/**
  * One look at the planning directory. An answer the agent left behind goes into its epic first, and
  * the work that waits next is asked for. A refused answer is all the look says, so the agent reads
  * why and writes the answer again.
@@ -428,11 +402,11 @@ async function lookPassOf(options: AgentConnectOptions): Promise<AgentConnectLoo
   if (awaiting === undefined) {
     return askedLookOf(promptLinesOf(works, options.artifactsDirectory))
   }
-  const refusal = await writtenAnswerPassOf(awaiting, options.artifactsDirectory)
-  if (refusal !== undefined) {
-    return { kind: 'ends the run', pass: refusal }
-  }
-  return handedInLookOf(await worksIn(options.artifactsDirectory), options.artifactsDirectory)
+  return lookAfterHandingIn({
+    handIn: () => writtenAnswerPassOf(awaiting, options.artifactsDirectory),
+    nextLook: async () =>
+      handedInLookOf(await worksIn(options.artifactsDirectory), options.artifactsDirectory),
+  })
 }
 
 function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnectPass {

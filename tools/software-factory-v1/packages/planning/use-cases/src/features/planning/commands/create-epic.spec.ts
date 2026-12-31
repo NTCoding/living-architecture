@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CreateEpic,
   DuplicateEpicError,
+  EpicCodeTakenError,
   EpicRepository,
   InMemoryPlanningStorageClient,
 } from '../../../index'
@@ -55,5 +56,25 @@ describe('CreateEpic', () => {
         slug: 'unique-epic',
       }),
     ).rejects.toThrow(DuplicateEpicError)
+  })
+
+  it('throws EpicCodeTakenError when the given code belongs to another epic', async () => {
+    const { epics } = setupStack()
+    await new CreateEpic(epics).execute({ title: 'First', summary: 'First', code: 'EP-88' })
+
+    await expect(
+      new CreateEpic(epics).execute({ title: 'Second', summary: 'Second', code: 'EP-88' }),
+    ).rejects.toThrow(EpicCodeTakenError)
+  })
+
+  it('gives two epics created at the same moment different codes', async () => {
+    const { epics } = setupStack()
+
+    const created = await Promise.all([
+      new CreateEpic(epics).execute({ title: 'First', summary: 'First' }),
+      new CreateEpic(epics).execute({ title: 'Second', summary: 'Second' }),
+    ])
+
+    expect(new Set(created.map((result) => result.epic.code)).size).toBe(2)
   })
 })

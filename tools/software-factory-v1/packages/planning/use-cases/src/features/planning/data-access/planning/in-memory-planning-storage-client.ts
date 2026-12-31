@@ -3,9 +3,8 @@ import {
   type PlanningFixtureSeed,
 } from './canonical-planning-fixtures'
 import {
-  computeEpicRecordRevision,
-  StorageDuplicateEpicError,
-  StorageRevisionConflictError,
+  assertEpicIsUnchanged,
+  assertNewEpicIsUnique,
   type PlanningStorageClient,
   type SaveEpicRecordMode,
   type StoredEpicRecord,
@@ -43,21 +42,10 @@ export class InMemoryPlanningStorageClient implements PlanningStorageClient {
   }
 
   async saveEpicRecord(record: StoredEpicRecord, mode: SaveEpicRecordMode): Promise<void> {
-    const existing = this.records.get(record.epic.slug)
-    if (mode.kind === 'create-new' && existing !== undefined) {
-      throw new StorageDuplicateEpicError(record.epic.slug)
-    }
-    if (mode.kind === 'update-existing' && existing !== undefined) {
-      const actualRevision = computeEpicRecordRevision(existing)
-      if (actualRevision !== mode.expectedEpicRevision) {
-        throw new StorageRevisionConflictError(mode.expectedEpicRevision, actualRevision)
-      }
-      for (const [docType, expectedRevision] of mode.expectedDocumentRevisions.entries()) {
-        const currentDoc = existing.documents.find((doc) => doc.docType === docType)
-        if (currentDoc !== undefined && currentDoc.revision !== expectedRevision) {
-          throw new StorageRevisionConflictError(expectedRevision, currentDoc.revision)
-        }
-      }
+    if (mode.kind === 'create-new') {
+      assertNewEpicIsUnique(record, Array.from(this.records.values()))
+    } else {
+      assertEpicIsUnchanged(record, this.records.get(record.epic.slug) ?? null, mode)
     }
     this.records.set(record.epic.slug, record)
   }

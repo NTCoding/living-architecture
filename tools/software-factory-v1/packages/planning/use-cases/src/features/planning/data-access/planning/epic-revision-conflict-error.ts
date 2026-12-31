@@ -7,6 +7,6 @@ export class EpicRevisionConflictError extends Error {
     super(
       'This epic changed at the same moment, so the change was not applied. Nothing was lost, try it again.',
     )
-    this.name = 'DocumentRevisionConflictError'
+    this.name = 'EpicRevisionConflictError'
   }
 }

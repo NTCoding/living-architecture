@@ -209,4 +209,18 @@ describe('PlanningQuestionRounds', () => {
     expect(rounds.beingAsked()).toBeUndefined()
     expect(rounds.needsAnotherRound()).toBe(false)
   })
+
+  it('lists only the questions the person has answered', () => {
+    const rounds = PlanningQuestionRounds.fromStageQuestions(
+      questionsFile([
+        ...SENT_OPENING_ROUND,
+        { id: 'q-next', round: 2, question: 'Who signs off?' },
+      ]),
+    )
+
+    expect(rounds.answeredQuestions().map((question) => question.id)).toStrictEqual([
+      'q-who',
+      'q-what',
+    ])
+  })
 })

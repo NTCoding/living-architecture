@@ -1,10 +1,39 @@
 import { PlanningProgress } from '@software-factory/planning-domain-model'
-import type { EpicWorkspaceLoader } from '../data-access/planning/planning-query-loaders'
-import type { EpicWorkspaceQueryModel } from './planning-query-models'
+import type {
+  AgentEditNoticeSnapshot,
+  AgentRequestSnapshot,
+  CommentThreadSnapshot,
+  EpicSnapshot,
+  PlanningDocumentSnapshot,
+  PlanningStageQuestions,
+  PlanningStageRailRow,
+} from '@software-factory/planning-published-language'
+import type { EpicWorkspaceLoader } from '../data-access/planning/epic-workspace-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetEpicWorkspaceInput {
   readonly epicSlug: string
+}
+
+/** @riviere-role query-model-value */
+export interface EpicWorkspaceLoadResult {
+  readonly epic: EpicSnapshot
+  readonly documents: readonly PlanningDocumentSnapshot[]
+  readonly threads: readonly CommentThreadSnapshot[]
+  readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
+}
+
+/** @riviere-role query-model */
+export interface EpicWorkspaceQueryModel {
+  readonly epic: EpicSnapshot
+  readonly stageRail: readonly PlanningStageRailRow[]
+  readonly documents: readonly PlanningDocumentSnapshot[]
+  readonly threads: readonly CommentThreadSnapshot[]
+  readonly agentEdits: readonly AgentEditNoticeSnapshot[]
+  readonly questions: readonly PlanningStageQuestions[]
+  readonly agentRequests: readonly AgentRequestSnapshot[]
 }
 
 /** @riviere-role query-model-use-case */

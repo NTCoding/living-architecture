@@ -3,7 +3,6 @@ import {
   PLANNING_DOCUMENT_TYPES,
   type EpicSnapshot,
   type PlanningDocumentSnapshot,
-  type PlanningDocumentType,
 } from '@software-factory/planning-published-language'
 import { join } from 'node:path'
 import {
@@ -42,9 +41,8 @@ import { readGitPrdMarkerFile, gitPrdMarkerFileChange } from './git-prd-marker-f
 import { gitPrdQuestionsFileChanges, readGitPrdQuestionsFiles } from './git-prd-questions-file'
 import { gitPrdThreadsFileChange, readGitPrdThreadsFile } from './git-prd-threads-file'
 import {
-  computeEpicRecordRevision,
-  StorageDuplicateEpicError,
-  StorageRevisionConflictError,
+  assertEpicIsUnchanged,
+  assertNewEpicIsUnique,
   type PlanningStorageClient,
   type SaveEpicRecordMode,
   type StoredEpicRecord,
@@ -87,18 +85,6 @@ function latestDocumentTimestamp(documents: readonly GitPrdLoadedDocument[]): st
 function firstDocumentTitle(documents: readonly GitPrdLoadedDocument[]): string | null {
   const firstDocument = documents.at(0)
   return firstDocument === undefined ? null : firstDocument.snapshot.title
-}
-
-function assertGitPrdDocumentRevisions(
-  existing: StoredEpicRecord,
-  expectedRevisions: ReadonlyMap<PlanningDocumentType, string>,
-): void {
-  for (const [docType, expectedRevision] of expectedRevisions.entries()) {
-    const currentDocument = existing.documents.find((document) => document.docType === docType)
-    if (currentDocument !== undefined && currentDocument.revision !== expectedRevision) {
-      throw new StorageRevisionConflictError(expectedRevision, currentDocument.revision)
-    }
-  }
 }
 
 function buildEpicSnapshot(input: {
@@ -201,6 +187,16 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
   }
 
   async saveEpicRecord(record: StoredEpicRecord, mode: SaveEpicRecordMode): Promise<void> {
+    if (mode.kind === 'update-existing') {
+      return this.saveEpicRecordInTurn(record, mode)
+    }
+    return withFilesystemDirectoryLock(this.newEpicLock(), async () => {
+      assertNewEpicIsUnique(record, await this.listEpicRecords())
+      await this.saveEpicRecordInTurn(record, mode)
+    })
+  }
+
+  private saveEpicRecordInTurn(record: StoredEpicRecord, mode: SaveEpicRecordMode): Promise<void> {
     const fileSet = this.epicFileSetOf(record.epic.slug)
     return this.enqueueWrite(record.epic.slug, () =>
       withFilesystemDirectoryLock(this.epicLockOf(record.epic.slug), async () => {
@@ -219,6 +215,14 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
 
   private epicLockOf(slug: string): DirectoryLockLocation {
     return { lockDirectory: this.options.artifactsDirectory, lockFileName: `.${slug}.epic.lock` }
+  }
+
+  /**
+   * Every new epic is saved under this one lock, so two epics created at the same moment never get
+   * the same code.
+   */
+  private newEpicLock(): DirectoryLockLocation {
+    return { lockDirectory: this.options.artifactsDirectory, lockFileName: '.new-epic.lock' }
   }
 
   /**
@@ -252,16 +256,8 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     fileSet: FilesystemFileSet,
   ): Promise<void> {
     const { directoryPath } = fileSet
-    const existing = await this.getEpicRecord(record.epic.slug)
-    if (mode.kind === 'create-new' && existing !== null) {
-      throw new StorageDuplicateEpicError(record.epic.slug)
-    }
-    if (mode.kind === 'update-existing' && existing !== null) {
-      const actualRevision = computeEpicRecordRevision(existing)
-      if (actualRevision !== mode.expectedEpicRevision) {
-        throw new StorageRevisionConflictError(mode.expectedEpicRevision, actualRevision)
-      }
-      assertGitPrdDocumentRevisions(existing, mode.expectedDocumentRevisions)
+    if (mode.kind === 'update-existing') {
+      assertEpicIsUnchanged(record, await this.getEpicRecord(record.epic.slug), mode)
     }
     const existingFileNames = listFileNames(await listFilesystemDirectory(directoryPath))
     const documentFiles = record.documents.map((document) => ({

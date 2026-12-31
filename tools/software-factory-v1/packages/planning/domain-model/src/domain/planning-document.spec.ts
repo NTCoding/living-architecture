@@ -42,4 +42,20 @@ describe('PlanningDocument', () => {
       }),
     ).toThrow(DocumentRevisionConflictError)
   })
+
+  it.each([
+    { status: 'missing', written: false },
+    { status: 'draft', written: true },
+    { status: 'approved', written: true },
+  ] as const)('counts a $status document as written: $written', ({ status, written }) => {
+    const document = PlanningDocument.fromMarkdown({
+      epicSlug: 'software-factory-ux',
+      docType: 'prd',
+      markdown: '# PRD',
+      status,
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    })
+
+    expect(document.isWritten()).toBe(written)
+  })
 })

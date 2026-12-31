@@ -6,10 +6,9 @@ import type {
   PlanningStage,
 } from '@software-factory/planning-published-language'
 import type {
+  AnswerCommentRound,
   EpicWorkspaceQueryModel,
-  ReplyToCommentThread,
 } from '@software-factory/planning-use-cases'
-import type { AgentRequestCompletion } from './agent-request-completion'
 
 /**
  * The loop that serves each request job. A stage's own move is served by the stage loop, from the
@@ -56,13 +55,13 @@ export interface CommentWorkPending {
 }
 
 /**
- * The commands one comment round writes with: the reply the person reads on the page, and the
- * completion of the requests the round served.
+ * The command one comment round writes with. It saves every reply and completes the requests the
+ * round served in one go.
  * @riviere-role main
  */
-export interface CommentWorkPorts extends AgentRequestCompletion {
+export interface CommentRoundCommands {
   readonly nowIso: string
-  readonly replyToCommentThread: Pick<ReplyToCommentThread, 'execute'>
+  readonly answerCommentRound: Pick<AnswerCommentRound, 'execute'>
 }
 
 /**
@@ -192,47 +191,15 @@ export function commentWorkPromptOf(pending: CommentWorkPending): string {
  */
 export async function writeCommentReplies(input: {
   readonly pending: CommentWorkPending
-  readonly ports: CommentWorkPorts
+  readonly commands: CommentRoundCommands
   readonly answer: unknown
 }): Promise<void> {
-  const replies = repliesCheckedAgainstPrompt(input.pending, repliesOf(input.answer))
-  await writeRepliesBesideThreads({ pending: input.pending, ports: input.ports, replies })
-  await completeServedRequests(input.pending, input.ports)
-}
-
-async function writeRepliesBesideThreads(input: {
-  readonly pending: CommentWorkPending
-  readonly ports: CommentWorkPorts
-  readonly replies: readonly CommentReply[]
-}): Promise<void> {
-  for (const reply of input.replies) {
-    await input.ports.replyToCommentThread.execute({
-      epicSlug: input.pending.working.epicSlug,
-      threadId: reply.threadId,
-      author: 'agent',
-      body: reply.body,
-      nowIso: input.ports.nowIso,
-    })
-  }
-}
-
-/**
- * The requests the round served are complete once the replies are written. Every request the person
- * raised for these comments is completed together, because one round of replies answers all of them:
- * completing one and leaving the other would ask the same replies again, and the agent would answer
- * its own words.
- */
-async function completeServedRequests(
-  pending: CommentWorkPending,
-  ports: CommentWorkPorts,
-): Promise<void> {
-  for (const request of pending.requests) {
-    await ports.completeAgentRequest.execute({
-      epicSlug: pending.working.epicSlug,
-      job: request.job,
-      stage: request.stage,
-    })
-  }
+  await input.commands.answerCommentRound.execute({
+    epicSlug: input.pending.working.epicSlug,
+    replies: repliesCheckedAgainstPrompt(input.pending, repliesOf(input.answer)),
+    servedRequests: input.pending.requests,
+    nowIso: input.commands.nowIso,
+  })
 }
 
 function openThreadsOf(

@@ -4,6 +4,14 @@ import type {
   PlanningDocumentType,
 } from '@software-factory/planning-published-language'
 
+/** @riviere-role domain-error */
+export class AgentEditNoticeNotFoundError extends Error {
+  constructor(noticeId: string) {
+    super(`Agent edit notice '${noticeId}' was not found.`)
+    this.name = 'AgentEditNoticeNotFoundError'
+  }
+}
+
 /** @riviere-role value-object */
 export class AgentEditNotice {
   declare private readonly brand: 'AgentEditNotice'

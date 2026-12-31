@@ -5,6 +5,7 @@ import {
   type EpicSnapshot,
   type PlanningDocumentSnapshot,
 } from '@software-factory/planning-published-language'
+import { EpicCodeTakenError } from '../data-access/planning/epic-code-taken-error'
 import type { EpicRepository } from '../data-access/planning/epic-repository'
 
 /** @riviere-role command-use-case-input */
@@ -22,34 +23,34 @@ export interface CreateEpicResult {
   readonly documents: readonly PlanningDocumentSnapshot[]
 }
 
-function nextEpicCode(existingEpics: readonly Epic[]): string {
-  const maxNumber = existingEpics.reduce(
-    (highest, epic) =>
-      Math.max(highest, Number.parseInt(epic.toSnapshot().code.replace('EP-', ''), 10)),
-    0,
-  )
-  return EpicCode.fromNumber(maxNumber + 1).toString()
-}
-
 /** @riviere-role command-use-case */
 export class CreateEpic {
   constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: CreateEpicInput): Promise<CreateEpicResult> {
-    const slug = (
+    if (input.code !== undefined) {
+      return this.createWithCode(input, EpicCode.parse(input.code))
+    }
+    const taken = (await this.epics.load()).map((epic) => EpicCode.parse(epic.toSnapshot().code))
+    try {
+      return await this.createWithCode(input, EpicCode.fromFirstFreeAfter(taken))
+    } catch (error) {
+      if (error instanceof EpicCodeTakenError) {
+        return this.execute(input)
+      }
+      throw error
+    }
+  }
+
+  private async createWithCode(input: CreateEpicInput, code: EpicCode): Promise<CreateEpicResult> {
+    const slug =
       input.slug === undefined ? EpicSlug.fromTitle(input.title) : EpicSlug.parse(input.slug)
-    ).toString()
-    const code =
-      input.code === undefined
-        ? nextEpicCode(await this.epics.load())
-        : EpicCode.parse(input.code).toString()
-    const nowIso = input.nowIso ?? new Date().toISOString()
     const epic = Epic.createNew({
-      slug,
-      code,
+      slug: slug.toString(),
+      code: code.toString(),
       title: input.title.trim(),
       summary: input.summary.trim(),
-      nowIso,
+      nowIso: input.nowIso ?? new Date().toISOString(),
     })
     epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
     await this.epics.saveNew(epic)

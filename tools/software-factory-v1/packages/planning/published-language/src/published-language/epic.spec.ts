@@ -47,6 +47,16 @@ describe('EpicCode', () => {
     expect(() => EpicCode.fromNumber(0)).toThrow('positive integer')
     expect(() => EpicCode.fromNumber(1.5)).toThrow('positive integer')
   })
+
+  it('starts at EP-1 when no code is taken', () => {
+    expect(EpicCode.fromFirstFreeAfter([]).toString()).toBe('EP-1')
+  })
+
+  it('takes the number after the highest code, whatever their order', () => {
+    const taken = [EpicCode.parse('EP-9'), EpicCode.parse('EP-12'), EpicCode.parse('EP-3')]
+
+    expect(EpicCode.fromFirstFreeAfter(taken).toString()).toBe('EP-13')
+  })
 })
 
 describe('EpicSnapshot', () => {

@@ -2,6 +2,7 @@ import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
   PLANNING_STAGES,
   PlanningQuestionRounds,
+  type AgentRequestSnapshot,
   type AnsweredPlanningQuestion,
   type PlanningDocumentSnapshot,
   type PlanningDocumentType,
@@ -16,8 +17,7 @@ import type {
   RecordAgentEdit,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
-import { servedAndCompleted, type AgentRequestCompletion } from './agent-request-completion'
-import { openingFirstAttempt } from './mock-agent-questions'
+import { openingFirstAttempt } from './opening-first-attempt'
 import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './model-stage-writing'
 import { standInProposalOfDraft } from './stand-in-draft-proposal'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
@@ -73,7 +73,7 @@ export type StageMove = 'opening round' | 'follow-up round' | 'draft'
  * What one stage's work needs: where its questions and documents are written, when the run says it
  * is, the instruction in its stage file, and the commands that record it.
  */
-export interface StageWorkPorts extends AgentRequestCompletion {
+export interface StageWorkCommands {
   readonly nowIso: string
   readonly stageInstructionsDirectory: string
   readonly publishQuestions: Pick<PublishPlanningStageQuestions, 'execute'>
@@ -187,10 +187,6 @@ function stageContextOf(
   }
 }
 
-function isAnswered(question: PlanningQuestion): question is AnsweredPlanningQuestion {
-  return question.answer !== undefined && question.answeredAt !== undefined
-}
-
 /**
  * The move a stage waits on the agent for, or nothing while the stage waits on the person: a stage
  * whose last round is still being answered has no work the agent could do.
@@ -212,13 +208,15 @@ export function pendingStageWorkOf(input: {
   if (move === undefined) {
     return undefined
   }
-  const questions = stageQuestions?.questions ?? []
   return {
     working,
     move,
     context: stageContextOf(working, input.workspace, input.stageInstructionsDirectory),
-    questions,
-    answeredQuestions: questions.filter(isAnswered),
+    questions: stageQuestions?.questions ?? [],
+    answeredQuestions:
+      stageQuestions === undefined
+        ? []
+        : PlanningQuestionRounds.fromStageQuestions(stageQuestions).answeredQuestions(),
   }
 }
 
@@ -262,20 +260,26 @@ export function stageWorkPromptOf(pending: StageWorkPending): string {
   }
 }
 
-function stageMovedRequestOf(working: StageUnderWork): {
-  readonly epicSlug: string
-  readonly job: 'stage-moved'
-  readonly stage: PlanningStage
-} {
-  return { epicSlug: working.epicSlug, job: 'stage-moved', stage: working.stage }
+function stageMovedRequestOf(working: StageUnderWork): AgentRequestSnapshot {
+  return { job: 'stage-moved', stage: working.stage }
 }
 
-function answersSentRequestOf(working: StageUnderWork): {
-  readonly epicSlug: string
-  readonly job: 'answers-sent'
-  readonly stage: PlanningStage
-} {
-  return { epicSlug: working.epicSlug, job: 'answers-sent', stage: working.stage }
+function answersSentRequestOf(working: StageUnderWork): AgentRequestSnapshot {
+  return { job: 'answers-sent', stage: working.stage }
+}
+
+/**
+ * The line the run logs about a move. The person may have moved the epic on while the agent was
+ * writing, so the line says so when the epic no longer waited for the request the move answers.
+ */
+function servedLineOf(input: {
+  readonly served: string
+  readonly request: AgentRequestSnapshot
+  readonly requestCompleted: boolean
+}): string {
+  return input.requestCompleted
+    ? input.served
+    : `${input.served}, but the factory was not waiting on ${input.request.job} for ${input.request.stage}`
 }
 
 /**
@@ -285,23 +289,25 @@ function answersSentRequestOf(working: StageUnderWork): {
  */
 export async function writeOpeningRound(input: {
   readonly pending: StageWorkPending
-  readonly ports: StageWorkPorts
+  readonly commands: StageWorkCommands
   readonly stageWriting: StageWriting
 }): Promise<string> {
   const briefing = stageQuestionBriefingOf(input.pending)
   const questions = await input.stageWriting.openingQuestions(briefing)
-  await input.ports.publishQuestions.execute({
+  const request = stageMovedRequestOf(input.pending.working)
+  const { requestCompleted } = await input.commands.publishQuestions.execute({
     epicSlug: input.pending.working.epicSlug,
     stage: input.pending.working.stage,
     questions,
     firstAttempt: briefing.firstAttempt,
-    nowIso: input.ports.nowIso,
+    servedRequest: request,
+    nowIso: input.commands.nowIso,
   })
-  return servedAndCompleted(
-    input.ports,
-    stageMovedRequestOf(input.pending.working),
-    `asked ${input.pending.working.stage} of ${input.pending.working.epicSlug} its opening round`,
-  )
+  return servedLineOf({
+    served: `asked ${input.pending.working.stage} of ${input.pending.working.epicSlug} its opening round`,
+    request,
+    requestCompleted,
+  })
 }
 
 /**
@@ -311,20 +317,22 @@ export async function writeOpeningRound(input: {
  */
 export async function writeFollowUpRound(input: {
   readonly pending: StageWorkPending
-  readonly ports: StageWorkPorts
+  readonly commands: StageWorkCommands
   readonly followUps: readonly PlanningQuestion[]
 }): Promise<string> {
-  await input.ports.publishQuestions.execute({
+  const request = answersSentRequestOf(input.pending.working)
+  const { requestCompleted } = await input.commands.publishQuestions.execute({
     epicSlug: input.pending.working.epicSlug,
     stage: input.pending.working.stage,
     questions: [...input.pending.questions, ...input.followUps],
-    nowIso: input.ports.nowIso,
+    servedRequest: request,
+    nowIso: input.commands.nowIso,
   })
-  return servedAndCompleted(
-    input.ports,
-    stageMovedRequestOf(input.pending.working),
-    `asked ${input.pending.working.stage} of ${input.pending.working.epicSlug} a second round`,
-  )
+  return servedLineOf({
+    served: `asked ${input.pending.working.stage} of ${input.pending.working.epicSlug} a second round`,
+    request,
+    requestCompleted,
+  })
 }
 
 /**
@@ -345,25 +353,25 @@ export interface WrittenStageDraft {
  */
 export async function writeStageDraft(input: {
   readonly pending: StageWorkPending
-  readonly ports: StageWorkPorts
+  readonly commands: StageWorkCommands
   readonly stageWriting: StageWriting
 }): Promise<WrittenStageDraft> {
   const { epicSlug, docType, document } = input.pending.working
   const markdown = await input.stageWriting.stageDraft(answersBriefingOf(input.pending))
-  await input.ports.writeDocument.execute({
+  const request = answersSentRequestOf(input.pending.working)
+  const { requestCompleted } = await input.commands.writeDocument.execute({
     epicSlug,
     docType,
     markdown,
     expectedRevision: document.revision,
     status: 'draft',
-    nowIso: input.ports.nowIso,
+    servedRequest: request,
+    nowIso: input.commands.nowIso,
   })
-  const line = await servedAndCompleted(
-    input.ports,
-    answersSentRequestOf(input.pending.working),
-    `drafted ${docType} of ${epicSlug}`,
-  )
-  return { markdown, line }
+  return {
+    markdown,
+    line: servedLineOf({ served: `drafted ${docType} of ${epicSlug}`, request, requestCompleted }),
+  }
 }
 
 /**
@@ -375,7 +383,7 @@ export async function writeStageDraft(input: {
  */
 export async function writeStageMove(input: {
   readonly pending: StageWorkPending
-  readonly ports: StageWorkPorts
+  readonly commands: StageWorkCommands
   readonly stageWriting: StageWriting
 }): Promise<string> {
   switch (input.pending.move) {
@@ -384,7 +392,7 @@ export async function writeStageMove(input: {
     case 'follow-up round':
       return writeFollowUpRound({
         pending: input.pending,
-        ports: input.ports,
+        commands: input.commands,
         followUps: await input.stageWriting.followUpQuestions(followUpBriefingOf(input.pending)),
       })
     case 'draft':
@@ -407,7 +415,7 @@ function draftThinkingKeyOf(working: StageUnderWork): string {
 export interface NextStageMoveInput {
   readonly epicSlug: string
   readonly workspace: EpicWorkspaceQueryModel
-  readonly ports: StageWorkPorts
+  readonly commands: StageWorkCommands
   readonly stageWriting: StageWriting
   readonly thinking: StageThinking
 }
@@ -423,7 +431,7 @@ async function followUpRoundOrDraft(
   if (followUps.length === 0) {
     return draftMoveOf(input, pending)
   }
-  return writeFollowUpRound({ pending, ports: input.ports, followUps })
+  return writeFollowUpRound({ pending, commands: input.commands, followUps })
 }
 
 async function draftMoveOf(
@@ -435,10 +443,10 @@ async function draftMoveOf(
   }
   const draft = await writeStageDraft({
     pending,
-    ports: input.ports,
+    commands: input.commands,
     stageWriting: input.stageWriting,
   })
-  return standInProposalOfDraft({ pending, ports: input.ports, draft })
+  return standInProposalOfDraft({ pending, commands: input.commands, draft })
 }
 
 /**
@@ -452,13 +460,17 @@ export async function nextStageMove(input: NextStageMoveInput): Promise<string |
   const pending = pendingStageWorkOf({
     epicSlug: input.epicSlug,
     workspace: input.workspace,
-    stageInstructionsDirectory: input.ports.stageInstructionsDirectory,
+    stageInstructionsDirectory: input.commands.stageInstructionsDirectory,
   })
   if (pending === undefined) {
     return undefined
   }
   if (pending.move === 'opening round') {
-    return writeOpeningRound({ pending, ports: input.ports, stageWriting: input.stageWriting })
+    return writeOpeningRound({
+      pending,
+      commands: input.commands,
+      stageWriting: input.stageWriting,
+    })
   }
   if (pending.move === 'follow-up round') {
     return followUpRoundOrDraft(input, pending)

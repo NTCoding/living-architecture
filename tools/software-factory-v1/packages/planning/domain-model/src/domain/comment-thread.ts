@@ -3,30 +3,10 @@ import type {
   CommentMessageSnapshot,
   CommentThreadSnapshot,
   PlanningAuthorRole,
-  PlanningDocumentSnapshot,
   PlanningDocumentType,
   TextPassageAnchor,
-  ThreadAnchorState,
 } from '@software-factory/planning-published-language'
-
-const LINK_TARGET = /\]\([^()]*\)/gu
-const ORDERED_LIST_MARKER = /^[ \t]*\d+[.)]/gmu
-const NEITHER_LETTER_NOR_DIGIT = /[^\p{L}\p{N}]+/gu
-
-function lettersAndDigitsOf(text: string): string {
-  return text.replaceAll(NEITHER_LETTER_NOR_DIGIT, '')
-}
-
-function resolveAnchorState(markdown: string, anchor: TextPassageAnchor): ThreadAnchorState {
-  if (markdown.includes(anchor.quote)) {
-    return 'attached'
-  }
-  const quoted = lettersAndDigitsOf(anchor.quote)
-  const written = lettersAndDigitsOf(
-    markdown.replaceAll(LINK_TARGET, ']').replaceAll(ORDERED_LIST_MARKER, ''),
-  )
-  return quoted.length > 0 && written.includes(quoted) ? 'attached' : 'detached'
-}
+import { PassageAnchor } from './passage-anchor'
 
 function readMarkOfWriter(message: {
   readonly author: PlanningAuthorRole
@@ -43,6 +23,14 @@ export class CommentThread {
 
   static fromSnapshot(snapshot: CommentThreadSnapshot): CommentThread {
     return new CommentThread(snapshot)
+  }
+
+  get id(): string {
+    return this.snapshot.id
+  }
+
+  isOpen(): boolean {
+    return this.snapshot.status === 'open'
   }
 
   static fromNewThread(input: {
@@ -127,7 +115,7 @@ export class CommentThread {
   }
 
   reconcileWithMarkdown(markdown: string, nowIso: string): CommentThread {
-    const nextAnchorState = resolveAnchorState(markdown, this.snapshot.anchor)
+    const nextAnchorState = PassageAnchor.fromSnapshot(this.snapshot.anchor).stateIn(markdown)
     if (nextAnchorState === this.snapshot.anchorState) {
       return this
     }
@@ -140,41 +128,5 @@ export class CommentThread {
 
   toSnapshot(): CommentThreadSnapshot {
     return this.snapshot
-  }
-}
-
-/** @riviere-role value-object */
-export class CommentThreadCollection {
-  declare private readonly brand: 'CommentThreadCollection'
-
-  private constructor(private readonly items: readonly CommentThread[]) {}
-
-  static fromThreads(items: readonly CommentThread[]): CommentThreadCollection {
-    return new CommentThreadCollection(items)
-  }
-
-  reconcileWithDocument(input: {
-    readonly document: PlanningDocumentSnapshot
-    readonly nowIso: string
-  }): {
-    readonly threads: readonly CommentThread[]
-    readonly detachedThreadIds: readonly string[]
-  } {
-    const detachedThreadIds: string[] = []
-    const updated = this.items.map((thread) => {
-      const current = thread.toSnapshot()
-      if (current.docType !== input.document.docType) {
-        return thread
-      }
-      const reconciled = thread.reconcileWithMarkdown(input.document.markdown, input.nowIso)
-      if (
-        current.anchorState !== 'detached' &&
-        reconciled.toSnapshot().anchorState === 'detached'
-      ) {
-        detachedThreadIds.push(current.id)
-      }
-      return reconciled
-    })
-    return { threads: updated, detachedThreadIds }
   }
 }
