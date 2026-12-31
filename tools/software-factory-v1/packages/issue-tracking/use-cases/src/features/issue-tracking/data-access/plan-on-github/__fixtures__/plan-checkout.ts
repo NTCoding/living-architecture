@@ -15,19 +15,17 @@ import {
 } from '../../../../../node'
 
 const PLANS_PATH = 'planning/PRDs'
+const FIRST_STORED_AT = Date.parse('2026-12-31T10:15:30.000Z')
 
-export const EPIC = {
-  epicSlug: 'invoice-export',
-  epicCode: 'EP-7',
-  epicTitle: 'Invoice export',
-}
+export const EPIC_SLUG = 'invoice-export'
 
-export const REPOSITORY_PATH_OF_PLAN = `${PLANS_PATH}/${EPIC.epicSlug}`
+export const REPOSITORY_PATH_OF_PLAN = `${PLANS_PATH}/${EPIC_SLUG}`
 
 /** A checkout with a factory in it, and the stand-in for the GitHub repository it came from. */
 export class PlanCheckout {
   private readonly root = mkdtempSync(path.join(tmpdir(), 'sf-plan-on-github-'))
   private records: StandInGhRecords = createCanonicalIssueFixtures()
+  private millisecondsPassed = 0
   private readonly github = new GitHubCliFilesClient(
     new StandInGh({
       read: () => this.records,
@@ -47,13 +45,13 @@ export class PlanCheckout {
   }
 
   write(fileName: string, contents: string): void {
-    const filePath = path.join(this.plansDirectory(), EPIC.epicSlug, fileName)
+    const filePath = path.join(this.plansDirectory(), EPIC_SLUG, fileName)
     mkdirSync(path.dirname(filePath), { recursive: true })
     writeFileSync(filePath, contents)
   }
 
   delete(fileName: string): void {
-    rmSync(path.join(this.plansDirectory(), EPIC.epicSlug, fileName))
+    rmSync(path.join(this.plansDirectory(), EPIC_SLUG, fileName))
   }
 
   query(): GetPlanOnGitHub {
@@ -63,11 +61,15 @@ export class PlanCheckout {
   }
 
   storage(): PlanPullRequestStorage {
-    return new PlanPullRequestStorage(
-      this.github,
-      new PlanDirectory(this.plansDirectory()),
-      () => new Date('2026-12-31T10:15:30.000Z'),
+    return new PlanPullRequestStorage(this.github, new PlanDirectory(this.plansDirectory()), () =>
+      this.laterEachTime(),
     )
+  }
+
+  private laterEachTime(): Date {
+    const instant = new Date(FIRST_STORED_AT + this.millisecondsPassed)
+    this.millisecondsPassed += 1
+    return instant
   }
 
   pullRequestTitles(): readonly string[] {

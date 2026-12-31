@@ -58,7 +58,7 @@ function composePlansOnGitHub(gh: GitHubCommandRunner, artifactsDirectory: strin
   const pullRequests = new PlanPullRequestStorage(github, plans, () => new Date())
   return {
     getPlanOnGitHub: new GetPlanOnGitHub(new PlanOnGitHubLoader(github, plans)),
-    storePlan: (plan) => pullRequests.store(plan),
+    storePlan: (epicSlug) => pullRequests.store(epicSlug),
   }
 }
 

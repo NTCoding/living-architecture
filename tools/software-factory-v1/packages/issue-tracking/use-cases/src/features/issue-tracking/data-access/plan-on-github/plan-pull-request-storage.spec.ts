@@ -1,8 +1,8 @@
 import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-published-language'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { GitHubCliFilesClient } from '../../../../index'
-import { PlanDirectory, PlanPullRequestStorage } from '../../../../node'
-import { EPIC, PlanCheckout, REPOSITORY_PATH_OF_PLAN } from './__fixtures__/plan-checkout'
+import { PlanDirectory, PlanPullRequestStorage, PlanWithoutDocumentsError } from '../../../../node'
+import { EPIC_SLUG, PlanCheckout, REPOSITORY_PATH_OF_PLAN } from './__fixtures__/plan-checkout'
 
 const BRANCH = 'plan/invoice-export/20261231T101530000'
 const held: { checkout: PlanCheckout | undefined } = { checkout: undefined }
@@ -24,10 +24,10 @@ describe('PlanPullRequestStorage', () => {
   })
 
   it('opens a pull request with every file of the plan', async () => {
-    await checkout().storage().store(EPIC)
+    await checkout().storage().store(EPIC_SLUG)
 
     expect(checkout().pullRequestTitles()).toStrictEqual([
-      'docs(planning): put the plan of EP-7 on main',
+      'docs(planning): put the plan of invoice-export on main',
     ])
     expect(checkout().filesOnBranch(BRANCH)).toStrictEqual([
       `${REPOSITORY_PATH_OF_PLAN}/prd.md`,
@@ -38,17 +38,17 @@ describe('PlanPullRequestStorage', () => {
   it("leaves out the files in which an agent keeps an answer that it didn't hand in", async () => {
     checkout().write('.agent-answer.md', 'unfinished')
 
-    await checkout().storage().store(EPIC)
+    await checkout().storage().store(EPIC_SLUG)
 
     expect(checkout().filesOnBranch(BRANCH)).toHaveLength(2)
   })
 
   it('puts a later version in the same pull request', async () => {
-    await checkout().storage().store(EPIC)
+    await checkout().storage().store(EPIC_SLUG)
     checkout().write('delivery.md', '# Delivery plan\n')
     checkout().delete('questions/prd.yml')
 
-    await checkout().storage().store(EPIC)
+    await checkout().storage().store(EPIC_SLUG)
 
     expect(checkout().pullRequestTitles()).toHaveLength(1)
     expect(checkout().filesOnBranch(BRANCH)).toStrictEqual([
@@ -57,11 +57,30 @@ describe('PlanPullRequestStorage', () => {
     ])
   })
 
+  it('opens one pull request when 2 requests store the same new plan at the same moment', async () => {
+    const storage = checkout().storage()
+
+    await Promise.all([storage.store(EPIC_SLUG), storage.store(EPIC_SLUG)])
+
+    expect(checkout().pullRequestTitles()).toHaveLength(1)
+  })
+
+  it('stores a plan after an earlier request for the same plan failed', async () => {
+    const storage = checkout().storage()
+    checkout().delete('prd.md')
+    await expect(storage.store(EPIC_SLUG)).rejects.toThrow(PlanWithoutDocumentsError)
+    checkout().write('prd.md', '# Invoice export\n')
+
+    await storage.store(EPIC_SLUG)
+
+    expect(checkout().pullRequestTitles()).toHaveLength(1)
+  })
+
   it('opens nothing when main already has the plan', async () => {
-    await checkout().storage().store(EPIC)
+    await checkout().storage().store(EPIC_SLUG)
     checkout().mergePullRequest()
 
-    await checkout().storage().store(EPIC)
+    await checkout().storage().store(EPIC_SLUG)
 
     expect(checkout().branchNames()).toStrictEqual(['main'])
   })
@@ -73,15 +92,13 @@ describe('PlanPullRequestStorage', () => {
     })
 
     await expect(
-      new PlanPullRequestStorage(github, plans, () => new Date()).store(EPIC),
+      new PlanPullRequestStorage(github, plans, () => new Date()).store(EPIC_SLUG),
     ).rejects.toThrow(IssueTrackerUnavailableError)
   })
 
-  it('refuses an epic without documents', async () => {
-    await expect(
-      checkout()
-        .storage()
-        .store({ ...EPIC, epicSlug: 'nothing-yet' }),
-    ).rejects.toThrow('The epic "nothing-yet" has no documents to put on GitHub.')
+  it('throws PlanWithoutDocumentsError for an epic without documents', async () => {
+    await expect(checkout().storage().store('nothing-yet')).rejects.toThrow(
+      'The epic "nothing-yet" has no documents to put on GitHub.',
+    )
   })
 })

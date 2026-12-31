@@ -28,6 +28,34 @@ const commitSchema = z.object({
   }),
 })
 
+/** @riviere-role external-client-model */
+export interface StandInGhCommit {
+  readonly branchName: string
+  readonly expectedHead: string
+  readonly added: StandInGhBranch['files']
+  readonly deletedPaths: readonly string[]
+}
+
+/**
+ * @riviere-role external-client-service
+ * The commit in a request to GitHub, with the git ids of the files that it adds.
+ */
+export async function readStandInGhCommit(request: string | undefined): Promise<StandInGhCommit> {
+  const { branch, expectedHeadOid, fileChanges } = commitSchema.parse(JSON.parse(String(request)))
+    .variables.input
+  return {
+    branchName: branch.branchName,
+    expectedHead: expectedHeadOid,
+    added: await Promise.all(
+      fileChanges.additions.map(async ({ path, contents }) => ({
+        path,
+        id: await gitBlobIdOf(bytesOf(contents)),
+      })),
+    ),
+    deletedPaths: fileChanges.deletions.map((file) => file.path),
+  }
+}
+
 /**
  * @riviere-role external-client-service
  * The branches of the stand-in for gh. It knows the files of a branch by their git ids only, because
@@ -73,23 +101,15 @@ export class StandInGhBranches {
   }
 
   /** The branches after a commit, or nothing when the branch isn't on the commit it expects. */
-  async withCommit(request: string | undefined): Promise<StandInGhBranches | undefined> {
-    const { branch, expectedHeadOid, fileChanges } = commitSchema.parse(JSON.parse(String(request)))
-      .variables.input
-    if (this.at(expectedHeadOid).length === 0) {
+  withCommit(commit: StandInGhCommit): StandInGhBranches | undefined {
+    if (this.at(commit.expectedHead).length === 0) {
       return undefined
     }
-    const added = await Promise.all(
-      fileChanges.additions.map(async ({ path, contents }) => ({
-        path,
-        id: await gitBlobIdOf(bytesOf(contents)),
-      })),
-    )
-    const replaced = new Set([...added, ...fileChanges.deletions].map((file) => file.path))
-    return this.withChanged(branch.branchName, (before) => ({
+    const replaced = new Set([...commit.added.map((file) => file.path), ...commit.deletedPaths])
+    return this.withChanged(commit.branchName, (before) => ({
       ...before,
       head: `${before.head}+`,
-      files: [...before.files.filter((file) => !replaced.has(file.path)), ...added],
+      files: [...before.files.filter((file) => !replaced.has(file.path)), ...commit.added],
     }))
   }
 
