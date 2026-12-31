@@ -128,7 +128,10 @@ function RunGanttTimeline({
 
 function RunVerdictsStrip({
   verdicts,
-}: Readonly<{ readonly verdicts: readonly ReviewerVerdict[] }>): ReactElement {
+}: Readonly<{ readonly verdicts: readonly ReviewerVerdict[] }>): ReactElement | null {
+  if (verdicts.length === 0) {
+    return null
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--cad-line-soft)] pt-3">
       <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase">

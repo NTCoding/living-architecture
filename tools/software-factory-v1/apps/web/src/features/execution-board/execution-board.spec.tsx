@@ -187,6 +187,15 @@ describe('RunDetailsPage', () => {
     expect(await screen.findByText(/Run waiting for input/i)).toBeInTheDocument()
   })
 
+  it('leaves the reviewers line out while no reviewer has looked at the run', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
+
+    expect(await screen.findByText('This run is queued')).toBeInTheDocument()
+    expect(screen.queryByText('Reviewers:')).toBeNull()
+  })
+
   it('names a queued run after its ticket showing the unstarted queued banner', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
