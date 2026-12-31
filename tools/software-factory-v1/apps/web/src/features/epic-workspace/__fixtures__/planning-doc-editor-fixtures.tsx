@@ -31,6 +31,7 @@ export function renderPlanningDocEditor(document: PlanningDocumentSnapshot): voi
       expanded={false}
       onNotifyAgent={ignorePassageTops}
       onPassageTopsChange={ignorePassageTops}
+      onRevisionShown={ignorePassageTops}
       onMarkDirty={ignorePassageTops}
       onSaveMarkdown={async () => 'revision-saved'}
       onReloadLatest={async () => undefined}

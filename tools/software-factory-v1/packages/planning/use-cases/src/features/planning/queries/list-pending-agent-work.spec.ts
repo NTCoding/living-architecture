@@ -82,7 +82,7 @@ describe('ListPendingAgentWork', () => {
   it('returns stage-moved work for the stage an epic moved to', async () => {
     const { epics, listPendingAgentWork } = setupStack()
     const created = await new CreateEpic(epics).execute(NEW_EPIC)
-    await new WritePlanningDocument(epics).execute({
+    const drafted = await new WritePlanningDocument(epics).execute({
       epicSlug: created.epic.slug,
       docType: 'problem-definition',
       markdown: '# Live Agent Loop\n\n## Summary\n\nReady.',
@@ -93,6 +93,7 @@ describe('ListPendingAgentWork', () => {
     await new TransitionEpicStage(epics).execute({
       epicSlug: created.epic.slug,
       action: 'approve-draft',
+      readRevision: drafted.document.revision,
       nowIso: '2026-12-03T12:02:00.000Z',
     })
     await new TransitionEpicStage(epics).execute({

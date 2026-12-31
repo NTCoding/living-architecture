@@ -1,15 +1,12 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   FilesystemReadError,
-  FilesystemRemovalError,
-  attemptFilesystemTextFileRemoval,
   listFilesystemDirectory,
   readFilesystemTextFile,
   requireFilesystemTextFileWithTimestamp,
-  withFilesystemDirectoryLock,
   writeFilesystemTextFileAtomically,
 } from './node-fs-client'
 
@@ -44,6 +41,12 @@ describe('readFilesystemTextFile', () => {
     const directory = await createTemporaryDirectory()
 
     expect(await readFilesystemTextFile(join(directory, 'absent.md'))).toBeNull()
+  })
+
+  it('throws the filesystem error for a path that cannot be read as a file', async () => {
+    const directory = await createTemporaryDirectory()
+
+    await expect(readFilesystemTextFile(directory)).rejects.toThrow(/EISDIR/u)
   })
 })
 
@@ -104,68 +107,5 @@ describe('listFilesystemDirectory', () => {
     const directory = await createTemporaryDirectory()
 
     expect(await listFilesystemDirectory(join(directory, 'absent'))).toStrictEqual([])
-  })
-})
-
-describe('attemptFilesystemTextFileRemoval', () => {
-  it('removes the file', async () => {
-    const directory = await createTemporaryDirectory()
-    const filePath = join(directory, 'notes.md')
-    await writeFile(filePath, '# Notes\n', 'utf8')
-
-    expect(await attemptFilesystemTextFileRemoval(filePath)).toBeNull()
-
-    expect(await listFilesystemDirectory(directory)).toStrictEqual([])
-  })
-
-  it('returns no failure for a file that does not exist', async () => {
-    const directory = await createTemporaryDirectory()
-
-    expect(await attemptFilesystemTextFileRemoval(join(directory, 'absent.md'))).toBeNull()
-  })
-
-  it('returns FilesystemRemovalError for a file that the filesystem refused to remove', async () => {
-    const directory = await createTemporaryDirectory()
-    await writeFile(join(directory, 'notes.md'), '# Notes\n', 'utf8')
-    await chmod(directory, 0o500)
-
-    try {
-      expect(await attemptFilesystemTextFileRemoval(join(directory, 'notes.md'))).toBeInstanceOf(
-        FilesystemRemovalError,
-      )
-    } finally {
-      await chmod(directory, 0o700)
-    }
-  })
-})
-
-describe('withFilesystemDirectoryLock', () => {
-  it('runs the work once another holder releases the lock', async () => {
-    const directory = await createTemporaryDirectory()
-    const lockPath = join(directory, '.sample.epic.lock')
-    await writeFile(lockPath, '', 'utf8')
-    setTimeout(() => {
-      void rm(lockPath, { force: true })
-    }, 20)
-
-    const result = await withFilesystemDirectoryLock(directory, '.sample.epic.lock', () =>
-      Promise.resolve('acquired'),
-    )
-
-    expect(result).toBe('acquired')
-  })
-
-  it('rejects with EEXIST when the lock is still taken after the last retry', async () => {
-    const directory = await createTemporaryDirectory()
-    await writeFile(join(directory, '.sample.epic.lock'), '', 'utf8')
-
-    await expect(
-      withFilesystemDirectoryLock(
-        directory,
-        '.sample.epic.lock',
-        () => Promise.resolve('unreachable'),
-        1,
-      ),
-    ).rejects.toThrow(/EEXIST/)
   })
 })

@@ -1,7 +1,7 @@
 import type { PlanningQuestion, PlanningStage } from '@software-factory/planning-published-language'
 import { draftMarkdown } from './draft-markdown'
-import { followUpQuestions } from './mock-agent-questions'
 import { stageQuestionScript } from './mock-agent-question-scripts'
+import { followUpQuestions } from './stand-in-follow-up-questions'
 import type { StageDraftBriefing, StageFollowUpBriefing, StageWriting } from './stage-writing'
 
 export class StageThatAsksNothing extends Error {

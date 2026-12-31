@@ -1,19 +1,17 @@
 import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { MastraSqliteReadError } from './mastra-sqlite-error'
+import { parseMastraMessages, type MastraMessageRecord } from './mastra-message'
 import {
   parseMastraAgentTokens,
-  parseMastraMessages,
   parseMastraSpans,
   parseMastraThreadIds,
-  parseMastraWorkflowRuns,
   type MastraAgentTokensRecord,
-  type MastraMessageRecord,
   type MastraSpanRecord,
   type MastraSpanType,
   type MastraSpanWindow,
-  type MastraWorkflowRunRecord,
-} from './mastra-sqlite-model'
+} from './mastra-span'
+import { MastraSqliteReadError } from './mastra-sqlite-read-error'
+import { parseMastraWorkflowRuns, type MastraWorkflowRunRecord } from './mastra-workflow-run'
 
 const SPAN_COLUMNS = `spanId, spanType, name, startedAt, endedAt, threadId, errorPreview`
 

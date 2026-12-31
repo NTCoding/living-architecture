@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentPresenceBeaconIn, presenceFilePathIn } from './agent-connect'
 import { makeTempDir, removeTempDirectories } from './agent-connect-fixtures'
+import { agentPresenceBeaconIn, presenceFilePathIn } from './agent-presence-beacon'
 
 const PRESENCE_SEEN_AT = Date.parse('2026-12-05T23:14:07.000Z')
 

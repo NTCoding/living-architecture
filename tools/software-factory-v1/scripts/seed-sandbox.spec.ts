@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { RecordedRunLoader } from '@software-factory/execution-telemetry-use-cases'
 import {
   MastraSqliteClient,
-  MastraSqliteTelemetryLoader,
+  MastraSqliteTelemetryStorageClient,
 } from '@software-factory/execution-telemetry-use-cases/node'
 import {
   MissingSandboxDirectoryValue,
@@ -18,9 +19,11 @@ function temporaryDirectory(): string {
   return mkdtempSync(path.join(tmpdir(), 'sf-seed-sandbox-'))
 }
 
-function seededTelemetry(): MastraSqliteTelemetryLoader {
+function seededTelemetry(): RecordedRunLoader {
   const { telemetryDatabasePath } = seedSandboxIn(temporaryDirectory())
-  return new MastraSqliteTelemetryLoader(new MastraSqliteClient(telemetryDatabasePath))
+  return new RecordedRunLoader(
+    new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(telemetryDatabasePath)),
+  )
 }
 
 describe('sandboxPathsIn', () => {

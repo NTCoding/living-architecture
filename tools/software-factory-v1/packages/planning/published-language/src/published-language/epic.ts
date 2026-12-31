@@ -9,6 +9,7 @@ import {
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const CODE_PATTERN = /^EP-\d+$/
+const CODE_PREFIX = 'EP-'
 
 /** @riviere-role domain-error */
 export class InvalidPlanningIdentifierError extends Error {
@@ -77,7 +78,15 @@ export class EpicCode {
         `Epic code number must be a positive integer, received ${sequenceNumber}.`,
       )
     }
-    return new EpicCode(`EP-${sequenceNumber}`)
+    return new EpicCode(`${CODE_PREFIX}${sequenceNumber}`)
+  }
+
+  static fromFirstFreeAfter(taken: readonly EpicCode[]): EpicCode {
+    return EpicCode.fromNumber(Math.max(0, ...taken.map((code) => code.sequenceNumber())) + 1)
+  }
+
+  private sequenceNumber(): number {
+    return Number.parseInt(this.value.slice(CODE_PREFIX.length), 10)
   }
 
   toString(): string {

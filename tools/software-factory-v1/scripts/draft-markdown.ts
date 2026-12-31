@@ -1,10 +1,6 @@
 import type { PlanningQuestion, PlanningStage } from '@software-factory/planning-published-language'
-import {
-  answerTo,
-  asSentence,
-  firstSentenceOf,
-  withoutTrailingPunctuation,
-} from './mock-agent-questions'
+import { asSentence, firstSentenceOf, withoutTrailingPunctuation } from './sentence-text'
+import { answerTo } from './stand-in-follow-up-questions'
 
 const MILESTONE_ANSWERS_QUESTION_ID = 'q-milestones'
 const DELIVERABLE_QUESTION_IDS = ['q-acceptance', 'q-order', 'q-cut'] as const

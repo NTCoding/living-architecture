@@ -2,10 +2,13 @@ import { Epic } from '@software-factory/planning-domain-model'
 import {
   computeEpicRecordRevision,
   StorageDuplicateEpicError,
+  StorageEpicCodeTakenError,
+  StorageMissingEpicError,
   StorageRevisionConflictError,
   type PlanningStorageClient,
 } from './planning-storage-client'
 import { DuplicateEpicError } from './duplicate-epic-error'
+import { EpicCodeTakenError } from './epic-code-taken-error'
 import { EpicNotFoundError } from './epic-not-found-error'
 import { EpicRevisionConflictError } from './epic-revision-conflict-error'
 
@@ -51,6 +54,9 @@ export class EpicRepository {
       if (error instanceof StorageDuplicateEpicError) {
         throw new DuplicateEpicError(epic.toSnapshot().slug)
       }
+      if (error instanceof StorageEpicCodeTakenError) {
+        throw new EpicCodeTakenError(epic.toSnapshot().code)
+      }
       throw error
     }
   }
@@ -75,6 +81,9 @@ export class EpicRepository {
     } catch (error) {
       if (error instanceof StorageRevisionConflictError) {
         throw new EpicRevisionConflictError(error.expectedRevision, error.actualRevision)
+      }
+      if (error instanceof StorageMissingEpicError) {
+        throw new EpicNotFoundError(epic.toSnapshot().slug)
       }
       throw error
     }

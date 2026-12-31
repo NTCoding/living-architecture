@@ -16,12 +16,11 @@ import {
 import type { Context } from 'hono'
 import { z } from 'zod'
 import { readThreadParameters, threadFailureResponse } from './thread-responses'
+import { readRequiredParameter, readValidatedBody } from '../../../../infra/http/http-requests'
 import {
   notFoundResponse,
   okResponse,
   readOnlyResponse,
-  readRequiredParameter,
-  readValidatedBody,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 

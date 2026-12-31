@@ -151,6 +151,17 @@ describe('usePlanningDraft', () => {
     expect(result.current.markdown).toBe(CHANGED_ELSEWHERE.markdown)
   })
 
+  it('shows the revision that its own save became', async () => {
+    const { result } = openDraft(vi.fn(async () => 'revision-2'))
+
+    await act(async () => {
+      result.current.edit(bodyOf('My words.\n'))
+      await result.current.save()
+    })
+
+    expect(result.current.revision).toBe('revision-2')
+  })
+
   it('saves unsaved words when the page closes', async () => {
     const save = vi.fn(async () => 'revision-2')
     const { result, unmount } = openDraft(save)

@@ -1,4 +1,6 @@
 import type {
+  AgentFirstAttempt,
+  AgentRequestSnapshot,
   PlanningQuestion,
   PlanningStage,
   PlanningStageQuestions,
@@ -10,12 +12,16 @@ export interface PublishPlanningStageQuestionsInput {
   readonly epicSlug: string
   readonly stage: PlanningStage
   readonly questions: readonly PlanningQuestion[]
+  readonly firstAttempt?: AgentFirstAttempt | undefined
+  /** The request this change answers. The epic completes it in the same save. */
+  readonly servedRequest?: AgentRequestSnapshot | undefined
   readonly nowIso?: string
 }
 
 /** @riviere-role command-use-case-result */
 export interface PublishPlanningStageQuestionsResult {
   readonly stageQuestions: PlanningStageQuestions
+  readonly requestCompleted: boolean
 }
 
 /** @riviere-role command-use-case */
@@ -30,9 +36,12 @@ export class PublishPlanningStageQuestions {
     const stageQuestions = epic.publishStageQuestions({
       stage: input.stage,
       questions: input.questions,
+      firstAttempt: input.firstAttempt,
       nowIso,
     })
+    const requestCompleted =
+      input.servedRequest !== undefined && epic.completeAgentRequest(input.servedRequest)
     await this.epics.save(epic)
-    return { stageQuestions }
+    return { stageQuestions, requestCompleted }
   }
 }

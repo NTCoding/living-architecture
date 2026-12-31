@@ -3,7 +3,7 @@ import {
   RunId,
   type RunSpansAndTokens,
 } from '@software-factory/execution-telemetry-published-language'
-import type { RunSpansReader } from './execution-telemetry-snapshot'
+import type { RecordedRunLoader } from '../data-access/execution-telemetry/recorded-run-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetRunSpansAndTokensInput {
@@ -17,11 +17,11 @@ export interface RunSpansAndTokensQueryModel {
 
 /** @riviere-role query-model-use-case */
 export class GetRunSpansAndTokens {
-  constructor(private readonly telemetry: RunSpansReader) {}
+  constructor(private readonly loader: RecordedRunLoader) {}
 
   async execute(input: GetRunSpansAndTokensInput): Promise<RunSpansAndTokensQueryModel> {
     const id = RunId.parse(input.runId).toString()
-    const { spansAndTokens } = await this.telemetry.loadRunSpansAndTokens(id)
+    const { spansAndTokens } = await this.loader.loadRunSpansAndTokens(id)
     if (spansAndTokens === null) {
       throw new ExecutionRunNotFoundError(id)
     }

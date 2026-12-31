@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
+import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import type { EpicSummary } from '@software-factory/planning-published-language'
+import { describe, expect, it, vi } from 'vitest'
+import type { BoardSources } from '../../queries/board-sources'
 import { BoardSourceLoader } from './board-source-loader'
 
 class IssueResolutionError extends Error {
@@ -8,176 +12,201 @@ class IssueResolutionError extends Error {
   }
 }
 
+const EPIC: EpicSummary = {
+  slug: 'extraction-workflows',
+  code: 'EP-13',
+  title: 'Extraction workflows',
+  summary: 'Rebuild an extracted graph.',
+  stage: 'planning-complete',
+  archiveState: 'active',
+  openThreadCount: 0,
+  unreadAgentEditCount: 0,
+  activeDocType: 'prd',
+  githubIssueNumbers: [405, 422],
+  updatedAt: '2026-11-30T09:51:14.287Z',
+}
+
+const RUN: ExecutionRunSummary = {
+  runId: 'run-422',
+  issueNumber: 422,
+  epicSlug: 'extraction-workflows',
+  title: 'Run',
+  status: 'queued',
+  boardColumn: 'queued',
+  totalDurationSeconds: 10,
+  hasAnomaly: false,
+  steps: [],
+  verdicts: [],
+  updatedAt: '2026-11-30T09:00:00.000Z',
+}
+
+const TICKET: TrackedTicket = {
+  number: 405,
+  title: 'Found',
+  state: 'closed',
+  url: 'https://example.test/issues/405',
+  labels: [],
+  updatedAt: '2026-11-30T09:00:00.000Z',
+}
+
+async function listTicketsWithout422(
+  numbers: readonly number[],
+): Promise<readonly TrackedTicket[]> {
+  if (numbers.includes(422)) {
+    throw new IssueResolutionError('Could not resolve to an issue')
+  }
+  return [TICKET].filter((ticket) => numbers.includes(ticket.number))
+}
+
+function createLoader(sources: Partial<BoardSources>): BoardSourceLoader {
+  return new BoardSourceLoader({
+    listEpicSummaries: async () => [],
+    listExecutionRuns: async () => [],
+    listTicketsByNumbers: async () => [],
+    listChangeRequestsForTickets: async () => [],
+    ...sources,
+  })
+}
+
 describe('BoardSourceLoader', () => {
-  it('skips issue tracker lookups when neither epics nor runs reference issue numbers', async () => {
-    const askedForTickets: (readonly number[])[] = []
-    const askedForChangeRequests: (readonly number[])[] = []
-    const loader = new BoardSourceLoader({
-      listEpicSummaries: async () => [],
-      listExecutionRuns: async () => [],
-      listTicketsByNumbers: async (numbers) => {
-        askedForTickets.push(numbers)
-        return []
-      },
-      listChangeRequestsForTickets: async (numbers) => {
-        askedForChangeRequests.push(numbers)
-        return []
-      },
+  describe('loadPlanningBoard', () => {
+    it('loads every epic', async () => {
+      const loader = createLoader({ listEpicSummaries: async () => [EPIC] })
+
+      expect(await loader.loadPlanningBoard()).toStrictEqual({ epics: [EPIC] })
     })
-
-    const board = await loader.loadBoardData()
-    const execution = await loader.loadExecutionBoardData()
-    const archive = await loader.loadShippedArchiveData()
-
-    expect(board.epics).toStrictEqual([])
-    expect(execution.runs).toStrictEqual([])
-    expect(archive.epics).toStrictEqual([])
-    expect([askedForTickets, askedForChangeRequests]).toStrictEqual([[], []])
   })
 
-  it('reports unresolved epic marker issues while retaining resolved tickets during individual resolution', async () => {
-    const reported: string[] = []
-    const loader = new BoardSourceLoader({
-      listEpicSummaries: async () => [
-        {
-          slug: 'ep',
-          code: 'EP-1',
-          title: 'Ep',
-          summary: 'S',
-          stage: 'planning-complete',
-          archiveState: 'active',
-          openThreadCount: 0,
-          unreadAgentEditCount: 0,
-          activeDocType: 'prd',
-          githubIssueNumbers: [405, 422],
-          updatedAt: '2026-11-30T09:51:14.287Z',
-        },
-      ],
-      listExecutionRuns: async () => [],
-      resolveTicketsIndividually: true,
-      reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
-      listTicketsByNumbers: async (numbers) => {
-        if (numbers.includes(422)) {
-          throw new IssueResolutionError('Could not resolve to an issue')
-        }
-        return [
-          {
-            number: 405,
-            title: 'Found',
-            state: 'closed',
-            url: 'https://example.test/issues/405',
-            labels: [],
-            updatedAt: '2026-11-30T09:00:00.000Z',
-          },
-        ]
-      },
-      listChangeRequestsForTickets: async () => [],
+  describe('loadAllEpicsBoard', () => {
+    it('requests the tickets of the given epics only', async () => {
+      const listTicketsByNumbers = vi.fn(async () => [TICKET])
+      const loader = createLoader({
+        listEpicSummaries: async () => [
+          EPIC,
+          { ...EPIC, slug: 'factory-ux', githubIssueNumbers: [501, 501] },
+        ],
+        listTicketsByNumbers,
+      })
+
+      await loader.loadAllEpicsBoard(['factory-ux'])
+
+      expect(listTicketsByNumbers.mock.calls).toStrictEqual([[[501]]])
     })
 
-    const data = await loader.loadBoardData()
-    await loader.loadBoardData(['missing'])
+    it('requests no tickets when no epic has an issue number', async () => {
+      const listTicketsByNumbers = vi.fn(async () => [TICKET])
+      const loader = createLoader({
+        listEpicSummaries: async () => [{ ...EPIC, githubIssueNumbers: [] }],
+        listTicketsByNumbers,
+      })
 
-    expect(data.tickets.map((ticket) => ticket.number)).toStrictEqual([405])
-    expect(reported).toStrictEqual([
-      "marker.yml githubIssueNumbers for epic 'ep' names GitHub issue 422, which this repository does not have.",
-    ])
+      await loader.loadAllEpicsBoard()
+
+      expect(listTicketsByNumbers).not.toHaveBeenCalled()
+    })
+
+    it('loads the tickets that exist when another ticket does not exist', async () => {
+      const loader = createLoader({
+        listEpicSummaries: async () => [EPIC],
+        listTicketsByNumbers: listTicketsWithout422,
+        resolveTicketsIndividually: true,
+      })
+
+      const { tickets } = await loader.loadAllEpicsBoard()
+
+      expect(tickets).toStrictEqual([TICKET])
+    })
+
+    it('reports the marker file that contains an issue number without an issue', async () => {
+      const reported: string[] = []
+      const loader = createLoader({
+        listEpicSummaries: async () => [EPIC],
+        listTicketsByNumbers: listTicketsWithout422,
+        resolveTicketsIndividually: true,
+        reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
+      })
+
+      await loader.loadAllEpicsBoard()
+
+      expect(reported).toStrictEqual([
+        "marker.yml githubIssueNumbers for epic 'extraction-workflows' names GitHub issue 422, which this repository does not have.",
+      ])
+    })
+
+    it('reports nothing when every ticket exists', async () => {
+      const reportUnresolvedIssueNumbers = vi.fn()
+      const loader = createLoader({
+        listEpicSummaries: async () => [{ ...EPIC, githubIssueNumbers: [405] }],
+        listTicketsByNumbers: listTicketsWithout422,
+        resolveTicketsIndividually: true,
+        reportUnresolvedIssueNumbers,
+      })
+
+      await loader.loadAllEpicsBoard()
+
+      expect(reportUnresolvedIssueNumbers).not.toHaveBeenCalled()
+    })
   })
 
-  it('tolerates unresolved issues silently when no reporter callback is configured', async () => {
-    const loader = new BoardSourceLoader({
-      listEpicSummaries: async () => [],
-      listExecutionRuns: async () => [
-        {
-          runId: 'run-422',
-          issueNumber: 422,
-          epicSlug: 'ep',
-          title: 'Run',
-          status: 'queued',
-          boardColumn: 'queued',
-          totalDurationSeconds: 10,
-          hasAnomaly: false,
-          steps: [],
-          verdicts: [],
-          updatedAt: '2026-11-30T09:00:00.000Z',
-        },
-      ],
-      resolveTicketsIndividually: true,
-      listTicketsByNumbers: async (numbers) => {
-        if (numbers.includes(422)) {
-          throw new IssueResolutionError('Could not resolve to an issue')
-        }
-        return []
-      },
-      listChangeRequestsForTickets: async () => [],
+  describe('loadExecutionBoard', () => {
+    it('requests the tickets of the runs of the given epic only', async () => {
+      const listTicketsByNumbers = vi.fn(async () => [TICKET])
+      const loader = createLoader({
+        listExecutionRuns: async () => [
+          RUN,
+          { ...RUN, runId: 'run-501', issueNumber: 501, epicSlug: 'factory-ux' },
+        ],
+        listTicketsByNumbers,
+      })
+
+      await loader.loadExecutionBoard('factory-ux')
+
+      expect(listTicketsByNumbers.mock.calls).toStrictEqual([[[501]]])
     })
 
-    const execution = await loader.loadExecutionBoardData()
+    it('loads the run of an issue that does not exist', async () => {
+      const loader = createLoader({
+        listExecutionRuns: async () => [RUN],
+        listTicketsByNumbers: listTicketsWithout422,
+        resolveTicketsIndividually: true,
+      })
 
-    expect(execution.tickets).toStrictEqual([])
+      expect(await loader.loadExecutionBoard()).toStrictEqual({
+        runs: [RUN],
+        tickets: [],
+        changeRequests: [],
+      })
+    })
+
+    it('reports a missing issue that no epic contains', async () => {
+      const reported: string[] = []
+      const loader = createLoader({
+        listExecutionRuns: async () => [RUN],
+        listTicketsByNumbers: listTicketsWithout422,
+        resolveTicketsIndividually: true,
+        reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
+      })
+
+      await loader.loadExecutionBoard()
+
+      expect(reported).toStrictEqual(['GitHub issue 422 does not exist in this repository.'])
+    })
   })
 
-  it('formats an unlinked missing issue without naming a marker file', async () => {
-    const reported: string[] = []
-    const loader = new BoardSourceLoader({
-      listEpicSummaries: async () => [],
-      listExecutionRuns: async () => [
-        {
-          runId: 'run-422',
-          issueNumber: 422,
-          epicSlug: 'ep',
-          title: 'Run',
-          status: 'queued',
-          boardColumn: 'queued',
-          totalDurationSeconds: 10,
-          hasAnomaly: false,
-          steps: [],
-          verdicts: [],
-          updatedAt: '2026-11-30T09:00:00.000Z',
-        },
-      ],
-      resolveTicketsIndividually: true,
-      reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
-      listTicketsByNumbers: async (numbers) => {
-        if (numbers.includes(422)) {
-          throw new IssueResolutionError('Could not resolve to an issue')
-        }
-        return []
-      },
-      listChangeRequestsForTickets: async () => [],
+  describe('loadShippedArchive', () => {
+    it('requests the tickets of shipped epics only', async () => {
+      const listTicketsByNumbers = vi.fn(async () => [TICKET])
+      const loader = createLoader({
+        listEpicSummaries: async () => [
+          EPIC,
+          { ...EPIC, slug: 'phase-12', archiveState: 'shipped', githubIssueNumbers: [380] },
+        ],
+        listTicketsByNumbers,
+      })
+
+      await loader.loadShippedArchive()
+
+      expect(listTicketsByNumbers.mock.calls).toStrictEqual([[[380]]])
     })
-
-    await loader.loadExecutionBoardData()
-
-    expect(reported).toStrictEqual(['GitHub issue 422 does not exist in this repository.'])
-  })
-
-  it('reports nothing when all individually resolved tickets succeed', async () => {
-    const reported: string[] = []
-    const loader = new BoardSourceLoader({
-      listEpicSummaries: async () => [
-        {
-          slug: 'ep',
-          code: 'EP-1',
-          title: 'Ep',
-          summary: 'S',
-          stage: 'planning-complete',
-          archiveState: 'shipped',
-          openThreadCount: 0,
-          unreadAgentEditCount: 0,
-          activeDocType: 'prd',
-          githubIssueNumbers: [405],
-          updatedAt: '2026-11-30T09:51:14.287Z',
-        },
-      ],
-      listExecutionRuns: async () => [],
-      resolveTicketsIndividually: true,
-      reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
-      listTicketsByNumbers: async () => [],
-      listChangeRequestsForTickets: async () => [],
-    })
-
-    await loader.loadShippedArchiveData()
-
-    expect(reported).toStrictEqual([])
   })
 })

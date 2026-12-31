@@ -34,6 +34,14 @@ const DRAFT_THAT_CLAIMS_APPROVAL = [
 
 const DRAFT = ['# Problem Definition: Cross-Repo Graph Linking', '', '## Who'].join('\n')
 
+const ANSWERS_SENT = { job: 'answers-sent', stage: 'problem-definition' } as const
+
+async function requestAgentWork(epics: EpicRepository): Promise<void> {
+  const epic = await epics.loadBySlug(EPIC_SLUG)
+  epic.requestAgentWork(ANSWERS_SENT)
+  await epics.save(epic)
+}
+
 async function readTheProblemDefinition(documentLoader: PlanningDocumentLoader) {
   const { document } = await new ReadPlanningDocument(documentLoader).execute({
     epicSlug: EPIC_SLUG,
@@ -45,7 +53,7 @@ async function readTheProblemDefinition(documentLoader: PlanningDocumentLoader) 
 async function writeTheProblemDefinition(
   { epics, documentLoader }: ReturnType<typeof setupStack>,
   markdown: string,
-  options: Pick<WritePlanningDocumentInput, 'status' | 'nowIso'> = {
+  options: Pick<WritePlanningDocumentInput, 'status' | 'servedRequest' | 'nowIso'> = {
     status: 'draft',
     nowIso: '2026-11-30T09:10:00.000Z',
   },
@@ -114,5 +122,32 @@ describe('WritePlanningDocument', () => {
     })
     const row = workspace.stageRail.find((candidate) => candidate.stage === 'problem-definition')
     expect(row?.phase).toStrictEqual({ status: 'drafting' })
+  })
+
+  it('completes the request that the draft answers', async () => {
+    const stack = setupStack()
+    await requestAgentWork(stack.epics)
+
+    const written = await writeTheProblemDefinition(stack, DRAFT, {
+      status: 'draft',
+      servedRequest: ANSWERS_SENT,
+      nowIso: '2026-11-30T09:10:00.000Z',
+    })
+
+    expect(written.requestCompleted).toBe(true)
+  })
+
+  it('removes the request that the draft answers in the same save', async () => {
+    const stack = setupStack()
+    await requestAgentWork(stack.epics)
+
+    await writeTheProblemDefinition(stack, DRAFT, {
+      status: 'draft',
+      servedRequest: ANSWERS_SENT,
+      nowIso: '2026-11-30T09:10:00.000Z',
+    })
+
+    const epic = await stack.epics.loadBySlug(EPIC_SLUG)
+    expect(epic.toAgentRequestSnapshots()).not.toContainEqual(ANSWERS_SENT)
   })
 })

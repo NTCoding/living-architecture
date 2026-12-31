@@ -1,91 +1,76 @@
 import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-published-language'
-import type { EpicListQueryModel } from '@software-factory/planning-use-cases'
-import type { EpicSummary } from '@software-factory/planning-published-language'
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { EPIC, RUN, TICKET, createIssueTracker } from './__fixtures__/board-entrypoint-input'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import {
+  MISSING_ISSUE_LINE,
+  createBoardEntrypointInput,
+  issueTracker,
+} from './__fixtures__/board-entrypoint-input'
 import { createAllEpicsBoardEntrypoint } from './entrypoint'
 
-function buildApp(
-  epics: readonly EpicSummary[],
-  missingNumbers: readonly number[],
-  reportUnresolvedIssueNumbers?: (lines: readonly string[]) => void,
-): Hono {
-  const app = new Hono()
-  app.get(
-    '/api/boards/all-epics',
-    createAllEpicsBoardEntrypoint({
-      listEpics: { execute: async (): Promise<EpicListQueryModel> => ({ epics }) },
-      telemetry: { loadRunSummaries: async () => ({ runs: [RUN] }) },
-      issueTracker: createIssueTracker([TICKET], missingNumbers),
-      reportUnresolvedIssueNumbers,
-    }),
-  )
-  return app
-}
+const allEpicsBoardResponseSchema = z.object({
+  inProgress: z.array(z.object({ slug: z.string(), activeRunCount: z.number() })),
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('createAllEpicsBoardEntrypoint', () => {
-  it('serves the board when an epic names a GitHub issue that does not exist', async () => {
-    const app = buildApp([EPIC], [422], () => undefined)
-
-    const response = await app.request('/api/boards/all-epics')
-
-    expect(response.status).toBe(200)
-  })
-
-  it('reports the epic that names a GitHub issue that does not exist', async () => {
-    const reported: string[] = []
-    const app = buildApp([EPIC], [422], (lines) => reported.push(...lines))
-
-    await app.request('/api/boards/all-epics')
-
-    expect(reported).toStrictEqual([
-      "marker.yml githubIssueNumbers for epic 'riviere-extraction-workflows-v1' names GitHub issue 422, which this repository does not have.",
-    ])
-  })
-
-  it('writes an unresolved issue to stderr when no reporter is injected', async () => {
-    const written: string[] = []
-    const originalError = console.error
-    console.error = (line: string) => {
-      written.push(line)
-    }
-    const app = buildApp(
-      [
-        {
-          ...EPIC,
-          slug: 'orphan-epic',
-          githubIssueNumbers: [422],
-        },
-      ],
-      [422],
+  it('serves the epic of a running run in progress', async () => {
+    const app = new Hono().get(
+      '/board',
+      createAllEpicsBoardEntrypoint(createBoardEntrypointInput()),
     )
-    try {
-      await app.request('/api/boards/all-epics')
-    } finally {
-      console.error = originalError
-    }
 
-    expect(written).toStrictEqual([
-      "marker.yml githubIssueNumbers for epic 'orphan-epic' names GitHub issue 422, which this repository does not have.",
+    const response = await app.request('/board')
+
+    expect(allEpicsBoardResponseSchema.parse(await response.json()).inProgress).toStrictEqual([
+      { slug: 'riviere-extraction-workflows-v1', activeRunCount: 1 },
     ])
+  })
+
+  it('answers with 200 when an epic names a GitHub issue that does not exist', async () => {
+    const app = new Hono().get(
+      '/board',
+      createAllEpicsBoardEntrypoint(createBoardEntrypointInput()),
+    )
+
+    expect((await app.request('/board')).status).toBe(200)
+  })
+
+  it('reports the marker file that names a GitHub issue that does not exist', async () => {
+    const reported: string[] = []
+    const input = createBoardEntrypointInput({
+      reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
+    })
+
+    await new Hono().get('/board', createAllEpicsBoardEntrypoint(input)).request('/board')
+
+    expect(reported).toStrictEqual([MISSING_ISSUE_LINE])
+  })
+
+  it('writes a missing issue to stderr when no reporter is given', async () => {
+    const writeError = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const input = createBoardEntrypointInput({ reportUnresolvedIssueNumbers: undefined })
+
+    await new Hono().get('/board', createAllEpicsBoardEntrypoint(input)).request('/board')
+
+    expect(writeError.mock.calls).toStrictEqual([[MISSING_ISSUE_LINE]])
   })
 
   it('answers with 503 when the issue tracker is unavailable', async () => {
-    const app = new Hono()
-    app.get(
-      '/api/boards/all-epics',
-      createAllEpicsBoardEntrypoint({
-        listEpics: {
-          execute: async () => {
-            throw new IssueTrackerUnavailableError('GitHub rate limit exceeded')
-          },
+    const input = createBoardEntrypointInput({
+      issueTracker: {
+        ...issueTracker,
+        loadChangeRequestsForTickets: async () => {
+          throw new IssueTrackerUnavailableError('GitHub rate limit exceeded')
         },
-        telemetry: { loadRunSummaries: async () => ({ runs: [] }) },
-        issueTracker: createIssueTracker([TICKET], []),
-      }),
-    )
+      },
+    })
+    const app = new Hono().get('/board', createAllEpicsBoardEntrypoint(input))
 
-    expect((await app.request('/api/boards/all-epics')).status).toBe(503)
+    expect((await app.request('/board')).status).toBe(503)
   })
 })

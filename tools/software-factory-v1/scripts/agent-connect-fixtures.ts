@@ -24,8 +24,8 @@ import {
   type AgentConnectInput,
   type AgentConnectPass,
   type AgentConnectWait,
-  type AgentPresenceBeacon,
 } from './agent-connect'
+import type { AgentPresenceBeacon } from './agent-presence-beacon'
 
 export const EPIC_SLUG = 'agent-connect-check'
 export const WAITING_EPIC_SLUG = 'agent-connect-next'
@@ -219,7 +219,7 @@ async function seedEpicRecord(
     {
       epic: {
         slug: seed.slug,
-        code: 'EP-1',
+        code: `EP-${String((await storage.listEpicRecords()).length + 1)}`,
         title: 'Agent Connect Check',
         summary: 'Prove the bridge carries one stage of one epic to the agent and back.',
         stage: STAGE_DIRECTORY,

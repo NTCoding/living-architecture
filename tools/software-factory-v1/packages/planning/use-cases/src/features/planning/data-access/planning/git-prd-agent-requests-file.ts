@@ -5,10 +5,8 @@ import {
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { z } from 'zod'
-import {
-  readFilesystemTextFile,
-  writeFilesystemTextFileAtomically,
-} from '../../../../infra/external-clients/node-fs/node-fs-client'
+import { readFilesystemTextFile } from '../../../../infra/external-clients/node-fs/node-fs-client'
+import type { FilesystemFileChange } from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import { GitPrdFileContentError } from './git-prd-file-content-error'
 import { readStoredPlanningStage } from './git-prd-stored-stage-names'
 
@@ -64,12 +62,14 @@ export async function readGitPrdAgentRequestsFile(
 }
 
 /** @riviere-role data-access-storage */
-export async function writeGitPrdAgentRequestsFile(
-  directoryPath: string,
+export function gitPrdAgentRequestsFileChange(
   agentRequests: readonly AgentRequestSnapshot[],
-): Promise<void> {
-  await writeFilesystemTextFileAtomically(
-    join(directoryPath, AGENT_REQUESTS_FILE_NAME),
-    stringifyYaml({ requests: agentRequests.map((request) => ({ ...request })) }, { lineWidth: 0 }),
-  )
+): FilesystemFileChange {
+  return {
+    relativePath: AGENT_REQUESTS_FILE_NAME,
+    content: stringifyYaml(
+      { requests: agentRequests.map((request) => ({ ...request })) },
+      { lineWidth: 0 },
+    ),
+  }
 }

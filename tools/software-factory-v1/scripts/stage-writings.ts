@@ -19,9 +19,8 @@ export interface StageWritingSettings {
  * How the two adapters are chosen. A run that names an assistant in FACTORY_STAGE_QUESTION_CLI has
  * that assistant write a stage's questions and its draft; every run that names none —
  * every test and every seeded frame — opens on the scripted stand-in, so neither needs a network, a
- * key or an assistant. Even a run with an assistant keeps the stand-in for the stages the
- * maintainer workflow writes no stage file for, which is task creation and planning complete: the
- * two stages that ask nothing and plan nothing. A stage that has a stage file always goes to the
+ * key or an assistant. Even a run with an assistant keeps the stand-in for the stages without a
+ * stage file, which are task creation and planning complete: the two stages that ask nothing and plan nothing. A stage that has a stage file always goes to the
  * assistant, even when its briefing carries no objectives, so a stage that cannot be written fails
  * with StageWithoutObjectives rather than quietly writing the answers back.
  */

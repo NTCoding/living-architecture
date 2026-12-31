@@ -34,7 +34,10 @@ async function writeOnAStaleRevision({ running }: FactoryFixture): Promise<Respo
   })
 }
 
-async function approveThePrd({ running }: FactoryFixture): Promise<void> {
+async function approveThePrd(
+  { running }: FactoryFixture,
+  read: z.infer<typeof documentSchema>,
+): Promise<void> {
   for (const threadId of ['T-01', 'T-02']) {
     await running.app.request(`/api/epics/${EPIC}/threads/${threadId}/resolve`, {
       method: 'POST',
@@ -43,7 +46,7 @@ async function approveThePrd({ running }: FactoryFixture): Promise<void> {
   }
   await running.app.request(`/api/epics/${EPIC}/stage`, {
     method: 'POST',
-    body: JSON.stringify({ action: 'approve-draft' }),
+    body: JSON.stringify({ action: 'approve-draft', readRevision: read.revision }),
   })
 }
 
@@ -87,7 +90,7 @@ describe('createFactoryApp document write guards', () => {
   it('answers a draft that arrives after the approval with 409 not-draftable', async () => {
     const fixture = await openFactoryFixture()
     const read = await readDocument(fixture, 'prd')
-    await approveThePrd(fixture)
+    await approveThePrd(fixture, read)
 
     const response = await writeALateDraft(fixture, read)
 
@@ -101,7 +104,7 @@ describe('createFactoryApp document write guards', () => {
   it('keeps the approved document when a draft arrives after the approval', async () => {
     const fixture = await openFactoryFixture()
     const read = await readDocument(fixture, 'prd')
-    await approveThePrd(fixture)
+    await approveThePrd(fixture, read)
 
     await writeALateDraft(fixture, read)
 

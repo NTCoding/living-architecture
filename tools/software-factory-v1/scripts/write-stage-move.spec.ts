@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  commandsOf,
   DRAFT_TO_COMMENT_ON,
   EPIC_SLUG,
   followedUpQuestions,
   pendingStageWorkIn,
-  portsOf,
   seedStage,
   STAGE_DIRECTORY,
   workspaceOf,
@@ -16,7 +16,7 @@ async function writeTheDraftOfTheAgent() {
   const seeded = await seedStage(STAGE_DIRECTORY, [followedUpQuestions()], 'answers-sent')
   const line = await writeStageMove({
     pending: await pendingStageWorkIn(seeded),
-    ports: portsOf(seeded),
+    commands: commandsOf(seeded),
     stageWriting: writingDrafting(DRAFT_TO_COMMENT_ON),
   })
   return { line, workspace: await workspaceOf(seeded) }

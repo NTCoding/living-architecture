@@ -23,6 +23,14 @@ const THE_ANSWER = {
   nowIso: '2026-11-28T11:00:00.000Z',
 } as const
 
+const OPENING_ROUND = ['q-who', 'q-why', 'q-where', 'q-when'].map((id) => ({
+  id,
+  round: 1,
+  question: `${id}?`,
+}))
+
+const FOLLOW_UP_QUESTION = { id: 'q-follow-up', round: 2, question: 'How often?' }
+
 function epicWithQuestions(...questions: readonly PlanningStageQuestions[]): Epic {
   return Epic.rehydrate({
     epic: {
@@ -41,6 +49,25 @@ function epicWithQuestions(...questions: readonly PlanningStageQuestions[]): Epi
     questions,
     agentRequests: [],
     loadedRevision: 'rev-1',
+  })
+}
+
+function epicWithAPublishedOpeningRound(): Epic {
+  const epic = epicWithQuestions(PROBLEM_DEFINITION_QUESTIONS)
+  epic.publishStageQuestions({
+    stage: 'prd',
+    questions: OPENING_ROUND,
+    firstAttempt: { title: 'My first attempt', lines: ['Show it on the page.'] },
+    nowIso: '2026-11-28T10:00:00.000Z',
+  })
+  return epic
+}
+
+function answerTheOpeningRound(epic: Epic, answer: string): void {
+  epic.sendStageAnswers({
+    stage: 'prd',
+    answers: OPENING_ROUND.map((question) => ({ questionId: question.id, answer })),
+    nowIso: '2026-11-28T11:00:00.000Z',
   })
 }
 
@@ -123,6 +150,45 @@ describe('Epic.sendStageAnswers', () => {
         nowIso: '2026-11-28T11:00:00.000Z',
       }),
     ).toThrow(PlanningStageQuestionsNotFoundError)
+  })
+})
+
+describe('Epic.publishStageQuestions', () => {
+  it('keeps the answers sent after the agent read the questions', () => {
+    const epic = epicWithAPublishedOpeningRound()
+    answerTheOpeningRound(epic, 'First answer.')
+    const readByAgent = epic
+      .toQuestionSnapshots()
+      .filter((questions) => questions.stage === 'prd')
+      .flatMap((questions) => questions.questions)
+    answerTheOpeningRound(epic, 'Corrected answer.')
+
+    const published = epic.publishStageQuestions({
+      stage: 'prd',
+      questions: [...readByAgent, FOLLOW_UP_QUESTION],
+      nowIso: '2026-11-28T12:00:00.000Z',
+    })
+
+    expect(published.questions.map((question) => question.answer)).toStrictEqual([
+      'Corrected answer.',
+      'Corrected answer.',
+      'Corrected answer.',
+      'Corrected answer.',
+      undefined,
+    ])
+  })
+
+  it('keeps the first attempt of the opening round when follow-up questions are published', () => {
+    const published = epicWithAPublishedOpeningRound().publishStageQuestions({
+      stage: 'prd',
+      questions: [...OPENING_ROUND, FOLLOW_UP_QUESTION],
+      nowIso: '2026-11-28T12:00:00.000Z',
+    })
+
+    expect(published.firstAttempt).toStrictEqual({
+      title: 'My first attempt',
+      lines: ['Show it on the page.'],
+    })
   })
 })
 

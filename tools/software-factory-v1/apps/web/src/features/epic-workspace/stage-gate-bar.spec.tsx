@@ -6,7 +6,7 @@ import type {
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { StageGateBar } from './stage-gate-bar'
+import { StageGateBar, type StageGateBarProps } from './stage-gate-bar'
 
 interface RailRowOverrides {
   readonly stage?: PlanningStageRailRow['stage']
@@ -38,6 +38,7 @@ interface RenderGateBarOptions {
   readonly stageCount?: number
   readonly openCommentCount?: number
   readonly busy?: boolean
+  readonly saveState?: StageGateBarProps['saveState']
   readonly errorMessage?: string | undefined
   readonly onApprove?: () => void
 }
@@ -48,6 +49,7 @@ function renderGateBar(
     stageCount = 8,
     openCommentCount = 0,
     busy = false,
+    saveState = 'saved',
     errorMessage = undefined,
     onApprove = vi.fn(),
   }: RenderGateBarOptions = {},
@@ -58,6 +60,7 @@ function renderGateBar(
       stageCount={stageCount}
       openCommentCount={openCommentCount}
       busy={busy}
+      saveState={saveState}
       errorMessage={errorMessage}
       onApprove={onApprove}
     />,
@@ -260,4 +263,24 @@ describe('StageGateBar', () => {
     expect(screen.getByRole('button', { name: 'APPROVE' })).toBeInTheDocument()
     expect(screen.queryByText(/failed/)).not.toBeInTheDocument()
   })
+
+  it.each([
+    { saveState: 'dirty', reason: 'Your edits are still being saved.' },
+    { saveState: 'saving', reason: 'Your edits are still being saved.' },
+    {
+      saveState: 'conflict',
+      reason:
+        'Your edits are not saved, because somebody else changed this document. Reload the latest version first.',
+    },
+  ] as const)(
+    'explains why APPROVE is disabled while the edits are $saveState',
+    ({ saveState, reason }) => {
+      renderGateBar(railRow({}), { saveState })
+
+      const approve = screen.getByRole('button', { name: 'APPROVE' })
+
+      expect(approve).toBeDisabled()
+      expect(approve).toHaveAttribute('title', reason)
+    },
+  )
 })

@@ -3,7 +3,10 @@ import type {
   GetEpicWorkspace,
   TransitionEpicStage,
 } from '@software-factory/planning-use-cases'
-import { InvalidStageTransitionError } from '@software-factory/planning-domain-model'
+import {
+  DocumentChangedSinceReadError,
+  InvalidStageTransitionError,
+} from '@software-factory/planning-domain-model'
 import {
   DuplicateEpicError,
   EpicNotFoundError,
@@ -11,14 +14,13 @@ import {
 } from '@software-factory/planning-use-cases'
 import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import type { Context } from 'hono'
+import { readRequiredParameter, readValidatedBody } from '../../../../infra/http/http-requests'
 import {
   conflictResponse,
   epicChangedResponse,
   notFoundResponse,
   readOnlyResponse,
   okResponse,
-  readRequiredParameter,
-  readValidatedBody,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 import { z } from 'zod'
@@ -40,6 +42,7 @@ const createEpicBodySchema = z.object({
 const stageBodySchema = z.object({
   action: z.enum(['approve-draft', 'set-stage', 'ship']),
   targetStage: z.enum(PLANNING_STAGES).optional(),
+  readRevision: z.string().min(1).optional(),
 })
 
 /** @riviere-role http-response-formatter */
@@ -129,13 +132,17 @@ export function createEpicStageEntrypoint(
         epicSlug: slug.value,
         action: body.value.action,
         ...(targetStage === undefined ? {} : { targetStage }),
+        readRevision: body.value.readRevision,
       })
       return okResponse(context, result.epic)
     } catch (error) {
       if (error instanceof EpicNotFoundError) {
         return notFoundResponse(context, error.message)
       }
-      if (error instanceof InvalidStageTransitionError) {
+      if (
+        error instanceof InvalidStageTransitionError ||
+        error instanceof DocumentChangedSinceReadError
+      ) {
         return conflictResponse(context, error.message)
       }
       if (error instanceof EpicRevisionConflictError) {

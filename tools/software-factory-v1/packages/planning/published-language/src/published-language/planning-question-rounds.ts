@@ -85,6 +85,10 @@ export class PlanningQuestionRounds {
     })
   }
 
+  answeredQuestions(): readonly AnsweredPlanningQuestion[] {
+    return this.rounds.flatMap((round) => round.questions.filter(isAnswered))
+  }
+
   beingAsked(): PlanningQuestionRound | undefined {
     const last = this.rounds.at(-1)
     return last === undefined || last.answeredAt !== undefined ? undefined : last

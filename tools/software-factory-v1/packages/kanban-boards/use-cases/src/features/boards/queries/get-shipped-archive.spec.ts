@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BoardSourceLoader, GetShippedArchive } from '../../../index'
+import { BoardSourceLoader } from '../data-access/boards/board-source-loader'
+import { GetShippedArchive } from './get-shipped-archive'
 
 function createLoader(): BoardSourceLoader {
   return new BoardSourceLoader({
@@ -25,15 +26,15 @@ function createLoader(): BoardSourceLoader {
 }
 
 describe('GetShippedArchive', () => {
-  it('returns shipped epics from the board source loader', async () => {
+  it('returns every shipped epic when no limit is requested', async () => {
     const result = await new GetShippedArchive(createLoader()).execute({})
 
-    expect(result.archive.epics).toHaveLength(1)
+    expect(result.archive.epics.map((epic) => epic.slug)).toStrictEqual(['phase-12'])
   })
 
-  it('caps the returned shipped epics to the requested limit', async () => {
+  it('returns no more epics than the requested limit', async () => {
     const result = await new GetShippedArchive(createLoader()).execute({ limit: 0 })
 
-    expect(result.archive.epics).toHaveLength(0)
+    expect(result.archive.epics).toStrictEqual([])
   })
 })

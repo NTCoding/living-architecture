@@ -253,4 +253,15 @@ describe('PlanningQuestionRounds', () => {
 
     expect(rounds.needsAnotherRound()).toBe(false)
   })
+
+  it('lists only the questions the person has answered', () => {
+    const rounds = PlanningQuestionRounds.fromStageQuestions(
+      questionsFile(WITH_A_FOLLOW_UP_QUESTION),
+    )
+
+    expect(rounds.answeredQuestions().map((question) => question.id)).toStrictEqual([
+      'q-who',
+      'q-what',
+    ])
+  })
 })

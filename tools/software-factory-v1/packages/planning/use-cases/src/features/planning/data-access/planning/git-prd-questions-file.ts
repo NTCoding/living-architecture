@@ -7,13 +7,11 @@ import {
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import {
-  attemptFilesystemTextFileRemoval,
   listFilesystemDirectory,
   requireFilesystemTextFileWithTimestamp,
-  writeFilesystemTextFileAtomically,
   type FilesystemEntry,
-  type FilesystemRemovalError,
 } from '../../../../infra/external-clients/node-fs/node-fs-client'
+import type { FilesystemFileChange } from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import { GitPrdFileContentError } from './git-prd-file-content-error'
 
 const QUESTIONS_DIRECTORY_NAME = 'questions'
@@ -23,8 +21,8 @@ function resolveQuestionsDirectoryPath(directoryPath: string): string {
   return join(directoryPath, QUESTIONS_DIRECTORY_NAME)
 }
 
-function resolveQuestionsFilePath(directoryPath: string, stage: PlanningStage): string {
-  return join(resolveQuestionsDirectoryPath(directoryPath), `${stage}${QUESTIONS_FILE_EXTENSION}`)
+function questionsFileRelativePath(stage: PlanningStage): string {
+  return join(QUESTIONS_DIRECTORY_NAME, `${stage}${QUESTIONS_FILE_EXTENSION}`)
 }
 
 function parseYamlFile(filePath: string, content: string): unknown {
@@ -93,33 +91,24 @@ export async function readGitPrdQuestionsFiles(
   return questions.sort(compareByStageOrder)
 }
 
-/** @riviere-role data-access-storage */
-export async function writeGitPrdQuestionsFiles(
-  directoryPath: string,
-  questions: readonly PlanningStageQuestions[],
-): Promise<void> {
-  for (const stageQuestions of questions) {
-    await writeFilesystemTextFileAtomically(
-      resolveQuestionsFilePath(directoryPath, stageQuestions.stage),
-      stringifyYaml(
-        {
-          epicSlug: stageQuestions.epicSlug,
-          stage: stageQuestions.stage,
-          updatedAt: stageQuestions.updatedAt,
-          ...(stageQuestions.firstAttempt === undefined
-            ? {}
-            : {
-                firstAttempt: {
-                  title: stageQuestions.firstAttempt.title,
-                  lines: [...stageQuestions.firstAttempt.lines],
-                },
-              }),
-          questions: stageQuestions.questions.map((question) => ({ ...question })),
-        },
-        { lineWidth: 0 },
-      ),
-    )
-  }
+function questionsFileContent(stageQuestions: PlanningStageQuestions): string {
+  return stringifyYaml(
+    {
+      epicSlug: stageQuestions.epicSlug,
+      stage: stageQuestions.stage,
+      updatedAt: stageQuestions.updatedAt,
+      ...(stageQuestions.firstAttempt === undefined
+        ? {}
+        : {
+            firstAttempt: {
+              title: stageQuestions.firstAttempt.title,
+              lines: [...stageQuestions.firstAttempt.lines],
+            },
+          }),
+      questions: stageQuestions.questions.map((question) => ({ ...question })),
+    },
+    { lineWidth: 0 },
+  )
 }
 
 function listQuestionsFileStages(entries: readonly FilesystemEntry[]): readonly PlanningStage[] {
@@ -136,22 +125,28 @@ function listQuestionsFileStages(entries: readonly FilesystemEntry[]): readonly 
   return stages
 }
 
-/** @riviere-role data-access-storage */
-export async function removeGitPrdQuestionsFilesExceptStages(input: {
-  readonly directoryPath: string
-  readonly keptStages: readonly PlanningStage[]
-  readonly reportFileRemovalFailure: (error: FilesystemRemovalError) => void
-}): Promise<void> {
-  const entries = await listFilesystemDirectory(resolveQuestionsDirectoryPath(input.directoryPath))
-  for (const stage of listQuestionsFileStages(entries)) {
-    if (input.keptStages.includes(stage)) {
-      continue
-    }
-    const failure = await attemptFilesystemTextFileRemoval(
-      resolveQuestionsFilePath(input.directoryPath, stage),
-    )
-    if (failure !== null) {
-      input.reportFileRemovalFailure(failure)
-    }
-  }
+/**
+ * @riviere-role data-access-storage
+ * Every questions file the epic keeps, and the removal of the files of the stages it no longer has
+ * questions for.
+ */
+export async function gitPrdQuestionsFileChanges(
+  directoryPath: string,
+  questions: readonly PlanningStageQuestions[],
+): Promise<readonly FilesystemFileChange[]> {
+  const entries = await listFilesystemDirectory(resolveQuestionsDirectoryPath(directoryPath))
+  const keptStages = questions.map((stageQuestions) => stageQuestions.stage)
+  const retiredStages = listQuestionsFileStages(entries).filter(
+    (stage) => !keptStages.includes(stage),
+  )
+  return [
+    ...questions.map((stageQuestions) => ({
+      relativePath: questionsFileRelativePath(stageQuestions.stage),
+      content: questionsFileContent(stageQuestions),
+    })),
+    ...retiredStages.map((stage) => ({
+      relativePath: questionsFileRelativePath(stage),
+      content: null,
+    })),
+  ]
 }

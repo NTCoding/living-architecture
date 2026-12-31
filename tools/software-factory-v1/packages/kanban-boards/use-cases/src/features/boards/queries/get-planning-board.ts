@@ -3,7 +3,7 @@ import type {
   PlanningBoard,
   PlanningBoardGrouping,
 } from '@software-factory/kanban-boards-published-language'
-import type { PlanningBoardSourceReader } from './board-source-snapshot'
+import type { BoardSourceLoader } from '../data-access/boards/board-source-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetPlanningBoardInput {
@@ -17,10 +17,10 @@ export interface PlanningBoardQueryModel {
 
 /** @riviere-role query-model-use-case */
 export class GetPlanningBoard {
-  constructor(private readonly source: PlanningBoardSourceReader) {}
+  constructor(private readonly loader: BoardSourceLoader) {}
 
   async execute(input: GetPlanningBoardInput): Promise<PlanningBoardQueryModel> {
-    const snapshot = await this.source.loadPlanningEpics()
+    const snapshot = await this.loader.loadPlanningBoard()
     return {
       board: PlanningBoardView.fromEpics(snapshot.epics, input.grouping).toSnapshot(),
     }

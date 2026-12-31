@@ -1,9 +1,11 @@
 import {
-  FixtureTelemetryLoader,
+  ExecutionTelemetryLoader,
   GetRunSpansAndTokens,
   GetRunToolCalls,
   GetRunTranscripts,
+  InMemoryTelemetryStorageClient,
   ListExecutionRuns,
+  RecordedRunLoader,
   type TelemetryFixtureSeed,
 } from '@software-factory/execution-telemetry-use-cases'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
@@ -114,7 +116,8 @@ export class LocalFactoryClient implements FactoryClient {
   private readonly documentLoader: PlanningDocumentLoader
   private readonly threadListLoader: CommentThreadListLoader
   private readonly issueTracker: FixtureIssueTrackerLoader
-  private readonly fixtureTelemetry: FixtureTelemetryLoader
+  private readonly executionTelemetryLoader: ExecutionTelemetryLoader
+  private readonly recordedRunLoader: RecordedRunLoader
   private readonly boardLoader: BoardSourceLoader
   private readonly attentionFeedLoader: AttentionFeedLoader
 
@@ -126,12 +129,16 @@ export class LocalFactoryClient implements FactoryClient {
     this.documentLoader = new PlanningDocumentLoader(this.planningStorage)
     this.threadListLoader = new CommentThreadListLoader(this.planningStorage)
     this.issueTracker = new FixtureIssueTrackerLoader(options.issueSeed)
-    this.fixtureTelemetry = new FixtureTelemetryLoader(options.telemetrySeed)
+    const telemetryStorage = new InMemoryTelemetryStorageClient(options.telemetrySeed)
+    this.executionTelemetryLoader = new ExecutionTelemetryLoader({
+      listRunSummaries: () => telemetryStorage.listRunSummaries(),
+    })
+    this.recordedRunLoader = new RecordedRunLoader(telemetryStorage)
 
     this.boardLoader = new BoardSourceLoader({
       listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
-        (await new ListExecutionRuns(this.fixtureTelemetry).execute({})).runs,
+        (await new ListExecutionRuns(this.executionTelemetryLoader).execute({})).runs,
       listTicketsByNumbers: async (numbers) =>
         (await this.issueTracker.loadTicketsByNumbers(numbers)).tickets,
       listChangeRequestsForTickets: async (numbers) =>
@@ -141,7 +148,7 @@ export class LocalFactoryClient implements FactoryClient {
     this.attentionFeedLoader = new AttentionFeedLoader({
       listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
-        (await new ListExecutionRuns(this.fixtureTelemetry).execute({})).runs,
+        (await new ListExecutionRuns(this.executionTelemetryLoader).execute({})).runs,
       listOpenThreads: async () =>
         (await new ListCommentThreads(this.threadListLoader).execute({ status: 'open' })).threads,
       listUnreadAgentEdits: async () => {
@@ -171,7 +178,7 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async listExecutionRuns(epicSlug?: string): Promise<readonly ExecutionRunSummary[]> {
-    const result = await new ListExecutionRuns(this.fixtureTelemetry).execute(
+    const result = await new ListExecutionRuns(this.executionTelemetryLoader).execute(
       epicSlug === undefined ? {} : { epicSlug },
     )
     return result.runs
@@ -234,17 +241,17 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async getRunSpansAndTokens(runId: string) {
-    const result = await new GetRunSpansAndTokens(this.fixtureTelemetry).execute({ runId })
+    const result = await new GetRunSpansAndTokens(this.recordedRunLoader).execute({ runId })
     return result.spansAndTokens
   }
 
   async getRunToolCalls(runId: string) {
-    const result = await new GetRunToolCalls(this.fixtureTelemetry).execute({ runId })
+    const result = await new GetRunToolCalls(this.recordedRunLoader).execute({ runId })
     return result.toolCalls
   }
 
   async getRunTranscripts(runId: string, agentId?: string) {
-    const result = await new GetRunTranscripts(this.fixtureTelemetry).execute(
+    const result = await new GetRunTranscripts(this.recordedRunLoader).execute(
       agentId === undefined ? { runId } : { runId, agentId },
     )
     return result.transcripts
@@ -288,6 +295,7 @@ export class LocalFactoryClient implements FactoryClient {
       epicSlug: payload.epicSlug,
       action: payload.action,
       ...(payload.targetStage === undefined ? {} : { targetStage: payload.targetStage }),
+      readRevision: payload.readRevision,
     })
     return result.epic
   }

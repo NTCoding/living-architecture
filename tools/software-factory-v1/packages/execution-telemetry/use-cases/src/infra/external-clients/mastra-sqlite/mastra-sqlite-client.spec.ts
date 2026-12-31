@@ -1,82 +1,139 @@
 import { writeFileSync } from 'node:fs'
-import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { MastraSqliteClient } from './mastra-sqlite-client'
-import { MastraSqliteReadError } from './mastra-sqlite-error'
-import { parseMastraMessageText, parseMastraSpanLabel } from './mastra-sqlite-model'
 import {
-  SandboxDatabase,
+  agentSpan,
   removeSandboxes,
-} from '../../../features/execution-telemetry/data-access/execution-telemetry/__fixtures__/mastra-sqlite-sandbox'
+  SandboxDatabase,
+  stepSpan,
+  workflowRunSpan,
+} from './__fixtures__/mastra-sqlite-sandbox'
+import { MastraRowParseError } from './mastra-rows'
+import { MastraSqliteClient } from './mastra-sqlite-client'
+import { MastraSqliteReadError } from './mastra-sqlite-read-error'
 
 afterEach(removeSandboxes)
 
+const RUN = {
+  runId: 'issue-501-35',
+  createdAt: '2026-10-26T19:00:00.000Z',
+  updatedAt: '2026-10-26T19:30:00.000Z',
+} as const
+
+const WINDOW = { from: RUN.createdAt, to: RUN.updatedAt } as const
+
 describe('MastraSqliteClient', () => {
-  it('returns empty results when the database file does not exist', async () => {
+  it('finds no workflow runs when the database file does not exist', () => {
     const sandbox = new SandboxDatabase()
 
-    expect((await sandbox.loader.loadRunSummaries()).runs).toStrictEqual([])
-    expect((await sandbox.loader.loadRunSpansAndTokens('any')).spansAndTokens).toBeNull()
-    expect((await sandbox.loader.loadRunToolCalls('any')).toolCalls).toBeNull()
-    expect((await sandbox.loader.loadRunTranscripts('any')).transcripts).toBeNull()
+    expect(sandbox.client.listWorkflowRuns('start-implementation')).toStrictEqual([])
   })
 
-  it('throws a read error when the database file is not a SQLite database', async () => {
+  it('lists the newest workflow run first', () => {
     const sandbox = new SandboxDatabase()
-    writeFileSync(path.join(sandbox.directory, 'mastra.db'), 'this is not sqlite')
+    sandbox.seed(
+      [{ ...RUN, runId: 'issue-501-34', createdAt: '2026-10-26T18:00:00.000Z' }, RUN],
+      [],
+      [],
+    )
 
-    await expect(sandbox.loader.loadRunSummaries()).rejects.toThrow(MastraSqliteReadError)
+    const runs = sandbox.client.listWorkflowRuns('start-implementation')
+
+    expect(runs.map((run) => run.runId)).toStrictEqual(['issue-501-35', 'issue-501-34'])
   })
 
-  it('throws a read error when the database path is a directory', async () => {
+  it('reads the end of a workflow run from its workflow run span', () => {
     const sandbox = new SandboxDatabase()
-    const client = new MastraSqliteClient(sandbox.directory)
+    sandbox.seed([RUN], [workflowRunSpan(RUN.runId, RUN.createdAt, RUN.updatedAt)], [])
+
+    const runs = sandbox.client.listWorkflowRuns('start-implementation')
+
+    expect(runs.map((run) => run.endedAt)).toStrictEqual([RUN.updatedAt])
+  })
+
+  it('lists only the workflow steps of the given run', () => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed(
+      [],
+      [
+        stepSpan(RUN.runId, 's1', 'implement', RUN.createdAt, null),
+        stepSpan('issue-502-1', 's2', 'implement', RUN.createdAt, null),
+      ],
+      [],
+    )
+
+    const steps = sandbox.client.listWorkflowSteps(RUN.runId)
+
+    expect(steps.map((step) => step.spanId)).toStrictEqual(['s1'])
+  })
+
+  it('counts zero tokens for a model call without token usage', () => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed(
+      [],
+      [
+        agentSpan('a1', 'planner', RUN.createdAt, null),
+        {
+          spanId: 'a1-model',
+          parentSpanId: 'a1',
+          spanType: 'model_generation',
+          name: "llm: 'model'",
+          startedAt: RUN.createdAt,
+        },
+      ],
+      [],
+    )
+
+    expect(sandbox.client.listAgentTokensInWindow(WINDOW)).toStrictEqual([
+      { agentRunName: "agent run: 'planner'", tokensUsed: 0 },
+    ])
+  })
+
+  it('lists a thread of 2 agent runs once', () => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed(
+      [],
+      [
+        agentSpan('a1', 'planner', RUN.createdAt, null, 'issue-501-planner'),
+        agentSpan('a2', 'planner', RUN.updatedAt, null, 'issue-501-planner'),
+      ],
+      [],
+    )
+
+    expect(sandbox.client.listThreadIdsInWindow(WINDOW)).toStrictEqual(['issue-501-planner'])
+  })
+
+  it('throws a parse error for a workflow run row without a run id', () => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed([{ ...RUN, runId: '' }], [], [])
+
+    expect(() => sandbox.client.listWorkflowRuns('start-implementation')).toThrow(
+      MastraRowParseError,
+    )
+  })
+
+  it('throws a read error when the database file is not a SQLite database', () => {
+    const sandbox = new SandboxDatabase()
+    writeFileSync(sandbox.path, 'this is not sqlite')
+
+    expect(() => sandbox.client.listWorkflowRuns('start-implementation')).toThrow(
+      MastraSqliteReadError,
+    )
+  })
+
+  it('throws a read error when the database path is a directory', () => {
+    const client = new MastraSqliteClient(new SandboxDatabase().directory)
 
     expect(() => client.listWorkflowRuns('start-implementation')).toThrow(MastraSqliteReadError)
   })
 
-  it('closes the database only once even when close is called twice', async () => {
+  it('opens the database again after it was closed twice', () => {
     const sandbox = new SandboxDatabase()
-    sandbox.seed([], [], [])
-    const client = new MastraSqliteClient(sandbox.path)
+    sandbox.seed([RUN], [], [])
 
-    client.listWorkflowRuns('start-implementation')
-    client.close()
-    client.close()
+    sandbox.client.listWorkflowRuns('start-implementation')
+    sandbox.client.close()
+    sandbox.client.close()
 
-    expect(client.listWorkflowRuns('start-implementation')).toStrictEqual([])
-  })
-})
-
-describe('parseMastraSpanLabel', () => {
-  it('returns the quoted label of a Mastra span name', () => {
-    expect(parseMastraSpanLabel("workflow step: 'load-issue'")).toBe('load-issue')
-  })
-
-  it('returns the whole name when it holds no quoted label', () => {
-    expect(parseMastraSpanLabel('workflow run')).toBe('workflow run')
-  })
-})
-
-describe('parseMastraMessageText', () => {
-  it('returns the text of the parts of a v2 message', () => {
-    const content = JSON.stringify({
-      format: 2,
-      parts: [
-        { type: 'text', text: 'first' },
-        { type: 'text', text: 'second' },
-      ],
-    })
-
-    expect(
-      parseMastraMessageText({
-        messageId: 'm1',
-        threadId: 'issue-501-planner',
-        role: 'assistant',
-        contentType: 'v2',
-        content,
-        createdAt: '2026-10-26T19:01:00.000Z',
-      }),
-    ).toBe('first\n\nsecond')
+    expect(sandbox.client.listWorkflowRuns('start-implementation')).toHaveLength(1)
   })
 })

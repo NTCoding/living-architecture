@@ -11,11 +11,11 @@ import {
   type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 import {
-  CompleteAgentRequest,
   CreateCommentThread,
   EpicRepository,
   EpicWorkspaceLoader,
   GetEpicWorkspace,
+  PublishPlanningStageQuestions,
   RecordAgentEdit,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
@@ -23,7 +23,7 @@ import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-u
 import { onTestFinished } from 'vitest'
 import { scriptedStageWriting } from '../scripted-stage-writing'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from '../stage-instructions'
-import { pendingStageWorkOf, type StageWorkPending, type StageWorkPorts } from '../stage-work'
+import { pendingStageWorkOf, type StageWorkCommands, type StageWorkPending } from '../stage-work'
 import type { StageWriting } from '../stage-writing'
 
 export const EPIC_SLUG = 'stage-work-check'
@@ -189,16 +189,15 @@ export async function pendingStageWorkIn(seeded: SeededStage): Promise<StageWork
   return pending
 }
 
-export function portsOf(seeded: SeededStage): StageWorkPorts {
+export function commandsOf(seeded: SeededStage): StageWorkCommands {
   const epics = new EpicRepository(seeded.storage)
   return {
-    artifactsDirectory: seeded.artifactsDirectory,
     nowIso: '2026-12-04T09:05:00.000Z',
+    publishQuestions: new PublishPlanningStageQuestions(epics),
     stageInstructionsDirectory: STAGE_INSTRUCTIONS_DIRECTORY,
     writeDocument: new WritePlanningDocument(epics),
     createCommentThread: new CreateCommentThread(epics),
     recordAgentEdit: new RecordAgentEdit(epics),
-    completeAgentRequest: new CompleteAgentRequest(epics),
   }
 }
 

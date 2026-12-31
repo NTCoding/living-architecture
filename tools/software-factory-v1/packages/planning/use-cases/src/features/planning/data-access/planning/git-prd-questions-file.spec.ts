@@ -1,15 +1,11 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PlanningStageQuestions } from '@software-factory/planning-published-language'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FilesystemRemovalError } from '../../../../infra/external-clients/node-fs/node-fs-client'
+import { afterEach, describe, expect, it } from 'vitest'
+import { replaceFilesystemFileSet } from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import { GitPrdFileContentError } from './git-prd-file-content-error'
-import {
-  readGitPrdQuestionsFiles,
-  removeGitPrdQuestionsFilesExceptStages,
-  writeGitPrdQuestionsFiles,
-} from './git-prd-questions-file'
+import { gitPrdQuestionsFileChanges, readGitPrdQuestionsFiles } from './git-prd-questions-file'
 
 const temporaryDirectories: string[] = []
 
@@ -18,6 +14,16 @@ async function createEpicDirectory(): Promise<string> {
   temporaryDirectories.push(directory)
   await mkdir(join(directory, 'questions'), { recursive: true })
   return directory
+}
+
+async function saveQuestions(
+  directoryPath: string,
+  questions: Parameters<typeof gitPrdQuestionsFileChanges>[1],
+): Promise<void> {
+  await replaceFilesystemFileSet(
+    { directoryPath, journalPath: `${directoryPath}.undo.json` },
+    await gitPrdQuestionsFileChanges(directoryPath, questions),
+  )
 }
 
 afterEach(async () => {
@@ -61,6 +67,13 @@ const SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT: PlanningStageQuestions = {
     lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
   },
   questions: [{ id: 'q-options', round: 1, question: 'Which of these three is closest?' }],
+}
+
+const PRD_WITHOUT_QUESTIONS: PlanningStageQuestions = {
+  epicSlug: 'epic-a',
+  stage: 'prd',
+  updatedAt: '2026-11-30T10:00:00.000Z',
+  questions: [],
 }
 
 async function createDirectoryWithTwoStagesAndAHandover(): Promise<string> {
@@ -147,11 +160,11 @@ describe('readGitPrdQuestionsFiles', () => {
   })
 })
 
-describe('writeGitPrdQuestionsFiles', () => {
+describe('gitPrdQuestionsFileChanges', () => {
   it('writes the questions of a stage to the file called after the stage', async () => {
     const directory = await createEpicDirectory()
 
-    await writeGitPrdQuestionsFiles(directory, [ANSWERED_PROBLEM_DEFINITION])
+    await saveQuestions(directory, [ANSWERED_PROBLEM_DEFINITION])
 
     expect(
       await readFile(join(directory, 'questions', 'problem-definition.yml'), 'utf8'),
@@ -161,7 +174,7 @@ describe('writeGitPrdQuestionsFiles', () => {
   it('writes questions that are read back unchanged', async () => {
     const directory = await createEpicDirectory()
 
-    await writeGitPrdQuestionsFiles(directory, [ANSWERED_PROBLEM_DEFINITION])
+    await saveQuestions(directory, [ANSWERED_PROBLEM_DEFINITION])
 
     expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([ANSWERED_PROBLEM_DEFINITION])
   })
@@ -169,7 +182,7 @@ describe('writeGitPrdQuestionsFiles', () => {
   it('writes the first attempt of the agent to the file of the stage', async () => {
     const directory = await createEpicDirectory()
 
-    await writeGitPrdQuestionsFiles(directory, [SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT])
+    await saveQuestions(directory, [SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT])
 
     expect(
       await readFile(join(directory, 'questions', 'solution-exploration.yml'), 'utf8'),
@@ -179,96 +192,34 @@ describe('writeGitPrdQuestionsFiles', () => {
   it('writes a first attempt that is read back unchanged', async () => {
     const directory = await createEpicDirectory()
 
-    await writeGitPrdQuestionsFiles(directory, [SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT])
+    await saveQuestions(directory, [SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT])
 
     expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([
       SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT,
     ])
   })
-})
 
-describe('removeGitPrdQuestionsFilesExceptStages', () => {
-  it('removes the questions files of the stages it is not asked to keep', async () => {
+  it('removes the questions files of the stages that no longer have questions', async () => {
     const directory = await createDirectoryWithTwoStagesAndAHandover()
 
-    await removeGitPrdQuestionsFilesExceptStages({
-      directoryPath: directory,
-      keptStages: ['prd'],
-      reportFileRemovalFailure: () => undefined,
-    })
+    await saveQuestions(directory, [PRD_WITHOUT_QUESTIONS])
 
-    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([
-      {
-        epicSlug: 'epic-a',
-        stage: 'prd',
-        updatedAt: '2026-11-30T10:00:00.000Z',
-        questions: [],
-      },
-    ])
+    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([PRD_WITHOUT_QUESTIONS])
   })
 
   it('keeps a file that is not called after a stage', async () => {
     const directory = await createDirectoryWithTwoStagesAndAHandover()
 
-    await removeGitPrdQuestionsFilesExceptStages({
-      directoryPath: directory,
-      keptStages: ['prd'],
-      reportFileRemovalFailure: () => undefined,
-    })
+    await saveQuestions(directory, [PRD_WITHOUT_QUESTIONS])
 
     expect(await readFile(join(directory, 'questions', 'handover.yml'), 'utf8')).toBe(
       'not a stage file',
     )
   })
 
-  it('reports no failure when every removal succeeds', async () => {
-    const directory = await createDirectoryWithTwoStagesAndAHandover()
-    const reportFileRemovalFailure = vi.fn()
-
-    await removeGitPrdQuestionsFilesExceptStages({
-      directoryPath: directory,
-      keptStages: ['prd'],
-      reportFileRemovalFailure,
-    })
-
-    expect(reportFileRemovalFailure).not.toHaveBeenCalled()
-  })
-
-  it('leaves an empty questions directory empty', async () => {
+  it('returns no change for an epic without questions and without questions files', async () => {
     const directory = await createEpicDirectory()
 
-    await removeGitPrdQuestionsFilesExceptStages({
-      directoryPath: directory,
-      keptStages: [],
-      reportFileRemovalFailure: () => undefined,
-    })
-
-    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([])
-  })
-
-  it('reports the questions file that the filesystem refused to remove', async () => {
-    const directory = await createEpicDirectory()
-    await writeFile(
-      join(directory, 'questions', 'problem-definition.yml'),
-      PROBLEM_DEFINITION_QUESTIONS,
-    )
-    await chmod(join(directory, 'questions'), 0o500)
-    const reportFileRemovalFailure = vi.fn()
-
-    try {
-      await removeGitPrdQuestionsFilesExceptStages({
-        directoryPath: directory,
-        keptStages: [],
-        reportFileRemovalFailure,
-      })
-    } finally {
-      await chmod(join(directory, 'questions'), 0o700)
-    }
-
-    expect(reportFileRemovalFailure).toHaveBeenCalledWith(
-      expect.objectContaining<Partial<FilesystemRemovalError>>({
-        filePath: join(directory, 'questions', 'problem-definition.yml'),
-      }),
-    )
+    expect(await gitPrdQuestionsFileChanges(directory, [])).toStrictEqual([])
   })
 })

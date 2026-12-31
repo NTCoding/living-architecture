@@ -1,7 +1,7 @@
 import {
   ExecutionTelemetryLoader,
   ListExecutionRuns,
-  type RunSummaryReader,
+  type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import { AttentionFeedLoader, GetInbox } from '@software-factory/inbox-use-cases'
 import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
@@ -18,7 +18,7 @@ export interface InboxEntrypointInput {
   readonly listEpics: ListEpics
   readonly listCommentThreads: ListCommentThreads
   readonly epicWorkspaceLoader: EpicWorkspaceLoader
-  readonly telemetry: RunSummaryReader
+  readonly telemetry: RecordedRunLoader
   readonly issueTracker: IssueTrackerReader
 }
 

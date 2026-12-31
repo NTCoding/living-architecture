@@ -1,11 +1,22 @@
-import type { PlanningDocumentType } from '@software-factory/planning-published-language'
-import type { PlanningDocumentLoader } from '../data-access/planning/planning-query-loaders'
-import type { PlanningDocumentQueryModel } from './planning-query-models'
+import type {
+  AgentEditNoticeSnapshot,
+  CommentThreadSnapshot,
+  PlanningDocumentSnapshot,
+  PlanningDocumentType,
+} from '@software-factory/planning-published-language'
+import type { PlanningDocumentLoader } from '../data-access/planning/planning-document-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface ReadPlanningDocumentInput {
   readonly epicSlug: string
   readonly docType: PlanningDocumentType
+}
+
+/** @riviere-role query-model */
+export interface PlanningDocumentQueryModel {
+  readonly document: PlanningDocumentSnapshot
+  readonly threads: readonly CommentThreadSnapshot[]
+  readonly agentEdits: readonly AgentEditNoticeSnapshot[]
 }
 
 /** @riviere-role query-model-use-case */

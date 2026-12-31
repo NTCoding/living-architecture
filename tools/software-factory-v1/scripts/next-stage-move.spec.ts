@@ -2,11 +2,11 @@ import { readGitPrdQuestionsFiles } from '@software-factory/planning-use-cases/n
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  commandsOf,
   DRAFT_TO_COMMENT_ON,
   EPIC_SLUG,
   followedUpQuestions,
   openedQuestions,
-  portsOf,
   PROPOSED_SENTENCE,
   seedStage,
   STAGE_DIRECTORY,
@@ -28,7 +28,7 @@ async function moveOf(
   return nextStageMove({
     epicSlug: EPIC_SLUG,
     workspace: await workspaceOf(seeded),
-    ports: portsOf(seeded),
+    commands: commandsOf(seeded),
     stageWriting: input.stageWriting ?? scriptedStageWriting(),
     thinking: input.thinking,
   })
@@ -70,7 +70,7 @@ describe('nextStageMove', () => {
   })
 
   it('returns undefined when it starts to think about the follow-up round', async () => {
-    const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()])
+    const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()], 'answers-sent')
 
     expect(
       await moveOf(seeded, { thinking: thinkingAt('2026-12-04T09:05:00.000Z') }),
@@ -78,7 +78,7 @@ describe('nextStageMove', () => {
   })
 
   it('asks the follow-up round once it has thought for four seconds', async () => {
-    const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()])
+    const seeded = await seedStage(STAGE_DIRECTORY, [openedQuestions()], 'answers-sent')
     await moveOf(seeded, { thinking: thinkingAt('2026-12-04T09:05:00.000Z') })
 
     expect(await moveOf(seeded, { thinking: thinkingAt('2026-12-04T09:05:04.000Z') })).toBe(

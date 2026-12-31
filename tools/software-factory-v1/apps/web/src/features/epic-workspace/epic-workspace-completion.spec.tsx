@@ -67,8 +67,12 @@ function readCardPlacement(card: Element | null): CardPlacement {
 
 async function approveSixStagesUpToTaskCreation(client: LocalFactoryClient): Promise<void> {
   for (const docType of STAGE_DOCUMENTS) {
-    await writeAgentDraft(client, docType)
-    await client.transitionEpicStage({ epicSlug: 'sample-epic', action: 'approve-draft' })
+    const readRevision = await writeAgentDraft(client, docType)
+    await client.transitionEpicStage({
+      epicSlug: 'sample-epic',
+      action: 'approve-draft',
+      readRevision,
+    })
   }
   const workspace = await client.getEpicWorkspace('sample-epic')
   expect(workspace.epic.stage).toBe('task-creation')
@@ -77,19 +81,23 @@ async function approveSixStagesUpToTaskCreation(client: LocalFactoryClient): Pro
 async function writeAgentDraft(
   client: LocalFactoryClient,
   docType: PlanningDocumentType,
-): Promise<void> {
+): Promise<string> {
   const workspace = await client.getEpicWorkspace('sample-epic')
   const document = workspace.documents.find((candidate) => candidate.docType === docType)
   if (document === undefined) {
     throw new RangeError(`The epic holds no ${docType} document.`)
   }
-  await client.writeDocument({
+  const outcome = await client.writeDocument({
     epicSlug: 'sample-epic',
     docType,
     markdown: `# ${document.title}\n\nWritten for the test.\n`,
     expectedRevision: document.revision,
     status: 'draft',
   })
+  if (outcome.status !== 'saved') {
+    throw new RangeError(`The ${docType} draft was not saved.`)
+  }
+  return outcome.document.revision
 }
 
 async function epicAtTaskCreation(): Promise<LocalFactoryClient> {

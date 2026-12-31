@@ -1,10 +1,14 @@
-import type { ArchiveState } from '@software-factory/planning-published-language'
-import type { EpicListLoader } from '../data-access/planning/planning-query-loaders'
-import type { EpicListQueryModel } from './planning-query-models'
+import type { ArchiveState, EpicSummary } from '@software-factory/planning-published-language'
+import type { EpicListLoader } from '../data-access/planning/epic-list-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface ListEpicsInput {
   readonly archiveState?: ArchiveState
+}
+
+/** @riviere-role query-model */
+export interface EpicListQueryModel {
+  readonly epics: readonly EpicSummary[]
 }
 
 /** @riviere-role query-model-use-case */

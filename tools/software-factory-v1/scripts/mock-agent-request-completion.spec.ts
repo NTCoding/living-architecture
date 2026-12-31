@@ -57,7 +57,7 @@ async function seedRefusedRequestBesideWaitingOne(input: {
     {
       slug: input.waiting,
       code: 'EP-24',
-      agentRequests: [STAGE_MOVED],
+      agentRequests: [ANSWERS_SENT],
       questions: [openingRoundOf(input.waiting)],
     },
   ])
@@ -90,7 +90,7 @@ describe('runMockAgentOnce request completion', () => {
     ).toStrictEqual({ moves: [], requests: [ANSWERS_SENT] })
   })
 
-  it('keeps the answers-sent request when it asks the follow-up round', async () => {
+  it('completes the answers-sent request when it asks the follow-up round', async () => {
     const epicSlug = 'asking-follow-ups'
     const seeded = await stageWithAnsweredOpeningRound(epicSlug)
     await agentStepAt({ seeded, epicSlug, nowIso: '2026-12-04T09:00:10.000Z' })
@@ -98,10 +98,8 @@ describe('runMockAgentOnce request completion', () => {
     expect(
       await agentStepAt({ seeded, epicSlug, nowIso: '2026-12-04T09:00:20.000Z' }),
     ).toStrictEqual({
-      moves: [
-        `asked problem-definition of ${epicSlug} a second round, but the factory was not waiting on stage-moved for problem-definition`,
-      ],
-      requests: [ANSWERS_SENT],
+      moves: [`asked problem-definition of ${epicSlug} a second round`],
+      requests: [],
     })
   })
 
@@ -115,7 +113,7 @@ describe('runMockAgentOnce request completion', () => {
     ).toStrictEqual({ moves: [`drafted problem-definition of ${epicSlug}`], requests: [] })
   })
 
-  it('keeps the stage-moved request while it thinks about the follow-up round', async () => {
+  it('keeps the answers-sent request while it thinks about the follow-up rounds of two epics', async () => {
     const seeded = await seedRefusedRequestBesideWaitingOne({
       refused: 'refused-while-thinking',
       waiting: 'waiting-while-thinking',
@@ -123,7 +121,7 @@ describe('runMockAgentOnce request completion', () => {
 
     expect(
       await agentStepAt({ seeded, epicSlug: 'waiting-while-thinking', nowIso: FIRST_LOOK }),
-    ).toStrictEqual({ moves: [], requests: [STAGE_MOVED] })
+    ).toStrictEqual({ moves: [], requests: [ANSWERS_SENT] })
   })
 
   it('completes the request of one epic when the factory refuses that of another', async () => {
@@ -136,7 +134,7 @@ describe('runMockAgentOnce request completion', () => {
 
     expect(await agentStepAt({ seeded, epicSlug, nowIso: FIVE_SECONDS_LATER })).toStrictEqual({
       moves: [
-        'asked problem-definition of refused-completion-check a second round, but the factory was not waiting on stage-moved for problem-definition',
+        'asked problem-definition of refused-completion-check a second round, but the factory was not waiting on answers-sent for problem-definition',
         'asked problem-definition of served-completion-check a second round',
       ],
       requests: [],

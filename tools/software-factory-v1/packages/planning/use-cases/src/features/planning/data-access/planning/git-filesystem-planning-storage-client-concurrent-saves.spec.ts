@@ -4,6 +4,7 @@ import type { GitFilesystemPlanningStorageClient } from './git-filesystem-planni
 import { InMemoryPlanningStorageClient } from './in-memory-planning-storage-client'
 import {
   computeEpicRecordRevision,
+  StorageEpicCodeTakenError,
   StorageRevisionConflictError,
   type StoredEpicRecord,
 } from './planning-storage-client'
@@ -50,6 +51,24 @@ async function saveTwoChangesOfTheSameRevision(): Promise<TwoConcurrentSaves> {
   return { client, results }
 }
 
+async function saveTwoNewEpicsWithTheSameCode(): Promise<readonly PromiseSettledResult<unknown>[]> {
+  const { client } = await openGitPrdArtifacts()
+  const first = must(await new InMemoryPlanningStorageClient().getEpicRecord(EPIC_SLUG), EPIC_SLUG)
+  const second: StoredEpicRecord = {
+    epic: { ...first.epic, slug: 'same-code-epic' },
+    documents: [],
+    threads: [],
+    agentEdits: [],
+    questions: [],
+    agentRequests: [],
+  }
+
+  return Promise.allSettled([
+    client.saveEpicRecord(first, { kind: 'create-new' }),
+    client.saveEpicRecord(second, { kind: 'create-new' }),
+  ])
+}
+
 describe('GitFilesystemPlanningStorageClient concurrent saves', () => {
   it('accepts one of two saves that change the same revision of an epic', async () => {
     const { results } = await saveTwoChangesOfTheSameRevision()
@@ -70,5 +89,19 @@ describe('GitFilesystemPlanningStorageClient concurrent saves', () => {
 
     const reloaded = await client.getEpicRecord(EPIC_SLUG)
     expect(reloaded?.threads.find((thread) => thread.id === 'T-01')?.status).toBe('resolved')
+  })
+
+  it('accepts one of two new epics that have the same code', async () => {
+    const results = await saveTwoNewEpicsWithTheSameCode()
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+  })
+
+  it('rejects the other new epic with StorageEpicCodeTakenError', async () => {
+    const results = await saveTwoNewEpicsWithTheSameCode()
+
+    expect(results.find((result) => result.status === 'rejected')?.reason).toBeInstanceOf(
+      StorageEpicCodeTakenError,
+    )
   })
 })

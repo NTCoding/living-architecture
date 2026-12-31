@@ -2,9 +2,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { replaceFilesystemFileSet } from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import {
+  gitPrdAgentRequestsFileChange,
   readGitPrdAgentRequestsFile,
-  writeGitPrdAgentRequestsFile,
 } from './git-prd-agent-requests-file'
 import { GitPrdFileContentError } from './git-prd-file-content-error'
 
@@ -14,6 +15,15 @@ async function createEpicDirectory(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'sf-git-prd-agent-requests-'))
   temporaryDirectories.push(directory)
   return directory
+}
+
+async function saveAgentRequests(
+  directoryPath: string,
+  requests: Parameters<typeof gitPrdAgentRequestsFileChange>[0],
+): Promise<void> {
+  await replaceFilesystemFileSet({ directoryPath, journalPath: `${directoryPath}.undo.json` }, [
+    gitPrdAgentRequestsFileChange(requests),
+  ])
 }
 
 afterEach(async () => {
@@ -99,11 +109,11 @@ describe('readGitPrdAgentRequestsFile', () => {
   })
 })
 
-describe('writeGitPrdAgentRequestsFile', () => {
+describe('gitPrdAgentRequestsFileChange', () => {
   it('writes an empty list for an epic that has no waiting request', async () => {
     const directory = await createEpicDirectory()
 
-    await writeGitPrdAgentRequestsFile(directory, [])
+    await saveAgentRequests(directory, [])
 
     expect(await readFile(join(directory, 'agent-requests.yml'), 'utf8')).toBe('requests: []\n')
   })
@@ -111,7 +121,7 @@ describe('writeGitPrdAgentRequestsFile', () => {
   it('writes an empty list that is read back as no requests', async () => {
     const directory = await createEpicDirectory()
 
-    await writeGitPrdAgentRequestsFile(directory, [])
+    await saveAgentRequests(directory, [])
 
     expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual([])
   })
@@ -122,9 +132,9 @@ describe('writeGitPrdAgentRequestsFile', () => {
       { job: 'answers-sent', stage: 'prd' },
       { job: 'agent-notified', stage: 'architecture' },
     ] as const
-    await writeGitPrdAgentRequestsFile(directory, [])
+    await saveAgentRequests(directory, [])
 
-    await writeGitPrdAgentRequestsFile(directory, requests)
+    await saveAgentRequests(directory, requests)
 
     expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual(requests)
   })

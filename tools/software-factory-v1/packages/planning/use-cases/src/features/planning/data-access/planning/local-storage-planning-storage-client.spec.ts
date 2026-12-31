@@ -6,6 +6,7 @@ import { LocalStoragePlanningStorageClient } from './local-storage-planning-stor
 import {
   computeEpicRecordRevision,
   StorageDuplicateEpicError,
+  StorageMissingEpicError,
   StorageRevisionConflictError,
 } from './planning-storage-client'
 
@@ -210,7 +211,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     ).rejects.toThrow(StorageRevisionConflictError)
   })
 
-  it('stores an updated epic that the browser had not stored', async () => {
+  it('throws StorageMissingEpicError when it updates an epic that is no longer stored', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'first record')
@@ -226,12 +227,12 @@ describe('LocalStoragePlanningStorageClient', () => {
       }),
     )
 
-    await client.saveEpicRecord(first, {
-      kind: 'update-existing',
-      expectedEpicRevision: computeEpicRecordRevision(first),
-      expectedDocumentRevisions: new Map(),
-    })
-
-    expect(await client.getEpicRecord(first.epic.slug)).toStrictEqual(first)
+    await expect(
+      client.saveEpicRecord(first, {
+        kind: 'update-existing',
+        expectedEpicRevision: computeEpicRecordRevision(first),
+        expectedDocumentRevisions: new Map(),
+      }),
+    ).rejects.toThrow(StorageMissingEpicError)
   })
 })

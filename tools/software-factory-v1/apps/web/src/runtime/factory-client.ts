@@ -86,6 +86,7 @@ export interface FactoryTransitionStagePayload {
   readonly epicSlug: string
   readonly action: 'approve-draft' | 'set-stage' | 'ship'
   readonly targetStage?: PlanningStage | undefined
+  readonly readRevision?: string | undefined
 }
 
 /** @riviere-role ui-client */

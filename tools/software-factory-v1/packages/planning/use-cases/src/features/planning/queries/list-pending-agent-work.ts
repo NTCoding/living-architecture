@@ -1,9 +1,7 @@
 import type { AgentRequestJob, PlanningStage } from '@software-factory/planning-published-language'
 import { EpicNotFoundError } from '../data-access/planning/epic-not-found-error'
-import type {
-  EpicListLoader,
-  EpicWorkspaceLoader,
-} from '../data-access/planning/planning-query-loaders'
+import type { EpicListLoader } from '../data-access/planning/epic-list-loader'
+import type { EpicWorkspaceLoader } from '../data-access/planning/epic-workspace-loader'
 
 /** @riviere-role query-model-value */
 export interface PendingAgentWorkItem {

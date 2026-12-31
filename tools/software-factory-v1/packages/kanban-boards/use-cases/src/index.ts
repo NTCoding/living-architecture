@@ -1,15 +1,7 @@
 export { BoardSourceLoader } from './features/boards/data-access/boards/board-source-loader'
-export type {
-  AllEpicsBoardSourceReader,
-  BoardSourceSnapshot,
-  BoardSources,
-  ExecutionBoardSourceReader,
-  ExecutionBoardSourceSnapshot,
-  PlanningBoardSourceReader,
-  PlanningBoardSourceSnapshot,
-  ShippedArchiveSourceReader,
-  ShippedArchiveSourceSnapshot,
-} from './features/boards/queries/board-source-snapshot'
+export type { AllEpicsBoardSourceSnapshot } from './features/boards/queries/all-epics-board-source-snapshot'
+export type { BoardSources } from './features/boards/queries/board-sources'
+export type { ExecutionBoardSourceSnapshot } from './features/boards/queries/execution-board-source-snapshot'
 export {
   GetAllEpicsBoard,
   type AllEpicsBoardQueryModel,
@@ -30,3 +22,5 @@ export {
   type GetShippedArchiveInput,
   type ShippedArchiveQueryModel,
 } from './features/boards/queries/get-shipped-archive'
+export type { PlanningBoardSourceSnapshot } from './features/boards/queries/planning-board-source-snapshot'
+export type { ShippedArchiveSourceSnapshot } from './features/boards/queries/shipped-archive-source-snapshot'

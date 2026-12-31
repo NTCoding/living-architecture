@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { ATTENTION_ITEM_KINDS } from './attention-item'
 import { parseInboxSnapshot } from './inbox-snapshot'
 
 describe('parseInboxSnapshot', () => {
-  it('accepts an inbox snapshot containing every attention item variant', () => {
+  it('accepts a snapshot with an item of every kind', () => {
     const result = parseInboxSnapshot({
       unreadCount: 4,
       items: [
@@ -81,11 +80,10 @@ describe('parseInboxSnapshot', () => {
       ],
     })
 
-    expect(ATTENTION_ITEM_KINDS).toHaveLength(5)
     expect(result.success).toBe(true)
   })
 
-  it('returns validation issues when the snapshot payload is malformed', () => {
+  it('reports the field of a snapshot with a negative unread count', () => {
     const result = parseInboxSnapshot({
       unreadCount: -1,
       items: [{ kind: 'unknown-kind' }],

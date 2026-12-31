@@ -42,6 +42,40 @@ export function computeEpicRecordRevision(record: StoredEpicRecord): string {
   ).toString()
 }
 
+/** @riviere-role data-access-storage */
+export function assertNewEpicIsUnique(
+  record: StoredEpicRecord,
+  existing: readonly StoredEpicRecord[],
+): void {
+  if (existing.some((candidate) => candidate.epic.slug === record.epic.slug)) {
+    throw new StorageDuplicateEpicError(record.epic.slug)
+  }
+  if (existing.some((candidate) => candidate.epic.code === record.epic.code)) {
+    throw new StorageEpicCodeTakenError(record.epic.code)
+  }
+}
+
+/** @riviere-role data-access-storage */
+export function assertEpicIsUnchanged(
+  record: StoredEpicRecord,
+  existing: StoredEpicRecord | null,
+  mode: Extract<SaveEpicRecordMode, { readonly kind: 'update-existing' }>,
+): void {
+  if (existing === null) {
+    throw new StorageMissingEpicError(record.epic.slug)
+  }
+  const actualRevision = computeEpicRecordRevision(existing)
+  if (actualRevision !== mode.expectedEpicRevision) {
+    throw new StorageRevisionConflictError(mode.expectedEpicRevision, actualRevision)
+  }
+  for (const [docType, expectedRevision] of mode.expectedDocumentRevisions.entries()) {
+    const current = existing.documents.find((document) => document.docType === docType)
+    if (current !== undefined && current.revision !== expectedRevision) {
+      throw new StorageRevisionConflictError(expectedRevision, current.revision)
+    }
+  }
+}
+
 /** @riviere-role data-access-model */
 export interface PlanningStorageClient {
   listEpicRecords(): Promise<readonly StoredEpicRecord[]>
@@ -54,6 +88,22 @@ export class StorageDuplicateEpicError extends Error {
   constructor(slug: string) {
     super(`Epic '${slug}' already exists in storage.`)
     this.name = 'StorageDuplicateEpicError'
+  }
+}
+
+/** @riviere-role data-access-error */
+export class StorageMissingEpicError extends Error {
+  constructor(slug: string) {
+    super(`Epic '${slug}' is no longer in storage.`)
+    this.name = 'StorageMissingEpicError'
+  }
+}
+
+/** @riviere-role data-access-error */
+export class StorageEpicCodeTakenError extends Error {
+  constructor(code: string) {
+    super(`An epic with the code '${code}' already exists in storage.`)
+    this.name = 'StorageEpicCodeTakenError'
   }
 }
 

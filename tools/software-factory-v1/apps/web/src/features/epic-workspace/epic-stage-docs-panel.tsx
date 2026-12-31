@@ -38,6 +38,7 @@ import { PanelEdgeTab } from './panel-edge-tab'
 import { RefusedActionNotice } from './refused-action-notice'
 import type { SavePlanningDraft } from './use-planning-draft'
 import { useRefusableAction } from './use-refusable-action'
+import { useStageApproval } from './use-stage-approval'
 
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
 
@@ -87,7 +88,6 @@ export function EpicStageDocsPanel({
   const [threadsOpen, setThreadsOpen] = useState(true)
   const [showResolved, setShowResolved] = useState(false)
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
-  const [approvalRefusal, setApprovalRefusal] = useState<string | undefined>(undefined)
   const [answerRefusal, setAnswerRefusal] = useState<string | undefined>(undefined)
   const { refusal: actionRefusal, attempt } = useRefusableAction(runBusyAction)
   const [hasUnnotifiedEdits, setHasUnnotifiedEdits] = useState(false)
@@ -95,6 +95,7 @@ export function EpicStageDocsPanel({
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
   const [rowWidth, setRowWidth] = useState<number | undefined>(undefined)
   const epicSlug = workspace.epic.slug
+  const approval = useStageApproval({ epicSlug, row: selectedRailRow, runBusyAction })
   const discussion = useMemo(
     () =>
       resolveDocumentDiscussion({
@@ -270,6 +271,7 @@ export function EpicStageDocsPanel({
       expanded: !threadsOpen,
       onNotifyAgent: handleNotifyAgent,
       onPassageTopsChange: handlePassageTopsChange,
+      onRevisionShown: approval.onRevisionShown,
       onMarkDirty: handleMarkDirty,
       onSaveMarkdown,
       onReloadLatest: async () => {
@@ -396,16 +398,10 @@ export function EpicStageDocsPanel({
               stageCount={workspace.stageRail.length}
               openCommentCount={openCommentCount}
               busy={busy}
-              errorMessage={approvalRefusal}
+              saveState={saveState}
+              errorMessage={approval.refusal}
               onApprove={() => {
-                void runBusyAction(async () => {
-                  try {
-                    await client.transitionEpicStage({ epicSlug, action: 'approve-draft' })
-                    setApprovalRefusal(undefined)
-                  } catch (error) {
-                    setApprovalRefusal(error instanceof Error ? error.message : 'Approval refused.')
-                  }
-                })
+                void approval.approve()
               }}
             />
           </div>

@@ -90,4 +90,45 @@ describe('PublishPlanningStageQuestions', () => {
       }),
     ).rejects.toThrow(QuestionRoundSizeError)
   })
+
+  it('completes the request the questions answer in the same save', async () => {
+    const epics = new EpicRepository(
+      new InMemoryPlanningStorageClient(createCanonicalPlanningFixtures()),
+    )
+    const served = { job: 'stage-moved', stage: 'prd' } as const
+    const epic = await epics.loadBySlug('software-factory-ux')
+    epic.requestAgentWork(served)
+    await epics.save(epic)
+
+    const published = await new PublishPlanningStageQuestions(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+      questions: PRD_OPENING_ROUND,
+      servedRequest: served,
+      nowIso: '2026-12-03T12:12:00.000Z',
+    })
+
+    expect(published.requestCompleted).toBe(true)
+    expect(
+      (await epics.loadBySlug('software-factory-ux')).toAgentRequestSnapshots(),
+    ).not.toContainEqual(served)
+  })
+
+  it('reports that the epic did not wait on the request the questions answer', async () => {
+    const epics = new EpicRepository(
+      new InMemoryPlanningStorageClient({
+        ...createCanonicalPlanningFixtures(),
+        agentRequests: {},
+      }),
+    )
+
+    const published = await new PublishPlanningStageQuestions(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+      questions: PRD_OPENING_ROUND,
+      servedRequest: { job: 'stage-moved', stage: 'prd' },
+    })
+
+    expect(published.requestCompleted).toBe(false)
+  })
 })

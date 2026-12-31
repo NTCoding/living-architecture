@@ -1,5 +1,6 @@
 import { DraftMarkdown } from '@software-factory/planning-domain-model'
 import type {
+  AgentRequestSnapshot,
   DocumentStatus,
   PlanningDocumentSnapshot,
   PlanningDocumentType,
@@ -13,6 +14,8 @@ export interface WritePlanningDocumentInput {
   readonly markdown: string
   readonly expectedRevision: string
   readonly status?: DocumentStatus
+  /** The request this change answers. The epic completes it in the same save. */
+  readonly servedRequest?: AgentRequestSnapshot | undefined
   readonly nowIso?: string
 }
 
@@ -20,6 +23,7 @@ export interface WritePlanningDocumentInput {
 export interface WritePlanningDocumentResult {
   readonly document: PlanningDocumentSnapshot
   readonly detachedThreadIds: readonly string[]
+  readonly requestCompleted: boolean
 }
 
 /** @riviere-role command-use-case */
@@ -40,7 +44,9 @@ export class WritePlanningDocument {
       nowIso,
     })
     epic.retireQuestionsForDocument(input.docType)
+    const requestCompleted =
+      input.servedRequest !== undefined && epic.completeAgentRequest(input.servedRequest)
     await this.epics.save(epic)
-    return outcome
+    return { ...outcome, requestCompleted }
   }
 }

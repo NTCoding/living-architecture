@@ -18,6 +18,7 @@ import {
   EpicListLoader,
   EpicRepository,
   EpicWorkspaceLoader,
+  GetAgentLastSeen,
   GetEpicWorkspace,
   ListCommentThreads,
   ListEpics,
@@ -34,10 +35,14 @@ import {
   TransitionEpicStage,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
-import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import {
+  AgentLastSeenLoader,
+  GitFilesystemPlanningStorageClient,
+} from '@software-factory/planning-use-cases/node'
+import { RecordedRunLoader } from '@software-factory/execution-telemetry-use-cases'
 import {
   MastraSqliteClient,
-  MastraSqliteTelemetryLoader,
+  MastraSqliteTelemetryStorageClient,
 } from '@software-factory/execution-telemetry-use-cases/node'
 import { Hono } from 'hono'
 import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
@@ -81,7 +86,6 @@ import {
 } from '../features/threads/entrypoint/threads/entrypoint'
 import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threads/thread-read-entrypoint'
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
-import { readAgentLastSeenAt } from '../infra/external-clients/agent-presence/agent-presence-file-client'
 import { NodeFsWatcher } from '../infra/external-clients/node-fs-watcher/node-fs-watcher'
 import type { parseFactoryServerOptions } from './factory-server-options'
 
@@ -143,8 +147,8 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
   const { issueTracker, githubCli } = composeIssueTracker(options)
-  const telemetry = new MastraSqliteTelemetryLoader(
-    new MastraSqliteClient(options.telemetryDatabasePath),
+  const telemetry = new RecordedRunLoader(
+    new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(options.telemetryDatabasePath)),
   )
   const watcher = new NodeFsWatcher({
     directoryPath: options.artifactsDirectory,
@@ -176,13 +180,15 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     options.issueTracker === 'fixture' || options.artifactsDirectory.includes('.test-sandbox')
       ? 'sandbox'
       : 'repository'
-  app.get('/api/runtime', (context) =>
+  app.get(
+    '/api/runtime',
     createRuntimeEntrypoint({
       environment,
       readOnly: options.readOnly,
       agentMode: options.agentMode,
-      agentLastSeenAt: readAgentLastSeenAt(options.agentPresenceFilePath),
-    })(context),
+      getAgentLastSeen: new GetAgentLastSeen(new AgentLastSeenLoader()),
+      agentPresenceFilePath: options.agentPresenceFilePath,
+    }),
   )
   app.use('/api/epics/*', async (context, next) => {
     await next()
@@ -342,7 +348,7 @@ function registerThreadRoutes(
 
 function registerRunRoutes(
   app: Hono,
-  telemetry: MastraSqliteTelemetryLoader,
+  telemetry: RecordedRunLoader,
   listEpics: ListEpics,
   issueTracker: FactoryIssueTracker,
 ): void {

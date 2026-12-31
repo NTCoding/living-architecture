@@ -10,7 +10,15 @@ import {
   type PlanningStageQuestions,
   type PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
-import { InvalidStageTransitionError } from './planning-errors'
+import { PlanningDocument } from './planning-document'
+
+/** @riviere-role domain-error */
+export class InvalidStageTransitionError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvalidStageTransitionError'
+  }
+}
 
 const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>> = {
   'problem-definition': {
@@ -76,10 +84,6 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   },
 }
 
-function isDraftWritten(document: PlanningDocumentSnapshot | undefined): boolean {
-  return document !== undefined && document.status !== 'missing'
-}
-
 /**
  * @riviere-role value-object
  * How far one epic's planning has got: its stage, the documents written so far and the
@@ -92,7 +96,7 @@ export class PlanningProgress {
 
   private constructor(
     private readonly stage: PlanningStage,
-    private readonly documents: readonly PlanningDocumentSnapshot[],
+    private readonly documents: readonly PlanningDocument[],
     private readonly questions: readonly PlanningStageQuestions[],
   ) {}
 
@@ -101,7 +105,11 @@ export class PlanningProgress {
     readonly documents: readonly PlanningDocumentSnapshot[]
     readonly questions: readonly PlanningStageQuestions[]
   }): PlanningProgress {
-    return new PlanningProgress(input.stage, input.documents, input.questions)
+    return new PlanningProgress(
+      input.stage,
+      input.documents.map((document) => PlanningDocument.fromSnapshot(document)),
+      input.questions,
+    )
   }
 
   assertTransitionAllowed(next: PlanningStage, archiveState: ArchiveState): void {
@@ -144,8 +152,22 @@ export class PlanningProgress {
     return PLANNING_STAGES.filter((stage) => STAGE_DEFINITIONS[stage].produces === documentType)
   }
 
-  private stageDocument(documentType: PlanningDocumentType): PlanningDocumentSnapshot | undefined {
-    return this.documents.find((candidate) => candidate.docType === documentType)
+  /**
+   * The document a reader sees first: the one the stage produces, or the last one produced before a
+   * stage that produces none.
+   */
+  activeDocumentType(): PlanningDocumentType {
+    const stagesSoFar = PLANNING_STAGES.slice(0, PLANNING_STAGES.indexOf(this.stage) + 1)
+    return stagesSoFar.reduce<PlanningDocumentType>(
+      (latest, stage) => STAGE_DEFINITIONS[stage].produces ?? latest,
+      'problem-definition',
+    )
+  }
+
+  private isDraftWritten(documentType: PlanningDocumentType): boolean {
+    return this.documents.some(
+      (candidate) => candidate.docType === documentType && candidate.isWritten(),
+    )
   }
 
   phase(): PlanningStagePhase | undefined {
@@ -156,10 +178,10 @@ export class PlanningProgress {
     if (definition.produces === undefined) {
       return { status: 'drafting' }
     }
-    const document = this.stageDocument(definition.produces)
+    const draftIsWritten = this.isDraftWritten(definition.produces)
     const stageQuestions = this.questions.find((candidate) => candidate.stage === this.stage)
     if (stageQuestions === undefined) {
-      if (isDraftWritten(document)) {
+      if (draftIsWritten) {
         return { status: 'drafting' }
       }
       return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }
@@ -168,7 +190,7 @@ export class PlanningProgress {
     if (rounds.beingAsked() !== undefined) {
       return { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }
     }
-    if (isDraftWritten(document)) {
+    if (draftIsWritten) {
       return { status: 'drafting' }
     }
     if (rounds.needsAnotherRound()) {

@@ -9,10 +9,8 @@ import {
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { z } from 'zod'
-import {
-  readFilesystemTextFile,
-  writeFilesystemTextFileAtomically,
-} from '../../../../infra/external-clients/node-fs/node-fs-client'
+import { readFilesystemTextFile } from '../../../../infra/external-clients/node-fs/node-fs-client'
+import type { FilesystemFileChange } from '../../../../infra/external-clients/node-fs/node-fs-file-set'
 import { GitPrdFileContentError } from './git-prd-file-content-error'
 import { readStoredDocumentStatus, readStoredPlanningStage } from './git-prd-stored-stage-names'
 
@@ -188,10 +186,7 @@ export async function readGitPrdMarkerFile(
 }
 
 /** @riviere-role data-access-storage */
-export async function writeGitPrdMarkerFile(
-  directoryPath: string,
-  marker: GitPrdMarkerFile,
-): Promise<void> {
+export function gitPrdMarkerFileChange(marker: GitPrdMarkerFile): FilesystemFileChange {
   const documents = Object.fromEntries(
     marker.documents.map((document) => [
       document.docType,
@@ -219,8 +214,8 @@ export async function writeGitPrdMarkerFile(
   const definedFields = Object.fromEntries(
     Object.entries(markerRecord).filter(([, value]) => value !== undefined),
   )
-  await writeFilesystemTextFileAtomically(
-    join(directoryPath, MARKER_FILE_NAME),
-    stringifyYaml(definedFields, { lineWidth: 0 }),
-  )
+  return {
+    relativePath: MARKER_FILE_NAME,
+    content: stringifyYaml(definedFields, { lineWidth: 0 }),
+  }
 }

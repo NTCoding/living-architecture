@@ -27,6 +27,8 @@ export interface OpenedPlanningDocument {
 export interface PlanningDraft {
   readonly opened: OpenedPlanningDocument
   readonly markdown: string
+  /** The saved revision that the page shows. */
+  readonly revision: string
   readonly edit: (content: JSONContent) => boolean
   readonly save: () => Promise<boolean>
   readonly discard: () => void
@@ -64,6 +66,7 @@ export function usePlanningDraft(
     openPlanningDocument(document.markdown, document.revision),
   )
   const [markdown, setMarkdown] = useState(document.markdown)
+  const [shownRevision, setShownRevision] = useState(document.revision)
   const baseRef = useRef(opened)
   const markdownRef = useRef(document.markdown)
   const refusedRef = useRef(false)
@@ -77,6 +80,7 @@ export function usePlanningDraft(
     markdownRef.current = latest.markdown
     refusedRef.current = false
     setMarkdown(latest.markdown)
+    setShownRevision(latest.revision)
     setOpened(next)
   }, [])
 
@@ -91,6 +95,7 @@ export function usePlanningDraft(
       return false
     }
     baseRef.current = openPlanningDocument(submitted, revision)
+    setShownRevision(revision)
     return true
   }, [])
 
@@ -124,6 +129,7 @@ export function usePlanningDraft(
   return {
     opened,
     markdown,
+    revision: shownRevision,
     edit,
     save,
     discard: () => {

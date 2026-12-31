@@ -21,7 +21,7 @@ const EPIC_ISSUE_LABELS = ['factory'] as const
 const ISSUE_OPENING_STAGES: readonly PlanningStage[] = ['task-creation', 'planning-complete']
 
 /** What opening one epic's issues needs: the commands that open them and the one that serves them. */
-export interface IssueOpeningPorts extends AgentRequestCompletion {
+export interface IssueOpeningCommands extends AgentRequestCompletion {
   readonly createDeliveryPlanTickets: Pick<CreateDeliveryPlanTickets, 'execute'>
   readonly writeDocument: Pick<WritePlanningDocument, 'execute'>
   readonly linkGithubIssues: Pick<LinkEpicGithubIssues, 'execute'>
@@ -30,7 +30,7 @@ export interface IssueOpeningPorts extends AgentRequestCompletion {
 export interface IssueOpeningInput {
   readonly epicSlug: string
   readonly workspace: EpicWorkspaceQueryModel
-  readonly ports: IssueOpeningPorts
+  readonly commands: IssueOpeningCommands
   readonly nowIso: string
 }
 
@@ -48,7 +48,7 @@ function movesServedByIssueOpening(
  * before it, so a move the factory refuses is named while the rest are still completed.
  */
 async function servedStageMoves(input: {
-  readonly ports: IssueOpeningPorts
+  readonly commands: IssueOpeningCommands
   readonly epicSlug: string
   readonly stages: readonly PlanningStage[]
   readonly served: string
@@ -56,7 +56,7 @@ async function servedStageMoves(input: {
   return input.stages.reduce<Promise<string>>(
     async (served, stage) =>
       servedAndCompleted(
-        input.ports,
+        input.commands,
         { epicSlug: input.epicSlug, job: 'stage-moved', stage },
         await served,
       ),
@@ -73,7 +73,7 @@ async function servedStageMoves(input: {
 export async function openIssuesForCompletedPlanning(
   input: IssueOpeningInput,
 ): Promise<string | undefined> {
-  const { epicSlug, workspace, ports, nowIso } = input
+  const { epicSlug, workspace, commands, nowIso } = input
   if (workspace.epic.stage !== 'planning-complete') {
     return undefined
   }
@@ -82,7 +82,7 @@ export async function openIssuesForCompletedPlanning(
     return undefined
   }
   const milestoneTitle = workspace.epic.githubMilestone ?? epicSlug
-  const created = await ports.createDeliveryPlanTickets.execute({
+  const created = await commands.createDeliveryPlanTickets.execute({
     epicSlug,
     deliveryMarkdown: delivery.markdown,
     milestoneTitle,
@@ -96,7 +96,7 @@ export async function openIssuesForCompletedPlanning(
     return undefined
   }
   if (issueCount > 0) {
-    await ports.writeDocument.execute({
+    await commands.writeDocument.execute({
       epicSlug,
       docType: 'delivery',
       markdown: created.deliveryMarkdown,
@@ -104,7 +104,7 @@ export async function openIssuesForCompletedPlanning(
       status: delivery.status,
       nowIso,
     })
-    await ports.linkGithubIssues.execute({
+    await commands.linkGithubIssues.execute({
       epicSlug,
       githubMilestone: milestoneTitle,
       githubIssueNumbers: created.githubIssueNumbers,
@@ -115,5 +115,5 @@ export async function openIssuesForCompletedPlanning(
     issueCount === 0
       ? `listed the deliveries of ${epicSlug}, every one of them already an issue`
       : `created ${String(issueCount)} issues for ${epicSlug}`
-  return servedStageMoves({ ports, epicSlug, stages: movesServed, served })
+  return servedStageMoves({ commands, epicSlug, stages: movesServed, served })
 }
