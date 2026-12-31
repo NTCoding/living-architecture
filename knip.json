@@ -19,6 +19,7 @@
       "ignoreDependencies": [
         "@living-architecture/riviere-role-enforcement-domain-model",
         "@living-architecture/riviere-role-enforcement-use-cases",
+        "@software-factory/execution-telemetry-published-language",
         "@software-factory/execution-telemetry-use-cases",
         "@software-factory/issue-tracking-domain-model",
         "@software-factory/issue-tracking-published-language",

@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { serveStatic } from '@hono/node-server/serve-static'
 import {
   GetEpicMilestoneTickets,
   type GitHubCliClient,
@@ -94,6 +93,7 @@ import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threa
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
 import { NodeFsWatcher } from '../infra/external-clients/node-fs-watcher/node-fs-watcher'
 import { composeRunCommands } from './build-command'
+import { registerBuiltWebApp } from './built-web-app'
 import type { parseFactoryServerOptions } from './factory-server-options'
 import { composeIssueTracker } from './issue-tracker-composition'
 import { refuseOtherSites } from './local-requests'
@@ -221,8 +221,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   )
   app.post('/api/runs', createStartRunEntrypoint(runCommands))
   app.post('/api/runs/replies', createReplyToRunEntrypoint(runCommands))
-  app.use('*', serveStatic({ root: options.webDistDirectory }))
-  app.get('*', serveStatic({ root: options.webDistDirectory, path: 'index.html' }))
+  registerBuiltWebApp(app, options.webDistDirectory)
   return { app, watcher, githubCli }
 }
 
