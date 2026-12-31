@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { gitBlobIdOf } from './git-blob-id'
-import type { GitHubCommandOutput } from './github-cli-model'
+import type { GitHubCommandOutput } from './github-command'
 
 const DEFAULT_BRANCH = 'main'
 const TREES = 'repos/{owner}/{repo}/git/trees/'

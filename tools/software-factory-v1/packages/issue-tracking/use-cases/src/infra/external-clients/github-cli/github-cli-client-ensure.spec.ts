@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubCliClient } from './github-cli-client'
-import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 import { StandInGh, type StandInGhRecords } from './stand-in-gh'
 
 const EMPTY: StandInGhRecords = {

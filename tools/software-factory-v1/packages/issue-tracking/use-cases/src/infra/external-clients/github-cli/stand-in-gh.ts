@@ -1,10 +1,6 @@
-import type {
-  GitHubCommandOutput,
-  GitHubCommandRunner,
-  GitHubIssueBodyRecord,
-  GitHubIssueRecord,
-  GitHubPullRequestRecord,
-} from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
+import type { GitHubIssueBodyRecord, GitHubIssueRecord } from './github-issue'
+import type { GitHubPullRequestRecord } from './github-pull-request'
 import {
   readStandInGhCommit,
   StandInGhBranches,

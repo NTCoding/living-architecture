@@ -3,10 +3,8 @@ import {
   readOptionalJsonFile,
   writeJsonFile,
 } from '../../../../infra/external-clients/node-fs/json-file-client'
-import {
-  parseGitHubIssueRecord,
-  parseGitHubPullRequestRecords,
-} from '../../../../infra/external-clients/github-cli/github-cli-model'
+import { parseGitHubIssueRecord } from '../../../../infra/external-clients/github-cli/github-issue'
+import { parseGitHubPullRequestRecords } from '../../../../infra/external-clients/github-cli/github-pull-request'
 import type {
   StandInGhRecords,
   StandInGhStore,

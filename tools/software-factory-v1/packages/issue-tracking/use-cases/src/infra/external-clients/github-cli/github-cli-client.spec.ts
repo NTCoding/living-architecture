@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubCliClient } from './github-cli-client'
 import { GitHubCliUnavailableError } from './github-cli-error'
-import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 
 const ISSUE_LIST_JSON = JSON.stringify([
   {

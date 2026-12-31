@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { GitHubCliUnavailableError } from './github-cli-error'
-import type { GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandRunner } from './github-command'
 
 const REPOSITORY = 'repos/{owner}/{repo}'
 const DEFAULT_BRANCH = 'HEAD'

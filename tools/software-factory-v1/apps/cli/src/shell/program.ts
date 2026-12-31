@@ -19,13 +19,13 @@ import { parseThreadStatusOption } from '../features/threads/entrypoint/list/thr
 import { createThreadsListCommand } from '../features/threads/entrypoint/list/entrypoint'
 import { parseThreadsReplyOptions } from '../features/threads/entrypoint/reply/threads-reply-options'
 import { createThreadsReplyCommand } from '../features/threads/entrypoint/reply/entrypoint'
-import { reportFactoryPlanFailure } from '../infra/cli/presentation/factory-plan-errors'
+import { formatRecordedEditLine } from '../infra/cli/presentation/agent-edit-output'
 import {
-  formatEpicStatusLines,
-  formatRecordedEditLine,
   formatRepliedThreadLine,
   formatThreadLines,
-} from '../infra/cli/presentation/planning-output'
+} from '../infra/cli/presentation/comment-thread-output'
+import { formatEpicStatusLines } from '../infra/cli/presentation/epic-output'
+import { reportFactoryPlanFailure } from '../infra/cli/presentation/factory-plan-errors'
 
 /** @riviere-role main */
 export function createFactoryPlanProgram(

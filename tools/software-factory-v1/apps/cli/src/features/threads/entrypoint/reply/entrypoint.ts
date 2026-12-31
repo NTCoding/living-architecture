@@ -1,7 +1,7 @@
 import type { ReplyToCommentThread } from '@software-factory/planning-use-cases'
 import { Command } from 'commander'
 import { FactoryPlanUsageError } from '../../../../infra/cli/presentation/factory-plan-errors'
-import { formatRepliedThreadLine } from '../../../../infra/cli/presentation/planning-output'
+import { formatRepliedThreadLine } from '../../../../infra/cli/presentation/comment-thread-output'
 import { parseThreadsReplyOptions } from './threads-reply-options'
 
 interface ThreadsReplyOptions {

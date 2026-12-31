@@ -1,9 +1,9 @@
+import type { GitHubIssueState } from '../../../../infra/external-clients/github-cli/github-issue'
 import type {
-  GitHubIssueState,
   GitHubPullRequestRecord,
   GitHubPullRequestState,
   GitHubReviewDecision,
-} from '../../../../infra/external-clients/github-cli/github-cli-model'
+} from '../../../../infra/external-clients/github-cli/github-pull-request'
 import type {
   StandInGhIssueRecord,
   StandInGhRecords,

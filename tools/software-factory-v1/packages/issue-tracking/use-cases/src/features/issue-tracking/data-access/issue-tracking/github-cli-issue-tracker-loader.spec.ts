@@ -4,7 +4,7 @@ import { GitHubCliClient } from '../../../../infra/external-clients/github-cli/g
 import type {
   GitHubCommandOutput,
   GitHubCommandRunner,
-} from '../../../../infra/external-clients/github-cli/github-cli-model'
+} from '../../../../infra/external-clients/github-cli/github-command'
 import { GitHubCliIssueTrackerLoader } from './github-cli-issue-tracker-loader'
 
 const ISSUE_LIST_JSON = JSON.stringify([
