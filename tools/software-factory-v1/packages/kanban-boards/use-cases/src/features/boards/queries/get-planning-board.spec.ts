@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BoardSourceLoader, GetPlanningBoard } from '../../../index'
+import { BoardSourceLoader } from '../data-access/boards/board-source-loader'
+import { GetPlanningBoard } from './get-planning-board'
 
 function createLoader(): BoardSourceLoader {
   return new BoardSourceLoader({
@@ -25,9 +26,17 @@ function createLoader(): BoardSourceLoader {
 }
 
 describe('GetPlanningBoard', () => {
-  it('returns five grouped columns when requested in 5-grouped mode', async () => {
+  it('returns the epics in the columns of the requested grouping', async () => {
     const result = await new GetPlanningBoard(createLoader()).execute({ grouping: '5-grouped' })
 
-    expect(result.board.columns).toHaveLength(5)
+    expect(
+      result.board.columns.map((column) => [column.id, ...column.cards.map((card) => card.slug)]),
+    ).toStrictEqual([
+      ['discovery'],
+      ['prd', 'software-factory-ux'],
+      ['architecture'],
+      ['delivery'],
+      ['tasks'],
+    ])
   })
 })

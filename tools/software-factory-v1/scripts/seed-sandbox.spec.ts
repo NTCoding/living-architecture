@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { RecordedRunLoader } from '@software-factory/execution-telemetry-use-cases'
 import {
   MastraSqliteClient,
-  MastraSqliteTelemetryLoader,
+  MastraSqliteTelemetryStorageClient,
 } from '@software-factory/execution-telemetry-use-cases/node'
 import {
   MissingSandboxDirectoryValue,
@@ -58,8 +59,8 @@ describe('seedSandboxIn', () => {
 
   it('seeds what the agents of the run on issue 409 did', async () => {
     const seeded = seedSandboxIn(temporaryDirectory())
-    const telemetry = new MastraSqliteTelemetryLoader(
-      new MastraSqliteClient(seeded.telemetryDatabasePath),
+    const telemetry = new RecordedRunLoader(
+      new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(seeded.telemetryDatabasePath)),
     )
 
     const { spansAndTokens } = await telemetry.loadRunSpansAndTokens('issue-409-1')

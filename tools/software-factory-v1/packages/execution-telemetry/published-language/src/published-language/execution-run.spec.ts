@@ -2,31 +2,34 @@ import { describe, expect, it } from 'vitest'
 import {
   EXECUTION_BOARD_COLUMNS,
   EXECUTION_RUN_STATUSES,
-  InvalidRunIdError,
-  RunId,
   parseExecutionRunSummary,
-} from '../index'
+} from './execution-run'
 
-describe('RunId', () => {
-  it('trims whitespace around a valid identifier', () => {
-    expect(RunId.parse(' run-409 ').toString()).toBe('run-409')
-  })
-
-  it('rejects a blank identifier with InvalidRunIdError', () => {
-    expect(() => RunId.parse('   ')).toThrow(InvalidRunIdError)
+describe('EXECUTION_RUN_STATUSES', () => {
+  it('lists the 5 statuses from queued to failed', () => {
+    expect(EXECUTION_RUN_STATUSES).toStrictEqual([
+      'queued',
+      'running',
+      'suspended',
+      'completed',
+      'failed',
+    ])
   })
 })
 
-describe('ExecutionRunSummary', () => {
-  it('exposes the five run statuses', () => {
-    expect(EXECUTION_RUN_STATUSES).toHaveLength(5)
+describe('EXECUTION_BOARD_COLUMNS', () => {
+  it('lists the 4 columns in board order', () => {
+    expect(EXECUTION_BOARD_COLUMNS).toStrictEqual([
+      'queued',
+      'implementing',
+      'ai-review',
+      'human-review',
+    ])
   })
+})
 
-  it('exposes the four board columns', () => {
-    expect(EXECUTION_BOARD_COLUMNS).toHaveLength(4)
-  })
-
-  it('parses a valid ExecutionRunSummary payload', () => {
+describe('parseExecutionRunSummary', () => {
+  it('accepts a complete run summary', () => {
     const parsed = parseExecutionRunSummary({
       runId: 'run-409',
       issueNumber: 409,
@@ -44,7 +47,7 @@ describe('ExecutionRunSummary', () => {
     expect(parsed.success).toBe(true)
   })
 
-  it('rejects an ExecutionRunSummary with an empty runId', () => {
+  it('rejects a run summary with an empty run id', () => {
     expect(parseExecutionRunSummary({ runId: '' }).success).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_EPICS_COLUMNS, parseAllEpicsBoard } from '../index'
+import { ALL_EPICS_COLUMNS, parseAllEpicsBoard } from './all-epics-board'
 
 const ALL_EPICS_CARD = {
   slug: 'epic-a',
@@ -16,12 +16,14 @@ const ALL_EPICS_CARD = {
   updatedAt: '2026-11-29T09:00:00.000Z',
 }
 
-describe('AllEpicsBoard', () => {
-  it('exposes the three active-board columns', () => {
+describe('ALL_EPICS_COLUMNS', () => {
+  it('lists the 3 columns in board order', () => {
     expect(ALL_EPICS_COLUMNS).toStrictEqual(['planning', 'backlog', 'in-progress'])
   })
+})
 
-  it('parses a valid AllEpicsBoard payload', () => {
+describe('parseAllEpicsBoard', () => {
+  it('returns the cards of a valid board', () => {
     const board = {
       planning: [ALL_EPICS_CARD],
       backlog: [],
@@ -31,7 +33,7 @@ describe('AllEpicsBoard', () => {
     expect(parseAllEpicsBoard(board)).toStrictEqual({ success: true, data: board })
   })
 
-  it('rejects an invalid AllEpicsBoard payload with formatted issues', () => {
+  it('rejects a board with a card without a slug', () => {
     const parsed = parseAllEpicsBoard({ planning: [{ slug: '' }] })
 
     expect(parsed.success).toBe(false)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BoardSourceLoader, GetAllEpicsBoard } from '../../../index'
+import { BoardSourceLoader } from '../data-access/boards/board-source-loader'
+import { GetAllEpicsBoard } from './get-all-epics-board'
 
 function createLoader(): BoardSourceLoader {
   return new BoardSourceLoader({
@@ -38,15 +39,15 @@ function createLoader(): BoardSourceLoader {
 }
 
 describe('GetAllEpicsBoard', () => {
-  it('returns active planning epics from the board source loader', async () => {
+  it('returns every active epic when no epics are requested', async () => {
     const result = await new GetAllEpicsBoard(createLoader()).execute({})
 
-    expect(result.board.planning).toHaveLength(1)
+    expect(result.board.planning.map((card) => card.slug)).toStrictEqual(['software-factory-ux'])
   })
 
-  it('filters epics by the requested epicSlugs list', async () => {
+  it('leaves out an epic that is not requested', async () => {
     const result = await new GetAllEpicsBoard(createLoader()).execute({ epicSlugs: ['unknown'] })
 
-    expect(result.board.planning).toHaveLength(0)
+    expect(result.board.planning).toStrictEqual([])
   })
 })

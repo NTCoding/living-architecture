@@ -17,15 +17,9 @@ export class GetInbox {
   constructor(private readonly feedLoader: AttentionFeedLoader) {}
 
   async execute(input: GetInboxInput): Promise<InboxQueryModel> {
-    const snapshot = DirectorInbox.fromSignals(await this.feedLoader.load()).toSnapshot()
-    if (input.includeRead === false) {
-      return {
-        inbox: {
-          unreadCount: snapshot.unreadCount,
-          items: snapshot.items.filter((item) => item.unread),
-        },
-      }
+    const inbox = DirectorInbox.fromSignals(await this.feedLoader.load())
+    return {
+      inbox: (input.includeRead === false ? inbox.withoutReadItems() : inbox).toSnapshot(),
     }
-    return { inbox: snapshot }
   }
 }

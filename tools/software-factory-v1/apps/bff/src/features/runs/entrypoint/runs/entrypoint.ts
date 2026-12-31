@@ -5,23 +5,23 @@ import {
   GetRunToolCalls,
   GetRunTranscripts,
   ListExecutionRuns,
-  type ExecutionTelemetryReader,
+  type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import { InvalidRunIdError } from '@software-factory/execution-telemetry-published-language'
 import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
 import type { ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
+import { readRequiredParameter } from '../../../../infra/http/http-requests'
 import {
   errorResponse,
   notFoundResponse,
   okResponse,
-  readRequiredParameter,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 
 /** @riviere-role command-use-case-input */
 export interface RunsEntrypointInput {
-  readonly telemetry: ExecutionTelemetryReader
+  readonly telemetry: RecordedRunLoader
   readonly listEpics: ListEpics
   readonly issueTracker: IssueTrackerReader
 }

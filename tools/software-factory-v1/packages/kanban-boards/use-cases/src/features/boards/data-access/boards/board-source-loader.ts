@@ -2,45 +2,27 @@ import type {
   ChangeRequest,
   TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
-import type { EpicSummary } from '@software-factory/planning-published-language'
-import type {
-  BoardSourceSnapshot,
-  BoardSources,
-  ExecutionBoardSourceSnapshot,
-  PlanningBoardSourceSnapshot,
-  ShippedArchiveSourceSnapshot,
-} from '../../queries/board-source-snapshot'
-
-const EPIC_MARKER_FILE_NAME = 'marker.yml'
-const EPIC_ISSUE_NUMBERS_FIELD_NAME = 'githubIssueNumbers'
+import { UnresolvedIssue } from '@software-factory/kanban-boards-domain-model'
+import type { AllEpicsBoardSourceSnapshot } from '../../queries/all-epics-board-source-snapshot'
+import type { BoardSources } from '../../queries/board-sources'
+import type { ExecutionBoardSourceSnapshot } from '../../queries/execution-board-source-snapshot'
+import type { PlanningBoardSourceSnapshot } from '../../queries/planning-board-source-snapshot'
+import type { ShippedArchiveSourceSnapshot } from '../../queries/shipped-archive-source-snapshot'
 
 interface TrackerAnswers {
   readonly tickets: readonly TrackedTicket[]
   readonly changeRequests: readonly ChangeRequest[]
 }
 
-function claimLinesOf(
-  issueNumber: number,
-  claimingEpics: readonly EpicSummary[],
-): readonly string[] {
-  if (claimingEpics.length === 0) {
-    return [`GitHub issue ${String(issueNumber)} does not exist in this repository.`]
-  }
-  return claimingEpics.map(
-    (epic) =>
-      `${EPIC_MARKER_FILE_NAME} ${EPIC_ISSUE_NUMBERS_FIELD_NAME} for epic '${epic.slug}' names GitHub issue ${String(issueNumber)}, which this repository does not have.`,
-  )
-}
-
 /** @riviere-role query-model-loader */
 export class BoardSourceLoader {
   constructor(private readonly sources: BoardSources) {}
 
-  async loadPlanningEpics(): Promise<PlanningBoardSourceSnapshot> {
+  async loadPlanningBoard(): Promise<PlanningBoardSourceSnapshot> {
     return { epics: await this.sources.listEpicSummaries() }
   }
 
-  async loadBoardData(epicSlugs?: readonly string[]): Promise<BoardSourceSnapshot> {
+  async loadAllEpicsBoard(epicSlugs?: readonly string[]): Promise<AllEpicsBoardSourceSnapshot> {
     const [allEpics, runs] = await Promise.all([
       this.sources.listEpicSummaries(),
       this.sources.listExecutionRuns(),
@@ -56,7 +38,7 @@ export class BoardSourceLoader {
     }
   }
 
-  async loadExecutionBoardData(epicSlug?: string): Promise<ExecutionBoardSourceSnapshot> {
+  async loadExecutionBoard(epicSlug?: string): Promise<ExecutionBoardSourceSnapshot> {
     const allRuns = await this.sources.listExecutionRuns()
     const runs =
       epicSlug === undefined ? allRuns : allRuns.filter((run) => run.epicSlug === epicSlug)
@@ -68,7 +50,7 @@ export class BoardSourceLoader {
     }
   }
 
-  async loadShippedArchiveData(): Promise<ShippedArchiveSourceSnapshot> {
+  async loadShippedArchive(): Promise<ShippedArchiveSourceSnapshot> {
     const epics = await this.sources.listEpicSummaries()
     const shippedNumbers = Array.from(
       new Set(
@@ -112,10 +94,7 @@ export class BoardSourceLoader {
       const epics = await this.sources.listEpicSummaries()
       this.sources.reportUnresolvedIssueNumbers(
         unresolvedNumbers.flatMap((issueNumber) =>
-          claimLinesOf(
-            issueNumber,
-            epics.filter((epic) => epic.githubIssueNumbers.includes(issueNumber)),
-          ),
+          UnresolvedIssue.fromIssueNumber(issueNumber, epics).reportLines(),
         ),
       )
     }

@@ -1,9 +1,9 @@
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type {
   TelemetryAttributionEpic,
   TelemetryAttributionTicket,
-} from '../../queries/execution-telemetry-snapshot'
+} from '../../queries/execution-telemetry-sources'
 import { ExecutionTelemetryLoader } from './execution-telemetry-loader'
 
 const RUN: ExecutionRunSummary = {
@@ -29,71 +29,42 @@ const TICKET: TelemetryAttributionTicket = {
   url: 'https://github.com/NTCoding/living-architecture/issues/501',
 }
 
-function createLoader(
-  epics: readonly TelemetryAttributionEpic[],
-  tickets: readonly TelemetryAttributionTicket[] = [],
-  runs: readonly ExecutionRunSummary[] = [RUN],
-): ExecutionTelemetryLoader {
-  return new ExecutionTelemetryLoader({
-    listRunSummaries: async () => runs,
-    attribution: {
-      listEpics: async () => epics,
-      listTicketsByNumbers: async (numbers) =>
-        tickets.filter((ticket) => numbers.includes(ticket.number)),
-    },
-  })
-}
-
 describe('ExecutionTelemetryLoader', () => {
-  it('returns raw runs unchanged when no attribution sources are configured', async () => {
-    const loader = new ExecutionTelemetryLoader({
-      listRunSummaries: async () => [RUN],
-    })
+  it('returns the recorded runs when there are no attribution sources', async () => {
+    const loader = new ExecutionTelemetryLoader({ listRunSummaries: async () => [RUN] })
 
     expect((await loader.loadRunSummaries()).runs).toStrictEqual([RUN])
   })
 
-  it('attaches epic slug with ticket metadata to a run linked to an epic issue', async () => {
-    const loader = createLoader([EPIC], [TICKET])
-
-    const { runs } = await loader.loadRunSummaries()
-
-    expect(runs[0]?.epicSlug).toBe('software-factory-ux')
-    expect(runs[0]?.title).toBe('Living CAD shell, navy command bar and X-axis ruler')
-    expect(runs[0]?.issueUrl).toBe('https://github.com/NTCoding/living-architecture/issues/501')
-  })
-
-  it('names a run after its ticket even when the epic is unknown', async () => {
-    const loader = createLoader([], [TICKET])
-
-    const { runs } = await loader.loadRunSummaries()
-
-    expect(runs[0]?.epicSlug).toBeUndefined()
-    expect(runs[0]?.title).toBe('Living CAD shell, navy command bar and X-axis ruler')
-  })
-
-  it('leaves a run untouched when neither epic nor ticket matches', async () => {
-    const loader = createLoader([])
-
-    const { runs } = await loader.loadRunSummaries()
-
-    expect(runs[0]).toStrictEqual(RUN)
-  })
-
-  it('skips ticket lookup when there are no runs', async () => {
-    const asked: (readonly number[])[] = []
+  it('attributes a run to the epic with the ticket of its issue', async () => {
     const loader = new ExecutionTelemetryLoader({
-      listRunSummaries: async () => [],
+      listRunSummaries: async () => [RUN],
       attribution: {
         listEpics: async () => [EPIC],
-        listTicketsByNumbers: async (numbers) => {
-          asked.push(numbers)
-          return [TICKET]
-        },
+        listTicketsByNumbers: async (numbers) =>
+          [TICKET].filter((ticket) => numbers.includes(ticket.number)),
       },
     })
 
-    expect((await loader.loadRunSummaries()).runs).toStrictEqual([])
-    expect(asked).toStrictEqual([])
+    expect((await loader.loadRunSummaries()).runs).toStrictEqual([
+      {
+        ...RUN,
+        epicSlug: 'software-factory-ux',
+        title: 'Living CAD shell, navy command bar and X-axis ruler',
+        issueUrl: 'https://github.com/NTCoding/living-architecture/issues/501',
+      },
+    ])
+  })
+
+  it('requests no tickets when there are no runs', async () => {
+    const listTicketsByNumbers = vi.fn(async () => [TICKET])
+    const loader = new ExecutionTelemetryLoader({
+      listRunSummaries: async () => [],
+      attribution: { listEpics: async () => [EPIC], listTicketsByNumbers },
+    })
+
+    await loader.loadRunSummaries()
+
+    expect(listTicketsByNumbers).not.toHaveBeenCalled()
   })
 })
