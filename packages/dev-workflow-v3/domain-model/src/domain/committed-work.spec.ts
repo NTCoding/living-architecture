@@ -5,6 +5,11 @@ describe('CommittedWork', () => {
   it.each([
     ['clean with a commit', { clean: true, hasCommit: true, status: '' }, true],
     ['clean without a commit', { clean: true, hasCommit: false, status: '' }, false],
+    [
+      'clean without a commit that anybody claims',
+      { clean: true, hasCommit: false, status: '', claimsChange: false },
+      true,
+    ],
     ['full of changes', { clean: false, hasCommit: true, status: ' M a.ts' }, false],
   ])('shows whether the work is finished when the worktree is %s', (_label, facts, finished) => {
     expect(CommittedWork.parse(facts).isFinished()).toBe(finished)
@@ -13,6 +18,19 @@ describe('CommittedWork', () => {
   it('reports finished work', () => {
     expect(CommittedWork.parse({ clean: true, hasCommit: true, status: '' }).report()).toBe(
       'The worktree is clean.\nThe branch has your commit.',
+    )
+  })
+
+  it('reports that no commit is needed when nothing changed', () => {
+    const work = CommittedWork.parse({
+      clean: true,
+      hasCommit: false,
+      status: '',
+      claimsChange: false,
+    })
+
+    expect(work.report()).toBe(
+      'The worktree is clean.\nThe branch needs no commit, because you changed nothing.',
     )
   })
 

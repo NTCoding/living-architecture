@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { OpenPullRequestForReview } from './open-pull-request-for-review'
 import { pullRequestDetails } from './__fixtures__/pull-request-test-fixtures'
 
+const input = {
+  pullRequestNumber: 600,
+  worktreesDirectory: '/worktrees',
+  runId: 'pull-request-600',
+}
+
 describe('OpenPullRequestForReview', () => {
   it('checks out the head commit of the pull request', async () => {
     const added: unknown[] = []
@@ -12,7 +18,7 @@ describe('OpenPullRequestForReview', () => {
       },
     )
 
-    await command.execute({ pullRequestNumber: 600, worktreesDirectory: '/worktrees' })
+    await command.execute(input)
 
     expect(added).toStrictEqual([
       {
@@ -29,9 +35,7 @@ describe('OpenPullRequestForReview', () => {
       async () => undefined,
     )
 
-    expect(
-      await command.execute({ pullRequestNumber: 600, worktreesDirectory: '/worktrees' }),
-    ).toStrictEqual({
+    expect(await command.execute(input)).toStrictEqual({
       title: pullRequestDetails.title,
       body: pullRequestDetails.body,
       url: pullRequestDetails.url,

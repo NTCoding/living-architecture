@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { clonedRepository, commitFile, git, runCommand } from './__fixtures__/git-test-fixtures'
@@ -47,8 +47,15 @@ describe('fetchGitDefaultBranch', () => {
 })
 
 describe('readGitBranchState', () => {
-  async function stateOf(repositoryPath: string) {
-    return await readGitBranchState(runCommand, { repositoryPath, branch })
+  async function stateOf(repositoryPath: string, worktreePath = '/nowhere') {
+    return await readGitBranchState(runCommand, { repositoryPath, branch, worktreePath })
+  }
+
+  async function withWorktree() {
+    const { checkout, folder } = await clonedRepository()
+    const worktree = path.join(folder, 'worktree')
+    await git(checkout, 'worktree', 'add', '-b', branch, worktree)
+    return { checkout, worktree }
   }
 
   it('describes a fresh checkout without the branch', async () => {
@@ -57,7 +64,7 @@ describe('readGitBranchState', () => {
     expect(await stateOf(checkout)).toStrictEqual({
       defaultBranch: 'main',
       checkout: { clean: true, fromDefault: { ahead: 0, behind: 0 } },
-      target: { branch, fromDefault: null, checkedOutAt: null },
+      target: { branch, fromDefault: null, checkedOutAt: null, isUnused: false },
     })
   })
 
@@ -104,11 +111,50 @@ describe('readGitBranchState', () => {
   })
 
   it('finds the worktree that has the branch', async () => {
-    const { checkout, folder } = await clonedRepository()
-    const worktree = path.join(folder, 'worktree')
-    await git(checkout, 'worktree', 'add', '-b', branch, worktree)
+    const { checkout, worktree } = await withWorktree()
 
     expect((await stateOf(checkout)).target.checkedOutAt).toBe(worktree)
+  })
+
+  it('knows that the wanted worktree is unused when it has no changes', async () => {
+    const { checkout, worktree } = await withWorktree()
+
+    expect((await stateOf(checkout, worktree)).target.isUnused).toBe(true)
+  })
+
+  it('knows that the wanted worktree is in use when it has changes', async () => {
+    const { checkout, worktree } = await withWorktree()
+    await writeFile(path.join(worktree, 'draft.txt'), 'Not committed.')
+
+    expect((await stateOf(checkout, worktree)).target.isUnused).toBe(false)
+  })
+
+  it('knows that the wanted worktree is in use when it has commits', async () => {
+    const { checkout, worktree } = await withWorktree()
+    await commitFile(worktree, 'work.txt')
+
+    expect((await stateOf(checkout, worktree)).target.isUnused).toBe(false)
+  })
+
+  it('knows that the wanted worktree is unused when nobody finished it', async () => {
+    const { checkout, worktree } = await withWorktree()
+    await git(
+      checkout,
+      'worktree',
+      'lock',
+      '--reason',
+      'The software factory is still making this worktree.',
+      worktree,
+    )
+    await rm(path.join(worktree, 'first.txt'))
+
+    expect((await stateOf(checkout, worktree)).target.isUnused).toBe(true)
+  })
+
+  it('does not call a worktree somewhere else unused', async () => {
+    const { checkout } = await withWorktree()
+
+    expect((await stateOf(checkout, '/wanted')).target.isUnused).toBe(false)
   })
 })
 
@@ -116,9 +162,9 @@ describe('readGitBranchCheckout', () => {
   async function pushedBranch() {
     const repository = await clonedRepository()
     await git(repository.colleague, 'switch', '-c', branch)
-    await commitFile(repository.colleague, 'work.txt')
+    const commitSha = await commitFile(repository.colleague, 'work.txt')
     await git(repository.colleague, 'push', 'origin', branch)
-    return repository
+    return { ...repository, commitSha }
   }
 
   async function checkoutOf(repositoryPath: string) {
@@ -126,38 +172,47 @@ describe('readGitBranchCheckout', () => {
   }
 
   it('describes a branch without a local copy', async () => {
-    const { checkout } = await pushedBranch()
+    const { checkout, commitSha } = await pushedBranch()
 
     expect(await checkoutOf(checkout)).toStrictEqual({
+      commitSha,
       checkedOutAt: null,
       clean: true,
       ahead: 0,
-      behind: 0,
     })
   })
 
   it('finds uncommitted work in the worktree of the branch', async () => {
-    const { checkout, folder } = await pushedBranch()
+    const { checkout, folder, commitSha } = await pushedBranch()
     const worktree = path.join(folder, 'worktree')
     await git(checkout, 'fetch', 'origin')
     await git(checkout, 'worktree', 'add', worktree, branch)
     await writeFile(path.join(worktree, 'draft.txt'), 'Not committed.')
 
     expect(await checkoutOf(checkout)).toStrictEqual({
+      commitSha,
       checkedOutAt: worktree,
       clean: false,
       ahead: 0,
-      behind: 0,
     })
   })
 
-  it('counts the commits that nobody pulled', async () => {
+  it('counts the commits that nobody pushed', async () => {
+    const { checkout } = await pushedBranch()
+    await git(checkout, 'fetch', 'origin')
+    await git(checkout, 'switch', branch)
+    await commitFile(checkout, 'mine.txt')
+
+    expect((await checkoutOf(checkout)).ahead).toBe(1)
+  })
+
+  it('returns the newest commit on the remote when nobody pulled it', async () => {
     const { checkout, colleague } = await pushedBranch()
     await git(checkout, 'fetch', 'origin')
     await git(checkout, 'branch', branch, `origin/${branch}`)
-    await commitFile(colleague, 'more.txt')
+    const newest = await commitFile(colleague, 'more.txt')
     await git(colleague, 'push', 'origin', branch)
 
-    expect((await checkoutOf(checkout)).behind).toBe(1)
+    expect((await checkoutOf(checkout)).commitSha).toBe(newest)
   })
 })

@@ -42,9 +42,10 @@ import {
   readGitBranchCheckout,
   readGitBranchState,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/branch-state'
+import { requireGitCommitOnRemote } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/push'
 import {
+  addGitDetachedWorktree,
   addGitPullRequestWorktree,
-  addGitWorktree,
   readGitChangesSince,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
 import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
@@ -105,6 +106,9 @@ export async function buildFactory(workingDirectory: string) {
     await readGithubPullRequestDetails(runCommand, { workingDirectory, pullRequestNumber })
   const readConversation = async (pullRequestNumber: number) =>
     await readGithubPullRequestConversation(runCommand, { workingDirectory, pullRequestNumber })
+  const tellPerson = (notice: string) => {
+    writeTextOutput({ text: `\n${notice}\n`, exitCode: 0 })
+  }
   const resolveReviewThread = async ({ threadId }: { readonly threadId: string }) =>
     await resolveGithubReviewThread(runCommand, { workingDirectory, threadId })
 
@@ -113,12 +117,10 @@ export async function buildFactory(workingDirectory: string) {
       await readGithubIssue(runCommand, { workingDirectory, issueNumber }),
     prepareBranch: async (request) =>
       await new PrepareBranch(
-        async (branch) =>
-          await readGitBranchState(runCommand, { repositoryPath: workingDirectory, branch }),
+        async (wanted) =>
+          await readGitBranchState(runCommand, { repositoryPath: workingDirectory, ...wanted }),
         prepareWorktreeWithGit(git),
-        (notice) => {
-          writeTextOutput({ text: `\n${notice}\n`, exitCode: 0 })
-        },
+        tellPerson,
       ).execute(request),
     openPullRequestForReview: async (request) =>
       await new OpenPullRequestForReview(
@@ -135,7 +137,11 @@ export async function buildFactory(workingDirectory: string) {
         async (branch) =>
           await readGitBranchCheckout(runCommand, { repositoryPath: workingDirectory, branch }),
         async (worktree) =>
-          await addGitWorktree(runCommand, { repositoryPath: workingDirectory, ...worktree }),
+          await addGitDetachedWorktree(runCommand, {
+            repositoryPath: workingDirectory,
+            ...worktree,
+          }),
+        tellPerson,
       ).execute(request),
     installDependencies: async (request) => {
       await new InstallDependencies(installDependenciesWithPnpm({ runCommand })).execute(request)
@@ -154,6 +160,7 @@ export async function buildFactory(workingDirectory: string) {
     pushBranch: async (request) => {
       await new PushBranch(pushBranchWithGit({ runCommand })).execute(request)
     },
+    requireCommitOnGithub: async (request) => await requireGitCommitOnRemote(runCommand, request),
     openPullRequest: async (request) =>
       await new OpenPullRequest(openPullRequestWithGithub({ runCommand })).execute(request),
     commentOnIssue: async (request) => await new CommentOnIssue(commentOnIssue).execute(request),

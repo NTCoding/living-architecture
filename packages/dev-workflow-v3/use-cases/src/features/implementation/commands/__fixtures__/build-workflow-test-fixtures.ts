@@ -42,6 +42,7 @@ export type World = Pick<
   | 'readRepoGuidance'
   | 'checkWorkCommitted'
   | 'pushBranch'
+  | 'requireCommitOnGithub'
   | 'openPullRequest'
   | 'readPullRequestDiff'
   | 'resolveReviewThread'
@@ -168,6 +169,7 @@ function world(overrides: Partial<World>): World {
     generate: helpfulModel,
     checkWorkCommitted: async () => committedWork,
     pushBranch: async () => undefined,
+    requireCommitOnGithub: async () => undefined,
     openPullRequest: async () => ({ number: 549, url: 'https://github.test/pull/549' }),
     readPullRequestDiff: async () => ({ diff: 'diff --git a/x b/x' }),
     readConversation: async () => conversation(),

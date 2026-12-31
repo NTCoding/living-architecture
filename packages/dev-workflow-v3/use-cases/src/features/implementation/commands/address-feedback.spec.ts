@@ -119,6 +119,25 @@ describe('AddressFeedback', () => {
     expect(asked[1]?.prompt).toContain('These findings have no response: 501.')
   })
 
+  it('asks for the commit when the implementer claims a fix without one', async () => {
+    const { runAgent, asked } = agentThatAnswers({ resolutions: [resolution] })
+    const nothingCommitted = async () => ({ ...committedWork, hasCommit: false })
+
+    await new AddressFeedback(runAgent, nothingCommitted).execute(work)
+
+    expect(asked[1]?.prompt).toContain('The branch has no commit of yours yet.')
+  })
+
+  it('needs no commit when the implementer changed nothing', async () => {
+    const rejected = { ...resolution, outcome: 'not-addressed' }
+    const { runAgent } = agentThatAnswers({ resolutions: [rejected] })
+    const nothingCommitted = async () => ({ ...committedWork, hasCommit: false })
+
+    expect(await new AddressFeedback(runAgent, nothingCommitted).execute(work)).toStrictEqual({
+      outcome: { kind: 'committed', resolutions: [rejected] },
+    })
+  })
+
   it('waits for the person when the change is never committed', async () => {
     const { runAgent } = agentThatAnswers({ resolutions: [resolution] })
 

@@ -239,6 +239,12 @@ export interface BuildWorkflowInput {
     readonly worktreePath: string
     readonly branch: string
   }) => Promise<void>
+  /** Rejects when the branch on GitHub doesn't contain the commit. */
+  readonly requireCommitOnGithub: (request: {
+    readonly worktreePath: string
+    readonly branch: string
+    readonly commitSha: string
+  }) => Promise<void>
   readonly openPullRequest: (request: OpenPullRequestInput) => Promise<OpenPullRequestResult>
   readonly commentOnIssue: (request: {
     readonly issueNumber: number
@@ -480,6 +486,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       run: async ({ data }) => {
         const state = runStateSchema.parse(data)
         await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
+        await input.requireCommitOnGithub(state)
         return state
       },
     },
@@ -837,7 +844,9 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
         if (!committed.clean) {
           throw new RunFailed(`The worktree still has changes: ${committed.status}`)
         }
-        await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
+        if (committed.hasCommit) {
+          await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
+        }
         return {
           ...state,
           reviewedSha: state.commitSha,
@@ -853,8 +862,10 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       inputSchema: reviewStateSchema,
       outputSchema: z.array(answerTaskSchema).nonempty(),
       ...ROUTINE,
+      retries: RETRIES_AT_A_REMOTE_CALL,
       run: async ({ data }) => {
         const state = reviewStateSchema.parse(data)
+        await input.requireCommitOnGithub(state)
         const answers = state.findings.flatMap((item) =>
           state.resolutions
             .filter((resolution) => resolution.commentId === item.commentId)
@@ -1040,6 +1051,7 @@ async function withPullRequest(
   const opened = await open({
     pullRequestNumber: state.pullRequestNumber,
     worktreesDirectory: state.worktreesDirectory,
+    runId: state.runId,
   })
   input.readRepoGuidance(opened.worktreePath)
   const { decisions } = await input.collectFeedback({

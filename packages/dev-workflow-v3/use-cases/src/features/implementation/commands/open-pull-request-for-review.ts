@@ -2,6 +2,8 @@
 export interface OpenPullRequestForReviewInput {
   readonly pullRequestNumber: number
   readonly worktreesDirectory: string
+  /** The run that opens the pull request. */
+  readonly runId: string
 }
 
 /** @riviere-role command-use-case-result */

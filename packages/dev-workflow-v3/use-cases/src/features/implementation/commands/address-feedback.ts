@@ -85,9 +85,13 @@ export class AddressFeedback {
       })
       if (round.kind === 'waiting') return { outcome: round }
       const { resolutions } = round.answer
-      const work = CommittedWork.parse(
-        await this.checkWorkCommitted({ worktreePath: input.worktreePath, from: input.baseSha }),
-      )
+      const work = CommittedWork.parse({
+        ...(await this.checkWorkCommitted({
+          worktreePath: input.worktreePath,
+          from: input.baseSha,
+        })),
+        claimsChange: resolutions.some((resolution) => resolution.outcome !== 'not-addressed'),
+      })
       const answered = new Set(resolutions.map((resolution) => resolution.commentId))
       const missing = input.items
         .map((item) => item.commentId)
@@ -110,6 +114,7 @@ export class AddressFeedback {
         'You are not finished.',
         left,
         'Commit your changes and return a response for every finding.',
+        'A finding is only addressed when a commit of yours changes something for it.',
       ].join('\n')
     }
   }
@@ -138,7 +143,8 @@ function feedbackPrompt(input: AddressFeedbackInput): string {
     'Your response:',
     '- resolutions: one per item.',
     '- each resolution has commentId, outcome (addressed, partly-addressed or not-addressed),',
-    '  and response: the text to post on that comment. Say why the feedback is valid, what',
+    '  and response. Use not-addressed when no commit of yours changes anything for the item.',
+    '- response: the text to post on that comment. Say why the feedback is valid, what',
     '  you changed, and how you verified it, or the technical reason for a rejection.',
   ].join('\n')
 }

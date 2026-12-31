@@ -13,12 +13,14 @@ import {
 } from './__fixtures__/build-workflow-test-fixtures'
 import type { World } from './__fixtures__/build-workflow-test-fixtures'
 import {
+  committedWork,
   dirtyWork,
   finishedWork,
   generated,
   plan,
   stoppedBecause,
 } from './__fixtures__/agent-test-fixtures'
+import { StubFailure } from './__fixtures__/command-test-fixtures'
 import {
   codeRabbitReview,
   conversation,
@@ -841,6 +843,36 @@ describe('the feedback in a run without approvals', () => {
       'pushed',
       'reply to 4306: [dev-workflow-v3] [cycle 1] The port is used now.',
       'resolved PRRT_1',
+    ])
+  })
+
+  it('gets no reply when GitHub does not have the commit', async () => {
+    const { written, world } = recordedWorld()
+    await startedReview({
+      ...world,
+      readConversation: threadOfPerson,
+      requireCommitOnGithub: async () => {
+        throw new StubFailure("The branch doesn't contain the commit.")
+      },
+    })
+
+    expect(written).toStrictEqual(['pushed'])
+  })
+
+  it('is answered without a push when nothing was committed', async () => {
+    const { written, world } = recordedWorld()
+    await startedReview({
+      ...world,
+      readConversation: threadOfPerson,
+      checkWorkCommitted: async () => ({ ...committedWork, hasCommit: false }),
+      generate: async (request) =>
+        request.prompt.startsWith('Here is the feedback')
+          ? resolutionsFor(request.prompt, 'not-addressed')
+          : await helpfulModel(request),
+    })
+
+    expect(written).toStrictEqual([
+      'reply to 4306: [dev-workflow-v3] [cycle 1] The port is used now.',
     ])
   })
 

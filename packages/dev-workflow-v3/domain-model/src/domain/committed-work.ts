@@ -6,6 +6,8 @@ const COMMITTED_WORK_SCHEMA = z.object({
   clean: z.boolean(),
   hasCommit: z.boolean(),
   status: z.string(),
+  /** Whether the agent claims that it changed something. */
+  claimsChange: z.boolean().default(true),
 })
 
 type WorktreeFacts = z.infer<typeof COMMITTED_WORK_SCHEMA>
@@ -25,7 +27,7 @@ export class CommittedWork {
   }
 
   isFinished(): boolean {
-    return this.facts.clean && this.facts.hasCommit
+    return this.facts.clean && (this.facts.hasCommit || !this.facts.claimsChange)
   }
 
   report(): string {
@@ -33,10 +35,15 @@ export class CommittedWork {
       this.facts.clean
         ? 'The worktree is clean.'
         : `The worktree still has changes that are not committed:\n${this.endOfStatus()}`,
-      this.facts.hasCommit
-        ? 'The branch has your commit.'
-        : 'The branch has no commit of yours yet.',
+      this.reportOfCommit(),
     ].join('\n')
+  }
+
+  private reportOfCommit(): string {
+    if (this.facts.hasCommit) return 'The branch has your commit.'
+    return this.facts.claimsChange
+      ? 'The branch has no commit of yours yet.'
+      : 'The branch needs no commit, because you changed nothing.'
   }
 
   private endOfStatus(): string {

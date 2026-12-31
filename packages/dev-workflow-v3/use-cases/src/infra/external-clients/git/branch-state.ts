@@ -1,5 +1,7 @@
 import type { CommandOutput, CommandRequest } from '../process/run-command'
 import { gitOutput, toGitCommand } from './git'
+import { listGitWorktrees } from './worktree'
+import type { GitWorktreeEntry } from './worktree'
 
 type RunCommand = (request: CommandRequest) => Promise<CommandOutput>
 
@@ -20,6 +22,8 @@ export interface GitBranchState {
     readonly branch: string
     readonly fromDefault: GitDistance | null
     readonly checkedOutAt: string | null
+    /** Whether only an unused worktree at the wanted path has the branch. */
+    readonly isUnused: boolean
   }
 }
 
@@ -56,32 +60,44 @@ export async function fetchGitDefaultBranch(
  */
 export async function readGitBranchState(
   runCommand: RunCommand,
-  request: { readonly repositoryPath: string; readonly branch: string },
+  request: {
+    readonly repositoryPath: string
+    readonly branch: string
+    /** Where the caller wants to check the branch out. */
+    readonly worktreePath: string
+  },
 ): Promise<GitBranchState> {
   const git = gitIn(runCommand, request.repositoryPath)
   const defaultBranch = await fetchGitDefaultBranch(runCommand, request.repositoryPath)
   const base = `origin/${defaultBranch}`
-  const status = await git('status', '--porcelain')
+  const fromDefault = await distanceOfBranch(runCommand, { ...request, base })
+  const worktree = await worktreeOf(runCommand, request)
   return {
     defaultBranch,
     checkout: {
-      clean: status.trim() === '',
+      clean: await isClean(runCommand, request.repositoryPath),
       fromDefault: await distance(git, base, 'HEAD'),
     },
     target: {
       branch: request.branch,
-      fromDefault: await distanceOfBranch(runCommand, { ...request, base }),
-      checkedOutAt: await worktreeOf(git, request.branch),
+      fromDefault,
+      checkedOutAt: worktree?.worktreePath ?? null,
+      isUnused:
+        worktree?.worktreePath === request.worktreePath &&
+        fromDefault?.ahead === 0 &&
+        (!worktree.isComplete || (await isClean(runCommand, worktree.worktreePath))),
     },
   }
 }
 
 /** @riviere-role external-client-model */
 export interface GitBranchCheckout {
+  /** The newest commit of the branch on the remote. */
+  readonly commitSha: string
   readonly checkedOutAt: string | null
   readonly clean: boolean
+  /** How many commits only the local copy of the branch has. */
   readonly ahead: number
-  readonly behind: number
 }
 
 /**
@@ -96,14 +112,17 @@ export async function readGitBranchCheckout(
   const git = gitIn(runCommand, request.repositoryPath)
   const remote = `origin/${request.branch}`
   await git('fetch', 'origin', `+refs/heads/${request.branch}:refs/remotes/${remote}`)
-  const checkedOutAt = await worktreeOf(git, request.branch)
-  const status =
-    checkedOutAt === null ? '' : await gitIn(runCommand, checkedOutAt)('status', '--porcelain')
+  const checkedOutAt = (await worktreeOf(runCommand, request))?.worktreePath ?? null
   const local = `refs/heads/${request.branch}`
   const apart = (await refExists(runCommand, request.repositoryPath, local))
     ? await distance(git, remote, local)
-    : { ahead: 0, behind: 0 }
-  return { checkedOutAt, clean: status.trim() === '', ...apart }
+    : { ahead: 0 }
+  return {
+    commitSha: (await git('rev-parse', `refs/remotes/${remote}`)).trim(),
+    checkedOutAt,
+    clean: checkedOutAt === null || (await isClean(runCommand, checkedOutAt)),
+    ahead: apart.ahead,
+  }
 }
 
 type Git = (...gitArguments: readonly string[]) => Promise<string>
@@ -159,10 +178,14 @@ async function refExists(
   return found.exitCode === 0
 }
 
-async function worktreeOf(git: Git, branch: string): Promise<string | null> {
-  const worktrees = (await git('worktree', 'list', '--porcelain')).split('\n\n')
-  const holding = worktrees.find((worktree) =>
-    worktree.split('\n').includes(`branch refs/heads/${branch}`),
-  )
-  return holding?.split('\n')[0]?.replace('worktree ', '') ?? null
+async function worktreeOf(
+  runCommand: RunCommand,
+  request: { readonly repositoryPath: string; readonly branch: string },
+): Promise<GitWorktreeEntry | null> {
+  const worktrees = await listGitWorktrees(runCommand, request.repositoryPath)
+  return worktrees.find((worktree) => worktree.branch === request.branch) ?? null
+}
+
+async function isClean(runCommand: RunCommand, worktreePath: string): Promise<boolean> {
+  return (await gitIn(runCommand, worktreePath)('status', '--porcelain')).trim() === ''
 }

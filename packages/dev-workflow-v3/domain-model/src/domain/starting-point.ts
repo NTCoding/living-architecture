@@ -9,6 +9,8 @@ const TARGET_SCHEMA = z.object({
   branch: z.string().min(1),
   fromDefault: DISTANCE_SCHEMA.nullable(),
   checkedOutAt: z.string().nullable(),
+  /** Whether an earlier try made this branch and its worktree and then never used them. */
+  isUnused: z.boolean(),
 })
 
 const STARTING_POINT_SCHEMA = z.object({
@@ -52,6 +54,7 @@ export class StartingPoint {
     if (target.branch === defaultBranch) {
       return `The run can't work on the default branch ${defaultBranch}.`
     }
+    if (target.isUnused) return null
     if (target.checkedOutAt !== null) {
       return `The branch ${target.branch} is already checked out at ${target.checkedOutAt}.`
     }
