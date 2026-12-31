@@ -1,6 +1,7 @@
 import type { PlanningStageRailRow } from '@software-factory/planning-published-language'
 import { StatusSignal } from '../../design-system/primitives'
 import type { ReactElement } from 'react'
+import type { DocumentSaveState } from './planning-doc-editor'
 import { planningDocumentFileName } from './planning-document-labels'
 import { stagePhaseLabel } from './stage-phase-label'
 
@@ -18,9 +19,20 @@ function showsDraftingPhase(row: PlanningStageRailRow): boolean {
  * Approval is the bar's only action, so the reason it cannot be pressed belongs in its title.
  * A permanent complaint line would tell every reader about a block that only the approver meets.
  */
-function describeApproveBlocker(openCommentCount: number, busy: boolean): string | undefined {
+function describeApproveBlocker(input: {
+  readonly openCommentCount: number
+  readonly busy: boolean
+  readonly saveState: DocumentSaveState
+}): string | undefined {
+  const { openCommentCount, busy, saveState } = input
   if (openCommentCount > 0) {
     return `${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this draft can be approved.`
+  }
+  if (saveState === 'conflict') {
+    return 'Your edits are not saved, because somebody else changed this document. Reload the latest version first.'
+  }
+  if (saveState !== 'saved') {
+    return 'Your edits are still being saved.'
   }
   if (busy) {
     return 'A stage transition is already running.'
@@ -59,6 +71,7 @@ export interface StageGateBarProps {
   readonly stageCount: number
   readonly openCommentCount: number
   readonly busy: boolean
+  readonly saveState: DocumentSaveState
   readonly errorMessage: string | undefined
   readonly onApprove: () => void
 }
@@ -69,6 +82,7 @@ export function StageGateBar({
   stageCount,
   openCommentCount,
   busy,
+  saveState,
   errorMessage,
   onApprove,
 }: Readonly<StageGateBarProps>): ReactElement {
@@ -89,7 +103,7 @@ export function StageGateBar({
         )}
         {showsDraftingPhase(row) ? (
           <ApproveControl
-            blockedReason={describeApproveBlocker(openCommentCount, busy)}
+            blockedReason={describeApproveBlocker({ openCommentCount, busy, saveState })}
             onApprove={onApprove}
           />
         ) : null}

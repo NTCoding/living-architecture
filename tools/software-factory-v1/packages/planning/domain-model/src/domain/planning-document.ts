@@ -16,6 +16,16 @@ const DOCUMENT_TITLES: Readonly<Record<PlanningDocumentType, string>> = {
   delivery: 'Delivery Plan',
 }
 
+/** @riviere-role domain-error */
+export class DocumentChangedSinceReadError extends Error {
+  constructor(readonly docType: PlanningDocumentType) {
+    super(
+      `The ${DOCUMENT_TITLES[docType]} changed after you opened it. Read the new version, then approve it.`,
+    )
+    this.name = 'DocumentChangedSinceReadError'
+  }
+}
+
 /** @riviere-role value-object */
 export class PlanningDocument {
   declare private readonly brand: 'PlanningDocument'
@@ -81,8 +91,18 @@ export class PlanningDocument {
     })
   }
 
-  approve(updatedAt: string): PlanningDocument {
-    return new PlanningDocument({ ...this.snapshot, status: 'approved', updatedAt })
+  approve(input: {
+    readonly readRevision: string | undefined
+    readonly updatedAt: string
+  }): PlanningDocument {
+    if (input.readRevision !== this.snapshot.revision) {
+      throw new DocumentChangedSinceReadError(this.snapshot.docType)
+    }
+    return new PlanningDocument({
+      ...this.snapshot,
+      status: 'approved',
+      updatedAt: input.updatedAt,
+    })
   }
 
   toSnapshot(): PlanningDocumentSnapshot {

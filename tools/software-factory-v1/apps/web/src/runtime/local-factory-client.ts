@@ -288,6 +288,7 @@ export class LocalFactoryClient implements FactoryClient {
       epicSlug: payload.epicSlug,
       action: payload.action,
       ...(payload.targetStage === undefined ? {} : { targetStage: payload.targetStage }),
+      readRevision: payload.readRevision,
     })
     return result.epic
   }

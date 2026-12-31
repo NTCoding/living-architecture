@@ -111,7 +111,14 @@ export class Epic {
     this.snapshot = { ...this.snapshot, stage: nextStage, updatedAt: nowIso }
   }
 
-  approveDraft(nowIso: string): PlanningStage {
+  /**
+   * Approves the document of the stage as the person read it. A stage without a document has no
+   * revision to read.
+   */
+  approveDraft(input: {
+    readonly readRevision?: string | undefined
+    readonly nowIso: string
+  }): PlanningStage {
     const progress = PlanningProgress.fromSnapshots({
       stage: this.snapshot.stage,
       documents: this.toDocumentSnapshots(),
@@ -129,9 +136,11 @@ export class Epic {
     }
     const docType = progress.documentType()
     this.documents = this.documents.map((doc) =>
-      doc.toSnapshot().docType === docType ? doc.approve(nowIso) : doc,
+      doc.toSnapshot().docType === docType
+        ? doc.approve({ readRevision: input.readRevision, updatedAt: input.nowIso })
+        : doc,
     )
-    this.snapshot = { ...this.snapshot, stage: nextStage, updatedAt: nowIso }
+    this.snapshot = { ...this.snapshot, stage: nextStage, updatedAt: input.nowIso }
     return nextStage
   }
 

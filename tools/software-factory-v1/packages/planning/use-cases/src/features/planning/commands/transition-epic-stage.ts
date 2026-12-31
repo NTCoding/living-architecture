@@ -7,6 +7,8 @@ export interface TransitionEpicStageInput {
   readonly epicSlug: string
   readonly action: 'approve-draft' | 'set-stage' | 'ship'
   readonly targetStage?: PlanningStage
+  /** The revision of the stage's document that the person read before approving it. */
+  readonly readRevision?: string | undefined
   readonly nowIso?: string
 }
 
@@ -23,7 +25,7 @@ export class TransitionEpicStage {
     const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
     if (input.action === 'approve-draft') {
-      epic.approveDraft(nowIso)
+      epic.approveDraft({ readRevision: input.readRevision, nowIso })
       epic.requestAgentWork({ job: 'stage-moved', stage: epic.toSnapshot().stage })
     } else if (input.action === 'ship') {
       epic.ship(nowIso)

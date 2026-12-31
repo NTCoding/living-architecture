@@ -95,7 +95,9 @@ describe('Epic', () => {
       loadedRevision: 'rev-1',
     })
 
-    expect(() => epic.approveDraft('2026-11-28T10:01:00.000Z')).toThrow('already at final stage')
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' })).toThrow(
+      'already at final stage',
+    )
   })
 
   it('ships a completed epic barring further transitions or approvals', () => {
@@ -123,7 +125,7 @@ describe('Epic', () => {
     expect(() => epic.transitionTo('prd', '2026-11-28T10:03:00.000Z')).toThrow(
       'Cannot transition a shipped epic',
     )
-    expect(() => epic.approveDraft('2026-11-28T10:03:00.000Z')).toThrow(
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:03:00.000Z' })).toThrow(
       'Cannot advance a shipped epic',
     )
   })
@@ -180,7 +182,7 @@ describe('Epic', () => {
       loadedRevision: 'rev-1',
     })
 
-    expect(() => epic.approveDraft('2026-11-28T10:01:00.000Z')).toThrow(
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' })).toThrow(
       "Cannot approve stage 'problem-definition' while 1 comment thread(s) are open.",
     )
     expect(epic.toSnapshot().stage).toBe('problem-definition')

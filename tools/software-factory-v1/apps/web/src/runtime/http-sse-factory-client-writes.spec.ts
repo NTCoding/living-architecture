@@ -164,6 +164,20 @@ describe('HttpSseFactoryClient writes', () => {
     expect(calls[0]?.init?.body).toBe('{"action":"set-stage","targetStage":"prd"}')
   })
 
+  it('approves the revision that the person read', async () => {
+    const client = new HttpSseFactoryClient()
+
+    const calls = stubFetch(() => jsonResponse(EPIC))
+
+    await client.transitionEpicStage({
+      epicSlug: 'epic-a',
+      action: 'approve-draft',
+      readRevision: 'revision-7',
+    })
+
+    expect(calls[0]?.init?.body).toBe('{"action":"approve-draft","readRevision":"revision-7"}')
+  })
+
   it('creates a comment thread', async () => {
     const client = new HttpSseFactoryClient()
 

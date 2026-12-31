@@ -225,6 +225,7 @@ export class HttpSseFactoryClient implements FactoryClient {
       body: JSON.stringify({
         action: payload.action,
         ...(payload.targetStage === undefined ? {} : { targetStage: payload.targetStage }),
+        ...(payload.readRevision === undefined ? {} : { readRevision: payload.readRevision }),
       }),
     })
     return unwrap(parseEpicSnapshot(body), 'epic')

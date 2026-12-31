@@ -21,6 +21,7 @@ export interface ActiveDocumentColumnProps {
   readonly expanded: boolean
   readonly onNotifyAgent: () => Promise<void> | void
   readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
+  readonly onRevisionShown: (revision: string) => void
   readonly onMarkDirty: () => void
   readonly onSaveMarkdown: SavePlanningDraft
   readonly onReloadLatest: () => Promise<void>

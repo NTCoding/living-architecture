@@ -23,7 +23,7 @@ describe('TransitionEpicStage', () => {
       summary: 'Speeds up incremental AST checks.',
       nowIso: '2026-11-29T10:00:00.000Z',
     })
-    await new WritePlanningDocument(epics).execute({
+    const drafted = await new WritePlanningDocument(epics).execute({
       epicSlug: created.epic.slug,
       docType: 'problem-definition',
       markdown: '# Problem Definition\n\nWho: maintainers running two repositories.\n',
@@ -38,6 +38,7 @@ describe('TransitionEpicStage', () => {
     await new TransitionEpicStage(epics).execute({
       epicSlug: created.epic.slug,
       action: 'approve-draft',
+      readRevision: drafted.document.revision,
       nowIso: '2026-11-29T10:07:00.000Z',
     })
     const setStageResult = await new TransitionEpicStage(epics).execute({

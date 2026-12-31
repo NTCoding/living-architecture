@@ -4,6 +4,7 @@ import type {
   PlanningDocumentType,
 } from '@software-factory/planning-published-language'
 import {
+  DocumentChangedSinceReadError,
   DocumentNotDraftableError,
   Epic,
   InvalidStageTransitionError,
@@ -66,7 +67,10 @@ describe('Epic draft approval', () => {
       status: 'draft',
       nowIso: '2026-11-28T10:02:00.000Z',
     })
-    epic.approveDraft('2026-11-28T10:05:00.000Z')
+    epic.approveDraft({
+      readRevision: documentOf(epic, 'problem-definition').revision,
+      nowIso: '2026-11-28T10:05:00.000Z',
+    })
 
     const problemDefinition = epic
       .toDocumentSnapshots()
@@ -89,9 +93,9 @@ describe('Epic draft approval', () => {
       loadedRevision: 'rev-1',
     })
 
-    expect(() => withoutProblemDefinition.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(
-      "Cannot approve the draft of stage 'problem-definition' before its drafting phase.",
-    )
+    expect(() =>
+      withoutProblemDefinition.approveDraft({ nowIso: '2026-11-28T10:05:00.000Z' }),
+    ).toThrow("Cannot approve the draft of stage 'problem-definition' before its drafting phase.")
     expect(withoutProblemDefinition.toSnapshot().stage).toBe('problem-definition')
   })
 
@@ -104,7 +108,10 @@ describe('Epic draft approval', () => {
       status: 'draft',
       nowIso: '2026-11-28T10:02:00.000Z',
     })
-    epic.approveDraft('2026-11-28T10:05:00.000Z')
+    epic.approveDraft({
+      readRevision: drafted.document.revision,
+      nowIso: '2026-11-28T10:05:00.000Z',
+    })
 
     expect(() =>
       epic.writeDocument({
@@ -117,6 +124,29 @@ describe('Epic draft approval', () => {
     ).toThrow(DocumentNotDraftableError)
     expect(documentOf(epic, 'problem-definition').status).toBe('approved')
     expect(documentOf(epic, 'problem-definition').markdown).toBe(drafted.document.markdown)
+  })
+
+  it('refuses to approve a document that changed after the person read it', () => {
+    const epic = newEpic()
+    const read = epic.writeDocument({
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\nThe text the person read.\n',
+      expectedRevision: documentOf(epic, 'problem-definition').revision,
+      status: 'draft',
+      nowIso: '2026-11-28T10:02:00.000Z',
+    }).document
+    epic.writeDocument({
+      docType: 'problem-definition',
+      markdown: '# Problem Definition\n\nText the person never saw.\n',
+      expectedRevision: read.revision,
+      nowIso: '2026-11-28T10:04:00.000Z',
+    })
+
+    expect(() =>
+      epic.approveDraft({ readRevision: read.revision, nowIso: '2026-11-28T10:05:00.000Z' }),
+    ).toThrow(DocumentChangedSinceReadError)
+    expect(epic.toSnapshot().stage).toBe('problem-definition')
+    expect(documentOf(epic, 'problem-definition').status).toBe('draft')
   })
 
   it('refuses to approve a shipped epic', () => {
@@ -147,8 +177,10 @@ describe('Epic draft approval', () => {
       loadedRevision: 'rev-1',
     })
 
-    expect(() => epic.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(InvalidStageTransitionError)
-    expect(() => epic.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:05:00.000Z' })).toThrow(
+      InvalidStageTransitionError,
+    )
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:05:00.000Z' })).toThrow(
       'Cannot advance a shipped epic.',
     )
   })

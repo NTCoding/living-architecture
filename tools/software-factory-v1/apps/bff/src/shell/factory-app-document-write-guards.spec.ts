@@ -74,7 +74,7 @@ describe('createFactoryApp document write guards', () => {
     }
     await running.app.request(`/api/epics/${EPIC}/stage`, {
       method: 'POST',
-      body: JSON.stringify({ action: 'approve-draft' }),
+      body: JSON.stringify({ action: 'approve-draft', readRevision: read.revision }),
     })
 
     const late = await running.app.request(`/api/epics/${EPIC}/docs/prd`, {
