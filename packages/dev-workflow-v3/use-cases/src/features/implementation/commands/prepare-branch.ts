@@ -7,7 +7,6 @@ type ReadBranchState = (branch: string) => Promise<{
   readonly defaultBranch: string
   readonly checkout: {
     readonly clean: boolean
-    readonly branch: string | null
     readonly fromDefault: BranchDistance
   }
   readonly target: {
@@ -36,6 +35,7 @@ export class PrepareBranch {
   constructor(
     private readonly readBranchState: ReadBranchState,
     private readonly prepareWorktree: PrepareWorktree,
+    private readonly tellPerson: (notice: string) => void,
   ) {}
 
   async execute(input: PrepareBranchInput): Promise<PrepareBranchResult> {
@@ -45,7 +45,10 @@ export class PrepareBranch {
       input.attempt,
     ).value()
     const state = await this.readBranchState(branch)
-    StartingPoint.parse(state).requireFresh()
+    const startingPoint = StartingPoint.parse(state)
+    startingPoint.requireFreeBranch()
+    const notice = startingPoint.notice()
+    if (notice !== null) this.tellPerson(notice)
     const worktreePath = `${input.worktreesDirectory}/${branch}`
     await this.prepareWorktree({ worktreePath, branch, from: `origin/${state.defaultBranch}` })
     return { worktreePath, branch }

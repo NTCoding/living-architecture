@@ -56,7 +56,7 @@ describe('readGitBranchState', () => {
 
     expect(await stateOf(checkout)).toStrictEqual({
       defaultBranch: 'main',
-      checkout: { clean: true, branch: 'main', fromDefault: { ahead: 0, behind: 0 } },
+      checkout: { clean: true, fromDefault: { ahead: 0, behind: 0 } },
       target: { branch, fromDefault: null, checkedOutAt: null },
     })
   })
@@ -68,11 +68,14 @@ describe('readGitBranchState', () => {
     expect((await stateOf(checkout)).checkout.clean).toBe(false)
   })
 
-  it('has no branch for a detached HEAD', async () => {
+  it('describes a checkout on a detached HEAD', async () => {
     const { checkout } = await clonedRepository()
     await git(checkout, 'switch', '--detach')
 
-    expect((await stateOf(checkout)).checkout.branch).toBeNull()
+    expect((await stateOf(checkout)).checkout).toStrictEqual({
+      clean: true,
+      fromDefault: { ahead: 0, behind: 0 },
+    })
   })
 
   it('counts the commits that the checkout has on its own', async () => {

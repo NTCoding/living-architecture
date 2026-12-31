@@ -14,7 +14,6 @@ export interface GitBranchState {
   readonly defaultBranch: string
   readonly checkout: {
     readonly clean: boolean
-    readonly branch: string | null
     readonly fromDefault: GitDistance
   }
   readonly target: {
@@ -63,12 +62,10 @@ export async function readGitBranchState(
   const defaultBranch = await fetchGitDefaultBranch(runCommand, request.repositoryPath)
   const base = `origin/${defaultBranch}`
   const status = await git('status', '--porcelain')
-  const current = (await git('rev-parse', '--abbrev-ref', 'HEAD')).trim()
   return {
     defaultBranch,
     checkout: {
       clean: status.trim() === '',
-      branch: current === 'HEAD' ? null : current,
       fromDefault: await distance(git, base, 'HEAD'),
     },
     target: {

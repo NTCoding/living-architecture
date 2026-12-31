@@ -3,7 +3,7 @@ import { CannotStartFromHere, StartingPoint } from './starting-point'
 
 const fresh = {
   defaultBranch: 'main',
-  checkout: { clean: true, branch: 'main', fromDefault: { ahead: 0, behind: 0 } },
+  checkout: { clean: true, fromDefault: { ahead: 0, behind: 0 } },
   target: { branch: 'issue-455-guard', fromDefault: null, checkedOutAt: null },
 }
 
@@ -15,23 +15,19 @@ function withTarget(target: Readonly<Record<string, unknown>>): StartingPoint {
   return StartingPoint.parse({ ...fresh, target: { ...fresh.target, ...target } })
 }
 
+const ownCommits = { fromDefault: { ahead: 1, behind: 0 } }
+
 describe('StartingPoint', () => {
   it.each([
-    ['a clean checkout of the default branch', StartingPoint.parse(fresh)],
-    ['a checkout that is behind', withCheckout({ fromDefault: { ahead: 0, behind: 3 } })],
+    ['a branch that does not exist', StartingPoint.parse(fresh)],
     ['an unused branch', withTarget({ fromDefault: { ahead: 0, behind: 0 } })],
+    ['a checkout with uncommitted changes', withCheckout({ clean: false })],
+    ['a checkout with commits of its own', withCheckout(ownCommits)],
   ])('accepts %s', (_label, point) => {
     expect(point.refusal()).toBeNull()
   })
 
   it.each([
-    ['uncommitted changes', withCheckout({ clean: false }), 'uncommitted changes'],
-    ['a detached HEAD', withCheckout({ branch: null }), 'detached HEAD'],
-    [
-      'commits that are not on the default branch',
-      withCheckout({ branch: 'spike', fromDefault: { ahead: 1, behind: 0 } }),
-      "The branch spike has commits that origin/main doesn't have.",
-    ],
     ['the default branch as its target', withTarget({ branch: 'main' }), 'default branch main'],
     [
       'a target that is checked out elsewhere',
@@ -43,11 +39,7 @@ describe('StartingPoint', () => {
       withTarget({ fromDefault: { ahead: 1, behind: 1 } }),
       'it has diverged from origin/main',
     ],
-    [
-      'a target with commits',
-      withTarget({ fromDefault: { ahead: 1, behind: 0 } }),
-      'already exists with commits of its own',
-    ],
+    ['a target with commits', withTarget(ownCommits), 'already exists with commits of its own'],
     [
       'a target that is behind',
       withTarget({ fromDefault: { ahead: 0, behind: 1 } }),
@@ -58,10 +50,37 @@ describe('StartingPoint', () => {
   })
 
   it('stops a run that cannot start', () => {
-    expect(() => withCheckout({ clean: false }).requireFresh()).toThrow(CannotStartFromHere)
+    expect(() => withTarget({ branch: 'main' }).requireFreeBranch()).toThrow(CannotStartFromHere)
   })
 
-  it('lets a run start from a fresh checkout', () => {
-    expect(() => StartingPoint.parse(fresh).requireFresh()).not.toThrow()
+  it('lets a run start on a free branch', () => {
+    expect(() => StartingPoint.parse(fresh).requireFreeBranch()).not.toThrow()
+  })
+
+  it.each([
+    [
+      'uncommitted changes',
+      withCheckout({ clean: false }),
+      "The run starts from origin/main. It doesn't contain the uncommitted changes in this checkout.",
+    ],
+    [
+      'commits of its own',
+      withCheckout(ownCommits),
+      "The run starts from origin/main. It doesn't contain the commits that only this checkout has.",
+    ],
+    [
+      'uncommitted changes and commits of its own',
+      withCheckout({ clean: false, ...ownCommits }),
+      "The run starts from origin/main. It doesn't contain the uncommitted changes in this checkout or the commits that only this checkout has.",
+    ],
+  ])('notices a checkout with %s', (_label, point, notice) => {
+    expect(point.notice()).toBe(notice)
+  })
+
+  it.each([
+    ['is up to date', StartingPoint.parse(fresh)],
+    ['is behind', withCheckout({ fromDefault: { ahead: 0, behind: 3 } })],
+  ])('has no notice for a clean checkout that %s', (_label, point) => {
+    expect(point.notice()).toBeNull()
   })
 })

@@ -57,6 +57,7 @@ import {
   readGithubPullRequestDetails,
   resolveGithubReviewThread,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/pull-request-conversation'
+import { writeTextOutput } from '../infra/cli/presentation/write-text-output'
 import { readRepoGuidance } from '../infra/external-clients/fs/read-repo-guidance'
 import { appendToRunLog } from '../infra/external-clients/fs/run-log'
 import { createAskUserTool } from '../infra/external-clients/mastra/ask-user-tool'
@@ -114,6 +115,9 @@ export async function buildFactory(workingDirectory: string) {
         async (branch) =>
           await readGitBranchState(runCommand, { repositoryPath: workingDirectory, branch }),
         prepareWorktreeWithGit(git),
+        (notice) => {
+          writeTextOutput({ text: `\n${notice}\n`, exitCode: 0 })
+        },
       ).execute(request),
     openPullRequestForReview: async (request) =>
       await new OpenPullRequestForReview(
@@ -209,6 +213,7 @@ export async function buildFactory(workingDirectory: string) {
       scorers: Object.fromEntries(scorers.flatMap((each) => Object.entries(each))),
     }),
     runnable,
+    locksDirectory: `${state}/locks`,
     reviewCycle: built.reviewCycle,
     worktreesDirectory: `${state}/worktrees`,
     setObservationalMemoryModel: mastraStorage.setObservationalMemoryModel,
