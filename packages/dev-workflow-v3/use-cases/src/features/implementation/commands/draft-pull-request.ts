@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  PullRequestTitle,
   PullRequestWriter,
   ScopeAmendment,
 } from '@living-architecture/dev-workflow-v3-domain-model'
@@ -7,22 +8,11 @@ import type { RunAgentInput, RunAgentResult } from './run-agent'
 
 const TIME_BUDGET_MS = 10 * 60 * 1000
 
+/** The code repairs the title, so the schema accepts every title that the writer returns. */
 const DRAFT_SCHEMA = z.object({
-  commitType: z.enum([
-    'build',
-    'chore',
-    'ci',
-    'docs',
-    'feat',
-    'fix',
-    'perf',
-    'refactor',
-    'revert',
-    'style',
-    'test',
-  ]),
-  commitScope: z.string().regex(/^[a-z0-9-]{1,20}$/),
-  subject: z.string().min(1).max(50),
+  commitType: z.string(),
+  commitScope: z.string(),
+  subject: z.string(),
   description: z.string().min(1),
   problem: z.string().min(1),
   acceptanceCriteria: z.string().min(1),
@@ -86,15 +76,10 @@ export class DraftPullRequest {
     })
     if (outcome.kind === 'waiting') throw new PullRequestNotDrafted()
     return {
-      title: titleOf(outcome.answer),
+      title: PullRequestTitle.from({ ...input, ...outcome.answer }).value(),
       body: ScopeAmendment.parse(input.scopeChanges).recordedIn(bodyOf(input, outcome.answer)),
     }
   }
-}
-
-function titleOf(draft: Draft): string {
-  const subject = draft.subject.charAt(0).toLowerCase() + draft.subject.slice(1)
-  return `${draft.commitType}(${draft.commitScope}): ${subject}`
 }
 
 function bodyOf(input: DraftPullRequestInput, draft: Draft): string {
@@ -127,7 +112,8 @@ function pullRequestPrompt(input: DraftPullRequestInput): string {
     'Your response:',
     '- commitType: one of build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test.',
     '- commitScope: one lower case word naming the area, 1 to 20 characters.',
-    '- subject: one line, under 50 characters.',
+    '- subject: what the change does, on one line. Start in lower case and end without a full stop.',
+    '  The whole title is "commitType(commitScope): subject". It may have 100 characters at most.',
     '- description: one short paragraph.',
     '- problem: why the change is needed, in the words of the issue.',
     '- acceptanceCriteria: the criteria from the issue, as a list.',

@@ -180,8 +180,9 @@ const personReplySchema = z.discriminatedUnion('kind', [
 ])
 
 /**
- * A step that makes one call to GitHub or git may be tried again: the call is flaky, not the work.
- * A step that makes many of them cannot, because a second try would post everything twice.
+ * A step that makes one call to GitHub, git or a model that only reads may be tried again: the
+ * call is flaky, not the work. A step that posts more than once cannot, because a second try would
+ * post everything twice.
  */
 const RETRIES_AT_A_REMOTE_CALL = 3
 
@@ -493,6 +494,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
     {
       id: 'draft-pull-request',
       ...OVER_THE_RUN,
+      retries: RETRIES_AT_A_REMOTE_CALL,
       scoreWith: scorePullRequest,
       run: async ({ data }) => {
         const state = runStateSchema.parse(data)

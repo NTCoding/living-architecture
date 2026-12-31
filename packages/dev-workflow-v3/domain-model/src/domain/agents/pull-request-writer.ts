@@ -10,7 +10,7 @@ const PULL_REQUEST_WRITER_BRIEF = [
   '{',
   '  "commitType": "<build, chore, ci, docs, feat, fix, perf, refactor, revert, style or test>",',
   '  "commitScope": "<one lower case word naming the area, 1 to 20 characters>",',
-  '  "subject": "<one line, under 50 characters>",',
+  '  "subject": "<one line that starts in lower case and ends without a full stop>",',
   '  "description": "<one short paragraph>",',
   '  "problem": "<why the change is needed, in the words of the issue>",',
   '  "acceptanceCriteria": ["<the criteria from the issue>"],',

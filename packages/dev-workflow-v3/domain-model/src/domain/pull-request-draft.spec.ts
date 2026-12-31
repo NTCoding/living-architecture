@@ -43,11 +43,11 @@ describe('PullRequestDraft', () => {
   })
 
   it('rejects a title longer than the limit', () => {
-    const draftTitle = `feat: ${'a'.repeat(70)}`
+    const draftTitle = `feat: ${'a'.repeat(95)}`
 
     expect(() =>
       PullRequestDraft.parse({ title: draftTitle, description: goodDescription }),
-    ).toThrow('The title is longer than 72 characters.')
+    ).toThrow('The title is longer than 100 characters.')
   })
 
   it('rejects a title that ends with a full stop', () => {

@@ -27,6 +27,19 @@ describe('DraftPullRequest', () => {
     expect((await drafted()).title).toBe('feat(factory): add a review cycle')
   })
 
+  it.each([
+    ['a subject that is too long', { subject: `add ${'nine more '.repeat(20)}` }],
+    ['a scope with a space', { commitScope: 'review cycle' }],
+    ['an unknown commit type', { commitType: 'feature' }],
+    ['no subject', { subject: '' }],
+  ])('accepts a draft with %s', async (_what, mistake) => {
+    const { runAgent } = agentThatAnswers({ ...pullRequestDraft, ...mistake })
+
+    expect((await new DraftPullRequest(runAgent).execute(work)).title).toMatch(
+      /^(feat|chore)\([a-z-]+\): [a-z][^]{1,84}$/,
+    )
+  })
+
   it('links the issue', async () => {
     expect((await drafted()).body).toContain('## Linked Issue\n\nCloses #455')
   })
