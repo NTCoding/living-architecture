@@ -4,8 +4,8 @@ import { openFactoryFixture } from './__fixtures__/factory-fixture'
 const EPIC = 'software-factory-ux'
 const NOTICE = 'E-01'
 
-describe('createFactoryApp agent edit routes', () => {
-  it('answers the acknowledgement of an agent edit notice with 200', async () => {
+describe('POST /api/epics/:slug/agent-edits/:noticeId/acknowledge', () => {
+  it('returns 200 for an agent edit of the epic', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(
@@ -16,7 +16,7 @@ describe('createFactoryApp agent edit routes', () => {
     expect(response.status).toBe(200)
   })
 
-  it('answers an unknown agent edit notice with 404', async () => {
+  it('returns 404 for an unknown agent edit', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/agent-edits/E-99/acknowledge`, {
@@ -26,7 +26,7 @@ describe('createFactoryApp agent edit routes', () => {
     expect(response.status).toBe(404)
   })
 
-  it('answers an agent edit of an unknown epic with 404', async () => {
+  it('returns 404 for an unknown epic', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(

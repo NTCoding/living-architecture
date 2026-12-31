@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createGhCommandRunner } from './create-gh-command-runner'
 
 const SOURCE_FLAG = '-e'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe('createGhCommandRunner', () => {
   it('captures stdout with exit code zero when the command succeeds', async () => {
@@ -47,10 +54,26 @@ describe('createGhCommandRunner', () => {
     expect(output.stderr).toBe('boom')
   })
 
-  it('constructs a runnable command runner with default executable options', () => {
-    const runner = createGhCommandRunner({ timeoutMilliseconds: 30_000 })
+  it('runs the gh of the PATH when no executable is given', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'sf-gh-on-path-'))
+    writeFileSync(path.join(directory, 'gh'), '#!/bin/sh\nprintf "gh %s" "$1"\n', { mode: 0o755 })
+    vi.stubEnv('PATH', directory)
 
-    expect(typeof runner.runGhCommand).toBe('function')
+    const output = await createGhCommandRunner().runGhCommand(['--version'])
+
+    expect(output).toStrictEqual({ exitCode: 0, stdout: 'gh --version', stderr: '' })
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  it('stops a command that takes longer than the timeout', async () => {
+    const runner = createGhCommandRunner({
+      executablePath: process.execPath,
+      timeoutMilliseconds: 50,
+    })
+
+    const output = await runner.runGhCommand([SOURCE_FLAG, 'setInterval(() => undefined, 1000)'])
+
+    expect(output.exitCode).toBe(1)
   })
 
   it('reports a missing executable as a failed command', async () => {

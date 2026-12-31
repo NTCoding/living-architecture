@@ -45,8 +45,8 @@ afterEach(() => {
   removeFactoryFixture(last)
 })
 
-describe('createFactoryApp question routes', () => {
-  it('serves the questions of an epic workspace', async () => {
+describe('GET /api/epics/:slug', () => {
+  it('returns the questions of the epic', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}`)
@@ -55,8 +55,10 @@ describe('createFactoryApp question routes', () => {
     expect(workspace.questions[0]?.stage).toBe('problem-definition')
     expect(workspace.questions[0]?.questions).toHaveLength(2)
   })
+})
 
-  it('answers the whole round in one request', async () => {
+describe('POST /api/epics/:slug/questions/answers', () => {
+  it('stores the answers to every question of the round at the same moment', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
@@ -78,7 +80,7 @@ describe('createFactoryApp question routes', () => {
     expect(new Set(round.questions.map((question) => question.answeredAt)).size).toBe(1)
   })
 
-  it('answers an unknown question with 404', async () => {
+  it('returns 404 for an unknown question', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
@@ -93,7 +95,7 @@ describe('createFactoryApp question routes', () => {
     expect((await parseJsonBody(errorSchema, response)).error.code).toBe('not-found')
   })
 
-  it('answers a stage that asks no questions with 404', async () => {
+  it('returns 404 for a stage that asks no questions', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
@@ -108,7 +110,7 @@ describe('createFactoryApp question routes', () => {
     expect((await parseJsonBody(errorSchema, response)).error.code).toBe('not-found')
   })
 
-  it('answers an empty answer with 400', async () => {
+  it('returns 400 for an answer without words', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
@@ -122,7 +124,7 @@ describe('createFactoryApp question routes', () => {
     expect(response.status).toBe(400)
   })
 
-  it('answers a round with no answers with 400', async () => {
+  it('returns 400 for a round without answers', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
@@ -133,7 +135,7 @@ describe('createFactoryApp question routes', () => {
     expect(response.status).toBe(400)
   })
 
-  it('answers a round of a stage that is not a planning stage with 400', async () => {
+  it('returns 400 for a stage that is not a planning stage', async () => {
     const { running } = await fixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {
@@ -147,7 +149,7 @@ describe('createFactoryApp question routes', () => {
     expect(response.status).toBe(400)
   })
 
-  it('refuses a round when the server is read only', async () => {
+  it('returns 409 when the server is read only', async () => {
     const { running } = await fixture(true)
 
     const response = await running.app.request(`/api/epics/${EPIC}/questions/answers`, {

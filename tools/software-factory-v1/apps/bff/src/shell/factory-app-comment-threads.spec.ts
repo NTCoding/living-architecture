@@ -7,8 +7,8 @@ const THREAD = 'T-01'
 
 const threadSchema = z.object({ id: z.string(), status: z.string() })
 
-describe('createFactoryApp comment thread routes', () => {
-  it('lists the threads of an epic', async () => {
+describe('GET /api/epics/:slug/threads', () => {
+  it('returns the threads of the epic', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads`)
@@ -17,7 +17,7 @@ describe('createFactoryApp comment thread routes', () => {
     expect(await response.json()).toHaveLength(2)
   })
 
-  it('filters the threads by document type', async () => {
+  it('returns only the threads of the document type in the query', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads?docType=architecture`)
@@ -25,7 +25,17 @@ describe('createFactoryApp comment thread routes', () => {
     expect(await response.json()).toStrictEqual([])
   })
 
-  it('creates a thread on a planning document', async () => {
+  it('returns an empty list for an unknown epic', async () => {
+    const { running } = await openFactoryFixture()
+
+    const response = await running.app.request('/api/epics/no-such-epic/threads')
+
+    expect(await response.json()).toStrictEqual([])
+  })
+})
+
+describe('POST /api/epics/:slug/threads', () => {
+  it('creates an open thread on a planning document', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads`, {
@@ -41,7 +51,7 @@ describe('createFactoryApp comment thread routes', () => {
     expect((await parseJsonBody(threadSchema, response)).status).toBe('open')
   })
 
-  it('answers a thread without an anchor with 400', async () => {
+  it('returns 400 for a thread without an anchor', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads`, {
@@ -51,8 +61,10 @@ describe('createFactoryApp comment thread routes', () => {
 
     expect(response.status).toBe(400)
   })
+})
 
-  it('replies to a thread', async () => {
+describe('POST /api/epics/:slug/threads/:threadId/replies', () => {
+  it('returns the thread of the reply', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/replies`, {
@@ -65,7 +77,7 @@ describe('createFactoryApp comment thread routes', () => {
     expect(thread.id).toBe(THREAD)
   })
 
-  it('accepts a reply from the agent', async () => {
+  it('returns 200 when the agent replies to an open thread', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/replies`, {
@@ -88,7 +100,7 @@ describe('createFactoryApp comment thread routes', () => {
     expect(await wait.json()).toStrictEqual({ status: 'timeout', items: [] })
   })
 
-  it('answers a reply without a body with 400', async () => {
+  it('returns 400 for a reply without a body', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/replies`, {
@@ -99,7 +111,7 @@ describe('createFactoryApp comment thread routes', () => {
     expect(response.status).toBe(400)
   })
 
-  it('answers a reply to an unknown thread with 404', async () => {
+  it('returns 404 for a reply to an unknown thread', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads/T-99/replies`, {
@@ -121,8 +133,10 @@ describe('createFactoryApp comment thread routes', () => {
 
     expect(response.status).toBe(409)
   })
+})
 
-  it('resolves an open comment thread', async () => {
+describe('POST /api/epics/:slug/threads/:threadId/resolve', () => {
+  it('resolves an open thread', async () => {
     const { running } = await openFactoryFixture()
 
     const resolved = await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/resolve`, {
@@ -132,7 +146,29 @@ describe('createFactoryApp comment thread routes', () => {
     expect((await parseJsonBody(threadSchema, resolved)).status).toBe('resolved')
   })
 
-  it('reopens a resolved comment thread', async () => {
+  it('returns 404 for an unknown thread', async () => {
+    const { running } = await openFactoryFixture()
+
+    const response = await running.app.request(`/api/epics/${EPIC}/threads/T-99/resolve`, {
+      method: 'POST',
+    })
+
+    expect(response.status).toBe(404)
+  })
+
+  it('returns 404 for an unknown epic', async () => {
+    const { running } = await openFactoryFixture()
+
+    const response = await running.app.request('/api/epics/no-such-epic/threads/T-01/resolve', {
+      method: 'POST',
+    })
+
+    expect(response.status).toBe(404)
+  })
+})
+
+describe('POST /api/epics/:slug/threads/:threadId/reopen', () => {
+  it('reopens a resolved thread', async () => {
     const { running } = await openFactoryFixture()
 
     await running.app.request(`/api/epics/${EPIC}/threads/${THREAD}/resolve`, {
@@ -145,38 +181,10 @@ describe('createFactoryApp comment thread routes', () => {
     expect((await parseJsonBody(threadSchema, reopened)).status).toBe('open')
   })
 
-  it('answers a resolve of an unknown thread with 404', async () => {
-    const { running } = await openFactoryFixture()
-
-    const response = await running.app.request(`/api/epics/${EPIC}/threads/T-99/resolve`, {
-      method: 'POST',
-    })
-
-    expect(response.status).toBe(404)
-  })
-
-  it('answers a reopen of an unknown thread with 404', async () => {
+  it('returns 404 for an unknown thread', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/threads/T-99/reopen`, {
-      method: 'POST',
-    })
-
-    expect(response.status).toBe(404)
-  })
-
-  it('answers a thread list of an unknown epic with an empty list', async () => {
-    const { running } = await openFactoryFixture()
-
-    const response = await running.app.request('/api/epics/no-such-epic/threads')
-
-    expect(await response.json()).toStrictEqual([])
-  })
-
-  it('answers a resolve of a thread of an unknown epic with 404', async () => {
-    const { running } = await openFactoryFixture()
-
-    const response = await running.app.request('/api/epics/no-such-epic/threads/T-01/resolve', {
       method: 'POST',
     })
 

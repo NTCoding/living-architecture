@@ -20,8 +20,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('HttpSseFactoryClient reads', () => {
-  it('reads the all epics board', async () => {
+describe('HttpSseFactoryClient.getAllEpicsBoard', () => {
+  it('reads the epics of every column', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() => jsonResponse({ planning: [ALL_EPICS_CARD], backlog: [], inProgress: [] }))
@@ -31,6 +31,16 @@ describe('HttpSseFactoryClient reads', () => {
     expect(board.planning[0]?.slug).toBe('epic-a')
   })
 
+  it('throws FactoryHttpError when the board does not match the contract', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() => jsonResponse({ planning: 'not a board' }))
+
+    await expect(client.getAllEpicsBoard()).rejects.toThrow(FactoryHttpError)
+  })
+})
+
+describe('HttpSseFactoryClient.getPlanningBoard', () => {
   it('reads the planning board for a grouping', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -45,7 +55,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(calls[0]?.url).toBe('/api/boards/planning?grouping=stage-by-stage')
   })
+})
 
+describe('HttpSseFactoryClient.getExecutionBoard', () => {
   it('reads the execution board of every epic', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -71,7 +83,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(calls[0]?.url).toBe('/api/boards/execution?epic=epic-a')
   })
+})
 
+describe('HttpSseFactoryClient.listExecutionRuns', () => {
   it('reads the execution runs of one epic', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -92,7 +106,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(calls[0]?.url).toBe('/api/runs')
   })
+})
 
+describe('HttpSseFactoryClient.getShippedArchive', () => {
   it('reads the shipped archive', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -102,7 +118,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(archive.epics[0]?.mergedTicketCount).toBe(1)
   })
+})
 
+describe('HttpSseFactoryClient.getInbox', () => {
   it('reads the inbox', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -113,6 +131,16 @@ describe('HttpSseFactoryClient reads', () => {
     expect(inbox.unreadCount).toBe(0)
   })
 
+  it('throws FactoryHttpError when the factory returns a 503', async () => {
+    const client = new HttpSseFactoryClient()
+
+    stubFetch(() => jsonResponse({ error: { code: 'unavailable', message: 'offline' } }, 503))
+
+    await expect(client.getInbox()).rejects.toThrow(FactoryHttpError)
+  })
+})
+
+describe('HttpSseFactoryClient.getRuntimeReport', () => {
   it('reads the runtime report of a run that has seen an agent', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -151,7 +179,7 @@ describe('HttpSseFactoryClient reads', () => {
     })
   })
 
-  it('rejects a runtime report from an environment it does not know', async () => {
+  it('throws FactoryHttpError for an environment it does not know', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
@@ -161,7 +189,7 @@ describe('HttpSseFactoryClient reads', () => {
     await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)
   })
 
-  it('rejects a runtime report whose agentLastSeenAt is not a moment', async () => {
+  it('throws FactoryHttpError when agentLastSeenAt is not a moment', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
@@ -170,7 +198,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)
   })
+})
 
+describe('HttpSseFactoryClient.getEpicWorkspace', () => {
   it('reads the workspace of an epic', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -192,7 +222,9 @@ describe('HttpSseFactoryClient reads', () => {
     expect(workspace.questions[0]?.questions).toHaveLength(1)
     expect(workspace.threads[0]?.id).toBe('T-01')
   })
+})
 
+describe('HttpSseFactoryClient.readPlanningDocument', () => {
   it('reads a planning document', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -203,7 +235,9 @@ describe('HttpSseFactoryClient reads', () => {
     expect(calls[0]?.url).toBe('/api/epics/epic-a/docs/prd')
     expect(document.revision).toBe('R1')
   })
+})
 
+describe('HttpSseFactoryClient.getMilestoneTickets', () => {
   it('reads the milestone tickets of an epic', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -222,7 +256,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(tickets.availability).toStrictEqual({ status: 'available' })
   })
+})
 
+describe('HttpSseFactoryClient.getPlanOnGitHub', () => {
   it('reads where the plan of an epic is on GitHub', async () => {
     const calls = stubFetch(() => jsonResponse({ status: 'on-main' }))
 
@@ -231,7 +267,9 @@ describe('HttpSseFactoryClient reads', () => {
     })
     expect(calls[0]?.url).toBe('/api/epics/epic-a/plan-on-github')
   })
+})
 
+describe('HttpSseFactoryClient.getRunSpansAndTokens', () => {
   it('reads the spans of a run', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -241,7 +279,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(spans.totalTokens).toBe(0)
   })
+})
 
+describe('HttpSseFactoryClient.getRunToolCalls', () => {
   it('reads the tool calls of a run', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -251,7 +291,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(calls.totalCalls).toBe(0)
   })
+})
 
+describe('HttpSseFactoryClient.getRunTranscripts', () => {
   it('reads the transcripts of a run for one agent', async () => {
     const client = new HttpSseFactoryClient()
 
@@ -271,25 +313,9 @@ describe('HttpSseFactoryClient reads', () => {
 
     expect(calls[0]?.url).toBe('/api/runs/issue-501-35/transcripts')
   })
-
-  it('fails with a factory http error when a board does not match the contract', async () => {
-    const client = new HttpSseFactoryClient()
-
-    stubFetch(() => jsonResponse({ planning: 'not a board' }))
-
-    await expect(client.getAllEpicsBoard()).rejects.toThrow(FactoryHttpError)
-  })
-
-  it('fails with a factory http error when the server refuses the request', async () => {
-    const client = new HttpSseFactoryClient()
-
-    stubFetch(() => jsonResponse({ error: { code: 'unavailable', message: 'offline' } }, 503))
-
-    await expect(client.getInbox()).rejects.toThrow(FactoryHttpError)
-  })
 })
 
-describe('HttpSseFactoryClient subscription', () => {
+describe('HttpSseFactoryClient.subscribe', () => {
   it('subscribes to the event stream of the configured base url', () => {
     const openedUrls: string[] = []
     const listeners = new Map<string, () => void>()

@@ -51,18 +51,33 @@ afterEach(async () => {
 })
 
 describe('replaceFilesystemFileSet', () => {
-  it('writes and removes every file of the change', async () => {
+  it('writes every file that has contents in the change', async () => {
+    await replaceFilesystemFileSet(fileSet(), [{ relativePath: 'a.md', content: 'a1' }])
+
+    await replaceFilesystemFileSet(fileSet(), [
+      { relativePath: 'a.md', content: 'a2' },
+      { relativePath: 'b.md', content: 'b2' },
+    ])
+
+    expect(await contentsOfSet()).toStrictEqual(['a2', 'b2', null])
+  })
+
+  it('removes a file whose contents are null in the change', async () => {
     await replaceFilesystemFileSet(fileSet(), [
       { relativePath: 'a.md', content: 'a1' },
       { relativePath: join('nested', 'c.md'), content: 'c1' },
     ])
+
     await replaceFilesystemFileSet(fileSet(), [
-      { relativePath: 'a.md', content: 'a2' },
-      { relativePath: 'b.md', content: 'b2' },
       { relativePath: join('nested', 'c.md'), content: null },
     ])
 
-    expect(await contentsOfSet()).toStrictEqual(['a2', 'b2', null])
+    expect(await contentsOfSet()).toStrictEqual(['a1', null, null])
+  })
+
+  it('leaves no journal behind after a change', async () => {
+    await replaceFilesystemFileSet(fileSet(), [{ relativePath: 'a.md', content: 'a1' }])
+
     expect(await readdir(workspace.root)).toStrictEqual(['set'])
   })
 

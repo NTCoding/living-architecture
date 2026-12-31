@@ -125,13 +125,21 @@ describe('GitHubCliIssueTrackerLoader', () => {
     ])
   })
 
-  it('maps issues by number while omitting missing milestone titles', async () => {
-    const { runner, calls } = createRecordingRunner(ISSUES_BY_NUMBER_JSON.map(completed))
+  it('loads one ticket for each issue number', async () => {
+    const { runner } = createRecordingRunner(ISSUES_BY_NUMBER_JSON.map(completed))
     const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
 
     const { tickets } = await loader.loadTicketsByNumbers([503, 504])
 
-    expect(calls).toHaveLength(2)
+    expect(tickets.map((ticket) => ticket.number)).toStrictEqual([503, 504])
+  })
+
+  it('leaves out the milestone title of an issue without a milestone', async () => {
+    const { runner } = createRecordingRunner(ISSUES_BY_NUMBER_JSON.map(completed))
+    const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
+
+    const { tickets } = await loader.loadTicketsByNumbers([503, 504])
+
     expect(tickets.map((ticket) => ticket.milestoneTitle)).toStrictEqual([
       undefined,
       'software-factory-ux',
@@ -148,7 +156,7 @@ describe('GitHubCliIssueTrackerLoader', () => {
     expect(calls[0]).not.toContain('--milestone')
   })
 
-  it('maps pull request lifecycle states from GitHub CLI output', async () => {
+  it('maps the states OPEN, MERGED and CLOSED of a pull request', async () => {
     const { runner } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
     const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
 
@@ -161,45 +169,71 @@ describe('GitHubCliIssueTrackerLoader', () => {
     ])
   })
 
-  it('maps review decisions across pull requests from GitHub CLI output', async () => {
+  it('reports the pull requests that are still a draft', async () => {
     const { runner } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
     const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
 
     const { changeRequests } = await loader.loadOpenChangeRequests()
 
-    expect(changeRequests.map((changeRequest) => changeRequest.reviewDecision)).toStrictEqual([
-      undefined,
-      'approved',
-      'changes-requested',
+    expect(changeRequests.map((changeRequest) => changeRequest.isDraft)).toStrictEqual([
+      true,
+      false,
+      false,
     ])
-    expect(changeRequests[0]?.isDraft).toBe(true)
-    expect(changeRequests[1]?.linkedTicketNumbers).toStrictEqual([504])
   })
 
-  it('maps every review decision the review-required state can produce', async () => {
-    const { runner } = createRecordingRunner([
-      completed(
-        JSON.stringify([
-          {
-            number: 601,
-            title: 'Awaiting review',
-            state: 'OPEN',
-            isDraft: false,
-            url: 'https://github.com/NTCoding/living-architecture/pull/601',
-            reviewDecision: 'REVIEW_REQUIRED',
-            closingIssuesReferences: [],
-            updatedAt: '2026-11-29T10:00:00.000Z',
-          },
-        ]),
-      ),
-    ])
+  it('links a pull request to the issues it closes', async () => {
+    const { runner } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
     const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
 
     const { changeRequests } = await loader.loadOpenChangeRequests()
 
-    expect(changeRequests[0]?.reviewDecision).toBe('review-required')
-    expect(changeRequests[0]?.linkedTicketNumbers).toStrictEqual([])
+    expect(changeRequests.map((changeRequest) => changeRequest.linkedTicketNumbers)).toStrictEqual([
+      [501],
+      [504],
+      [503],
+    ])
   })
+
+  it('maps an empty review decision to undefined', async () => {
+    const { runner } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
+    const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
+
+    const { changeRequests } = await loader.loadOpenChangeRequests()
+
+    expect(changeRequests[0]?.reviewDecision).toBeUndefined()
+  })
+
+  it.each([
+    { githubDecision: 'APPROVED', reviewDecision: 'approved' },
+    { githubDecision: 'CHANGES_REQUESTED', reviewDecision: 'changes-requested' },
+    { githubDecision: 'REVIEW_REQUIRED', reviewDecision: 'review-required' },
+  ])(
+    'maps the review decision $githubDecision to $reviewDecision',
+    async ({ githubDecision, reviewDecision }) => {
+      const { runner } = createRecordingRunner([
+        completed(
+          JSON.stringify([
+            {
+              number: 601,
+              title: 'Awaiting review',
+              state: 'OPEN',
+              isDraft: false,
+              url: 'https://github.com/NTCoding/living-architecture/pull/601',
+              reviewDecision: githubDecision,
+              closingIssuesReferences: [],
+              updatedAt: '2026-11-29T10:00:00.000Z',
+            },
+          ]),
+        ),
+      ])
+      const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
+
+      const { changeRequests } = await loader.loadOpenChangeRequests()
+
+      expect(changeRequests[0]?.reviewDecision).toBe(reviewDecision)
+    },
+  )
 
   it('keeps only the change requests that close one of the given tickets', async () => {
     const { runner } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
@@ -210,7 +244,7 @@ describe('GitHubCliIssueTrackerLoader', () => {
     expect(changeRequests.map((changeRequest) => changeRequest.number)).toStrictEqual([598])
   })
 
-  it('leaves gh alone when no ticket numbers are given', async () => {
+  it('runs no gh command when no ticket numbers are given', async () => {
     const { runner, calls } = createRecordingRunner([])
     const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
 
@@ -220,35 +254,37 @@ describe('GitHubCliIssueTrackerLoader', () => {
     expect(calls).toStrictEqual([])
   })
 
-  it('reports the tracker as unavailable when gh cannot answer', async () => {
-    const { runner } = createRecordingRunner([
-      { exitCode: 1, stdout: '', stderr: 'gh: command not found' },
-    ])
-    const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
+  it.each([
+    {
+      read: 'loadTicketsByMilestone',
+      load: (loader: GitHubCliIssueTrackerLoader) =>
+        loader.loadTicketsByMilestone('software-factory-ux'),
+    },
+    {
+      read: 'loadTicketsByNumbers',
+      load: (loader: GitHubCliIssueTrackerLoader) => loader.loadTicketsByNumbers([503]),
+    },
+    {
+      read: 'loadOpenTickets',
+      load: (loader: GitHubCliIssueTrackerLoader) => loader.loadOpenTickets(),
+    },
+    {
+      read: 'loadOpenChangeRequests',
+      load: (loader: GitHubCliIssueTrackerLoader) => loader.loadOpenChangeRequests(),
+    },
+    {
+      read: 'loadChangeRequestsForTickets',
+      load: (loader: GitHubCliIssueTrackerLoader) => loader.loadChangeRequestsForTickets([503]),
+    },
+  ])('throws IssueTrackerUnavailableError from $read when gh fails', async ({ load }) => {
+    const { runner } = createRecordingRunner([{ exitCode: 1, stdout: '', stderr: 'offline' }])
 
-    await expect(loader.loadTicketsByMilestone('software-factory-ux')).rejects.toThrow(
-      IssueTrackerUnavailableError,
-    )
+    await expect(
+      load(new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))),
+    ).rejects.toThrow(IssueTrackerUnavailableError)
   })
 
-  it('reports the tracker as unavailable for every read the query can make', async () => {
-    const { runner } = createRecordingRunner([
-      { exitCode: 1, stdout: '', stderr: 'offline' },
-      { exitCode: 1, stdout: '', stderr: 'offline' },
-      { exitCode: 1, stdout: '', stderr: 'offline' },
-      { exitCode: 1, stdout: '', stderr: 'offline' },
-    ])
-    const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
-
-    await expect(loader.loadTicketsByNumbers([503])).rejects.toThrow(IssueTrackerUnavailableError)
-    await expect(loader.loadOpenTickets()).rejects.toThrow(IssueTrackerUnavailableError)
-    await expect(loader.loadOpenChangeRequests()).rejects.toThrow(IssueTrackerUnavailableError)
-    await expect(loader.loadChangeRequestsForTickets([503])).rejects.toThrow(
-      IssueTrackerUnavailableError,
-    )
-  })
-
-  it('passes an unexpected failure on unchanged', async () => {
+  it("throws the original error of a failure that gh didn't report", async () => {
     const failure = new UnexpectedGitHubFailureError('the disk caught fire')
     const client = new GitHubCliClient({
       async runGhCommand(): Promise<GitHubCommandOutput> {

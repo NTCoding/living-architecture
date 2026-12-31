@@ -147,57 +147,57 @@ function violationsOnStage(): readonly TextOnBackground[] {
   return findTextOnBackground(stage)
 }
 
-describe('FactoryApp screen text surfaces', () => {
-  it('keeps the All Epics board words on surfaces', async () => {
+describe('FactoryApp text on the drafting canvas', () => {
+  it('draws every text of the All Epics board in a box with a background or a border', async () => {
     renderScreen(['/'])
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the Planning board words on surfaces', async () => {
+  it('draws every text of the Planning board in a box with a background or a border', async () => {
     renderScreen(['/planning'])
     expect(await screen.findByText('Discovery')).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the In Progress board words on surfaces', async () => {
+  it('draws every text of the In Progress board in a box with a background or a border', async () => {
     renderScreen(['/in-progress'])
     expect(await screen.findByRole('heading', { name: 'In Progress' })).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the Shipped Archive words on surfaces', async () => {
+  it('draws every text of the Shipped Archive in a box with a background or a border', async () => {
     renderScreen(['/shipped'])
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the Director Inbox words on surfaces', async () => {
+  it('draws every text of the Director Inbox in a box with a background or a border', async () => {
     renderScreen(['/inbox'])
     expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the Epic Workspace words on surfaces', async () => {
+  it('draws every text of the Epic Workspace in a box with a background or a border', async () => {
     renderScreen(['/epics/software-factory-ux'])
     expect(await screen.findByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the Run Details words on surfaces', async () => {
+  it('draws every text of the Run Details in a box with a background or a border', async () => {
     renderScreen(['/in-progress/run-409'])
     expect(await screen.findByTestId('run-details-409')).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('keeps the Design System Workbench words on surfaces', async () => {
+  it('draws every text of the Design System Workbench in a box with a background or a border', async () => {
     renderScreen(['/__design-system'])
     expect(
       await screen.findByRole('heading', { name: 'Living CAD Component Workbench' }),
