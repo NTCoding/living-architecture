@@ -81,22 +81,40 @@ function recordedFailure(directory: string, agentId: string): Record<string, unk
   return z.record(z.string(), z.unknown()).parse(JSON.parse(text))
 }
 
+const agentThatStopsAtTheAbort: GeneratingAgent = {
+  generate: async (_prompt, options) =>
+    await new Promise((_resolve, reject) => {
+      options.abortSignal.addEventListener('abort', () =>
+        reject(new ProviderCrashed('The provider answered after the abort.')),
+      )
+    }),
+}
+
 describe('createAgentGeneration', () => {
-  it('passes the thinking level as a Mastra reasoning model setting and builds no providerOptions', async () => {
+  it('returns the answer of the agent', async () => {
+    const { agent } = agentWithResponseQueue([usefulAnswer()])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    expect(await generate(aRequest())).toStrictEqual({
+      object: { done: true },
+      text: 'all done',
+      finishReason: 'stop',
+      suspendPayload: null,
+    })
+  })
+
+  it('passes the thinking level only as the reasoning setting of the model', async () => {
     const { agent, calls } = agentWithResponseQueue([usefulAnswer()])
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
       agentFor: () => agent,
     })
 
-    const response = await generate(aRequest({ thinking: 'high' }))
+    await generate(aRequest({ thinking: 'high' }))
 
-    expect(response).toStrictEqual({
-      object: { done: true },
-      text: 'all done',
-      finishReason: 'stop',
-      suspendPayload: null,
-    })
     expect(calls[0]?.options.modelSettings).toStrictEqual({ reasoning: 'high' })
     expect(calls[0]?.options).not.toHaveProperty('providerOptions')
   })
@@ -207,54 +225,58 @@ describe('createAgentGeneration', () => {
     })
   })
 
-  it('returns an aborted generation and captures nothing when the time budget ran out', async () => {
-    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-abort-'))
-    process.chdir(workingDirectory)
-    const agent: GeneratingAgent = {
-      generate: async (_prompt, options) => {
-        await new Promise((_resolve, reject) => {
-          options.abortSignal.addEventListener('abort', () =>
-            reject(new ProviderCrashed('The provider answered after the abort.')),
-          )
-        })
-        throw new ProviderCrashed('The provider answered after the abort.')
-      },
-    }
+  it('returns an aborted generation when the time budget ran out', async () => {
     const generate = createAgentGeneration({
-      workingDirectory: process.cwd(),
-      agentFor: () => agent,
+      workingDirectory: mkdtempSync(join(tmpdir(), 'factory-abort-')),
+      agentFor: () => agentThatStopsAtTheAbort,
     })
 
-    const response = await generate(aRequest({ timeBudgetMs: 1 }))
-
-    expect(response).toStrictEqual({
+    expect(await generate(aRequest({ timeBudgetMs: 1 }))).toStrictEqual({
       object: undefined,
       text: '',
       finishReason: 'aborted',
       suspendPayload: null,
     })
+  })
+
+  it('writes no failure file when the time budget ran out', async () => {
+    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-abort-'))
+    const generate = createAgentGeneration({
+      workingDirectory,
+      agentFor: () => agentThatStopsAtTheAbort,
+    })
+
+    await generate(aRequest({ timeBudgetMs: 1 }))
+
     expect(existsSync(`${workingDirectory}/.factory/logs/implementer-failed-request.json`)).toBe(
       false,
     )
   })
 
-  it('captures the failed provider request to disk and rethrows the original error unchanged', async () => {
-    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-capture-'))
-    process.chdir(workingDirectory)
-    const rejection = new RejectedProviderRequest('The messages parameter is illegal', {
-      messages: [{ role: 'user', content: 'please implement' }],
-    })
+  it('throws the error of the provider unchanged', async () => {
+    const rejection = new RejectedProviderRequest('The messages parameter is illegal')
     const { agent } = agentWithResponseQueue([rejection])
     const generate = createAgentGeneration({
-      workingDirectory: process.cwd(),
+      workingDirectory: mkdtempSync(join(tmpdir(), 'factory-capture-')),
       agentFor: () => agent,
     })
 
     await expect(generate(aRequest())).rejects.toBe(rejection)
+  })
 
-    const recorded = recordedFailure(workingDirectory, 'implementer')
-    expect(recorded['agentId']).toBe('implementer')
-    expect(recorded['model']).toBe('zai/glm-5.3-flash')
+  it('writes the agent and the model of a rejected request to the failure file', async () => {
+    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-capture-'))
+    const { agent } = agentWithResponseQueue([
+      new RejectedProviderRequest('The messages parameter is illegal'),
+    ])
+    const generate = createAgentGeneration({ workingDirectory, agentFor: () => agent })
+
+    await expect(generate(aRequest())).rejects.toThrow('The messages parameter is illegal')
+
+    expect(recordedFailure(workingDirectory, 'implementer')).toMatchObject({
+      agentId: 'implementer',
+      model: 'zai/glm-5.3-flash',
+    })
   })
 
   it('records the timestamp, thinking level and rejected request body in the failure file', async () => {

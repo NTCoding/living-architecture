@@ -35,7 +35,6 @@ import { commentOnIssueWithGithub } from '@living-architecture/dev-workflow-v3-u
 import { commentOnPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-pull-request'
 import { openPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/open-pull-request'
 import { publishReviewFindingWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/publish-review-finding'
-import { readIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-issue'
 import { readPullRequestDiffWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-pull-request-diff'
 import { replyToReviewCommentWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/reply-to-review-comment'
 import { adaptWorkflowToMastra } from '@living-architecture/dev-workflow-v3-use-cases/adapters/mastra/adapt-workflow'
@@ -48,6 +47,7 @@ import {
   addGitWorktree,
   readGitChangesSince,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
+import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
 import {
   readGithubPullRequestBody,
   replaceGithubPullRequestBody,
@@ -109,7 +109,8 @@ export async function buildFactory(workingDirectory: string) {
     await resolveGithubReviewThread(runCommand, { workingDirectory, threadId })
 
   const built = await new BuildWorkflow().execute({
-    loadIssue: readIssueWithGithub(github),
+    loadIssue: async (issueNumber) =>
+      await readGithubIssue(runCommand, { workingDirectory, issueNumber }),
     prepareBranch: async (request) =>
       await new PrepareBranch(
         async (branch) =>

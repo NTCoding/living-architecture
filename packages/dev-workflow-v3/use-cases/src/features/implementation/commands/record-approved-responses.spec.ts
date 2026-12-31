@@ -62,9 +62,17 @@ describe('RecordApprovedResponses', () => {
   })
 
   it.each([
-    [approvedResponse(), 'About: A domain decision sits in the adapter.'],
-    [rejection, 'In reply to: https://github.test/pull/600#discussion_r501'],
-  ])('comments what it is about when there is no thread %#', async (response, about) => {
+    [
+      'the headline of the feedback under an approved fix',
+      approvedResponse(),
+      'About: A domain decision sits in the adapter.',
+    ],
+    [
+      'the link to the feedback under an approved rejection',
+      rejection,
+      'In reply to: https://github.test/pull/600#discussion_r501',
+    ],
+  ])('writes %s when there is no thread', async (_what, response, about) => {
     const { written } = await recorded({
       items: [feedbackItem({ inThread: false, threadId: null })],
       responses: [response],

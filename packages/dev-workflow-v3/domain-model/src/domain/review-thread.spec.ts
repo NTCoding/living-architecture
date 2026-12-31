@@ -139,7 +139,7 @@ describe('ReviewThread', () => {
     ).toBe(expected)
   })
 
-  it('returns where it is', () => {
+  it('returns the file and the line of the thread', () => {
     const thread = threadWithReplies()
 
     expect([thread.file(), thread.line()]).toStrictEqual(['src/order.ts', 12])

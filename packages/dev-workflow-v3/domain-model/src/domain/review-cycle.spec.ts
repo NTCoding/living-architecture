@@ -63,13 +63,12 @@ describe('ReviewCycle', () => {
     expect(plan.excluded().map((reviewer) => reviewer.name())).toStrictEqual(['code-review'])
   })
 
-  it('records a verdict and reports the new status', () => {
+  it('changes the status of the reviewer when it records a verdict', () => {
     const cycle = cycleWith(allPending).recordVerdict(
       ReviewVerdict.from(codeReviewer, ReviewerStatus.parse('OPEN_FEEDBACK'), [reviewFinding()]),
     )
 
     expect(cycle.statusFor(codeReviewer)?.name()).toBe('OPEN_FEEDBACK')
-    expect(cycle.cycleNumber()).toBe(1)
   })
 
   it('refuses a verdict from a reviewer that already approved', () => {

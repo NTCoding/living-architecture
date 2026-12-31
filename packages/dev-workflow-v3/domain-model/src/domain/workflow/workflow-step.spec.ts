@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { InvalidWorkflowStep, WorkflowStep } from './workflow-step'
 
 describe('WorkflowStep', () => {
-  it('names the step and says whether it loops', () => {
-    const step = WorkflowStep.parse({ id: 'review-cycle', looped: true })
+  it('returns the id of the step', () => {
+    expect(WorkflowStep.parse({ id: 'review-cycle' }).id()).toBe('review-cycle')
+  })
 
-    expect(step.id()).toBe('review-cycle')
-    expect(step.isLooped()).toBe(true)
+  it('knows a step that loops', () => {
+    expect(WorkflowStep.parse({ id: 'review-cycle', looped: true }).isLooped()).toBe(true)
   })
 
   it('keeps a step that takes its turn on its own', () => {

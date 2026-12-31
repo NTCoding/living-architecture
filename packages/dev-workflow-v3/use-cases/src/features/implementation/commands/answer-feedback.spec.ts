@@ -46,11 +46,12 @@ describe('AnswerFeedback', () => {
 
   it.each([
     [
+      'the link to the feedback',
       'https://github.test/pull/600#pullrequestreview-901',
       'https://github.test/pull/600#pullrequestreview-901',
     ],
-    ['', 'A domain decision sits in the adapter.'],
-  ])('comments what it answers when there is no thread and the link is %j', async (url, shown) => {
+    ['the headline of feedback without a link', '', 'A domain decision sits in the adapter.'],
+  ])('writes %s under the response when there is no thread', async (_what, url, shown) => {
     expect(await writtenFor({ item: feedbackItem({ inThread: false, url }) })).toStrictEqual([
       `comment: [dev-workflow-v3] [cycle 2] Done as planned: Moved the rule.\n\nIn reply to: ${shown}`,
     ])

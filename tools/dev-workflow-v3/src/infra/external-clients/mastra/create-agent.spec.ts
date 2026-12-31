@@ -139,22 +139,27 @@ describe('registered agents', () => {
     ).rejects.toThrow('carries no usable value for "useTools"')
   })
 
-  it('builds a workspace over the request worktree and none without one', async () => {
+  it('gives an agent a workspace when the request has a worktree', async () => {
     const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
     const worktree = mkdtempSync(join(tmpdir(), 'factory-agent-'))
-    const implementer = agentFrom(agents, 'implementer')
 
-    const withWorkspace = await implementer.getWorkspace({
+    const workspace = await agentFrom(agents, 'implementer').getWorkspace({
       requestContext: agentRequestContextOf(
         aRequest({ workspacePath: worktree, workspaceWritable: true }),
       ),
     })
-    const withoutWorkspace = await implementer.getWorkspace({
+
+    expect(workspace).toBeDefined()
+  })
+
+  it('gives an agent no workspace when the request has no worktree', async () => {
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+
+    const workspace = await agentFrom(agents, 'implementer').getWorkspace({
       requestContext: agentRequestContextOf(aRequest()),
     })
 
-    expect(withoutWorkspace).toBeUndefined()
-    expect(withWorkspace).toBeDefined()
+    expect(workspace).toBeUndefined()
   })
 
   it('throws when the context workspace path is neither null nor a string', async () => {

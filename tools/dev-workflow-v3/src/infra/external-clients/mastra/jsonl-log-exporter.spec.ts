@@ -77,11 +77,17 @@ describe('JsonlLogExporter', () => {
     expect(exporter.name).toBe('jsonl-log-exporter')
   })
 
-  it('completes flush and shutdown without work', async () => {
+  it('resolves a flush at once, because it writes every event directly', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'jsonl-log-exporter-'))
     const exporter = new JsonlLogExporter(join(directory, 'mastra-logs.jsonl'))
 
     await expect(exporter.flush()).resolves.toBeUndefined()
+  })
+
+  it('resolves a shutdown at once', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'jsonl-log-exporter-'))
+    const exporter = new JsonlLogExporter(join(directory, 'mastra-logs.jsonl'))
+
     await expect(exporter.shutdown()).resolves.toBeUndefined()
   })
 

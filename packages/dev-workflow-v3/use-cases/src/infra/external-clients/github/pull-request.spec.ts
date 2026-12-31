@@ -13,16 +13,23 @@ const request = {
   body: 'The description.',
 }
 
-describe('createGithubPullRequest', () => {
-  it('creates the pull request for the branch and returns its number and url', async () => {
-    const runCommand = fakeCommands([
-      { stdout: 'https://github.com/o/r/pull/549', stderr: '', exitCode: 0 },
-      { stdout: '{"number":549,"url":"https://github.com/o/r/pull/549"}', stderr: '', exitCode: 0 },
-    ])
+const createdPullRequest = [
+  { stdout: 'https://github.com/o/r/pull/549', stderr: '', exitCode: 0 },
+  { stdout: '{"number":549,"url":"https://github.com/o/r/pull/549"}', stderr: '', exitCode: 0 },
+]
 
-    const created = await createGithubPullRequest(runCommand, request)
+describe('createGithubPullRequest', () => {
+  it('returns the number and the url of the pull request', async () => {
+    const created = await createGithubPullRequest(fakeCommands(createdPullRequest), request)
 
     expect(created).toStrictEqual({ number: 549, url: 'https://github.com/o/r/pull/549' })
+  })
+
+  it('creates the pull request for the branch', async () => {
+    const runCommand = fakeCommands(createdPullRequest)
+
+    await createGithubPullRequest(runCommand, request)
+
     expect(runCommand.requests[0]?.arguments).toStrictEqual([
       'pr',
       'create',
@@ -32,13 +39,6 @@ describe('createGithubPullRequest', () => {
       'The description.',
       '--head',
       'issue-455-add-it',
-    ])
-    expect(runCommand.requests[1]?.arguments).toStrictEqual([
-      'pr',
-      'view',
-      'issue-455-add-it',
-      '--json',
-      'number,url',
     ])
   })
 

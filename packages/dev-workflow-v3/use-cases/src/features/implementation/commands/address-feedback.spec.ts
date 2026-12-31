@@ -54,14 +54,16 @@ describe('AddressFeedback', () => {
 
   it.each([
     [
+      'a finding on a line',
       feedbackItem(),
       '- comment 501 src/order.ts:12 [code-review] SD-005 A domain decision sits in the adapter.',
     ],
     [
+      'the words of a person about the pull request',
       feedbackItem({ source: 'person', reviewer: 'octocat', rule: null, file: null, line: null }),
       '- comment 501 the pull request [octocat, a person] no rule A domain decision sits in the adapter.',
     ],
-  ])('shows the implementer an item %#', async (item, expected) => {
+  ])('shows the implementer %s', async (_what, item, expected) => {
     expect((await askedWith({ items: [item] }))?.prompt).toContain(expected)
   })
 
