@@ -13,7 +13,6 @@ describe('questionnaireHeadline', () => {
         round: {
           ordinal: 1,
           answeredAt: undefined,
-          firstAttempt: undefined,
           questions: PROBLEM_DEFINITION_QUESTIONS.questions,
         },
         answeredCount: 2,
@@ -28,7 +27,6 @@ describe('questionnaireHeadline', () => {
         round: {
           ordinal: 2,
           answeredAt: undefined,
-          firstAttempt: undefined,
           questions: [
             { id: 'q-a', round: 2, question: 'First?' },
             { id: 'q-b', round: 2, question: 'Second?' },
@@ -46,7 +44,6 @@ describe('questionnaireHeadline', () => {
         round: {
           ordinal: 2,
           answeredAt: undefined,
-          firstAttempt: undefined,
           questions: [{ id: 'q-a', round: 2, question: 'Only one?' }],
         },
         answeredCount: 0,
@@ -61,7 +58,6 @@ describe('questionnaireHeadline', () => {
         round: {
           ordinal: 2,
           answeredAt: undefined,
-          firstAttempt: undefined,
           questions: Array.from({ length: 12 }, (_unused, position) => ({
             id: `q-${String(position)}`,
             round: 2,
@@ -139,7 +135,6 @@ describe('resolveQuestionnaireView', () => {
       currentRound: {
         ordinal: 2,
         answeredAt: undefined,
-        firstAttempt: undefined,
         questions: [{ id: 'q-when', round: 2, question: 'When does it happen?' }],
       },
       needsAnotherRound: true,
@@ -217,7 +212,6 @@ describe('resolveQuestionnaireView', () => {
       currentRound: {
         ordinal: 1,
         answeredAt: undefined,
-        firstAttempt: undefined,
         questions: PROBLEM_DEFINITION_QUESTIONS.questions,
       },
       needsAnotherRound: false,

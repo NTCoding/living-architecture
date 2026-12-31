@@ -18,7 +18,6 @@ export const CURRENT_ROUND: QuestionnaireView = {
     ordinal: 1,
     questions: PROBLEM_DEFINITION_QUESTIONS.questions,
     answeredAt: undefined,
-    firstAttempt: undefined,
   },
   needsAnotherRound: false,
 }
@@ -29,7 +28,6 @@ export const HALF_ANSWERED_ROUND: QuestionnaireView = {
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
-    firstAttempt: undefined,
     questions: [
       {
         id: 'q-who',
@@ -50,7 +48,6 @@ export const FOLLOW_UP_ROUND: QuestionnaireView = {
   currentRound: {
     ordinal: 2,
     answeredAt: undefined,
-    firstAttempt: undefined,
     questions: [
       {
         id: 'q-who-signs-off',
@@ -67,13 +64,6 @@ export const FOLLOW_UP_ROUND: QuestionnaireView = {
   needsAnotherRound: true,
 }
 
-export const FIRST_ATTEMPT_TITLE = 'Three options I would try, from “Nobody can see the flow”'
-export const FIRST_ATTEMPT_LINES = [
-  'Show it where the person already looks.',
-  'Say it once, when it changes.',
-  'Take the state away.',
-]
-
 export const WRAPPING_QUESTIONS = [
   'What has to be true inside an epic before you’d say it is waiting on you, and not on the agents?',
   'Which boards, queues, or tools have you used that already show you what is waiting on you well — and what should I look at, or deliberately leave out?',
@@ -87,7 +77,6 @@ export const OPENING_ROUND_WITH_WRAPPING_QUESTIONS: QuestionnaireView = {
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
-    firstAttempt: undefined,
     questions: WRAPPING_QUESTIONS.map((question, position) => ({
       id: `q-wrap-${String(position)}`,
       round: 1,
@@ -97,13 +86,12 @@ export const OPENING_ROUND_WITH_WRAPPING_QUESTIONS: QuestionnaireView = {
   needsAnotherRound: false,
 }
 
-export const ROUND_CARRYING_A_FIRST_ATTEMPT: QuestionnaireView = {
+export const ROUND_OF_SHORT_QUESTIONS: QuestionnaireView = {
   stage: 'solution-exploration',
   stageLabel: 'Solution exploration',
   currentRound: {
     ordinal: 1,
     answeredAt: undefined,
-    firstAttempt: { title: FIRST_ATTEMPT_TITLE, lines: FIRST_ATTEMPT_LINES },
     questions: [
       { id: 'q-options', round: 1, question: 'Which of these three is closest?' },
       { id: 'q-constraints', round: 1, question: 'What must any of them work within?' },

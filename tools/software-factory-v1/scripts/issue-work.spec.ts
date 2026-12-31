@@ -11,6 +11,7 @@ import {
   seedTaskCreationEpic,
   type SeededTaskCreationEpic,
 } from './__fixtures__/task-creation-epic'
+import { GitHubCliUnavailableError } from '@software-factory/issue-tracking-use-cases'
 import { UnacceptableDeliverableIssue } from './issue-acceptance'
 import { pendingIssueWorkOf, writeIssue, type IssueWorkPending } from './issue-work'
 import { scriptedIssue } from './scripted-issue'
@@ -126,6 +127,30 @@ describe('writeIssue', () => {
     const { threads } = await loadWorkspace(seeded.storage)
     expect(threads[0]?.anchor.headingPath).toBe('D1.1: Build the store')
     expect(threads[0]?.messages[0]?.body).toContain('- Nobody decided where the store is.')
+  })
+
+  it('comments on the delivery plan when GitHub is not available', async () => {
+    const seeded = await seedTaskCreationEpic()
+    const epics = new EpicRepository(seeded.storage)
+
+    await writeIssue({
+      pending: await pendingIn(seeded),
+      commands: {
+        nowIso: NOW_ISO,
+        gitHub: {
+          ensureMilestone: () => Promise.reject(new GitHubCliUnavailableError('gh is signed out')),
+          ensureLabel: seeded.gitHub.ensureLabel,
+          ensureIssue: seeded.gitHub.ensureIssue,
+        },
+        recordDeliverableIssue: new RecordDeliverableIssue(epics),
+        createCommentThread: new CreateCommentThread(epics),
+      },
+      stageWriting: { deliverableIssue: async (briefing) => scriptedIssue(briefing) },
+    })
+
+    const { threads } = await loadWorkspace(seeded.storage)
+    expect(threads[0]?.anchor.headingPath).toBe('D1.1: Build the store')
+    expect(threads[0]?.messages[0]?.body).toContain('gh is signed out')
   })
 
   it('opens no issue when the agent answers BLOCK', async () => {

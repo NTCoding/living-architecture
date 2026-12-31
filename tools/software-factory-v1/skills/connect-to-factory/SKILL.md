@@ -174,7 +174,7 @@ These are the usual reasons:
 - A reply is for a thread that's closed or that wasn't in the prompt.
 - The text after `replace` isn't in the document exactly once.
 
-A refusal about GitHub is different, because your answer isn't the problem. `gh` may be missing or signed out. Leave the file where it is and run the command once more. When it's refused again, print the reason in the console along with what the person has to do. This is the only exception to the rule about the console, because the factory can't put anything on the page at that point.
+A problem with GitHub isn't a refusal. When `gh` is missing or signed out, the factory puts the reason in a comment on the delivery plan. You get the issue again once the person has resolved that comment.
 
 ## When you can't do the work
 

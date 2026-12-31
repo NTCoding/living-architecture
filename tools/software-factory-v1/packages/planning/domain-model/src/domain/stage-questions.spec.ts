@@ -100,21 +100,8 @@ describe('StageQuestions.sendAnswers', () => {
       round: 1,
       question: 'Who has the problem?',
       why: 'It decides the scope.',
-      options: [{ label: 'Maintainers', detail: 'People who own two repositories.' }],
       answer: 'Both of us.',
       answeredAt: '2026-11-28T11:00:00.000Z',
-    })
-  })
-
-  it('keeps the first attempt of the agent when a question is answered', () => {
-    const sent = buildStageQuestions().sendAnswers({
-      answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
-      nowIso: '2026-11-28T11:00:00.000Z',
-    })
-
-    expect(sent.toSnapshot().firstAttempt).toStrictEqual({
-      title: 'Three options I would try, from “It costs a day”',
-      lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
     })
   })
 })

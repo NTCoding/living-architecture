@@ -57,7 +57,6 @@ function epicWithAPublishedOpeningRound(): Epic {
   epic.publishStageQuestions({
     stage: 'prd',
     questions: OPENING_ROUND,
-    firstAttempt: { title: 'My first attempt', lines: ['Show it on the page.'] },
     nowIso: '2026-11-28T10:00:00.000Z',
   })
   return epic
@@ -176,19 +175,6 @@ describe('Epic.publishStageQuestions', () => {
       'Corrected answer.',
       undefined,
     ])
-  })
-
-  it('keeps the first attempt of the opening round when follow-up questions are published', () => {
-    const published = epicWithAPublishedOpeningRound().publishStageQuestions({
-      stage: 'prd',
-      questions: [...OPENING_ROUND, FOLLOW_UP_QUESTION],
-      nowIso: '2026-11-28T12:00:00.000Z',
-    })
-
-    expect(published.firstAttempt).toStrictEqual({
-      title: 'My first attempt',
-      lines: ['Show it on the page.'],
-    })
   })
 })
 

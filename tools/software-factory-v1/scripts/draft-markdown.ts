@@ -44,24 +44,41 @@ function deliverablesOf(questions: readonly PlanningQuestion[]): readonly Delive
   })
 }
 
-function milestoneIndexOf(
-  position: number,
-  deliverableCount: number,
-  milestoneCount: number,
-): number {
-  return Math.floor((position * milestoneCount) / deliverableCount)
+interface PlannedDeliverable extends DeliveryDeliverable {
+  readonly milestoneIndex: number
+  readonly code: string
 }
 
+function planned(
+  deliverables: readonly DeliveryDeliverable[],
+  milestoneCount: number,
+): readonly PlannedDeliverable[] {
+  const milestoneIndexes = deliverables.map((_deliverable, position) =>
+    Math.floor((position * milestoneCount) / deliverables.length),
+  )
+  return deliverables.map((deliverable, position) => {
+    const milestoneIndex = Number(milestoneIndexes[position])
+    const ordinal = position - milestoneIndexes.indexOf(milestoneIndex) + 1
+    return {
+      ...deliverable,
+      milestoneIndex,
+      code: `D${String(milestoneIndex + 1)}.${String(ordinal)}`,
+    }
+  })
+}
+
+/** The stand-in plan is serial, so each deliverable waits for the one before it. */
 function deliverableMarkdown(
-  deliverable: DeliveryDeliverable,
-  milestoneOrdinal: number,
-  position: number,
+  deliverable: PlannedDeliverable,
+  previous: PlannedDeliverable | undefined,
 ): readonly string[] {
   return [
-    `#### D${String(milestoneOrdinal)}.${String(position + 1)}: ${deliverable.title}`,
+    `#### ${deliverable.code}: ${deliverable.title}`,
     '',
     '- Acceptance criteria:',
     `  - ${deliverable.acceptance}`,
+    '- Dependencies:',
+    previous === undefined ? '  - None' : `  - ${previous.code}, because it comes first`,
     '',
   ]
 }
@@ -71,20 +88,16 @@ function deliveryPlanMarkdown(input: {
   readonly questions: readonly PlanningQuestion[]
 }): string {
   const milestones = milestoneTitles(input.questions)
-  const deliverables = deliverablesOf(input.questions)
-  const sections = milestones.flatMap((milestone, milestoneIndex) => {
-    const assigned = deliverables.filter(
-      (_deliverable, position) =>
-        milestoneIndexOf(position, deliverables.length, milestones.length) === milestoneIndex,
-    )
-    return [
-      `### M${String(milestoneIndex + 1)}: ${milestone}`,
-      '',
-      ...assigned.flatMap((deliverable, position) =>
-        deliverableMarkdown(deliverable, milestoneIndex + 1, position),
-      ),
-    ]
-  })
+  const deliverables = planned(deliverablesOf(input.questions), milestones.length)
+  const sections = milestones.flatMap((milestone, milestoneIndex) => [
+    `### M${String(milestoneIndex + 1)}: ${milestone}`,
+    '',
+    ...deliverables.flatMap((deliverable, position) =>
+      deliverable.milestoneIndex === milestoneIndex
+        ? deliverableMarkdown(deliverable, deliverables[position - 1])
+        : [],
+    ),
+  ])
   return [`# ${input.title}`, '', '## Milestones and deliverables', '', ...sections].join('\n')
 }
 

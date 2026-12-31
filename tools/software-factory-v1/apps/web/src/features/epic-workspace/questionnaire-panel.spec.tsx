@@ -3,12 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CURRENT_ROUND,
-  FIRST_ATTEMPT_LINES,
-  FIRST_ATTEMPT_TITLE,
   FOLLOW_UP_ROUND,
   HALF_ANSWERED_ROUND,
   OPENING_ROUND_WITH_WRAPPING_QUESTIONS,
-  ROUND_CARRYING_A_FIRST_ATTEMPT,
+  ROUND_OF_SHORT_QUESTIONS,
   WRAPPING_QUESTIONS,
 } from './__fixtures__/questionnaire-rounds'
 import { QuestionnairePanel } from './questionnaire-panel'
@@ -23,19 +21,8 @@ function renderPanel(questionnaire: QuestionnaireView, busy = false) {
 }
 
 describe('QuestionnairePanel', () => {
-  it('does not show the first attempt the agent made', () => {
-    renderPanel(ROUND_CARRYING_A_FIRST_ATTEMPT)
-
-    expect(screen.getByText('2 questions · 0 answered')).toBeVisible()
-    expect(
-      ['The agent’s first attempt', FIRST_ATTEMPT_TITLE, ...FIRST_ATTEMPT_LINES].filter(
-        (copy) => screen.queryByText(copy) !== null,
-      ),
-    ).toStrictEqual([])
-  })
-
   it('puts the first question straight under the header', () => {
-    renderPanel(ROUND_CARRYING_A_FIRST_ATTEMPT)
+    renderPanel(ROUND_OF_SHORT_QUESTIONS)
 
     const header = screen.getByText('2 questions · 0 answered').closest('header')
 

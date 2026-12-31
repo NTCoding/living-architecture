@@ -8,7 +8,7 @@ import type { ApprovedArtefact } from './stage-writing'
 /**
  * The documents the person approved before this stage, in the order the stages wrote them. The
  * agent reads them as they stand, because the draft this stage writes has to agree with what was
- * already agreed, and the first attempt it made is its own read of them rather than a substitute.
+ * already agreed.
  */
 export function approvedArtefactsBefore(input: {
   readonly stage: PlanningStage

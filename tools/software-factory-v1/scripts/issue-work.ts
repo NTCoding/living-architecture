@@ -1,4 +1,7 @@
-import type { GitHubCliClient } from '@software-factory/issue-tracking-use-cases'
+import {
+  GitHubCliUnavailableError,
+  type GitHubCliClient,
+} from '@software-factory/issue-tracking-use-cases'
 import { DeliveryPlan, PlanningProgress } from '@software-factory/planning-domain-model'
 import type {
   CommentThreadSnapshot,
@@ -94,18 +97,38 @@ function isAbout(thread: CommentThreadSnapshot, deliverable: PlannedDeliverable)
   return thread.anchor.headingPath.includes(headingOf(deliverable))
 }
 
-/**
- * Has the agent write the issue, opens it on GitHub and records its number beside the deliverable. An
- * agent that can't write it says what is missing, and that becomes its comment on the delivery plan.
- * GitHub is asked for the milestone and the label first, so an agent never writes an issue that
- * GitHub can't take.
- * @riviere-role main
- */
-export async function writeIssue(input: {
+/** @riviere-role main */
+export interface IssueToWrite {
   readonly pending: IssueWorkPending
   readonly commands: IssueWorkCommands
   readonly stageWriting: Pick<StageWriting, 'deliverableIssue'>
-}): Promise<string> {
+}
+
+/**
+ * Has the agent write the issue, opens it on GitHub and records its number beside the deliverable.
+ * The person only sees the page, so whatever stops the issue becomes a comment on the delivery plan.
+ * That's what the agent says is missing, or the reason GitHub gave.
+ * @riviere-role main
+ */
+export async function writeIssue(input: IssueToWrite): Promise<string> {
+  try {
+    return await openIssue(input)
+  } catch (error) {
+    if (error instanceof GitHubCliUnavailableError) {
+      return commentOnDeliverable(
+        input,
+        `I can't open the GitHub issue for ${input.pending.briefing.deliverable.code}, because GitHub isn't available:\n\n${error.reason}\n\nResolve this comment once that's fixed. I open the issue then.`,
+      )
+    }
+    throw error
+  }
+}
+
+/**
+ * GitHub is asked for the milestone and the label first, so an agent never writes an issue that
+ * GitHub can't take.
+ */
+async function openIssue(input: IssueToWrite): Promise<string> {
   const { briefing, githubMilestone, working } = input.pending
   const { gitHub, nowIso, recordDeliverableIssue } = input.commands
   const { code } = briefing.deliverable
@@ -118,7 +141,11 @@ export async function writeIssue(input: {
   })
   const answer = (await input.stageWriting.deliverableIssue(briefing)).trim()
   if (BLOCKED_ANSWER.test(answer)) {
-    return askAboutDeliverable(input, answer.replace(BLOCKED_ANSWER, '').trim())
+    const reasons = answer.replace(BLOCKED_ANSWER, '').trim()
+    return commentOnDeliverable(
+      input,
+      `I can't write the GitHub issue for ${code} yet:\n\n${reasons}\n\nAnswer here, or go back to an earlier stage and change its document. I write the issue once you resolve this comment.`,
+    )
   }
   const milestoneLine = milestoneLineOf(briefing)
   const opened = await gitHub.ensureIssue({
@@ -137,10 +164,7 @@ export async function writeIssue(input: {
   return `opened issue #${String(opened.number)} for ${code} of ${working.epicSlug}`
 }
 
-async function askAboutDeliverable(
-  input: { readonly pending: IssueWorkPending; readonly commands: IssueWorkCommands },
-  reasons: string,
-): Promise<string> {
+async function commentOnDeliverable(input: IssueToWrite, body: string): Promise<string> {
   const { briefing, working } = input.pending
   const { code } = briefing.deliverable
   const heading = headingOf(briefing.deliverable)
@@ -149,8 +173,8 @@ async function askAboutDeliverable(
     docType: 'delivery',
     author: 'agent',
     anchor: { quote: heading, prefix: '', suffix: '', headingPath: heading },
-    body: `I can't write the GitHub issue for ${code} yet:\n\n${reasons}\n\nAnswer here, or go back to an earlier stage and change its document. I write the issue once you resolve this comment.`,
+    body,
     nowIso: input.commands.nowIso,
   })
-  return `asked about ${code} of ${working.epicSlug}`
+  return `commented on ${code} of ${working.epicSlug}`
 }

@@ -58,17 +58,6 @@ const ANSWERED_PROBLEM_DEFINITION: PlanningStageQuestions = {
   ],
 }
 
-const SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT: PlanningStageQuestions = {
-  epicSlug: 'epic-a',
-  stage: 'solution-exploration',
-  updatedAt: '2026-11-30T10:00:00.000Z',
-  firstAttempt: {
-    title: 'Three options I would try, from “Nobody can see the flow”',
-    lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
-  },
-  questions: [{ id: 'q-options', round: 1, question: 'Which of these three is closest?' }],
-}
-
 const PRD_WITHOUT_QUESTIONS: PlanningStageQuestions = {
   epicSlug: 'epic-a',
   stage: 'prd',
@@ -177,26 +166,6 @@ describe('gitPrdQuestionsFileChanges', () => {
     await saveQuestions(directory, [ANSWERED_PROBLEM_DEFINITION])
 
     expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([ANSWERED_PROBLEM_DEFINITION])
-  })
-
-  it('writes the first attempt of the agent to the file of the stage', async () => {
-    const directory = await createEpicDirectory()
-
-    await saveQuestions(directory, [SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT])
-
-    expect(
-      await readFile(join(directory, 'questions', 'solution-exploration.yml'), 'utf8'),
-    ).toContain('firstAttempt')
-  })
-
-  it('writes a first attempt that is read back unchanged', async () => {
-    const directory = await createEpicDirectory()
-
-    await saveQuestions(directory, [SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT])
-
-    expect(await readGitPrdQuestionsFiles(directory)).toStrictEqual([
-      SOLUTION_EXPLORATION_WITH_A_FIRST_ATTEMPT,
-    ])
   })
 
   it('removes the questions files of the stages that no longer have questions', async () => {

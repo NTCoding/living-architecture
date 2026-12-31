@@ -54,12 +54,6 @@ describe('FactoryApp stage questionnaire card', () => {
     expect(within(card).getByText(/^\d+ questions · \d+ answered$/u).tagName).toBe('P')
   })
 
-  it('does not show the first attempt of the agent', async () => {
-    const card = await openQuestionnaireCard()
-
-    expect(within(card).queryByText('The agent’s first attempt')).not.toBeInTheDocument()
-  })
-
   it('moves the stage to DRAFTING once the reader sent every answer', async () => {
     const user = userEvent.setup()
     const card = await openQuestionnaireCard()

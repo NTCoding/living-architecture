@@ -1,5 +1,4 @@
 import type {
-  AgentFirstAttempt,
   AgentRequestSnapshot,
   PlanningQuestion,
   PlanningStage,
@@ -12,7 +11,6 @@ export interface PublishPlanningStageQuestionsInput {
   readonly epicSlug: string
   readonly stage: PlanningStage
   readonly questions: readonly PlanningQuestion[]
-  readonly firstAttempt?: AgentFirstAttempt | undefined
   /** The request this change answers. The epic completes it in the same save. */
   readonly servedRequest?: AgentRequestSnapshot | undefined
   readonly nowIso?: string
@@ -36,7 +34,6 @@ export class PublishPlanningStageQuestions {
     const stageQuestions = epic.publishStageQuestions({
       stage: input.stage,
       questions: input.questions,
-      firstAttempt: input.firstAttempt,
       nowIso,
     })
     const requestCompleted =

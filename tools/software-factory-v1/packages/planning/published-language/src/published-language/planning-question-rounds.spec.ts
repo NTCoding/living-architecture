@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { PlanningQuestionRounds } from './planning-question-rounds'
-import type { AgentFirstAttempt, PlanningStageQuestions } from './planning-questions'
+import type { PlanningStageQuestions } from './planning-questions'
 
-function questionsFile(
-  questions: PlanningStageQuestions['questions'],
-  firstAttempt: AgentFirstAttempt | undefined = undefined,
-): PlanningStageQuestions {
+function questionsFile(questions: PlanningStageQuestions['questions']): PlanningStageQuestions {
   return {
     epicSlug: 'epic-a',
     stage: 'problem-definition',
     updatedAt: '2026-11-30T10:00:00.000Z',
-    firstAttempt,
     questions,
   }
 }
@@ -63,36 +59,8 @@ const ROUND_WITH_A_TIME_BUT_NO_ANSWER: PlanningStageQuestions['questions'] = [
 ]
 
 describe('PlanningQuestionRounds', () => {
-  const FIRST_ATTEMPT: AgentFirstAttempt = {
-    title: 'Three options I would try, from “Nobody can see the flow”',
-    lines: [
-      'Show it where the person already looks.',
-      'Say it once, when it changes.',
-      'Take the state away.',
-    ],
-  }
-
-  it('shows the first attempt on the opening round', () => {
-    const rounds = PlanningQuestionRounds.fromStageQuestions(
-      questionsFile(OPENING_ROUND_QUESTIONS, FIRST_ATTEMPT),
-    )
-
-    expect(rounds.beingAsked()?.firstAttempt).toStrictEqual(FIRST_ATTEMPT)
-  })
-
-  it('shows no first attempt on the round after the opening one', () => {
-    const rounds = PlanningQuestionRounds.fromStageQuestions(
-      questionsFile(WITH_A_FOLLOW_UP_QUESTION, FIRST_ATTEMPT),
-    )
-
-    expect(rounds.beingAsked()?.ordinal).toBe(2)
-    expect(rounds.beingAsked()?.firstAttempt).toBeUndefined()
-  })
-
-  it('shows no first attempt on an answered round', () => {
-    const rounds = PlanningQuestionRounds.fromStageQuestions(
-      questionsFile(SENT_OPENING_ROUND, FIRST_ATTEMPT),
-    )
+  it('lists an answered round with its questions', () => {
+    const rounds = PlanningQuestionRounds.fromStageQuestions(questionsFile(SENT_OPENING_ROUND))
 
     expect(rounds.answered()).toStrictEqual([
       {
@@ -109,7 +77,6 @@ describe('PlanningQuestionRounds', () => {
     expect(rounds.beingAsked()).toStrictEqual({
       ordinal: 1,
       answeredAt: undefined,
-      firstAttempt: undefined,
       questions: OPENING_ROUND_QUESTIONS,
     })
   })
@@ -128,7 +95,6 @@ describe('PlanningQuestionRounds', () => {
     expect(rounds.beingAsked()).toStrictEqual({
       ordinal: 2,
       answeredAt: undefined,
-      firstAttempt: undefined,
       questions: [FOLLOW_UP_QUESTION],
     })
   })

@@ -59,10 +59,8 @@ export {
 export {
   parsePlanningQuestion,
   parsePlanningStageQuestions,
-  type AgentFirstAttempt,
   type PlanningQuestion,
   type PlanningQuestionAnswer,
-  type PlanningQuestionOption,
   type PlanningStageQuestions,
 } from './published-language/planning-questions'
 export {

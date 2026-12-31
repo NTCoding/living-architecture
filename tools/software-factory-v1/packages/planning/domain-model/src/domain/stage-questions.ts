@@ -1,5 +1,4 @@
 import type {
-  AgentFirstAttempt,
   PlanningQuestion,
   PlanningQuestionAnswer,
   PlanningStage,
@@ -58,7 +57,6 @@ export class StageQuestions {
     readonly epicSlug: string
     readonly stage: PlanningStage
     readonly questions: readonly PlanningQuestion[]
-    readonly firstAttempt?: AgentFirstAttempt | undefined
     readonly alreadyAsked?: StageQuestions | undefined
     readonly nowIso: string
   }): StageQuestions {
@@ -72,12 +70,10 @@ export class StageQuestions {
         openingQuestions.length,
       )
     }
-    const firstAttempt = input.firstAttempt ?? input.alreadyAsked?.snapshot.firstAttempt
     return new StageQuestions({
       epicSlug: input.epicSlug,
       stage: input.stage,
       updatedAt: input.nowIso,
-      ...(firstAttempt === undefined ? {} : { firstAttempt }),
       questions: input.questions.map(
         (question) => input.alreadyAsked?.answeredVersionOf(question) ?? question,
       ),

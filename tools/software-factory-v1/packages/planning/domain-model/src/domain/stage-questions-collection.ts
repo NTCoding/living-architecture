@@ -1,5 +1,4 @@
 import type {
-  AgentFirstAttempt,
   PlanningQuestion,
   PlanningQuestionAnswer,
   PlanningStage,
@@ -40,7 +39,6 @@ export class StageQuestionsCollection {
   publish(input: {
     readonly stage: PlanningStage
     readonly questions: readonly PlanningQuestion[]
-    readonly firstAttempt?: AgentFirstAttempt | undefined
     readonly nowIso: string
   }): StageQuestionsCollection {
     return this.withStage(

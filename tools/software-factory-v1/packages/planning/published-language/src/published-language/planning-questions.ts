@@ -1,22 +1,11 @@
 import { z } from 'zod'
 import { PLANNING_STAGES, type PlanningStage } from './planning-stage'
 
-const planningQuestionOptionSchema = z.object({
-  label: z.string().min(1),
-  detail: z.string().optional(),
-})
-
-const agentFirstAttemptSchema = z.object({
-  title: z.string().min(1),
-  lines: z.array(z.string().min(1)).min(1),
-})
-
 const planningQuestionSchema = z.object({
   id: z.string().min(1),
   question: z.string().min(1),
   round: z.number().int().positive(),
   why: z.string().optional(),
-  options: z.array(planningQuestionOptionSchema).optional(),
   answer: z.string().min(1).optional(),
   answeredAt: z.string().min(1).optional(),
 })
@@ -25,15 +14,8 @@ const planningStageQuestionsSchema = z.object({
   epicSlug: z.string().min(1),
   stage: z.enum(PLANNING_STAGES),
   questions: z.array(planningQuestionSchema),
-  firstAttempt: agentFirstAttemptSchema.optional(),
   updatedAt: z.string().min(1),
 })
-
-/** @riviere-role published-language-schema */
-export interface PlanningQuestionOption {
-  readonly label: string
-  readonly detail?: string | undefined
-}
 
 /** @riviere-role published-language-schema */
 export interface PlanningQuestion {
@@ -41,7 +23,6 @@ export interface PlanningQuestion {
   readonly question: string
   readonly round: number
   readonly why?: string | undefined
-  readonly options?: readonly PlanningQuestionOption[] | undefined
   readonly answer?: string | undefined
   readonly answeredAt?: string | undefined
 }
@@ -53,17 +34,10 @@ export interface PlanningQuestionAnswer {
 }
 
 /** @riviere-role published-language-schema */
-export interface AgentFirstAttempt {
-  readonly title: string
-  readonly lines: readonly string[]
-}
-
-/** @riviere-role published-language-schema */
 export interface PlanningStageQuestions {
   readonly epicSlug: string
   readonly stage: PlanningStage
   readonly questions: readonly PlanningQuestion[]
-  readonly firstAttempt?: AgentFirstAttempt | undefined
   readonly updatedAt: string
 }
 

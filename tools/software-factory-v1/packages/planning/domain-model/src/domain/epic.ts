@@ -1,7 +1,6 @@
 import {
   PLANNING_DOCUMENT_TYPES,
   type AgentEditKind,
-  type AgentFirstAttempt,
   type AgentEditNoticeSnapshot,
   type AgentRequestSnapshot,
   type CommentThreadSnapshot,
@@ -321,7 +320,6 @@ export class Epic {
   publishStageQuestions(input: {
     readonly stage: PlanningStage
     readonly questions: readonly PlanningQuestion[]
-    readonly firstAttempt?: AgentFirstAttempt | undefined
     readonly nowIso: string
   }): PlanningStageQuestions {
     this.questions = this.questions.publish(input)
