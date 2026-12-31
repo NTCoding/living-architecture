@@ -5,8 +5,15 @@ import type {
   GitHubIssueRecord,
   GitHubPullRequestRecord,
 } from './github-cli-model'
+import { StandInGhBranches, type StandInGhBranch } from './stand-in-gh-branches'
 
-const REPOSITORY_URL = 'https://github.com/living-architecture/living-architecture'
+const REPOSITORY = 'living-architecture/living-architecture'
+const REPOSITORY_URL = `https://github.com/${REPOSITORY}`
+const MILESTONES = 'repos/{owner}/{repo}/milestones'
+const ALL_MILESTONES = `${MILESTONES}?state=all&per_page=100`
+const REFS = 'repos/{owner}/{repo}/git/refs'
+const DEFAULT_COMMIT = 'repos/{owner}/{repo}/commits/HEAD'
+const BRANCH_REF = 'ref=refs/heads/'
 const STAND_IN_PERSON = 'you'
 
 /** @riviere-role external-client-model */
@@ -19,6 +26,7 @@ export interface StandInGhRecords {
   readonly milestones: readonly string[]
   readonly closedMilestones: readonly string[]
   readonly labels: readonly string[]
+  readonly branches: readonly StandInGhBranch[]
 }
 
 /** @riviere-role external-client-model */
@@ -27,7 +35,10 @@ export interface StandInGhStore {
   write(records: StandInGhRecords): void
 }
 
-type StandInGhCommand = (args: readonly string[]) => GitHubCommandOutput
+type StandInGhCommand = (
+  args: readonly string[],
+  input: string | undefined,
+) => GitHubCommandOutput | Promise<GitHubCommandOutput>
 
 /**
  * @riviere-role external-client-service
@@ -44,11 +55,17 @@ export class StandInGh implements GitHubCommandRunner {
     { starts: ['issue', 'create'], run: (args) => this.createIssue(args) },
     { starts: ['issue', 'edit'], run: (args) => this.assignIssue(args) },
     { starts: ['pr', 'list'], run: (args) => this.listPullRequests(args) },
+    { starts: ['pr', 'create'], run: (args) => this.createPullRequest(args) },
+    { starts: ['repo', 'view'], run: () => succeeded(`${REPOSITORY}\n`) },
     { starts: ['label', 'list'], run: () => this.listLabels() },
     { starts: ['label', 'create'], run: (args) => this.createLabel(args) },
-    { starts: ['api', '-X', 'POST'], run: (args) => this.createMilestone(args) },
+    { starts: ['api', '-X', 'POST', MILESTONES], run: (args) => this.createMilestone(args) },
+    { starts: ['api', '-X', 'POST', REFS], run: (args) => this.createBranch(args) },
+    { starts: ['api', 'graphql'], run: (_args, input) => this.commitFiles(input) },
+    { starts: ['api', DEFAULT_COMMIT], run: () => this.defaultHead() },
     { starts: ['api', '-X', 'PATCH'], run: (args) => this.closeMilestone(args) },
-    { starts: ['api'], run: () => this.listMilestones() },
+    { starts: ['api', ALL_MILESTONES], run: () => this.listMilestones() },
+    { starts: ['api'], run: (args) => this.listFiles(args) },
   ]
 
   constructor(
@@ -66,13 +83,13 @@ export class StandInGh implements GitHubCommandRunner {
     })
   }
 
-  async runGhCommand(args: readonly string[]): Promise<GitHubCommandOutput> {
+  async runGhCommand(args: readonly string[], input?: string): Promise<GitHubCommandOutput> {
     const command = this.commands.find((candidate) =>
       candidate.starts.every((word, position) => args[position] === word),
     )
     return command === undefined
       ? failed(`the stand-in for gh does not know "gh ${args.join(' ')}"`)
-      : command.run(args)
+      : command.run(args, input)
   }
 
   private listIssues(args: readonly string[]): GitHubCommandOutput {
@@ -116,7 +133,7 @@ export class StandInGh implements GitHubCommandRunner {
     if (unknownLabel !== undefined) {
       return failed(`could not add label: '${unknownLabel}' not found`)
     }
-    const number = Math.max(0, ...records.issues.map((issue) => issue.number)) + 1
+    const number = nextNumberOf(records)
     const url = `${REPOSITORY_URL}/issues/${String(number)}`
     this.store.write({
       ...records,
@@ -139,12 +156,77 @@ export class StandInGh implements GitHubCommandRunner {
   }
 
   private listPullRequests(args: readonly string[]): GitHubCommandOutput {
-    const { pullRequests } = this.store.read()
+    const { pullRequests, branches } = this.store.read()
     return printed(
-      valueAfter('--state', args) === 'open'
-        ? pullRequests.filter((pullRequest) => pullRequest.state === 'OPEN')
-        : pullRequests,
+      pullRequests
+        .filter(
+          (pullRequest) => valueAfter('--state', args) !== 'open' || pullRequest.state === 'OPEN',
+        )
+        .map((pullRequest) => {
+          const branch = branches.find(
+            (candidate) => candidate.pullRequestNumber === pullRequest.number,
+          )
+          const number = String(pullRequest.number)
+          return {
+            ...pullRequest,
+            headRefName: branch?.name ?? `ticket-${number}`,
+            headRefOid: branch?.head ?? `head-${number}`,
+          }
+        }),
     )
+  }
+
+  private createPullRequest(args: readonly string[]): GitHubCommandOutput {
+    const records = this.store.read()
+    const number = nextNumberOf(records)
+    const url = `${REPOSITORY_URL}/pull/${String(number)}`
+    this.store.write({
+      ...records,
+      branches: new StandInGhBranches(records.branches).withPullRequest(
+        String(valueAfter('--head', args)),
+        number,
+      ).branches,
+      pullRequests: [
+        ...records.pullRequests,
+        {
+          number,
+          title: String(valueAfter('--title', args)),
+          state: 'OPEN',
+          isDraft: false,
+          url,
+          reviewDecision: 'REVIEW_REQUIRED',
+          closingIssuesReferences: [],
+          updatedAt: this.now().toISOString(),
+        },
+      ],
+    })
+    return succeeded(`${url}\n`)
+  }
+
+  private createBranch(args: readonly string[]): GitHubCommandOutput {
+    const records = this.store.read()
+    const name = String(valueAfter('-f', args)).replace(BRANCH_REF, '')
+    const { branches } = new StandInGhBranches(records.branches).withBranch(name)
+    this.store.write({ ...records, branches })
+    return printed({ ref: name })
+  }
+
+  private async commitFiles(input: string | undefined): Promise<GitHubCommandOutput> {
+    const records = this.store.read()
+    const committed = await new StandInGhBranches(records.branches).withCommit(input)
+    if (committed === undefined) {
+      return failed('Expected branch to point to another commit.')
+    }
+    this.store.write({ ...records, branches: committed.branches })
+    return printed({ data: {} })
+  }
+
+  private defaultHead(): GitHubCommandOutput {
+    return succeeded(`${new StandInGhBranches(this.store.read().branches).defaultHead()}\n`)
+  }
+
+  private listFiles(args: readonly string[]): GitHubCommandOutput {
+    return new StandInGhBranches(this.store.read().branches).treeAt(String(args[1]))
   }
 
   private listLabels(): GitHubCommandOutput {
@@ -181,6 +263,13 @@ export class StandInGh implements GitHubCommandRunner {
     this.store.write({ ...records, closedMilestones: [...records.closedMilestones, title] })
     return printed({ title, state: 'closed' })
   }
+}
+
+/** GitHub counts its issues and its pull requests together. */
+function nextNumberOf(records: StandInGhRecords): number {
+  return (
+    Math.max(0, ...[...records.issues, ...records.pullRequests].map((record) => record.number)) + 1
+  )
 }
 
 function valueAfter(flag: string, args: readonly string[]): string | undefined {

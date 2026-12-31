@@ -77,6 +77,7 @@ export const issueTracker = new GitHubCliIssueTrackerLoader(
       pullRequests: [],
       milestones: [],
       closedMilestones: [],
+      branches: [],
       labels: ['software-factory'],
     }),
   ),

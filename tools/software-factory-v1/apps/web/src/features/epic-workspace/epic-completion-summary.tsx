@@ -4,16 +4,21 @@ import { Button, GlassPanel } from '../../design-system/primitives'
 
 /** @riviere-role ui-component */
 export interface EpicCompletionSummaryProps {
+  readonly epicSlug: string
   readonly shipped: boolean
   readonly busy: boolean
   readonly onShip: () => void
+  /** Where the person sees the way of the plan to the main branch. */
+  readonly planOnGitHub?: ReactElement | undefined
 }
 
 /** @riviere-role ui-component */
 export function EpicCompletionSummary({
+  epicSlug,
   shipped,
   busy,
   onShip,
+  planOnGitHub,
 }: Readonly<EpicCompletionSummaryProps>): ReactElement {
   return (
     // The card takes the prose measure, the width a document's own text column keeps on every step
@@ -41,6 +46,15 @@ export function EpicCompletionSummary({
             <span className="font-mono text-[10.5px] font-semibold tracking-tight text-[var(--cad-ink-2)]">
               WHAT YOU CAN DO NEXT
             </span>
+            {shipped ? null : (
+              <a
+                href={`/in-progress?epic=${epicSlug}`}
+                className="text-[13px] leading-[1.5] text-[var(--cad-blue-ink)] underline"
+              >
+                Build the tickets.
+              </a>
+            )}
+            {planOnGitHub}
             <span className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">
               Edit any document from the side rail.
             </span>

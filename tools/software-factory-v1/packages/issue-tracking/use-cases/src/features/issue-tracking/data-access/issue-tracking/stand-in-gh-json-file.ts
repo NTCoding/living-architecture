@@ -35,6 +35,14 @@ const recordsSchema: z.ZodType<StandInGhRecords> = z.object({
   milestones: z.array(z.string()),
   closedMilestones: z.array(z.string()),
   labels: z.array(z.string()),
+  branches: z.array(
+    z.object({
+      name: z.string(),
+      head: z.string(),
+      files: z.array(z.object({ path: z.string(), id: z.string() })),
+      pullRequestNumber: z.number().optional(),
+    }),
+  ),
 })
 
 /** @riviere-role data-access-error */

@@ -71,7 +71,7 @@ describe('GitHub issues of an epic', () => {
     )
   })
 
-  it.each(['#517', '#518'])('shows issue %s once the agent has opened it', (issue) => {
+  it.each(['#553', '#554'])('shows issue %s once the agent has opened it', (issue) => {
     expect(seen.withAgent).toContain(issue)
   })
 

@@ -19,9 +19,9 @@ export function createGhCommandRunner(options: GhCommandRunnerOptions = {}): Git
   const timeoutMilliseconds = options.timeoutMilliseconds ?? DEFAULT_TIMEOUT_MILLISECONDS
 
   return {
-    runGhCommand(args: readonly string[]): Promise<GitHubCommandOutput> {
+    runGhCommand(args: readonly string[], input?: string): Promise<GitHubCommandOutput> {
       return new Promise((resolve) => {
-        execFile(
+        const command = execFile(
           executablePath,
           [...args],
           { maxBuffer: maximumOutputBytes, timeout: timeoutMilliseconds },
@@ -29,6 +29,8 @@ export function createGhCommandRunner(options: GhCommandRunnerOptions = {}): Git
             resolve(toCommandOutput(error, stdout, stderr))
           },
         )
+        command.stdin?.on('error', () => undefined)
+        command.stdin?.end(input)
       })
     },
   }

@@ -270,6 +270,7 @@ export function createCanonicalIssueFixtures(): StandInGhRecords {
       'phase-11-metadata-extraction',
       'phase-10-typescript-extraction',
     ],
+    branches: [{ name: 'main', head: 'main-1', files: [] }],
     labels: ['software-factory', 'extraction', 'living-docs', 'role-enforcement', 'bug', 'idea'],
   }
 }

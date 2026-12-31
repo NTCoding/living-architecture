@@ -48,7 +48,7 @@ describe('runMockAgentOnce at task-creation', () => {
       ...(await runTheAgentAt(seeded, SECOND_PASS)),
     ]
 
-    const first = seeded.highestCanonicalIssueNumber + 1
+    const first = seeded.highestCanonicalNumber + 1
     expect(moves).toStrictEqual([
       `opened issue #${String(first)} for D1.1 of ${EPIC_SLUG}`,
       `opened issue #${String(first + 1)} for D1.2 of ${EPIC_SLUG}`,
@@ -69,7 +69,7 @@ describe('runMockAgentOnce at task-creation', () => {
 
     const { documents } = await loadWorkspace(seeded.storage)
     const deliveryPlan = documents.find((document) => document.docType === 'delivery')
-    const first = seeded.highestCanonicalIssueNumber + 1
+    const first = seeded.highestCanonicalNumber + 1
     expect(deliveryPlan?.markdown).toContain(`#### D1.1: Build the store (#${String(first)})`)
     expect(deliveryPlan?.markdown).toContain(`#### D1.2: Wire the adapter (#${String(first + 1)})`)
   })

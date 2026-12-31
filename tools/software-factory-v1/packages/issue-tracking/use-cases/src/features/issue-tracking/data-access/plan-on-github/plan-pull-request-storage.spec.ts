@@ -1,0 +1,87 @@
+import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-published-language'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { GitHubCliFilesClient } from '../../../../index'
+import { PlanDirectory, PlanPullRequestStorage } from '../../../../node'
+import { EPIC, PlanCheckout, REPOSITORY_PATH_OF_PLAN } from './__fixtures__/plan-checkout'
+
+const BRANCH = 'plan/invoice-export/20261231T101530000'
+const held: { checkout: PlanCheckout | undefined } = { checkout: undefined }
+
+function checkout(): PlanCheckout {
+  held.checkout ??= new PlanCheckout()
+  return held.checkout
+}
+
+describe('PlanPullRequestStorage', () => {
+  beforeEach(() => {
+    checkout().write('prd.md', '# Invoice export\n')
+    checkout().write('questions/prd.yml', 'rounds: []\n')
+  })
+
+  afterEach(() => {
+    checkout().remove()
+    held.checkout = undefined
+  })
+
+  it('opens a pull request with every file of the plan', async () => {
+    await checkout().storage().store(EPIC)
+
+    expect(checkout().pullRequestTitles()).toStrictEqual([
+      'docs(planning): put the plan of EP-7 on main',
+    ])
+    expect(checkout().filesOnBranch(BRANCH)).toStrictEqual([
+      `${REPOSITORY_PATH_OF_PLAN}/prd.md`,
+      `${REPOSITORY_PATH_OF_PLAN}/questions/prd.yml`,
+    ])
+  })
+
+  it("leaves out the files in which an agent keeps an answer that it didn't hand in", async () => {
+    checkout().write('.agent-answer.md', 'unfinished')
+
+    await checkout().storage().store(EPIC)
+
+    expect(checkout().filesOnBranch(BRANCH)).toHaveLength(2)
+  })
+
+  it('puts a later version in the same pull request', async () => {
+    await checkout().storage().store(EPIC)
+    checkout().write('delivery.md', '# Delivery plan\n')
+    checkout().delete('questions/prd.yml')
+
+    await checkout().storage().store(EPIC)
+
+    expect(checkout().pullRequestTitles()).toHaveLength(1)
+    expect(checkout().filesOnBranch(BRANCH)).toStrictEqual([
+      `${REPOSITORY_PATH_OF_PLAN}/delivery.md`,
+      `${REPOSITORY_PATH_OF_PLAN}/prd.md`,
+    ])
+  })
+
+  it('opens nothing when main already has the plan', async () => {
+    await checkout().storage().store(EPIC)
+    checkout().mergePullRequest()
+
+    await checkout().storage().store(EPIC)
+
+    expect(checkout().branchNames()).toStrictEqual(['main'])
+  })
+
+  it('reports why GitHub is not available', async () => {
+    const plans = new PlanDirectory(checkout().plansDirectory())
+    const github = new GitHubCliFilesClient({
+      runGhCommand: () => Promise.resolve({ exitCode: 4, stdout: '', stderr: 'gh auth login' }),
+    })
+
+    await expect(
+      new PlanPullRequestStorage(github, plans, () => new Date()).store(EPIC),
+    ).rejects.toThrow(IssueTrackerUnavailableError)
+  })
+
+  it('refuses an epic without documents', async () => {
+    await expect(
+      checkout()
+        .storage()
+        .store({ ...EPIC, epicSlug: 'nothing-yet' }),
+    ).rejects.toThrow('The epic "nothing-yet" has no documents to put on GitHub.')
+  })
+})

@@ -115,6 +115,16 @@ describe('IssueCreationNotice', () => {
       loaded: 'the tickets from before the plan was approved',
       data: { ...TICKETS, milestones: [] },
     },
+    {
+      loaded: 'the tickets from before a deliverable was added',
+      data: {
+        ...TICKETS,
+        milestones: TICKETS.milestones.map((milestone) => ({
+          ...milestone,
+          deliverables: milestone.deliverables.slice(0, 1),
+        })),
+      },
+    },
   ])('shows nothing while the page has $loaded', ({ data }) => {
     renderNotice({ data })
 

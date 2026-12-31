@@ -13,6 +13,7 @@ export {
   type MilestoneTicketGroup,
   type MilestoneTicketItem,
 } from './published-language/delivery-milestone'
+export { parsePlanOnGitHub, type PlanOnGitHub } from './published-language/plan-on-github'
 export {
   IssueTrackerUnavailableError,
   TICKET_STATES,

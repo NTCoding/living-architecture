@@ -8,6 +8,7 @@ import {
 import { useState, type ReactElement, type SyntheticEvent } from 'react'
 import { Button, ErrorNotice, Modal, SegmentedControl } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { PlanNotOnMainNotice } from './plan-not-on-main-notice'
 
 /** @riviere-role ui-component */
 export interface RunToStart {
@@ -15,6 +16,7 @@ export interface RunToStart {
   readonly number: number
   readonly title: string
   readonly url?: string | undefined
+  readonly epicSlug?: string | undefined
   /** Why the person may want to wait with this run. */
   readonly warning?: string | undefined
 }
@@ -88,6 +90,17 @@ function ModelField({
   )
 }
 
+function ReasonsToWait({ run }: Readonly<{ readonly run: RunToStart }>): ReactElement {
+  return (
+    <>
+      {run.warning === undefined ? null : (
+        <ErrorNotice severity="warning" title="This ticket is not ready" message={run.warning} />
+      )}
+      {run.epicSlug === undefined ? null : <PlanNotOnMainNotice epicSlug={run.epicSlug} />}
+    </>
+  )
+}
+
 /** @riviere-role ui-component */
 export function StartRunDialog({
   run,
@@ -151,9 +164,7 @@ export function StartRunDialog({
             </a>
           )}
         </p>
-        {run.warning === undefined ? null : (
-          <ErrorNotice severity="warning" title="This ticket is not ready" message={run.warning} />
-        )}
+        <ReasonsToWait run={run} />
         <ModelField id="run-model" label="Model" value={model} onChange={setModel} />
         <ModelField
           id="run-observer-model"

@@ -16,8 +16,8 @@ export interface IssueCreationNoticeProps {
 /**
  * @riviere-role ui-component
  * Which deliverables still wait for their GitHub issue. A comment on the delivery plan stops the
- * agent, so the notice links to the plan while there is one. An approved plan always has a
- * deliverable, so data without one is older than the approval.
+ * agent, so the notice links to the plan while there is one. In this phase at least one deliverable
+ * waits, so data in which none waits is older than the approval.
  */
 export function IssueCreationNotice({
   row,
@@ -28,10 +28,10 @@ export function IssueCreationNotice({
     return null
   }
   const deliverables = data.milestones.flatMap((milestone) => milestone.deliverables)
-  if (deliverables.length === 0) {
+  const waiting = deliverables.filter((deliverable) => deliverable.ticketNumber === undefined)
+  if (waiting.length === 0) {
     return null
   }
-  const waiting = deliverables.filter((deliverable) => deliverable.ticketNumber === undefined)
   const opened = `${String(deliverables.length - waiting.length)} of ${String(deliverables.length)} deliverables have their GitHub issue.`
   if (threads.some((thread) => thread.docType === 'delivery' && thread.status === 'open')) {
     return (

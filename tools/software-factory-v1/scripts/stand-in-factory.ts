@@ -31,6 +31,7 @@ const NO_RECORDS = {
   pullRequests: [],
   milestones: [],
   closedMilestones: [],
+  branches: [],
   labels: [],
 }
 

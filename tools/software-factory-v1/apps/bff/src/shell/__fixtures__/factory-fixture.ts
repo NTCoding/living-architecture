@@ -45,6 +45,7 @@ export async function createFactoryFixture(
   const telemetryDatabasePath = path.join(directory, 'missing-mastra.db')
   const agentPresenceFilePath = path.join(directory, 'agent-presence.json')
   const issuesFilePath = path.join(directory, 'issues.json')
+  mkdirSync(path.join(directory, '.git'))
   await seedPlanningArtifacts(artifactsDirectory)
   writeIndexPage(webDistDirectory)
   const options = {

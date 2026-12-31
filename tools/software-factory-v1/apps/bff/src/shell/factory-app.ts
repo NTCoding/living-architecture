@@ -65,6 +65,10 @@ import {
   type EpicsEntrypointInput,
 } from '../features/epics/entrypoint/epics/entrypoint'
 import { createEventsEntrypoint } from '../features/events/entrypoint/events/entrypoint'
+import {
+  createPlanOnGitHubEntrypoint,
+  createStorePlanEntrypoint,
+} from '../features/plan-on-github/entrypoint/plan-on-github/entrypoint'
 import { createInboxEntrypoint } from '../features/inbox/entrypoint/inbox/entrypoint'
 import {
   createRunSpansEntrypoint,
@@ -116,7 +120,8 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const documentLoader = new PlanningDocumentLoader(storage)
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
-  const { issueTracker, closeMilestone, assignIssueToMe, githubCli } = composeIssueTracker(options)
+  const { issueTracker, closeMilestone, assignIssueToMe, plansOnGitHub, githubCli } =
+    composeIssueTracker(options)
   const telemetry = new RecordedRunLoader(
     new MastraSqliteTelemetryStorageClient(
       new MastraSqliteClient(options.telemetryDatabasePath),
@@ -196,6 +201,13 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     issueTracker,
     closeMilestone,
   )
+  const plansOnGitHubRoutes = {
+    ...plansOnGitHub,
+    getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
+    readOnly: options.readOnly,
+  }
+  app.get('/api/epics/:slug/plan-on-github', createPlanOnGitHubEntrypoint(plansOnGitHubRoutes))
+  app.post('/api/epics/:slug/plan-on-github', createStorePlanEntrypoint(plansOnGitHubRoutes))
   registerRunRoutes(app, telemetry, listEpics, issueTracker)
   const runCommands = composeRunCommands(
     {

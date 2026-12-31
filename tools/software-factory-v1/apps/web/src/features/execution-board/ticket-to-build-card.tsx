@@ -52,6 +52,7 @@ export function runForTicket(ticket: TicketToBuild): RunToStart {
     number: ticket.issueNumber,
     title: ticket.title,
     url: ticket.issueUrl,
+    epicSlug: ticket.epicSlug,
     warning: reasonToWait(ticket),
   }
 }

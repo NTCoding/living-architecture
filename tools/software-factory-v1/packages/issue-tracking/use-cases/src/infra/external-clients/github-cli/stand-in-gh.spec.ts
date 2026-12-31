@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createCanonicalIssueFixtures } from '../../../features/issue-tracking/data-access/issue-tracking/canonical-issue-fixtures'
+import { GitHubCliFilesClient } from './github-cli-files-client'
 import { StandInGh, type StandInGhRecords } from './stand-in-gh'
 
 function sandboxGh(): StandInGh {
@@ -93,11 +94,11 @@ describe('StandInGh', () => {
     ])
 
     expect(held.records.issues.at(-1)).toStrictEqual({
-      number: 517,
+      number: 553,
       title: 'Store role facts',
       body: '## Problem',
       state: 'OPEN',
-      url: 'https://github.com/living-architecture/living-architecture/issues/517',
+      url: 'https://github.com/living-architecture/living-architecture/issues/553',
       labels: [],
       assignees: [],
       milestone: { title: 'software-factory-ux' },
@@ -136,5 +137,22 @@ describe('StandInGh', () => {
     const output = await sandboxGh().runGhCommand(['repo', 'delete'])
 
     expect(output.stderr).toBe('the stand-in for gh does not know "gh repo delete"')
+  })
+})
+
+describe('StandInGh with a branch', () => {
+  it('refuses a commit on a branch that has moved', async () => {
+    const github = new GitHubCliFilesClient(sandboxGh())
+    await github.createBranch('plan/invoice-export/1')
+
+    await expect(
+      github.commitFiles({
+        branch: 'plan/invoice-export/1',
+        expectedHead: 'another-commit',
+        headline: 'docs: add a plan',
+        written: [],
+        removed: [],
+      }),
+    ).rejects.toThrow('Expected branch to point to another commit.')
   })
 })

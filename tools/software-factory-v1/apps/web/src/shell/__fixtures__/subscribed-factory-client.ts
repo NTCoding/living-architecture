@@ -21,6 +21,8 @@ export function subscribedFactoryClient(
     getEpicWorkspace: (s) => inner.getEpicWorkspace(s),
     readPlanningDocument: (s, d) => inner.readPlanningDocument(s, d),
     getMilestoneTickets: (i) => inner.getMilestoneTickets(i),
+    getPlanOnGitHub: (s) => inner.getPlanOnGitHub(s),
+    putPlanOnGitHub: (s) => inner.putPlanOnGitHub(s),
     getRunSpansAndTokens: (r) => inner.getRunSpansAndTokens(r),
     getRunToolCalls: (r) => inner.getRunToolCalls(r),
     getRunTranscripts: (r, a) => inner.getRunTranscripts(r, a),

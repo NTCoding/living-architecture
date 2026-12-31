@@ -24,6 +24,7 @@ import type { DocumentSaveState } from './planning-doc-editor'
 import { resolveQuestionnaireView } from './questionnaire-view'
 import { IssueCreationNotice } from './issue-creation-notice'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
+import { PlanOnGitHubOption } from './plan-on-github-option'
 import { marginFitsRow } from './margin-seat'
 import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alignment'
 import { resolveDocumentDiscussion } from './document-discussion'
@@ -201,11 +202,13 @@ export function EpicStageDocsPanel({
     if (selectedRailRow?.ordinal === workspace.stageRail.length) {
       return (
         <EpicCompletionSummary
+          epicSlug={epicSlug}
           shipped={shipped}
           busy={busy}
           onShip={() => {
             void moves.ship()
           }}
+          planOnGitHub={<PlanOnGitHubOption epicSlug={epicSlug} />}
         />
       )
     }

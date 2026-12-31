@@ -56,9 +56,7 @@ function resolveTicketLabel(
 
 function renderPullRequestBadges(changeRequests: readonly ChangeRequest[]): ReactElement {
   if (changeRequests.length === 0) {
-    return (
-      <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">—</span>
-    )
+    return <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">—</span>
   }
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -82,6 +80,18 @@ function renderPullRequestBadges(changeRequests: readonly ChangeRequest[]): Reac
         )
       })}
     </div>
+  )
+}
+
+function renderBoardLink(ticket: TrackedTicket): ReactElement {
+  return (
+    <a
+      href={`/in-progress?issue=${String(ticket.number)}`}
+      aria-label={`Open issue #${String(ticket.number)} on the board`}
+      className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
+    >
+      Board →
+    </a>
   )
 }
 
@@ -131,6 +141,7 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
           )}
           <StatusSignal label={ticketLabel} tone={ticketTone} />
           {renderPullRequestBadges(item.changeRequests)}
+          {item.ticket?.state === 'open' ? renderBoardLink(item.ticket) : null}
         </div>
       ),
     }
@@ -215,20 +226,20 @@ export function MilestoneTicketsPanel({
       )}
 
       {data.milestones.map((group) => (
-          <DataTable
-            key={group.code}
-            headerLeft={`${group.code} · ${group.title}`}
-            headerRight={
-              <StatusSignal
-                label={`${String(group.mergedCount)}/${String(group.totalCount)} MERGED`}
-                tone={
-                  group.totalCount > 0 && group.mergedCount === group.totalCount ? 'teal' : 'cobalt'
-                }
-              />
-            }
-            rows={buildMilestoneRows(group)}
-          />
-        ))}
+        <DataTable
+          key={group.code}
+          headerLeft={`${group.code} · ${group.title}`}
+          headerRight={
+            <StatusSignal
+              label={`${String(group.mergedCount)}/${String(group.totalCount)} MERGED`}
+              tone={
+                group.totalCount > 0 && group.mergedCount === group.totalCount ? 'teal' : 'cobalt'
+              }
+            />
+          }
+          rows={buildMilestoneRows(group)}
+        />
+      ))}
 
       {data.unassignedTickets.length === 0 ? (
         <Fragment />

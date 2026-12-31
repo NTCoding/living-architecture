@@ -13,6 +13,28 @@ describe('createGhCommandRunner', () => {
     expect(output.stdout).toBe('gh output')
   })
 
+  it('gives the command its input', async () => {
+    const runner = createGhCommandRunner({ executablePath: process.execPath })
+
+    const output = await runner.runGhCommand(
+      [SOURCE_FLAG, 'process.stdin.pipe(process.stdout)'],
+      'a plan',
+    )
+
+    expect(output.stdout).toBe('a plan')
+  })
+
+  it('returns the output of a command that stops before it reads its input', async () => {
+    const runner = createGhCommandRunner({ executablePath: process.execPath })
+
+    const output = await runner.runGhCommand(
+      [SOURCE_FLAG, 'process.stdout.write("done"); process.exit(0)'],
+      'a plan '.repeat(1_000_000),
+    )
+
+    expect(output.stdout).toBe('done')
+  })
+
   it('returns the exit code of a command that fails, with its error stream', async () => {
     const runner = createGhCommandRunner({ executablePath: process.execPath })
 

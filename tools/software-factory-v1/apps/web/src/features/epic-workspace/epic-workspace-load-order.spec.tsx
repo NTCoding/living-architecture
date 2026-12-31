@@ -35,6 +35,17 @@ async function openWithTwoReadsWaiting() {
   })
   return {
     shownTitle: () => result.current.workspace?.epic.title,
+    savePrd: async () => {
+      const prd = workspace.documents.find((document) => document.docType === 'prd')
+      await act(async () => {
+        await result.current.handleSaveMarkdown({
+          epicSlug: EPIC_SLUG,
+          docType: 'prd',
+          markdown: `${String(prd?.markdown)}\n\nA line from the person.\n`,
+          expectedRevision: String(prd?.revision),
+        })
+      })
+    },
     answerRead: async (position: number, title: string) => {
       await act(async () => {
         waitingReads[position]?.({ ...workspace, epic: { ...workspace.epic, title } })
@@ -64,5 +75,18 @@ describe('useEpicWorkspaceState when two reads overlap', () => {
     await answerRead(0, 'Older answer')
 
     expect(shownTitle()).toBe('Newer answer')
+  })
+
+  it('ignores a read from before a save that answers after it', async () => {
+    const { answerRead, savePrd, shownTitle } = await openWithTwoReadsWaiting()
+
+    await savePrd()
+    await answerRead(1, 'From before the save')
+
+    expect(shownTitle()).toBeUndefined()
+    await answerRead(2, 'From after the save')
+    await waitFor(() => {
+      expect(shownTitle()).toBe('From after the save')
+    })
   })
 })

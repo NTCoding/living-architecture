@@ -11,6 +11,10 @@ import {
 } from '@software-factory/execution-telemetry-published-language'
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
 import { parseInboxSnapshot } from '@software-factory/inbox-published-language'
+import {
+  parsePlanOnGitHub,
+  type PlanOnGitHub,
+} from '@software-factory/issue-tracking-published-language'
 import type {
   AllEpicsBoard,
   ExecutionBoard,
@@ -178,6 +182,21 @@ export class HttpSseFactoryClient implements FactoryClient {
     return parseMilestoneTicketsResponse(
       await this.readJson(`/api/epics/${encodeURIComponent(epicSlug)}/tickets`),
     )
+  }
+
+  async getPlanOnGitHub(epicSlug: string): Promise<PlanOnGitHub> {
+    return unwrap(
+      parsePlanOnGitHub(
+        await this.readJson(`/api/epics/${encodeURIComponent(epicSlug)}/plan-on-github`),
+      ),
+      'plan on GitHub',
+    )
+  }
+
+  async putPlanOnGitHub(epicSlug: string): Promise<void> {
+    await this.readJson(`/api/epics/${encodeURIComponent(epicSlug)}/plan-on-github`, {
+      method: 'POST',
+    })
   }
 
   async getRunSpansAndTokens(runId: string) {

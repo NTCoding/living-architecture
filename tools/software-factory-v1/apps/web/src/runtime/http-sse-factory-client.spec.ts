@@ -223,6 +223,15 @@ describe('HttpSseFactoryClient reads', () => {
     expect(tickets.availability).toStrictEqual({ status: 'available' })
   })
 
+  it('reads where the plan of an epic is on GitHub', async () => {
+    const calls = stubFetch(() => jsonResponse({ status: 'on-main' }))
+
+    expect(await new HttpSseFactoryClient().getPlanOnGitHub('epic-a')).toStrictEqual({
+      status: 'on-main',
+    })
+    expect(calls[0]?.url).toBe('/api/epics/epic-a/plan-on-github')
+  })
+
   it('reads the spans of a run', async () => {
     const client = new HttpSseFactoryClient()
 

@@ -2,7 +2,7 @@ import type {
   PlanningStage,
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import type { FactoryTransitionStagePayload } from '../../runtime/factory-client'
 
@@ -28,8 +28,12 @@ export function useStageMoves(input: {
   readonly onMoved: () => void
 }): StageMoves {
   const { client } = useFactoryRuntime()
-  const [readRevision, setReadRevision] = useState<string | undefined>(undefined)
+  const readRevisionRef = useRef<string | undefined>(undefined)
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
+
+  const onRevisionShown = useCallback((revision: string): void => {
+    readRevisionRef.current = revision
+  }, [])
 
   async function move(payload: Omit<FactoryTransitionStagePayload, 'epicSlug'>): Promise<void> {
     await input.runBusyAction(async () => {
@@ -45,11 +49,11 @@ export function useStageMoves(input: {
 
   return {
     refusal,
-    onRevisionShown: setReadRevision,
+    onRevisionShown,
     approve: () =>
       move({
         action: 'approve-draft',
-        ...(input.row?.documentType === undefined ? {} : { readRevision }),
+        ...(input.row?.documentType === undefined ? {} : { readRevision: readRevisionRef.current }),
       }),
     returnTo: (targetStage) => move({ action: 'return-to-stage', targetStage }),
     ship: () => move({ action: 'ship' }),

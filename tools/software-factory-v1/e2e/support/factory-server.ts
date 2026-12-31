@@ -24,6 +24,8 @@ export interface FactoryServer {
   readonly url: string
   readonly startStandInAgent: () => { readonly stop: () => void }
   readonly replyThroughFactoryPlan: (threadId: string, epicSlug: string, reply: string) => void
+  /** Merges the pull request with the plan of an epic, as the person does on GitHub. */
+  readonly mergePlan: (epicSlug: string) => void
   readonly stop: () => void
 }
 
@@ -107,6 +109,13 @@ export async function startFactoryServer(
           epicSlug,
           reply,
         ],
+        { env: environment, stdio: ['ignore', 'ignore', 'inherit'] },
+      )
+    },
+    mergePlan: (epicSlug) => {
+      execFileSync(
+        process.execPath,
+        [TSX_CLI, path.join(FACTORY_ROOT, 'scripts/merge-stand-in-plan.ts'), issues, epicSlug],
         { env: environment, stdio: ['ignore', 'ignore', 'inherit'] },
       )
     },

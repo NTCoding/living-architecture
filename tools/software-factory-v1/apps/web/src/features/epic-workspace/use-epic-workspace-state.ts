@@ -52,6 +52,10 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
   const startedLoadsRef = useRef(0)
   const shownLoadRef = useRef(0)
 
+  const dropLoadsFromBeforeThisChange = useCallback(() => {
+    shownLoadRef.current = startedLoadsRef.current + 1
+  }, [])
+
   const loadWorkspace = useCallback(async () => {
     if (!slug) {
       setErrorMessage('Missing epic slug in route.')
@@ -123,6 +127,7 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
         setConflictMessage(undefined)
         setSaveState((current) => (current === 'saving' ? 'saved' : current))
         if (payload.epicSlug === shownSlugRef.current) {
+          dropLoadsFromBeforeThisChange()
           void loadWorkspace()
         }
         return outcome.document.revision
@@ -132,7 +137,7 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
         return undefined
       }
     },
-    [client, loadWorkspace],
+    [client, dropLoadsFromBeforeThisChange, loadWorkspace],
   )
 
   const runBusyAction = useCallback(
@@ -143,12 +148,13 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
       setActionBusy(true)
       try {
         await task()
+        dropLoadsFromBeforeThisChange()
         await loadWorkspace()
       } finally {
         setActionBusy(false)
       }
     },
-    [actionBusy, loadWorkspace],
+    [actionBusy, dropLoadsFromBeforeThisChange, loadWorkspace],
   )
 
   return {

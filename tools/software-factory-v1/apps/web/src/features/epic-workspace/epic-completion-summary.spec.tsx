@@ -4,7 +4,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { EpicCompletionSummary, type EpicCompletionSummaryProps } from './epic-completion-summary'
 
 function renderSummary(props: Partial<EpicCompletionSummaryProps> = {}) {
-  render(<EpicCompletionSummary shipped={false} busy={false} onShip={vi.fn()} {...props} />)
+  render(
+    <EpicCompletionSummary
+      epicSlug="invoice-export"
+      shipped={false}
+      busy={false}
+      onShip={vi.fn()}
+      {...props}
+    />,
+  )
   return within(screen.getByRole('region', { name: 'Planning completion summary' }))
 }
 
@@ -39,6 +47,21 @@ describe('EpicCompletionSummary', () => {
     expect(
       summary.getByRole('link', { name: 'Look at the milestone tickets.' }),
     ).toBeInTheDocument()
+  })
+
+  it('links to the tickets of the epic on the board', () => {
+    const summary = renderSummary()
+
+    expect(summary.getByRole('link', { name: 'Build the tickets.' })).toHaveAttribute(
+      'href',
+      '/in-progress?epic=invoice-export',
+    )
+  })
+
+  it('offers no tickets to build on a shipped epic', () => {
+    const summary = renderSummary({ shipped: true })
+
+    expect(summary.queryByRole('link', { name: 'Build the tickets.' })).not.toBeInTheDocument()
   })
 
   it('draws the summary on a glass panel', () => {

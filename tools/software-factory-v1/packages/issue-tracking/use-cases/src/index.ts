@@ -13,6 +13,14 @@ export {
   type GitHubCliCacheWarmingOptions,
   type GitHubCliClientOptions,
 } from './infra/external-clients/github-cli/github-cli-client'
+export { gitBlobIdOf } from './infra/external-clients/github-cli/git-blob-id'
+export {
+  GitHubCliFilesClient,
+  type GitHubBranchPullRequest,
+  type GitHubCommitRequest,
+  type GitHubFile,
+  type GitHubPullRequestCreateRequest,
+} from './infra/external-clients/github-cli/github-cli-files-client'
 export { GitHubCliUnavailableError } from './infra/external-clients/github-cli/github-cli-error'
 export {
   parseGitHubIssueBodyRecords,

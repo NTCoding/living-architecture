@@ -10,6 +10,7 @@ import {
 } from '@software-factory/execution-telemetry-use-cases'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
+import type { PlanOnGitHub } from '@software-factory/issue-tracking-published-language'
 import { AttentionFeedLoader, GetInbox } from '@software-factory/inbox-use-cases'
 import {
   createCanonicalIssueFixtures,
@@ -93,6 +94,15 @@ class DemoWithoutRunsError extends Error {
   constructor() {
     super('The demo in the browser builds nothing. Start the factory on your computer to build.')
     this.name = 'DemoWithoutRunsError'
+  }
+}
+
+class DemoWithoutPullRequestsError extends Error {
+  constructor() {
+    super(
+      'The demo in the browser opens no pull requests. Start the factory on your computer to open one.',
+    )
+    this.name = 'DemoWithoutPullRequestsError'
   }
 }
 
@@ -259,6 +269,14 @@ export class LocalFactoryClient implements FactoryClient {
       unassignedTickets: result.unassignedTickets,
       changeRequests: result.changeRequests,
     }
+  }
+
+  getPlanOnGitHub(): Promise<PlanOnGitHub> {
+    return Promise.resolve({ status: 'missing' })
+  }
+
+  putPlanOnGitHub(): Promise<void> {
+    return Promise.reject(new DemoWithoutPullRequestsError())
   }
 
   async getRunSpansAndTokens(runId: string) {

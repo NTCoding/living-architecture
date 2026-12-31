@@ -73,7 +73,7 @@ export interface SeededTaskCreationEpic {
   readonly issuesFilePath: string
   readonly storage: GitFilesystemPlanningStorageClient
   readonly gitHub: ReturnType<typeof gitHubCliOf>
-  readonly highestCanonicalIssueNumber: number
+  readonly highestCanonicalNumber: number
 }
 
 export function makeTempDir(prefix: string): string {
@@ -140,8 +140,11 @@ export async function seedTaskCreationEpic(
     issuesFilePath,
     storage,
     gitHub: gitHubCliOf(issuesFilePath),
-    highestCanonicalIssueNumber: Math.max(
-      ...createCanonicalIssueFixtures().issues.map((issue) => issue.number),
+    highestCanonicalNumber: Math.max(
+      ...[
+        ...createCanonicalIssueFixtures().issues,
+        ...createCanonicalIssueFixtures().pullRequests,
+      ].map((record) => record.number),
     ),
   }
 }
@@ -168,5 +171,5 @@ export async function runTheAgentAt(
 export function openedIssues(seeded: SeededTaskCreationEpic): readonly StandInGhIssueRecord[] {
   return new StandInGhJsonFile(seeded.issuesFilePath, createCanonicalIssueFixtures())
     .read()
-    .issues.filter((issue) => issue.number > seeded.highestCanonicalIssueNumber)
+    .issues.filter((issue) => issue.number > seeded.highestCanonicalNumber)
 }

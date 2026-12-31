@@ -9,7 +9,8 @@ export interface GitHubCommandOutput {
 
 /** @riviere-role external-client-model */
 export interface GitHubCommandRunner {
-  runGhCommand(args: readonly string[]): Promise<GitHubCommandOutput>
+  /** The input is what the command reads from stdin. */
+  runGhCommand(args: readonly string[], input?: string): Promise<GitHubCommandOutput>
 }
 
 /** @riviere-role external-client-model */

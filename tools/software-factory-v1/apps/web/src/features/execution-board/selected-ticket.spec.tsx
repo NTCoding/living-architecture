@@ -53,6 +53,30 @@ describe('ExecutionBoardPage tickets to build', () => {
     expect(dialog).toHaveTextContent('Waits for D1.1.')
   })
 
+  it('links to the epic while its plan is not on the main branch', async () => {
+    openBoard('/in-progress?issue=511')
+
+    const dialog = within(await screen.findByRole('dialog'))
+
+    expect(await dialog.findByRole('link', { name: 'Open the epic' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/epics/'),
+    )
+  })
+
+  it('shows no notice about a plan on the main branch', async () => {
+    const client = clientWithRun({ runId: 'issue-407', issueNumber: 407, status: 'completed' })
+    const readPlan = vi.spyOn(client, 'getPlanOnGitHub').mockResolvedValue({ status: 'on-main' })
+    render(<FactoryApp client={client} initialEntries={['/in-progress?issue=511']} />)
+
+    await screen.findByRole('dialog')
+    await waitFor(() => {
+      expect(readPlan).toHaveBeenCalledWith(expect.any(String))
+    })
+
+    expect(screen.queryByText('The plan is not on the main branch')).not.toBeInTheDocument()
+  })
+
   it('closes the start window after a click on Cancel', async () => {
     const user = userEvent.setup()
     openBoard('/in-progress?issue=511')

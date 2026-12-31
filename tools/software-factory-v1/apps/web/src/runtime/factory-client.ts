@@ -11,6 +11,7 @@ import type {
   ChangeRequest,
   IssueTrackerAvailability,
   MilestoneTicketGroup,
+  PlanOnGitHub,
   TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
 import type {
@@ -128,6 +129,9 @@ export interface FactoryClient {
     docType: PlanningDocumentType,
   ): Promise<PlanningDocumentSnapshot>
   getMilestoneTickets(epicSlug: string): Promise<FactoryMilestoneTicketsData>
+  getPlanOnGitHub(epicSlug: string): Promise<PlanOnGitHub>
+  /** Opens a pull request with the plan, or updates the one that is open. */
+  putPlanOnGitHub(epicSlug: string): Promise<void>
   getRunSpansAndTokens(runId: string): Promise<RunSpansAndTokens | null>
   getRunToolCalls(runId: string): Promise<RunToolCalls | null>
   getRunTranscripts(runId: string, agentId?: string): Promise<RunTranscripts | null>

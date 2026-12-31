@@ -8,6 +8,7 @@ const EMPTY: StandInGhRecords = {
   pullRequests: [],
   milestones: [],
   closedMilestones: [],
+  branches: [],
   labels: [],
 }
 const FOUNDATION: StandInGhRecords = {

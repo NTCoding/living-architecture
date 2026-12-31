@@ -8,7 +8,15 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { EditorContent, Extension, useEditor } from '@tiptap/react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react'
 import type { AgentSyncState } from '../../design-system/primitives'
 import { copyDraftToClipboard } from './clipboard'
 import { DocumentCrownHeader, documentWidthClass } from './document-crown-header'
@@ -218,7 +226,7 @@ export function PlanningDocEditor({
     },
   })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onRevisionShown(draft.revision)
   }, [draft.revision, onRevisionShown])
 
