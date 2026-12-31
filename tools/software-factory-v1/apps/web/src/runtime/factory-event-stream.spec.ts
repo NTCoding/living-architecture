@@ -28,10 +28,10 @@ afterEach(() => {
 
 describe('subscribeToFactoryEvents', () => {
   it('forwards each source event under the name the factory client uses', () => {
-    const { source, listeners, state } = stubEventSource()
+    const { source, listeners } = stubEventSource()
     const received: string[] = []
 
-    const unsubscribe = subscribeToFactoryEvents({
+    subscribeToFactoryEvents({
       url: '/api/events',
       eventSourceFactory: () => source,
       onEvent: (event) => received.push(event),
@@ -40,7 +40,6 @@ describe('subscribeToFactoryEvents', () => {
     listeners.get('telemetry-changed')?.()
     listeners.get('error')?.()
     listeners.get('open')?.()
-    unsubscribe()
 
     expect(received).toStrictEqual([
       'planning-changed',
@@ -48,6 +47,18 @@ describe('subscribeToFactoryEvents', () => {
       'connection-lost',
       'connection-restored',
     ])
+  })
+
+  it('closes the event source when the subscriber unsubscribes', () => {
+    const { source, state } = stubEventSource()
+    const unsubscribe = subscribeToFactoryEvents({
+      url: '/api/events',
+      eventSourceFactory: () => source,
+      onEvent: () => undefined,
+    })
+
+    unsubscribe()
+
     expect(state.closed).toBe(true)
   })
 

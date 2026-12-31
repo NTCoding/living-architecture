@@ -30,8 +30,11 @@ const PLANNING_COMPLETE_ROW = railRow({
 })
 
 describe('stagePhaseLabel', () => {
-  it('names the phase the current stage is in', () => {
+  it('returns DRAFTING for a stage that is drafting', () => {
     expect(stagePhaseLabel(railRow({ phase: { status: 'drafting' } }))).toBe('DRAFTING')
+  })
+
+  it('returns PREPARING for a stage that waits for the answers of the reader', () => {
     expect(
       stagePhaseLabel(
         railRow({
@@ -41,39 +44,39 @@ describe('stagePhaseLabel', () => {
     ).toBe('PREPARING')
   })
 
-  it('gives a stage that writes no document no word, even while its gate waits on you', () => {
+  it('returns undefined for a drafting stage that writes no document', () => {
     expect(stagePhaseLabel({ ...TASK_CREATION_ROW, phase: { status: 'drafting' } })).toBeUndefined()
   })
 
-  it('gives the last stage no word either, because it writes no document', () => {
+  it('returns undefined for the last stage', () => {
     expect(stagePhaseLabel(PLANNING_COMPLETE_ROW)).toBeUndefined()
   })
 
-  it('gives a stage with no phase no word', () => {
+  it('returns undefined for a stage without a phase', () => {
     expect(stagePhaseLabel(railRow({ phase: undefined }))).toBeUndefined()
   })
 })
 
 describe('agentPhaseLabel', () => {
-  it('names a stage asking you questions as preparing', () => {
+  it('returns PREPARING while the questionnaire waits for the reader', () => {
     expect(
       agentPhaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }),
     ).toBe('PREPARING')
   })
 
-  it('names a stage reading your answers to ask again as preparing too', () => {
+  it('returns PREPARING while the agent prepares the questionnaire', () => {
     expect(
       agentPhaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }),
     ).toBe('PREPARING')
   })
 
-  it('names a stage with nothing left to ask as drafting, because the draft is the work left', () => {
+  it('returns DRAFTING while the agent prepares the first draft', () => {
     expect(
       agentPhaseLabel({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }),
     ).toBe('DRAFTING')
   })
 
-  it('names a stage whose draft exists as drafting', () => {
+  it('returns DRAFTING once the draft is written', () => {
     expect(agentPhaseLabel({ status: 'drafting' })).toBe('DRAFTING')
   })
 })

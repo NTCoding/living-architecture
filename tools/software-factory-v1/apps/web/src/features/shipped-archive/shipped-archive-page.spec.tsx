@@ -1,7 +1,7 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 
@@ -12,33 +12,26 @@ class TestLoadError extends Error {
   }
 }
 
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
-  }
-}
-
 describe('ShippedArchivePage', () => {
-  it('renders shipped epics navigating to workspace on row click', async () => {
-    const user = userEvent.setup()
+  it('lists an epic that has shipped', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/shipped']} />)
 
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
-    await user.click(screen.getByText(/Phase 12/))
+  })
+
+  it('opens the workspace of the epic whose row the reader presses', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/shipped']} />)
+
+    await user.click(await screen.findByText(/Phase 12/))
 
     expect(await screen.findByText('Stages (8)')).toBeInTheDocument()
   })
 
-  it('recovers from a Shipped Archive load error when Retry is clicked', async () => {
+  it('lists the shipped epics when the reader presses Retry after a load error', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const originalShipped = client.getShippedArchive.bind(client)

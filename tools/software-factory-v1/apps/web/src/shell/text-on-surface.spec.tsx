@@ -1,6 +1,6 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { createMemoryStorage } from '../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../runtime/local-factory-client'
 import { FactoryApp } from './app'
 
@@ -132,19 +132,6 @@ function findTextOnBackground(screenRoot: Element): readonly TextOnBackground[] 
     .filter(isRendered)
     .map(resolveTextOnBackground)
     .filter((violation) => violation !== undefined)
-}
-
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
-  }
 }
 
 function renderScreen(entries: readonly string[]): void {

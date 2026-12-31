@@ -1,4 +1,3 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ALL_EPICS_CARD,
@@ -10,23 +9,11 @@ import {
   jsonResponse,
   stubFetch,
 } from './__fixtures__/factory-client-fixtures'
+import { createMemoryStorage } from './__fixtures__/memory-storage'
 import { FactoryHttpError, HttpSseFactoryClient } from './http-sse-factory-client'
 import { type StalePageReloadParts, StalePageError } from './stale-page-reload'
 
 const STALE_PAGE_SENTENCE = 'This page is out of date. Reload the page to reach the factory.'
-
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
-  }
-}
 
 interface ReloadWatch {
   readonly parts: StalePageReloadParts
@@ -65,12 +52,20 @@ describe('HttpSseFactoryClient reading a page where an answer belongs', () => {
     vi.unstubAllGlobals()
   })
 
-  it('reads a 200 that is the app page as a stale page and reloads once', async () => {
+  it('rejects with a StalePageError when a 200 holds the app page', async () => {
     const watch = watchReloads()
     const client = new HttpSseFactoryClient({ stalePageReload: watch.parts })
     stubFetch(() => appPageResponse())
 
     await expect(client.getEpicWorkspace('epic-a')).rejects.toThrow(StalePageError)
+  })
+
+  it('reloads the page once when a 200 holds the app page', async () => {
+    const watch = watchReloads()
+    const client = new HttpSseFactoryClient({ stalePageReload: watch.parts })
+    stubFetch(() => appPageResponse())
+
+    await client.getEpicWorkspace('epic-a').catch((error: unknown) => error)
 
     expect(watch.reloads).toHaveLength(1)
   })
@@ -86,7 +81,7 @@ describe('HttpSseFactoryClient reading a page where an answer belongs', () => {
     expect(watch.reloads).toHaveLength(1)
   })
 
-  it('reads a json answer without reloading the page', async () => {
+  it('does not reload the page when the factory answers a workspace as json', async () => {
     const watch = watchReloads()
     const client = new HttpSseFactoryClient({ stalePageReload: watch.parts })
     stubFetch(() => workspaceAnswer())
@@ -97,7 +92,7 @@ describe('HttpSseFactoryClient reading a page where an answer belongs', () => {
     expect(watch.reloads).toHaveLength(0)
   })
 
-  it('keeps an epic the factory says is not there a 404 rather than a stale page', async () => {
+  it('fails with a 404 rather than a StalePageError for an epic the factory does not know', async () => {
     const watch = watchReloads()
     const client = new HttpSseFactoryClient({ stalePageReload: watch.parts })
     stubFetch(() =>
@@ -114,7 +109,7 @@ describe('HttpSseFactoryClient reading a page where an answer belongs', () => {
     expect(watch.reloads).toHaveLength(0)
   })
 
-  it('reads a board the factory answers as json', async () => {
+  it('does not reload the page when the factory answers a board as json', async () => {
     const watch = watchReloads()
     const client = new HttpSseFactoryClient({ stalePageReload: watch.parts })
     stubFetch(() => jsonResponse({ planning: [ALL_EPICS_CARD], backlog: [], inProgress: [] }))

@@ -5,13 +5,18 @@ import { marginFitsRow } from './margin-seat'
 const THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN = 993
 
 describe('marginFitsRow', () => {
-  it('gives the margin to a row that has not been measured yet', () => {
+  it('keeps the margin in a row that has not been measured yet', () => {
     expect(marginFitsRow(undefined)).toBe(true)
   })
 
-  it('returns true at threshold row widths falling to false one pixel narrower', () => {
-    expect(marginFitsRow(THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN)).toBe(true)
-    expect(marginFitsRow(THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN + 1)).toBe(true)
+  it.each([THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN, THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN + 1])(
+    'keeps the margin in a row of %ipx',
+    (rowWidth) => {
+      expect(marginFitsRow(rowWidth)).toBe(true)
+    },
+  )
+
+  it('drops the margin from a row one pixel too narrow for it', () => {
     expect(marginFitsRow(THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN - 1)).toBe(false)
   })
 

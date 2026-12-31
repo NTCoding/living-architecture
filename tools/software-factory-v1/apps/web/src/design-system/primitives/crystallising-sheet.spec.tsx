@@ -29,31 +29,45 @@ function declaredTextSizes(container: HTMLElement): readonly number[] {
 }
 
 describe('CrystallisingSheet', () => {
-  it('renders document heading, mono sub-label, waiting message', () => {
+  it('shows the document title as its heading', () => {
     render(<CrystallisingSheet {...SHEET} />)
 
     expect(screen.getByRole('heading', { name: 'Technical Architecture' })).toBeInTheDocument()
-    expect(screen.getByText('Reading your answers')).toBeInTheDocument()
-    expect(screen.getByText(MESSAGE)).toBeInTheDocument()
   })
 
-  it('sets the real section titles over the frosted skeleton lines', () => {
-    const view = render(<CrystallisingSheet {...SHEET} />)
+  it('says what the agent is doing in its sub-label', () => {
+    render(<CrystallisingSheet {...SHEET} />)
+
+    expect(screen.getByText('Reading your answers')).toBeInTheDocument()
+  })
+
+  it('names every section of the document in a heading', () => {
+    render(<CrystallisingSheet {...SHEET} />)
 
     expect(screen.getByRole('heading', { name: 'Scope' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Ownership and boundaries' })).toBeInTheDocument()
+  })
+
+  it('draws three frosted skeleton lines under each section title', () => {
+    const view = render(<CrystallisingSheet {...SHEET} />)
+
     expect(view.container.querySelectorAll('.cad-wait-crystal-line')).toHaveLength(
       SHEET.sectionTitles.length * 3,
     )
   })
 
-  it('is a polite, busy status region carrying its words as text', () => {
+  it('announces the waiting message politely to assistive technology', () => {
     render(<CrystallisingSheet {...SHEET} />)
 
     const region = screen.getByRole('status')
     expect(region).toHaveAttribute('aria-live', 'polite')
-    expect(region).toHaveAttribute('aria-busy', 'true')
     expect(region).toHaveTextContent(MESSAGE)
+  })
+
+  it('tells assistive technology it is busy while the agent works', () => {
+    render(<CrystallisingSheet {...SHEET} />)
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
   })
 
   it('hides the moving figure from assistive technology', () => {
@@ -68,43 +82,64 @@ describe('CrystallisingSheet', () => {
     ).toHaveLength(SHEET.sectionTitles.length * 3)
   })
 
-  it('puts the stage phase in the capsule in the same word the strip uses', () => {
+  it('puts the PREPARING phase of the stage in the capsule', () => {
     render(<CrystallisingSheet {...SHEET} />)
 
     expect(screen.getByText('PREPARING')).toBeInTheDocument()
     expect(screen.queryByText('AI drafting')).not.toBeInTheDocument()
   })
 
-  it('sets data-busy false updating aria-busy to false when busy is false', () => {
+  it('tells assistive technology it is not busy when busy is false', () => {
+    render(<CrystallisingSheet {...SHEET} busy={false} />)
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('matches the selector that holds the sheet still when busy is false', () => {
     const view = render(<CrystallisingSheet {...SHEET} busy={false} />)
 
     expect(view.container.querySelector('.cad-wait-crystal-sheet')).toHaveAttribute(
       'data-busy',
       'false',
     )
-    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'false')
     expect(TOKENS_CSS).toContain(HOLDS_STILL_WHEN_NOT_BUSY)
   })
 
-  it('keeps an honest empty outline when no section is known yet', () => {
-    const view = render(<CrystallisingSheet {...SHEET} sectionTitles={[]} />)
+  it('names no section when no section is known yet', () => {
+    render(<CrystallisingSheet {...SHEET} sectionTitles={[]} />)
 
     expect(screen.getByRole('heading', { name: 'Technical Architecture' })).toBeInTheDocument()
     expect(screen.queryAllByRole('heading', { level: 4 })).toHaveLength(0)
+  })
+
+  it('draws three frosted skeleton lines when no section is known yet', () => {
+    const view = render(<CrystallisingSheet {...SHEET} sectionTitles={[]} />)
+
     expect(view.container.querySelectorAll('.cad-wait-crystal-line')).toHaveLength(3)
   })
 
-  it('keeps declared text sizes at or above 10.5px avoiding cad-ink-3', () => {
+  it('sets no text smaller than 10.5px', () => {
     const view = render(<CrystallisingSheet {...SHEET} />)
 
-    expect(view.container.outerHTML).not.toContain('cad-ink-3')
     expect(Math.min(...declaredTextSizes(view.container))).toBeGreaterThanOrEqual(10.5)
   })
 
-  it('defines caustic wave, capsule, lens selectors inside design-system tokens.css', () => {
+  it('sets no text in the faint cad-ink-3 colour', () => {
+    const view = render(<CrystallisingSheet {...SHEET} />)
+
+    expect(view.container.outerHTML).not.toContain('cad-ink-3')
+  })
+
+  it('takes the caustic wave animation from tokens.css', () => {
     expect(TOKENS_CSS).toContain('@keyframes cad-wait-caustic-wave')
-    expect(TOKENS_CSS).toContain('@keyframes cad-wait-liquid-lens')
+  })
+
+  it('takes the capsule style from tokens.css', () => {
     expect(TOKENS_CSS).toContain('.cad-wait-crystal-capsule')
+  })
+
+  it('takes the liquid lens animation from tokens.css', () => {
+    expect(TOKENS_CSS).toContain('@keyframes cad-wait-liquid-lens')
     expect(TOKENS_CSS).toContain('.cad-wait-liquid-lens')
   })
 

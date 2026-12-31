@@ -1,22 +1,9 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
-
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
-  }
-}
 
 class MissingQuestionnaireCardError extends Error {
   constructor() {
@@ -33,51 +20,65 @@ function requireQuestionnaireCard(heading: HTMLElement | null): HTMLElement {
   return card
 }
 
+async function openQuestionnaireCard(): Promise<HTMLElement> {
+  const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+  render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
+  return requireQuestionnaireCard(
+    await screen.findByRole('heading', { name: 'Problem definition' }),
+  )
+}
+
+async function sendEveryAnswer(user: UserEvent, card: HTMLElement): Promise<void> {
+  for (const box of within(card).getAllByRole('textbox')) {
+    await user.type(box, 'An answer written in the card.')
+  }
+  await user.click(within(card).getByRole('button', { name: 'Send the answers' }))
+}
+
 describe('FactoryApp stage questionnaire card', () => {
-  it('draws the questionnaire on the Option 3 Deep Navy Crown sheet with the send button inside it', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
-
-    const heading = await screen.findByRole('heading', { name: 'Problem definition' })
-    const card = requireQuestionnaireCard(heading)
+  it('offers Send the answers inside the Deep Navy Crown sheet', async () => {
+    const card = await openQuestionnaireCard()
 
     expect(card).toContainElement(screen.getByRole('button', { name: 'Send the answers' }))
+  })
+
+  it('offers an answer box for each of the three questions of the stage', async () => {
+    const card = await openQuestionnaireCard()
+
     expect(within(card).getAllByRole('textbox')).toHaveLength(3)
   })
 
-  it('renders question count paragraph omitting any first-attempt block on Problem definition', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+  it('counts the questions in a paragraph rather than a heading', async () => {
+    const card = await openQuestionnaireCard()
 
-    render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
+    expect(within(card).getByText(/^\d+ questions · \d+ answered$/u).tagName).toBe('P')
+  })
 
-    const card = requireQuestionnaireCard(
-      await screen.findByRole('heading', { name: 'Problem definition' }),
-    )
-    const countLine = within(card).getByText(/^\d+ questions · \d+ answered$/u)
+  it('does not show the first attempt of the agent', async () => {
+    const card = await openQuestionnaireCard()
 
-    expect(countLine.tagName).toBe('P')
     expect(within(card).queryByText('The agent’s first attempt')).not.toBeInTheDocument()
   })
 
-  it('submits answered round advancing stage banner to DRAFTING hiding Send button', async () => {
+  it('moves the stage to DRAFTING once the reader sent every answer', async () => {
     const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const card = await openQuestionnaireCard()
 
-    render(<FactoryApp client={client} initialEntries={['/epics/cross-repo-graph-linking']} />)
-
-    const card = requireQuestionnaireCard(
-      await screen.findByRole('heading', { name: 'Problem definition' }),
-    )
-    for (const box of within(card).getAllByRole('textbox')) {
-      await user.type(box, 'An answer written in the card.')
-    }
-    await user.click(screen.getByRole('button', { name: 'Send the answers' }))
+    await sendEveryAnswer(user, card)
 
     expect(
       await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · DRAFTING'),
     ).toBeInTheDocument()
     expect(screen.getByText('DRAFTING')).toBeInTheDocument()
+  })
+
+  it('offers no Send the answers button once the reader sent every answer', async () => {
+    const user = userEvent.setup()
+    const card = await openQuestionnaireCard()
+
+    await sendEveryAnswer(user, card)
+
+    await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · DRAFTING')
     expect(screen.queryByRole('button', { name: 'Send the answers' })).not.toBeInTheDocument()
   })
 })

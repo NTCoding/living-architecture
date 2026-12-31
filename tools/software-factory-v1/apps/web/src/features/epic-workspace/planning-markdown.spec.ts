@@ -1,6 +1,6 @@
-import { Editor, type JSONContent } from '@tiptap/react'
+import type { JSONContent } from '@tiptap/react'
 import { describe, expect, it } from 'vitest'
-import { planningEditorExtensions } from './planning-editor-extensions'
+import { typeAfter, writeAfter } from './__fixtures__/planning-markdown-editor'
 import { loadPlanningMarkdown } from './planning-markdown'
 
 const DRAFT = [
@@ -22,36 +22,6 @@ const DRAFT = [
   'The end.',
   '',
 ].join('\n')
-
-function openEditor(markdown: string): Editor {
-  return new Editor({
-    extensions: planningEditorExtensions(),
-    content: loadPlanningMarkdown(markdown).content,
-  })
-}
-
-function writeAfter(markdown: string, edit: (editor: Editor) => void): string {
-  const editor = openEditor(markdown)
-  edit(editor)
-  return loadPlanningMarkdown(markdown).write(editor.getJSON())
-}
-
-function typeAfter(editor: Editor, passage: string, addition: string): void {
-  const positions: number[] = []
-  editor.state.doc.descendants((node, position) => {
-    const index = node.isText ? node.textContent.indexOf(passage) : -1
-    if (index !== -1) {
-      positions.push(position + index + passage.length)
-    }
-  })
-  editor.commands.insertContentAt(positions[0] ?? 0, addition)
-}
-
-function pressKey(editor: Editor, key: string, shiftKey = false): void {
-  editor.view.dom.dispatchEvent(
-    new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
-  )
-}
 
 function rewriteEveryBlock(markdown: string): string {
   const content: JSONContent = loadPlanningMarkdown(markdown).content
@@ -125,9 +95,7 @@ describe('loadPlanningMarkdown', () => {
   it('writes an empty document as empty text', () => {
     expect(writeAfter('', () => undefined)).toBe('')
   })
-})
 
-describe('writing a changed block', () => {
   it.each([
     ['a deep heading', '##### Fifth level'],
     ['a quote', '> Stay **deterministic**.'],
@@ -142,7 +110,7 @@ describe('writing a changed block', () => {
     ['an image', '![The rail](https://example.test/rail.png)'],
     ['every table alignment', '| A | B | C |\n| :--- | ---: | --- |\n| 1 | 2 |  |'],
     ['a link definition', '[guide]: https://example.test/a'],
-  ])('writes %s back as it was', (_name, markdown) => {
+  ])('writes %s back unchanged when every block is rewritten', (_name, markdown) => {
     expect(rewriteEveryBlock(markdown)).toBe(markdown)
   })
 
@@ -154,71 +122,5 @@ describe('writing a changed block', () => {
 
   it('escapes a sentence that would read back as a list', () => {
     expect(rewriteEveryBlock('1\\. January')).toBe('1\\. January')
-  })
-})
-
-describe('planningEditorExtensions', () => {
-  const TABLE = '| A | B |\n| --- | --- |\n| 1 | 2 |'
-
-  it.each(['Enter', 'Tab'])('moves to the next cell on %s', (key) => {
-    const written = writeAfter(TABLE, (editor) => {
-      editor.commands.setTextSelection(3)
-      pressKey(editor, key)
-      editor.commands.insertContent('next')
-    })
-
-    expect(written).toContain('| A | next |')
-  })
-
-  it('moves to the previous cell on Shift and Tab', () => {
-    const written = writeAfter(TABLE, (editor) => {
-      editor.commands.setTextSelection(6)
-      pressKey(editor, 'Tab', true)
-      editor.commands.insertContent('previous')
-    })
-
-    expect(written).toContain('| previous | B |')
-  })
-
-  it('starts a new paragraph on Enter outside a table', () => {
-    const written = writeAfter('First', (editor) => {
-      editor.commands.setTextSelection(6)
-      pressKey(editor, 'Enter')
-      editor.commands.insertContent('Second')
-    })
-
-    expect(written).toBe('First\n\nSecond')
-  })
-
-  it('drops the address of a pasted link that would run a script', () => {
-    const written = writeAfter('First', (editor) => {
-      editor.commands.setContent('<p><a href="javascript:alert(1)">click</a></p>')
-    })
-
-    expect(written).toBe('click')
-  })
-
-  it('drops a pasted image whose address would run a script', () => {
-    const written = writeAfter('First', (editor) => {
-      editor.commands.setContent('<p>kept<img src="javascript:alert(1)"></p>')
-    })
-
-    expect(written).toBe('kept')
-  })
-
-  it('reads a pasted table with its alignment', () => {
-    const written = writeAfter('First', (editor) => {
-      editor.commands.setContent(
-        '<table><tr><th data-alignment="right">A</th></tr><tr><td data-alignment="right">1</td></tr></table>',
-      )
-    })
-
-    expect(written).toBe('| A |\n| ---: |\n| 1 |')
-  })
-
-  it('opens a link in its own tab', () => {
-    const link = openEditor('[guide](https://example.test/a)').view.dom.querySelector('a')
-
-    expect(link?.getAttribute('target')).toBe('_blank')
   })
 })

@@ -49,7 +49,7 @@ function notice(
 }
 
 describe('resolveAnsweredProposals', () => {
-  it('retires the proposal of the thread you answered', () => {
+  it('returns the proposal of the thread the reader answered', () => {
     expect(
       resolveAnsweredProposals({
         agentEdits: [notice('E-01', 'proposed', false, 'T-01')],
@@ -59,7 +59,7 @@ describe('resolveAnsweredProposals', () => {
     ).toStrictEqual([notice('E-01', 'proposed', false, 'T-01')])
   })
 
-  it('leaves the proposal of another thread standing on the same document', () => {
+  it('leaves out the proposal of another thread on the same document', () => {
     expect(
       resolveAnsweredProposals({
         agentEdits: [
@@ -72,7 +72,7 @@ describe('resolveAnsweredProposals', () => {
     ).toStrictEqual([notice('E-01', 'proposed', false, 'T-01')])
   })
 
-  it('leaves a change the agent already made alone, because the draft shows it', () => {
+  it('leaves out a change that the agent already applied', () => {
     expect(
       resolveAnsweredProposals({
         agentEdits: [notice('E-01', 'applied', false, 'T-01')],
@@ -82,7 +82,7 @@ describe('resolveAnsweredProposals', () => {
     ).toStrictEqual([])
   })
 
-  it('leaves a proposal already acknowledged alone', () => {
+  it('leaves out a proposal that is already acknowledged', () => {
     expect(
       resolveAnsweredProposals({
         agentEdits: [notice('E-01', 'proposed', true, 'T-01')],
@@ -92,7 +92,7 @@ describe('resolveAnsweredProposals', () => {
     ).toStrictEqual([])
   })
 
-  it('retires nothing when you reply in a thread you opened yourself', () => {
+  it('returns no proposal for a thread that the reader opened', () => {
     expect(
       resolveAnsweredProposals({
         agentEdits: [notice('E-01', 'proposed', false, 'T-01')],
@@ -102,7 +102,7 @@ describe('resolveAnsweredProposals', () => {
     ).toStrictEqual([])
   })
 
-  it('retires nothing when the thread is no longer on the page', () => {
+  it('returns no proposal for a thread that is no longer on the page', () => {
     expect(
       resolveAnsweredProposals({
         agentEdits: [notice('E-01', 'proposed', false, 'T-01')],

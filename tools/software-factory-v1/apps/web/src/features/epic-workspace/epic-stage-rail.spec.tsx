@@ -27,8 +27,22 @@ function railRow(
 }
 
 const ROWS: readonly PlanningStageRailRow[] = [
-  railRow('problem-definition', 1, 'Problem definition', 'complete', undefined, 'problem-definition'),
-  railRow('solution-exploration', 2, 'Solution exploration', 'complete', undefined, 'solution-exploration'),
+  railRow(
+    'problem-definition',
+    1,
+    'Problem definition',
+    'complete',
+    undefined,
+    'problem-definition',
+  ),
+  railRow(
+    'solution-exploration',
+    2,
+    'Solution exploration',
+    'complete',
+    undefined,
+    'solution-exploration',
+  ),
   railRow('prd', 3, 'PRD', 'current', { status: 'drafting' }, 'prd'),
   railRow('architecture', 4, 'Architecture', 'locked', undefined, 'architecture'),
   railRow('dogfooding', 5, 'Dogfooding', 'locked', undefined, 'dogfooding'),
@@ -40,7 +54,10 @@ const ROWS: readonly PlanningStageRailRow[] = [
 function renderRail(
   rows: readonly PlanningStageRailRow[] = ROWS,
   selectedStage: PlanningStageRailRow['stage'] | undefined = 'prd',
-): { readonly onSelectStage: ReturnType<typeof vi.fn>; readonly onCollapse: ReturnType<typeof vi.fn> } {
+): {
+  readonly onSelectStage: ReturnType<typeof vi.fn>
+  readonly onCollapse: ReturnType<typeof vi.fn>
+} {
   const onSelectStage = vi.fn()
   const onCollapse = vi.fn()
   render(
@@ -56,24 +73,34 @@ function renderRail(
 }
 
 describe('EpicStageRail', () => {
-  it('lists eight planning stages omitting legacy approval stages', () => {
+  it('lists the eight planning stages', () => {
     renderRail()
 
     expect(screen.getByText('Stages (8)')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(8)
+  })
+
+  it('lists no approval stage', () => {
+    renderRail()
+
     expect(screen.queryByText(/approval/i)).not.toBeInTheDocument()
   })
 
-  it('reads the current stage as one stage with the phase it is in', () => {
+  it('shows the phase of the current stage', () => {
     renderRail()
 
-    const current = screen.getByRole('button', { name: /PRD/ })
-
-    expect(within(current).getByText('DRAFTING')).toBeInTheDocument()
-    expect(current).toHaveAttribute('aria-current', 'step')
+    expect(
+      within(screen.getByRole('button', { name: /PRD/ })).getByText('DRAFTING'),
+    ).toBeInTheDocument()
   })
 
-  it('reads a preparing current stage as preparing', () => {
+  it('marks the current stage as the current step', () => {
+    renderRail()
+
+    expect(screen.getByRole('button', { name: /PRD/ })).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('shows PREPARING on the current stage while it is being prepared', () => {
     const preparingRow = railRow(
       'problem-definition',
       1,
@@ -85,10 +112,12 @@ describe('EpicStageRail', () => {
 
     renderRail([preparingRow, ...ROWS.slice(1)], 'problem-definition')
 
-    expect(within(screen.getByRole('button', { name: /Problem definition/ })).getByText('PREPARING')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('button', { name: /Problem definition/ })).getByText('PREPARING'),
+    ).toBeInTheDocument()
   })
 
-  it('carries no phase word on a stage that writes no document', () => {
+  it('shows a dot instead of a phase on a stage that writes no document', () => {
     const taskCreationRow = railRow('task-creation', 7, 'Task creation', 'current', {
       status: 'drafting',
     })
@@ -101,10 +130,12 @@ describe('EpicStageRail', () => {
     expect(within(current).getByText('·')).toBeInTheDocument()
   })
 
-  it('marks the stages before the current one complete', () => {
+  it('ticks the stages before the current one', () => {
     renderRail()
 
-    const completed = screen.getAllByRole('button', { name: /Problem definition|Solution exploration/ })
+    const completed = screen.getAllByRole('button', {
+      name: /Problem definition|Solution exploration/,
+    })
 
     expect(completed.map((row) => within(row).getByText('✓'))).toHaveLength(2)
   })
@@ -138,15 +169,15 @@ describe('EpicStageRail', () => {
           },
         ]}
         selectedStage={undefined}
-        onSelectStage={() => {}}
-        onCollapse={() => {}}
+        onSelectStage={vi.fn()}
+        onCollapse={vi.fn()}
       />,
     )
 
     expect(within(screen.getByRole('button', { name: /PRD/ })).getByText('1')).toBeInTheDocument()
   })
 
-  it('invokes onSelectStage when clicking an enabled stage button', async () => {
+  it('calls onSelectStage with the stage the reader presses', async () => {
     const user = userEvent.setup()
     const { onSelectStage } = renderRail()
 
@@ -155,7 +186,7 @@ describe('EpicStageRail', () => {
     expect(onSelectStage).toHaveBeenCalledWith('architecture')
   })
 
-  it('invokes onCollapse when clicking the collapse rail control', async () => {
+  it('calls onCollapse when the reader presses Collapse stage rail', async () => {
     const user = userEvent.setup()
     const { onCollapse } = renderRail()
 

@@ -1,7 +1,7 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 
@@ -12,30 +12,26 @@ class TestLoadError extends Error {
   }
 }
 
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
-  }
-}
-
 describe('EpicsBoardPage', () => {
-  it('renders three status columns for active epics', async () => {
+  it('sorts the epics into the columns Planning, Backlog, In Progress', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('01 · Planning')).toBeInTheDocument()
+    expect(screen.getByText('02 · Backlog')).toBeInTheDocument()
+    expect(screen.getByText('03 · In Progress')).toBeInTheDocument()
+  })
+
+  it('shows a card for an active epic', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
-    expect(screen.getByText('01 · Planning')).toBeInTheDocument()
   })
 
-  it('creates a new epic via the new epic modal', async () => {
+  it('opens the new epic after the reader fills in the New Epic form', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -50,7 +46,7 @@ describe('EpicsBoardPage', () => {
     expect(await screen.findByRole('heading', { name: 'Telemetry Inspector' })).toBeInTheDocument()
   })
 
-  it('displays an error notice when getAllEpicsBoard fails', async () => {
+  it('says the board failed to load when the factory does not answer', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     vi.spyOn(client, 'getAllEpicsBoard')
       .mockRejectedValueOnce(new TestLoadError('Epics offline'))
@@ -61,7 +57,7 @@ describe('EpicsBoardPage', () => {
     expect(await screen.findByText('All Epics board failed to load')).toBeInTheDocument()
   })
 
-  it('recovers from an All Epics load error when Retry is clicked', async () => {
+  it('shows the board when the reader presses Retry after a load error', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const originalAllEpics = client.getAllEpicsBoard.bind(client)

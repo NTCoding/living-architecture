@@ -57,25 +57,30 @@ afterAll(() => {
   document.getElementById(PROSE_STYLESHEET_ID)?.remove()
 })
 
-describe('the draft prose list', () => {
-  it('marks every item of the Where it appears list and hangs its indent on the marker', async () => {
+describe('PlanningDocEditor prose list', () => {
+  it('draws one list item per bullet of the draft', async () => {
     renderPlanningDocEditor(PROBLEM_DEFINITION)
 
     const items = await screen.findAllByRole('listitem')
-    const list = screen.getByRole('list')
-    const listStyle = window.getComputedStyle(list)
 
-    expect({
-      items: items.map((item) => item.textContent),
-      marker: listStyle.listStyleType,
-      markerPosition: listStyle.listStylePosition,
-      hangingIndent: listStyle.paddingLeft,
-    }).toStrictEqual({
-      items: WHERE_IT_APPEARS_ITEMS,
-      marker: 'disc',
-      markerPosition: 'outside',
-      hangingIndent: '22px',
-    })
+    expect(items.map((item) => item.textContent)).toStrictEqual(WHERE_IT_APPEARS_ITEMS)
+  })
+
+  it('marks the items of a bulleted list with a disc', async () => {
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
+
+    const list = await screen.findByRole('list')
+
+    expect(window.getComputedStyle(list).listStyleType).toBe('disc')
+  })
+
+  it('hangs the lines of a list item 22px to the right of its marker', async () => {
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
+
+    const listStyle = window.getComputedStyle(await screen.findByRole('list'))
+
+    expect(listStyle.listStylePosition).toBe('outside')
+    expect(listStyle.paddingLeft).toBe('22px')
   })
 
   it('sets a paragraph that is not a list at the same left edge as its heading', async () => {
@@ -87,10 +92,11 @@ describe('the draft prose list', () => {
     expect(leftEdgeOf(paragraph)).toStrictEqual(leftEdgeOf(heading))
   })
 
-  it('restores the marker the preflight strips from the prose stylesheet', () => {
-    expect({
-      bulletedList: BULLET_MARKER_RULE.test(TOKENS_CSS),
-      orderedList: NUMBER_MARKER_RULE.test(TOKENS_CSS),
-    }).toStrictEqual({ bulletedList: true, orderedList: true })
+  it('restores the disc that preflight strips from a bulleted list', () => {
+    expect(TOKENS_CSS).toMatch(BULLET_MARKER_RULE)
+  })
+
+  it('restores the number that preflight strips from an ordered list', () => {
+    expect(TOKENS_CSS).toMatch(NUMBER_MARKER_RULE)
   })
 })

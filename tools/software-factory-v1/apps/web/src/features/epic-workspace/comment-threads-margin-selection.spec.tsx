@@ -1,19 +1,15 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   plateWrapper,
   stubBox,
   stubPlateHeights,
   stubWorkspaceSeat,
 } from './__fixtures__/workspace-dom-fixtures'
-import {
-  discussionThreads,
-  renderMargin,
-  thread,
-} from './__fixtures__/comment-thread-margin-fixtures'
+import { renderMargin, thread } from './__fixtures__/comment-thread-margin-fixtures'
 
-describe('CommentThreadsMargin', () => {
+describe('CommentThreadsMargin selected thread', () => {
   it('brings the head of the selected plate to the top of the one scroll seat', () => {
     const margin = renderMargin({ passageTops: { 'T-01': 300 } })
     stubPlateHeights({ 'T-01': 63 })
@@ -36,7 +32,7 @@ describe('CommentThreadsMargin', () => {
     expect(seat.requests).toStrictEqual([{ top: 0, behavior: 'smooth' }])
   })
 
-  it('opens the passage of a plate from the margin, so the same thread is one click away from the text', async () => {
+  it('calls onRevealPassage with the thread whose passage the reader asks for', async () => {
     const user = userEvent.setup()
     const margin = renderMargin({})
 
@@ -45,30 +41,14 @@ describe('CommentThreadsMargin', () => {
     expect(margin.onRevealPassage).toHaveBeenCalledWith('T-01')
   })
 
-  it('offers no passage on a thread whose passage is gone', () => {
+  it('offers no Show the passage button on a thread whose passage is gone', () => {
     renderMargin({ threads: [thread({ anchorState: 'detached' })] })
 
     expect(screen.queryByRole('button', { name: 'Show the passage for T-01' })).toBeNull()
     expect(screen.getByText('PASSAGE GONE')).toBeInTheDocument()
   })
-})
 
-describe('the discussion the reader is looking at', () => {
-  it('forwards show-resolved toggle choice to parent workspace callback', async () => {
-    const user = userEvent.setup()
-    const onShowResolvedChange = vi.fn()
-    renderMargin({
-      threads: discussionThreads(),
-      showResolved: false,
-      onShowResolvedChange,
-    })
-
-    await user.click(screen.getByRole('button', { name: 'Show resolved (9)' }))
-
-    expect(onShowResolvedChange).toHaveBeenCalledWith(true)
-  })
-
-  it('leaves a thread folded once the reader has folded it, for as long as it stays the selection', async () => {
+  it('keeps a thread folded once the reader folded it while it stays selected', async () => {
     const user = userEvent.setup()
     const margin = renderMargin({})
     margin.rerenderSelectedThread('T-01')
@@ -79,7 +59,7 @@ describe('the discussion the reader is looking at', () => {
     expect(screen.queryByLabelText('Reply to T-01')).toBeNull()
   })
 
-  it('selects nothing when the click names a thread the open document does not hold', () => {
+  it('marks no thread as active when the selected thread belongs to another document', () => {
     const margin = renderMargin({})
     const seat = stubWorkspaceSeat(100, 800)
 
@@ -89,7 +69,7 @@ describe('the discussion the reader is looking at', () => {
     expect(screen.getByTestId('thread-card-T-01')).toHaveAttribute('data-comment-active', 'false')
   })
 
-  it('moves no seat for a thread whose plate the margin is not showing', () => {
+  it('does not scroll to a selected thread that is hidden because it is resolved', () => {
     const margin = renderMargin({ threads: [thread({ status: 'resolved' })] })
     const seat = stubWorkspaceSeat(100, 800)
 

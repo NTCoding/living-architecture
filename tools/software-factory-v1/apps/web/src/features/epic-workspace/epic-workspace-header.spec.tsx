@@ -31,51 +31,74 @@ const EPICS: readonly EpicSwitcherItem[] = [
 ]
 
 describe('EpicWorkspaceHeader', () => {
-  it('opens epic switcher menu listing only non-current epics from badge click', async () => {
-    const user = userEvent.setup()
+  it('keeps the menu of other epics closed until the reader presses the code badge', () => {
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
 
-    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={() => {}} />)
-
-    const badge = screen.getByRole('button', { name: 'EP-15' })
-
-    expect(badge).toHaveAttribute('aria-haspopup', 'menu')
+    expect(screen.getByRole('button', { name: 'EP-15' })).toHaveAttribute('aria-haspopup', 'menu')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
 
-    await user.click(badge)
+  it('lists every epic but the open one when the reader presses the code badge', async () => {
+    const user = userEvent.setup()
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
 
-    const menu = screen.getByRole('menu', { name: 'Other epics' })
+    await user.click(screen.getByRole('button', { name: 'EP-15' }))
 
-    expect(badge).toHaveAttribute('aria-expanded', 'true')
     expect(
-      within(menu)
+      within(screen.getByRole('menu', { name: 'Other epics' }))
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
     ).toStrictEqual(['EP-16Cross-Repo Graph Linking', 'EP-17Éclair Filters'])
   })
 
-  it('invokes onSwitchEpic closing switcher menu when an epic menuitem is clicked', async () => {
+  it('tells assistive technology the menu is expanded once it is open', async () => {
+    const user = userEvent.setup()
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
+    const badge = screen.getByRole('button', { name: 'EP-15' })
+
+    await user.click(badge)
+
+    expect(badge).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('calls onSwitchEpic with the epic the reader picks from the menu', async () => {
     const user = userEvent.setup()
     const switchEpic = vi.fn()
-
     render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={switchEpic} />)
-
     await user.click(screen.getByRole('button', { name: 'EP-15' }))
+
     await user.click(screen.getByRole('menuitem', { name: /Cross-Repo Graph Linking/ }))
 
     expect(switchEpic).toHaveBeenCalledWith('cross-repo-graph-linking')
+  })
+
+  it('closes the menu when the reader picks an epic from it', async () => {
+    const user = userEvent.setup()
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'EP-15' }))
+
+    await user.click(screen.getByRole('menuitem', { name: /Cross-Repo Graph Linking/ }))
+
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('keeps switcher menu open on ArrowDown while closing it on Escape', async () => {
+  it('keeps the menu open when the reader presses ArrowDown', async () => {
     const user = userEvent.setup()
-
-    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={() => {}} />)
-
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'EP-15' }))
+
     await user.keyboard('{ArrowDown}')
+
     expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  it('closes the menu when the reader presses Escape', async () => {
+    const user = userEvent.setup()
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'EP-15' }))
 
     await user.keyboard('{Escape}')
+
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
@@ -84,7 +107,7 @@ describe('EpicWorkspaceHeader', () => {
 
     render(
       <div>
-        <EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={() => {}} />
+        <EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />
         <p>Elsewhere on the page</p>
       </div>,
     )
@@ -95,12 +118,10 @@ describe('EpicWorkspaceHeader', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('keeps the code quiet when there is no other epic to switch to', async () => {
+  it('disables the code badge when there is no other epic to switch to', async () => {
     const user = userEvent.setup()
 
-    render(
-      <EpicWorkspaceHeader epic={epic()} epics={[CURRENT_EPIC]} onSwitchEpic={() => {}} />,
-    )
+    render(<EpicWorkspaceHeader epic={epic()} epics={[CURRENT_EPIC]} onSwitchEpic={vi.fn()} />)
 
     const badge = screen.getByRole('button', { name: 'EP-15' })
 
@@ -109,18 +130,18 @@ describe('EpicWorkspaceHeader', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('keeps the epic title as plain text beside the badge', () => {
-    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={() => {}} />)
+  it('shows the title of the epic as a heading', () => {
+    render(<EpicWorkspaceHeader epic={epic()} epics={EPICS} onSwitchEpic={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Software Factory UX' })).toBeInTheDocument()
   })
 
-  it('marks a shipped epic', () => {
+  it('marks a shipped epic SHIPPED', () => {
     render(
       <EpicWorkspaceHeader
         epic={epic({ archiveState: 'shipped' })}
         epics={EPICS}
-        onSwitchEpic={() => {}}
+        onSwitchEpic={vi.fn()}
       />,
     )
 

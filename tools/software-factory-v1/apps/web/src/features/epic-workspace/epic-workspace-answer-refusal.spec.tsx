@@ -1,7 +1,7 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 
@@ -9,19 +9,6 @@ class RefusedAnswersError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'RefusedAnswersError'
-  }
-}
-
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
   }
 }
 

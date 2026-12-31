@@ -68,8 +68,8 @@ function headingAt(headings: readonly HTMLElement[], index: number): HTMLElement
   return heading
 }
 
-describe('the draft outline', () => {
-  it('names the headings the draft holds, in the order it holds them', async () => {
+describe('PlanningDocEditor draft outline', () => {
+  it('lists the headings of the draft in the order they are written', async () => {
     renderPlanningDocEditor(PROBLEM_DEFINITION)
 
     await screen.findByRole('heading', { name: 'Where it appears' })
@@ -81,7 +81,7 @@ describe('the draft outline', () => {
     ).toStrictEqual(HEADING_TITLES)
   })
 
-  it('reveals the heading a reader picks from the outline', async () => {
+  it('scrolls to the heading the reader picks from the outline', async () => {
     const user = userEvent.setup()
     renderPlanningDocEditor(PROBLEM_DEFINITION)
     await screen.findByRole('heading', { name: 'Who carries it' })
@@ -100,27 +100,27 @@ describe('the draft outline', () => {
     ])
   })
 
-  it('closes the outline from its control and opens it again', async () => {
+  it('closes the outline when the reader presses the Outline control', async () => {
     const user = userEvent.setup()
     renderPlanningDocEditor(PROBLEM_DEFINITION)
     const control = await screen.findByRole('button', { name: 'Outline' })
 
     await user.click(control)
-    const closed = {
-      expanded: control.getAttribute('aria-expanded'),
-      outline: screen.queryByRole('navigation', { name: 'Draft outline' }) !== null,
-    }
+
+    expect(control).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('navigation', { name: 'Draft outline' })).toBeNull()
+  })
+
+  it('opens a closed outline when the reader presses the Outline control', async () => {
+    const user = userEvent.setup()
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
+    const control = await screen.findByRole('button', { name: 'Outline' })
     await user.click(control)
 
-    expect({
-      closed,
-      reopened: screen.queryByRole('navigation', { name: 'Draft outline' }) !== null,
-      expanded: control.getAttribute('aria-expanded'),
-    }).toStrictEqual({
-      closed: { expanded: 'false', outline: false },
-      reopened: true,
-      expanded: 'true',
-    })
+    await user.click(control)
+
+    expect(control).toHaveAttribute('aria-expanded', 'true')
+    expect(outline()).toBeInTheDocument()
   })
 
   it('offers no outline for a draft that holds no headings', async () => {

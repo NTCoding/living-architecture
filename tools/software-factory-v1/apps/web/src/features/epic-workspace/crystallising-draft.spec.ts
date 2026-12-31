@@ -66,7 +66,7 @@ const AGENT_WRITING_FIRST_DRAFT = railRow('current', {
 })
 
 describe('resolveCrystallisingDraft', () => {
-  it('shows the sheet while the agent prepares the questions a stage opens on', () => {
+  it('says the agent is composing your questions while it prepares the questionnaire', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
       activeDocument: ARCHITECTURE_DOCUMENT,
@@ -81,7 +81,7 @@ describe('resolveCrystallisingDraft', () => {
     })
   })
 
-  it('shows the sheet with an honest empty outline while the agent writes the first draft', () => {
+  it('says the agent is writing the draft while it prepares the first draft', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_FIRST_DRAFT,
       activeDocument: undefined,
@@ -96,43 +96,51 @@ describe('resolveCrystallisingDraft', () => {
     })
   })
 
-  it('returns undefined while waiting on user, drafting, completed, locked, or missing row', () => {
-    const drafts = [
-      resolveCrystallisingDraft({
-        row: railRow('current', {
-          status: 'preparing',
-          preparation: 'questionnaire',
-          waitingOn: 'you',
-        }),
-        activeDocument: ARCHITECTURE_DOCUMENT,
+  it('returns undefined while the questionnaire waits for the reader', () => {
+    const draft = resolveCrystallisingDraft({
+      row: railRow('current', {
+        status: 'preparing',
+        preparation: 'questionnaire',
+        waitingOn: 'you',
       }),
-      resolveCrystallisingDraft({
-        row: railRow('current', { status: 'drafting' }),
-        activeDocument: ARCHITECTURE_DOCUMENT,
-      }),
-      resolveCrystallisingDraft({
-        row: railRow('complete', {
-          status: 'preparing',
-          preparation: 'first-draft',
-          waitingOn: 'agent',
-        }),
-        activeDocument: ARCHITECTURE_DOCUMENT,
-      }),
-      resolveCrystallisingDraft({
-        row: railRow('locked', {
-          status: 'preparing',
-          preparation: 'first-draft',
-          waitingOn: 'agent',
-        }),
-        activeDocument: ARCHITECTURE_DOCUMENT,
-      }),
-      resolveCrystallisingDraft({ row: undefined, activeDocument: ARCHITECTURE_DOCUMENT }),
-    ]
+      activeDocument: ARCHITECTURE_DOCUMENT,
+    })
 
-    expect(drafts).toStrictEqual([undefined, undefined, undefined, undefined, undefined])
+    expect(draft).toBeUndefined()
   })
 
-  it('stays off the screen on a stage that writes no document', () => {
+  it('returns undefined once the draft is written', () => {
+    const draft = resolveCrystallisingDraft({
+      row: railRow('current', { status: 'drafting' }),
+      activeDocument: ARCHITECTURE_DOCUMENT,
+    })
+
+    expect(draft).toBeUndefined()
+  })
+
+  it.each(['complete', 'locked'] as const)('returns undefined on a %s stage', (state) => {
+    const draft = resolveCrystallisingDraft({
+      row: railRow(state, {
+        status: 'preparing',
+        preparation: 'first-draft',
+        waitingOn: 'agent',
+      }),
+      activeDocument: ARCHITECTURE_DOCUMENT,
+    })
+
+    expect(draft).toBeUndefined()
+  })
+
+  it('returns undefined when no stage is selected', () => {
+    const draft = resolveCrystallisingDraft({
+      row: undefined,
+      activeDocument: ARCHITECTURE_DOCUMENT,
+    })
+
+    expect(draft).toBeUndefined()
+  })
+
+  it('returns undefined on a stage that writes no document', () => {
     const draft = resolveCrystallisingDraft({
       row: {
         stage: 'task-creation',
@@ -148,7 +156,19 @@ describe('resolveCrystallisingDraft', () => {
     expect(draft).toBeUndefined()
   })
 
-  it('extracts level-two heading titles ignoring headings inside fenced code blocks', () => {
+  it('leaves a heading inside a code sample out of the section titles', () => {
+    const draft = resolveCrystallisingDraft({
+      row: AGENT_WRITING_ANSWERS,
+      activeDocument: {
+        ...ARCHITECTURE_DOCUMENT,
+        markdown: '## Scope\n\n```md\n## Not a section, a code sample\n```',
+      },
+    })
+
+    expect(draft?.sectionTitles).toStrictEqual(['Scope'])
+  })
+
+  it('leaves a heading that has no words out of the section titles', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
       activeDocument: {
@@ -160,7 +180,7 @@ describe('resolveCrystallisingDraft', () => {
     expect(draft?.sectionTitles).toStrictEqual(['One real section'])
   })
 
-  it('reads section titles as an empty outline when the artefact has no markdown yet', () => {
+  it('returns no section titles while the document is empty', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
       activeDocument: { ...ARCHITECTURE_DOCUMENT, markdown: '' },

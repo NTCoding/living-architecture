@@ -8,6 +8,16 @@ export class MissingWorkspaceElementError extends Error {
   }
 }
 
+export function requiredElement<T extends Element>(
+  element: T | null | undefined,
+  label: string,
+): T {
+  if (element === undefined || element === null) {
+    throw new MissingWorkspaceElementError(label)
+  }
+  return element
+}
+
 export const VISIBLE_MESSAGE_HEIGHT = 68
 export const TRUNCATED_MESSAGE_HEIGHT = 400
 export const ELEMENT_HEIGHT_DESCRIPTORS = (['scrollHeight', 'clientHeight'] as const).map(

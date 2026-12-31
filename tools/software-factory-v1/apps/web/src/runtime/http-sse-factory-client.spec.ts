@@ -110,7 +110,7 @@ describe('HttpSseFactoryClient reads', () => {
     expect(inbox.unreadCount).toBe(0)
   })
 
-  it('reads runtime environment, agent mode, last-seen timestamp', async () => {
+  it('reads the runtime report of a run that has seen an agent', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
@@ -129,7 +129,7 @@ describe('HttpSseFactoryClient reads', () => {
     })
   })
 
-  it('reads a run that has seen no agent yet', async () => {
+  it('reads the runtime report of a run that has seen no agent yet', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
@@ -148,17 +148,23 @@ describe('HttpSseFactoryClient reads', () => {
     })
   })
 
-  it('rejects a runtime answer it cannot read', async () => {
+  it('rejects a runtime report from an environment it does not know', async () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
       jsonResponse({ environment: 'unknown', agentMode: 'pi', agentLastSeenAt: null }),
     )
+
     await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)
+  })
+
+  it('rejects a runtime report whose agentLastSeenAt is not a moment', async () => {
+    const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
       jsonResponse({ environment: 'sandbox', agentMode: 'pi', agentLastSeenAt: 'yesterday' }),
     )
+
     await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)
   })
 

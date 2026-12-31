@@ -2,11 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import {
-  WORKING_INDICATOR_VARIANTS,
-  WorkingIndicator,
-  type WorkingIndicatorVariant,
-} from './index'
+import { WORKING_INDICATOR_VARIANTS, WorkingIndicator, type WorkingIndicatorVariant } from './index'
 
 const ANIMATED_CLASS: Readonly<Record<WorkingIndicatorVariant, string>> = {
   orbit: 'cad-work-orbit-dot',
@@ -46,14 +42,16 @@ function animationSeconds(className: string): number {
 }
 
 describe('WorkingIndicator', () => {
-  it('renders the label with every variant', () => {
-    for (const variant of WORKING_INDICATOR_VARIANTS) {
-      const view = render(<WorkingIndicator variant={variant} label="Writing the draft" />)
+  it.each(WORKING_INDICATOR_VARIANTS)('shows its label beside the %s variant', (variant) => {
+    render(<WorkingIndicator variant={variant} label="Writing the draft" />)
 
-      expect(screen.getByText('Writing the draft')).toBeInTheDocument()
-      expect(view.container.querySelector(`.${ANIMATED_CLASS[variant]}`)).not.toBeNull()
-      view.unmount()
-    }
+    expect(screen.getByText('Writing the draft')).toBeInTheDocument()
+  })
+
+  it.each(WORKING_INDICATOR_VARIANTS)('draws the moving part of the %s variant', (variant) => {
+    const view = render(<WorkingIndicator variant={variant} label="Writing the draft" />)
+
+    expect(view.container.querySelector(`.${ANIMATED_CLASS[variant]}`)).not.toBeNull()
   })
 
   it('falls back to the cube when no variant is chosen', () => {
@@ -62,7 +60,7 @@ describe('WorkingIndicator', () => {
     expect(view.container.querySelector('.cad-work-cube-face')).not.toBeNull()
   })
 
-  it('sets animation cycle durations between 1s through 1.8s across all variants', () => {
+  it('runs one cycle of every variant in 1s to 1.8s', () => {
     for (const variant of WORKING_INDICATOR_VARIANTS) {
       const seconds = animationSeconds(ANIMATED_CLASS[variant])
 

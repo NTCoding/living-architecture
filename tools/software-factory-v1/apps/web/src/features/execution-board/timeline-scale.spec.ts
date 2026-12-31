@@ -25,23 +25,23 @@ function mustSegment(
 }
 
 describe('formatDuration', () => {
-  it('writes seconds alone when duration is under a minute', () => {
+  it('writes a duration under a minute in seconds', () => {
     expect(formatDuration(0)).toBe('0s')
     expect(formatDuration(45)).toBe('45s')
   })
 
-  it('writes minutes alongside zero-padded seconds when duration reaches one minute', () => {
+  it('writes a duration from one minute on in minutes and two-digit seconds', () => {
     expect(formatDuration(2622)).toBe('43m 42s')
     expect(formatDuration(60)).toBe('1m 00s')
   })
 })
 
 describe('buildTimeScaleTicks', () => {
-  it('builds minute ticks spanning from zero to total duration', () => {
+  it('ticks a run of 43m 42s every ten minutes from 00m to 44m', () => {
     expect(buildTimeScaleTicks(2622)).toStrictEqual(['00m', '10m', '20m', '30m', '40m', '44m'])
   })
 
-  it('keeps short runs in seconds', () => {
+  it('ticks a run of two minutes every 30 seconds', () => {
     expect(buildTimeScaleTicks(120)).toStrictEqual(['00s', '30s', '60s', '90s', '120s'])
   })
 
@@ -62,6 +62,25 @@ describe('buildTimeScaleTicks', () => {
     expect(buildTimeScaleTicks(0)).toStrictEqual(['00m'])
   })
 })
+
+function segmentsOfOnePendingStep() {
+  return buildGanttSegments([
+    buildStep({
+      step: 'setup',
+      label: 'Setup',
+      durationSeconds: 60,
+      isAnomaly: false,
+      status: 'completed',
+    }),
+    buildStep({
+      step: 'human-review',
+      label: 'Human',
+      durationSeconds: 0,
+      isAnomaly: false,
+      status: 'pending',
+    }),
+  ])
+}
 
 describe('buildGanttSegments', () => {
   it('grows each bar in proportion to its duration', () => {
@@ -86,26 +105,12 @@ describe('buildGanttSegments', () => {
     expect(mustSegment(segments, 'ai-review').growFactor).toBeCloseTo(96.77, 2)
   })
 
-  it('keeps a pending step visible without stealing its share from the measured steps', () => {
-    const segments = buildGanttSegments([
-      buildStep({
-        step: 'setup',
-        label: 'Setup',
-        durationSeconds: 60,
-        isAnomaly: false,
-        status: 'completed',
-      }),
-      buildStep({
-        step: 'human-review',
-        label: 'Human',
-        durationSeconds: 0,
-        isAnomaly: false,
-        status: 'pending',
-      }),
-    ])
+  it('gives a pending step 6% of the width', () => {
+    expect(mustSegment(segmentsOfOnePendingStep(), 'human-review').growFactor).toBe(6)
+  })
 
-    expect(mustSegment(segments, 'setup').growFactor).toBe(94)
-    expect(mustSegment(segments, 'human-review').growFactor).toBe(6)
+  it('gives the measured steps the other 94% of the width', () => {
+    expect(mustSegment(segmentsOfOnePendingStep(), 'setup').growFactor).toBe(94)
   })
 
   it('shares the pending space between every step that has not started', () => {
@@ -129,29 +134,27 @@ describe('buildGanttSegments', () => {
     expect(segments.map((segment) => segment.growFactor)).toStrictEqual([3, 3])
   })
 
-  it('assigns semantic tones by step status or 20-minute duration threshold', () => {
+  it.each([
+    { situation: 'completed step', status: 'completed', durationSeconds: 60, tone: 'teal' },
+    { situation: 'running step', status: 'running', durationSeconds: 60, tone: 'cobalt' },
+    {
+      situation: 'completed step that took over 20 minutes',
+      status: 'completed',
+      durationSeconds: 1500,
+      tone: 'amber',
+    },
+    { situation: 'suspended step', status: 'suspended', durationSeconds: 60, tone: 'crimson' },
+    { situation: 'pending step', status: 'pending', durationSeconds: 0, tone: 'neutral' },
+  ] as const)('gives a $situation the tone $tone', ({ status, durationSeconds, tone }) => {
     const segments = buildGanttSegments([
-      buildStep({
-        step: 'setup',
-        label: 'Setup',
-        durationSeconds: 60,
-        isAnomaly: false,
-        status: 'completed',
-      }),
-      buildStep({
-        step: 'plan',
-        label: 'Plan',
-        durationSeconds: 60,
-        isAnomaly: false,
-        status: 'running',
-      }),
-      buildStep({
-        step: 'implement',
-        label: 'Implement',
-        durationSeconds: 1500,
-        isAnomaly: false,
-        status: 'completed',
-      }),
+      buildStep({ step: 'setup', label: 'Setup', durationSeconds, isAnomaly: false, status }),
+    ])
+
+    expect(mustSegment(segments, 'setup').tone).toBe(tone)
+  })
+
+  it('gives an anomalous step the tone crimson', () => {
+    const segments = buildGanttSegments([
       buildStep({
         step: 'create-pr',
         label: 'PR',
@@ -159,29 +162,8 @@ describe('buildGanttSegments', () => {
         isAnomaly: true,
         status: 'anomaly',
       }),
-      buildStep({
-        step: 'ai-review',
-        label: 'AI Review',
-        durationSeconds: 60,
-        isAnomaly: false,
-        status: 'suspended',
-      }),
-      buildStep({
-        step: 'human-review',
-        label: 'Human',
-        durationSeconds: 0,
-        isAnomaly: false,
-        status: 'pending',
-      }),
     ])
 
-    expect(segments.map((segment) => [segment.step.step, segment.tone])).toStrictEqual([
-      ['setup', 'teal'],
-      ['plan', 'cobalt'],
-      ['implement', 'amber'],
-      ['create-pr', 'crimson'],
-      ['ai-review', 'crimson'],
-      ['human-review', 'neutral'],
-    ])
+    expect(mustSegment(segments, 'create-pr').tone).toBe('crimson')
   })
 })

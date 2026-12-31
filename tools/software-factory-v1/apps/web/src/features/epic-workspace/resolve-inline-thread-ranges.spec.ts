@@ -48,8 +48,26 @@ function makeThread(
   }
 }
 
+const PRODUCT_DECISION = TEST_SCHEMA.node('doc', null, [
+  TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('2. Product Decision')]),
+  TEST_SCHEMA.node('paragraph', null, [
+    TEST_SCHEMA.text(
+      'The Living Architecture Software Factory adopts Living CAD: static precision drafting chrome.',
+    ),
+  ]),
+])
+
+function passageTexts(
+  doc: typeof PRODUCT_DECISION,
+  threads: readonly CommentThreadSnapshot[],
+): readonly string[] {
+  return resolveInlineThreadRanges(doc, threads).map((range) =>
+    doc.textBetween(range.from, range.to),
+  )
+}
+
 describe('resolveInlineThreadRanges', () => {
-  it('picks the occurrence matching prefix, suffix, heading path when text repeats', () => {
+  it('finds the occurrence whose surrounding text matches the comment when the quote repeats', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('1. Overview')]),
       TEST_SCHEMA.node('paragraph', null, [
@@ -74,7 +92,7 @@ describe('resolveInlineThreadRanges', () => {
     expect(ranges[0]?.from).toBeGreaterThan(50)
   })
 
-  it('drops overlapping ranges rather than producing split highlights', () => {
+  it('leaves out a comment whose passage overlaps the passage of an earlier comment', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('paragraph', null, [
         TEST_SCHEMA.text('paired with refractive frosted glass panels and flow topology.'),
@@ -89,7 +107,7 @@ describe('resolveInlineThreadRanges', () => {
     expect(ranges.map((range) => range.threadId)).toStrictEqual(['T-01'])
   })
 
-  it('assigns separate occurrences to two threads quoting the same repeated string', () => {
+  it('gives two comments that quote the same repeated words an occurrence each', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('Alpha repeated token here.')]),
       TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('Beta repeated token there.')]),
@@ -103,26 +121,6 @@ describe('resolveInlineThreadRanges', () => {
     expect(ranges).toHaveLength(2)
     expect(ranges[0]?.from).not.toBe(ranges[1]?.from)
   })
-})
-
-describe('groupHighlightRanges', () => {
-  const PRODUCT_DECISION = TEST_SCHEMA.node('doc', null, [
-    TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('2. Product Decision')]),
-    TEST_SCHEMA.node('paragraph', null, [
-      TEST_SCHEMA.text(
-        'The Living Architecture Software Factory adopts Living CAD: static precision drafting chrome.',
-      ),
-    ]),
-  ])
-
-  function passageTexts(
-    doc: typeof PRODUCT_DECISION,
-    threads: readonly CommentThreadSnapshot[],
-  ): readonly string[] {
-    return resolveInlineThreadRanges(doc, threads).map((range) =>
-      doc.textBetween(range.from, range.to),
-    )
-  }
 
   it('gives two comments that name one passage the same way the same single passage', () => {
     const ranges = resolveInlineThreadRanges(PRODUCT_DECISION, [
@@ -140,28 +138,7 @@ describe('groupHighlightRanges', () => {
     ).toStrictEqual(['Living CAD'])
   })
 
-  it('merges overlapping thread highlights ordering open threads ahead of resolved ones', () => {
-    const threads = [
-      makeThread('T-23', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
-      {
-        ...makeThread('T-09', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
-        status: 'resolved' as const,
-      },
-      makeThread('T-08', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
-    ]
-    const highlighted = groupHighlightRanges(
-      resolveInlineThreadRanges(PRODUCT_DECISION, threads),
-      threads,
-    )
-
-    expect(highlighted).toHaveLength(1)
-    expect(highlighted[0]?.threadIds).toStrictEqual(['T-08', 'T-23', 'T-09'])
-    expect(PRODUCT_DECISION.textBetween(highlighted[0]?.from ?? 0, highlighted[0]?.to ?? 0)).toBe(
-      'Living CAD',
-    )
-  })
-
-  it('lets the surroundings decide the occurrence even when another comment quotes first', () => {
+  it('finds the occurrence its surrounding text describes even when another comment comes first', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('Alpha token in the first line.')]),
       TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('Beta token in the second line.')]),
@@ -197,18 +174,15 @@ describe('groupHighlightRanges', () => {
     expect(ranges).toStrictEqual([{ threadId: 'T-01', from: 7, to: 62 }])
   })
 
-  it('leaves a comment whose passage is gone out of the highlights rather than guessing one', () => {
+  it('leaves out a comment whose passage is gone from the document', () => {
     const ranges = resolveInlineThreadRanges(PRODUCT_DECISION, [
       makeThread('T-02', 'amber pulsing badge in the left rail'),
     ])
 
     expect(ranges).toStrictEqual([])
-    expect(groupHighlightRanges(ranges, [makeThread('T-02', 'amber pulsing badge')])).toStrictEqual(
-      [],
-    )
   })
 
-  it('reads a comment on a heading out of the heading itself', () => {
+  it('finds a passage inside a heading', () => {
     expect(
       passageTexts(PRODUCT_DECISION, [
         makeThread('T-13', 'Product Decision', { headingPath: '2. Product Decision' }),
@@ -216,15 +190,15 @@ describe('groupHighlightRanges', () => {
     ).toStrictEqual(['Product Decision'])
   })
 
-  it('finds no passage when the document has no comments at all', () => {
+  it('returns no range when the document has no comments', () => {
     expect(resolveInlineThreadRanges(PRODUCT_DECISION, [])).toStrictEqual([])
   })
 
-  it('ignores a comment that quotes nothing', () => {
+  it('leaves out a comment that quotes nothing', () => {
     expect(resolveInlineThreadRanges(PRODUCT_DECISION, [makeThread('T-01', '')])).toStrictEqual([])
   })
 
-  it('reads the text of a passage nested inside another block', () => {
+  it('finds a passage nested inside another block', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('1. Overview')]),
       TEST_SCHEMA.node('quote', null, [
@@ -235,7 +209,7 @@ describe('groupHighlightRanges', () => {
     expect(passageTexts(doc, [makeThread('T-01', 'Quoted words')])).toStrictEqual(['Quoted words'])
   })
 
-  it('counts a section of a section as the place the comment names', () => {
+  it('finds a passage whose heading path names a section inside a section', () => {
     const doc = TEST_SCHEMA.node('doc', null, [
       TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('1. Overview')]),
       TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('Signal rules sit under overview.')]),
@@ -246,5 +220,42 @@ describe('groupHighlightRanges', () => {
         makeThread('T-02', 'Signal rules', { headingPath: '1. Overview > Signal Rules' }),
       ]),
     ).toStrictEqual(['Signal rules'])
+  })
+})
+
+describe('groupHighlightRanges', () => {
+  const THREADS_ON_ONE_PASSAGE: readonly CommentThreadSnapshot[] = [
+    makeThread('T-23', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
+    {
+      ...makeThread('T-09', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
+      status: 'resolved',
+    },
+    makeThread('T-08', 'Living CAD', { prefix: 'adopts ', suffix: ': static' }),
+  ]
+
+  it('returns one highlight for three comments on the same passage', () => {
+    const highlights = groupHighlightRanges(
+      resolveInlineThreadRanges(PRODUCT_DECISION, THREADS_ON_ONE_PASSAGE),
+      THREADS_ON_ONE_PASSAGE,
+    )
+
+    expect(
+      highlights.map((highlight) => PRODUCT_DECISION.textBetween(highlight.from, highlight.to)),
+    ).toStrictEqual(['Living CAD'])
+  })
+
+  it('lists the open threads of a highlight before the resolved ones', () => {
+    const highlights = groupHighlightRanges(
+      resolveInlineThreadRanges(PRODUCT_DECISION, THREADS_ON_ONE_PASSAGE),
+      THREADS_ON_ONE_PASSAGE,
+    )
+
+    expect(highlights.map((highlight) => highlight.threadIds)).toStrictEqual([
+      ['T-08', 'T-23', 'T-09'],
+    ])
+  })
+
+  it('returns no highlight when no comment has a passage', () => {
+    expect(groupHighlightRanges([], [makeThread('T-02', 'amber pulsing badge')])).toStrictEqual([])
   })
 })

@@ -20,37 +20,54 @@ function railRow(
   }
 }
 
-const AGENT_PHASES: readonly PlanningStagePhase[] = [
-  { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' },
-  { status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' },
-]
+const AGENT_WRITES_FIRST_DRAFT: PlanningStagePhase = {
+  status: 'preparing',
+  preparation: 'first-draft',
+  waitingOn: 'agent',
+}
 
-const PHASES_WITHOUT_AGENT_WORK: readonly (PlanningStagePhase | undefined)[] = [
-  { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
-  { status: 'drafting' },
-  undefined,
-]
+const AGENT_PREPARES_QUESTIONS: PlanningStagePhase = {
+  status: 'preparing',
+  preparation: 'questionnaire',
+  waitingOn: 'agent',
+}
+
+const READER_ANSWERS_QUESTIONS: PlanningStagePhase = {
+  status: 'preparing',
+  preparation: 'questionnaire',
+  waitingOn: 'you',
+}
 
 describe('resolveAgentPreparing', () => {
-  it('finds the agent working in every preparing phase it waits on itself for', () => {
-    expect(
-      AGENT_PHASES.map((phase) => resolveAgentPreparing(railRow('current', phase))),
-    ).toStrictEqual(AGENT_PHASES)
+  it('returns the phase while the agent writes the first draft', () => {
+    expect(resolveAgentPreparing(railRow('current', AGENT_WRITES_FIRST_DRAFT))).toStrictEqual(
+      AGENT_WRITES_FIRST_DRAFT,
+    )
   })
 
-  it('finds no agent work while it waits on you, while drafting, or with no phase', () => {
-    expect(
-      PHASES_WITHOUT_AGENT_WORK.map((phase) => resolveAgentPreparing(railRow('current', phase))),
-    ).toStrictEqual([undefined, undefined, undefined])
+  it('returns the phase while the agent prepares the questions', () => {
+    expect(resolveAgentPreparing(railRow('current', AGENT_PREPARES_QUESTIONS))).toStrictEqual(
+      AGENT_PREPARES_QUESTIONS,
+    )
   })
 
-  it('finds no agent work on a stage that is not current, or with no selected row', () => {
-    const rows: readonly PlanningStageRailRow[] = [
-      railRow('complete', { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }),
-      railRow('locked', { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }),
-    ]
+  it('returns undefined while the questions wait for the reader', () => {
+    expect(resolveAgentPreparing(railRow('current', READER_ANSWERS_QUESTIONS))).toBeUndefined()
+  })
 
-    expect(rows.map((row) => resolveAgentPreparing(row))).toStrictEqual([undefined, undefined])
+  it('returns undefined once the draft is written', () => {
+    expect(resolveAgentPreparing(railRow('current', { status: 'drafting' }))).toBeUndefined()
+  })
+
+  it('returns undefined for a stage that has no phase', () => {
+    expect(resolveAgentPreparing(railRow('current', undefined))).toBeUndefined()
+  })
+
+  it.each(['complete', 'locked'] as const)('returns undefined for a %s stage', (state) => {
+    expect(resolveAgentPreparing(railRow(state, AGENT_WRITES_FIRST_DRAFT))).toBeUndefined()
+  })
+
+  it('returns undefined when no stage is selected', () => {
     expect(resolveAgentPreparing(undefined)).toBeUndefined()
   })
 })

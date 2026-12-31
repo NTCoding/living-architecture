@@ -3,6 +3,26 @@ import { describe, expect, it } from 'vitest'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
 
+const DRAFT_PULL_REQUEST: FactoryMilestoneTicketsData['changeRequests'][number] = {
+  number: 99,
+  title: 'Draft PR',
+  state: 'open',
+  isDraft: true,
+  url: 'https://example.test/pr/99',
+  linkedTicketNumbers: [501],
+  reviewDecision: 'changes-requested',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+
+const TICKET_WITHOUT_MILESTONE: FactoryMilestoneTicketsData['unassignedTickets'][number] = {
+  number: 501,
+  title: 'Orphan issue',
+  state: 'open',
+  url: 'https://example.test/issues/501',
+  labels: [],
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+
 function ticketsData(
   availability: FactoryMilestoneTicketsData['availability'],
 ): FactoryMilestoneTicketsData {
@@ -21,7 +41,34 @@ function renderPanel(availability: FactoryMilestoneTicketsData['availability']):
 }
 
 describe('MilestoneTicketsPanel', () => {
-  it('places tracker status beside its summary counts inside a glass panel card', () => {
+  it('says the milestones and issues are loading while they load', () => {
+    render(<MilestoneTicketsPanel data={undefined} loading />)
+
+    expect(screen.getByText('LOADING GITHUB MILESTONES & ISSUES…')).toBeInTheDocument()
+  })
+
+  it('says why GitHub is unavailable in an alert', () => {
+    renderPanel({ status: 'unavailable', reason: 'gh auth required' })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('gh auth required')
+  })
+
+  it('lists a ticket that belongs to no milestone while GitHub is unavailable', () => {
+    render(
+      <MilestoneTicketsPanel
+        loading={false}
+        data={{
+          ...ticketsData({ status: 'unavailable', reason: 'gh auth required' }),
+          changeRequests: [DRAFT_PULL_REQUEST],
+          unassignedTickets: [TICKET_WITHOUT_MILESTONE],
+        }}
+      />,
+    )
+
+    expect(screen.getByText('Orphan issue')).toBeInTheDocument()
+  })
+
+  it('draws the tracker status on the same glass panel as its counts', () => {
     renderPanel({ status: 'available' })
 
     const status = screen.getByText('GITHUB ISSUE TRACKER · CONNECTED')
@@ -42,7 +89,7 @@ describe('MilestoneTicketsPanel', () => {
     )
   })
 
-  it('keeps the degraded tracker status on the same card as its counts', () => {
+  it('reads the degraded tracker status in one line with its counts', () => {
     renderPanel({ status: 'unavailable', reason: 'gh auth required' })
 
     const status = screen.getByText('GITHUB · DEGRADED')

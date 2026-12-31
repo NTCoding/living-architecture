@@ -27,7 +27,9 @@ function railRow(overrides: RailRowOverrides): PlanningStageRailRow {
     agentWork: 'Designs the components and records the confirmations.',
     state: overrides.state ?? 'current',
     documentType:
-      overrides.producesNoDocument === true ? undefined : (overrides.documentType ?? 'architecture'),
+      overrides.producesNoDocument === true
+        ? undefined
+        : (overrides.documentType ?? 'architecture'),
     phase: overrides.noPhase === true ? undefined : (overrides.phase ?? DRAFTING),
   }
 }
@@ -47,7 +49,7 @@ function renderGateBar(
     openCommentCount = 0,
     busy = false,
     errorMessage = undefined,
-    onApprove = () => {},
+    onApprove = vi.fn(),
   }: RenderGateBarOptions = {},
 ): void {
   render(
@@ -81,35 +83,65 @@ const PREPARING_FIRST_DRAFT: PlanningStagePhase = {
 }
 
 const DRAFTING: PlanningStagePhase = { status: 'drafting' }
-const ALL_PHASES: readonly PlanningStagePhase[] = [
-  PREPARING_QUESTIONNAIRE,
-  PREPARING_ANSWERS,
-  PREPARING_FIRST_DRAFT,
-  DRAFTING,
-]
+
+const PREPARING_ROWS = [
+  { moment: 'waits for your answers', row: railRow({ phase: PREPARING_QUESTIONNAIRE }) },
+  {
+    moment: 'waits for the agent to read your answers',
+    row: railRow({ phase: PREPARING_ANSWERS }),
+  },
+  { moment: 'waits for the first draft', row: railRow({ phase: PREPARING_FIRST_DRAFT }) },
+] as const
+
+const ROWS_OF_EVERY_PHASE = [
+  {
+    moment: 'waits for your answers',
+    row: railRow({ phase: PREPARING_QUESTIONNAIRE, state: 'locked' }),
+  },
+  {
+    moment: 'waits for the agent to read your answers',
+    row: railRow({ phase: PREPARING_ANSWERS, state: 'locked' }),
+  },
+  {
+    moment: 'waits for the first draft',
+    row: railRow({ phase: PREPARING_FIRST_DRAFT, state: 'locked' }),
+  },
+  { moment: 'is drafting', row: railRow({ phase: DRAFTING }) },
+  { moment: 'has no phase', row: railRow({ noPhase: true, state: 'locked' }) },
+] as const
 
 describe('StageGateBar', () => {
-  it('renders stage signal, document filename, APPROVE control in one row', () => {
+  it('reads the number, the name, the phase of the stage', () => {
     renderGateBar(railRow({ phase: DRAFTING }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · DRAFTING')).toBeInTheDocument()
+  })
+
+  it('names the file of the document the stage writes', () => {
+    renderGateBar(railRow({ phase: DRAFTING }))
+
     expect(screen.getByText('architecture.md')).toBeInTheDocument()
+  })
+
+  it('offers APPROVE during the drafting phase', () => {
+    renderGateBar(railRow({ phase: DRAFTING }))
+
     expect(screen.getByRole('button', { name: 'APPROVE' })).toBeEnabled()
   })
 
-  it('formats active phase using the provided stageCount denominator', () => {
+  it('counts the stages it is given', () => {
     renderGateBar(railRow({ phase: PREPARING_QUESTIONNAIRE }), { stageCount: 3 })
 
     expect(screen.getByText('STAGE 4 OF 3 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
   })
 
-  it('says nothing about a phase on a stage that has none', () => {
+  it('names no phase on a stage that has none', () => {
     renderGateBar(railRow({ noPhase: true, producesNoDocument: true }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
   })
 
-  it('says nothing about a phase on a stage that writes no document, even with its gate open', () => {
+  it('names no phase on a stage that writes no document', () => {
     renderGateBar(
       railRow({
         stage: 'task-creation',
@@ -124,140 +156,97 @@ describe('StageGateBar', () => {
     expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
   })
 
-  it('renders stage signal in uniform accent colour across every stage phase', () => {
-    for (const phase of [...ALL_PHASES, undefined]) {
-      const view = render(
-        <StageGateBar
-          row={railRow({ phase, state: phase === DRAFTING ? 'current' : 'locked' })}
-          stageCount={8}
-          openCommentCount={0}
-          busy={false}
-          errorMessage={undefined}
-          onApprove={() => {}}
-        />,
-      )
-
-      expect(screen.getByText(/^STAGE 4 OF 8 · ARCHITECTURE/)).toHaveClass(
-        'text-[var(--cad-amber-ink)]',
-      )
-      view.unmount()
-    }
-  })
-
-  it('omits document filename alongside phase word on non-document stages', () => {
+  it('names no file on a stage that writes no document', () => {
     renderGateBar(railRow({ phase: DRAFTING, producesNoDocument: true }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
     expect(screen.queryByText(/\.md$/)).not.toBeInTheDocument()
   })
 
-  it('never claims the agent is working, whatever the stage is doing', () => {
-    for (const phase of [...ALL_PHASES, undefined]) {
-      const view = render(
-        <StageGateBar
-          row={railRow({ phase, state: phase === DRAFTING ? 'current' : 'locked' })}
-          stageCount={8}
-          openCommentCount={0}
-          busy={false}
-          errorMessage={undefined}
-          onApprove={() => {}}
-        />,
-      )
+  it.each(ROWS_OF_EVERY_PHASE)('draws the stage in amber ink while it $moment', ({ row }) => {
+    renderGateBar(row)
+
+    expect(screen.getByText(/^STAGE 4 OF 8 · ARCHITECTURE/)).toHaveClass(
+      'text-[var(--cad-amber-ink)]',
+    )
+  })
+
+  it.each(ROWS_OF_EVERY_PHASE)(
+    'does not claim the agent is working while the stage $moment',
+    ({ row }) => {
+      renderGateBar(row)
 
       expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
       expect(screen.queryByText(/working/iu)).not.toBeInTheDocument()
-      view.unmount()
-    }
-  })
+    },
+  )
 
-  it('names the phase the rail names, whatever the stage is doing', () => {
-    render(
-      <StageGateBar
-        row={railRow({ phase: PREPARING_ANSWERS })}
-        stageCount={8}
-        openCommentCount={0}
-        busy={false}
-        errorMessage={undefined}
-        onApprove={() => {}}
-      />,
-    )
+  it('reads PREPARING while the agent reads your answers', () => {
+    renderGateBar(railRow({ phase: PREPARING_ANSWERS }))
 
     expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
     expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
   })
 
-  it('sends the approval when you press APPROVE during the drafting phase', async () => {
+  it('calls onApprove once when the reader presses APPROVE', async () => {
     const user = userEvent.setup()
     const approvals = vi.fn()
-
-    renderGateBar(railRow({ phase: DRAFTING, documentType: 'delivery' }), {
-      onApprove: approvals,
-    })
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'delivery' }), { onApprove: approvals })
 
     await user.click(screen.getByRole('button', { name: 'APPROVE' }))
 
     expect(approvals).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no approval while the stage is still preparing', () => {
-    for (const phase of [PREPARING_QUESTIONNAIRE, PREPARING_ANSWERS, PREPARING_FIRST_DRAFT]) {
-      const view = render(
-        <StageGateBar
-          row={railRow({ phase })}
-          stageCount={8}
-          openCommentCount={0}
-          busy={false}
-          errorMessage={undefined}
-          onApprove={() => {}}
-        />,
-      )
+  it.each(PREPARING_ROWS)('offers no APPROVE button while the stage $moment', ({ row }) => {
+    renderGateBar(row)
 
-      expect(screen.queryByRole('button', { name: 'APPROVE' })).not.toBeInTheDocument()
-      view.unmount()
-    }
+    expect(screen.queryByRole('button', { name: 'APPROVE' })).not.toBeInTheDocument()
   })
 
-  it('disables approval explaining unresolved thread count in title tooltip', async () => {
+  it('disables APPROVE while a comment is open', () => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { openCommentCount: 2 })
+
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toBeDisabled()
+  })
+
+  it('does not call onApprove while a comment is open', async () => {
     const user = userEvent.setup()
     const approvals = vi.fn()
-
     renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), {
       openCommentCount: 2,
       onApprove: approvals,
     })
 
-    const approve = screen.getByRole('button', { name: 'APPROVE' })
-
-    expect(approve).toBeDisabled()
-    expect(approve).toHaveAttribute(
-      'title',
-      '2 open comments must be resolved before this draft can be approved.',
-    )
-
-    await user.click(approve)
+    await user.click(screen.getByRole('button', { name: 'APPROVE' }))
 
     expect(approvals).not.toHaveBeenCalled()
   })
 
-  it('counts a single open comment in the singular in the block title', () => {
-    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { openCommentCount: 1 })
+  it.each([
+    {
+      openCommentCount: 1,
+      reason: '1 open comment must be resolved before this draft can be approved.',
+    },
+    {
+      openCommentCount: 2,
+      reason: '2 open comments must be resolved before this draft can be approved.',
+    },
+  ])('explains the disabled APPROVE button with “$reason”', ({ openCommentCount, reason }) => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { openCommentCount })
 
-    expect(screen.getByRole('button', { name: 'APPROVE' })).toHaveAttribute(
-      'title',
-      '1 open comment must be resolved before this draft can be approved.',
-    )
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toHaveAttribute('title', reason)
   })
 
-  it('disables approval explaining concurrent transition in title tooltip', () => {
+  it('disables APPROVE while a stage transition is running', () => {
     renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { busy: true })
 
     const approve = screen.getByRole('button', { name: 'APPROVE' })
-
     expect(approve).toBeDisabled()
     expect(approve).toHaveAttribute('title', 'A stage transition is already running.')
   })
 
-  it('shows a failed transition in the bar without a permanent complaint line', () => {
+  it('shows why a stage transition failed', () => {
     renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), {
       errorMessage: 'The PRD approval checks failed.',
     })
@@ -265,7 +254,7 @@ describe('StageGateBar', () => {
     expect(screen.getByText('The PRD approval checks failed.')).toBeInTheDocument()
   })
 
-  it('shows nothing extra while a transition has not failed', () => {
+  it('shows no failure while no stage transition has failed', () => {
     renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }))
 
     expect(screen.getByRole('button', { name: 'APPROVE' })).toBeInTheDocument()

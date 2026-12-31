@@ -1,4 +1,3 @@
-import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -8,6 +7,7 @@ import {
   jsonResponse,
   stubFetch,
 } from '../runtime/__fixtures__/factory-client-fixtures'
+import { createMemoryStorage } from '../runtime/__fixtures__/memory-storage'
 import type { EventSourceLike } from '../runtime/factory-event-stream'
 import { HttpSseFactoryClient } from '../runtime/http-sse-factory-client'
 import { type StalePageReloadParts } from '../runtime/stale-page-reload'
@@ -20,19 +20,6 @@ class UnroutedRequestError extends Error {
   constructor(url: string) {
     super(`Expected the page to ask for a route the spec answers, got ${url}`)
     this.name = 'UnroutedRequestError'
-  }
-}
-
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
   }
 }
 
@@ -102,7 +89,17 @@ describe('FactoryApp reading an epic workspace from a factory that serves its ow
     vi.unstubAllGlobals()
   })
 
-  it('reloads the page once and never tells the person the epic is missing', async () => {
+  it('reloads the page once', async () => {
+    const watch = watchReloads()
+    stubFetch((call) => answerOf(call.url))
+
+    render(<FactoryApp client={clientOf(watch)} initialEntries={[`/epics/${EPIC_SLUG}`]} />)
+
+    await screen.findByText(STALE_PAGE_SENTENCE, {}, { timeout: 15_000 })
+    expect(watch.reloads).toHaveLength(1)
+  }, 20_000)
+
+  it('says the page is out of date rather than that the epic is missing', async () => {
     const watch = watchReloads()
     stubFetch((call) => answerOf(call.url))
 
@@ -111,11 +108,10 @@ describe('FactoryApp reading an epic workspace from a factory that serves its ow
     expect(
       await screen.findByText(STALE_PAGE_SENTENCE, {}, { timeout: 15_000 }),
     ).toBeInTheDocument()
-    expect(watch.reloads).toHaveLength(1)
     expect(screen.queryByRole('heading', { name: 'Epic not found' })).toBeNull()
   }, 20_000)
 
-  it('asks the person to reload when the tab that already reloaded meets the same page again', async () => {
+  it('does not reload again when a tab that already reloaded meets the same page', async () => {
     const watch = watchReloads()
     stubFetch((call) => answerOf(call.url))
 

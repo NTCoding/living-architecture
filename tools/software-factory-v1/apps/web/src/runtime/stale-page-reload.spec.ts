@@ -1,5 +1,6 @@
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryStorage } from './__fixtures__/memory-storage'
 import {
   browserStalePageReloadParts,
   reloadStalePageOnce,
@@ -7,19 +8,6 @@ import {
 } from './stale-page-reload'
 
 const THIRTY_SECONDS_MS = 30_000
-
-function createMemoryStorage(): KeyValueStorage {
-  const entries = new Map<string, string>()
-  return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value)
-    },
-    removeItem: (key) => {
-      entries.delete(key)
-    },
-  }
-}
 
 interface ReloadWatch {
   readonly parts: StalePageReloadParts
