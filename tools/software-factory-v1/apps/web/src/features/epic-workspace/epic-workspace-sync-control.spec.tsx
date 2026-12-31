@@ -77,7 +77,7 @@ describe('FactoryApp document sync control', () => {
     expect(await screen.findByRole('button', { name: 'Agent synced' })).toBeDisabled()
 
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
 
     expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
 
@@ -98,7 +98,7 @@ describe('FactoryApp document sync control', () => {
 
     await screen.findByRole('button', { name: 'Agent synced' })
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
 
     await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
 
@@ -117,7 +117,7 @@ describe('FactoryApp document sync control', () => {
 
     await screen.findByRole('button', { name: 'Agent synced' })
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
     await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
 
     await waitFor(() => {
@@ -139,7 +139,7 @@ describe('FactoryApp document sync control', () => {
 
     await screen.findByRole('button', { name: 'Agent synced' })
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
     await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
 
     await waitFor(() => {

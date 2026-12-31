@@ -1,6 +1,4 @@
-import { parseHeadingLine } from './markdown-codec'
-
-const CODE_FENCE_MARKER = '```'
+import { planningMarkdownTokenizer } from './planning-markdown-tokenizer'
 
 /** @riviere-role ui-state-hook */
 export interface DocumentHeading {
@@ -8,38 +6,29 @@ export interface DocumentHeading {
   readonly title: string
 }
 
-interface HeadingScan {
-  readonly insideCodeFence: boolean
-  readonly headings: readonly DocumentHeading[]
-}
-
-function scanHeadingLine(scan: HeadingScan, line: string): HeadingScan {
-  const trimmed = line.trim()
-  if (trimmed.startsWith(CODE_FENCE_MARKER)) {
-    return { insideCodeFence: !scan.insideCodeFence, headings: scan.headings }
-  }
-  const heading = scan.insideCodeFence ? undefined : parseHeadingLine(trimmed)
-  if (heading === undefined) {
-    return scan
-  }
-  return {
-    insideCodeFence: scan.insideCodeFence,
-    headings: [...scan.headings, { level: heading.level, title: heading.text }],
-  }
-}
-
 /**
  * @riviere-role ui-state-hook
- * The headings a planning document holds, in the order it holds them. The draft is drawn through
- * the markdown codec, so the outline reads its headings with the codec's own heading grammar and
- * cannot claim a heading the page does not draw.
+ * The headings a planning document holds, in the order it holds them. The outline reads them with
+ * the tokenizer the draft is drawn from, so it cannot claim a heading the page does not draw. A
+ * heading without any words has nothing to list.
  */
 export function readDocumentHeadings(markdown: string | undefined): readonly DocumentHeading[] {
   if (markdown === undefined) {
     return []
   }
-  const scan = markdown
-    .split('\n')
-    .reduce<HeadingScan>(scanHeadingLine, { insideCodeFence: false, headings: [] })
-  return scan.headings
+  const tokens = planningMarkdownTokenizer().parse(markdown, {})
+  return tokens
+    .flatMap((token, position) =>
+      token.type === 'heading_open'
+        ? [{ level: Number(token.tag.slice(1)), inline: tokens[position + 1]?.children ?? [] }]
+        : [],
+    )
+    .map(({ level, inline }) => ({
+      level,
+      title: inline
+        .map((part) => part.content)
+        .join('')
+        .trim(),
+    }))
+    .filter((heading) => heading.title.length > 0)
 }

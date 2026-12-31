@@ -62,8 +62,6 @@
   --cad-paper-card: rgba(255, 255, 255, 0.97);
   --cad-line: rgba(11, 22, 38, 0.12);
   --cad-line-soft: rgba(11, 22, 38, 0.07);
-  --cad-float-shadow: 0 22px 42px rgba(9, 21, 38, 0.2), 0 3px 8px rgba(9, 21, 38, 0.09);
-  --cad-band-surface: #e6ebf0;
   --cad-radius: 5px;
   --cad-radius-inner: 3px;
   --cad-blur: 20px;
@@ -231,36 +229,6 @@ body,
   background: rgba(217, 119, 6, 0.16);
 }
 
-.cad-comment-sheet {
-  background: var(--cad-paper-card);
-  box-shadow:
-    0 10px 22px rgba(9, 21, 38, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.cad-comment-float {
-  background: var(--cad-paper-card);
-  box-shadow: var(--cad-float-shadow);
-}
-
-.cad-comment-drawer {
-  background: var(--cad-paper-card);
-  box-shadow: var(--cad-float-shadow);
-}
-
-.cad-comment-inset {
-  background: var(--cad-band-surface);
-  box-shadow:
-    inset 0 2px 7px rgba(11, 22, 38, 0.16),
-    inset 2px 0 7px rgba(11, 22, 38, 0.12);
-}
-
-.cad-comment-tab {
-  background: var(--cad-paper-card);
-  border: 1px solid var(--cad-line);
-  border-bottom: 0;
-}
-
 .cad-tiptap-editor .ProseMirror {
   outline: none;
   font-family: var(--cad-font-sans);
@@ -273,7 +241,9 @@ body,
 .cad-tiptap-editor .ProseMirror h1,
 .cad-tiptap-editor .ProseMirror h2,
 .cad-tiptap-editor .ProseMirror h3,
-.cad-tiptap-editor .ProseMirror h4 {
+.cad-tiptap-editor .ProseMirror h4,
+.cad-tiptap-editor .ProseMirror h5,
+.cad-tiptap-editor .ProseMirror h6 {
   font-family: var(--cad-font-head);
   color: var(--cad-ink);
 }
@@ -312,6 +282,14 @@ body,
   font-weight: 600;
   line-height: 1.38;
   margin: 14px 0 6px;
+}
+
+.cad-tiptap-editor .ProseMirror h5,
+.cad-tiptap-editor .ProseMirror h6 {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 12px 0 4px;
 }
 
 /* The paper already pads the top of the document, so its first heading adds no margin of its own. */
@@ -356,6 +334,63 @@ body,
 
 .cad-tiptap-editor .ProseMirror li + li {
   margin-top: 12px;
+}
+
+.cad-tiptap-editor .ProseMirror li > ul,
+.cad-tiptap-editor .ProseMirror li > ol {
+  margin: 8px 0 0;
+}
+
+.cad-tiptap-editor .ProseMirror a {
+  color: var(--cad-blue-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A planning table is often wider than the page, so it scrolls inside its own frame. */
+.cad-tiptap-editor .ProseMirror .cad-table-scroll {
+  overflow-x: auto;
+  margin: 0 0 16px;
+  border: 1px solid var(--cad-line);
+  border-radius: var(--cad-radius);
+}
+
+.cad-tiptap-editor .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cad-tiptap-editor .ProseMirror th,
+.cad-tiptap-editor .ProseMirror td {
+  min-width: 132px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--cad-line-soft);
+}
+
+.cad-tiptap-editor .ProseMirror th {
+  font-weight: 600;
+  background: var(--cad-paper);
+}
+
+.cad-tiptap-editor .ProseMirror tr:last-child > td {
+  border-bottom: 0;
+}
+
+.cad-tiptap-editor .ProseMirror [data-alignment='center'] {
+  text-align: center;
+}
+
+.cad-tiptap-editor .ProseMirror [data-alignment='right'] {
+  text-align: right;
+}
+
+.cad-tiptap-editor .ProseMirror .selectedCell {
+  background: rgba(0, 102, 255, 0.08);
 }
 
 .cad-tiptap-editor .ProseMirror code {
@@ -660,8 +695,7 @@ body,
 }
 
 /* Liquid glass crystallising sheet. The shared home of the crystallising motion, used by the
-   CrystallisingSheet primitive in the workspace and by the liquid-crystallise surface of
-   /__mockups/working-animation-cad. */
+   CrystallisingSheet primitive in the workspace. */
 @keyframes cad-wait-caustic-wave {
   0% {
     transform: translateX(-110%) skewX(-18deg);
@@ -716,10 +750,6 @@ body,
   animation-delay: -0.7s;
 }
 
-.cad-wait-crystal-delay-3::after {
-  animation-delay: -1.05s;
-}
-
 .cad-wait-crystal-capsule {
   border-radius: var(--cad-radius);
   background-color: rgba(240, 247, 255, 0.86);
@@ -759,7 +789,7 @@ body,
 }
 
 /* CAD callout plate: the shared home of the double-rimmed acrylic plate, used by the comment
-   margin of the Epic Workspace and by option 03 of /__mockups/comment-section-cad. */
+   margin of the Epic Workspace. */
 .cad-callout-halo {
   position: relative;
   border-radius: var(--cad-radius);
@@ -1094,14 +1124,9 @@ body,
     0 12px 26px -10px rgba(0, 102, 255, 0.22);
 }
 
-.cad-type-o3-measure { max-width: 680px; }
 .cad-type-o3-h1 { font-family: var(--cad-font-head); font-size: 28px; font-weight: 700; line-height: 1.16; letter-spacing: -0.03em; }
-.cad-type-o3-h2 { font-family: var(--cad-font-head); font-size: 19px; font-weight: 700; line-height: 1.28; letter-spacing: -0.018em; }
-.cad-type-o3-h3 { font-family: var(--cad-font-head); font-size: 15.5px; font-weight: 600; line-height: 1.36; }
-.cad-type-o3-body { font-family: var(--cad-font-sans); font-size: 16px; font-weight: 400; line-height: 1.76; }
 .cad-type-o3-q { font-family: var(--cad-font-head); font-size: 15px; font-weight: 600; line-height: 1.42; }
 .cad-type-o3-answer { font-family: var(--cad-font-sans); font-size: 15px; font-weight: 400; line-height: 1.7; }
-.cad-type-o3-code { font-size: 13px; font-weight: 500; }
 
 @media (prefers-reduced-motion: reduce) {
   .cad-work-orbit-dot,

@@ -7,6 +7,7 @@ import type {
 import type { ReactElement } from 'react'
 import { EmptyState, type AgentSyncState } from '../../design-system/primitives'
 import { PlanningDocEditor, type DocumentSaveState } from './planning-doc-editor'
+import type { SavePlanningDraft } from './use-planning-draft'
 
 /** @riviere-role ui-component */
 export interface ActiveDocumentColumnProps {
@@ -18,11 +19,10 @@ export interface ActiveDocumentColumnProps {
   readonly saveState: DocumentSaveState
   readonly conflictMessage: string | undefined
   readonly expanded: boolean
-  readonly notifyRequest: number
   readonly onNotifyAgent: () => Promise<void> | void
   readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
   readonly onMarkDirty: () => void
-  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<boolean>
+  readonly onSaveMarkdown: SavePlanningDraft
   readonly onReloadLatest: () => Promise<void>
   readonly onStartCommentThread: (anchor: TextPassageAnchor) => void
   readonly onSelectThread: (threadId: string) => void
@@ -42,5 +42,11 @@ export function renderActiveDocumentColumn(
       />
     )
   }
-  return <PlanningDocEditor document={activeDocument} {...props} />
+  return (
+    <PlanningDocEditor
+      key={`${activeDocument.epicSlug}:${activeDocument.docType}`}
+      document={activeDocument}
+      {...props}
+    />
+  )
 }

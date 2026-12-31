@@ -8,21 +8,23 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { EditorContent, Extension, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { AgentSyncState } from '../../design-system/primitives'
 import { copyDraftToClipboard } from './clipboard'
 import { DocumentCrownHeader, documentWidthClass } from './document-crown-header'
-import { extractCrownDocumentText, serializeCrownDocumentText } from './document-crown-text'
+import { extractCrownDocumentText } from './document-crown-text'
 import { readDocumentHeadings } from './document-outline'
 import { DraftConflictNotice } from './draft-conflict-notice'
-import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
 import { readPassageTops, revealInWorkspaceSeat } from './passage-alignment'
 import { PassageCommentChip, type PassageCommentChipPlacement } from './passage-comment-chip'
 import { planningDocumentFileName } from './planning-document-labels'
+import { planningEditorExtensions } from './planning-editor-extensions'
 import { resolveInlineThreadRanges, groupHighlightRanges } from './resolve-inline-thread-ranges'
+import { usePlanningDraft, type SavePlanningDraft } from './use-planning-draft'
 
 type TipTapEditor = NonNullable<ReturnType<typeof useEditor>>
+
+const CHIP_GAP_BELOW_SELECTION = 8
 
 /** @riviere-role ui-component */
 export type DocumentSaveState = 'saved' | 'dirty' | 'saving' | 'conflict'
@@ -38,11 +40,10 @@ export interface PlanningDocEditorProps {
   readonly saveState: DocumentSaveState
   readonly conflictMessage: string | undefined
   readonly expanded: boolean
-  readonly notifyRequest: number
   readonly onNotifyAgent: () => Promise<void> | void
   readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
   readonly onMarkDirty: () => void
-  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<boolean>
+  readonly onSaveMarkdown: SavePlanningDraft
   readonly onReloadLatest: () => Promise<void>
   readonly onStartCommentThread: (anchor: TextPassageAnchor) => void
   readonly onSelectThread: (threadId: string) => void
@@ -61,7 +62,7 @@ export interface PassageCommentTarget {
 }
 
 const HIGHLIGHT_PLUGIN_KEY = new PluginKey('cadInlineThreadHighlights')
-const DRAWN_HEADING_SELECTOR = 'h1, h2, h3, h4'
+const DRAWN_HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6'
 
 function highlightDecorations(doc: ProseMirrorNode, config: HighlightConfig): DecorationSet {
   const ranges = resolveInlineThreadRanges(doc, config.threads)
@@ -149,7 +150,6 @@ export function PlanningDocEditor({
   saveState,
   conflictMessage,
   expanded,
-  notifyRequest,
   onNotifyAgent,
   onPassageTopsChange,
   onMarkDirty,
@@ -163,7 +163,8 @@ export function PlanningDocEditor({
     () => extractCrownDocumentText(document.markdown, document.title),
     [document.markdown, document.title],
   )
-  const [draftMarkdown, setDraftMarkdown] = useState(document.markdown)
+  const draft = usePlanningDraft(document, onSaveMarkdown)
+  const { opened, save: saveDraft } = draft
   const [commentChip, setCommentChip] = useState<PassageCommentChipPlacement | undefined>(undefined)
   const [editorSurface, setEditorSurface] = useState<HTMLDivElement | null>(null)
   // The outline reads the body markdown the editor is drawn from, so an entry can only name a
@@ -172,10 +173,6 @@ export function PlanningDocEditor({
     () => readDocumentHeadings(crownText.bodyMarkdown),
     [crownText.bodyMarkdown],
   )
-  const suppressUpdateRef = useRef(false)
-  const extractedHeadingTitleRef = useRef(crownText.extractedHeadingTitle)
-  extractedHeadingTitleRef.current = crownText.extractedHeadingTitle
-  const answeredNotifyRef = useRef(notifyRequest)
   const acknowledgedNoticeIdsRef = useRef(new Set<string>())
   const highlightConfigRef = useRef<HighlightConfig>({
     threads: inlineThreads,
@@ -198,47 +195,40 @@ export function PlanningDocEditor({
     const editorOrigin = activeEditor.view.dom.getBoundingClientRect()
     setCommentChip({
       anchor: target.anchor,
-      top: endOfSelection.bottom - editorOrigin.top + 4,
+      top: endOfSelection.bottom - editorOrigin.top + CHIP_GAP_BELOW_SELECTION,
       left: endOfSelection.right - editorOrigin.left + 4,
     })
   }, [])
 
   const extensions = useMemo(
-    () => [StarterKit, createInlineHighlightExtension(highlightConfigRef)],
+    () => [...planningEditorExtensions(), createInlineHighlightExtension(highlightConfigRef)],
     [],
   )
 
   const editor = useEditor({
     extensions,
-    content: markdownToHtml(crownText.bodyMarkdown),
+    content: opened.body.content,
     onUpdate({ editor: updatedEditor }) {
-      if (suppressUpdateRef.current) {
-        return
+      if (draft.edit(updatedEditor.getJSON())) {
+        onMarkDirty()
       }
-      const nextBody = htmlToMarkdown(updatedEditor.getHTML())
-      setDraftMarkdown(serializeCrownDocumentText(nextBody, extractedHeadingTitleRef.current))
-      onMarkDirty()
     },
     onSelectionUpdate({ editor: updatedEditor }) {
       syncCommentChip(updatedEditor)
     },
   })
 
-  const loadedDocKey = `${document.epicSlug}:${document.docType}:${document.revision}`
-  const lastLoadedKeyRef = useRef(loadedDocKey)
+  const drawnRef = useRef(opened)
 
   useEffect(() => {
-    if (lastLoadedKeyRef.current === loadedDocKey) {
+    if (editor === null || drawnRef.current === opened) {
       return
     }
-    lastLoadedKeyRef.current = loadedDocKey
-    setDraftMarkdown(document.markdown)
-    if (editor !== null) {
-      suppressUpdateRef.current = true
-      editor.commands.setContent(markdownToHtml(crownText.bodyMarkdown), false)
-      suppressUpdateRef.current = false
-    }
-  }, [loadedDocKey, document.markdown, crownText.bodyMarkdown, editor])
+    drawnRef.current = opened
+    const { from, to } = editor.state.selection
+    editor.commands.setContent(opened.body.content, false)
+    editor.commands.setTextSelection({ from, to })
+  }, [opened, editor])
 
   useEffect(() => {
     highlightConfigRef.current = { threads: inlineThreads, selectedThreadId }
@@ -285,30 +275,22 @@ export function PlanningDocEditor({
       return
     }
     const timer = window.setTimeout(() => {
-      void onSaveMarkdown(draftMarkdown, document.revision)
+      void saveDraft()
     }, 550)
     return () => {
       window.clearTimeout(timer)
     }
-  }, [saveState, draftMarkdown, document.revision, onSaveMarkdown])
-
-  useEffect(() => {
-    if (notifyRequest === answeredNotifyRef.current) {
-      return
-    }
-    answeredNotifyRef.current = notifyRequest
-    if (saveState !== 'dirty') {
-      return
-    }
-    void onSaveMarkdown(draftMarkdown, document.revision)
-  }, [notifyRequest, saveState, draftMarkdown, document.revision, onSaveMarkdown])
+  }, [saveState, draft.markdown, saveDraft])
 
   const fileName = planningDocumentFileName(document.docType)
   const showDraftNotice = document.status === 'draft' || crownText.hadGeneratedNotice
 
   function revealHeading(headingIndex: number): void {
-    const heading = editorSurface?.querySelectorAll(DRAWN_HEADING_SELECTOR).item(headingIndex)
-    if (heading instanceof HTMLElement) {
+    const headings = editorSurface?.querySelectorAll<HTMLElement>(DRAWN_HEADING_SELECTOR) ?? []
+    const heading = Array.from(headings).filter(
+      (drawn) => (drawn.textContent ?? '').trim().length > 0,
+    )[headingIndex]
+    if (heading !== undefined) {
       revealInWorkspaceSeat(heading)
     }
   }
@@ -317,13 +299,9 @@ export function PlanningDocEditor({
     if (saveState === 'conflict') {
       return
     }
-    if (saveState === 'dirty') {
-      const saved = await onSaveMarkdown(draftMarkdown, document.revision)
-      if (!saved) {
-        return
-      }
+    if (await saveDraft()) {
+      await onNotifyAgent()
     }
-    await onNotifyAgent()
   }
 
   return (
@@ -331,9 +309,12 @@ export function PlanningDocEditor({
       {conflictMessage === undefined ? null : (
         <DraftConflictNotice
           message={conflictMessage}
-          onReloadLatest={onReloadLatest}
+          onReloadLatest={async () => {
+            draft.discard()
+            await onReloadLatest()
+          }}
           onCopyDraft={() => {
-            void copyDraftToClipboard(draftMarkdown)
+            void copyDraftToClipboard(draft.markdown)
           }}
         />
       )}

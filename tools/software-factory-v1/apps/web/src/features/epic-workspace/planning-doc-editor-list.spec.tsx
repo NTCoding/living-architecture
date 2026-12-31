@@ -8,7 +8,8 @@ import { renderPlanningDocEditor } from './__fixtures__/planning-doc-editor-fixt
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
 const PROSE_STYLESHEET_ID = 'prose-stylesheet-under-test'
 const BULLET_MARKER_RULE = /\.cad-tiptap-editor \.ProseMirror ul \{\s*list-style-type: disc;\s*\}/
-const NUMBER_MARKER_RULE = /\.cad-tiptap-editor \.ProseMirror ol \{\s*list-style-type: decimal;\s*\}/
+const NUMBER_MARKER_RULE =
+  /\.cad-tiptap-editor \.ProseMirror ol \{\s*list-style-type: decimal;\s*\}/
 
 const WHERE_IT_APPEARS_MARKDOWN = [
   '# DDD Expertise',

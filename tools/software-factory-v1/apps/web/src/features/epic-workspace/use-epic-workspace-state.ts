@@ -1,8 +1,8 @@
-import type { PlanningDocumentType } from '@software-factory/planning-published-language'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
+  FactoryWriteDocumentPayload,
 } from '../../runtime/factory-client'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { isEpicNotFoundError } from '../../runtime/epic-not-found'
@@ -27,11 +27,7 @@ export interface UseEpicWorkspaceResult {
   readonly loadWorkspace: () => Promise<void>
   readonly markDirty: () => void
   readonly resetDocumentFeedback: () => void
-  readonly handleSaveMarkdown: (
-    markdown: string,
-    expectedRevision: string,
-    docType: PlanningDocumentType,
-  ) => Promise<boolean>
+  readonly handleSaveMarkdown: (payload: FactoryWriteDocumentPayload) => Promise<string | undefined>
   readonly runBusyAction: (task: () => Promise<void>) => Promise<void>
 }
 
@@ -48,12 +44,19 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
   const [conflictMessage, setConflictMessage] = useState<string | undefined>(undefined)
   const [actionBusy, setActionBusy] = useState(false)
 
+  const shownSlugRef = useRef(slug)
+  shownSlugRef.current = slug
+  const startedLoadsRef = useRef(0)
+  const shownLoadRef = useRef(0)
+
   const loadWorkspace = useCallback(async () => {
     if (!slug) {
       setErrorMessage('Missing epic slug in route.')
       setLoading(false)
       return
     }
+    startedLoadsRef.current += 1
+    const thisLoad = startedLoadsRef.current
     setLoading(true)
     try {
       const [loaded, allEpics, shipped] = await readEpicWorkspaceWithRetries(() =>
@@ -63,6 +66,10 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
           client.getShippedArchive(),
         ]),
       )
+      if (thisLoad < shownLoadRef.current || slug !== shownSlugRef.current) {
+        return
+      }
+      shownLoadRef.current = thisLoad
       setWorkspace(loaded)
       setSwitcherEpics([
         ...allEpics.planning,
@@ -108,38 +115,28 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
   }, [])
 
   const handleSaveMarkdown = useCallback(
-    async (
-      markdown: string,
-      expectedRevision: string,
-      docType: PlanningDocumentType,
-    ): Promise<boolean> => {
-      if (!slug) {
-        return false
-      }
+    async (payload: FactoryWriteDocumentPayload): Promise<string | undefined> => {
       setSaveState('saving')
       try {
-        const outcome = await client.writeDocument({
-          epicSlug: slug,
-          docType,
-          markdown,
-          expectedRevision,
-        })
+        const outcome = await client.writeDocument(payload)
         if (outcome.status === 'conflict') {
           setSaveState('conflict')
           setConflictMessage(outcome.message)
-          return false
+          return undefined
         }
         setConflictMessage(undefined)
-        setSaveState('saved')
-        await loadWorkspace()
-        return true
+        setSaveState((current) => (current === 'saving' ? 'saved' : current))
+        if (payload.epicSlug === shownSlugRef.current) {
+          void loadWorkspace()
+        }
+        return outcome.document.revision
       } catch (error) {
         setSaveState('conflict')
         setConflictMessage(error instanceof Error ? error.message : 'Failed to save document.')
-        return false
+        return undefined
       }
     },
-    [client, slug, loadWorkspace],
+    [client, loadWorkspace],
   )
 
   const runBusyAction = useCallback(

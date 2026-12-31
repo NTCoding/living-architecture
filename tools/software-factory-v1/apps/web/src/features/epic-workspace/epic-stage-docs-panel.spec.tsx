@@ -102,7 +102,9 @@ function createMemoryStorage(): KeyValueStorage {
   }
 }
 
-const WORKSPACE = new LocalFactoryClient({ storage: createMemoryStorage() }).getEpicWorkspace(EPIC_SLUG)
+const WORKSPACE = new LocalFactoryClient({ storage: createMemoryStorage() }).getEpicWorkspace(
+  EPIC_SLUG,
+)
 
 function prdRow(workspace: FactoryEpicWorkspaceData): PlanningStageRailRow {
   const row = workspace.stageRail.find((candidate) => candidate.stage === 'prd')
@@ -130,7 +132,7 @@ function renderPanel(workspace: FactoryEpicWorkspaceData): void {
         onSelectStage={vi.fn()}
         onSelectThread={vi.fn()}
         onMarkDirty={vi.fn()}
-        onSaveMarkdown={vi.fn(async () => true)}
+        onSaveMarkdown={vi.fn(async () => 'revision-saved')}
         resetDocumentFeedback={vi.fn()}
         reloadWorkspace={vi.fn(async () => undefined)}
         runBusyAction={vi.fn(async () => undefined)}
@@ -154,7 +156,9 @@ function rowSlotCount(): number {
 }
 
 function trackOf(slot: Element): string | undefined {
-  return ['col-start-1', 'col-start-3', 'col-start-4'].find((track) => slot.classList.contains(track))
+  return ['col-start-1', 'col-start-3', 'col-start-4'].find((track) =>
+    slot.classList.contains(track),
+  )
 }
 
 function headsTheDocumentColumn(seat: Element): boolean {

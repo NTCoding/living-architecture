@@ -35,6 +35,7 @@ import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alig
 import { resolveDocumentDiscussion } from './document-discussion'
 import { resolveDocumentSyncState } from './document-sync-state'
 import { PanelEdgeTab } from './panel-edge-tab'
+import type { SavePlanningDraft } from './use-planning-draft'
 
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
 
@@ -53,7 +54,7 @@ export interface EpicStageDocsPanelProps {
   readonly onSelectStage: (stage: PlanningStage) => void
   readonly onSelectThread: (threadId: string) => void
   readonly onMarkDirty: () => void
-  readonly onSaveMarkdown: (markdown: string, expectedRevision: string) => Promise<boolean>
+  readonly onSaveMarkdown: SavePlanningDraft
   readonly resetDocumentFeedback: () => void
   readonly reloadWorkspace: () => Promise<void>
   readonly runBusyAction: (task: () => Promise<void>) => Promise<void>
@@ -264,7 +265,6 @@ export function EpicStageDocsPanel({
       saveState,
       conflictMessage,
       expanded: !threadsOpen,
-      notifyRequest: 0,
       onNotifyAgent: handleNotifyAgent,
       onPassageTopsChange: handlePassageTopsChange,
       onMarkDirty: handleMarkDirty,

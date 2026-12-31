@@ -38,10 +38,18 @@ describe('readDocumentHeadings', () => {
     ])
   })
 
-  it('treats a hash line the codec draws as body text as body text here too', () => {
-    expect(readDocumentHeadings('##### Too deep\n\n##\n\n#No space after the hash')).toStrictEqual(
-      [],
-    )
+  it('reads a heading of every depth without its formatting', () => {
+    expect(readDocumentHeadings('##### The `run` **command**')).toStrictEqual([
+      { level: 5, title: 'The run command' },
+    ])
+  })
+
+  it('leaves out a hash line that the page draws as body text', () => {
+    expect(readDocumentHeadings('#No space after the hash')).toStrictEqual([])
+  })
+
+  it('leaves out a heading that has no words', () => {
+    expect(readDocumentHeadings('##\n\n## Scope')).toStrictEqual([{ level: 2, title: 'Scope' }])
   })
 
   it('holds no headings for a draft that has no markdown', () => {

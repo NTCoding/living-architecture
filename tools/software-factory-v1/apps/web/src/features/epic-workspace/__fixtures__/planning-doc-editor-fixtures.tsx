@@ -29,11 +29,10 @@ export function renderPlanningDocEditor(document: PlanningDocumentSnapshot): voi
       saveState="saved"
       conflictMessage={undefined}
       expanded={false}
-      notifyRequest={0}
       onNotifyAgent={ignorePassageTops}
       onPassageTopsChange={ignorePassageTops}
       onMarkDirty={ignorePassageTops}
-      onSaveMarkdown={async () => true}
+      onSaveMarkdown={async () => 'revision-saved'}
       onReloadLatest={async () => undefined}
       onStartCommentThread={ignoreSelection}
       onSelectThread={ignoreSelection}

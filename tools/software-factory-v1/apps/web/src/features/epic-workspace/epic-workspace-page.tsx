@@ -160,7 +160,12 @@ export function EpicWorkspacePage(): ReactElement {
         }}
         onMarkDirty={state.markDirty}
         onSaveMarkdown={(markdown, expectedRevision) =>
-          state.handleSaveMarkdown(markdown, expectedRevision, activeDocType)
+          state.handleSaveMarkdown({
+            epicSlug: workspace.epic.slug,
+            docType: activeDocType,
+            markdown,
+            expectedRevision,
+          })
         }
         resetDocumentFeedback={state.resetDocumentFeedback}
         reloadWorkspace={state.loadWorkspace}

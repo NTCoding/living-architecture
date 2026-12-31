@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 import { MilestoneTicketsPanel } from './milestone-tickets-panel'
-import { htmlToMarkdown, markdownToHtml } from './markdown-codec'
 
 class MissingTestElementError extends Error {
   constructor(label: string) {
@@ -91,42 +90,6 @@ async function startThreadFromSelectedPassage(user: UserEvent): Promise<void> {
 }
 
 describe('FactoryApp epic workspace', () => {
-  it('round-trips headings, lists, blockquotes, links, italic, code fences via Markdown codec', () => {
-    const sample = [
-      '# Epic PRD',
-      '',
-      '## Constraints',
-      '',
-      '> Stay deterministic.',
-      '',
-      'Use *italic*, **bold**, `code`, and [Design Spec](https://example.test/spec).',
-      '',
-      '- Bullet one',
-      '',
-      '1. Step one',
-      '',
-      '```ts',
-      'const x = 1',
-      '```',
-    ].join('\n')
-    const html = markdownToHtml(sample)
-    const roundTripped = htmlToMarkdown(html)
-
-    expect(html).toContain('<blockquote>')
-    expect(roundTripped).toContain('> Stay deterministic.')
-    expect(roundTripped).toContain('[Design Spec](https://example.test/spec)')
-    expect(roundTripped).toContain('```ts\nconst x = 1\n```')
-  })
-
-  it('converts blank or multiline inputs deterministically in Markdown codec', () => {
-    expect(markdownToHtml('   ')).toBe('<p></p>')
-    expect(htmlToMarkdown('')).toBe('')
-    expect(markdownToHtml('Plain paragraph\nsecond line')).toBe(
-      '<p>Plain paragraph second line</p>',
-    )
-    expect(htmlToMarkdown('<p>Line 1<br>Line 2</p>')).toContain('Line 1\nLine 2')
-  })
-
   it('renders the eight-stage rail alongside inline thread T-01 on load', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
@@ -185,7 +148,7 @@ describe('FactoryApp epic workspace', () => {
     })
 
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
     await waitFor(() => {
       expect(writeDocument).toHaveBeenCalledWith(
         expect.objectContaining({ epicSlug: 'software-factory-ux', docType: 'prd' }),
@@ -241,7 +204,7 @@ describe('FactoryApp epic workspace', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
 
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
 
     await waitFor(() => {
       expect(writeDocument).toHaveBeenCalledWith(
@@ -262,7 +225,7 @@ describe('FactoryApp epic workspace', () => {
 
     await screen.findByText(/T-01/)
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
 
     expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
     expect(screen.queryByText('unsaved')).not.toBeInTheDocument()
@@ -286,7 +249,7 @@ describe('FactoryApp epic workspace', () => {
     expect(screen.getByRole('button', { name: 'Agent synced' })).toBeDisabled()
 
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
     expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
 
     const notify = screen.getByRole('button', { name: 'Desynced · Notify agent' })
@@ -418,7 +381,7 @@ describe('FactoryApp epic workspace', () => {
     const writeDocument = vi.spyOn(firstClient, 'writeDocument')
 
     proseEditorHost().focus()
-    await user.keyboard('{Enter}')
+    await user.keyboard('Edited ')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Revision conflict detected')
     expect(screen.queryByText('conflict')).not.toBeInTheDocument()
