@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { openFactoryFixture } from './__fixtures__/factory-fixture'
 import { createFactoryApp } from './factory-app'
 
-describe('createFactoryApp runtime route', () => {
+describe('GET /api/runtime', () => {
   it('reports a sandbox when the issue tracker is the fixture', async () => {
     const created = await openFactoryFixture(true)
 

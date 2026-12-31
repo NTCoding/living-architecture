@@ -6,7 +6,7 @@ const EPIC = 'software-factory-ux'
 
 const ticketsSchema = z.object({ epicSlug: z.string(), milestones: z.array(z.unknown()) })
 
-describe('createFactoryApp milestone ticket route', () => {
+describe('GET /api/epics/:slug/tickets', () => {
   it('serves the milestone tickets of an epic', async () => {
     const { running } = await openFactoryFixture()
 

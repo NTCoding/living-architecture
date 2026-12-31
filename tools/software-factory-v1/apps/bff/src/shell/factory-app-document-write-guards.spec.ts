@@ -64,7 +64,7 @@ async function writeALateDraft(
   })
 }
 
-describe('createFactoryApp document write guards', () => {
+describe('PUT /api/epics/:slug/docs/:docType', () => {
   it('answers a write on a stale revision with a 409 that names both revisions', async () => {
     const fixture = await openFactoryFixture()
     const read = await readDocument(fixture, 'prd')

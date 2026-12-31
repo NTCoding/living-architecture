@@ -18,7 +18,7 @@ async function notifyTheAgent({ running }: FactoryFixture): Promise<Response> {
   })
 }
 
-describe('createFactoryApp agent wait route', () => {
+describe('GET /api/agent/wait', () => {
   it('answers with the status timeout when no agent work arrives within timeoutMs', async () => {
     const { running } = await openFactoryFixture()
 

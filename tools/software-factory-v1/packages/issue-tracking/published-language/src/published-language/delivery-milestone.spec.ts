@@ -1,25 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { DELIVERY_PLAN_PRESENCE, parseMilestoneTicketGroup } from '../index'
 
-describe('MilestoneTicketGroup', () => {
-  it('exposes delivery plan presence values', () => {
+const MILESTONE = {
+  code: 'M1',
+  title: 'Flow-First Shell',
+  deliverables: [],
+  mergedCount: 0,
+  totalCount: 0,
+}
+
+describe('DELIVERY_PLAN_PRESENCE', () => {
+  it('lists the values present, missing', () => {
     expect(DELIVERY_PLAN_PRESENCE).toStrictEqual(['present', 'missing'])
   })
+})
 
-  it('parses a valid MilestoneTicketGroup payload', () => {
-    const parsed = parseMilestoneTicketGroup({
-      code: 'M1',
-      title: 'Flow-First Shell',
-      deliverables: [],
-      mergedCount: 0,
-      totalCount: 0,
-    })
+describe('parseMilestoneTicketGroup', () => {
+  it('accepts a milestone without deliverables', () => {
+    const parsed = parseMilestoneTicketGroup(MILESTONE)
 
     expect(parsed.success).toBe(true)
   })
 
-  it('rejects an invalid MilestoneTicketGroup payload with formatted issues', () => {
-    const parsed = parseMilestoneTicketGroup({ code: '' })
+  it('rejects a milestone with an empty code', () => {
+    const parsed = parseMilestoneTicketGroup({ ...MILESTONE, code: '' })
 
     expect(parsed.success).toBe(false)
   })

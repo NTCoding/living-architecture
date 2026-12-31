@@ -28,7 +28,7 @@ async function shipFrom(factory: FactoryFixture): Promise<Response> {
   })
 }
 
-describe('createFactoryApp shipping an epic', () => {
+describe('POST /api/epics/:slug/stage with the action ship', () => {
   it('answers with the shipped epic', async () => {
     const response = await shipFrom(await factoryWithAPlannedEpic())
 

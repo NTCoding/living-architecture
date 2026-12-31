@@ -21,7 +21,7 @@ async function publishQuestions(
   })
 }
 
-describe('createFactoryApp question publishing route', () => {
+describe('PUT /api/epics/:slug/questions/:stage', () => {
   it('answers published questions with the epic and the stage they belong to', async () => {
     const fixture = await openFactoryFixture()
 
