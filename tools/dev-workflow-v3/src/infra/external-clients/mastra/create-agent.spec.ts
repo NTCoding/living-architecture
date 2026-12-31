@@ -24,6 +24,7 @@ import { createAskUserTool } from './ask-user-tool'
 
 const memory = new Memory({ storage: new LibSQLStore({ id: 'spec', url: ':memory:' }) })
 const tools: ToolsInput = { 'ask-user': createAskUserTool() }
+const refusalOf = () => null
 const AGENT_NAMES = [
   'planner',
   'implementer',
@@ -52,7 +53,7 @@ afterEach(() => {
 
 describe('createAgents', () => {
   it('registers one agent per given name', () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
 
     expect(Object.keys(agents).sort((first, second) => first.localeCompare(second))).toStrictEqual(
       [...AGENT_NAMES].sort((first, second) => first.localeCompare(second)),
@@ -63,13 +64,13 @@ describe('createAgents', () => {
 
 describe('agentFrom', () => {
   it('resolves a registered agent name', () => {
-    const agents = createAgents({ memory, tools, agentNames: ['implementer'] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: ['implementer'] })
 
     expect(agentFrom(agents, 'implementer').name).toBe('implementer')
   })
 
   it('rejects a name no registry carries', () => {
-    const agents = createAgents({ memory, tools, agentNames: ['implementer'] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: ['implementer'] })
 
     expect(() => agentFrom(agents, 'not-registered')).toThrow(UnregisteredAgent)
   })
@@ -97,7 +98,7 @@ describe('agentRequestContextOf', () => {
 
 describe('registered agents', () => {
   it('resolves the request instructions from the context', () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
 
     const instructions = agents['implementer']?.getInstructions({
       requestContext: agentRequestContextOf(aRequest({ instructions: 'carry the issue' })),
@@ -107,7 +108,7 @@ describe('registered agents', () => {
   })
 
   it('throws when the context carries no instructions', () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
 
     expect(() =>
       agents['implementer']?.getInstructions({ requestContext: new RequestContext() }),
@@ -115,7 +116,7 @@ describe('registered agents', () => {
   })
 
   it('exposes the ask-user tool only when tools are on', async () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
     const reviewer = agentFrom(agents, 'code-review')
 
     const withTools = await reviewer.getToolsForExecution({
@@ -130,7 +131,7 @@ describe('registered agents', () => {
   })
 
   it('throws when the context carries no useTools flag', async () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
     const reviewer = agentFrom(agents, 'code-review')
 
     await expect(
@@ -139,7 +140,7 @@ describe('registered agents', () => {
   })
 
   it('builds a workspace over the request worktree and none without one', async () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
     const worktree = mkdtempSync(join(tmpdir(), 'factory-agent-'))
     const implementer = agentFrom(agents, 'implementer')
 
@@ -157,7 +158,7 @@ describe('registered agents', () => {
   })
 
   it('throws when the context workspace path is neither null nor a string', async () => {
-    const agents = createAgents({ memory, tools, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
     const implementer = agentFrom(agents, 'implementer')
 
     await expect(

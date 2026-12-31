@@ -1,41 +1,172 @@
 import { describe, expect, it } from 'vitest'
 import { PullRequestFeedback } from './pull-request-feedback'
-import { reviewFinding } from './__fixtures__/review-test-fixtures'
+import {
+  codeRabbitComment,
+  reviewThread,
+  submittedReview,
+  writtenComment,
+} from './__fixtures__/pull-request-test-fixtures'
+
+function feedback(written: Readonly<Record<string, unknown>>): PullRequestFeedback {
+  return PullRequestFeedback.parse({ threads: [], reviews: [], comments: [], ...written })
+}
+
+function codeRabbitReview(overrides: Readonly<Record<string, unknown>> = {}): unknown {
+  return submittedReview({ author: 'coderabbitai', isBot: true, association: 'NONE', ...overrides })
+}
 
 describe('PullRequestFeedback', () => {
-  it('reports a review that has arrived with findings', () => {
-    const feedback = PullRequestFeedback.from({
-      reviewSeen: true,
-      rateLimited: false,
-      findings: [reviewFinding()],
-    })
-
-    expect(feedback.hasReview()).toBe(true)
-    expect(feedback.isSettled()).toBe(true)
-    expect(feedback.hasOpenFeedback()).toBe(true)
-    expect(feedback.findings()).toHaveLength(1)
+  it.each([
+    ['has not reviewed', feedback({}), 'not-reviewed', false],
+    [
+      'reviewed an earlier commit',
+      feedback({ reviews: [codeRabbitReview({ commitSha: 'sha-0' })] }),
+      'not-reviewed',
+      false,
+    ],
+    [
+      'commented on the commit',
+      feedback({ reviews: [codeRabbitReview({ state: 'COMMENTED' })] }),
+      'reviewed',
+      true,
+    ],
+    ['requested changes', feedback({ reviews: [codeRabbitReview()] }), 'reviewed', false],
+    [
+      'approved after it requested changes',
+      feedback({ reviews: [codeRabbitReview(), codeRabbitReview({ state: 'APPROVED' })] }),
+      'reviewed',
+      true,
+    ],
+    [
+      'is rate limited',
+      feedback({ comments: [codeRabbitComment({ body: '## Review rate limited' })] }),
+      'rate-limited',
+      false,
+    ],
+    [
+      'wrote something else after it was rate limited',
+      feedback({
+        comments: [codeRabbitComment({ body: 'Rate limit exceeded' }), codeRabbitComment()],
+      }),
+      'not-reviewed',
+      false,
+    ],
+  ])('shows that CodeRabbit %s', (_label, written, status, approves) => {
+    expect(written.codeRabbitReview('sha-1')).toStrictEqual({ status, approves })
   })
 
-  it('reports a rate limited reviewer as settled without a review', () => {
-    const feedback = PullRequestFeedback.from({
-      reviewSeen: false,
-      rateLimited: true,
-      findings: [],
+  it('returns the threads that need work', () => {
+    const written = feedback({
+      threads: [reviewThread(), reviewThread({ id: 'PRRT_2', isResolved: true })],
     })
 
-    expect(feedback.hasReview()).toBe(false)
-    expect(feedback.isRateLimited()).toBe(true)
-    expect(feedback.isSettled()).toBe(true)
-    expect(feedback.hasOpenFeedback()).toBe(false)
+    expect(written.items({ outsiders: false }).map((item) => item.toJSON().threadId)).toStrictEqual(
+      ['PRRT_1'],
+    )
   })
 
-  it('reports that nothing has arrived yet', () => {
-    const feedback = PullRequestFeedback.from({
-      reviewSeen: false,
-      rateLimited: false,
-      findings: [],
+  it('leaves the thread of a stranger out', () => {
+    const written = feedback({
+      threads: [reviewThread({ comments: [writtenComment({ association: 'NONE' })] })],
     })
 
-    expect(feedback.isSettled()).toBe(false)
+    expect(written.items({ outsiders: false })).toStrictEqual([])
+  })
+
+  it('returns the thread of a stranger when a person checks the responses', () => {
+    const written = feedback({
+      threads: [reviewThread({ comments: [writtenComment({ association: 'NONE' })] })],
+    })
+
+    expect(written.items({ outsiders: true })).toHaveLength(1)
+  })
+
+  it('returns the changes that a person requested in a review', () => {
+    const [item] = feedback({ reviews: [submittedReview()] }).items({ outsiders: false })
+
+    expect(item?.toJSON()).toStrictEqual({
+      commentId: 901,
+      threadId: null,
+      inThread: false,
+      url: 'https://github.test/pull/600#pullrequestreview-901',
+      raisedBy: 'octocat',
+      source: 'person',
+      file: null,
+      line: null,
+      headline: 'The whole approach needs a test.',
+      summary: 'The whole approach needs a test.',
+    })
+  })
+
+  it.each([
+    ['has no words of its own', { reviews: [submittedReview({ body: ' ' })] }],
+    [
+      'was approved later',
+      { reviews: [submittedReview(), submittedReview({ state: 'APPROVED' })] },
+    ],
+    [
+      'has an answer of the factory',
+      {
+        reviews: [submittedReview()],
+        comments: [
+          writtenComment({
+            body: '[dev-workflow-v3] [cycle 1] Done as planned: https://github.test/pull/600#pullrequestreview-901',
+          }),
+        ],
+      },
+    ],
+  ])('returns nothing for a requested change that %s', (_label, written) => {
+    expect(feedback(written).items({ outsiders: false })).toStrictEqual([])
+  })
+
+  it('lists who still requests changes', () => {
+    const written = feedback({
+      reviews: [
+        submittedReview(),
+        submittedReview({ author: 'hubot' }),
+        submittedReview({ state: 'APPROVED' }),
+      ],
+    })
+
+    expect(written.changesRequestedBy()).toStrictEqual(['hubot'])
+  })
+
+  it('keeps a request for changes when the reviewer only commented later', () => {
+    const written = feedback({
+      reviews: [submittedReview(), submittedReview({ state: 'COMMENTED' })],
+    })
+
+    expect(written.changesRequestedBy()).toStrictEqual(['octocat'])
+  })
+
+  it('lists the open threads', () => {
+    const written = feedback({
+      threads: [reviewThread(), reviewThread({ id: 'PRRT_2', isResolved: true })],
+    })
+
+    expect(written.openThreads().map((thread) => thread.id())).toStrictEqual(['PRRT_1'])
+  })
+
+  it('finds the thread that a comment started', () => {
+    expect(
+      feedback({ threads: [reviewThread()] })
+        .threadStartedBy(501)
+        ?.id(),
+    ).toBe('PRRT_1')
+  })
+
+  it('finds no thread for a comment that started none', () => {
+    expect(feedback({ threads: [reviewThread()] }).threadStartedBy(7)).toBeNull()
+  })
+
+  it('returns what was settled in the threads', () => {
+    const settled = reviewThread({
+      isResolved: true,
+      comments: [writtenComment(), writtenComment({ body: '[main-agent] ❌ **Rejected**: No.' })],
+    })
+
+    expect(feedback({ threads: [reviewThread(), settled] }).decisions()).toStrictEqual([
+      'src/order.ts:12 [octocat] Please rename this.\n  [main-agent] ❌ **Rejected**: No.',
+    ])
   })
 })

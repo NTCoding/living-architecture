@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { formatFollowedRun } from '../../../../infra/cli/presentation/followed-run'
+import { followingARun, waitingRun } from '../__fixtures__/followed-run-test-fixtures'
+import { createResumeCommand } from './entrypoint'
+import { parseReplyOptions } from './parse-reply-options'
+
+async function resumed(...options: readonly string[]) {
+  const { execute, writeTextOutput } = followingARun()
+  await createResumeCommand({
+    continueRun: { execute },
+    parseReplyOptions,
+    formatFollowedRun,
+    writeTextOutput,
+  }).parseAsync(['node', 'factory', '600', ...options])
+  return { execute, writeTextOutput }
+}
+
+describe('resume', () => {
+  it.each([
+    [['--approve'], { kind: 'approve' }],
+    [['--changes', 'Split it.'], { kind: 'change', changes: 'Split it.' }],
+    [['--answer', 'Bytes.'], { kind: 'answer', answer: 'Bytes.' }],
+    [[], null],
+  ])('passes on the reply in %j', async (options, reply) => {
+    const { execute } = await resumed(...options)
+
+    expect(execute).toHaveBeenCalledWith({
+      number: '600',
+      reply,
+      askFirst: false,
+      interactive: true,
+    })
+  })
+
+  it('never asks in the terminal with --no-input', async () => {
+    const { execute } = await resumed('--no-input')
+
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ interactive: false }))
+  })
+
+  it('shows how the run ended', async () => {
+    const { writeTextOutput } = await resumed('--approve')
+
+    expect(writeTextOutput).toHaveBeenCalledWith(formatFollowedRun(waitingRun))
+  })
+})

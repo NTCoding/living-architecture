@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { SoftwareFactoryWorkflow } from './software-factory-workflow'
+import type { WorkflowPlan } from './workflow-plan'
 
 const workflow = SoftwareFactoryWorkflow.singleton()
+
+const FEEDBACK_STEPS = [
+  'collect-feedback',
+  'plan-responses',
+  'wait-for-responses-approval',
+  'record-approved-responses',
+  'address-feedback',
+  'push-branch',
+  'plan-review-replies',
+  'reply-to-review-comment',
+  'close-review-replies',
+]
+
+function stepIdsOf(plan: WorkflowPlan): readonly string[] {
+  return plan.steps().map((step) => step.id())
+}
 
 describe('SoftwareFactoryWorkflow', () => {
   it('runs thirteen steps to reach a pull request ready for a person', () => {
@@ -20,36 +37,55 @@ describe('SoftwareFactoryWorkflow', () => {
     expect(steps.indexOf('review-cycle')).toBeLessThan(steps.indexOf('mark-ready-for-human'))
   })
 
-  it('runs eleven steps in one review cycle', () => {
+  it('is a workflow of its own for each review cycle', () => {
     expect(workflow.reviewCycle().id()).toBe('review-cycle')
+  })
+
+  it('does not loop inside a review cycle', () => {
     expect(workflow.reviewCycle().loopedStep()).toBeUndefined()
-    expect(
-      workflow
-        .reviewCycle()
-        .steps()
-        .map((step) => step.id()),
-    ).toStrictEqual([
+  })
+
+  it('goes from the reviews to closed threads in one review cycle', () => {
+    expect(stepIdsOf(workflow.reviewCycle())).toStrictEqual([
       'architecture-review',
       'code-review',
       'bug-scanner',
+      'task-check',
       'collect-verdicts',
       'publish-review-findings',
       'wait-for-coderabbit',
-      'address-feedback',
-      'push-branch',
-      'plan-review-replies',
-      'reply-to-review-comment',
-      'close-review-replies',
+      ...FEEDBACK_STEPS,
     ])
   })
 
-  it('takes the three reviews in one turn, each only when it is chosen', () => {
+  it('reviews any pull request without the feedback steps', () => {
+    expect(stepIdsOf(workflow.reviewPullRequest())).toStrictEqual([
+      'open-pull-request-review',
+      'architecture-review',
+      'code-review',
+      'bug-scanner',
+      'task-check',
+      'collect-verdicts',
+      'publish-review-findings',
+      'report-review',
+    ])
+  })
+
+  it('addresses the feedback on any pull request without the reviews', () => {
+    expect(stepIdsOf(workflow.addressPullRequestFeedback())).toStrictEqual([
+      'open-pull-request-branch',
+      ...FEEDBACK_STEPS,
+      'report-feedback',
+    ])
+  })
+
+  it('takes the reviews in one turn, each only when it is chosen', () => {
     const [reviews] = workflow.reviewCycle().stages()
 
     expect(reviews?.kind).toBe('together')
     expect(
       reviews?.kind === 'together' ? reviews.steps.map((step) => step.id()) : [],
-    ).toStrictEqual(['architecture-review', 'code-review', 'bug-scanner'])
+    ).toStrictEqual(['architecture-review', 'code-review', 'bug-scanner', 'task-check'])
     expect(
       reviews?.kind === 'together' ? reviews.steps.every((step) => step.isChosen()) : false,
     ).toBe(true)

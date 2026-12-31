@@ -20,10 +20,25 @@ describe('createGithubReviewComment', () => {
     expect(runCommand.requests[1]?.arguments).toContain('line=12')
   })
 
+  it('returns null when GitHub refuses the line', async () => {
+    const runCommand = fakeCommands([
+      { stdout: '{"headRefOid":"ba7946652b65"}', stderr: '', exitCode: 0 },
+      { stdout: '', stderr: 'gh: Validation Failed (HTTP 422)', exitCode: 1 },
+    ])
+
+    expect(
+      await createGithubReviewComment(runCommand, {
+        workingDirectory: '/worktree',
+        pullRequestNumber: 549,
+        comment: { path: 'src/order.ts', line: 900, body: 'A rule.' },
+      }),
+    ).toBeNull()
+  })
+
   it('fails when the comment cannot be posted', async () => {
     const runCommand = fakeCommands([
       { stdout: '{"headRefOid":"ba7946652b65"}', stderr: '', exitCode: 0 },
-      { stdout: '', stderr: 'line is not part of the diff', exitCode: 1 },
+      { stdout: '', stderr: 'not logged in', exitCode: 1 },
     ])
 
     await expect(
@@ -32,6 +47,6 @@ describe('createGithubReviewComment', () => {
         pullRequestNumber: 549,
         comment: { path: 'src/order.ts', line: 12, body: 'A rule.' },
       }),
-    ).rejects.toThrow('line is not part of the diff')
+    ).rejects.toThrow('not logged in')
   })
 })

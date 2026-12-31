@@ -9,8 +9,8 @@ export interface ReviewVerdictResult {
   readonly reviewer: string
   readonly status: string
   readonly findings: readonly {
-    readonly file: string
-    readonly line: number
+    readonly file: string | null
+    readonly line: number | null
     readonly rule: string | null
     readonly summary: string
   }[]

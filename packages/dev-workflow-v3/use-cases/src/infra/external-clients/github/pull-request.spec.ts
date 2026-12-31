@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createGithubPullRequest } from './pull-request'
+import {
+  createGithubPullRequest,
+  readGithubPullRequestBody,
+  replaceGithubPullRequestBody,
+} from './pull-request'
 import { fakeCommands, failingCommand } from '../process/__fixtures__/command-test-fixtures'
 
 const request = {
@@ -63,5 +67,40 @@ describe('createGithubPullRequest', () => {
     await expect(createGithubPullRequest(failingCommand('not logged in'), request)).rejects.toThrow(
       'The pull request was not created: not logged in',
     )
+  })
+})
+
+describe('readGithubPullRequestBody', () => {
+  it('returns the body', async () => {
+    const runCommand = fakeCommands([
+      { stdout: '{"body":"## Description"}', stderr: '', exitCode: 0 },
+    ])
+
+    expect(
+      await readGithubPullRequestBody(runCommand, {
+        workingDirectory: '/repo',
+        pullRequestNumber: 600,
+      }),
+    ).toBe('## Description')
+  })
+})
+
+describe('replaceGithubPullRequestBody', () => {
+  it('writes the new body', async () => {
+    const runCommand = fakeCommands([{ stdout: '', stderr: '', exitCode: 0 }])
+
+    await replaceGithubPullRequestBody(runCommand, {
+      workingDirectory: '/repo',
+      pullRequestNumber: 600,
+      body: '## Description',
+    })
+
+    expect(runCommand.requests[0]?.arguments).toStrictEqual([
+      'pr',
+      'edit',
+      '600',
+      '--body',
+      '## Description',
+    ])
   })
 })

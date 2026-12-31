@@ -5,4 +5,5 @@
 export type PrepareWorktree = (request: {
   readonly worktreePath: string
   readonly branch: string
+  readonly from: string
 }) => Promise<void>

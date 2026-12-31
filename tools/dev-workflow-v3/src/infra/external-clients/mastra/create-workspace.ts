@@ -1,77 +1,75 @@
 import { LocalFilesystem, LocalSandbox, Workspace, WORKSPACE_TOOLS } from '@mastra/core/workspace'
+import { z } from 'zod'
+
+const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS
+
+/** Every tool that changes a file or a folder. */
+const CHANGING_TOOLS: readonly string[] = [
+  FILESYSTEM.WRITE_FILE,
+  FILESYSTEM.EDIT_FILE,
+  FILESYSTEM.AST_EDIT,
+  FILESYSTEM.DELETE,
+  FILESYSTEM.MKDIR,
+]
+
+const commandInputSchema = z.object({ command: z.string() })
+
+const pathInputSchema = z.object({ path: z.string() })
+
+/** @riviere-role external-client-model */
+export type WorkspaceAction =
+  | { readonly kind: 'command'; readonly command: string }
+  | { readonly kind: 'file-change'; readonly path: string | null }
+
+/**
+ * Says why an agent may not do something, or null when it may.
+ *
+ * @riviere-role external-client-model
+ */
+export type RefusalOf = (action: WorkspaceAction) => string | null
 
 /**
  * @riviere-role external-client-service
  */
 export function createWorkspace(
   worktreePath: string,
-  options: { readonly readOnly: boolean },
+  options: { readonly readOnly: boolean; readonly refusalOf: RefusalOf },
 ): Workspace {
   return new Workspace({
     filesystem: new LocalFilesystem({ basePath: worktreePath, readOnly: options.readOnly }),
     sandbox: new LocalSandbox({ workingDirectory: worktreePath }),
     tools: {
-      [WORKSPACE_TOOLS.FILESYSTEM.READ_FILE]: { maxOutputTokens: 16_000 },
+      [FILESYSTEM.READ_FILE]: { maxOutputTokens: 16_000 },
       hooks: {
-        beforeToolCall: guardWorkspaceCommand,
+        beforeToolCall: (context) => guardWorkspace(context, options.refusalOf),
       },
     },
   })
 }
 
-function commandOf(input: unknown): string {
-  if (typeof input === 'object' && input !== null && 'command' in input) {
-    const command = input['command']
-    if (typeof command === 'string') return command
-  }
-  return ''
-}
-
 /**
- * Stops the agent from running the commands that belong to the workflow itself. The workflow
- * pushes the branch and opens the pull request, so the agent must never do those steps itself.
+ * Stops a tool call before it happens when the action behind it is refused.
  *
  * @riviere-role external-client-service
  */
-export function guardWorkspaceCommand(context: {
+export function guardWorkspace(
+  context: { readonly toolName: string; readonly input: unknown },
+  refusalOf: RefusalOf,
+): { readonly proceed: false; readonly output: string } | undefined {
+  const action = actionOf(context)
+  const refusal = action === null ? null : refusalOf(action)
+  return refusal === null ? undefined : { proceed: false, output: refusal }
+}
+
+function actionOf(context: {
   readonly toolName: string
   readonly input: unknown
-}): { readonly proceed: false; readonly output: string } | undefined {
-  if (context.toolName !== WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND) return undefined
-  const command = commandOf(context.input)
-  if (isVerificationCommand(command) && command.includes('|')) {
-    return {
-      proceed: false,
-      output:
-        'Refused: never run checks through `tail` or `grep`, you will not see the exact failure reason and will waste time reading files. Run the command bare.',
-    }
+}): WorkspaceAction | null {
+  if (context.toolName === SANDBOX.EXECUTE_COMMAND) {
+    const input = commandInputSchema.safeParse(context.input)
+    return input.success ? { kind: 'command', command: input.data.command } : null
   }
-  if (isAgentCommandAllowed(command)) return undefined
-  return {
-    proceed: false,
-    output: 'Refused: the workflow pushes the branch and opens the pull request, not you.',
-  }
-}
-
-/**
- * Verification commands whose output must reach the agent complete. A pipe through `tail` or
- * `grep` hides the exact failure reason and the true exit code, so the agent wastes turns
- * reconstructing what the command already knew.
- */
-const VERIFICATION_TARGETS = ['lint', 'role-check', 'verify', 'test', 'role-enforcement-bin']
-
-function isVerificationCommand(command: string): boolean {
-  const invocation = /(?:nx|pnpm|npm|yarn)\s+([^|]*)/.exec(command)
-  if (invocation?.[1] === undefined) return false
-  const invoked = invocation[1].toLowerCase()
-  return VERIFICATION_TARGETS.some((target) => invoked.includes(target))
-}
-
-function isAgentCommandAllowed(command: string): boolean {
-  return (
-    !command.includes('git push') &&
-    !command.includes('gh pr') &&
-    !command.includes('gh api') &&
-    !command.includes('--no-verify')
-  )
+  if (!CHANGING_TOOLS.includes(context.toolName)) return null
+  const input = pathInputSchema.safeParse(context.input)
+  return { kind: 'file-change', path: input.success ? input.data.path : null }
 }

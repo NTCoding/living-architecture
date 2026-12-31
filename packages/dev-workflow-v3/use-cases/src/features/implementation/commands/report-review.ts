@@ -1,0 +1,91 @@
+import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
+
+/** @riviere-role command-use-case-input */
+export interface ReportReviewInput {
+  /** Whether a whole run is ready for a person or only a review has finished. */
+  readonly kind: 'ready' | 'reviewed'
+  readonly pullRequestNumber: number
+  readonly cycleNumber: number
+  readonly approved: boolean
+  readonly reviewers: readonly string[]
+  readonly reviewerStatuses: Readonly<Record<string, string>>
+  readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'not-reviewed'
+  readonly openThreads: readonly string[]
+  readonly changesRequestedBy: readonly string[]
+}
+
+/** @riviere-role command-use-case-result */
+export interface ReportReviewResult {
+  readonly body: string
+}
+
+/**
+ * Comments the verdicts on the pull request, with everything a person still has to look at.
+ *
+ * @riviere-role command-use-case
+ */
+export class ReportReview {
+  constructor(private readonly commentOnPullRequest: CommentOnPullRequest) {}
+
+  async execute(input: ReportReviewInput): Promise<ReportReviewResult> {
+    const body = (input.kind === 'ready' ? readyComment(input) : reviewedComment(input)).join('\n')
+    await this.commentOnPullRequest({ pullRequestNumber: input.pullRequestNumber, body })
+    return { body }
+  }
+}
+
+function reviewedComment(input: ReportReviewInput): readonly string[] {
+  return ['[dev-workflow-v3] The review has finished.', '', ...verdicts(input)]
+}
+
+function readyComment(input: ReportReviewInput): readonly string[] {
+  return [
+    '[dev-workflow-v3] The software factory has finished with this pull request.',
+    '',
+    `Review cycles run: ${String(input.cycleNumber)}`,
+    input.approved ? 'The reviewers approved the change.' : 'The review cycle limit was reached.',
+    '',
+    ...verdicts(input),
+    `- coderabbit: ${coderabbitVerdict(input.coderabbitStatus)}`,
+    '',
+    ...openWork(input),
+    'A person reviews and merges from here.',
+  ]
+}
+
+function verdicts(input: ReportReviewInput): readonly string[] {
+  return [
+    'Verdicts:',
+    ...input.reviewers.map(
+      (reviewer) => `- ${reviewer}: ${input.reviewerStatuses[reviewer] ?? 'DID_NOT_RUN'}`,
+    ),
+  ]
+}
+
+function openWork(input: ReportReviewInput): readonly string[] {
+  return [
+    ...(input.coderabbitStatus === 'not-reviewed'
+      ? [
+          "CodeRabbit didn't review this pull request. Ask it for a review or decide without one.",
+          '',
+        ]
+      : []),
+    ...(input.openThreads.length === 0
+      ? []
+      : ['Threads that are still open:', ...input.openThreads.map((thread) => `- ${thread}`), '']),
+    ...(input.changesRequestedBy.length === 0
+      ? []
+      : [`These reviewers still request changes: ${input.changesRequestedBy.join(', ')}`, '']),
+  ]
+}
+
+function coderabbitVerdict(status: ReportReviewInput['coderabbitStatus']): string {
+  switch (status) {
+    case 'reviewed':
+      return 'REVIEWED'
+    case 'rate-limited':
+      return 'SKIPPED - RATE LIMITED'
+    case 'not-reviewed':
+      return 'DID NOT REVIEW'
+  }
+}

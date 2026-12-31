@@ -7,6 +7,8 @@ const PULL_REQUEST_CREATED_SCHEMA = z.object({
   url: z.string(),
 })
 
+const PULL_REQUEST_BODY_SCHEMA = z.object({ body: z.string() })
+
 /** @riviere-role external-client-model */
 export interface GithubPullRequestCreation {
   readonly number: number
@@ -59,4 +61,31 @@ export async function createGithubPullRequest(
     arguments: ['pr', 'view', request.branch, '--json', 'number,url'],
   })
   return PULL_REQUEST_CREATED_SCHEMA.parse(JSON.parse(output))
+}
+
+/** @riviere-role external-client-service */
+export async function readGithubPullRequestBody(
+  runCommand: (request: CommandRequest) => Promise<CommandOutput>,
+  request: { readonly workingDirectory: string; readonly pullRequestNumber: number },
+): Promise<string> {
+  const output = await ghOutput(runCommand, {
+    workingDirectory: request.workingDirectory,
+    arguments: ['pr', 'view', String(request.pullRequestNumber), '--json', 'body'],
+  })
+  return PULL_REQUEST_BODY_SCHEMA.parse(JSON.parse(output)).body
+}
+
+/** @riviere-role external-client-service */
+export async function replaceGithubPullRequestBody(
+  runCommand: (request: CommandRequest) => Promise<CommandOutput>,
+  request: {
+    readonly workingDirectory: string
+    readonly pullRequestNumber: number
+    readonly body: string
+  },
+): Promise<void> {
+  await ghOutput(runCommand, {
+    workingDirectory: request.workingDirectory,
+    arguments: ['pr', 'edit', String(request.pullRequestNumber), '--body', request.body],
+  })
 }

@@ -1,5 +1,21 @@
-import { BranchName } from '@living-architecture/dev-workflow-v3-domain-model'
+import { BranchName, StartingPoint } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { PrepareWorktree } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/prepare-worktree'
+
+type BranchDistance = { readonly ahead: number; readonly behind: number }
+
+type ReadBranchState = (branch: string) => Promise<{
+  readonly defaultBranch: string
+  readonly checkout: {
+    readonly clean: boolean
+    readonly branch: string | null
+    readonly fromDefault: BranchDistance
+  }
+  readonly target: {
+    readonly branch: string
+    readonly fromDefault: BranchDistance | null
+    readonly checkedOutAt: string | null
+  }
+}>
 
 /** @riviere-role command-use-case-input */
 export interface PrepareBranchInput {
@@ -17,16 +33,21 @@ export interface PrepareBranchResult {
 
 /** @riviere-role command-use-case */
 export class PrepareBranch {
-  constructor(private readonly prepareWorktree: PrepareWorktree) {}
+  constructor(
+    private readonly readBranchState: ReadBranchState,
+    private readonly prepareWorktree: PrepareWorktree,
+  ) {}
 
   async execute(input: PrepareBranchInput): Promise<PrepareBranchResult> {
     const branch = BranchName.fromIssueNumberAndTitle(
       input.issueNumber,
       input.issueTitle,
       input.attempt,
-    )
-    const worktreePath = `${input.worktreesDirectory}/${branch.value()}`
-    await this.prepareWorktree({ worktreePath, branch: branch.value() })
-    return { worktreePath, branch: branch.value() }
+    ).value()
+    const state = await this.readBranchState(branch)
+    StartingPoint.parse(state).requireFresh()
+    const worktreePath = `${input.worktreesDirectory}/${branch}`
+    await this.prepareWorktree({ worktreePath, branch, from: `origin/${state.defaultBranch}` })
+    return { worktreePath, branch }
   }
 }

@@ -1,192 +1,107 @@
 import { describe, expect, it } from 'vitest'
-import { Mastra } from '@mastra/core'
-import { BuildWorkflow } from './build-workflow'
-import type { BuildWorkflowInput } from './build-workflow'
-import { adaptWorkflowToMastra } from '../adapters/mastra/adapt-workflow'
-
-type Stubs = Omit<BuildWorkflowInput, 'adaptWorkflow'>
-
-const MODEL = 'anthropic/claude-sonnet-4-6'
+import {
+  factoryIn,
+  helpfulModel,
+  proposalsFor,
+  resolutionsFor,
+  reviewInput,
+  startInput,
+  startedIn,
+  startedOnPullRequest,
+  startedReview,
+  startedRun,
+} from './__fixtures__/build-workflow-test-fixtures'
+import type { World } from './__fixtures__/build-workflow-test-fixtures'
+import {
+  dirtyWork,
+  finishedWork,
+  generated,
+  plan,
+  stoppedBecause,
+} from './__fixtures__/agent-test-fixtures'
+import {
+  codeRabbitReview,
+  conversation,
+  reviewThread,
+  submittedReview,
+  writtenComment,
+} from './__fixtures__/conversation-test-fixtures'
 
 const finding = {
-  reviewer: 'code-review',
   file: 'src/order.ts',
   line: 12,
   rule: 'SD-005',
   summary: 'A domain decision sits in the adapter.',
-  commentId: null,
 }
 
-const startInput = {
-  issueNumber: 455,
-  model: MODEL,
-  thinking: 'low',
-  reviewers: ['architecture-review', 'code-review', 'bug-scanner'],
-  worktreesDirectory: '/worktrees',
+const knownFinding = {
+  ...finding,
+  reviewer: 'code-review',
+  source: 'agent',
+  headline: finding.summary,
+  commentId: 501,
+  threadId: null,
+  url: '',
+  inThread: true,
 }
 
-function reviewInput(overrides: Record<string, unknown> = {}) {
-  return {
-    runId: 'issue-455',
-    model: MODEL,
-    thinking: 'low',
-    reviewers: ['architecture-review', 'code-review', 'bug-scanner'],
-    issueNumber: 455,
-    pullRequestNumber: 549,
-    worktreePath: '/worktrees/issue-455',
-    branch: 'issue-455-add-a-review-cycle',
-    cycleNumber: 1,
-    reviewerStatuses: {},
-    findings: [],
-    approved: false,
-    limitReached: false,
-    readyForHuman: false,
-    ...overrides,
-  }
-}
-
-function planAnswer(needsInput = false, question: string | null = null) {
-  return {
-    object: {
-      items: [{ name: 'do the thing', description: 'Change the thing, then run its checks.' }],
-      needsInput,
-      question,
-    },
-    text: '',
-    finishReason: 'stop',
-    suspendPayload: null,
-  }
-}
-
-function resolutionsFrom(prompt: string) {
-  return [...prompt.matchAll(/comment (\d+)/g)].map((match) => ({
-    commentId: Number(match[1]),
-    outcome: 'addressed',
-    response: 'Addressed in the workspace.',
-  }))
-}
-
-function implementationAnswer(summary: string, resolutions: readonly unknown[] = []) {
-  return {
-    object: {
-      outcome: 'complete',
-      blockedReason: null,
-      summary,
-      allWorkCommitted: true,
-      resolutions,
-    },
-    text: '',
-    finishReason: 'stop',
-    suspendPayload: null,
-  }
-}
-
-function pullRequestAnswer() {
-  return {
-    object: {
-      commitType: 'feat',
-      commitScope: 'factory',
-      subject: 'Add a review cycle',
-      description: 'This adds the review cycle the factory was missing.',
-      problem: 'The factory had no review cycle.',
-      acceptanceCriteria: '- a review cycle runs',
-      keyChanges: '- the workflow',
-      architectureImpact: 'None',
-      validation: '- pnpm verify passed',
-      notes: 'None',
-    },
-    text: '',
-    finishReason: 'stop',
-    suspendPayload: null,
-  }
-}
-
-function isReviewer(agentId: string): boolean {
-  return agentId.endsWith('-review') || agentId === 'bug-scanner'
-}
+const REVIEWERS = ['architecture-review', 'code-review', 'bug-scanner', 'task-check']
 
 class NoGuidanceInWorktree extends Error {}
 
-function verdictAnswer(status: 'APPROVED' | 'OPEN_FEEDBACK', findings: readonly unknown[]) {
-  return { object: { status, findings }, text: '', finishReason: 'stop', suspendPayload: null }
+function isReviewer(agentId: string): boolean {
+  return REVIEWERS.includes(agentId)
 }
 
-function stubs(overrides: Partial<Stubs> = {}): Stubs {
-  return {
-    loadIssue: async () => ({ title: 'Add a review cycle', body: 'The problem.' }),
-    prepareBranch: async () => ({
-      worktreePath: '/worktrees/issue-455-add-a-review-cycle',
-      branch: 'issue-455-add-a-review-cycle',
+function suspended(step: string, payload: Readonly<Record<string, unknown>>): unknown {
+  return expect.objectContaining({
+    status: 'suspended',
+    steps: expect.objectContaining({
+      [step]: expect.objectContaining({ suspendPayload: expect.objectContaining(payload) }),
     }),
-    installDependencies: async () => undefined,
-    readRepoGuidance: () => 'REPO RULES',
-    generate: async (request) => {
-      if (request.agentId === 'planner') return planAnswer()
-      if (request.agentId === 'implementer') {
-        return implementationAnswer('the change', resolutionsFrom(request.prompt))
-      }
-      if (request.agentId === 'pull-request-writer') return pullRequestAnswer()
-      return verdictAnswer('APPROVED', [])
-    },
-    checkWorkCommitted: async () => ({
-      clean: true,
-      hasCommit: true,
-      sha: '4d83240f6',
-      status: '',
-      changedFiles: [{ path: 'src/order.ts' }].map((entry) => entry.path),
-    }),
-    pushBranch: async () => undefined,
-    openPullRequest: async () => ({ number: 549, url: 'https://github.com/o/r/pull/549' }),
-    commentOnIssue: async () => ({ createdAt: '2026-10-18T10:00:00Z' }),
-    commentOnPullRequest: async () => undefined,
-    readPullRequestDiff: async () => ({ diff: 'diff --git a/x b/x' }),
-    closeReviewCycle: async (request) => ({
-      cycleNumber: request.cycleNumber,
-      statuses: Object.fromEntries(
-        request.verdicts.map((verdict) => [verdict.reviewer, verdict.status]),
-      ),
-      reviewersToRun: [],
-      reviewersLeftOut: [],
-      limitReached: request.cycleNumber >= 3,
-    }),
-    publishReviewFindings: async (request) => ({
-      posted: request.findings.map((finding, index) => ({
-        file: finding.file,
-        line: finding.line,
-        commentId: index + 1,
-      })),
-    }),
-    waitForReviewer: async () => ({
-      reviewSeen: true,
-      rateLimited: false,
-      verdict: 'approved',
-      summary: null,
-      comments: [],
-    }),
-    replyToReviewComment: async () => undefined,
-    recordRunOutcome: async () => undefined,
-    ...overrides,
-  }
-}
-
-async function factoryFor(overrides: Partial<Stubs> = {}) {
-  const built = await new BuildWorkflow().execute({
-    ...stubs(overrides),
-    adaptWorkflow: adaptWorkflowToMastra(),
-  })
-  return new Mastra({
-    workflows: {
-      'start-implementation': built.startImplementation,
-      'review-cycle': built.reviewCycle,
-    },
   })
 }
 
-async function startedRun(overrides: Partial<Stubs> = {}, runId = 'issue-455') {
-  const studio = await factoryFor(overrides)
-  const run = await studio.getWorkflow('start-implementation').createRun({ runId })
-  const started = await run.start({ inputData: startInput })
-  return { run, started }
+function succeeded(result: Readonly<Record<string, unknown>>): unknown {
+  return expect.objectContaining({
+    status: 'success',
+    result: expect.objectContaining(result),
+  })
+}
+
+function failed(message: string): unknown {
+  return expect.objectContaining({
+    status: 'failed',
+    error: expect.objectContaining({ message: expect.stringContaining(message) }),
+  })
+}
+
+/** A world that writes down what the run posts, in the order it posts it. */
+function recordedWorld() {
+  const written: string[] = []
+  const world = {
+    commentOnIssue: async (request) => {
+      written.push(`issue: ${request.body}`)
+      return { commentId: 7000, createdAt: '2026-10-18T10:00:00Z' }
+    },
+    commentOnPullRequest: async (request) => {
+      written.push(`pull request: ${request.body}`)
+      return { commentId: 7001 }
+    },
+    replyToReviewComment: async (request) => {
+      written.push(`reply to ${String(request.commentId)}: ${request.body}`)
+    },
+    resolveReviewThread: async ({ threadId }) => {
+      written.push(`resolved ${threadId}`)
+    },
+    replacePullRequestBody: async ({ body }) => {
+      written.push(`body: ${body}`)
+    },
+    pushBranch: async () => {
+      written.push('pushed')
+    },
+  } satisfies Partial<World>
+  return { written, world }
 }
 
 async function scoresOf(
@@ -194,69 +109,39 @@ async function scoresOf(
   id: string,
   output: unknown,
 ) {
-  const studio = await factoryFor()
+  const studio = await factoryIn()
   const scorers = await studio.getWorkflow(workflow).listScorers()
-  const scored = await Promise.all(
+  return await Promise.all(
     Object.entries(scorers)
       .filter(([scorerId]) => scorerId === id)
       .map(async ([, entry]) => (await entry.scorer.run({ input: {}, output })).score),
   )
-  return scored
 }
 
 describe('the scorers that say whether a model was good enough', () => {
-  it('gives a full score to a plan with items and nothing to ask', async () => {
+  it('gives a full score to a plan with items', async () => {
     const output = {
       ...startInput,
       planItems: [{ name: 'do the thing', description: 'Run the checks.' }],
-      planNeedsInput: false,
     }
 
     expect(await scoresOf('start-implementation', 'draft-plan-quality', output)).toStrictEqual([1])
   })
 
-  it('marks a plan down when it has no items', async () => {
-    const output = { ...startInput, planItems: [], planNeedsInput: false }
+  it('gives no score to a plan without items', async () => {
+    const output = { ...startInput, planItems: [] }
 
-    expect(await scoresOf('start-implementation', 'draft-plan-quality', output)).toStrictEqual([
-      1 / 3,
-    ])
+    expect(await scoresOf('start-implementation', 'draft-plan-quality', output)).toStrictEqual([0])
   })
 
-  it('marks a plan down when an item has no name', async () => {
-    const output = {
-      ...startInput,
-      planItems: [{ name: '  ', description: 'Run the checks.' }],
-      planNeedsInput: false,
-    }
+  it.each([
+    ['name', { name: '  ', description: 'Run the checks.' }],
+    ['description', { name: 'do the thing', description: '  ' }],
+  ])('marks a plan down when an item has no %s', async (_missing, item) => {
+    const output = { ...startInput, planItems: [item] }
 
     expect(await scoresOf('start-implementation', 'draft-plan-quality', output)).toStrictEqual([
-      2 / 3,
-    ])
-  })
-
-  it('marks a plan down when an item has no description', async () => {
-    const output = {
-      ...startInput,
-      planItems: [{ name: 'do the thing', description: '  ' }],
-      planNeedsInput: false,
-    }
-
-    expect(await scoresOf('start-implementation', 'draft-plan-quality', output)).toStrictEqual([
-      2 / 3,
-    ])
-  })
-
-  it('marks a plan down when it quietly asks for input without a question', async () => {
-    const output = {
-      ...startInput,
-      planItems: [{ name: 'do the thing', description: 'Run the checks.' }],
-      planNeedsInput: true,
-      planQuestion: null,
-    }
-
-    expect(await scoresOf('start-implementation', 'draft-plan-quality', output)).toStrictEqual([
-      2 / 3,
+      0.5,
     ])
   })
 
@@ -279,7 +164,7 @@ describe('the scorers that say whether a model was good enough', () => {
     ).toStrictEqual([1])
   })
 
-  it('gives no score to a pull request with no title and no sections', async () => {
+  it('gives no score to a pull request without a title or a section', async () => {
     const output = { ...startInput, pullRequestTitle: 'Added it', pullRequestBody: '' }
 
     expect(
@@ -307,353 +192,53 @@ describe('the scorers that say whether a model was good enough', () => {
   })
 })
 
-describe('BuildWorkflow', () => {
-  it('builds both workflows under the names the shell registers', async () => {
-    const studio = await factoryFor()
+describe('a run that builds an issue', () => {
+  it('ends with a pull request that is ready for a person', async () => {
+    const { started } = await startedRun()
 
-    expect(studio.getWorkflow('start-implementation').id).toBe('start-implementation')
-    expect(studio.getWorkflow('review-cycle').id).toBe('review-cycle')
+    expect(started).toStrictEqual(succeeded({ readyForHuman: true, pullRequestNumber: 549 }))
   })
 
-  it('sends the repo guidance before the role instructions when the generation runs in a workspace', async () => {
-    const instructions: string[] = []
-    const { started } = await startedRun({
-      readRepoGuidance: () => 'REPO RULES',
-      generate: async (request) => {
-        instructions.push(request.instructions)
-        if (request.agentId === 'planner') return planAnswer()
-        if (request.agentId === 'implementer') {
-          return implementationAnswer('the change', resolutionsFrom(request.prompt))
-        }
-        if (request.agentId === 'pull-request-writer') return pullRequestAnswer()
-        return verdictAnswer('APPROVED', [])
-      },
-    })
-
-    expect(started.status).toBe('success')
-    expect(instructions.every((entry) => entry.startsWith('REPO RULES'))).toBe(true)
-    expect(
-      instructions.every((entry) =>
-        entry.includes(
-          'A subdirectory may contain its own AGENTS.md; its rules apply to the files under it.',
-        ),
-      ),
-    ).toBe(true)
-    expect(instructions.some((entry) => entry.includes('You are the planner'))).toBe(true)
-  })
-
-  it('fails before installing dependencies when the workspace carries no AGENTS.md', async () => {
+  it('stops before it installs dependencies when the worktree has no AGENTS.md', async () => {
     const installs: unknown[] = []
-    const { started } = await startedRun({
+    await startedRun({
       readRepoGuidance: () => {
-        throw new NoGuidanceInWorktree('The workspace carries no AGENTS.md.')
+        throw new NoGuidanceInWorktree('The worktree has no AGENTS.md.')
       },
       installDependencies: async (request) => {
         installs.push(request)
       },
     })
 
-    expect(started.status).toBe('failed')
     expect(installs).toStrictEqual([])
   })
 
-  it('posts the plan on the issue and carries on without asking', async () => {
-    const comments: string[] = []
-    const { started } = await startedRun({
-      commentOnIssue: async (request) => {
-        comments.push(request.body)
-        return { createdAt: '2026-10-18T10:00:00Z' }
-      },
-    })
+  it('saves its review cycle under its own id', async () => {
+    const factory = await factoryIn()
+    await startedIn(factory, 'issue-455', startInput)
 
-    expect(started.status).toBe('success')
-    expect(comments).toStrictEqual([
-      expect.stringContaining(
-        "[dev-workflow-v3] Implementer's plan\n\n### 1. do the thing\n\nChange the thing, then run its checks.",
-      ),
-    ])
+    const saved = await factory.getWorkflow('review-cycle').getWorkflowRunById('issue-455-review-1')
+
+    expect(saved?.status).toBe('success')
   })
 
-  it('carries an issue to a pull request ready for a person', async () => {
-    const { started } = await startedRun()
-
-    const finished = started
-
-    expect(finished.status).toBe('success')
-    expect(finished).toStrictEqual(
-      expect.objectContaining({ result: expect.objectContaining({ readyForHuman: true }) }),
-    )
-  })
-
-  it('posts the question on the issue and suspends for the person when the plan needs input', async () => {
-    const comments: string[] = []
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'planner'
-          ? planAnswer(true, 'Should the bound be bytes or lines?')
-          : stubs().generate(request),
-      commentOnIssue: async (request) => {
-        comments.push(request.body)
-        return { createdAt: '2026-10-18T10:00:00Z' }
-      },
-    })
-
-    expect(started.status).toBe('suspended')
-    expect(comments[0]).toContain('### Needs your input')
-    expect(comments[0]).toContain('Should the bound be bytes or lines?')
-    expect(started).toStrictEqual(
-      expect.objectContaining({
-        steps: expect.objectContaining({
-          'wait-for-plan-clarification': expect.objectContaining({
-            suspendPayload: expect.objectContaining({
-              question: 'Should the bound be bytes or lines?',
-            }),
-          }),
-        }),
-      }),
-    )
-  })
-
-  it('carries on with the answer when the person replies to the plan question', async () => {
-    const prompts: string[] = []
-    const { run } = await startedRun({
-      generate: async (request) => {
-        if (request.agentId === 'implementer') prompts.push(request.prompt)
-        return request.agentId === 'planner'
-          ? planAnswer(true, 'Should the bound be bytes or lines?')
-          : stubs().generate(request)
-      },
-    })
-
-    const finished = await run.resume({
-      step: 'wait-for-plan-clarification',
-      resumeData: { answer: 'Bytes, 64 KiB.' },
-    })
-
-    expect(finished.status).toBe('success')
-    expect(prompts[0]).toContain('Should the bound be bytes or lines?')
-    expect(prompts[0]).toContain('Bytes, 64 KiB.')
-    expect(finished).toStrictEqual(
-      expect.objectContaining({ result: expect.objectContaining({ readyForHuman: true }) }),
-    )
-  })
-
-  it('posts the question heading even when the planner gives no question text', async () => {
-    const comments: string[] = []
-    const { run, started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'planner' ? planAnswer(true, null) : stubs().generate(request),
-      commentOnIssue: async (request) => {
-        comments.push(request.body)
-        return { createdAt: '2026-10-18T10:00:00Z' }
-      },
-    })
-
-    expect(started.status).toBe('suspended')
-    expect(comments[0]).toContain('### Needs your input')
-
-    await run.resume({
-      step: 'wait-for-plan-clarification',
-      resumeData: { answer: 'go ahead' },
-    })
-  })
-
-  it('fails when the implementer is blocked without giving a reason', async () => {
-    const { started } = await startedRun({
-      generate: async (request) => {
-        if (request.agentId !== 'implementer') return stubs().generate(request)
-        return {
-          object: {
-            outcome: 'blocked',
-            blockedReason: null,
-            allWorkCommitted: false,
-          },
-          text: '',
-          finishReason: 'stop',
-          suspendPayload: null,
-        }
-      },
-    })
-
-    expect(started).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('blocked without a reason'),
-        }),
-      }),
-    )
-  })
-
-  it('suspends when the implementer is blocked and carries on with the answer', async () => {
-    const prompts: string[] = []
-    const { run, started } = await startedRun({
-      generate: async (request) => {
-        if (request.agentId !== 'implementer') return stubs().generate(request)
-        prompts.push(
-          prompts.length === 0 && request.prompt.startsWith('Implement issue')
-            ? 'asking'
-            : request.prompt,
-        )
-        return prompts.length === 1
-          ? {
-              object: {
-                summary: 'blocked',
-                outcome: 'blocked',
-                blockedReason: 'Reuse the existing port, or add one?',
-                allWorkCommitted: false,
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : implementationAnswer('the change')
-      },
-    })
-    const blocked = started
-    expect(blocked).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          implement: expect.objectContaining({
-            suspendPayload: expect.objectContaining({
-              question: 'Reuse the existing port, or add one?',
-            }),
-          }),
-        }),
-      }),
-    )
-    await run.resume({
-      step: 'implement',
-      resumeData: { answer: 'the answer', question: 'Reuse the existing port, or add one?' },
-    })
-
-    expect(prompts).toStrictEqual([
-      'asking',
-      expect.stringContaining('<question>\nReuse the existing port, or add one?'),
-    ])
-    expect(prompts[1]).toContain('Plan:')
-    expect(prompts[1]).toContain('</question>\n\n<answer>\nthe answer\n</answer>')
-  })
-
-  it('carries on with just the answer when the resume has no question', async () => {
-    const prompts: string[] = []
-    const { run } = await startedRun({
-      generate: async (request) => {
-        if (request.agentId !== 'implementer') return stubs().generate(request)
-        prompts.push(
-          prompts.length === 0 && request.prompt.startsWith('Implement issue')
-            ? 'asking'
-            : request.prompt,
-        )
-        return prompts.length === 1
-          ? {
-              object: {
-                summary: 'blocked',
-                outcome: 'blocked',
-                blockedReason: 'Which port?',
-                allWorkCommitted: false,
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : implementationAnswer('the change')
-      },
-    })
-    const finished = await run.resume({ step: 'implement', resumeData: { answer: 'the answer' } })
-
-    expect(prompts[0]).toBe('asking')
-    expect(prompts[1]).toContain('<answer>\nthe answer\n</answer>')
-    expect(finished.status).toBe('success')
-  })
-
-  it('suspends when the implementer asks a question through the tool', async () => {
-    const { run } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? {
-              object: undefined,
-              text: 'thinking',
-              finishReason: 'suspended',
-              suspendPayload: { question: 'Which port?', evidence: null },
-            }
-          : stubs().generate(request),
-    })
-
-    const asked = await run.start({ inputData: startInput })
-
-    expect(asked).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          implement: expect.objectContaining({
-            suspendPayload: expect.objectContaining({ question: 'Which port?' }),
-          }),
-        }),
-      }),
-    )
-  })
-
-  it('asks a fallback question when the agent suspends without one', async () => {
-    const { run } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? { object: undefined, text: '', finishReason: 'suspended', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const asked = await run.start({ inputData: startInput })
-
-    expect(asked).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          implement: expect.objectContaining({
-            suspendPayload: expect.objectContaining({
-              question: 'The implementer is waiting for an answer.',
-            }),
-          }),
-        }),
-      }),
-    )
-  })
-
-  it('fails when the planner does not return a plan', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'planner'
-          ? { object: undefined, text: 'prose', finishReason: 'stop', suspendPayload: null }
-          : stubs().generate(request),
-    })
-
-    expect(started.status).toBe('failed')
-  })
-
-  it('records the outcome of every run that ends', async () => {
-    const recorded: { readonly runId: string; readonly status: string }[] = []
+  it('records how it ended', async () => {
+    const recorded: unknown[] = []
     await startedRun({
-      recordRunOutcome: async (outcome) => {
-        recorded.push({ runId: outcome.runId, status: outcome.status })
+      recordRunOutcome: async ({ runId, status }) => {
+        recorded.push({ runId, status })
       },
     })
 
     expect(recorded).toContainEqual({ runId: 'issue-455', status: 'success' })
   })
 
-  it('writes the failure down and says so on the issue when a run fails', async () => {
-    const recorded: { readonly status: string; readonly message: string }[] = []
-    const comments: string[] = []
+  it('records why it failed', async () => {
+    const recorded: unknown[] = []
     await startedRun({
-      generate: async (request) =>
-        request.agentId === 'planner'
-          ? { object: undefined, text: 'prose', finishReason: 'stop', suspendPayload: null }
-          : stubs().generate(request),
-      recordRunOutcome: async (outcome) => {
-        recorded.push({ status: outcome.status, message: outcome.message })
-      },
-      commentOnIssue: async (request) => {
-        comments.push(request.body)
-        return { createdAt: '2026-10-18T10:00:00Z' }
+      generate: async () => generated('prose'),
+      recordRunOutcome: async ({ status, message }) => {
+        recorded.push({ status, message })
       },
     })
 
@@ -661,984 +246,981 @@ describe('BuildWorkflow', () => {
       status: 'failed',
       message: expect.stringContaining('The planner did not return the expected data'),
     })
-    expect(comments.join('\n')).toContain('The run issue-455 stopped.')
   })
 
-  it('says the implementer ran out of time, and keeps the worktree', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? { object: undefined, text: '', finishReason: 'aborted', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const finished = started
+  it('tells the person on the issue how to start again when it failed', async () => {
+    const { written, world } = recordedWorld()
+    await startedRun({ ...world, generate: async () => generated('prose') })
 
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('ran out of time'),
-        }),
-      }),
-    )
+    expect(written).toStrictEqual([
+      expect.stringMatching(
+        /^issue: \[dev-workflow-v3\] The run issue-455 stopped\.[^]*A new start is a new attempt on a new branch\./,
+      ),
+    ])
   })
+})
 
-  it('says the implementer ran out of steps rather than out of answers', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? { object: undefined, text: '', finishReason: 'tool-calls', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const finished = started
-
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('used all its steps without finishing'),
-        }),
-      }),
-    )
-  })
-
-  it('fails when the implementer does not return a summary', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? { object: undefined, text: 'prose', finishReason: 'stop', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const finished = started
-
-    expect(finished.status).toBe('failed')
-  })
-
-  it('keeps an issue title that is already a conventional commit title', async () => {
-    const { started } = await startedRun({
-      loadIssue: async () => ({ title: 'feat: add a review cycle', body: 'The problem.' }),
-    })
-    const finished = started
-
-    expect(finished.status).toBe('success')
-  })
-
-  it('keeps cycling until the limit and then hands over to a person', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        isReviewer(request.agentId)
-          ? verdictAnswer('OPEN_FEEDBACK', [finding])
-          : stubs().generate(request),
-    })
-    const finished = started
-
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'success',
-        result: expect.objectContaining({ cycleNumber: 3, limitReached: true }),
-      }),
-    )
-  })
-
-  it('fails when the pull request writer does not return the sections', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'pull-request-writer'
-          ? {
-              object: { description: 'only this' },
-              text: 'prose',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-    })
-    const finished = started
-
-    expect(finished.status).toBe('failed')
-  })
-
-  it('fails when a reviewer does not return a verdict', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        isReviewer(request.agentId)
-          ? { object: undefined, text: 'prose', finishReason: 'stop', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const finished = started
-
-    expect(finished.status).toBe('failed')
-  })
-
-  it('fails when three attempts leave the worktree dirty', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? {
-              object: {
-                summary: 'done',
-                outcome: 'complete',
-                blockedReason: null,
-                allWorkCommitted: true,
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-      checkWorkCommitted: async () => ({
-        clean: false,
-        hasCommit: false,
-        sha: '',
-        status: ' M src/order.ts',
-        changedFiles: [],
-      }),
-    })
-    const finished = started
-
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('the worktree disagrees'),
-        }),
-      }),
-    )
-  })
-
-  it('fails when the implementer claims completion without a commit', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? {
-              object: {
-                summary: 'done',
-                outcome: 'complete',
-                blockedReason: null,
-                allWorkCommitted: true,
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-      checkWorkCommitted: async () => ({
-        clean: true,
-        hasCommit: false,
-        sha: '',
-        status: '',
-        changedFiles: [],
-      }),
-    })
+describe('the approval of the plan', () => {
+  it('waits for a person after the plan is on the issue', async () => {
+    const { written, world } = recordedWorld()
+    const { started } = await startedRun(world, { approvals: true })
 
     expect(started).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('no commit of the implementer yet'),
-        }),
+      suspended('wait-for-plan-approval', {
+        kind: 'plan',
+        plan: '### 1. do the thing\n\nChange the thing, then run its checks.',
       }),
+    )
+    expect(written).toStrictEqual([expect.stringContaining('resume 455 --approve')])
+  })
+
+  it('waits by default', async () => {
+    const { started } = await startedRun({}, { approvals: undefined })
+
+    expect(started.status).toBe('suspended')
+  })
+
+  it('implements the plan once the person approves it', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun(
+      {
+        generate: async (request) => {
+          if (request.agentId === 'implementer') prompts.push(request.prompt)
+          return await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+
+    const finished = await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(finished).toStrictEqual(succeeded({ readyForHuman: true }))
+    expect(prompts[0]).toContain('### 1. do the thing')
+  })
+
+  it('asks again with a new plan when the person wants a change', async () => {
+    const { written, world } = recordedWorld()
+    const { run } = await startedRun(
+      {
+        ...world,
+        generate: async (request) =>
+          request.prompt.includes('Leave the adapter alone.')
+            ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
+            : await helpfulModel(request),
+      },
+      { approvals: true },
+    )
+
+    const again = await run.resume({
+      resumeData: { kind: 'change', changes: 'Leave the adapter alone.' },
+    })
+
+    expect(again).toStrictEqual(
+      suspended('wait-for-plan-approval', {
+        plan: '### 1. the smaller thing\n\nDo it.',
+        earlierWords: ['Leave the adapter alone.'],
+      }),
+    )
+    expect(written.at(-1)).toContain('### 1. the smaller thing')
+  })
+
+  it('implements the plan that the person saw last', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun(
+      {
+        generate: async (request) => {
+          if (request.agentId === 'implementer') prompts.push(request.prompt)
+          return request.prompt.includes('Leave the adapter alone.')
+            ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
+            : await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+    await run.resume({ resumeData: { kind: 'change', changes: 'Leave the adapter alone.' } })
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(prompts[0]).toContain('### 1. the smaller thing')
+  })
+
+  it('keeps waiting when the reply does not fit', async () => {
+    const { run } = await startedRun({}, { approvals: true })
+
+    const again = await run.resume({ resumeData: { kind: 'continue' } })
+
+    expect(again).toStrictEqual(suspended('wait-for-plan-approval', { kind: 'plan' }))
+  })
+
+  it('waits for the planner when it has a question about the change', async () => {
+    const { run } = await startedRun(
+      {
+        generate: async (request) =>
+          request.prompt.includes('Use the port.')
+            ? stoppedBecause('suspended', { question: 'Which port?' })
+            : await helpfulModel(request),
+      },
+      { approvals: true },
+    )
+
+    const asked = await run.resume({ resumeData: { kind: 'change', changes: 'Use the port.' } })
+
+    expect(asked).toStrictEqual(
+      suspended('wait-for-plan-approval', { kind: 'question', question: 'Which port?' }),
     )
   })
 
-  it('suspends with the reason when the implementer quits without finishing', async () => {
-    const { started } = await startedRun({
-      generate: async (request) =>
-        request.agentId === 'implementer'
-          ? {
-              object: {
-                summary: 'not done',
-                outcome: 'blocked',
-                blockedReason: 'I could not add the port because the schema types are missing.',
-                allWorkCommitted: false,
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-    })
+  it('writes the plan again with the answer to the question of the planner', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun(
+      {
+        generate: async (request) => {
+          prompts.push(request.prompt)
+          return prompts.length === 2
+            ? stoppedBecause('suspended', { question: 'Which port?' })
+            : await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+    await run.resume({ resumeData: { kind: 'change', changes: 'Use the port.' } })
 
-    expect(started).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          implement: expect.objectContaining({
-            suspendPayload: expect.objectContaining({
-              question: 'I could not add the port because the schema types are missing.',
-            }),
-          }),
-        }),
-      }),
+    const again = await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(prompts[2]).toContain('Question: Which port?\nAnswer: The existing one.')
+    expect(again).toStrictEqual(suspended('wait-for-plan-approval', { kind: 'plan' }))
+  })
+
+  it('records the approved scope changes in the pull request', async () => {
+    const bodies: string[] = []
+    const { run } = await startedRun(
+      {
+        generate: async (request) =>
+          request.agentId === 'planner'
+            ? generated({ ...plan, scopeChanges: ['The adapter stays, because it is shared.'] })
+            : await helpfulModel(request),
+        openPullRequest: async ({ description }) => {
+          bodies.push(description)
+          return { number: 549, url: 'https://github.test/pull/549' }
+        },
+      },
+      { approvals: true },
+    )
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(bodies[0]).toMatch(
+      /## Approved scope amendment[^]*The adapter stays, because it is shared\./,
     )
   })
 })
 
-describe('review cycle', () => {
-  it('leaves out a reviewer that already approved', async () => {
-    const reviewers: string[] = []
-    const studio = await factoryFor({
-      generate: async (request) => {
-        if (!isReviewer(request.agentId)) return stubs().generate(request)
-        reviewers.push(request.agentId)
-        return verdictAnswer('APPROVED', [])
-      },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
+describe('the question of a planner in a run without approvals', () => {
+  const askingPlanner: Partial<World> = {
+    generate: async (request) =>
+      request.agentId === 'planner'
+        ? generated({ ...plan, needsInput: true, question: 'Bytes or lines?' })
+        : await helpfulModel(request),
+  }
 
-    await run.start({
-      inputData: reviewInput({ reviewerStatuses: { 'architecture-review': 'APPROVED' } }),
-    })
-
-    expect(reviewers).toStrictEqual(['code-review', 'bug-scanner'])
-  })
-
-  it('leaves out a reviewer that is not in the reviewer list', async () => {
-    const reviewers: string[] = []
-    const studio = await factoryFor({
-      generate: async (request) => {
-        if (!isReviewer(request.agentId)) return stubs().generate(request)
-        reviewers.push(request.agentId)
-        return verdictAnswer('APPROVED', [])
-      },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    await run.start({
-      inputData: reviewInput({ reviewers: ['code-review'] }),
-    })
-
-    expect(reviewers).toStrictEqual(['code-review'])
-  })
-
-  it('addresses the coderabbit comments as feedback', async () => {
-    const feedbackPrompts: string[] = []
-    const studio = await factoryFor({
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: false,
-        verdict: 'approved',
-        summary: null,
-        comments: [{ commentId: 4306, path: 'src/order.ts', line: 3, body: 'Use the port.' }],
-      }),
-      generate: async (request) => {
-        if (request.prompt.startsWith('Here is the feedback')) {
-          feedbackPrompts.push(request.prompt)
-        }
-        return stubs().generate(request)
-      },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    await run.start({ inputData: reviewInput() })
-
-    expect(feedbackPrompts[0]).toContain('src/order.ts:3')
-    expect(feedbackPrompts[0]).toContain('Use the port.')
-  })
-
-  it('posts every reviewer verdict when the run finishes', async () => {
-    const bodies: string[] = []
-    await startedRun({
-      commentOnPullRequest: async (request) => {
-        bodies.push(request.body)
-      },
-    })
-
-    const ready = bodies.find((body) => body.includes('has finished with this pull request'))
-
-    expect(ready).toContain('- architecture-review: APPROVED')
-    expect(ready).toContain('- code-review: APPROVED')
-    expect(ready).toContain('- bug-scanner: APPROVED')
-    expect(ready).toContain('- coderabbit: REVIEWED')
-  })
-
-  it('nudges coderabbit and refuses approval when coderabbit has not reviewed', async () => {
-    const comments: string[] = []
-    const studio = await factoryFor({
-      waitForReviewer: async () => ({
-        reviewSeen: false,
-        rateLimited: false,
-        verdict: null,
-        summary: null,
-        comments: [],
-      }),
-      commentOnPullRequest: async (request) => {
-        comments.push(request.body)
-      },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({ inputData: reviewInput() })
-
-    expect(comments[0]).toContain('@coderabbitai please review')
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'success',
-        result: expect.objectContaining({ approved: false, coderabbitStatus: 'not-reviewed' }),
-      }),
-    )
-  })
-
-  it('fails rather than finishing when coderabbit never reviewed', async () => {
-    const bodies: string[] = []
-    const { started } = await startedRun({
-      waitForReviewer: async () => ({
-        reviewSeen: false,
-        rateLimited: false,
-        verdict: null,
-        summary: null,
-        comments: [],
-      }),
-      commentOnPullRequest: async (request) => {
-        bodies.push(request.body)
-      },
-    })
+  it('makes the run wait', async () => {
+    const { started } = await startedRun(askingPlanner)
 
     expect(started).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('Coderabbit did not review'),
-        }),
-      }),
-    )
-    expect(bodies.some((body) => body.includes('has finished with this pull request'))).toBe(false)
-  })
-
-  it('fails when coderabbit requests changes without a summary', async () => {
-    const studio = await factoryFor({
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: false,
-        verdict: 'changes-requested',
-        summary: null,
-        comments: [],
-      }),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({ inputData: reviewInput() })
-
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'failed',
-        error: expect.objectContaining({
-          message: expect.stringContaining('no summary to address'),
-        }),
-      }),
+      suspended('wait-for-plan-approval', { kind: 'question', question: 'Bytes or lines?' }),
     )
   })
 
-  it('gives the coderabbit change request to the implementer', async () => {
-    const feedbackPrompts: string[] = []
-    await startedRun({
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: false,
-        verdict: 'changes-requested',
-        summary: 'Move AI client construction to the shell.',
-        comments: [],
-      }),
+  it('goes to the implementer with the answer', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun({
       generate: async (request) => {
-        if (request.prompt.startsWith('Here is the feedback')) {
-          feedbackPrompts.push(request.prompt)
-        }
-        return stubs().generate(request)
+        if (request.agentId === 'implementer') prompts.push(request.prompt)
+        return request.agentId === 'planner'
+          ? generated({ ...plan, needsInput: true, question: 'Bytes or lines?' })
+          : await helpfulModel(request)
       },
     })
 
-    expect(feedbackPrompts.join('\n')).toContain('Move AI client construction to the shell.')
-  })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Bytes.' } })
 
-  it('does not approve when coderabbit rate limited the pull request', async () => {
-    const studio = await factoryFor({
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: true,
-        verdict: null,
-        summary: null,
-        comments: [],
-      }),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({ inputData: reviewInput() })
-
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'success',
-        result: expect.objectContaining({ approved: false, cycleNumber: 2 }),
-      }),
+    expect(prompts[0]).toContain(
+      '<question>\nBytes or lines?\n</question>\n\n<answer>\nBytes.\n</answer>',
     )
   })
+})
 
-  it('reports coderabbit as skipped when it was rate limited at the end', async () => {
-    const bodies: string[] = []
-    await startedRun({
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: true,
-        verdict: null,
-        summary: null,
-        comments: [],
-      }),
-      closeReviewCycle: async (request) => ({
-        cycleNumber: request.cycleNumber,
-        statuses: Object.fromEntries(
-          request.verdicts.map((verdict) => [verdict.reviewer, verdict.status]),
-        ),
-        reviewersToRun: [],
-        reviewersLeftOut: [],
-        limitReached: true,
-      }),
-      commentOnPullRequest: async (request) => {
-        bodies.push(request.body)
-      },
-    })
-
-    const ready = bodies.find((body) => body.includes('has finished with this pull request'))
-
-    expect(ready).toContain('- coderabbit: SKIPPED - RATE LIMITED')
-  })
-
-  it('reports a reviewer that did not run', async () => {
-    const bodies: string[] = []
-    await startedRun({
-      closeReviewCycle: async (request) => ({
-        cycleNumber: request.cycleNumber,
-        statuses: { 'architecture-review': 'APPROVED' },
-        reviewersToRun: [],
-        reviewersLeftOut: [],
-        limitReached: true,
-      }),
-      commentOnPullRequest: async (request) => {
-        bodies.push(request.body)
-      },
-    })
-
-    const ready = bodies.find((body) => body.includes('has finished with this pull request'))
-
-    expect(ready).toContain('- architecture-review: APPROVED')
-    expect(ready).toContain('- code-review: DID_NOT_RUN')
-  })
-
-  it('moves to the next cycle when the reviewers have not approved', async () => {
-    const studio = await factoryFor({
+describe('an agent that stops before its work is done', () => {
+  it.each([
+    ['draft-plan', 'planner'],
+    ['implement', 'implementer'],
+  ])('makes the run wait in %s', async (step, agentId) => {
+    const { started } = await startedRun({
       generate: async (request) =>
-        isReviewer(request.agentId)
-          ? verdictAnswer('OPEN_FEEDBACK', [finding])
-          : stubs().generate(request),
+        request.agentId === agentId
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : await helpfulModel(request),
     })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
 
-    const finished = await run.start({ inputData: reviewInput() })
+    expect(started).toStrictEqual(suspended(step, { kind: 'question', question: 'Which port?' }))
+  })
 
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'success',
-        result: expect.objectContaining({ approved: false, cycleNumber: 2 }),
-      }),
+  it.each([
+    ['draft-plan', 'planner'],
+    ['implement', 'implementer'],
+  ])('keeps %s waiting when the reply does not fit', async (step, agentId) => {
+    const { run } = await startedRun({
+      generate: async (request) =>
+        request.agentId === agentId
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : await helpfulModel(request),
+    })
+
+    const again = await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(again).toStrictEqual(suspended(step, { kind: 'question', question: 'Which port?' }))
+  })
+
+  it('gives the answer of the person to the planner', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun({
+      generate: async (request) => {
+        prompts.push(request.prompt)
+        return prompts.length === 1
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : await helpfulModel(request)
+      },
+    })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(prompts[1]).toContain('Question: Which port?\nAnswer: The existing one.')
+  })
+
+  it('gives the answer of the person to the reviewers as a decision', async () => {
+    const reviews: string[] = []
+    const implementations: string[] = []
+    const { run } = await startedRun({
+      generate: async (request) => {
+        if (isReviewer(request.agentId)) reviews.push(request.prompt)
+        if (request.agentId !== 'implementer') return await helpfulModel(request)
+        implementations.push(request.prompt)
+        return implementations.length === 1
+          ? generated({ ...finishedWork, outcome: 'blocked', blockedReason: 'Which port?' })
+          : generated(finishedWork)
+      },
+    })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(reviews[0]).toContain('Question: Which port?\nAnswer: The existing one.')
+  })
+
+  it('carries on from the same worktree when the person continues a stopped run', async () => {
+    const implementations: string[] = []
+    const { run, started } = await startedRun({
+      generate: async (request) => {
+        if (request.agentId !== 'implementer') return await helpfulModel(request)
+        implementations.push(request.prompt)
+        return implementations.length === 1 ? stoppedBecause('aborted') : generated(finishedWork)
+      },
+    })
+    expect(started).toStrictEqual(suspended('implement', { kind: 'stopped' }))
+
+    const finished = await run.resume({ resumeData: { kind: 'continue' } })
+
+    expect(finished).toStrictEqual(succeeded({ readyForHuman: true }))
+  })
+})
+
+describe('the reviews in a cycle', () => {
+  async function reviewersAskedWith(input: Readonly<Record<string, unknown>>) {
+    const asked: string[] = []
+    await startedReview(
+      {
+        generate: async (request) => {
+          if (isReviewer(request.agentId)) asked.push(request.agentId)
+          return await helpfulModel(request)
+        },
+      },
+      input,
     )
+    return asked
+  }
+
+  it('leave out a reviewer that already approved', async () => {
+    expect(
+      await reviewersAskedWith({ reviewerStatuses: { 'architecture-review': 'APPROVED' } }),
+    ).toStrictEqual(['code-review', 'bug-scanner', 'task-check'])
   })
 
-  it('publishes only the findings that are not from coderabbit', async () => {
-    const published: { readonly reviewer: string }[][] = []
-    const studio = await factoryFor({
-      generate: async (request) =>
-        isReviewer(request.agentId)
-          ? verdictAnswer('OPEN_FEEDBACK', [finding])
-          : stubs().generate(request),
-      publishReviewFindings: async (request) => {
-        published.push(request.findings.map((posted) => ({ reviewer: posted.reviewer })))
-        return { posted: [] }
+  it('leave out a reviewer that nobody chose', async () => {
+    expect(await reviewersAskedWith({ reviewers: ['code-review'] })).toStrictEqual(['code-review'])
+  })
+
+  it('show the reviewer the pull request with its issue and the decisions', async () => {
+    const prompts: string[] = []
+    await startedReview(
+      {
+        generate: async (request) => {
+          if (request.agentId === 'task-check') prompts.push(request.prompt)
+          return await helpfulModel(request)
+        },
       },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
+      { decisions: ['A person approved the plan.'] },
+    )
 
-    await run.start({ inputData: reviewInput() })
-
-    expect(published).toStrictEqual([
-      [
-        { reviewer: 'architecture-review' },
-        { reviewer: 'code-review' },
-        { reviewer: 'bug-scanner' },
-      ],
+    expect(prompts).toStrictEqual([
+      expect.stringMatching(
+        /feat\(factory\): add a review cycle[^]*The problem\.[^]*A person approved the plan\./,
+      ),
     ])
   })
 
-  it('answers every finding with what was done, from the data the agent returned', async () => {
-    const replies: { readonly commentId: number; readonly body: string }[] = []
-    const studio = await factoryFor({
+  it('show only the changes since the commit that was reviewed before', async () => {
+    const asked: unknown[] = []
+    await startedReview(
+      {
+        readPullRequestDiff: async ({ since }) => {
+          asked.push(since)
+          return { diff: 'diff' }
+        },
+      },
+      { reviewers: ['code-review'], reviewedSha: 'aaa111' },
+    )
+
+    expect(asked).toStrictEqual(['aaa111'])
+  })
+
+  it('fail the run when a reviewer does not return a verdict', async () => {
+    const { started } = await startedRun({
+      generate: async (request) =>
+        isReviewer(request.agentId) ? generated('prose') : await helpfulModel(request),
+    })
+
+    expect(started).toStrictEqual(failed('did not return the expected data'))
+  })
+})
+
+describe('a review cycle', () => {
+  const openFeedback: World['generate'] = async (request) =>
+    isReviewer(request.agentId)
+      ? generated({ status: 'OPEN_FEEDBACK', findings: [finding] })
+      : await helpfulModel(request)
+
+  it('approves the change when nobody has a finding', async () => {
+    const { started } = await startedReview()
+
+    expect(started).toStrictEqual(succeeded({ approved: true, cycleNumber: 1 }))
+  })
+
+  it('moves to the next one when a reviewer has a finding', async () => {
+    const { started } = await startedReview({ generate: openFeedback })
+
+    expect(started).toStrictEqual(succeeded({ approved: false, cycleNumber: 2 }))
+  })
+
+  it('remembers the commit that was reviewed', async () => {
+    const { started } = await startedReview({
+      generate: openFeedback,
+      checkWorkCommitted: async () => ({
+        clean: true,
+        hasCommit: true,
+        sha: 'bbb222',
+        status: '',
+        changedFiles: [],
+      }),
+    })
+
+    expect(started).toStrictEqual(succeeded({ reviewedSha: '4d83240f6', commitSha: 'bbb222' }))
+  })
+
+  it('runs three times at most', async () => {
+    const { started } = await startedRun({ generate: openFeedback })
+
+    expect(started).toStrictEqual(
+      succeeded({ cycleNumber: 3, limitReached: true, readyForHuman: true }),
+    )
+  })
+
+  it('tells the reviewers of the next cycle how a finding was answered', async () => {
+    const prompts: string[] = []
+    await startedRun({
+      generate: async (request) => {
+        if (request.agentId === 'code-review') prompts.push(request.prompt)
+        return await openFeedback(request)
+      },
+    })
+
+    expect(prompts[1]).toContain('addressed: The port is used now.')
+  })
+
+  it('fails the run when the worktree has changes after the feedback', async () => {
+    const { started } = await startedRun({
+      checkWorkCommitted: async ({ from }) =>
+        from === null
+          ? { clean: true, hasCommit: true, sha: '4d83240f6', status: '', changedFiles: [] }
+          : { ...dirtyWork, hasCommit: true },
+    })
+
+    expect(started).toStrictEqual(
+      failed('The review cycle 1 stopped. The worktree still has changes:  M src/order.ts'),
+    )
+  })
+
+  it('makes the run wait when it waits itself', async () => {
+    const { started } = await startedRun({
+      readConversation: async () => conversation({ threads: [reviewThread()] }),
       generate: async (request) =>
         request.prompt.startsWith('Here is the feedback')
-          ? {
-              object: {
-                outcome: 'complete',
-                blockedReason: null,
-                allWorkCommitted: true,
-                resolutions: [
-                  { commentId: 1, outcome: 'addressed', response: 'Fixed the naming.' },
-                  { commentId: 2, outcome: 'partly-addressed', response: 'Left the actor alone.' },
-                  { commentId: 3, outcome: 'not-addressed', response: 'Conflicts with ADR-002.' },
-                  { commentId: 9, outcome: 'addressed', response: 'Answered the comment.' },
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : await helpfulModel(request),
+    })
+
+    expect(started).toStrictEqual(
+      suspended('review-cycle', { kind: 'question', question: 'Which port?' }),
+    )
+  })
+
+  it('finishes the run once the person answers', async () => {
+    const feedback: string[] = []
+    const { run } = await startedRun({
+      readConversation: async () =>
+        conversation({ threads: feedback.length < 2 ? [reviewThread()] : [] }),
+      generate: async (request) => {
+        if (!request.prompt.includes('Here is the feedback')) return await helpfulModel(request)
+        feedback.push(request.prompt)
+        return feedback.length === 1
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : resolutionsFor(request.prompt)
+      },
+    })
+
+    const finished = await run.resume({
+      resumeData: { kind: 'answer', answer: 'The existing one.' },
+    })
+
+    expect(feedback[1]).toContain('You asked: Which port?\nThe person answered: The existing one.')
+    expect(finished).toStrictEqual(succeeded({ readyForHuman: true }))
+  })
+})
+
+describe('CodeRabbit in a review cycle', () => {
+  const silent = async () => conversation({ reviews: [] })
+
+  it('is asked for a review when it did not review', async () => {
+    const { written, world } = recordedWorld()
+    await startedReview({ ...world, readConversation: silent })
+
+    expect(written[0]).toBe(
+      'pull request: [dev-workflow-v3] @coderabbitai please review this pull request.',
+    )
+  })
+
+  it('blocks the approval when it did not review', async () => {
+    const { started } = await startedReview({ readConversation: silent })
+
+    expect(started).toStrictEqual(succeeded({ approved: false, coderabbitStatus: 'not-reviewed' }))
+  })
+
+  it('does not fail the run when it never answers', async () => {
+    const { written, world } = recordedWorld()
+    const { started } = await startedRun({ ...world, readConversation: silent })
+
+    expect(started).toStrictEqual(succeeded({ readyForHuman: true }))
+    expect(written.at(-1)).toContain("CodeRabbit didn't review this pull request.")
+  })
+
+  it('blocks the approval when it is rate limited', async () => {
+    const { started } = await startedReview({
+      readConversation: async () =>
+        conversation({
+          reviews: [],
+          comments: [
+            writtenComment({ author: 'coderabbitai', isBot: true, body: 'Rate limit exceeded' }),
+          ],
+        }),
+    })
+
+    expect(started).toStrictEqual(succeeded({ approved: false, coderabbitStatus: 'rate-limited' }))
+  })
+
+  it('gives its change request to the implementer', async () => {
+    const prompts: string[] = []
+    await startedReview({
+      readConversation: async () =>
+        conversation({
+          reviews: [codeRabbitReview({ state: 'CHANGES_REQUESTED', body: 'Move the client.' })],
+        }),
+      generate: async (request) => {
+        prompts.push(request.prompt)
+        return await helpfulModel(request)
+      },
+    })
+
+    expect(prompts.at(-1)).toContain('[coderabbit] no rule Move the client.')
+  })
+})
+
+describe('the feedback in a run without approvals', () => {
+  const threadOfPerson = async () => conversation({ threads: [reviewThread()] })
+
+  it('includes the open threads of people', async () => {
+    const prompts: string[] = []
+    await startedReview({
+      readConversation: threadOfPerson,
+      generate: async (request) => {
+        prompts.push(request.prompt)
+        return await helpfulModel(request)
+      },
+    })
+
+    expect(prompts.at(-1)).toContain('src/order.ts:3 [octocat, a person] no rule Use the port.')
+  })
+
+  it('includes the changes that people request', async () => {
+    const prompts: string[] = []
+    await startedReview({
+      readConversation: async () =>
+        conversation({ reviews: [codeRabbitReview(), submittedReview()] }),
+      generate: async (request) => {
+        prompts.push(request.prompt)
+        return await helpfulModel(request)
+      },
+    })
+
+    expect(prompts.at(-1)).toContain('The whole approach needs a test.')
+  })
+
+  it('leaves out what a stranger wrote', async () => {
+    const { started } = await startedReview({
+      readConversation: async () =>
+        conversation({
+          threads: [reviewThread({ comments: [writtenComment({ association: 'NONE' })] })],
+        }),
+    })
+
+    expect(started).toStrictEqual(succeeded({ approved: true }))
+  })
+
+  it('has its thread resolved after the reply', async () => {
+    const { written, world } = recordedWorld()
+    await startedReview({ ...world, readConversation: threadOfPerson })
+
+    expect(written).toStrictEqual([
+      'pushed',
+      'reply to 4306: [dev-workflow-v3] [cycle 1] The port is used now.',
+      'resolved PRRT_1',
+    ])
+  })
+
+  it.each(['partly-addressed', 'not-addressed'])(
+    'keeps its thread open when it is %s',
+    async (outcome) => {
+      const { written, world } = recordedWorld()
+      await startedReview({
+        ...world,
+        readConversation: threadOfPerson,
+        generate: async (request) =>
+          request.prompt.startsWith('Here is the feedback')
+            ? resolutionsFor(request.prompt, outcome)
+            : await helpfulModel(request),
+      })
+
+      expect(written.filter((entry) => entry.startsWith('resolved'))).toStrictEqual([])
+    },
+  )
+
+  it('keeps the review waiting when the reply of the person does not fit', async () => {
+    const { run } = await startedReview({
+      readConversation: threadOfPerson,
+      generate: async (request) =>
+        request.prompt.startsWith('Here is the feedback')
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : await helpfulModel(request),
+    })
+
+    const again = await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(again).toStrictEqual(suspended('address-feedback', { question: 'Which port?' }))
+  })
+})
+
+describe('the approval of the responses to feedback', () => {
+  const waitingFeedback = {
+    readConversation: async () => conversation({ threads: [reviewThread()] }),
+  }
+
+  it('is asked before anything is posted', async () => {
+    const { written, world } = recordedWorld()
+    const { started } = await startedReview({ ...world, ...waitingFeedback }, { approvals: true })
+
+    expect(started).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
+    expect(written).toStrictEqual([])
+  })
+
+  it('is not asked when there is no feedback', async () => {
+    const { started } = await startedReview({}, { approvals: true })
+
+    expect(started).toStrictEqual(succeeded({ approved: true }))
+  })
+
+  it('records the agreement before the change is pushed', async () => {
+    const { written, world } = recordedWorld()
+    const { run } = await startedReview({ ...world, ...waitingFeedback }, { approvals: true })
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(written).toStrictEqual([
+      'reply to 4306: [dev-workflow-v3] [cycle 1] Confirmed with user: The port replaces the client.',
+      'pushed',
+      'reply to 4306: [dev-workflow-v3] [cycle 1] Done as planned: The port is used now.',
+      'resolved PRRT_1',
+    ])
+  })
+
+  it('gives the implementer the approved responses', async () => {
+    const prompts: string[] = []
+    const { run } = await startedReview(
+      {
+        ...waitingFeedback,
+        generate: async (request) => {
+          prompts.push(request.prompt)
+          return await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(prompts.at(-1)).toContain('fix: The port replaces the client.')
+  })
+
+  it('finishes an approved rejection without a change', async () => {
+    const { written, world } = recordedWorld()
+    const { run } = await startedReview(
+      {
+        ...world,
+        readConversation: async () =>
+          conversation({
+            threads: [
+              reviewThread({ comments: [writtenComment({ author: 'coderabbitai', isBot: true })] }),
+            ],
+          }),
+        generate: async (request) =>
+          request.prompt.startsWith('Plan the responses')
+            ? proposalsFor(request.prompt, 'reject')
+            : await helpfulModel(request),
+      },
+      { approvals: true },
+    )
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(written).toStrictEqual([
+      'reply to 4306: [dev-workflow-v3] [cycle 1] ❌ **Rejected**: The port replaces the client.',
+      'resolved PRRT_1',
+      'pushed',
+    ])
+  })
+
+  it('is asked again after the person wants a change', async () => {
+    const prompts: string[] = []
+    const { run } = await startedReview(
+      {
+        ...waitingFeedback,
+        generate: async (request) => {
+          prompts.push(request.prompt)
+          return await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+
+    const again = await run.resume({ resumeData: { kind: 'change', changes: 'Reject 1.' } })
+
+    expect(prompts.at(-1)).toContain('<person>\nReject 1.\n</person>')
+    expect(again).toStrictEqual(
+      suspended('wait-for-responses-approval', { kind: 'responses', earlierWords: ['Reject 1.'] }),
+    )
+  })
+
+  it('keeps waiting when the reply does not fit', async () => {
+    const { run } = await startedReview(waitingFeedback, { approvals: true })
+
+    const again = await run.resume({ resumeData: { kind: 'continue' } })
+
+    expect(again).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
+  })
+
+  it('waits for the implementer when it has a question about the change', async () => {
+    const { run } = await startedReview(
+      {
+        ...waitingFeedback,
+        generate: async (request) =>
+          request.prompt.includes('Use another port.')
+            ? stoppedBecause('suspended', { question: 'Which port?' })
+            : await helpfulModel(request),
+      },
+      { approvals: true },
+    )
+
+    const asked = await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
+
+    expect(asked).toStrictEqual(
+      suspended('wait-for-responses-approval', { kind: 'question', question: 'Which port?' }),
+    )
+  })
+
+  it('plans the responses again with the answer to the question of the implementer', async () => {
+    const plans: string[] = []
+    const { run } = await startedReview(
+      {
+        ...waitingFeedback,
+        generate: async (request) => {
+          if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
+          plans.push(request.prompt)
+          return plans.length === 2
+            ? stoppedBecause('suspended', { question: 'Which port?' })
+            : proposalsFor(request.prompt)
+        },
+      },
+      { approvals: true },
+    )
+    await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
+
+    const again = await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(plans[2]).toContain('Question: Which port?\nAnswer: The existing one.')
+    expect(again).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
+  })
+
+  it('tells the reviewers of the next cycle what the person approved', async () => {
+    const { run } = await startedReview(waitingFeedback, { approvals: true })
+
+    const finished = await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(finished).toStrictEqual(
+      succeeded({
+        decisions: [
+          'A person approved this response. src/order.ts:3 [octocat] Use the port.\n  fix: The port replaces the client.',
+        ],
+      }),
+    )
+  })
+
+  it('records an approved scope change in the pull request', async () => {
+    const { written, world } = recordedWorld()
+    const { run } = await startedReview(
+      {
+        ...world,
+        ...waitingFeedback,
+        generate: async (request) =>
+          request.prompt.startsWith('Plan the responses')
+            ? generated({
+                responses: [
+                  {
+                    commentId: 4306,
+                    action: 'fix',
+                    response: 'The port replaces the client.',
+                    scopeChange: 'The client is deleted too.',
+                  },
                 ],
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: false,
-        verdict: 'approved',
-        summary: null,
-        comments: [{ commentId: 9, path: 'src/order.ts', line: 3, body: 'Use the port.' }],
-      }),
-      checkWorkCommitted: async () => ({
-        clean: true,
-        hasCommit: true,
-        sha: '4d83240f6',
-        status: '',
-        changedFiles: ['src/order.ts'],
-      }),
-      publishReviewFindings: async () => ({
-        posted: [
-          { file: 'src/order.ts', line: 3, commentId: 1 },
-          { file: 'src/order.ts', line: 4, commentId: 2 },
-          { file: 'src/order.ts', line: 5, commentId: 3 },
-        ],
-      }),
-      replyToReviewComment: async (request) => {
-        replies.push({ commentId: request.commentId, body: request.body })
+              })
+            : await helpfulModel(request),
+      },
+      { approvals: true },
+    )
+
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    expect(written).toContainEqual(
+      expect.stringMatching(/^body: [^]*Approved scope amendment[^]*The client is deleted too\./),
+    )
+  })
+
+  describe('when the implementer cannot plan the responses', () => {
+    const askingImplementer = (plans: string[]): Partial<World> => ({
+      ...waitingFeedback,
+      generate: async (request) => {
+        if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
+        plans.push(request.prompt)
+        return plans.length === 1
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : proposalsFor(request.prompt)
       },
     })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
 
-    await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 4,
-            rule: null,
-            summary: 'Two.',
-            commentId: 2,
-          },
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 5,
-            rule: null,
-            summary: 'Three.',
-            commentId: 3,
-          },
-        ],
-      }),
+    it('waits for an answer', async () => {
+      const { started } = await startedReview(askingImplementer([]), { approvals: true })
+
+      expect(started).toStrictEqual(suspended('plan-responses', { question: 'Which port?' }))
     })
 
-    expect(replies).toStrictEqual([
-      { commentId: 1, body: '[dev-workflow-v3] [cycle 1] Fixed the naming.' },
-      { commentId: 2, body: '[dev-workflow-v3] [cycle 1] Left the actor alone.' },
-      { commentId: 3, body: '[dev-workflow-v3] [cycle 1] Conflicts with ADR-002.' },
-      { commentId: 9, body: '[dev-workflow-v3] [cycle 1] Answered the comment.' },
+    it('plans them with the answer', async () => {
+      const plans: string[] = []
+      const { run } = await startedReview(askingImplementer(plans), { approvals: true })
+
+      await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+      expect(plans[1]).toContain('Question: Which port?\nAnswer: The existing one.')
+    })
+
+    it('keeps waiting when the reply does not fit', async () => {
+      const { run } = await startedReview(askingImplementer([]), { approvals: true })
+
+      const again = await run.resume({ resumeData: { kind: 'approve' } })
+
+      expect(again).toStrictEqual(suspended('plan-responses', { question: 'Which port?' }))
+    })
+  })
+})
+
+describe('the work on known findings', () => {
+  it('is skipped for a finding that has no resolution', async () => {
+    const { written, world } = recordedWorld()
+    await startedReview(
+      {
+        ...world,
+        generate: async (request) =>
+          request.prompt.startsWith('Here is the feedback')
+            ? generated({
+                resolutions: [
+                  { commentId: 501, outcome: 'addressed', response: 'Moved it.' },
+                  { commentId: 999, outcome: 'addressed', response: 'Not a finding.' },
+                ],
+              })
+            : await helpfulModel(request),
+      },
+      { findings: [knownFinding] },
+    )
+
+    expect(written).toStrictEqual(['pushed'])
+  })
+})
+
+describe('the review of a pull request without a run', () => {
+  it('posts who reviews before the verdicts', async () => {
+    const { written, world } = recordedWorld()
+    await startedOnPullRequest('review-pull-request', world)
+
+    expect(written).toStrictEqual([
+      expect.stringContaining('Agents started:\n- architecture-review'),
+      expect.stringContaining('- task-check: APPROVED'),
     ])
   })
 
-  it('answers a finding without listing files when nothing changed since the cycle began', async () => {
-    const replies: string[] = []
-    const studio = await factoryFor({
-      generate: async (request) =>
-        request.prompt.startsWith('Here is the feedback')
-          ? {
-              object: {
-                outcome: 'complete',
-                blockedReason: null,
-                allWorkCommitted: true,
-                resolutions: [{ commentId: 1, outcome: 'addressed', response: 'Addressed.' }],
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: false,
-        verdict: 'approved',
-        summary: null,
-        comments: [],
-      }),
-      checkWorkCommitted: async () => ({
-        clean: true,
-        hasCommit: true,
-        sha: '4d83240f6',
-        status: '',
-        changedFiles: [],
-      }),
-      replyToReviewComment: async (request) => {
-        replies.push(request.body)
-      },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
-      }),
-    })
-
-    expect(replies).toStrictEqual(['[dev-workflow-v3] [cycle 1] Addressed.'])
-  })
-
-  it('suspends when the agent does not answer every finding', async () => {
-    const studio = await factoryFor({
-      generate: async (request) =>
-        request.prompt.startsWith('Here is the feedback')
-          ? {
-              object: {
-                outcome: 'complete',
-                blockedReason: null,
-                allWorkCommitted: true,
-                resolutions: [],
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const started = await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
+  it('leaves out task-check when no issue is linked', async () => {
+    const { started } = await startedOnPullRequest('review-pull-request', {
+      openPullRequestForReview: async () => ({
+        worktreePath: '/worktrees/pull-request-549',
+        branch: 'a-branch',
+        commitSha: '4d83240f6',
+        title: 'chore: update a dependency',
+        body: '',
+        url: 'https://github.test/pull/549',
+        linkedIssues: [],
       }),
     })
 
     expect(started).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          'address-feedback': expect.objectContaining({
-            suspendPayload: expect.objectContaining({ unaddressed: [1] }),
-          }),
-        }),
-      }),
+      succeeded({ reviewers: ['architecture-review', 'code-review', 'bug-scanner'] }),
     )
   })
 
-  it('suspends for the person when the feedback agent asks a question', async () => {
-    const feedbackPrompts: string[] = []
-    const studio = await factoryFor({
-      generate: async (request) => {
-        if (!request.prompt.startsWith('Here is the feedback')) return stubs().generate(request)
-        feedbackPrompts.push(request.prompt)
-        return feedbackPrompts.length === 1
-          ? {
-              object: undefined,
-              text: '',
-              finishReason: 'suspended',
-              suspendPayload: { question: 'Which port?' },
-            }
-          : stubs().generate(request)
-      },
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
-      }),
+  it('changes nothing in the branch', async () => {
+    const { written, world } = recordedWorld()
+    await startedOnPullRequest('review-pull-request', {
+      ...world,
+      generate: async (request) =>
+        generated({
+          status: 'OPEN_FEEDBACK',
+          findings: [{ ...finding, summary: request.agentId }],
+        }),
     })
 
-    expect(finished).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          'address-feedback': expect.objectContaining({
-            suspendPayload: expect.objectContaining({
-              reason: 'Which port?',
-              unaddressed: [],
+    expect(written).not.toContain('pushed')
+  })
+
+  it('shows the reviewers what was decided in the threads', async () => {
+    const prompts: string[] = []
+    await startedOnPullRequest('review-pull-request', {
+      readConversation: async () =>
+        conversation({
+          threads: [
+            reviewThread({
+              isResolved: true,
+              comments: [
+                writtenComment(),
+                writtenComment({
+                  id: 4307,
+                  body: '[dev-workflow-v3] [cycle 1] ❌ **Rejected**: The client is shared.',
+                }),
+              ],
             }),
-          }),
+          ],
         }),
-      }),
-    )
-
-    await run.resume({ step: 'address-feedback', resumeData: { answer: 'Use port X.' } })
-
-    expect(feedbackPrompts[1]).toContain('The person answered: Use port X.')
-    expect(feedbackPrompts[1]).not.toContain('You asked:')
-  })
-
-  it('passes the asked question back when the person answers a feedback question', async () => {
-    const feedbackPrompts: string[] = []
-    const studio = await factoryFor({
       generate: async (request) => {
-        if (!request.prompt.startsWith('Here is the feedback')) return stubs().generate(request)
-        feedbackPrompts.push(request.prompt)
-        return feedbackPrompts.length === 1
-          ? {
-              object: undefined,
-              text: '',
-              finishReason: 'suspended',
-              suspendPayload: { question: 'Which port?' },
-            }
-          : stubs().generate(request)
+        prompts.push(request.prompt)
+        return await helpfulModel(request)
       },
     })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
 
-    await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
-      }),
-    })
-
-    await run.resume({
-      step: 'address-feedback',
-      resumeData: { answer: 'Use port X.', question: 'Which port?' },
-    })
-
-    expect(feedbackPrompts[1]).toContain('You asked: Which port?')
-    expect(feedbackPrompts[1]).toContain('The person answered: Use port X.')
+    expect(prompts[0]).toContain('The client is shared.')
   })
 
-  it('fails when the feedback agent runs out of time', async () => {
-    const studio = await factoryFor({
-      generate: async (request) =>
-        request.prompt.startsWith('Here is the feedback')
-          ? { object: undefined, text: '', finishReason: 'aborted', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
-      }),
+  it('records why it failed', async () => {
+    const recorded: unknown[] = []
+    await startedOnPullRequest('review-pull-request', {
+      generate: async () => generated('prose'),
+      recordRunOutcome: async ({ workflowId, status }) => {
+        recorded.push({ workflowId, status })
+      },
     })
 
-    expect(finished.status).toBe('failed')
+    expect(recorded).toContainEqual({ workflowId: 'review-pull-request', status: 'failed' })
+  })
+})
+
+describe('the feedback on a pull request without a run', () => {
+  it('is addressed before the thread is resolved', async () => {
+    const { written, world } = recordedWorld()
+    await startedOnPullRequest('address-pull-request-feedback', {
+      ...world,
+      readConversation: async () => conversation({ threads: [reviewThread()] }),
+    })
+
+    expect(written).toStrictEqual([
+      'pushed',
+      'reply to 4306: [dev-workflow-v3] [cycle 1] The port is used now.',
+      'resolved PRRT_1',
+    ])
   })
 
-  it('fails when the feedback agent runs out of steps', async () => {
-    const studio = await factoryFor({
-      generate: async (request) =>
-        request.prompt.startsWith('Here is the feedback')
-          ? { object: undefined, text: '', finishReason: 'tool-calls', suspendPayload: null }
-          : stubs().generate(request),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
+  it('waits for the approval of the responses', async () => {
+    const { started } = await startedOnPullRequest(
+      'address-pull-request-feedback',
+      { readConversation: async () => conversation({ threads: [reviewThread()] }) },
+      { approvals: true },
+    )
 
-    const finished = await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
-      }),
-    })
-
-    expect(finished.status).toBe('failed')
+    expect(started).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
   })
 
-  it('suspends with the reason when the feedback is answered but the tree is not committed', async () => {
-    const studio = await factoryFor({
-      generate: async (request) =>
-        request.prompt.startsWith('Here is the feedback') ||
-        request.prompt.startsWith('You are not finished')
-          ? {
-              object: {
-                resolutions: [{ commentId: 1, outcome: 'addressed', response: 'Done.' }],
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-      checkWorkCommitted: async () => ({
-        clean: false,
-        hasCommit: false,
-        sha: '',
-        status: ' M src/order.ts',
-        changedFiles: [],
-      }),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const started = await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'code-review',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'One.',
-            commentId: 1,
-          },
-        ],
-      }),
+  it('reports what is still open at the end', async () => {
+    const { started } = await startedOnPullRequest('address-pull-request-feedback', {
+      readConversation: async () =>
+        conversation({ threads: [reviewThread()], reviews: [submittedReview()] }),
     })
 
     expect(started).toStrictEqual(
-      expect.objectContaining({
-        status: 'suspended',
-        steps: expect.objectContaining({
-          'address-feedback': expect.objectContaining({
-            suspendPayload: expect.objectContaining({
-              unaddressed: [],
-              reason: expect.stringContaining('It answered every finding.'),
-            }),
-          }),
-        }),
+      succeeded({
+        openThreads: [
+          'src/order.ts:3 [octocat] Use the port. https://github.test/pull/549#discussion_r4306',
+        ],
+        changesRequestedBy: ['octocat'],
       }),
     )
-  })
-
-  it('finishes when a finding has no comment to answer', async () => {
-    const studio = await factoryFor()
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({
-      inputData: reviewInput({
-        findings: [
-          {
-            reviewer: 'coderabbit',
-            file: 'src/order.ts',
-            line: 3,
-            rule: null,
-            summary: 'A comment with no id.',
-            commentId: null,
-          },
-        ],
-      }),
-    })
-
-    expect(finished.status).toBe('success')
-  })
-
-  it('stops the cycle when the implementer is blocked while addressing feedback', async () => {
-    const studio = await factoryFor({
-      generate: async (request) =>
-        request.prompt.startsWith('Here is the feedback')
-          ? {
-              object: {
-                summary: 'blocked',
-                blockedReason: 'The rule conflicts with the ADR.',
-                allWorkCommitted: false,
-              },
-              text: '',
-              finishReason: 'stop',
-              suspendPayload: null,
-            }
-          : stubs().generate(request),
-      waitForReviewer: async () => ({
-        reviewSeen: true,
-        rateLimited: false,
-        verdict: 'approved',
-        summary: null,
-        comments: [{ commentId: 4306, path: 'src/order.ts', line: 3, body: 'Use the port.' }],
-      }),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({ inputData: reviewInput() })
-
-    expect(finished.status).toBe('failed')
-  })
-
-  it('fails the cycle when the checks are red after the fix', async () => {
-    const studio = await factoryFor({
-      checkWorkCommitted: async () => ({
-        clean: false,
-        hasCommit: true,
-        sha: '4d83240f6',
-        status: ' M src/order.ts',
-        changedFiles: [],
-      }),
-    })
-    const run = await studio.getWorkflow('review-cycle').createRun({ runId: 'review' })
-
-    const finished = await run.start({ inputData: reviewInput() })
-
-    expect(finished.status).toBe('failed')
-  })
-
-  it('fails the run when the nested review cycle fails', async () => {
-    const { started } = await startedRun({
-      checkWorkCommitted: async () => ({
-        clean: false,
-        hasCommit: true,
-        sha: '4d83240f6',
-        status: ' M src/order.ts',
-        changedFiles: [],
-      }),
-    })
-
-    const finished = started
-
-    expect(finished.status).toBe('failed')
   })
 })
