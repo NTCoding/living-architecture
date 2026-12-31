@@ -12,12 +12,7 @@ import {
 import type { FactoryRuntimeReport } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
 import { resolveBrowserStorage } from '../runtime/local-factory-client'
-import {
-  epicSlugInPath,
-  epicToOpenIn,
-  lastOpenedEpicMemoryIn,
-  type RailEpic,
-} from './epic-rail'
+import { epicSlugInPath, epicToOpenIn, lastOpenedEpicMemoryIn, type RailEpic } from './epic-rail'
 
 interface ShellCounts {
   readonly allEpicsCount: number
@@ -25,14 +20,6 @@ interface ShellCounts {
   readonly inProgressCount: number
   readonly shippedCount: number
   readonly inboxUnreadCount: number
-}
-
-const INITIAL_COUNTS: ShellCounts = {
-  allEpicsCount: 0,
-  planningCount: 0,
-  inProgressCount: 0,
-  shippedCount: 0,
-  inboxUnreadCount: 0,
 }
 
 const EPIC_WORKSPACE_ITEM_ID = 'epic-workspace'
@@ -52,7 +39,8 @@ function resolveStatusPill(
   if (runtimeMode === 'local') {
     return {
       label: 'DEMO DATA',
-      tooltip: 'Using browser demo data. Edits are stored locally in this browser, not in your repository.',
+      tooltip:
+        'Using browser demo data. Edits are stored locally in this browser, not in your repository.',
       tone: 'amber',
     }
   }
@@ -82,7 +70,8 @@ function resolveAgentPill(
   if (runtimeReport.agentLastSeenAt === null) {
     return {
       label: 'AGENT: not seen yet',
-      tooltip: 'No agent has looked for work yet. Run the agent bridge beside this run to attach one.',
+      tooltip:
+        'No agent has looked for work yet. Run the agent bridge beside this run to attach one.',
       tone: 'teal',
     }
   }
@@ -99,6 +88,7 @@ function seenTimeOf(lastSeenAt: string): string {
 
 function epicWorkspaceItemOf(
   epicSlug: string | undefined,
+  loading: boolean,
   active: boolean,
   onOpenEpic: (epicSlug: string) => void,
 ): LayerRailNavItem {
@@ -110,7 +100,7 @@ function epicWorkspaceItemOf(
       label,
       icon,
       disabled: true,
-      disabledNote: 'NO EPICS',
+      disabledNote: loading ? '' : 'NO EPICS',
     }
   }
   return {
@@ -126,13 +116,19 @@ function epicWorkspaceItemOf(
 
 /** @riviere-role ui-shell */
 export function FactoryShell(): ReactElement {
-  const { client, refreshTick, serverOffline, notifyMutation, markServerOffline, markServerOnline } =
-    useFactoryRuntime()
+  const {
+    client,
+    refreshTick,
+    serverOffline,
+    notifyMutation,
+    markServerOffline,
+    markServerOnline,
+  } = useFactoryRuntime()
   const navigate = useNavigate()
   const location = useLocation()
   const lastOpenedEpic = useMemo(() => lastOpenedEpicMemoryIn(resolveBrowserStorage()), [])
   const [railCollapsed, setRailCollapsed] = useState(false)
-  const [counts, setCounts] = useState<ShellCounts>(INITIAL_COUNTS)
+  const [counts, setCounts] = useState<ShellCounts | undefined>(undefined)
   const [epics, setEpics] = useState<readonly RailEpic[]>([])
   const [lastOpenedSlug, setLastOpenedSlug] = useState<string | undefined>(() =>
     lastOpenedEpic.read(),
@@ -198,7 +194,7 @@ export function FactoryShell(): ReactElement {
       id: 'all-epics',
       label: 'All Epics',
       icon: <Kanban size={14} />,
-      count: counts.allEpicsCount,
+      count: counts?.allEpicsCount,
       active: location.pathname === '/',
       onSelect: () => {
         void navigate('/')
@@ -208,7 +204,7 @@ export function FactoryShell(): ReactElement {
       id: 'planning',
       label: 'Planning',
       icon: <LayoutList size={14} />,
-      count: counts.planningCount,
+      count: counts?.planningCount,
       active: location.pathname === '/planning',
       onSelect: () => {
         void navigate('/planning')
@@ -218,20 +214,25 @@ export function FactoryShell(): ReactElement {
       id: 'in-progress',
       label: 'In Progress',
       icon: <Activity size={14} />,
-      count: counts.inProgressCount,
+      count: counts?.inProgressCount,
       active: location.pathname.startsWith('/in-progress'),
       onSelect: () => {
         void navigate('/in-progress')
       },
     },
-    epicWorkspaceItemOf(epicToOpen, location.pathname.startsWith('/epics/'), (epicSlug) => {
-      void navigate(`/epics/${encodeURIComponent(epicSlug)}`)
-    }),
+    epicWorkspaceItemOf(
+      epicToOpen,
+      counts === undefined,
+      location.pathname.startsWith('/epics/'),
+      (epicSlug) => {
+        void navigate(`/epics/${encodeURIComponent(epicSlug)}`)
+      },
+    ),
     {
       id: 'shipped',
       label: 'Shipped',
       icon: <Check size={14} />,
-      count: counts.shippedCount,
+      count: counts?.shippedCount,
       active: location.pathname === '/shipped',
       onSelect: () => {
         void navigate('/shipped')
@@ -263,7 +264,7 @@ export function FactoryShell(): ReactElement {
           runtimeReport === undefined ? 'repository' : runtimeReport.environment,
         )}
         agentPill={resolveAgentPill(runtimeReport)}
-        inboxUnreadCount={counts.inboxUnreadCount}
+        inboxUnreadCount={counts?.inboxUnreadCount ?? 0}
         inboxActive={location.pathname === '/inbox'}
         onToggleRail={() => {
           setRailCollapsed((prev) => !prev)
@@ -276,11 +277,7 @@ export function FactoryShell(): ReactElement {
       <CoordinateRuler />
       <div className="cad-stage">
         <div className="flex h-full min-h-0 gap-3">
-          <LayerRail
-            collapsed={railCollapsed}
-            workItems={workItems}
-            futureItems={futureItems}
-          />
+          <LayerRail collapsed={railCollapsed} workItems={workItems} futureItems={futureItems} />
           <main
             data-workspace-scroll=""
             className="cad-workspace-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto px-1.5 py-1"

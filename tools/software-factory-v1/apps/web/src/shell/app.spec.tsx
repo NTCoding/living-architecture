@@ -1,5 +1,5 @@
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FactoryClient, FactoryRuntimeReport } from '../runtime/factory-client'
@@ -79,6 +79,18 @@ describe('FactoryApp', () => {
 
     expect(await screen.findByText('Page not found')).toBeDefined()
     expect(screen.getByLabelText('Primary work layers')).toBeDefined()
+  })
+
+  it('claims no numbers in the menu before the factory has answered', () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockReturnValue(new Promise(() => undefined))
+
+    const { container } = render(<FactoryApp client={client} initialEntries={['/planning']} />)
+
+    const menu = within(container).getByLabelText('Primary work layers')
+    expect(menu).toHaveTextContent('Epic Workspace')
+    expect(menu).not.toHaveTextContent('NO EPICS')
+    expect(menu).not.toHaveTextContent('0')
   })
 
   it('mounts the Design System workbench exposing modal open/close controls', async () => {
