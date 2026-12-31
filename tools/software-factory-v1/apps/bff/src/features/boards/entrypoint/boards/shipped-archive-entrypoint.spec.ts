@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
   EPIC,
@@ -12,10 +12,6 @@ import { createShippedArchiveEntrypoint } from './entrypoint'
 
 const shippedArchiveResponseSchema = z.object({
   epics: z.array(z.object({ slug: z.string() })),
-})
-
-afterEach(() => {
-  vi.restoreAllMocks()
 })
 
 describe('createShippedArchiveEntrypoint', () => {
@@ -32,16 +28,16 @@ describe('createShippedArchiveEntrypoint', () => {
     ])
   })
 
-  it('writes a missing issue to stderr when no reporter is given', async () => {
-    const writeError = vi.spyOn(console, 'error').mockReturnValue(undefined)
+  it('reports the marker file that names a GitHub issue that does not exist', async () => {
+    const reported: string[] = []
     const input = createBoardEntrypointInput({
       listEpics: listEpicsOf([{ ...EPIC, archiveState: 'shipped' }]),
-      reportUnresolvedIssueNumbers: undefined,
+      reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
     })
 
     await new Hono().get('/archive', createShippedArchiveEntrypoint(input)).request('/archive')
 
-    expect(writeError.mock.calls).toStrictEqual([[MISSING_ISSUE_LINE]])
+    expect(reported).toStrictEqual([MISSING_ISSUE_LINE])
   })
 
   it('answers with 500 when the epics cannot be read', async () => {

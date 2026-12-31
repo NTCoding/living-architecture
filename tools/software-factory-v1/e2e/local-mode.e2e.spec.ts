@@ -14,6 +14,7 @@ const LOCAL_SCREENS = SCREENS.map((screen) =>
 const problems: string[] = []
 const factoryRequests: string[] = []
 
+process.env['VITE_FACTORY_MODE'] = 'demo'
 const webApp = await createServer({
   root: WEB_ROOT,
   logLevel: 'error',
@@ -46,6 +47,7 @@ async function open(pathname: string, ready: string): Promise<void> {
 afterAll(async () => {
   await browser.close()
   await webApp.close()
+  delete process.env['VITE_FACTORY_MODE']
 })
 
 describe('Factory web app without a server', () => {

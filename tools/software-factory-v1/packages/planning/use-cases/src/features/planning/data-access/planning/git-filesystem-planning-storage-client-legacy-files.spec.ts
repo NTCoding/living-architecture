@@ -9,8 +9,6 @@ const LEGACY_FILES = {
     '# PRD: Eclair Migration\n\nMoving Eclair onto the shared schema.\n',
   'active/PRD-phase-13-extraction-workflows.md':
     '# PRD: Extraction Workflows\n\nRunning Riviere stages in order.\n',
-  'notstarted/PRD-phase-14-cross-repo-linking.md':
-    '# PRD: Cross Repo Linking\n\nLinking graphs across repositories.\n',
 } as const
 
 const LEGACY_FILE_BESIDE_AN_EPIC_FOLDER = {
@@ -55,14 +53,13 @@ async function saveTheArchivedLegacyEpic(): Promise<GitPrdArtifacts> {
 }
 
 describe('GitFilesystemPlanningStorageClient legacy files', () => {
-  it('lists the files of the three legacy folders as epics sorted by slug', async () => {
+  it('lists the files of both legacy folders as epics sorted by slug', async () => {
     const { client } = await openGitPrdArtifacts(LEGACY_FILES)
 
     const records = await client.listEpicRecords()
 
     expect(records.map((record) => record.epic.slug)).toStrictEqual([
       'phase-13-extraction-workflows',
-      'phase-14-cross-repo-linking',
       'phase-6-eclair-migration',
     ])
   })
@@ -72,12 +69,6 @@ describe('GitFilesystemPlanningStorageClient legacy files', () => {
       folder: 'active',
       slug: 'phase-13-extraction-workflows',
       stage: 'planning-complete',
-      archiveState: 'active',
-    },
-    {
-      folder: 'notstarted',
-      slug: 'phase-14-cross-repo-linking',
-      stage: 'problem-definition',
       archiveState: 'active',
     },
     {

@@ -12,13 +12,13 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M0: Demo source groundwork is ready
 
-#### D0.2: Add Phase 13 EventCatalog and AsyncAPI demo sources
+#### D0.2: Add Phase 13 EventCatalog and AsyncAPI demo sources (#492)
 
 - Value: the customer fixture has believable external sources and canonical mappings before importer implementation is complete.
 - Acceptance criteria:
   - `ecommerce-demo-app` contains the six source/config/mapping paths specified in `dogfooding.md` D0.2.
   - The EventCatalog SDK capability test proves domains, services, events, producer, and consumer relationships against the fixture or stops Phase 13 without a fallback parser.
-  - The AsyncAPI v3 fixture parses and contains no request/reply operation.
+  - The AsyncAPI v3 fixture parses and doesn't contain any request/reply operation.
   - Existing extraction configs, fixtures, scripts, and source are unchanged.
 - Verification:
   - Run the demo's existing `scripts/verify-extraction.mjs` and `scripts/verify-connections.mjs`; both retain their current passing result.
@@ -34,7 +34,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M1: Project-owned Workflow foundation is complete
 
-#### D1.0: Enforce honest aggregate-repository loading method names
+#### D1.0: Enforce honest aggregate-repository loading method names (#491)
 
 - Value: repository methods expose real aggregate access patterns before Phase 13 adds canonical Workflow loading.
 - Acceptance criteria:
@@ -52,7 +52,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §4 loading safety requirement.
   - Architecture: §3.3.
 
-#### D1.2: Expose readonly in-progress Builder values
+#### D1.2: Expose readonly in-progress Builder values (#494)
 
 - Value: Project stages and supported result snapshots can inspect exact accumulated graph state without building an invalid intermediate graph.
 - Acceptance criteria:
@@ -70,14 +70,14 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §§4 and 6 transition requirements.
   - Architecture: §3.4.
 
-#### D1.1: Replace fixed extraction stages with Project-owned Workflow stages
+#### D1.1: Replace fixed extraction stages with Project-owned Workflow stages (#493)
 
 - Value: the existing Workflow entity can progress the complete closed Phase 13 stage language and return honest run state.
 - Acceptance criteria:
   - The fixed extract/link/validate dialect is replaced by the six-variant union in `ARCH.md` §3.1.
   - Workflow owns active-plan derivation, progression, events, diagnostics, fail-fast state, and transition recording; Project owns stage behaviour and rollback.
   - Results include one initial snapshot and one full immutable accumulated-state snapshot after each completed active stage, including on a later failure.
-  - `schema-validate` produces an unchanged state snapshot and a failed stage produces no completed-stage snapshot.
+  - `schema-validate` produces an unchanged state snapshot and a failed stage doesn't produce any completed-stage snapshot.
 - Verification:
   - Exhaustive domain tests cover all variants, run modes, snapshot timing, immutability, and rollback.
   - The compiler rejects an unhandled stage member without a default branch or TypeScript `in` operator.
@@ -89,7 +89,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §§4 and 6.
   - Architecture: §§3.1 and 3.4.
 
-#### D1.3: Replace duplicate Workflow extraction with shared Project extraction behaviour
+#### D1.3: Replace duplicate Workflow extraction with shared Project extraction behaviour (#495)
 
 - Value: direct and Workflow extraction have one deterministic behaviour and no retained compiler state across stages.
 - Acceptance criteria:
@@ -108,7 +108,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §§4 and 6 direct-extraction requirements.
   - Architecture: §§3.2 and 3.5.
 
-#### D1.5: Replace the fixed Workflow dialect with strict file-addressed loading
+#### D1.5: Replace the fixed Workflow dialect with strict file-addressed loading (#496)
 
 - Value: users can address one portable Workflow file whose complete typed state is loaded before execution.
 - Acceptance criteria:
@@ -129,7 +129,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M2: Deterministic source and validation stages work
 
-#### D2.1: Add the EventCatalog import stage
+#### D2.1: Add the EventCatalog import stage (#497)
 
 - Value: EventCatalog facts can become authoritative graph contributions in the ordered Workflow.
 - Acceptance criteria:
@@ -148,7 +148,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - Architecture: §3.6.
   - Dogfooding: §3.1.
 
-#### D2.2: Add the AsyncAPI import stage
+#### D2.2: Add the AsyncAPI import stage (#498)
 
 - Value: AsyncAPI v3 publish/subscribe facts can contribute canonical events and async flows.
 - Acceptance criteria:
@@ -166,7 +166,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - Architecture: §3.6.
   - Dogfooding: §3.1.
 
-#### D2.3: Add non-mutating Workflow validation and compatibility checks
+#### D2.3: Add non-mutating Workflow validation and compatibility checks (#499)
 
 - Value: unsafe Workflow input fails before or at an explicit checkpoint without changing accumulated graph state.
 - Acceptance criteria:
@@ -186,7 +186,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M3: Bounded additive AI stages work
 
-#### D3.1: Add one shared AI CLI boundary
+#### D3.1: Add one shared AI CLI boundary (#500)
 
 - Value: Riviere can validate and invoke any configured AI executable without an SDK or credential surface.
 - Acceptance criteria:
@@ -205,7 +205,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §§4-6.
   - Architecture: §§3.2 and 3.7.
 
-#### D3.2: Add bounded AI extraction
+#### D3.2: Add bounded AI extraction (#501)
 
 - Value: known deterministic gaps can be filled additively from bounded source context.
 - Acceptance criteria:
@@ -224,7 +224,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - Architecture: §3.7.
   - Dogfooding: §3.2.
 
-#### D3.3: Add additive AI enrichment
+#### D3.3: Add additive AI enrichment (#502)
 
 - Value: configured missing fields can be filled without changing any deterministic value.
 - Acceptance criteria:
@@ -245,7 +245,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M4: Customer CLI and guidance are complete
 
-#### D4.1: Add file-addressed Workflow run and validate commands
+#### D4.1: Add file-addressed Workflow run and validate commands (#503)
 
 - Value: users and CI have one non-interactive validate/run interface with actionable output and atomic persistence.
 - Acceptance criteria:
@@ -264,7 +264,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §§4 and 6.
   - Architecture: §§3.3 and 3.8.
 
-#### D4.2: Add migration-safe greenfield Workflow initialization
+#### D4.2: Add migration-safe greenfield Workflow initialization (#504)
 
 - Value: new users can create a valid starter while existing extraction users receive a safe explicit migration path.
 - Acceptance criteria:
@@ -282,7 +282,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - PRD: §§3-5.
   - Architecture: §3.8.
 
-#### D4.3: Align architecture and operator documentation
+#### D4.3: Align architecture and operator documentation (#505)
 
 - Value: contributors and users see the same Project-owned Workflow model and operating journey that the code implements.
 - Acceptance criteria:
@@ -301,7 +301,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M5: Executable demo and immutable customer gate are complete
 
-#### D0.3: Add the executable ecommerce demo Workflow and transition fixtures
+#### D0.3: Add the executable ecommerce demo Workflow and transition fixtures (#506)
 
 - Value: the separate demo becomes the first complete customer and provides exact stage-by-stage evidence.
 - Acceptance criteria:
@@ -320,7 +320,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - Architecture: §§3.4 and 3.9.
   - Dogfooding: §3.2 D0.3.
 
-#### D0.4: Pin and coordinate the ecommerce demo Workflow revision
+#### D0.4: Pin and coordinate the ecommerce demo Workflow revision (#507)
 
 - Value: product CI always executes an immutable compatible customer revision.
 - Acceptance criteria:
@@ -338,7 +338,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - Architecture: §3.9.
   - Dogfooding: §3.3 D0.4.
 
-#### D5.1: Verify the pinned demo Workflow against exact ground truth
+#### D5.1: Verify the pinned demo Workflow against exact ground truth (#508)
 
 - Value: the complete approved customer journey proves final graph and observability correctness.
 - Acceptance criteria:
@@ -356,7 +356,7 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
   - Architecture: §§3.8-3.9.
   - Dogfooding: §3.4 D5.1.
 
-#### D5.2: Enforce Workflow transitions and deterministic idempotency
+#### D5.2: Enforce Workflow transitions and deterministic idempotency (#509)
 
 - Value: CI identifies the exact stage that regressed and proves repeatable non-AI output.
 - Acceptance criteria:
@@ -377,9 +377,9 @@ Phase 13 lands as a repository-rule gate, three Project/Builder foundations, ind
 
 ### M6: ecommerce-demo-app helps new users adopt Riviere Workflows
 
-#### D6.1: Show code extraction, EventCatalog, AsyncAPI, additive AI stages, and validation in ecommerce-demo-app
+#### D6.1: Show code extraction, EventCatalog, AsyncAPI, additive AI stages, and validation in ecommerce-demo-app (#515)
 
-- Value: people who have not used Riviere can learn how `riviere workflow run ./riviere-workflow.yaml` uses TypeScript code, EventCatalog, AsyncAPI, additive AI extraction, additive AI enrichment, and schema validation, understand how each input applies to their application, and get a first setup working by following `ecommerce-demo-app`.
+- Value: people who haven't used Riviere can learn how `riviere workflow run ./riviere-workflow.yaml` uses TypeScript code, EventCatalog, AsyncAPI, additive AI extraction, additive AI enrichment, and schema validation, understand how each input applies to their application, and get a first setup working by following `ecommerce-demo-app`.
 - Acceptance criteria:
   - `riviere workflow validate ./riviere-workflow.yaml` and `riviere workflow run ./riviere-workflow.yaml` succeed against the pinned ecommerce demo revision and exercise TypeScript code extraction, EventCatalog import, AsyncAPI import, additive AI extraction, additive AI enrichment, and schema validation.
   - The graph and NDJSON comparison in `dogfooding.md` §3.4, the seven public-stage-transition fixtures at `tests/workflow-transitions/00-initial.json` through `tests/workflow-transitions/06-after-validate.json`, and the two `riviere workflow run ./riviere-workflow.yaml --skip-ai` outputs compared in `dogfooding.md` §3.5 remain passing.
@@ -438,7 +438,7 @@ tracks:
 ## 4. Dependencies
 
 - Phase 12 Connection Detection is complete and remains the deterministic baseline.
-- D1.0 is a gate for remaining `living-architecture` product changes, but does not block D0.2 in the separate demo repository.
+- D1.0 is a gate for remaining `living-architecture` product changes, but doesn't block D0.2 in the separate demo repository.
 - D1.2 precedes D1.1 because full snapshots require supported readonly Builder values.
 - D1.1 precedes D1.5 because strict loading materialises the final closed stage language.
 - D1.5 precedes stage-specific adapters and canonical CLI loading.

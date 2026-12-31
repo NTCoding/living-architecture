@@ -8,11 +8,14 @@ import type {
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { CrystallisingSheet } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useRuntimeReport } from '../../runtime/use-runtime-report'
 import type {
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
 } from '../../runtime/factory-client'
 import { CommentThreadsMargin } from './comment-threads-margin'
+import { absentAgentIn } from './absent-agent'
+import { AbsentAgentNotice } from './absent-agent-notice'
 import { resolveCrystallisingDraft } from './crystallising-draft'
 import { resolveAnsweredProposals } from './answered-proposals'
 import { EpicCompletionSummary } from './epic-completion-summary'
@@ -82,6 +85,7 @@ export function EpicStageDocsPanel({
   onEpicMoved,
 }: Readonly<EpicStageDocsPanelProps>): ReactElement {
   const { client } = useFactoryRuntime()
+  const absentAgent = absentAgentIn(useRuntimeReport())
   const [railOpen, setRailOpen] = useState(true)
   const [threadsOpen, setThreadsOpen] = useState(true)
   const [showResolved, setShowResolved] = useState(false)
@@ -219,6 +223,7 @@ export function EpicStageDocsPanel({
             row={selectedRailRow}
             data={milestones}
             threads={workspace.threads}
+            absentAgent={absentAgent}
           />
           <MilestoneTicketsPanel data={milestones} loading={milestonesLoading} />
         </>
@@ -233,6 +238,11 @@ export function EpicStageDocsPanel({
           reloadWorkspace={reloadWorkspace}
           runBusyAction={runBusyAction}
         />
+      )
+    }
+    if (crystallisingDraft !== undefined && absentAgent !== undefined) {
+      return (
+        <AbsentAgentNotice absentAgent={absentAgent} waitingWork={crystallisingDraft.waitingWork} />
       )
     }
     if (crystallisingDraft !== undefined) {

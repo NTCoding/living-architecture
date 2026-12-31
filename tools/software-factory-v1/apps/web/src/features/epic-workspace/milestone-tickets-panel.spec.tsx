@@ -69,6 +69,40 @@ describe('MilestoneTicketsPanel', () => {
     expect(screen.getByText('Orphan issue')).toBeInTheDocument()
   })
 
+  it.each([
+    { state: 'open', label: 'PR #99 · CHANGES REQUESTED' },
+    { state: 'merged', label: 'PR #99 · MERGED' },
+    { state: 'closed', label: 'PR #99 · CLOSED' },
+  ] as const)('labels a pull request that is $state as "$label"', ({ state, label }) => {
+    render(
+      <MilestoneTicketsPanel
+        loading={false}
+        data={{
+          ...ticketsData({ status: 'available' }),
+          milestones: [
+            {
+              code: 'M1',
+              title: 'First milestone',
+              mergedCount: 0,
+              totalCount: 1,
+              deliverables: [
+                {
+                  code: 'D1.0',
+                  title: 'First deliverable',
+                  ticketNumber: 501,
+                  ticket: TICKET_WITHOUT_MILESTONE,
+                  changeRequests: [{ ...DRAFT_PULL_REQUEST, state }],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
   it('draws the tracker status on the same glass panel as its counts', () => {
     renderPanel({ status: 'available' })
 

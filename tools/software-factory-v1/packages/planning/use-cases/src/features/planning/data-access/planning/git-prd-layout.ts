@@ -18,7 +18,7 @@ const UPPERCASE_MARKDOWN_NAMES: Readonly<Record<PlanningDocumentType, readonly s
   delivery: [],
 }
 
-const LEGACY_DIRECTORY_NAMES = ['active', 'archived', 'notstarted'] as const
+const LEGACY_DIRECTORY_NAMES = ['active', 'archived'] as const
 
 function listGitPrdMarkdownFileNames(docType: PlanningDocumentType): readonly string[] {
   return [CANONICAL_MARKDOWN_NAMES[docType], ...UPPERCASE_MARKDOWN_NAMES[docType]]

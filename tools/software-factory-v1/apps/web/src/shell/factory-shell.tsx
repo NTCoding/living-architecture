@@ -11,6 +11,7 @@ import {
 } from '../design-system/primitives'
 import type { FactoryRuntimeReport } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
+import { useRuntimeReport } from '../runtime/use-runtime-report'
 import { resolveBrowserStorage } from '../runtime/local-factory-client'
 import { epicSlugInPath, epicToOpenIn, lastOpenedEpicMemoryIn, type RailEpic } from './epic-rail'
 
@@ -71,8 +72,8 @@ function resolveAgentPill(
     return {
       label: 'AGENT: not seen yet',
       tooltip:
-        'No agent has looked for work yet. Run the agent bridge beside this run to attach one.',
-      tone: 'teal',
+        'No agent has looked for work yet. Start your agent in this repository and tell it to connect to the factory.',
+      tone: 'amber',
     }
   }
   return {
@@ -133,20 +134,17 @@ export function FactoryShell(): ReactElement {
   const [lastOpenedSlug, setLastOpenedSlug] = useState<string | undefined>(() =>
     lastOpenedEpic.read(),
   )
-  const [runtimeReport, setRuntimeReport] = useState<FactoryRuntimeReport | undefined>(undefined)
+  const runtimeReport = useRuntimeReport()?.report
 
   useEffect(() => {
     const tracker = { cancelled: false }
     async function loadCounts(): Promise<void> {
       try {
-        const [allEpics, runs, shipped, inbox, runtime] = await Promise.all([
+        const [allEpics, runs, shipped, inbox] = await Promise.all([
           client.getAllEpicsBoard(),
           client.listExecutionRuns(),
           client.getShippedArchive(),
           client.getInbox(),
-          client.getRuntimeReport === undefined
-            ? Promise.resolve<FactoryRuntimeReport | undefined>(undefined)
-            : client.getRuntimeReport(),
         ])
         if (tracker.cancelled) {
           return
@@ -163,7 +161,6 @@ export function FactoryShell(): ReactElement {
           inboxUnreadCount: inbox.unreadCount,
         })
         setEpics(boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })))
-        setRuntimeReport(runtime)
         markServerOnline()
       } catch {
         if (!tracker.cancelled) {

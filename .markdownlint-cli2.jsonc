@@ -17,6 +17,8 @@
     "apps/docs/reference/api/generated/**",
     "CHANGELOG.md",
     "reviews/**",
-    "**/.test-sandbox/**"
+    "**/.test-sandbox/**",
+    "docs/project/PRD/**",
+    "tools/software-factory-v1/artifacts/planning/**"
   ]
 }

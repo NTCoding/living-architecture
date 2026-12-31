@@ -20,11 +20,7 @@ import {
   UnreadableAgentAnswer,
 } from './agent-answer'
 import { agentOptionsOf, UnreadableAgentOption, type AgentOptions } from './agent-options'
-import {
-  agentPresenceBeaconIn,
-  presenceFilePathIn,
-  type AgentPresenceBeacon,
-} from './agent-presence-beacon'
+import { agentPresenceBeaconIn, type AgentPresenceBeacon } from './agent-presence-beacon'
 import { answerPathOf, promptLinesOf, worksIn, type AgentWork } from './agent-work'
 import {
   isCommentReplyRefusal,
@@ -332,7 +328,7 @@ async function passWhileNothingWaits(
   presence: AgentPresenceBeacon,
 ): Promise<AgentConnectPass> {
   for (;;) {
-    presence.recordSeen()
+    presence.recordSeen(options.artifactsDirectory)
     const look = await lookPassOf(options)
     switch (look.kind) {
       case 'looks again':
@@ -393,7 +389,7 @@ async function main(): Promise<void> {
   const pass = await agentConnectPassOf({
     argv: process.argv.slice(2),
     environment: process.env,
-    presence: agentPresenceBeaconIn(presenceFilePathIn(process.cwd()), { nowMs: () => Date.now() }),
+    presence: agentPresenceBeaconIn(process.cwd(), { nowMs: () => Date.now() }),
   })
   for (const line of pass.lines) {
     console.log(line)

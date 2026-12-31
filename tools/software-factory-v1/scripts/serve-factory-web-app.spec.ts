@@ -71,7 +71,6 @@ describe('webAppCommandOf', () => {
       entrypoint: VITE_ENTRYPOINT,
       args: ['--port', '5179', '--strictPort', '--host', '127.0.0.1'],
       environment: {
-        VITE_FACTORY_MODE: 'bff',
         FACTORY_BFF_ORIGIN: 'http://127.0.0.1:4952',
       },
       workingDirectory: WEB_APP_DIRECTORY,

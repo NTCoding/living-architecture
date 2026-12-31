@@ -9,10 +9,10 @@ import { FactoryApp } from './app'
 const rootElement = document.getElementById('root')
 
 function resolveFactoryClient(): FactoryClient {
-  if (import.meta.env['VITE_FACTORY_MODE'] === 'bff') {
-    return new HttpSseFactoryClient()
+  if (import.meta.env['VITE_FACTORY_MODE'] === 'demo') {
+    return new LocalFactoryClient({ storage: resolveBrowserStorage() })
   }
-  return new LocalFactoryClient({ storage: resolveBrowserStorage() })
+  return new HttpSseFactoryClient()
 }
 
 if (rootElement !== null) {

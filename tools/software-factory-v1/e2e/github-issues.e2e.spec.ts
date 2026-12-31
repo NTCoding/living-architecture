@@ -67,7 +67,7 @@ describe('GitHub issues of an epic', () => {
 
   it('lists the deliverables that wait for an issue while no agent runs', () => {
     expect(seen.withoutAgent).toBe(
-      '6 of 8 deliverables have their GitHub issue. Still waiting: D3.1, D3.2.',
+      '6 of 8 deliverables have their GitHub issue. Still waiting: D3.1, D3.2. Start your agent in this repository and tell it to connect to the factory. It begins by itself.',
     )
   })
 

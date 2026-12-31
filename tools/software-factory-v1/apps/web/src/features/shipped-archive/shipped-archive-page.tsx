@@ -57,9 +57,11 @@ function renderArchiveContent(
           <span>
             <span className="mr-2 font-mono text-[11px] text-[var(--cad-ink-2)]">{entry.code}</span>
             <strong className="text-[var(--cad-ink)]">{entry.title}</strong>
-            <span className="ml-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
-              {`${String(entry.mergedTicketCount)}/${String(entry.totalTicketCount)} tickets merged`}
-            </span>
+            {entry.totalTicketCount === 0 ? null : (
+              <span className="ml-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
+                {`${String(entry.mergedTicketCount)}/${String(entry.totalTicketCount)} tickets merged`}
+              </span>
+            )}
           </span>
         ),
         secondary: <StatusSignal tone="teal" label="SHIPPED · PRD.md" />,

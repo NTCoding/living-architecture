@@ -10,7 +10,7 @@ const EPIC_SLUG = 'riviere-extraction-workflows-v1'
 
 const REPOSITORY_EPIC_DIRECTORY = resolve(
   process.cwd(),
-  '../../../../../docs/project/PRD',
+  '../../../artifacts/planning/PRDs',
   EPIC_SLUG,
 )
 

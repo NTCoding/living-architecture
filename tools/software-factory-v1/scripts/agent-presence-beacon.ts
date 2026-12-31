@@ -1,8 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { agentPresenceFilePathOf } from '@software-factory/planning-use-cases/node'
 
-const AGENT_PRESENCE_DIRECTORY = '.factory'
-const AGENT_PRESENCE_FILE_NAME = 'agent-presence.json'
 const PRESENCE_WRITE_INTERVAL_MS = 5000
 
 /**
@@ -21,17 +20,7 @@ export interface AgentPresenceClock {
  * @riviere-role main
  */
 export interface AgentPresenceBeacon {
-  readonly recordSeen: () => void
-}
-
-/**
- * Where the bridge keeps the record of its last look: beside the telemetry database, under the
- * working directory the run was started in. It never goes in the planning directory, because a file
- * written there every second wakes the watcher and refetches every board once a second.
- * @riviere-role main
- */
-export function presenceFilePathIn(workingDirectory: string): string {
-  return path.join(workingDirectory, AGENT_PRESENCE_DIRECTORY, AGENT_PRESENCE_FILE_NAME)
+  readonly recordSeen: (artifactsDirectory: string) => void
 }
 
 /**
@@ -40,17 +29,18 @@ export function presenceFilePathIn(workingDirectory: string): string {
  * @riviere-role main
  */
 export function agentPresenceBeaconIn(
-  presenceFilePath: string,
+  workingDirectory: string,
   clock: AgentPresenceClock,
 ): AgentPresenceBeacon {
   const writtenAt = { ms: Number.NEGATIVE_INFINITY }
   return {
-    recordSeen: () => {
+    recordSeen: (artifactsDirectory) => {
       const nowMs = clock.nowMs()
       if (nowMs - writtenAt.ms < PRESENCE_WRITE_INTERVAL_MS) {
         return
       }
       writtenAt.ms = nowMs
+      const presenceFilePath = agentPresenceFilePathOf({ workingDirectory, artifactsDirectory })
       mkdirSync(path.dirname(presenceFilePath), { recursive: true })
       writeFileSync(presenceFilePath, JSON.stringify({ lastSeenAt: new Date(nowMs).toISOString() }))
     },

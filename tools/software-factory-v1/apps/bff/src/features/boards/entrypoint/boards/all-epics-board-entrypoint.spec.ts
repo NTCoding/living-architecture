@@ -51,15 +51,6 @@ describe('createAllEpicsBoardEntrypoint', () => {
     expect(reported).toStrictEqual([MISSING_ISSUE_LINE])
   })
 
-  it('writes a missing issue to stderr when no reporter is given', async () => {
-    const writeError = vi.spyOn(console, 'error').mockReturnValue(undefined)
-    const input = createBoardEntrypointInput({ reportUnresolvedIssueNumbers: undefined })
-
-    await new Hono().get('/board', createAllEpicsBoardEntrypoint(input)).request('/board')
-
-    expect(writeError.mock.calls).toStrictEqual([[MISSING_ISSUE_LINE]])
-  })
-
   it('answers with 503 when the issue tracker is unavailable', async () => {
     vi.spyOn(issueTracker, 'loadChangeRequestsForTickets').mockRejectedValueOnce(
       new IssueTrackerUnavailableError('GitHub rate limit exceeded'),

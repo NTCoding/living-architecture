@@ -97,6 +97,7 @@ import { composeRunCommands } from './build-command'
 import type { parseFactoryServerOptions } from './factory-server-options'
 import { composeIssueTracker } from './issue-tracker-composition'
 import { refuseOtherSites } from './local-requests'
+import { createMissingIssueReporter } from './missing-issue-reporter'
 
 type FactoryServerOptions = Extract<
   ReturnType<typeof parseFactoryServerOptions>,
@@ -136,6 +137,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     listEpics,
     telemetry,
     issueTracker,
+    reportUnresolvedIssueNumbers: createMissingIssueReporter(),
   }
   const app = new Hono()
 

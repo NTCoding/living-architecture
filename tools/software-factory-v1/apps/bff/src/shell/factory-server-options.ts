@@ -1,9 +1,9 @@
+import { agentPresenceFilePathOf } from '@software-factory/planning-use-cases/node'
 import path from 'node:path'
 
 const DEFAULT_PORT = 4848
 const DEFAULT_ARTIFACTS_DIRECTORY = 'tools/software-factory-v1/artifacts/planning/PRDs'
 const DEFAULT_TELEMETRY_DATABASE = '.factory/mastra.db'
-const DEFAULT_AGENT_PRESENCE_FILE = '.factory/agent-presence.json'
 const DEFAULT_FACTORY_SCRIPT = 'tools/dev-workflow-v3/src/shell/main.ts'
 const ISSUE_TRACKER_SOURCES = ['github', 'fixture'] as const
 const AGENT_MODES = ['connected', 'pi'] as const
@@ -44,7 +44,6 @@ interface MutableOptions {
   port: number
   issueTracker: FactoryIssueTrackerSource
   agentMode: FactoryAgentMode
-  agentPresenceFilePath: string
   issuesFilePath?: string | undefined
   factoryScriptPath?: string | undefined
   readOnly: boolean
@@ -107,7 +106,6 @@ export function parseFactoryServerOptions(argv: readonly string[]): ParsedOption
     port: DEFAULT_PORT,
     issueTracker: 'github',
     agentMode: 'connected',
-    agentPresenceFilePath: DEFAULT_AGENT_PRESENCE_FILE,
     readOnly: false,
   }
   const parsed = applyAllOptions(initial, argv, 0)
@@ -115,12 +113,18 @@ export function parseFactoryServerOptions(argv: readonly string[]): ParsedOption
     return parsed
   }
   const { values } = parsed
+  const usesDefaultFactoryScript =
+    values.issueTracker === 'github' && values.factoryScriptPath === undefined
   return {
     ok: true,
-    options:
-      values.issueTracker === 'github' && values.factoryScriptPath === undefined
-        ? { ...values, factoryScriptPath: DEFAULT_FACTORY_SCRIPT }
-        : values,
+    options: {
+      ...values,
+      agentPresenceFilePath: agentPresenceFilePathOf({
+        workingDirectory: process.cwd(),
+        artifactsDirectory: values.artifactsDirectory,
+      }),
+      ...(usesDefaultFactoryScript ? { factoryScriptPath: DEFAULT_FACTORY_SCRIPT } : {}),
+    },
   }
 }
 

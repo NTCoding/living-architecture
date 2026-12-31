@@ -2,9 +2,8 @@ import {
   DocumentRevision,
   type ArchiveState,
   type PlanningDocumentType,
-  type PlanningStage,
 } from '@software-factory/planning-published-language'
-import type { StoredEpicRecord } from './planning-storage-client'
+import type { EpicRecordInFiles } from './git-prd-epic-codes'
 
 const LEGACY_PRD_DOCUMENT_TYPE: PlanningDocumentType = 'prd'
 
@@ -41,10 +40,6 @@ function resolveLegacyTitle(markdown: string, slug: string): string {
   return withoutPrefix.length > 0 ? withoutPrefix : slug
 }
 
-function resolveLegacyStage(directoryName: string): PlanningStage {
-  return directoryName === 'notstarted' ? 'problem-definition' : 'planning-complete'
-}
-
 function resolveLegacyArchiveState(directoryName: string): ArchiveState {
   return directoryName === 'archived' ? 'shipped' : 'active'
 }
@@ -52,19 +47,18 @@ function resolveLegacyArchiveState(directoryName: string): ArchiveState {
 /** @riviere-role data-access-storage */
 export function buildGitPrdLegacyRecord(input: {
   readonly slug: string
-  readonly code: string
   readonly directoryName: string
   readonly markdown: string
   readonly updatedAt: string
-}): StoredEpicRecord {
+}): EpicRecordInFiles {
   const title = resolveLegacyTitle(input.markdown, input.slug)
   return {
+    codeInFiles: undefined,
     epic: {
       slug: input.slug,
-      code: input.code,
       title,
       summary: readGitPrdMarkdownSummary(input.markdown),
-      stage: resolveLegacyStage(input.directoryName),
+      stage: 'planning-complete',
       archiveState: resolveLegacyArchiveState(input.directoryName),
       githubIssueNumbers: [],
       updatedAt: input.updatedAt,

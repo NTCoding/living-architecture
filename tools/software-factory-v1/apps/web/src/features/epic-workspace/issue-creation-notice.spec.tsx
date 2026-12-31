@@ -5,6 +5,7 @@ import type {
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
+import type { AbsentAgent } from './absent-agent'
 import { IssueCreationNotice } from './issue-creation-notice'
 
 const WAITING_FOR_ISSUES: PlanningStagePhase = {
@@ -55,6 +56,7 @@ function renderNotice(input: {
   readonly phase?: PlanningStagePhase
   readonly data?: FactoryMilestoneTicketsData | undefined
   readonly threads?: readonly CommentThreadSnapshot[]
+  readonly absentAgent?: AbsentAgent
 }): void {
   render(
     <IssueCreationNotice
@@ -69,6 +71,7 @@ function renderNotice(input: {
       }}
       data={'data' in input ? input.data : TICKETS}
       threads={input.threads ?? []}
+      absentAgent={input.absentAgent}
     />,
   )
 }
@@ -80,6 +83,14 @@ describe('IssueCreationNotice', () => {
     expect(
       screen.getByText('1 of 3 deliverables have their GitHub issue. Still waiting: D1.2, D1.3.'),
     ).toBeInTheDocument()
+  })
+
+  it('lists the deliverables that wait along with the missing agent', () => {
+    renderNotice({ absentAgent: { kind: 'never-seen' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No agent is connected1 of 3 deliverables have their GitHub issue. Still waiting: D1.2, D1.3. Start your agent',
+    )
   })
 
   it('links to the delivery plan while a comment on it is open', () => {

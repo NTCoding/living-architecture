@@ -79,6 +79,30 @@ describe('GitFilesystemPlanningStorageClient epic metadata', () => {
     ])
   })
 
+  it('gives an epic that has no marker a code that no other epic has', async () => {
+    const { client } = await openGitPrdArtifacts({
+      ...TWO_EPICS_WITHOUT_A_MARKER,
+      'mike-epic/marker.yml': 'planningId: mike-epic\ncode: EP-1\n',
+    })
+
+    const records = await client.listEpicRecords()
+
+    expect(records.map((record) => [record.epic.slug, record.epic.code])).toStrictEqual([
+      ['alpha-epic', 'EP-2'],
+      ['mike-epic', 'EP-1'],
+      ['zulu-epic', 'EP-3'],
+    ])
+  })
+
+  it('keeps the code of an epic that has no marker when an epic is added before it', async () => {
+    const { client } = await openGitPrdArtifacts({
+      ...TWO_EPICS_WITHOUT_A_MARKER,
+      'aardvark-epic/marker.yml': 'planningId: aardvark-epic\ncode: EP-3\n',
+    })
+
+    expect((await client.getEpicRecord('zulu-epic'))?.epic.code).toBe('EP-2')
+  })
+
   it('uses the heading of the document as the title of an epic that has no marker', async () => {
     const { client } = await openGitPrdArtifacts(TWO_EPICS_WITHOUT_A_MARKER)
 

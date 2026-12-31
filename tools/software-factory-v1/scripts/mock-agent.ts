@@ -23,6 +23,7 @@ import {
   writeCommentReplies,
   type CommentRoundCommands,
 } from './comment-work'
+import { agentPresenceBeaconIn } from './agent-presence-beacon'
 import { gitHubCliOf } from './issue-tracker-cli'
 import { pendingIssueWorkOf, writeIssue, type IssueWorkCommands } from './issue-work'
 import { planningPathsOf } from './planning-paths'
@@ -183,9 +184,11 @@ export function pauseAfterFailure(error: unknown): number {
 }
 
 export function startMockAgent(options: AgentOptions): void {
+  const presence = agentPresenceBeaconIn(process.cwd(), { nowMs: () => Date.now() })
   const stageWriting = stageWritingFromEnvironment()
   const gitHub = gitHubCliOf(options.issuesFilePath)
   const tick = (): void => {
+    presence.recordSeen(options.artifactsDirectory)
     void runMockAgentOnce({
       artifactsDirectory: options.artifactsDirectory,
       gitHub,

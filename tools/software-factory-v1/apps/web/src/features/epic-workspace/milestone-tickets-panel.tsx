@@ -54,31 +54,38 @@ function resolveTicketLabel(
   return 'PENDING'
 }
 
+function pullRequestTone(pullRequest: ChangeRequest): SignalTone {
+  switch (pullRequest.state) {
+    case 'merged':
+      return 'teal'
+    case 'closed':
+      return 'neutral'
+    case 'open':
+      return resolveReviewTone(pullRequest.reviewDecision)
+  }
+}
+
+function pullRequestLabel(pullRequest: ChangeRequest): string {
+  if (pullRequest.state !== 'open' || pullRequest.reviewDecision === undefined) {
+    return pullRequest.state.toUpperCase()
+  }
+  return pullRequest.reviewDecision.replaceAll('-', ' ').toUpperCase()
+}
+
 function renderPullRequestBadges(changeRequests: readonly ChangeRequest[]): ReactElement {
   if (changeRequests.length === 0) {
     return <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">—</span>
   }
   return (
     <div className="flex flex-wrap gap-1.5">
-      {changeRequests.map((pr) => {
-        const tone: SignalTone =
-          pr.state === 'merged' ? 'teal' : resolveReviewTone(pr.reviewDecision)
-        const label =
-          pr.reviewDecision === undefined
-            ? `PR #${String(pr.number)} · ${pr.state.toUpperCase()}`
-            : `PR #${String(pr.number)} · ${pr.reviewDecision.toUpperCase()}`
-        return (
-          <a
-            key={pr.number}
-            href={pr.url}
-            target="_blank"
-            rel="noreferrer"
-            className="no-underline"
-          >
-            <StatusSignal label={label} tone={tone} />
-          </a>
-        )
-      })}
+      {changeRequests.map((pr) => (
+        <a key={pr.number} href={pr.url} target="_blank" rel="noreferrer" className="no-underline">
+          <StatusSignal
+            label={`PR #${String(pr.number)} · ${pullRequestLabel(pr)}`}
+            tone={pullRequestTone(pr)}
+          />
+        </a>
+      ))}
     </div>
   )
 }

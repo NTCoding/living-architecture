@@ -1,0 +1,61 @@
+planningId: phase-13-extraction-workflows
+code: EP-4
+title: Phase 13 Extraction Workflows
+summary: Build one architecture graph from several codebases, EventCatalog, AsyncAPI and AI assistance with one command instead of five or more manual steps.
+stage: planning-complete
+archiveState: active
+updatedAt: 2026-09-02T13:29:35.000Z
+githubMilestone: phase-13-extraction-workflows
+githubIssuesCreated: true
+githubIssueNumbers:
+  - 491
+  - 492
+  - 493
+  - 494
+  - 495
+  - 496
+  - 497
+  - 498
+  - 499
+  - 500
+  - 501
+  - 502
+  - 503
+  - 504
+  - 505
+  - 506
+  - 507
+  - 508
+  - 509
+  - 515
+documents:
+  problem-definition:
+    file: problem-definition.md
+    title: Problem Definition
+    status: approved
+    updatedAt: 2026-09-02T13:29:35.000Z
+  solution-exploration:
+    file: solution-exploration.md
+    title: Solution Exploration
+    status: approved
+    updatedAt: 2026-09-02T13:29:35.000Z
+  prd:
+    file: PRD.md
+    title: Product Requirements Document
+    status: approved
+    updatedAt: 2026-09-02T13:29:35.000Z
+  architecture:
+    file: ARCH.md
+    title: Technical Architecture
+    status: approved
+    updatedAt: 2026-09-02T13:29:35.000Z
+  dogfooding:
+    file: dogfooding.md
+    title: Dogfooding Plan
+    status: approved
+    updatedAt: 2026-09-02T13:29:35.000Z
+  delivery:
+    file: delivery.md
+    title: Delivery Plan
+    status: approved
+    updatedAt: 2026-09-02T13:29:35.000Z

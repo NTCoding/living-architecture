@@ -1,7 +1,6 @@
 import {
   DocumentRevision,
   PLANNING_DOCUMENT_TYPES,
-  type EpicSnapshot,
   type PlanningDocumentSnapshot,
 } from '@software-factory/planning-published-language'
 import { join } from 'node:path'
@@ -37,6 +36,7 @@ import {
   resolveGitPrdMarkdownFileName,
   slugifyGitPrdFileName,
 } from './git-prd-layout'
+import { withEpicCodes, type EpicRecordInFiles } from './git-prd-epic-codes'
 import { readGitPrdMarkerFile, gitPrdMarkerFileChange } from './git-prd-marker-file'
 import { gitPrdQuestionsFileChanges, readGitPrdQuestionsFiles } from './git-prd-questions-file'
 import { gitPrdThreadsFileChange, readGitPrdThreadsFile } from './git-prd-threads-file'
@@ -66,10 +66,6 @@ interface GitPrdLoadedDocument {
 
 const FALLBACK_TIMESTAMP = '1970-01-01T00:00:00.000Z'
 
-function epicCodeForPosition(position: number): string {
-  return `EP-${String(position + 1)}`
-}
-
 function latestDocumentTimestamp(documents: readonly GitPrdLoadedDocument[]): string | null {
   const timestamps = documents.map((document) => document.snapshot.updatedAt)
   const firstTimestamp = timestamps.at(0)
@@ -87,18 +83,16 @@ function firstDocumentTitle(documents: readonly GitPrdLoadedDocument[]): string 
   return firstDocument === undefined ? null : firstDocument.snapshot.title
 }
 
-function buildEpicSnapshot(input: {
+function buildEpicInFiles(input: {
   readonly slug: string
-  readonly fallbackCode: string
   readonly marker: Awaited<ReturnType<typeof readGitPrdMarkerFile>>
   readonly documents: readonly GitPrdLoadedDocument[]
-}): EpicSnapshot {
-  const { slug, fallbackCode, marker, documents } = input
+}): EpicRecordInFiles['epic'] {
+  const { slug, marker, documents } = input
   const fallbackTitle = firstDocumentTitle(documents) ?? slug
   const fallbackUpdatedAt = latestDocumentTimestamp(documents) ?? FALLBACK_TIMESTAMP
-  const baseSnapshot: EpicSnapshot = {
+  const baseSnapshot: EpicRecordInFiles['epic'] = {
     slug,
-    code: fallbackCode,
     title: fallbackTitle,
     summary: readSummary(marker, documents, fallbackTitle),
     stage: 'problem-definition',
@@ -111,7 +105,6 @@ function buildEpicSnapshot(input: {
   }
   return {
     ...baseSnapshot,
-    code: marker.code ?? baseSnapshot.code,
     title: marker.title ?? baseSnapshot.title,
     stage: marker.stage ?? baseSnapshot.stage,
     archiveState: marker.archiveState ?? baseSnapshot.archiveState,
@@ -164,21 +157,15 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     ].sort((first, second) => first.localeCompare(second))
     const epicDirectoryNameSet = new Set(epicDirectoryNames)
     const records = await Promise.all(
-      epicSlugs.map((slug, position) =>
+      epicSlugs.map((slug) =>
         readFilesystemFileSet({
           fileSet: this.epicFileSetOf(slug),
-          read: () =>
-            this.readRecordForSlug(
-              slug,
-              epicCodeForPosition(position),
-              legacyFiles,
-              epicDirectoryNameSet,
-            ),
+          read: () => this.readRecordForSlug(slug, legacyFiles, epicDirectoryNameSet),
           waitForChangeInProgress: () => this.settleSaveInProgress(slug),
         }),
       ),
     )
-    return records.filter((record) => record !== null)
+    return withEpicCodes(records.filter((record) => record !== null))
   }
 
   async getEpicRecord(slug: string): Promise<StoredEpicRecord | null> {
@@ -299,19 +286,17 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
 
   private async readRecordForSlug(
     slug: string,
-    code: string,
     legacyFiles: readonly GitPrdLegacyFile[],
     epicDirectoryNames: ReadonlySet<string>,
-  ): Promise<StoredEpicRecord | null> {
+  ): Promise<EpicRecordInFiles | null> {
     const legacyFile = epicDirectoryNames.has(slug)
       ? undefined
       : legacyFiles.find((file) => file.slug === slug)
     if (legacyFile === undefined) {
-      return this.readDirectoryRecord(slug, code)
+      return this.readDirectoryRecord(slug)
     }
     return buildGitPrdLegacyRecord({
       slug,
-      code,
       directoryName: legacyFile.directoryName,
       markdown: legacyFile.markdown,
       updatedAt: legacyFile.updatedAt,
@@ -342,10 +327,7 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
   /**
    * The epic in its own directory, or null when the save that created the directory was undone.
    */
-  private async readDirectoryRecord(
-    slug: string,
-    fallbackCode: string,
-  ): Promise<StoredEpicRecord | null> {
+  private async readDirectoryRecord(slug: string): Promise<EpicRecordInFiles | null> {
     const directoryPath = join(this.options.artifactsDirectory, slug)
     if (!filesystemPathExists(directoryPath)) {
       return null
@@ -356,9 +338,9 @@ export class GitFilesystemPlanningStorageClient implements PlanningStorageClient
     const threadsFile = await readGitPrdThreadsFile(directoryPath)
     const questions = await readGitPrdQuestionsFiles(directoryPath)
     const agentRequests = await readGitPrdAgentRequestsFile(directoryPath)
-    const epic = buildEpicSnapshot({ slug, fallbackCode, marker, documents })
     return {
-      epic,
+      codeInFiles: marker?.code,
+      epic: buildEpicInFiles({ slug, marker, documents }),
       documents: documents.map((document) => document.snapshot),
       threads: threadsFile.threads,
       agentEdits: threadsFile.agentEdits,

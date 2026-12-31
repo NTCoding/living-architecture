@@ -7,16 +7,14 @@ import {
 
 const ARCHIVED_LEGACY_FILE = {
   slug: 'phase-6-eclair-migration',
-  code: 'EP-1',
   directoryName: 'archived',
   markdown: '# PRD: Eclair Migration\n\nMoving Eclair onto the shared schema.\n',
   updatedAt: '2026-11-01T09:00:00.000Z',
 } as const
 
-const NOT_STARTED_LEGACY_FILE = {
+const LEGACY_FILE_WITHOUT_HEADING = {
   slug: 'phase-14-cross-repo-linking',
-  code: 'EP-2',
-  directoryName: 'notstarted',
+  directoryName: 'active',
   markdown: 'Just a note, no heading.\n',
   updatedAt: '2026-11-02T09:00:00.000Z',
 } as const
@@ -53,7 +51,6 @@ describe('buildGitPrdLegacyRecord', () => {
   it('reads an archived legacy file as a shipped epic', () => {
     expect(buildGitPrdLegacyRecord(ARCHIVED_LEGACY_FILE).epic).toStrictEqual({
       slug: 'phase-6-eclair-migration',
-      code: 'EP-1',
       title: 'Eclair Migration',
       summary: 'Moving Eclair onto the shared schema.',
       stage: 'planning-complete',
@@ -83,7 +80,6 @@ describe('buildGitPrdLegacyRecord', () => {
   it('uses the slug as the title when the heading is only the PRD prefix', () => {
     const record = buildGitPrdLegacyRecord({
       slug: 'phase-15-blank-heading',
-      code: 'EP-3',
       directoryName: 'active',
       markdown: '# PRD:\n\nSome body.\n',
       updatedAt: '2026-11-03T09:00:00.000Z',
@@ -93,15 +89,15 @@ describe('buildGitPrdLegacyRecord', () => {
   })
 
   it('uses the slug as the title when the markdown has no heading', () => {
-    expect(buildGitPrdLegacyRecord(NOT_STARTED_LEGACY_FILE).epic.title).toBe(
+    expect(buildGitPrdLegacyRecord(LEGACY_FILE_WITHOUT_HEADING).epic.title).toBe(
       'phase-14-cross-repo-linking',
     )
   })
 
-  it('reads a legacy file from the notstarted folder as an active epic at problem-definition', () => {
-    const { epic } = buildGitPrdLegacyRecord(NOT_STARTED_LEGACY_FILE)
+  it('reads a legacy file from the active folder as an epic that has finished planning', () => {
+    const { epic } = buildGitPrdLegacyRecord(LEGACY_FILE_WITHOUT_HEADING)
 
-    expect(epic.stage).toBe('problem-definition')
+    expect(epic.stage).toBe('planning-complete')
     expect(epic.archiveState).toBe('active')
   })
 })

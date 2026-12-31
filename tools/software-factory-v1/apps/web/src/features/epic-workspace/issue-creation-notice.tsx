@@ -5,12 +5,15 @@ import type {
 import type { ReactElement } from 'react'
 import { ErrorNotice, GlassPanel, WorkingIndicator } from '../../design-system/primitives'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
+import { AbsentAgentNotice } from './absent-agent-notice'
+import type { AbsentAgent } from './absent-agent'
 
 /** @riviere-role ui-component */
 export interface IssueCreationNoticeProps {
   readonly row: PlanningStageRailRow
   readonly data: FactoryMilestoneTicketsData | undefined
   readonly threads: readonly CommentThreadSnapshot[]
+  readonly absentAgent: AbsentAgent | undefined
 }
 
 /**
@@ -23,6 +26,7 @@ export function IssueCreationNotice({
   row,
   data,
   threads,
+  absentAgent,
 }: Readonly<IssueCreationNoticeProps>): ReactElement | null {
   if (row.phase?.status !== 'preparing' || data === undefined) {
     return null
@@ -50,12 +54,14 @@ export function IssueCreationNotice({
       />
     )
   }
+  const progress = `${opened} Still waiting: ${waiting.map((deliverable) => deliverable.code).join(', ')}.`
+  if (absentAgent !== undefined) {
+    return <AbsentAgentNotice absentAgent={absentAgent} waitingWork={progress} />
+  }
   return (
     <GlassPanel elevated padding="md">
       <WorkingIndicator label="Opening the GitHub issues" />
-      <p className="mt-2 mb-0 text-[12.5px] text-[var(--cad-ink)]">
-        {`${opened} Still waiting: ${waiting.map((deliverable) => deliverable.code).join(', ')}.`}
-      </p>
+      <p className="mt-2 mb-0 text-[12.5px] text-[var(--cad-ink)]">{progress}</p>
     </GlassPanel>
   )
 }

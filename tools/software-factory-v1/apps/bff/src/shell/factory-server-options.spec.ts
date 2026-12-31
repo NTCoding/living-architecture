@@ -1,3 +1,5 @@
+import { agentPresenceFilePathOf } from '@software-factory/planning-use-cases/node'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseFactoryServerOptions } from './factory-server-options'
 
@@ -24,7 +26,12 @@ describe('parseFactoryServerOptions', () => {
     { option: 'artifactsDirectory', value: 'tools/software-factory-v1/artifacts/planning/PRDs' },
     { option: 'telemetryDatabasePath', value: '.factory/mastra.db' },
     { option: 'agentMode', value: 'connected' },
-    { option: 'agentPresenceFilePath', value: '.factory/agent-presence.json' },
+    {
+      option: 'agentPresenceFilePath',
+      value: path.resolve(
+        '.factory/agent-presence/tools-software-factory-v1-artifacts-planning-PRDs.json',
+      ),
+    },
     { option: 'factoryScriptPath', value: 'tools/dev-workflow-v3/src/shell/main.ts' },
   ])('sets $option to $value when no flag is given', ({ option, value }) => {
     expect(optionsOf([])[option]).toBe(value)
@@ -58,7 +65,10 @@ describe('parseFactoryServerOptions', () => {
       port: 5050,
       issueTracker: 'fixture',
       agentMode: 'pi',
-      agentPresenceFilePath: '.factory/agent-presence.json',
+      agentPresenceFilePath: agentPresenceFilePathOf({
+        workingDirectory: process.cwd(),
+        artifactsDirectory: '/artifacts',
+      }),
       readOnly: true,
     })
   })

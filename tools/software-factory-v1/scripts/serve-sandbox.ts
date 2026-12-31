@@ -20,10 +20,9 @@ function nxCliPath(): string {
   return requireFromHere.resolve('nx/bin/nx.js')
 }
 
-function buildWebAppInBffMode(): void {
+function buildWebApp(): void {
   execFileSync(process.execPath, [nxCliPath(), 'build', '@software-factory/web'], {
     cwd: path.resolve(FACTORY_ROOT, '../..'),
-    env: { ...process.env, VITE_FACTORY_MODE: 'bff' },
     stdio: 'inherit',
   })
 }
@@ -33,7 +32,7 @@ async function serveSandbox(): Promise<void> {
     await seedSandbox()
   }
 
-  buildWebAppInBffMode()
+  buildWebApp()
 
   const server = spawn(
     process.execPath,

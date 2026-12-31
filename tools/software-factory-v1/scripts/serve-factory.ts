@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isGitPrdLegacyDirectoryName } from '@software-factory/planning-use-cases/node'
 import { agentCommandOf, trackerArgumentsOf } from './agent-command'
 import { DEMO_EPIC_SLUG } from './demo-comment-threads'
 import { factoryFullPlanOf, type FactoryFullPlan } from './factory-full-plan'
@@ -26,8 +27,6 @@ const VITE_ENTRYPOINT = path.join(
 const WEB_APP_PROJECT = '@software-factory/web'
 const LOOPBACK_HOST = '127.0.0.1'
 const NODE_SOURCE_CONDITION = '--conditions=@living-architecture/source'
-const WEB_APP_MODE_VARIABLE = 'VITE_FACTORY_MODE'
-const WEB_APP_BFF_MODE = 'bff'
 const BFF_ORIGIN_VARIABLE = 'FACTORY_BFF_ORIGIN'
 const WEB_APP_ANSWER_ATTEMPTS = 120
 const WEB_APP_ANSWER_INTERVAL = 250
@@ -127,7 +126,6 @@ export function webAppCommandOf(plan: FactoryFullPlan): FactoryFullCommand | und
         entrypoint: VITE_ENTRYPOINT,
         args: ['--port', String(plan.webPort), '--strictPort', '--host', LOOPBACK_HOST],
         environment: {
-          [WEB_APP_MODE_VARIABLE]: WEB_APP_BFF_MODE,
           [BFF_ORIGIN_VARIABLE]: bffOriginOf(plan),
         },
         workingDirectory: WEB_APP_DIRECTORY,
@@ -227,6 +225,7 @@ export function epicDirectoriesIn(artifactsDirectory: string): readonly string[]
   return readdirSync(artifactsDirectory, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
+    .filter((name) => !name.startsWith('.') && !isGitPrdLegacyDirectoryName(name))
     .sort((earlier, later) => earlier.localeCompare(later))
 }
 
@@ -440,7 +439,7 @@ function telemetryArgumentsOf(plan: FactoryFullPlan): readonly string[] {
 
 function factoryFullRuntime(): FactoryFullRuntime {
   return {
-    buildWebApp: buildWebAppInBffMode,
+    buildWebApp: buildWebAppBundle,
     seedSandbox: seedSandboxIn,
     epicSlugsIn: epicDirectoriesIn,
     launch: launchChildProcess,
@@ -453,10 +452,9 @@ function factoryFullRuntime(): FactoryFullRuntime {
   }
 }
 
-function buildWebAppInBffMode(): void {
+function buildWebAppBundle(): void {
   execFileSync(process.execPath, [nxCliPath(), 'build', WEB_APP_PROJECT], {
     cwd: REPOSITORY_ROOT,
-    env: { ...process.env, [WEB_APP_MODE_VARIABLE]: WEB_APP_BFF_MODE },
     stdio: 'inherit',
   })
 }

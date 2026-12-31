@@ -23,7 +23,7 @@ export interface BoardsEntrypointInput {
   readonly listEpics: ListEpics
   readonly telemetry: RecordedRunLoader
   readonly issueTracker: GitHubCliIssueTrackerLoader
-  readonly reportUnresolvedIssueNumbers?: ((lines: readonly string[]) => void) | undefined
+  readonly reportUnresolvedIssueNumbers: (lines: readonly string[]) => void
 }
 
 /** @riviere-role command-use-case-input */
@@ -63,9 +63,7 @@ export function createAllEpicsBoardEntrypoint(
       listChangeRequestsForTickets: async (numbers) =>
         (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
       resolveTicketsIndividually: true,
-      reportUnresolvedIssueNumbers:
-        input.reportUnresolvedIssueNumbers ??
-        ((lines) => lines.forEach((line) => console.error(line))),
+      reportUnresolvedIssueNumbers: input.reportUnresolvedIssueNumbers,
     }),
   )
   return async (context) => {
@@ -126,9 +124,7 @@ export function createExecutionBoardEntrypoint({
       listChangeRequestsForTickets: async (numbers) =>
         (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
       resolveTicketsIndividually: true,
-      reportUnresolvedIssueNumbers:
-        input.reportUnresolvedIssueNumbers ??
-        ((lines) => lines.forEach((line) => console.error(line))),
+      reportUnresolvedIssueNumbers: input.reportUnresolvedIssueNumbers,
     }),
     new TicketsToBuildLoader({
       listEpicSummaries: async () => (await input.listEpics.execute({})).epics,
@@ -165,9 +161,7 @@ export function createShippedArchiveEntrypoint(
       listChangeRequestsForTickets: async (numbers) =>
         (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
       resolveTicketsIndividually: true,
-      reportUnresolvedIssueNumbers:
-        input.reportUnresolvedIssueNumbers ??
-        ((lines) => lines.forEach((line) => console.error(line))),
+      reportUnresolvedIssueNumbers: input.reportUnresolvedIssueNumbers,
     }),
   )
   return async (context) => {

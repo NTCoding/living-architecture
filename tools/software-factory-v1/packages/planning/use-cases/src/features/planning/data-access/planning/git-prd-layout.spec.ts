@@ -25,8 +25,8 @@ describe('resolveGitPrdMarkdownFileName', () => {
 })
 
 describe('listGitPrdLegacyDirectoryNames', () => {
-  it('returns active, archived, notstarted', () => {
-    expect(listGitPrdLegacyDirectoryNames()).toStrictEqual(['active', 'archived', 'notstarted'])
+  it('returns active and archived', () => {
+    expect(listGitPrdLegacyDirectoryNames()).toStrictEqual(['active', 'archived'])
   })
 })
 

@@ -28,6 +28,11 @@ const PREPARING_MESSAGES: Readonly<Record<DocumentPreparation, string>> = {
   'first-draft': 'The agent is writing the draft.',
 }
 
+const WAITING_WORK: Readonly<Record<DocumentPreparation, string>> = {
+  questionnaire: 'The agent writes your questions next.',
+  'first-draft': 'The agent writes the draft next.',
+}
+
 function sectionTitlesOf(markdown: string | undefined): readonly string[] {
   const titles = readDocumentHeadings(markdown)
     .filter((heading) => SECTION_TITLE_LEVELS.includes(heading.level))
@@ -47,6 +52,8 @@ export interface CrystallisingDraft {
   readonly signalLabel: string
   readonly sectionTitles: readonly string[]
   readonly message: string
+  /** Shown in place of the message while no agent is connected. */
+  readonly waitingWork: string
 }
 
 /** @riviere-role ui-state-hook */
@@ -70,5 +77,6 @@ export function resolveCrystallisingDraft(
     signalLabel,
     sectionTitles: sectionTitlesOf(input.activeDocument?.markdown),
     message: PREPARING_MESSAGES[preparing.preparation],
+    waitingWork: WAITING_WORK[preparing.preparation],
   }
 }

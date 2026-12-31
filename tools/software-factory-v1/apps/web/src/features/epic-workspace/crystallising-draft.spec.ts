@@ -78,6 +78,7 @@ describe('resolveCrystallisingDraft', () => {
       signalLabel: 'PREPARING',
       sectionTitles: ['Scope', 'Ownership and boundaries', 'Confirmations', 'Consequences'],
       message: 'The agent is composing your questions.',
+      waitingWork: 'The agent writes your questions next.',
     })
   })
 
@@ -93,6 +94,7 @@ describe('resolveCrystallisingDraft', () => {
       signalLabel: 'DRAFTING',
       sectionTitles: [],
       message: 'The agent is writing the draft.',
+      waitingWork: 'The agent writes the draft next.',
     })
   })
 

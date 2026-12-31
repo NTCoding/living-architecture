@@ -199,6 +199,14 @@ describe('epicDirectoriesIn', () => {
     writeFileSync(path.join(artifactsDirectory, '.gitkeep'), '')
     expect(epicDirectoriesIn(artifactsDirectory)).toStrictEqual(['alpha-epic', 'zulu-epic'])
   })
+
+  it('leaves out the folders that hold the old one-file plans', () => {
+    const artifactsDirectory = temporaryDirectory()
+    mkdirSync(path.join(artifactsDirectory, 'active'))
+    mkdirSync(path.join(artifactsDirectory, 'archived'))
+    mkdirSync(path.join(artifactsDirectory, 'phase-14'))
+    expect(epicDirectoriesIn(artifactsDirectory)).toStrictEqual(['phase-14'])
+  })
 })
 
 describe('runFactoryFull', () => {
