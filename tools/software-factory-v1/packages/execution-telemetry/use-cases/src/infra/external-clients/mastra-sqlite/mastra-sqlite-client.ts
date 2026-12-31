@@ -2,10 +2,12 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { MastraSqliteReadError } from './mastra-sqlite-error'
 import {
+  parseMastraAgentTokens,
   parseMastraMessages,
   parseMastraSpans,
   parseMastraThreadIds,
   parseMastraWorkflowRuns,
+  type MastraAgentTokensRecord,
   type MastraMessageRecord,
   type MastraSpanRecord,
   type MastraSpanType,
@@ -43,6 +45,25 @@ const SPANS_IN_WINDOW_SQL = `
   from mastra_ai_spans
   where spanType = ? and startedAt >= ? and startedAt <= ?
   order by startedAt asc, spanId asc
+`
+
+const AGENT_TOKENS_IN_WINDOW_SQL = `
+  select
+    agent.name as agentRunName,
+    coalesce(
+      sum(
+        json_extract(model.attributes, '$.usage.inputTokens')
+        + json_extract(model.attributes, '$.usage.outputTokens')
+      ),
+      0
+    ) as tokensUsed
+  from mastra_ai_spans agent
+  join mastra_ai_spans model
+    on model.traceId = agent.traceId and model.parentSpanId = agent.spanId
+  where agent.spanType = 'agent_run'
+    and model.spanType = 'model_generation'
+    and agent.startedAt >= ? and agent.startedAt <= ?
+  group by agent.name
 `
 
 const THREAD_IDS_IN_WINDOW_SQL = `
@@ -96,6 +117,14 @@ export class MastraSqliteClient {
       window.to,
     ])
     return parseMastraSpans(rows)
+  }
+
+  listAgentTokensInWindow(window: MastraSpanWindow): readonly MastraAgentTokensRecord[] {
+    const rows = this.query('read agent tokens', AGENT_TOKENS_IN_WINDOW_SQL, [
+      window.from,
+      window.to,
+    ])
+    return parseMastraAgentTokens(rows)
   }
 
   listThreadIdsInWindow(window: MastraSpanWindow): readonly string[] {

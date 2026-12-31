@@ -94,11 +94,16 @@ export class MastraSqliteTelemetryLoader {
       return { spansAndTokens: null }
     }
     const spans = this.client.listSpansInWindow('agent_run', window)
-    const entries = summariseAgentRuns(spans, window.to)
+    const tokensByAgent = new Map(
+      this.client
+        .listAgentTokensInWindow(window)
+        .map((record) => [parseMastraSpanLabel(record.agentRunName), record.tokensUsed]),
+    )
+    const entries = summariseAgentRuns(spans, window.to, tokensByAgent)
     return {
       spansAndTokens: {
         runId,
-        totalTokens: 0,
+        totalTokens: entries.reduce((total, entry) => total + entry.tokensUsed, 0),
         spans: entries,
       },
     }
@@ -322,6 +327,7 @@ function verdictFor(reviewer: ReviewerName, span: MastraSpanRecord): ReviewerVer
 function summariseAgentRuns(
   spans: readonly MastraSpanRecord[],
   openSpanEndAt: string,
+  tokensByAgent: ReadonlyMap<string, number>,
 ): readonly SpanAndTokenEntry[] {
   const durationsByAgent = new Map<string, { durationSeconds: number; runCount: number }>()
   spans.forEach((span) => {
@@ -338,8 +344,8 @@ function summariseAgentRuns(
     spanId: `agent:${agent}`,
     name: agent,
     durationSeconds: summary.durationSeconds,
-    tokensUsed: 0,
-    detail: `${String(summary.runCount)} agent runs · tokens are not recorded in the spans table`,
+    tokensUsed: tokensByAgent.get(agent) ?? 0,
+    detail: summary.runCount === 1 ? '1 agent run' : `${String(summary.runCount)} agent runs`,
   }))
 }
 

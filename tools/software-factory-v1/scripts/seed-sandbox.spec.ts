@@ -3,6 +3,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  MastraSqliteClient,
+  MastraSqliteTelemetryLoader,
+} from '@software-factory/execution-telemetry-use-cases/node'
+import {
   MissingSandboxDirectoryValue,
   SANDBOX_DIRECTORY,
   sandboxDirectoryOf,
@@ -50,6 +54,24 @@ describe('seedSandboxIn', () => {
     expect(existsSync(seeded.artifactsDirectory)).toBe(true)
     expect(existsSync(seeded.telemetryDatabasePath)).toBe(true)
     expect(existsSync(seeded.issuesFilePath)).toBe(true)
+  })
+
+  it('seeds what the agents of the run on issue 409 did', async () => {
+    const seeded = seedSandboxIn(temporaryDirectory())
+    const telemetry = new MastraSqliteTelemetryLoader(
+      new MastraSqliteClient(seeded.telemetryDatabasePath),
+    )
+
+    const { spansAndTokens } = await telemetry.loadRunSpansAndTokens('issue-409-1')
+    const { toolCalls } = await telemetry.loadRunToolCalls('issue-409-1')
+    const { transcripts } = await telemetry.loadRunTranscripts('issue-409-1')
+
+    expect(spansAndTokens?.totalTokens).toBe(56_000)
+    expect(toolCalls?.totalCalls).toBe(3)
+    expect(transcripts?.messages.map((message) => message.agentId)).toStrictEqual([
+      'code-review',
+      'implementer',
+    ])
   })
 
   it('seeds the directory from scratch, so no epic of an earlier sandbox is left behind', () => {

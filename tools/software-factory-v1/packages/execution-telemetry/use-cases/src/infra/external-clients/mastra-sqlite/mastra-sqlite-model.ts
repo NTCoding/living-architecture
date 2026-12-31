@@ -30,6 +30,12 @@ export interface MastraSpanRecord {
 }
 
 /** @riviere-role external-client-model */
+export interface MastraAgentTokensRecord {
+  readonly agentRunName: string
+  readonly tokensUsed: number
+}
+
+/** @riviere-role external-client-model */
 export interface MastraMessageRecord {
   readonly messageId: string
   readonly threadId: string
@@ -61,6 +67,11 @@ const spanRowSchema = z.object({
   endedAt: z.string().min(1).nullable(),
   threadId: z.string().min(1).nullable(),
   errorPreview: z.string().min(1).nullable(),
+})
+
+const agentTokensRowSchema = z.object({
+  agentRunName: z.string().min(1),
+  tokensUsed: z.number().int().nonnegative(),
 })
 
 const messageRowSchema = z.object({
@@ -103,6 +114,13 @@ export function parseMastraWorkflowRuns(
 /** @riviere-role external-client-service */
 export function parseMastraSpans(rows: readonly unknown[]): readonly MastraSpanRecord[] {
   return parseRows(spanRowSchema, 'mastra_ai_spans', rows)
+}
+
+/** @riviere-role external-client-service */
+export function parseMastraAgentTokens(
+  rows: readonly unknown[],
+): readonly MastraAgentTokensRecord[] {
+  return parseRows(agentTokensRowSchema, 'mastra_ai_spans agent tokens', rows)
 }
 
 /** @riviere-role external-client-service */

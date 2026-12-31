@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   agentSpan,
+  modelCallSpan,
   SandboxDatabase,
   removeSandboxes,
   toolCallSpan,
@@ -39,6 +40,14 @@ describe('MastraSqliteTelemetryLoader', () => {
             '2026-10-26T19:07:00.000Z',
           ),
           agentSpan('outside', 'planner', '2026-10-26T21:00:00.000Z', '2026-10-26T21:01:00.000Z'),
+          agentSpan('a5', 'reviewer', '2026-10-26T19:08:00.000Z', '2026-10-26T19:09:00.000Z'),
+          modelCallSpan('a1', '2026-10-26T19:01:00.000Z', { inputTokens: 900, outputTokens: 100 }),
+          modelCallSpan('a2', '2026-10-26T19:03:00.000Z', { inputTokens: 400, outputTokens: 50 }),
+          modelCallSpan('a3', '2026-10-26T19:05:00.000Z', undefined),
+          modelCallSpan('outside', '2026-10-26T21:00:00.000Z', {
+            inputTokens: 7000,
+            outputTokens: 7000,
+          }),
         ],
         [],
       )
@@ -47,21 +56,28 @@ describe('MastraSqliteTelemetryLoader', () => {
 
       expect(spans).toStrictEqual({
         runId: 'issue-501-35',
-        totalTokens: 0,
+        totalTokens: 1450,
         spans: [
           {
             spanId: 'agent:planner',
             name: 'planner',
             durationSeconds: 180,
-            tokensUsed: 0,
-            detail: '2 agent runs · tokens are not recorded in the spans table',
+            tokensUsed: 1450,
+            detail: '2 agent runs',
           },
           {
             spanId: 'agent:implementer',
             name: 'implementer',
             durationSeconds: 1500,
             tokensUsed: 0,
-            detail: '2 agent runs · tokens are not recorded in the spans table',
+            detail: '2 agent runs',
+          },
+          {
+            spanId: 'agent:reviewer',
+            name: 'reviewer',
+            durationSeconds: 60,
+            tokensUsed: 0,
+            detail: '1 agent run',
           },
         ],
       })

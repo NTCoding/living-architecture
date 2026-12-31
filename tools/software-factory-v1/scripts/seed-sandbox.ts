@@ -8,6 +8,7 @@ import { writeIssueFixturesFile } from '@software-factory/issue-tracking-use-cas
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
+import { seedAgentActivity } from './seed-agent-activity'
 
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 export const SANDBOX_FLAG = '--sandbox'
@@ -81,6 +82,7 @@ const SPAN_SCHEMA = `
   create table mastra_ai_spans (
     traceId text not null,
     spanId text not null,
+    parentSpanId text,
     name text not null,
     spanType text not null,
     isEvent integer not null,
@@ -89,6 +91,7 @@ const SPAN_SCHEMA = `
     runId text,
     threadId text,
     errorPreview text,
+    attributes blob,
     createdAt text not null
   );
   create table mastra_messages (
@@ -201,6 +204,12 @@ function seedTelemetry(paths: SandboxPaths): void {
           null,
           new Date(step.startMillis).toISOString(),
         )
+    }
+    const spansAndTokens = seed.spansByRun[run.runId]
+    const toolCalls = seed.toolCallsByRun[run.runId]
+    const transcripts = seed.transcriptsByRun[run.runId]
+    if (spansAndTokens !== undefined && toolCalls !== undefined && transcripts !== undefined) {
+      seedAgentActivity(database, { runId, startedAt, spansAndTokens, toolCalls, transcripts })
     }
   }
   database.close()

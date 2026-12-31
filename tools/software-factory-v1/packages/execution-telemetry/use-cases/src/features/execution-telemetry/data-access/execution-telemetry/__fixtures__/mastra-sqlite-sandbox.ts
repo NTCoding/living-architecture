@@ -17,6 +17,7 @@ const SCHEMA = `
   create table mastra_ai_spans (
     traceId text not null,
     spanId text not null,
+    parentSpanId text,
     name text not null,
     spanType text not null,
     isEvent integer not null,
@@ -43,6 +44,8 @@ const SCHEMA = `
 
 export interface SpanSeed {
   readonly spanId: string
+  readonly parentSpanId?: string | null | undefined
+  readonly attributes?: string | null | undefined
   readonly spanType: string
   readonly name: string
   readonly startedAt: string
@@ -122,11 +125,12 @@ export class SandboxDatabase {
     database
       .prepare(
         `insert into mastra_ai_spans
-           (traceId, spanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, errorPreview, createdAt)
-         values ('trace', ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
+           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, errorPreview, attributes, createdAt)
+         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, jsonb(?), ?)`,
       )
       .run(
         span.spanId,
+        span.parentSpanId ?? null,
         span.name,
         span.spanType,
         span.startedAt,
@@ -134,6 +138,7 @@ export class SandboxDatabase {
         span.runId ?? null,
         span.threadId ?? null,
         span.errorPreview ?? null,
+        span.attributes ?? null,
         span.startedAt,
       )
   }
@@ -211,6 +216,21 @@ export function agentSpan(
     startedAt,
     endedAt,
     threadId,
+  }
+}
+
+export function modelCallSpan(
+  agentSpanId: string,
+  startedAt: string,
+  usage: { readonly inputTokens: number; readonly outputTokens: number } | undefined,
+): SpanSeed {
+  return {
+    spanId: `${agentSpanId}-model`,
+    parentSpanId: agentSpanId,
+    spanType: 'model_generation',
+    name: "llm: 'model'",
+    startedAt,
+    attributes: JSON.stringify({ usage }),
   }
 }
 
