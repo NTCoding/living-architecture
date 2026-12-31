@@ -1,1 +1,1 @@
-export { DirectorInbox } from './domain/attention-prioritization'
+export { DirectorInbox } from './domain/director-inbox'
