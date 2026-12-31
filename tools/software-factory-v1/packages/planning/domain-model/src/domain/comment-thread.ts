@@ -28,6 +28,13 @@ function resolveAnchorState(markdown: string, anchor: TextPassageAnchor): Thread
   return quoted.length > 0 && written.includes(quoted) ? 'attached' : 'detached'
 }
 
+function readMarkOfWriter(message: {
+  readonly author: PlanningAuthorRole
+  readonly messageId: string
+}): Pick<CommentThreadSnapshot, 'lastReadMessageId'> {
+  return message.author === 'human' ? { lastReadMessageId: message.messageId } : {}
+}
+
 /** @riviere-role value-object */
 export class CommentThread {
   declare private readonly brand: 'CommentThread'
@@ -63,6 +70,7 @@ export class CommentThread {
           createdAt: input.nowIso,
         },
       ],
+      ...readMarkOfWriter(input),
       createdAt: input.nowIso,
       updatedAt: input.nowIso,
     })
@@ -85,6 +93,7 @@ export class CommentThread {
           createdAt: input.nowIso,
         },
       ],
+      ...readMarkOfWriter(input),
       updatedAt: input.nowIso,
     })
   }

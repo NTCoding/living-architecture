@@ -300,7 +300,7 @@ export function EpicStageDocsPanel({
         await client.markCommentThreadRead({ epicSlug, threadId })
       })
     } catch (error) {
-      console.info(`Thread ${threadId} stays unread.`, error)
+      console.info('The comment stays unread.', threadId, error)
     }
   }
 

@@ -51,11 +51,11 @@ function SpansTabPanel({
         {spans.spans.map((span) => (
           <div
             key={span.spanId}
-            className="flex flex-wrap items-center justify-between gap-2 py-2 font-mono text-[11px]"
+            className="grid grid-cols-3 items-center gap-2 py-2 font-mono text-[11px]"
           >
-            <span className="font-semibold text-[var(--cad-ink)]">{span.name}</span>
+            <span className="font-semibold break-words text-[var(--cad-ink)]">{span.name}</span>
             <span className="text-[var(--cad-ink-2)]">{span.detail}</span>
-            <span className="text-[var(--cad-blue-ink)]">
+            <span className="text-right text-[var(--cad-blue-ink)]">
               {formatDuration(span.durationSeconds)} · {span.tokensUsed.toLocaleString()} tok
             </span>
           </div>

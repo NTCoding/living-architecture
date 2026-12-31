@@ -94,6 +94,38 @@ describe('CommentThread.markRead', () => {
   })
 })
 
+describe('CommentThread read mark of the person who writes', () => {
+  const AGENT_REPLY = {
+    messageId: 'M-03',
+    author: 'agent',
+    body: 'Done.',
+    nowIso: '2026-11-20T10:00:00.000Z',
+  } as const
+
+  it('counts nothing as new after the person replied', () => {
+    const thread = CommentThread.fromSnapshot(threadSnapshot({ lastReadMessageId: 'M-01' }))
+
+    expect(thread.reply({ ...AGENT_REPLY, author: 'human' }).unreadMessages()).toStrictEqual([])
+  })
+
+  it('counts the first agent reply to a new comment as new', () => {
+    const thread = CommentThread.fromNewThread({
+      id: 'T-09',
+      epicSlug: 'software-factory-ux',
+      docType: 'prd',
+      anchor: ANCHOR,
+      messageId: 'M-01',
+      author: 'human',
+      body: 'Who reads this?',
+      nowIso: '2026-11-20T09:00:00.000Z',
+    })
+
+    const unread = thread.reply(AGENT_REPLY).unreadMessages()
+
+    expect(unread.map((message) => message.id)).toStrictEqual(['M-03'])
+  })
+})
+
 describe('Epic.markCommentThreadRead', () => {
   it('stores the newest message id as lastReadMessageId returning changed true', () => {
     const epic = epicWithThread(threadSnapshot({ lastReadMessageId: 'M-01' }))
