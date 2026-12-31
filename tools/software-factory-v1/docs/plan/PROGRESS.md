@@ -1,61 +1,68 @@
-# Software Factory v1. Implementation Progress
+# Implementation progress of the Software Factory
 
-Source-of-truth task checklist committed in Git and mirrored on the GitHub Tracking Issue.
+Every task of this plan is done. [PR 600](https://github.com/NTCoding/living-architecture/pull/600) contains all of it, including phase 7.
 
 ## Tracking links
 
-- **PR #1 branch**: `software_factory_implementation_plan` ([PR #600](https://github.com/NTCoding/living-architecture/pull/600))
-- **GitHub Tracking Issue**: [Issue #601](https://github.com/NTCoding/living-architecture/issues/601)
-- **Stacked PR #2 branch**: `chore/software-factory-v1-migrate-prds` ([PR #603](https://github.com/NTCoding/living-architecture/pull/603))
+- **Branch**: `software_factory_implementation_plan` ([PR 600](https://github.com/NTCoding/living-architecture/pull/600))
+- **GitHub Tracking Issue**: [Issue 601](https://github.com/NTCoding/living-architecture/issues/601)
 
----
+## Tasks
 
-## PR #1: `/tools/software-factory-v1` Implementation
+[`TASKS.md`](./TASKS.md) describes each task.
 
-### Phase 0. Workspace wiring, scaffold, and `.riviere` quality gates
+### Phase 0: the workspace and the quality gates
 
-- [x] **Task 0.1**. Wire `/tools/software-factory-v1` into outer pnpm/Nx workspace, open Draft PR, and create GitHub Tracking Issue
-- [x] **Task 0.2**. Configure local `.riviere/` role enforcement (`packages/*/*`, `apps/bff`, `apps/cli`, `apps/web`) and integrate `software-factory-role-check` into root `pnpm verify`
+- [x] **Task 0.1**. The tool in the pnpm and Nx workspace
+- [x] **Task 0.2**. The role check of the tool in `pnpm verify`
 
-### Phase 1. Five DDD subdomains, ports, and browser-safe adapters
+### Phase 1: the 5 subdomains
 
-- [x] **Task 1.1**. Implement `packages/planning` (`published-language`, `domain-model`, `use-cases` with `InMemory` & `LocalStorage` adapters + canonical fixtures)
-- [x] **Task 1.2**. Implement `packages/issue-tracking` and `packages/execution-telemetry` (`published-language`, `domain-model`, `use-cases` with `Fixture` adapters)
-- [x] **Task 1.3**. Implement `packages/kanban-boards` and `packages/inbox` (`published-language`, `domain-model`, `use-cases`, zero cross-coupling)
+- [x] **Task 1.1**. `packages/planning`
+- [x] **Task 1.2**. `packages/issue-tracking` and `packages/execution-telemetry`
+- [x] **Task 1.3**. `packages/kanban-boards` and `packages/inbox`
 
-### Phase 2. AI-native Design System and complete Living CAD UI (`apps/web`, LocalStorage mode)
+### Phase 2: the design system and the page
 
-- [x] **Task 2.1**. Build AI-native Living CAD Design System (W3C `tokens.json`/`tokens.css`, anti-drift lint guards, closed-variant primitives, `/__design-system` workbench, `DESIGN-SYSTEM.md`) and app shell
-- [x] **Task 2.2**. Implement All Epics landing board, Planning Board (`5 GROUPED` / `ALL 10 STAGES`), Shipped Archive, and Dedicated Inbox
-- [x] **Task 2.3**. Implement Epic Workspace: TipTap collaborative PRD editor (`Planning Docs`), inline & detached comment threads, agent edit notices, and `Milestone Tickets`
-- [x] **Task 2.4**. Implement In Progress Board (`TIMELINES` precision Gantt ruler + `BOARD` 4-column Kanban + 3 lazy telemetry drawers) and post non-blocking UI preview notification
+- [x] **Task 2.1**. The Living CAD design system and the shell of the app
+- [x] **Task 2.2**. The boards and the inbox
+- [x] **Task 2.3**. The page of an epic
+- [x] **Task 2.4**. The In Progress board
 
-### Phase 3. Git-Filesystem Planning adapter and standalone `apps/cli`
+### Phase 3: plans in files
 
-- [x] **Task 3.1**. Implement `GitFilesystemPlanningAdapter` (`artifacts/planning/PRDs/<slug>/`, `marker.yml`, 6 `.md` files, `threads.yml`, optimistic revision check, Markdown round-trip fidelity tests)
-- [x] **Task 3.2**. Build standalone `apps/cli` (`factory-plan` CLI for AI agents and operators)
+- [x] **Task 3.1**. The plans in `artifacts/planning/PRDs/<slug>/`
+- [x] **Task 3.2**. `factory-plan` in `apps/cli`
 
-### Phase 4. Read-only GitHub CLI and Mastra SQLite adapters
+### Phase 4: GitHub and the run database
 
-- [x] **Task 4.1**. Implement `GitHubCliIssueTrackerAdapter` (via `gh` CLI, Zod validation, 30s TTL cache, graceful degraded mode)
-- [x] **Task 4.2**. Implement `MastraSqliteTelemetryAdapter` (read-only `node:sqlite`, workflow summaries + lazy spans, tool calls, and transcripts)
+- [x] **Task 4.1**. The issues and pull requests from `gh`
+- [x] **Task 4.2**. The runs from the Mastra database
 
-### Phase 5. Backend-For-Frontend (`apps/bff`) and live UI integration
+### Phase 5: the server
 
-- [x] **Task 5.1**. Build `apps/bff` (Hono REST API, SSE file/DB watcher, `--read-only` guard, localhost static web host)
-- [x] **Task 5.2**. Wire `HttpSseFactoryClient` into `apps/web` with live SSE updates and `409 Conflict` resolution banner
+- [x] **Task 5.1**. `apps/bff`
+- [x] **Task 5.2**. Live updates on the page
 
-### Phase 6. Test sandbox scripts, Playwright E2E suite, and PR #1 readiness
+### Phase 6: the sandbox and the browser tests
 
-- [x] **Task 6.1**. Build `sandbox:seed`, `sandbox:serve`, and `sandbox:teardown` scripts (`.test-sandbox/` with real PRDs, authentic SQLite `mastra.db`, mock GitHub JSON)
-- [x] **Task 6.2**. Implement full Playwright E2E and visual regression suite (both `local` and `bff` sandbox modes at `1440×900` and `1280×800`)
-- [x] **Task 6.3**. Run final PR #1 verification gate (`pnpm verify`, Playwright E2E, `sandbox:teardown`, read-only smoke test against `docs/project/PRD/`), write `tools/software-factory-v1/README.md`, and mark PR #1 ready for review
+- [x] **Task 6.1**. The sandbox scripts
+- [x] **Task 6.2**. The browser tests
+- [x] **Task 6.3**. The final checks and the README
 
----
+### Phase 7: the real plans
 
-## Stacked PR #2: Real-repo PRD Data Migration
+- [x] **Task 7.1**. The plans moved from `docs/project/PRD/` into `artifacts/planning/PRDs/`
+- [x] **Task 7.2**. A check of the page on the real plans
 
-### Phase 7. Migrate existing `docs/project/PRD/` into `tools/software-factory-v1/artifacts/planning/PRDs/`
+Phase 7 was planned as a pull request of its own. It's part of PR 600 now, because the factory can't replace the old workflow without the real plans.
 
-- [ ] **Task 7.1**. Create stacked branch `chore/software-factory-v1-migrate-prds` on PR #1, move existing `docs/project/PRD/` into `tools/software-factory-v1/artifacts/planning/PRDs/` via `git mv`, and update path references
-- [ ] **Task 7.2**. Run live smoke verification against migrated PRDs, verify `pnpm verify`, and open Stacked PR #2
+## Added to the plan
+
+The plan didn't include everything that the old workflow did. These things were added in PR 600:
+
+- An issue on GitHub for each deliverable
+- Builds that you start and decide on from the page
+- Pull requests for a finished plan
+- The instructions of the old planning stages
+- The deletion of `dev-workflow-v2`

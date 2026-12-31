@@ -15,7 +15,7 @@
   ],
   "workspaces": {
     ".": {
-      "entry": [".opencode/plugins/dev-workflow-v2.js", "scripts/build-public-exports.mjs"],
+      "entry": ["scripts/build-public-exports.mjs"],
       "ignoreDependencies": [
         "@living-architecture/riviere-role-enforcement-domain-model",
         "@living-architecture/riviere-role-enforcement-use-cases",
@@ -117,19 +117,6 @@
       ]
     },
     "packages/*": {
-      "project": ["src/**/*.ts"]
-    },
-    "tools/dev-workflow-v2": {
-      "entry": [
-        "esbuild.config.mjs",
-        "src/shell/acp-client-worker.ts",
-        "src/shell/cli.ts",
-        "src/shell/codex-cli.ts",
-        "src/shell/codex-workflow-command.ts",
-        "src/shell/opencode-plugin.ts",
-        "src/shell/pi-plugin.ts",
-        "src/shell/prepare-implementation-branch.ts"
-      ],
       "project": ["src/**/*.ts"]
     },
     "tools/living-documentation": {

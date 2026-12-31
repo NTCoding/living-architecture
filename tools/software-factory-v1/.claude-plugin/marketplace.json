@@ -4,7 +4,7 @@
     "name": "NTCoding"
   },
   "metadata": {
-    "description": "A living view of planning work in progress, prepared by an agent and approved by the director.",
+    "description": "A living view of planning work in progress, prepared by an agent and approved by a person.",
     "version": "1.0.0"
   },
   "plugins": [

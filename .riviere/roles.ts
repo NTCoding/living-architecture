@@ -127,10 +127,6 @@ export const allRoles = [
         userHasApproved: true,
       },
       {
-        name: 'MaintainerWorkflow',
-        userHasApproved: true,
-      },
-      {
         name: 'ReviewCycle',
         userHasApproved: true,
       },

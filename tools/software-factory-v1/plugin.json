@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "software-factory-v1",
   "version": "0.0.1",
-  "description": "A living view of planning work in progress, prepared by an agent and approved by the director.",
+  "description": "A living view of planning work in progress, prepared by an agent and approved by a person.",
   "author": {
     "name": "NTCoding"
   },

@@ -12,7 +12,8 @@ reviews:
   instructions: >-
     Before flagging code as violating the architecture, a boundary, or a
     workflow contract, verify the intent first: read the linked issue, the
-    ARCH.md sections it references (docs/project/PRD/**/ARCH.md),
+    ARCH.md sections it references
+    (tools/software-factory-v1/artifacts/planning/PRDs/**/ARCH.md),
     project-memory/architecture/memories/, and the git history of the code
     being flagged. If the pattern matches a documented, approved decision,
     do not flag it. If the evidence is unclear, ask a question and name the

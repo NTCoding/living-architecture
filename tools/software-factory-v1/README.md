@@ -1,133 +1,103 @@
 # Software Factory v1
 
-A living view of the work in progress: epics and their six planning documents, GitHub tickets,
-comment threads between you and the agents, and the execution telemetry the factory writes.
+The Software Factory is where maintainers plan their work. It's also where they track the work and start each build. You control all of it from one page. [`docs/workflow/task-workflow.md`](../../docs/workflow/task-workflow.md) explains how to work with it from start to finish. This document explains how to run it.
 
-Everything is read from files and from `gh`. The only writes go to the planning documents, the
-threads and the stage marker, and each of those is a plain file under `artifacts/planning/PRDs/`
-that you can commit and review like any other change.
-
-## What is in here
-
-```text
-apps/bff/    local HTTP and SSE server that joins the five subdomains and serves the web app
-apps/cli/    factory-plan, the CLI agents and operators use to reply to threads and record edits
-apps/web/    the Living CAD interface
-packages/    planning, issue-tracking, execution-telemetry, kanban-boards and inbox subdomains
-artifacts/   the planning repository the factory reads (PRDs, threads, stage markers)
-e2e/         Playwright end to end and screenshot suite
-scripts/     boot, test data and teardown scripts
-```
-
-## Ways to run it
-
-### The whole factory
-
-```bash
-pnpm --silent factory:full --live                                    # your PRDs, your GitHub, your own agent
-pnpm --silent factory:full --agent=connected --data=sandbox --issues=json  # a sandbox your agent serves
-pnpm --silent factory:full --agent=pi --data=sandbox --issues=json         # a sandbox pi answers, for testing
-```
-
-A run must name `--live` on its own, or all three of `--agent`, `--data` and `--issues`, so it never
-falls back on a switch nobody chose.
-
-| switch      | values            | what it changes                                                                                                                                   |
-| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--agent`   | `connected`, `pi` | `connected` starts no agent, because yours serves the stages through `pnpm --silent agent-connect`. `pi` starts a testing agent of the run's own. |
-| `--data`    | `sandbox`, `real` | `sandbox` seeds a throwaway planning directory that git ignores. `real` reads and writes `--artifacts-dir`.                                       |
-| `--issues`  | `json`, `github`  | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`.                                                       |
-| `--release` | a flag            | Serves the bundle the run compiles once. Without it the run serves the sources, and the page is the code on disk at each refresh.                 |
-
-`--release` isn't one of the three switches. A run serves the sources unless it names `--release`, and
-it prints one address either way: the Vite that compiles the sources, or the BFF that serves the
-released bundle.
-
-The page's own port is `5179` unless the run names `--web-port`, so a second run beside the first, or
-a rehearsal of two runs at once, gives each page its own address.
-
-### The agent
-
-A run with `--agent=connected` starts no model. The director connects their own agent with the
-plugin's skill, [`skills/connect-to-factory`](skills/connect-to-factory/SKILL.md), which has it run
-one command:
-
-```bash
-pnpm --silent agent-connect
-```
-
-`--silent` is there because this command's output is the channel the agent reads, so it carries the
-bridge's own lines and none of pnpm's.
-
-The command waits until the agent is needed, and it doesn't print anything while it waits. Two things need
-the agent: a stage that waits on it for questions or a draft, and a comment the director left on a
-document that still waits for an answer. Either is printed as a prompt, plus the file the answer goes
-in. The next run writes that answer into the epic and ends there, printing what waits after it only
-when something does.
-
-Which file the prompt prints is decided by the move, and the file is named for the shape it takes:
-
-| The move                | The file             | The answer                                  |
-| ----------------------- | -------------------- | ------------------------------------------- |
-| an opening or follow-up | `.agent-answer.json` | `{"questions":[…]}`                         |
-| a draft                 | `.agent-answer.md`   | the document itself, as markdown            |
-| a comment round         | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}` |
-
-A question and a reply carry fields, so they are answered as JSON. A document carries none, so it is
-answered as the markdown a person reads: the prose is the file, with its own line breaks, and nothing
-about it is escaped. A draft answered as JSON is refused, and the sentence names the file the markdown
-belongs in. Every request the person raised for a comment round is complete once its replies are
-written.
-
-While it waits, the bridge records that it looked, at most once every five seconds, in
-`.factory/agent-presence.json`. The page reads that record and its agent pill says
-`AGENT: last seen 23:14:07`, or `AGENT: not seen yet` until the bridge has looked once.
-
-`software-factory-v1` is an Agent Plugin. Its portable skill is in `skills/`, and the slash-command
-form of it is in `commands/`. The application installs this plugin, so the skill never sits in the
-application's `.agents/` directory.
-
-### Sandbox (recommended first run)
-
-```bash
-pnpm factory:sandbox:seed      # writes .test-sandbox in under a second
-pnpm factory:sandbox:serve     # builds nothing, serves the sandbox on http://127.0.0.1:4848
-pnpm factory:sandbox:teardown  # deletes the sandbox and fails if anything leaked
-```
-
-The sandbox is disposable and gitignored. It holds nine epics, open and detached threads, an
-unread agent edit, a Mastra telemetry database with a 43 minute AI review anomaly, and a mock
-GitHub snapshot.
-
-### Live (your real planning artifacts)
+## Run the factory on the real plans
 
 ```bash
 pnpm factory:ui
 ```
 
-That runs the BFF against `artifacts/planning/PRDs` and reads issues through `gh`, so you need to
-be authenticated. Add `--read-only` to open the same view with every write refused:
+It prints the address of the page. The page shows these things:
+
+- the plans in `artifacts/planning/PRDs`
+- the issues and pull requests on GitHub
+- the runs that `pnpm factory` recorded
+
+Sign in with `gh auth login` before the first run.
+
+Then connect an agent, because the factory needs one for all the work that needs judgement. Start your own agent in this repository and tell it to connect to the factory. The next section describes what it does.
+
+Everything you plan is written to plain files in `artifacts/planning/PRDs`. You can review these files in a pull request like any other change. The factory only changes GitHub when you do one of these things on the page:
+
+- You approve the delivery plan, so the factory creates an issue for each deliverable.
+- You put a plan on GitHub, so the factory pushes a branch with a pull request.
+- You start a build, or you decide on something that a build waits for.
+- You mark an epic as shipped, so the factory closes its milestone.
+
+## The agent
+
+The factory does the simple work in code. The rest goes to the connected agent, one piece of work at a time. The agent uses the skill [`connect-to-factory`](skills/connect-to-factory/SKILL.md), which makes it run this command:
 
 ```bash
-pnpm exec tsx tools/software-factory-v1/apps/bff/src/shell/main.ts \
-  --artifacts-dir tools/software-factory-v1/artifacts/planning/PRDs --read-only
+pnpm --silent agent-connect
 ```
 
-Useful flags: `--artifacts-dir`, `--mastra-db`, `--port` (default `4848`), `--issue-tracker github|fixture`,
-`--web-dist`, `--read-only`. The server binds `127.0.0.1` only.
+The command waits until there's work. Then it prints a prompt with the rules for that work and the file that the answer goes in. The next run of the command passes the answer to the factory.
 
-### Local fixtures (no server at all)
+| Work | Answer file | The answer |
+| --- | --- | --- |
+| Questions for you | `.agent-answer.json` | `{"questions":[…]}` |
+| A planning document | `.agent-answer.md` | the document as Markdown |
+| A GitHub issue | `.agent-answer.md` | the issue as Markdown |
+| Replies to your comments | `.agent-answer.json` | `{"replies":[…]}` |
+
+The rules and guidelines for each kind of work are in `planning-stages/`. The factory puts them in the prompt.
+
+The page shows when the agent last looked for work. It also tells you when work is waiting while no agent is connected.
+
+`software-factory-v1` is an Agent Plugin. Its skills are in `skills/`, while the agents for the architecture stage are in `agents/`.
+
+## Try the factory without touching anything real
 
 ```bash
-pnpm nx serve @software-factory/web
+pnpm factory:sandbox:serve     # http://127.0.0.1:4848
+pnpm factory:sandbox:teardown  # deletes the sandbox and fails if anything is left behind
 ```
 
-The web app falls back to canonical fixtures held in `localStorage`. Set `VITE_FACTORY_MODE=bff`
-when you build or serve it to talk to the BFF instead.
+The sandbox has its own epics and its own issues. A practice agent writes the documents. A practice build answers in the same way as a real one, but it doesn't use a model.
 
-## The CLI
+To try your own agent on the sandbox, choose each part of the run yourself:
 
-`factory-plan` writes planning state without touching raw files:
+```bash
+pnpm --silent factory:full --agent=connected --data=sandbox --issues=json
+```
+
+| Option | Values | Effect |
+| --- | --- | --- |
+| `--agent` | `connected`, `pi` | `connected` waits for your own agent. `pi` starts a cheap agent for testing. |
+| `--data` | `sandbox`, `real` | `sandbox` creates plans that Git ignores. `real` uses the plans in `--artifacts-dir`. |
+| `--issues` | `json`, `github` | `json` keeps the issues in a file. `github` creates them in this repository. |
+| `--live` | | The same as `pnpm factory:ui`. It replaces the 3 options above. |
+| `--release` | | Builds the page once instead of compiling it on each refresh. |
+| `--port`, `--web-port` | a number | The port of the server and the port of the page. The defaults are `4848` and `5179`. |
+
+There are 2 more ways to open the page:
+
+- Without a server: `VITE_FACTORY_MODE=demo pnpm nx serve @software-factory/web`. The browser keeps the practice data itself.
+- Without any writes: start the server with `--read-only`.
+
+```bash
+pnpm exec tsx tools/software-factory-v1/apps/bff/src/shell/main.ts --read-only
+```
+
+The server only accepts connections from this computer. These are all its options:
+
+| Option | Effect |
+| --- | --- |
+| `--artifacts-dir` | The folder with the plans |
+| `--mastra-db` | The database that `pnpm factory` records its runs in |
+| `--issue-tracker` | `github`, or `fixture` for issues from a file |
+| `--issues-file` | The file with the issues for `fixture` |
+| `--factory-script` | The script that builds an issue |
+| `--agent` | `connected` or `pi` |
+| `--port` | The port, `4848` by default |
+| `--web-dist` | The folder with the built page |
+| `--read-only` | Refuses every write |
+
+## Change a plan from the command line
+
+`factory-plan` reads the plans and replies to comments without a page:
 
 ```bash
 pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts epics status
@@ -136,70 +106,95 @@ pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts threads reply
 pnpm exec tsx tools/software-factory-v1/apps/cli/src/shell/main.ts edit record --epic <slug> --doc prd --kind applied "summary"
 ```
 
-A reply written through the CLI appears in an open browser within a second, because the BFF watches
-the planning directory and pushes `planning-changed` over `/api/events`.
+An open page shows the change within a second.
 
-## Verification
+## Where each old command went
+
+The factory replaces `dev-workflow-v2`, which is deleted.
+
+| Old command | Now |
+| --- | --- |
+| `start-planning` | "New Epic" on the page |
+| `continue-planning` | The page of the epic |
+| `planning-status` | The planning board and the page of the epic |
+| `choose-next-task` | The board, which marks the issue to build next |
+| `start-implementation` | "Start" on an issue, or `pnpm factory start-implementation` |
+| `review-pull-request` | "Review it again" on the run, or `pnpm factory review-pull-request` |
+| `address-pull-request-feedback` | "Address the comments" on the run, or `pnpm factory address-feedback` |
+| `list-review-threads` | `pnpm factory list-review-threads` |
+| `optimize-factory` | The skill [`optimize-factory`](skills/optimize-factory/SKILL.md) |
+| `archive-prd.sh` | "Mark as shipped" on the page of the epic |
+| `create-task.sh` | The last planning stage, which creates an issue for each deliverable |
+
+## What is in here
+
+```text
+apps/bff/         the server for the page
+apps/web/         the page
+apps/cli/         factory-plan
+packages/         the subdomains: planning, issue-tracking, execution-telemetry, kanban-boards, inbox
+planning-stages/  the rules and guidelines for the agent, for each kind of work
+skills/           the skills of the plugin
+agents/           the agents that design components in the architecture stage
+artifacts/        the real plans
+e2e/              the browser tests
+scripts/          the scripts behind the pnpm commands, with their tests
+```
+
+## Check a change
 
 ```bash
-pnpm verify                    # lint, roles, build, types, tests, knip, markdown
-pnpm factory:e2e               # Playwright journeys and screenshots at 1440×900 and 1280×800
+pnpm verify                    # everything except the browser tests
+pnpm factory:scripts:test      # the tests of scripts/
+pnpm factory:e2e               # the browser tests
 pnpm factory:sandbox:teardown  # always leave the tree clean
 ```
 
-`pnpm factory:e2e` builds the web app in BFF mode once. Then it runs 3 spec files side by side:
+`pnpm factory:e2e` builds the page once. Then it runs these files side by side, each on its own port. They write their screenshots to `e2e/screenshots/`.
 
-- `factory.e2e.spec.ts` checks every screen against a seeded sandbox on port `4849`. It writes
-  screenshots to `e2e/screenshots/`.
-- `planning-journeys.e2e.spec.ts` covers a new epic, comments and `factory-plan` on port `4852`.
-- `local-mode.e2e.spec.ts` checks every screen on port `4851` when no factory server is running.
+| File | What it tests | Port |
+| --- | --- | --- |
+| `factory.e2e.spec.ts` | every screen in both supported sizes | 4849 |
+| `local-mode.e2e.spec.ts` | every screen without a server | 4851 |
+| `planning-journeys.e2e.spec.ts` | a new epic with its comments | 4852 |
+| `comment-margin.e2e.spec.ts` | the comments next to a document | 4853 |
+| `epic-workspace.e2e.spec.ts` | the page of an epic | 4854 |
+| `github-issues.e2e.spec.ts` | the issues for the deliverables of an epic | 4855 |
+| `build-ticket.e2e.spec.ts` | a build, from its start to its pull request | 4856 |
+| `plan-on-github.e2e.spec.ts` | a plan that goes to GitHub | 4857 |
 
-`pnpm factory:rehearse` drives every feature this page offers once against real runs (a run of the
-released bundle, a run that serves the sources, a run with no planning directory, the seeded sandbox
-and a run with `pi` answering), and writes a tally of one line per feature to `coverage.md` and
-`coverage.json` in the report directory. It exits `0` only when every row passed, and it needs ports
-4900–4905 and 5181 free:
+### The rehearsal
+
+`pnpm factory:rehearse` tries every feature of the page once on real runs of the factory. It writes one line for each feature to `coverage.md` and `coverage.json` in the report folder. It only exits with `0` when every feature worked. The ports 4900 to 4905 and 5181 have to be free.
 
 ```bash
-PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse \
-  --copy <a checkout of this repo> \
-  --recorder <the directory holding the stand-in gh> \
-  --report-dir <where the tally goes>
+PATH=<a folder with a stand-in gh>:$PATH pnpm factory:rehearse \
+  --copy <a checkout of this repository> \
+  --recorder <the folder with the stand-in gh> \
+  --report-dir <where the results go>
 ```
 
-- **`--copy` is the checkout it drives.** The rehearsal starts real runs, creates a real epic, walks
-  it through the eight stages and edits one source file to prove a refresh shows it. Pointing that at
-  the checkout you are working in would leave planning files and half-written drafts in it, so it runs
-  against a copy and writes only under `<copy>/.local/rehearsal` and the report directory.
-- **`--recorder` is a directory holding a `gh` that stands in for GitHub.** The rows that create
-  milestones and tickets would otherwise raise real issues in a real repository, so that directory
-  holds a script that records every call and answers from fixtures. Nothing in the rehearsal calls the
-  GitHub API itself.
-- **The recorder has to be first on `PATH`.** The factory resolves `gh` from `PATH`, so passing
-  `--recorder` alone doesn't change anything; the rehearsal asks `command -v gh` which `gh` wins and refuses
-  with one sentence when it resolves anywhere but the recorder directory. That refusal is the reason a
-  stand-in is always `PATH` prefix rather than a flag.
+- `--copy` is the checkout it works in. The rehearsal creates an epic there. It changes a source file too, so never point it at the checkout you work in.
+- `--recorder` is a folder with a script called `gh` that plays the part of GitHub. The rehearsal stops when `PATH` finds another `gh` first, because that one would create real issues.
+- `--only=<phase>` tries one part again.
 
-Everything the run said, and the output of every command it ran, is left in `<report-dir>/run`.
-`--only=<phase>[,<phase>]` drives one phase again (`live`, `missing`, `source`, `main`, `sandbox` or
-`pi`), and a phase that wasn't driven is reported as a failing row rather than left out.
+These are the parts:
 
-## What the factory can't tell you yet
+- `live`
+- `missing`
+- `source`
+- `main`
+- `sandbox`
+- `pi`
 
-- A suspended workflow only shows as running. Mastra records the suspension inside the `snapshot`
-  column of `mastra_workflow_snapshot`, and the reader deliberately doesn't decode that column.
-- Token counts per run are zero. The `mastra_ai_spans` table doesn't record them.
-- Reviewer verdicts read "step completed, findings not recorded", because the review output isn't
-  in the readable span columns.
+## Move the factory to a new repository
 
-## Taking this tool to its own repository
+Nothing in here imports from `@living-architecture/*`. Nothing outside this folder imports from `@software-factory/*`. To move it:
 
-Nothing in `tools/software-factory-v1` imports from `@living-architecture/*`, and nothing outside
-`tools/software-factory-v1` imports from `@software-factory/*`. To split it out:
-
-1. Copy `tools/software-factory-v1` into a new repository root.
-2. Copy the parts of the root workspace it relies on: `pnpm-workspace.yaml` entries, `nx.json`,
-   `tsconfig.base.json`, and the eslint and prettier configuration.
-3. Keep `.riviere/` inside the tool: it carries the role enforcement that this codebase is checked
-   against.
-4. Replace the `factory:*` root scripts with the same commands run from the new root.
+1. Copy `tools/software-factory-v1` to the root of a new repository.
+2. Copy `nx.json` and `tsconfig.base.json`.
+3. Copy the configuration of ESLint and Prettier.
+4. Copy the entries of the tool in `pnpm-workspace.yaml`.
+5. Keep `.riviere/` in the tool, because the role check uses it.
+6. Copy the `factory:*` scripts and `agent-connect` from the root `package.json`.
+7. Point `--factory-script` at the script that builds an issue, because that's still in `tools/dev-workflow-v3`.

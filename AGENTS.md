@@ -4,9 +4,9 @@
 
 Extract software architecture from code as living documentation, using Riviere schema for flow-based (not structural) architecture
 
-Read `@docs/project/project-overview.md` then check `@docs/project/PRD/*/PRD.md` for the current PRD.
+Read `@docs/project/project-overview.md` then check `@tools/software-factory-v1/artifacts/planning/PRDs/*/PRD.md` for the current PRD.
 
-For planning, discovery, PRD, architecture, delivery planning, or future-project discussion, read `@project-memory/AGENTS.md` and apply the project memory rules for deferred work.
+For every kind of planning and future-project discussion, read `@project-memory/AGENTS.md`. Then apply the project memory rules for deferred work.
 
 ## Monorepo Structure
 
@@ -19,17 +19,17 @@ tools/      - Standalone app packages; their subdomain packages live under packa
 Current packages:
 - `packages/living-documentation/domain-model` - Living documentation architecture model and comparison
 - `packages/living-documentation/use-cases` - Architecture summary and pull request architecture diff queries
-- `packages/dev-workflow-v2/domain-model` - Maintainer workflow domain model
-- `packages/dev-workflow-v2/use-cases` - Maintainer workflow commands and adapters
+- `packages/dev-workflow-v3/domain-model` - Domain model of the workflow that builds an issue
+- `packages/dev-workflow-v3/use-cases` - Use cases and adapters of the workflow that builds an issue
 - `packages/riviere-builder/domain-model` - Browser-safe graph construction and querying domain model
-- `packages/riviere-builder/use-cases` - Commands, queries and data access for graph building and querying
+- `packages/riviere-builder/use-cases` - Use cases and data access for graph building and querying
 - `packages/riviere-schema/published-language` - Rivière graph contract
 - `packages/riviere-extract-config/published-language` - Extraction config contract
 - `packages/riviere-extract-conventions/published-language` - Annotations and ESLint integration for extraction conventions
 - `packages/riviere-extract-ts/domain-model` - TypeScript extraction domain model using ts-morph
 - `packages/riviere-extract-ts/use-cases` - TypeScript extraction commands and data access
 - `packages/riviere-role-enforcement/domain-model` - Role-enforcement domain model and Oxlint plugin
-- `packages/riviere-role-enforcement/use-cases` - Role-enforcement command, repository, adapter and external clients
+- `packages/riviere-role-enforcement/use-cases` - Role-enforcement command with its repository and its clients
 
 Apps:
 - `apps/cli` - CLI entrypoints and composition shell
@@ -37,12 +37,13 @@ Apps:
 - `apps/docs` - Living architecture documentation website
 
 Tools:
-- `tools/dev-workflow-v2` - Maintainer workflow app and plugin entrypoints
+- `tools/software-factory-v1` - The Software Factory, where maintainers plan and track the work and start each build. It has its own packages and its own `AGENTS.md`
+- `tools/dev-workflow-v3` - The `pnpm factory` command that builds an issue
 - `tools/living-documentation` - CLI for generating architecture summaries and pull request architecture diffs
 
 Key documents:
-- `docs/project/PRD/` - Current PRD folders
-- `project-memory/` - Cross-PRD planning memory for deferred ideas, priorities, and future-work context
+- `tools/software-factory-v1/artifacts/planning/PRDs/` - Current PRD folders. `docs/project/PRD` is a link to it
+- `project-memory/` - Planning memory for the deferred ideas and priorities of all PRDs
 - `docs/architecture/overview.md` - System design
 - `docs/architecture/domain-terminology/contextive/definitions.glossary.yml`
 - `docs/architecture/adr/` - Decision records
@@ -96,20 +97,20 @@ pnpm nx g @nx/js:library packages/[subdomain]/[domain-model|use-cases|published-
 ```
 
 After generating a new project:
-1. Update the project's package.json with the correct published package name
+1. Update the project's package.json so that the package is called what it will be published as
 2. Create the 3-file tsconfig structure (tsconfig.json, tsconfig.lib.json, tsconfig.spec.json)
 3. Add vitest.config.ts if tests are needed with 100 per cent coverage as the default
-4. If importing from another project, add its published package name with `"workspace:*"` to dependencies
+4. If importing from another project, add its published package to dependencies with `"workspace:*"`
 5. Run `pnpm nx sync` to update TypeScript project references
 6. Update this AGENTS.md "Current packages" section
 
 ## Task Workflow
 
-Follow `docs/workflow/task-workflow.md` (using `dev-workflow-v2` for planning and implementation).
+Follow `docs/workflow/task-workflow.md` (using the Software Factory for planning and implementation).
 
 ## Testing
 
-Follow `docs/conventions/testing.md`.
+Follow `docs/conventions/testing.md` for every test that you write or change.
 
 100 per cent test coverage is mandatory and enforced.
 
@@ -121,7 +122,7 @@ When writing, editing, refactoring, or reviewing code:
 - look for standard implementation patterns defined in `docs/conventions/standard-patterns.md`
 - avoid `docs/conventions/anti-patterns.md`
 
-CRUCIAL: If you see any code that's not aligned with our conventions, always fix it. Quality code aligned with our conventions is always the top priority. Far more important than rushing to finish a new feature.
+IMPORTANT: If you see any code that's not aligned with our conventions, always fix it. Quality code aligned with our conventions is always the top priority. Far more important than rushing to finish a new feature.
 
 ## Role Enforcement
 
@@ -175,27 +176,32 @@ The CLI (`riviere-cli`) bundles several packages via esbuild. To ensure users al
 ## General Guidelines
 
 - **Process before fix** - When you encounter a problem, improve the process/tooling first, then apply the fix. This ensures the same issue won't recur and benefits future work. Never just fix the symptom without addressing the root cause.
-- **Maintainer workflow operations** - Maintainers use the scripts and `dev-workflow-v2` commands documented in `docs/workflow/task-workflow.md`. Commit and push to your branch regularly as you complete units of work (`git add`, `git commit`, `git push`).
+- **Maintainer workflow operations** - Maintainers plan and build in the Software Factory, as documented in `docs/workflow/task-workflow.md`. Commit and push to your branch regularly as you complete units of work (`git add`, `git commit`, `git push`).
 - **Command failures vs code quality issues**:
-  - **Command failures** (script doesn't exist, tool errors, missing dependencies) → STOP and consult with user
+  - **Command failures** (such as a script that doesn't exist or a missing dependency) → STOP and consult with user
   - **Code quality issues** (lint errors, unused dependencies, test failures, knip warnings) → fix them directly
-  - When in doubt, use judgement: obvious fixes → proceed; non-obvious → ask
-- **Don't modify root configuration files** (eslint.config.mjs, tsconfig.base.json, nx.json, vite.config, vitest.config.mts). If you believe a change is genuinely necessary, provide the suggested changes and ask the user.
-- **Don't use `--no-verify`, `--force`, or `--hard` flags.** These are blocked by hooks and will fail. All commits must pass the `verify` gate.
-- **Cross-project imports** use package names (e.g., `import { X } from '@living-architecture/[pkg-name]'`), not relative paths.
+  - When in doubt, use judgement: obvious fixes → proceed; non-obvious → consult with user
+- **Don't modify root configuration files** (eslint.config.mjs, tsconfig.base.json, nx.json, vite.config, vitest.config.mts). If you believe a change is genuinely necessary, suggest it to the user. Only the user decides on it.
+- **Don't use `--no-verify`, `--force`, or `--hard` flags.** The factory blocks them for the agents that build an issue. All commits must pass the `verify` gate.
+- **Cross-project imports** use the published package (e.g., `import { X } from '@living-architecture/[pkg-name]'`), not relative paths.
 - **Adding dependencies between projects** requires adding `"@living-architecture/[pkg-name]": "workspace:*"` to the consuming project's package.json.
 - **Browser debugging** - When building new UI features or debugging browser issues, use Chrome MCP tools instead of guessing from code inspection.
 
-For planning, discovery, PRD, architecture, delivery planning, or future-project discussion, also read and follow @project-memory/AGENTS.md.
+For every kind of planning and future-project discussion, also follow @project-memory/AGENTS.md.
 
-For domain modelling or architecture questions, start with the generated current model at @docs/architecture/ddd/domain-guide.md. Use it to locate the relevant subdomains, aggregates, use cases, and operations, then inspect their code and tests before drawing conclusions.
+For domain modelling or architecture questions, start with the generated current model at @docs/architecture/ddd/domain-guide.md. Use it to locate the relevant subdomains. It lists the aggregates and use cases of each one. Then inspect their code and tests before drawing conclusions.
 
-DOMAIN concepts must be modelled honestly. Don't compromise the design with a misleading name just to make role check pass.
+DOMAIN concepts must be modelled honestly. Don't compromise the design with a misleading term just to make role check pass.
 
 Domain model code must not use the TypeScript `in` operator. This includes using `in` to distinguish union members, such as `'fromClassName' in rule`. Model these values as explicit discriminated unions and match them exhaustively instead.
 
-Always strive for exhaustive type safety. Match closed unions exhaustively, and make the compiler reject every new, removed, or renamed member until all consumers handle the change. Never duplicate published language member names in unchecked string literals.
+Always strive for exhaustive type safety. Match closed unions exhaustively, so that the compiler rejects every new, removed, or renamed member until all consumers handle the change. Never duplicate the members of a published language in unchecked string literals.
 
-Coverage workarounds are forbidden without explicit user approval. This includes coverage ignore directives, coverage exclusions, reduced coverage thresholds, and unreachable branches added only to satisfy coverage tooling. Cover real behaviour with tests or restructure the code so the unreachable branch doesn't exist.
+Coverage workarounds are forbidden without explicit user approval. These are the workarounds:
 
-When running the Codex workflow command in a non-interactive shell, set `CI=true`. The workflow command runs pnpm dependency checks, and pnpm otherwise tries to remove `node_modules` through a TTY prompt. In the Codex sandbox, use external execution permission if `tsx` can't create its temporary IPC socket.
+- coverage ignore directives
+- coverage exclusions
+- reduced coverage thresholds
+- unreachable branches added only to satisfy coverage tooling
+
+Cover real behaviour with tests or restructure the code so the unreachable branch doesn't exist.
