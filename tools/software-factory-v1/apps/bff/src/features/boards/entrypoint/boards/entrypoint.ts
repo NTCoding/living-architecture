@@ -12,18 +12,14 @@ import {
   GetShippedArchive,
 } from '@software-factory/kanban-boards-use-cases'
 import type { PlanningBoardGrouping } from '@software-factory/kanban-boards-published-language'
-import type { EpicListQueryModel, ListEpicsInput } from '@software-factory/planning-use-cases'
+import type { ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { okResponse } from '../../../../infra/http/http-responses'
 import { boardsFailureResponse } from './boards-failure-response'
 
-interface EpicSummaryQuery {
-  execute(input: ListEpicsInput): Promise<EpicListQueryModel>
-}
-
 /** @riviere-role command-use-case-input */
 export interface BoardsEntrypointInput {
-  readonly listEpics: EpicSummaryQuery
+  readonly listEpics: ListEpics
   readonly telemetry: RecordedRunLoader
   readonly issueTracker: IssueTrackerReader
   readonly reportUnresolvedIssueNumbers?: ((lines: readonly string[]) => void) | undefined
@@ -79,9 +75,14 @@ export function createAllEpicsBoardEntrypoint(
 export function createPlanningBoardEntrypoint(
   input: BoardsEntrypointInput,
 ): (context: Context) => Promise<Response> {
-  const getPlanningBoard = new GetPlanningBoard({
-    loadPlanningEpics: async () => ({ epics: (await input.listEpics.execute({})).epics }),
-  })
+  const getPlanningBoard = new GetPlanningBoard(
+    new BoardSourceLoader({
+      listEpicSummaries: async () => (await input.listEpics.execute({})).epics,
+      listExecutionRuns: async () => [],
+      listTicketsByNumbers: async () => [],
+      listChangeRequestsForTickets: async () => [],
+    }),
+  )
   return async (context) => {
     try {
       const result = await getPlanningBoard.execute({

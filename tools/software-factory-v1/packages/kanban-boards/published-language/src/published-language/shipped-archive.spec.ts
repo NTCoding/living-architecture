@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseShippedArchive } from '../index'
+import { parseShippedArchive } from './shipped-archive'
 
 describe('parseShippedArchive', () => {
-  it('parses a valid ShippedArchive payload', () => {
+  it('returns the epics of a valid archive', () => {
     const archive = {
       epics: [
         {
@@ -20,7 +20,7 @@ describe('parseShippedArchive', () => {
     expect(parseShippedArchive(archive)).toStrictEqual({ success: true, data: archive })
   })
 
-  it('rejects a ShippedArchive with non-string epic slug', () => {
+  it('rejects an archive with an epic whose slug is a number', () => {
     const parsed = parseShippedArchive({ epics: [{ slug: 1 }] })
 
     expect(parsed.success).toBe(false)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseExecutionBoard } from '../index'
+import { parseExecutionBoard } from './execution-board'
 
 const RUN = {
   runId: 'issue-501-35',
@@ -14,13 +14,13 @@ const RUN = {
 }
 
 describe('parseExecutionBoard', () => {
-  it('parses an execution board with valid runs', () => {
+  it('returns the runs of a valid board', () => {
     const board = { columns: [{ column: 'implementing', label: 'Implementing', runs: [RUN] }] }
 
     expect(parseExecutionBoard(board)).toStrictEqual({ success: true, data: board })
   })
 
-  it('reports the failing column with item index when a run payload is invalid', () => {
+  it('reports the position of an invalid run in its column', () => {
     const parsed = parseExecutionBoard({
       columns: [{ column: 'implementing', label: 'Implementing', runs: [{ runId: '' }] }],
     })
@@ -31,7 +31,7 @@ describe('parseExecutionBoard', () => {
     })
   })
 
-  it('rejects an execution board with an unknown column name', () => {
+  it('rejects a board with an unknown column', () => {
     const parsed = parseExecutionBoard({ columns: [{ column: 'unknown', label: 'Unknown' }] })
 
     expect(parsed.success).toBe(false)
