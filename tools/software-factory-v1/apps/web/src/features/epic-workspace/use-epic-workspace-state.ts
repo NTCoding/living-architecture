@@ -13,6 +13,9 @@ import {
   readEpicWorkspaceWithRetries,
 } from './read-epic-workspace-with-retries'
 
+const SAVED_BY_SOMEBODY_ELSE =
+  'Somebody else saved this document while you were editing it. Copy your draft, then reload the latest version.'
+
 /** @riviere-role ui-state-hook */
 export interface UseEpicWorkspaceResult {
   readonly workspace: FactoryEpicWorkspaceData | undefined
@@ -121,7 +124,7 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
         const outcome = await client.writeDocument(payload)
         if (outcome.status === 'conflict') {
           setSaveState('conflict')
-          setConflictMessage(outcome.message)
+          setConflictMessage(SAVED_BY_SOMEBODY_ELSE)
           return undefined
         }
         setConflictMessage(undefined)

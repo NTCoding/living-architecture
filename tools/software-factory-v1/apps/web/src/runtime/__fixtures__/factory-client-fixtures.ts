@@ -129,7 +129,7 @@ export interface FetchCall {
   readonly init: RequestInit | undefined
 }
 
-export function stubFetch(handler: (call: FetchCall) => Response): FetchCall[] {
+export function stubFetch(handler: (call: FetchCall) => Response | Promise<Response>): FetchCall[] {
   const calls: FetchCall[] = []
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const call = { url: String(input), init }

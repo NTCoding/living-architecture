@@ -7,7 +7,7 @@ import {
 import type { Context } from 'hono'
 import { z } from 'zod'
 import {
-  conflictResponse,
+  epicChangedResponse,
   notFoundResponse,
   okResponse,
   readOnlyResponse,
@@ -53,7 +53,7 @@ export function createNotifyAgentEntrypoint(
         return notFoundResponse(context, error.message)
       }
       if (error instanceof EpicRevisionConflictError) {
-        return conflictResponse(context, error.message)
+        return epicChangedResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

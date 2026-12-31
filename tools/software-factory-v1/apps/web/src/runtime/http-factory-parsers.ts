@@ -251,11 +251,15 @@ export async function readFailure(response: Response): Promise<FactoryHttpError>
   return new FactoryHttpError(response.status, parsed.data.error.code, parsed.data.error.message)
 }
 
-/** @riviere-role ui-client */
+/**
+ * @riviere-role ui-client
+ * A document can be refused because somebody else saved it first, which the page can recover from,
+ * or for a reason of the factory itself, such as read only mode, which is a failure like any other.
+ */
 export async function readConflict(response: Response): Promise<FactoryDocumentWriteOutcome> {
-  const parsed = errorResponseSchema.safeParse(await jsonOrUndefined(response))
-  if (!parsed.success) {
-    throw new FactoryHttpError(CONFLICT_STATUS, 'conflict', parsed.error.message)
+  const failure = await readFailure(response)
+  if (failure.code !== 'conflict') {
+    throw failure
   }
-  return { status: 'conflict', message: parsed.data.error.message }
+  return { status: 'conflict' }
 }

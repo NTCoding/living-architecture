@@ -57,9 +57,9 @@ export interface CommentThreadsMarginProps {
   readonly onShowResolvedChange?: ((show: boolean) => void) | undefined
   readonly onSelectThread: (threadId: string) => void
   readonly onRevealPassage: (threadId: string) => void
-  readonly onCreateThread: (body: string) => Promise<void>
+  readonly onCreateThread: (body: string) => Promise<boolean>
   readonly onCancelDraftThread: () => void
-  readonly onReplyThread: (threadId: string, body: string) => Promise<void>
+  readonly onReplyThread: (threadId: string, body: string) => Promise<boolean>
   readonly onMarkThreadRead: (threadId: string) => Promise<void>
   readonly onResolveThread: (threadId: string) => Promise<void>
   readonly onReopenThread: (threadId: string) => Promise<void>
@@ -271,8 +271,8 @@ export function CommentThreadsMargin({
     if (trimmed.length === 0 || busy) {
       return
     }
-    void onCreateThread(trimmed).then(() => {
-      setNewThreadBody('')
+    void onCreateThread(trimmed).then((posted) => {
+      setNewThreadBody((words) => (posted ? '' : words))
     })
   }
 

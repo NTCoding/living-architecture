@@ -115,9 +115,9 @@ describe('FactoryApp epic workspace', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
-    expect(
-      must(document.querySelector('.cad-tiptap-editor'), 'the prose editor'),
-    ).not.toHaveClass('cad-prose-measure')
+    expect(must(document.querySelector('.cad-tiptap-editor'), 'the prose editor')).not.toHaveClass(
+      'cad-prose-measure',
+    )
   })
 
   it('acknowledges the unread agent edit E-01 by opening the document', async () => {
@@ -128,7 +128,10 @@ describe('FactoryApp epic workspace', () => {
 
     await screen.findByText(/T-01/)
     await waitFor(() => {
-      expect(acknowledge).toHaveBeenCalledWith({ epicSlug: 'software-factory-ux', noticeId: 'E-01' })
+      expect(acknowledge).toHaveBeenCalledWith({
+        epicSlug: 'software-factory-ux',
+        noticeId: 'E-01',
+      })
     })
     expect(acknowledge).toHaveBeenCalledTimes(1)
   })
@@ -383,7 +386,9 @@ describe('FactoryApp epic workspace', () => {
     proseEditorHost().focus()
     await user.keyboard('Edited ')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Revision conflict detected')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Somebody else saved this document while you were editing it.',
+    )
     expect(screen.queryByText('conflict')).not.toBeInTheDocument()
 
     // The draft cannot be sent while the revisions disagree, so the sync control holds it back.
@@ -401,9 +406,7 @@ describe('FactoryApp epic workspace', () => {
       <FactoryApp client={lastStep} initialEntries={['/epics/role-check-incremental-cache']} />,
     )
 
-    expect(
-      await screen.findByRole('heading', { name: 'Planning is complete' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
     expect([
       screen.queryByRole('complementary', { name: 'Document margin threads' }),
       screen.queryByLabelText('Collapse threads panel'),
@@ -420,7 +423,9 @@ describe('FactoryApp epic workspace', () => {
 
   it('renders the comment margin panel on document stages', async () => {
     const documentStep = new LocalFactoryClient({ storage: createMemoryStorage() })
-    render(<FactoryApp client={documentStep} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    render(
+      <FactoryApp client={documentStep} initialEntries={['/epics/software-factory-ux?doc=prd']} />,
+    )
 
     expect({
       margin: await screen.findByRole('complementary', { name: 'Document margin threads' }),
@@ -431,11 +436,11 @@ describe('FactoryApp epic workspace', () => {
   it('turns the stage 8 body into the confirmation page', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    render(<FactoryApp client={client} initialEntries={['/epics/riviere-extraction-workflows-v1']} />)
+    render(
+      <FactoryApp client={client} initialEntries={['/epics/riviere-extraction-workflows-v1']} />,
+    )
 
-    expect(
-      await screen.findByRole('heading', { name: 'Planning is complete' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
     expect(screen.queryByText(/GITHUB ISSUE TRACKER/i)).not.toBeInTheDocument()
   })
 

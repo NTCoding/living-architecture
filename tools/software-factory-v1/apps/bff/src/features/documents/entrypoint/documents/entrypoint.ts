@@ -17,6 +17,8 @@ import {
 import type { Context } from 'hono'
 import { z } from 'zod'
 import {
+  conflictResponse,
+  epicChangedResponse,
   errorResponse,
   notFoundResponse,
   okResponse,
@@ -110,12 +112,14 @@ export function createWriteDocumentEntrypoint(
         detachedThreadIds: result.detachedThreadIds,
       })
     } catch (error) {
-      if (
-        error instanceof EpicRevisionConflictError ||
-        error instanceof DocumentRevisionConflictError ||
-        error instanceof DocumentNotDraftableError
-      ) {
-        return errorResponse(context, 409, 'conflict', error.message)
+      if (error instanceof DocumentRevisionConflictError) {
+        return conflictResponse(context, error.message)
+      }
+      if (error instanceof DocumentNotDraftableError) {
+        return errorResponse(context, 409, 'not-draftable', error.message)
+      }
+      if (error instanceof EpicRevisionConflictError) {
+        return epicChangedResponse(context, error.message)
       }
       if (error instanceof EpicNotFoundError || error instanceof PlanningDocumentMissingError) {
         return notFoundResponse(context, error.message)

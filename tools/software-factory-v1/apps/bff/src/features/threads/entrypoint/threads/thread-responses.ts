@@ -6,6 +6,7 @@ import { EpicNotFoundError, EpicRevisionConflictError } from '@software-factory/
 import type { Context } from 'hono'
 import {
   conflictResponse,
+  epicChangedResponse,
   notFoundResponse,
   readRequiredParameter,
   unexpectedErrorResponse,
@@ -36,8 +37,11 @@ export function threadFailureResponse(context: Context, error: unknown): Respons
   if (error instanceof CommentThreadNotFoundError) {
     return notFoundResponse(context, error.message)
   }
-  if (error instanceof InvalidStageTransitionError || error instanceof EpicRevisionConflictError) {
+  if (error instanceof InvalidStageTransitionError) {
     return conflictResponse(context, error.message)
+  }
+  if (error instanceof EpicRevisionConflictError) {
+    return epicChangedResponse(context, error.message)
   }
   return unexpectedErrorResponse(context, error)
 }

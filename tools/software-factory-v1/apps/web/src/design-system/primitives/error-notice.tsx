@@ -25,12 +25,10 @@ export function ErrorNotice({
       role="alert"
       className={`mb-3 flex items-center justify-between gap-3 rounded-cad border bg-[var(--cad-glass-hi)] px-3.5 py-2.5 ${toneClasses}`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex min-w-0 items-start gap-2.5">
         <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-        <div>
-          <div className="font-mono text-[11px] font-semibold uppercase">
-            {title}
-          </div>
+        <div className="min-w-0 break-words">
+          <div className="font-mono text-[11px] font-semibold uppercase">{title}</div>
           <div className="text-[12.5px] text-[var(--cad-ink)]">{message}</div>
         </div>
       </div>

@@ -63,7 +63,6 @@ export type FactoryDocumentWriteOutcome =
     }
   | {
       readonly status: 'conflict'
-      readonly message: string
     }
 
 /** @riviere-role ui-client */

@@ -5,7 +5,7 @@ import {
 import { EpicNotFoundError, EpicRevisionConflictError } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import {
-  conflictResponse,
+  epicChangedResponse,
   notFoundResponse,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
@@ -22,7 +22,7 @@ export function questionFailureResponse(context: Context, error: unknown): Respo
     return notFoundResponse(context, error.message)
   }
   if (error instanceof EpicRevisionConflictError) {
-    return conflictResponse(context, error.message)
+    return epicChangedResponse(context, error.message)
   }
   return unexpectedErrorResponse(context, error)
 }

@@ -168,7 +168,9 @@ body,
   background: var(--cad-glass-hi);
   border: 1px solid var(--cad-line);
   border-radius: var(--cad-radius);
-  box-shadow: 0 4px 14px rgba(9, 21, 38, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 4px 14px rgba(9, 21, 38, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .cad-card::before,
@@ -220,7 +222,7 @@ body,
 .cad-inline-thread-highlight {
   border-bottom: 2px solid var(--cad-blue);
   background: rgba(0, 102, 255, 0.08);
-  padding: 1px 2px;
+  padding: 1px 0;
   cursor: pointer;
 }
 
@@ -896,6 +898,15 @@ body,
   padding-bottom: 6.5px;
 }
 
+/* A refused change is told right under the gate bar, and it stays there while the seat scrolls, so
+   a person far down a long document still sees that the change did not land. */
+.cad-notice-seat {
+  position: sticky;
+  top: 2.25rem;
+  z-index: 1;
+  background: var(--cad-paper);
+}
+
 /* The workspace scrolls once. The document and its margin ride in the shell's one scroll seat, so
    a wheel at the end of the document must not hand the scroll on to anything behind it, and the
    seat keeps its scrollbar's width whether or not the document is long enough to need one. */
@@ -1002,7 +1013,10 @@ body,
   letter-spacing: 0.06em;
   text-transform: uppercase;
   line-height: 1.2;
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
 }
 
 .cad-sync-synced {
@@ -1105,7 +1119,11 @@ body,
 .cad-read-crown-q-shell {
   border-radius: var(--cad-radius);
   background-color: rgba(242, 247, 254, 0.85);
-  background-image: radial-gradient(320px circle at 0% 0%, rgba(0, 102, 255, 0.08), transparent 64%);
+  background-image: radial-gradient(
+    320px circle at 0% 0%,
+    rgba(0, 102, 255, 0.08),
+    transparent 64%
+  );
   border: 1px solid rgba(11, 22, 38, 0.1);
 }
 
@@ -1114,7 +1132,9 @@ body,
   background-color: #ffffff;
   border: 1px solid rgba(11, 22, 38, 0.12);
   box-shadow: 0 4px 12px -6px rgba(9, 21, 38, 0.1);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .cad-read-crown-answer:focus-within {
@@ -1124,9 +1144,25 @@ body,
     0 12px 26px -10px rgba(0, 102, 255, 0.22);
 }
 
-.cad-type-o3-h1 { font-family: var(--cad-font-head); font-size: 28px; font-weight: 700; line-height: 1.16; letter-spacing: -0.03em; }
-.cad-type-o3-q { font-family: var(--cad-font-head); font-size: 15px; font-weight: 600; line-height: 1.42; }
-.cad-type-o3-answer { font-family: var(--cad-font-sans); font-size: 15px; font-weight: 400; line-height: 1.7; }
+.cad-type-o3-h1 {
+  font-family: var(--cad-font-head);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+}
+.cad-type-o3-q {
+  font-family: var(--cad-font-head);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.42;
+}
+.cad-type-o3-answer {
+  font-family: var(--cad-font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cad-work-orbit-dot,

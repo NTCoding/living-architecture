@@ -4,7 +4,9 @@ export class EpicRevisionConflictError extends Error {
     readonly expectedRevision: string,
     readonly actualRevision: string,
   ) {
-    super(`Document revision conflict: expected '${expectedRevision}', actual '${actualRevision}'.`)
+    super(
+      'This epic changed at the same moment, so the change was not applied. Nothing was lost, try it again.',
+    )
     this.name = 'DocumentRevisionConflictError'
   }
 }

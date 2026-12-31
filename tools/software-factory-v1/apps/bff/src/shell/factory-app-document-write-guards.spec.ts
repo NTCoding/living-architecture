@@ -90,7 +90,7 @@ describe('createFactoryApp document write guards', () => {
     expect({ status: late.status, error }).toStrictEqual({
       status: 409,
       error: {
-        code: 'conflict',
+        code: 'not-draftable',
         message: "The 'prd' document is approved, so it cannot be written as a draft again.",
       },
     })

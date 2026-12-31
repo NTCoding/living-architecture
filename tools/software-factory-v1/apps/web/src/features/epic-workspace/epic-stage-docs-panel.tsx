@@ -35,7 +35,9 @@ import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alig
 import { resolveDocumentDiscussion } from './document-discussion'
 import { resolveDocumentSyncState } from './document-sync-state'
 import { PanelEdgeTab } from './panel-edge-tab'
+import { RefusedActionNotice } from './refused-action-notice'
 import type { SavePlanningDraft } from './use-planning-draft'
+import { useRefusableAction } from './use-refusable-action'
 
 const TICKET_CREATION_STAGE: PlanningStage = 'task-creation'
 
@@ -87,6 +89,7 @@ export function EpicStageDocsPanel({
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
   const [approvalRefusal, setApprovalRefusal] = useState<string | undefined>(undefined)
   const [answerRefusal, setAnswerRefusal] = useState<string | undefined>(undefined)
+  const { refusal: actionRefusal, attempt } = useRefusableAction(runBusyAction)
   const [hasUnnotifiedEdits, setHasUnnotifiedEdits] = useState(false)
   const [passageTops, setPassageTops] = useState<Readonly<Record<string, number>>>({})
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null)
@@ -184,14 +187,14 @@ export function EpicStageDocsPanel({
     if (busy) {
       return
     }
-    await runBusyAction(async () => {
+    const notified = await attempt(async () => {
       await client.notifyAgent({ epicSlug, stage: selectedRailRow.stage })
     })
-    setHasUnnotifiedEdits(false)
+    setHasUnnotifiedEdits(!notified)
   }
 
-  async function handleCreateThread(body: string): Promise<void> {
-    await runBusyAction(async () => {
+  async function handleCreateThread(body: string): Promise<boolean> {
+    return attempt(async () => {
       if (draftAnchor === undefined) {
         return
       }
@@ -284,10 +287,21 @@ export function EpicStageDocsPanel({
   function runThreadAction(
     action: (threadId: string) => Promise<unknown>,
   ): (threadId: string) => Promise<void> {
-    return (threadId) =>
-      runBusyAction(async () => {
+    return async (threadId) => {
+      await attempt(async () => {
         await action(threadId)
       })
+    }
+  }
+
+  async function markThreadRead(threadId: string): Promise<void> {
+    try {
+      await runBusyAction(async () => {
+        await client.markCommentThreadRead({ epicSlug, threadId })
+      })
+    } catch (error) {
+      console.info(`Thread ${threadId} stays unread.`, error)
+    }
   }
 
   function renderCommentMargin(): ReactElement {
@@ -320,8 +334,8 @@ export function EpicStageDocsPanel({
         onCancelDraftThread={() => {
           setDraftAnchor(undefined)
         }}
-        onReplyThread={async (threadId, body) => {
-          await runBusyAction(async () => {
+        onReplyThread={async (threadId, body) =>
+          attempt(async () => {
             await client.replyToCommentThread({ epicSlug, threadId, body })
             for (const notice of resolveAnsweredProposals({
               agentEdits: workspace.agentEdits,
@@ -331,10 +345,8 @@ export function EpicStageDocsPanel({
               await client.acknowledgeAgentEdit({ epicSlug, noticeId: notice.id })
             }
           })
-        }}
-        onMarkThreadRead={runThreadAction((threadId) =>
-          client.markCommentThreadRead({ epicSlug, threadId }),
-        )}
+        }
+        onMarkThreadRead={markThreadRead}
         onResolveThread={runThreadAction((threadId) =>
           client.resolveCommentThread({ epicSlug, threadId }),
         )}
@@ -398,6 +410,7 @@ export function EpicStageDocsPanel({
             />
           </div>
         )}
+        <RefusedActionNotice refusal={actionRefusal} />
         {renderStageBody()}
       </div>
 

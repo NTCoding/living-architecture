@@ -49,6 +49,15 @@ export function conflictResponse(context: Context, message: string): Response {
   return errorResponse(context, 409, 'conflict', message)
 }
 
+/**
+ * @riviere-role http-response-formatter
+ * Another write to the same epic landed first. Nothing of this change was applied, so the sender
+ * can send the same change again.
+ */
+export function epicChangedResponse(context: Context, message: string): Response {
+  return errorResponse(context, 409, 'epic-changed', message)
+}
+
 type ValidatedBody<T> =
   | { readonly valid: true; readonly value: T }
   | { readonly valid: false; readonly response: Response }

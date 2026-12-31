@@ -88,7 +88,9 @@ function attachSeat(element: HTMLDivElement | null): void {
   }
 }
 
-function WorkspaceScrollSeat({ children }: Readonly<{ readonly children: ReactNode }>): ReactElement {
+function WorkspaceScrollSeat({
+  children,
+}: Readonly<{ readonly children: ReactNode }>): ReactElement {
   return (
     <div data-workspace-scroll="" ref={attachSeat}>
       {children}
@@ -116,8 +118,8 @@ export function renderMargin(overrides: Readonly<RenderMarginOverrides> = {}): R
   const handlers = {
     onSelectThread: vi.fn(),
     onRevealPassage: vi.fn(),
-    onCreateThread: vi.fn(async () => undefined),
-    onReplyThread: vi.fn(async () => undefined),
+    onCreateThread: vi.fn(async () => true),
+    onReplyThread: vi.fn(async () => true),
     onMarkThreadRead: vi.fn(async () => undefined),
     onResolveThread: vi.fn(async () => undefined),
     onReopenThread: vi.fn(async () => undefined),

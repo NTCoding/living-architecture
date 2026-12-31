@@ -13,6 +13,7 @@ import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-
 import type { Context } from 'hono'
 import {
   conflictResponse,
+  epicChangedResponse,
   notFoundResponse,
   readOnlyResponse,
   okResponse,
@@ -134,11 +135,11 @@ export function createEpicStageEntrypoint(
       if (error instanceof EpicNotFoundError) {
         return notFoundResponse(context, error.message)
       }
-      if (
-        error instanceof InvalidStageTransitionError ||
-        error instanceof EpicRevisionConflictError
-      ) {
+      if (error instanceof InvalidStageTransitionError) {
         return conflictResponse(context, error.message)
+      }
+      if (error instanceof EpicRevisionConflictError) {
+        return epicChangedResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

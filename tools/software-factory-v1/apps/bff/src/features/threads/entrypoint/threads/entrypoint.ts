@@ -126,10 +126,7 @@ export function createThreadCreateEntrypoint(
       })
       return okResponse(context, result.thread)
     } catch (error) {
-      if (error instanceof EpicNotFoundError) {
-        return notFoundResponse(context, error.message)
-      }
-      return unexpectedErrorResponse(context, error)
+      return threadFailureResponse(context, error)
     }
   }
 }

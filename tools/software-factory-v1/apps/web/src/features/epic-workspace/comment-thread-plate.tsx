@@ -24,7 +24,7 @@ export interface CommentThreadPlateProps {
   readonly onSelect: () => void
   readonly onRevealPassage: () => void
   readonly onToggleExpanded: () => void
-  readonly onReply: (body: string) => Promise<void>
+  readonly onReply: (body: string) => Promise<boolean>
   readonly onResolve: () => Promise<void>
   readonly onReopen: () => Promise<void>
   readonly onPlateResized: () => void
@@ -227,8 +227,8 @@ export function CommentThreadPlate({
     if (!canReply) {
       return
     }
-    void onReply(replyText).then(() => {
-      setReplyBody('')
+    void onReply(replyText).then((posted) => {
+      setReplyBody((words) => (posted ? '' : words))
     })
   }
 

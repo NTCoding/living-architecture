@@ -277,7 +277,6 @@ export class LocalFactoryClient implements FactoryClient {
       if (error instanceof Error && error.name === 'DocumentRevisionConflictError') {
         return {
           status: 'conflict',
-          message: error.message,
         }
       }
       throw error

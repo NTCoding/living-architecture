@@ -6,7 +6,7 @@ import {
 } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import {
-  conflictResponse,
+  epicChangedResponse,
   notFoundResponse,
   okResponse,
   readOnlyResponse,
@@ -47,7 +47,7 @@ export function createAcknowledgeAgentEditEntrypoint(
         return notFoundResponse(context, error.message)
       }
       if (error instanceof EpicRevisionConflictError) {
-        return conflictResponse(context, error.message)
+        return epicChangedResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }

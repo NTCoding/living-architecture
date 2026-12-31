@@ -61,7 +61,92 @@ describe('HttpSseFactoryClient writes', () => {
       status: 'approved',
     })
 
-    expect(outcome).toStrictEqual({ status: 'conflict', message: 'stale' })
+    expect(outcome).toStrictEqual({ status: 'conflict' })
+  })
+
+  it.each([
+    {
+      write: 'a document',
+      send: (client: HttpSseFactoryClient) =>
+        client.writeDocument({
+          epicSlug: 'epic-a',
+          docType: 'prd',
+          markdown: '# PRD',
+          expectedRevision: 'R1',
+        }),
+    },
+    {
+      write: 'a new epic',
+      send: (client: HttpSseFactoryClient) => client.createEpic({ title: 'A', summary: 'B' }),
+    },
+  ])('repeats the sentence of the factory when it refuses $write', async ({ send }) => {
+    stubFetch(() =>
+      jsonResponse({ error: { code: 'read-only', message: 'Nothing was applied.' } }, 409),
+    )
+
+    await expect(send(new HttpSseFactoryClient())).rejects.toThrow('Nothing was applied.')
+  })
+
+  it('sends a comment again when another write to the epic landed first', async () => {
+    const answers = [
+      jsonResponse({ error: { code: 'epic-changed', message: 'Try it again.' } }, 409),
+      jsonResponse(THREAD),
+    ]
+    const calls = stubFetch(() => answers.shift() ?? jsonResponse({}, 500))
+
+    const thread = await new HttpSseFactoryClient().createCommentThread({
+      epicSlug: 'epic-a',
+      docType: 'prd',
+      anchor: { quote: 'quote', prefix: '', suffix: '', headingPath: '1' },
+      body: 'Why?',
+    })
+
+    expect(thread.id).toBe('T-01')
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.init?.body).toBe(calls[0]?.init?.body)
+  })
+
+  it('sends one write at a time even when the one before it was refused', async () => {
+    const seen: string[] = []
+    stubFetch(async ({ url }) => {
+      seen.push(`sent ${url}`)
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+      seen.push(`answered ${url}`)
+      return url.endsWith('/T-01/read')
+        ? jsonResponse({ error: { code: 'not-found', message: 'No such thread.' } }, 404)
+        : jsonResponse(THREAD)
+    })
+    const client = new HttpSseFactoryClient()
+
+    const outcomes = await Promise.allSettled([
+      client.markCommentThreadRead({ epicSlug: 'epic-a', threadId: 'T-01' }),
+      client.resolveCommentThread({ epicSlug: 'epic-a', threadId: 'T-02' }),
+    ])
+
+    expect(outcomes.map((outcome) => outcome.status)).toStrictEqual(['rejected', 'fulfilled'])
+    expect(seen).toStrictEqual([
+      'sent /api/epics/epic-a/threads/T-01/read',
+      'answered /api/epics/epic-a/threads/T-01/read',
+      'sent /api/epics/epic-a/threads/T-02/resolve',
+      'answered /api/epics/epic-a/threads/T-02/resolve',
+    ])
+  })
+
+  it('gives up with the sentence of the factory when the epic never settles', async () => {
+    const calls = stubFetch(() =>
+      jsonResponse({ error: { code: 'epic-changed', message: 'Try it again.' } }, 409),
+    )
+
+    await expect(
+      new HttpSseFactoryClient().replyToCommentThread({
+        epicSlug: 'epic-a',
+        threadId: 'T-01',
+        body: 'Yes.',
+      }),
+    ).rejects.toThrow('Try it again.')
+    expect(calls).toHaveLength(5)
   })
 
   it('transitions the stage of an epic', async () => {

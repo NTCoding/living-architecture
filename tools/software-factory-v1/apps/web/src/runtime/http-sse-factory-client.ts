@@ -67,6 +67,7 @@ import {
   threadPath,
   unwrap,
 } from './http-factory-parsers'
+import { OrderedEpicWrites } from './ordered-epic-writes'
 import {
   StalePageError,
   browserStalePageReloadParts,
@@ -97,6 +98,7 @@ function answeredWithJson(response: Response): boolean {
 export class HttpSseFactoryClient implements FactoryClient {
   readonly runtimeMode = 'bff' as const
   readonly sourceLabel = 'local BFF (live artifacts)'
+  private readonly epicWrites = new OrderedEpicWrites()
 
   constructor(private readonly options: HttpSseFactoryClientOptions = {}) {}
 
@@ -323,6 +325,9 @@ export class HttpSseFactoryClient implements FactoryClient {
 
   private async readJson(path: string, init?: RequestInit): Promise<unknown> {
     const response = await this.send(path, init)
+    if (!response.ok) {
+      throw await readFailure(response)
+    }
     if (!answeredWithJson(response)) {
       reloadStalePageOnce(this.options.stalePageReload ?? browserStalePageReloadParts())
       throw new StalePageError()
@@ -331,11 +336,18 @@ export class HttpSseFactoryClient implements FactoryClient {
   }
 
   private async send(path: string, init?: RequestInit): Promise<Response> {
-    const response = await this.requestOf(path, init)
+    const response = await this.answerOf(path, init)
     if (response.ok || isConflictStatus(response.status)) {
       return response
     }
     throw await readFailure(response)
+  }
+
+  private answerOf(path: string, init?: RequestInit): Promise<Response> {
+    if (init === undefined) {
+      return this.requestOf(path)
+    }
+    return this.epicWrites.send(() => this.requestOf(path, init))
   }
 
   private async requestOf(path: string, init?: RequestInit): Promise<Response> {

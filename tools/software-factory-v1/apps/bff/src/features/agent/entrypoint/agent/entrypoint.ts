@@ -15,7 +15,7 @@ import {
   waitForPendingAgentWork,
 } from '../_platform/wait-for-pending-agent-work'
 import {
-  conflictResponse,
+  epicChangedResponse,
   errorResponse,
   notFoundResponse,
   okResponse,
@@ -98,7 +98,7 @@ export function createCompleteAgentRequestEntrypoint(
         return errorResponse(context, 409, 'nothing-to-complete', error.message)
       }
       if (error instanceof EpicRevisionConflictError) {
-        return conflictResponse(context, error.message)
+        return epicChangedResponse(context, error.message)
       }
       return unexpectedErrorResponse(context, error)
     }
