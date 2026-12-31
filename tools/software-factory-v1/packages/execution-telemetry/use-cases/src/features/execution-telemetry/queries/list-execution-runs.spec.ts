@@ -1,31 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import { FixtureTelemetryLoader, ListExecutionRuns } from '../../../index'
+import { createCanonicalTelemetryFixtures } from '../data-access/execution-telemetry/canonical-telemetry-fixtures'
+import { ExecutionTelemetryLoader } from '../data-access/execution-telemetry/execution-telemetry-loader'
+import { ListExecutionRuns } from './list-execution-runs'
+
+const FIXTURES = createCanonicalTelemetryFixtures()
+
+function createQuery(): ListExecutionRuns {
+  return new ListExecutionRuns(
+    new ExecutionTelemetryLoader({ listRunSummaries: async () => FIXTURES.runs }),
+  )
+}
 
 describe('ListExecutionRuns', () => {
-  it('returns all six fixture runs with anomaly flags on overtime runs', async () => {
-    const listRuns = new ListExecutionRuns(new FixtureTelemetryLoader())
+  it('returns every recorded run when no epic is requested', async () => {
+    const { runs } = await createQuery().execute({})
 
-    const all = await listRuns.execute({})
-    const run409 = all.runs.find((run) => run.runId === 'run-409')
-
-    expect(all.runs).toHaveLength(6)
-    expect(run409?.hasAnomaly).toBe(true)
+    expect(runs.map((run) => run.runId)).toStrictEqual(FIXTURES.runs.map((run) => run.runId))
   })
 
-  it('preserves suspended status in listed runs', async () => {
-    const listRuns = new ListExecutionRuns(new FixtureTelemetryLoader())
+  it('returns only the runs of the requested epic', async () => {
+    const { runs } = await createQuery().execute({ epicSlug: 'software-factory-ux' })
 
-    const all = await listRuns.execute({})
-    const run411 = all.runs.find((run) => run.runId === 'run-411')
-
-    expect(run411?.status).toBe('suspended')
+    expect(runs.map((run) => run.epicSlug)).toStrictEqual(['software-factory-ux'])
   })
 
-  it('filters listed runs by epicSlug', async () => {
-    const listRuns = new ListExecutionRuns(new FixtureTelemetryLoader())
+  it('marks every run with a step above the requested budget as anomalous', async () => {
+    const { runs } = await createQuery().execute({ anomalyBudgetSeconds: -1 })
 
-    const uxOnly = await listRuns.execute({ epicSlug: 'software-factory-ux' })
-
-    expect(uxOnly.runs).toHaveLength(1)
+    expect(runs.filter((run) => run.steps.length > 0).every((run) => run.hasAnomaly)).toBe(true)
   })
 })

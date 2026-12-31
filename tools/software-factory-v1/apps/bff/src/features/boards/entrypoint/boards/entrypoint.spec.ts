@@ -1,35 +1,38 @@
+import {
+  InMemoryTelemetryStorageClient,
+  RecordedRunLoader,
+} from '@software-factory/execution-telemetry-use-cases'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type {
-  ChangeRequestsSnapshot,
-  IssueTrackerReader,
-  TrackedTicketsSnapshot,
-} from '@software-factory/issue-tracking-use-cases'
+import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
 import {
   IssueTrackerUnavailableError,
   type TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
-import type { EpicListQueryModel } from '@software-factory/planning-use-cases'
-import type { EpicSummary } from '@software-factory/planning-published-language'
+import {
+  EpicListLoader,
+  InMemoryPlanningStorageClient,
+  ListEpics,
+} from '@software-factory/planning-use-cases'
+import type { EpicSnapshot } from '@software-factory/planning-published-language'
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
   createAllEpicsBoardEntrypoint,
   createExecutionBoardEntrypoint,
   createPlanningBoardEntrypoint,
   createShippedArchiveEntrypoint,
+  parsePlanningBoardGrouping,
+  type BoardsEntrypointInput,
 } from './entrypoint'
 
-const EPIC: EpicSummary = {
+const EPIC: EpicSnapshot = {
   slug: 'riviere-extraction-workflows-v1',
   code: 'EP-13',
   title: 'Riviere Extraction Workflows V1',
   summary: 'Rebuild an extracted graph inside a codebase.',
   stage: 'planning-complete',
   archiveState: 'active',
-  openThreadCount: 0,
-  unreadAgentEditCount: 0,
-  activeDocType: 'prd',
   githubIssueNumbers: [405, 422],
   updatedAt: '2026-11-30T09:51:14.287Z',
 }
@@ -37,7 +40,7 @@ const EPIC: EpicSummary = {
 const TICKET: TrackedTicket = {
   number: 405,
   title: 'Introduce ExtractionStage and graph extraction services',
-  state: 'closed',
+  state: 'open',
   url: 'https://github.com/NTCoding/living-architecture/issues/405',
   labels: ['software-factory'],
   updatedAt: '2026-11-30T09:00:00.000Z',
@@ -55,6 +58,9 @@ const RUN: ExecutionRunSummary = {
   updatedAt: '2026-11-30T09:30:00.000Z',
 }
 
+const MISSING_ISSUE_LINE =
+  "marker.yml githubIssueNumbers for epic 'riviere-extraction-workflows-v1' names GitHub issue 422, which this repository does not have."
+
 class MissingIssueError extends Error {
   constructor(issueNumber: number) {
     super(`'gh issue view ${String(issueNumber)}' exited with 1: Could not resolve to an issue.`)
@@ -69,6 +75,15 @@ class UnexpectedBoardFailureError extends Error {
   }
 }
 
+const allEpicsBoardResponseSchema = z.object({
+  inProgress: z.array(z.object({ slug: z.string(), activeRunCount: z.number() })),
+})
+
+const planningBoardResponseSchema = z.object({
+  grouping: z.string(),
+  columns: z.array(z.object({ cards: z.array(z.object({ slug: z.string() })) })),
+})
+
 const executionBoardResponseSchema = z.object({
   columns: z.array(z.object({ runs: z.array(z.object({ issueNumber: z.number() })) })),
 })
@@ -77,211 +92,188 @@ const shippedArchiveResponseSchema = z.object({
   epics: z.array(z.object({ slug: z.string() })),
 })
 
-function createIssueTracker(
-  tickets: readonly TrackedTicket[],
-  missingNumbers: readonly number[],
-): IssueTrackerReader {
+const issueTracker: IssueTrackerReader = {
+  loadTicketsByMilestone: async () => ({ tickets: [TICKET] }),
+  loadTicketsByNumbers: async (numbers) => {
+    if (numbers.includes(422)) {
+      throw new MissingIssueError(422)
+    }
+    return { tickets: [TICKET].filter((ticket) => numbers.includes(ticket.number)) }
+  },
+  loadOpenChangeRequests: async () => ({ changeRequests: [] }),
+  loadChangeRequestsForTickets: async () => ({ changeRequests: [] }),
+}
+
+function listEpicsOf(epics: readonly EpicSnapshot[]): ListEpics {
+  return new ListEpics(
+    new EpicListLoader(
+      new InMemoryPlanningStorageClient({
+        epics,
+        documents: [],
+        threads: [],
+        agentEdits: [],
+        questions: [],
+        agentRequests: {},
+      }),
+    ),
+  )
+}
+
+function failingListEpics(): ListEpics {
+  const storage = new InMemoryPlanningStorageClient()
+  vi.spyOn(storage, 'listEpicRecords').mockRejectedValue(
+    new UnexpectedBoardFailureError('storage failed'),
+  )
+  return new ListEpics(new EpicListLoader(storage))
+}
+
+function createInput(overrides: Partial<BoardsEntrypointInput> = {}): BoardsEntrypointInput {
   return {
-    loadTicketsByMilestone: async () => ({ tickets }),
-    loadTicketsByNumbers: async (numbers): Promise<TrackedTicketsSnapshot> => {
-      const missingNumber = numbers.find((number) => missingNumbers.includes(number))
-      if (missingNumber !== undefined) {
-        throw new MissingIssueError(missingNumber)
-      }
-      return { tickets: tickets.filter((ticket) => numbers.includes(ticket.number)) }
-    },
-    loadOpenChangeRequests: async (): Promise<ChangeRequestsSnapshot> => ({ changeRequests: [] }),
-    loadChangeRequestsForTickets: async (): Promise<ChangeRequestsSnapshot> => ({
-      changeRequests: [],
-    }),
+    listEpics: listEpicsOf([EPIC]),
+    telemetry: new RecordedRunLoader(
+      new InMemoryTelemetryStorageClient({
+        runs: [RUN],
+        spansByRun: {},
+        toolCallsByRun: {},
+        transcriptsByRun: {},
+      }),
+    ),
+    issueTracker,
+    reportUnresolvedIssueNumbers: () => undefined,
+    ...overrides,
   }
 }
 
-function buildApp(
-  epics: readonly EpicSummary[],
-  missingNumbers: readonly number[],
-  reportUnresolvedIssueNumbers?: (lines: readonly string[]) => void,
-): Hono {
-  const app = new Hono()
-  app.get(
-    '/api/boards/all-epics',
-    createAllEpicsBoardEntrypoint({
-      listEpics: { execute: async (): Promise<EpicListQueryModel> => ({ epics }) },
-      telemetry: { loadRunSummaries: async () => ({ runs: [RUN] }) },
-      issueTracker: createIssueTracker([TICKET], missingNumbers),
-      reportUnresolvedIssueNumbers,
-    }),
-  )
-  return app
-}
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
-describe('createAllEpicsBoardEntrypoint', () => {
-  it('names the artefact claiming a missing issue while keeping resolved tickets', async () => {
-    const reported: string[] = []
-    const app = buildApp([EPIC], [422], (lines) => reported.push(...lines))
-
-    const response = await app.request('/api/boards/all-epics')
-
-    expect(response.status).toBe(200)
-    expect(reported).toStrictEqual([
-      "marker.yml githubIssueNumbers for epic 'riviere-extraction-workflows-v1' names GitHub issue 422, which this repository does not have.",
-    ])
+describe('parsePlanningBoardGrouping', () => {
+  it('returns the stage-by-stage grouping when it is requested', () => {
+    expect(parsePlanningBoardGrouping('stage-by-stage')).toBe('stage-by-stage')
   })
 
-  it('writes an unresolved issue to stderr when no reporter is injected', async () => {
-    const written: string[] = []
-    const originalError = console.error
-    console.error = (line: string) => {
-      written.push(line)
-    }
-    const app = buildApp(
-      [
-        {
-          ...EPIC,
-          slug: 'orphan-epic',
-          githubIssueNumbers: [422],
-        },
-      ],
-      [422],
-    )
-    try {
-      await app.request('/api/boards/all-epics')
-    } finally {
-      console.error = originalError
-    }
-
-    expect(written).toStrictEqual([
-      "marker.yml githubIssueNumbers for epic 'orphan-epic' names GitHub issue 422, which this repository does not have.",
-    ])
-  })
-
-  it('maps IssueTrackerUnavailableError to HTTP 503', async () => {
-    const app = new Hono()
-    app.get(
-      '/api/boards/all-epics',
-      createAllEpicsBoardEntrypoint({
-        listEpics: {
-          execute: async () => {
-            throw new IssueTrackerUnavailableError('GitHub rate limit exceeded')
-          },
-        },
-        telemetry: { loadRunSummaries: async () => ({ runs: [] }) },
-        issueTracker: createIssueTracker([TICKET], []),
-      }),
-    )
-
-    expect((await app.request('/api/boards/all-epics')).status).toBe(503)
+  it.each([undefined, 'unknown'])('returns the 5-grouped grouping for %s', (raw) => {
+    expect(parsePlanningBoardGrouping(raw)).toBe('5-grouped')
   })
 })
 
-describe('createExecutionBoardEntrypoint', () => {
-  it('serves the execution board filtered by epic slug with attributed runs', async () => {
-    const app = new Hono()
-    const openTicket: TrackedTicket = { ...TICKET, state: 'open' }
-    const input = {
-      listEpics: { execute: async (): Promise<EpicListQueryModel> => ({ epics: [EPIC] }) },
-      telemetry: { loadRunSummaries: async () => ({ runs: [RUN] }) },
-      issueTracker: createIssueTracker([openTicket], []),
-      reportUnresolvedIssueNumbers: () => undefined,
-    }
-    app.get('/api/boards/execution', createExecutionBoardEntrypoint(input))
+describe('createAllEpicsBoardEntrypoint', () => {
+  it('responds with the epic of a running run in progress', async () => {
+    const app = new Hono().get('/board', createAllEpicsBoardEntrypoint(createInput()))
 
-    const response = await app.request('/api/boards/execution?epic=riviere-extraction-workflows-v1')
+    const response = await app.request('/board')
 
-    expect(response.status).toBe(200)
-    const body = executionBoardResponseSchema.parse(await response.json())
-    expect(body.columns.flatMap((column) => column.runs).map((run) => run.issueNumber)).toContain(
-      405,
-    )
+    expect(allEpicsBoardResponseSchema.parse(await response.json()).inProgress).toStrictEqual([
+      { slug: 'riviere-extraction-workflows-v1', activeRunCount: 1 },
+    ])
   })
 
-  it('maps unexpected errors from execution board loading to HTTP 500', async () => {
-    const app = new Hono()
-    app.get(
-      '/api/boards/execution',
-      createExecutionBoardEntrypoint({
-        listEpics: {
-          execute: async () => {
-            throw new UnexpectedBoardFailureError('execution failed')
-          },
-        },
-        telemetry: { loadRunSummaries: async () => ({ runs: [] }) },
-        issueTracker: createIssueTracker([TICKET], []),
-      }),
-    )
+  it('reports the marker file that contains an issue number without an issue', async () => {
+    const reported: string[] = []
+    const input = createInput({
+      reportUnresolvedIssueNumbers: (lines) => reported.push(...lines),
+    })
 
-    expect((await app.request('/api/boards/execution')).status).toBe(500)
+    await new Hono().get('/board', createAllEpicsBoardEntrypoint(input)).request('/board')
+
+    expect(reported).toStrictEqual([MISSING_ISSUE_LINE])
+  })
+
+  it('writes a missing issue to stderr when no reporter is given', async () => {
+    const writeError = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const input = createInput({ reportUnresolvedIssueNumbers: undefined })
+
+    await new Hono().get('/board', createAllEpicsBoardEntrypoint(input)).request('/board')
+
+    expect(writeError.mock.calls).toStrictEqual([[MISSING_ISSUE_LINE]])
+  })
+
+  it('responds with status 503 when the issue tracker is unavailable', async () => {
+    const input = createInput({
+      issueTracker: {
+        ...issueTracker,
+        loadChangeRequestsForTickets: async () => {
+          throw new IssueTrackerUnavailableError('GitHub rate limit exceeded')
+        },
+      },
+    })
+    const app = new Hono().get('/board', createAllEpicsBoardEntrypoint(input))
+
+    expect((await app.request('/board')).status).toBe(503)
   })
 })
 
 describe('createPlanningBoardEntrypoint', () => {
-  it('maps unexpected errors from planning board loading to HTTP 500', async () => {
-    const app = new Hono()
-    app.get(
-      '/api/boards/planning',
-      createPlanningBoardEntrypoint({
-        listEpics: {
-          execute: async () => {
-            throw new UnexpectedBoardFailureError('storage failed')
-          },
-        },
-        telemetry: { loadRunSummaries: async () => ({ runs: [] }) },
-        issueTracker: createIssueTracker([TICKET], []),
-      }),
-    )
+  it('responds with the epics in the requested grouping', async () => {
+    const app = new Hono().get('/board', createPlanningBoardEntrypoint(createInput()))
 
-    expect((await app.request('/api/boards/planning')).status).toBe(500)
+    const response = await app.request('/board?grouping=stage-by-stage')
+    const board = planningBoardResponseSchema.parse(await response.json())
+
+    expect(board.grouping).toBe('stage-by-stage')
+    expect(board.columns.at(-1)?.cards).toStrictEqual([{ slug: 'riviere-extraction-workflows-v1' }])
+  })
+
+  it('responds with status 500 when the epics cannot be read', async () => {
+    const input = createInput({ listEpics: failingListEpics() })
+    const app = new Hono().get('/board', createPlanningBoardEntrypoint(input))
+
+    expect((await app.request('/board')).status).toBe(500)
+  })
+})
+
+describe('createExecutionBoardEntrypoint', () => {
+  it.each([
+    { epicSlug: 'riviere-extraction-workflows-v1', issueNumbers: [405] },
+    { epicSlug: 'another-epic', issueNumbers: [] },
+  ])('responds with the runs $issueNumbers of $epicSlug', async ({ epicSlug, issueNumbers }) => {
+    const app = new Hono().get('/board', createExecutionBoardEntrypoint(createInput()))
+
+    const response = await app.request(`/board?epic=${epicSlug}`)
+    const { columns } = executionBoardResponseSchema.parse(await response.json())
+
+    expect(columns.flatMap((column) => column.runs).map((run) => run.issueNumber)).toStrictEqual(
+      issueNumbers,
+    )
+  })
+
+  it('responds with status 500 when the epics cannot be read', async () => {
+    const input = createInput({ listEpics: failingListEpics() })
+    const app = new Hono().get('/board', createExecutionBoardEntrypoint(input))
+
+    expect((await app.request('/board')).status).toBe(500)
   })
 })
 
 describe('createShippedArchiveEntrypoint', () => {
-  it('serves the shipped archive while logging unresolved issues to stderr by default', async () => {
-    const written: string[] = []
-    const originalError = console.error
-    console.error = (line: string) => {
-      written.push(line)
-    }
-    const app = new Hono()
-    app.get(
-      '/api/boards/shipped',
-      createShippedArchiveEntrypoint({
-        listEpics: {
-          execute: async (): Promise<EpicListQueryModel> => ({
-            epics: [{ ...EPIC, archiveState: 'shipped' }],
-          }),
-        },
-        telemetry: { loadRunSummaries: async () => ({ runs: [] }) },
-        issueTracker: createIssueTracker([TICKET], [422]),
-      }),
-    )
+  it('responds with the shipped epics', async () => {
+    const input = createInput({ listEpics: listEpicsOf([{ ...EPIC, archiveState: 'shipped' }]) })
+    const app = new Hono().get('/archive', createShippedArchiveEntrypoint(input))
 
-    try {
-      const response = await app.request('/api/boards/shipped')
-      expect(response.status).toBe(200)
-      const body = shippedArchiveResponseSchema.parse(await response.json())
-      expect(body.epics.map((epic) => epic.slug)).toStrictEqual(['riviere-extraction-workflows-v1'])
-    } finally {
-      console.error = originalError
-    }
+    const response = await app.request('/archive')
 
-    expect(written).toHaveLength(1)
+    expect(shippedArchiveResponseSchema.parse(await response.json()).epics).toStrictEqual([
+      { slug: 'riviere-extraction-workflows-v1' },
+    ])
   })
 
-  it('maps unexpected errors from shipped archive loading to HTTP 500', async () => {
-    const app = new Hono()
-    app.get(
-      '/api/boards/shipped',
-      createShippedArchiveEntrypoint({
-        listEpics: {
-          execute: async () => {
-            throw new UnexpectedBoardFailureError('shipped failed')
-          },
-        },
-        telemetry: { loadRunSummaries: async () => ({ runs: [] }) },
-        issueTracker: createIssueTracker([TICKET], []),
-      }),
-    )
+  it('writes a missing issue to stderr when no reporter is given', async () => {
+    const writeError = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const input = createInput({
+      listEpics: listEpicsOf([{ ...EPIC, archiveState: 'shipped' }]),
+      reportUnresolvedIssueNumbers: undefined,
+    })
 
-    expect((await app.request('/api/boards/shipped')).status).toBe(500)
+    await new Hono().get('/archive', createShippedArchiveEntrypoint(input)).request('/archive')
+
+    expect(writeError.mock.calls).toStrictEqual([[MISSING_ISSUE_LINE]])
+  })
+
+  it('responds with status 500 when the epics cannot be read', async () => {
+    const input = createInput({ listEpics: failingListEpics() })
+    const app = new Hono().get('/archive', createShippedArchiveEntrypoint(input))
+
+    expect((await app.request('/archive')).status).toBe(500)
   })
 })

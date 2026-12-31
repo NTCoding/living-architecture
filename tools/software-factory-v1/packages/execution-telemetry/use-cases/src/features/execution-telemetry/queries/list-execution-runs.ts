@@ -1,6 +1,6 @@
 import { ExecutionTimeline } from '@software-factory/execution-telemetry-domain-model'
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type { RunSummaryReader } from './execution-telemetry-snapshot'
+import type { ExecutionTelemetryLoader } from '../data-access/execution-telemetry/execution-telemetry-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface ListExecutionRunsInput {
@@ -15,14 +15,14 @@ export interface ExecutionRunsQueryModel {
 
 /** @riviere-role query-model-use-case */
 export class ListExecutionRuns {
-  constructor(private readonly telemetry: RunSummaryReader) {}
+  constructor(private readonly loader: ExecutionTelemetryLoader) {}
 
   async execute(input: ListExecutionRunsInput): Promise<ExecutionRunsQueryModel> {
-    const { runs: rawRuns } = await this.telemetry.loadRunSummaries()
+    const { runs: recordedRuns } = await this.loader.loadRunSummaries()
     const filtered =
       input.epicSlug === undefined
-        ? rawRuns
-        : rawRuns.filter((run) => run.epicSlug === input.epicSlug)
+        ? recordedRuns
+        : recordedRuns.filter((run) => run.epicSlug === input.epicSlug)
     const runs = filtered.map((run) =>
       ExecutionTimeline.fromRun(run, input.anomalyBudgetSeconds).run(),
     )

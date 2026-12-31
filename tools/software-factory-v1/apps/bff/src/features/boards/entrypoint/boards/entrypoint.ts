@@ -1,7 +1,7 @@
 import {
   ExecutionTelemetryLoader,
   ListExecutionRuns,
-  type RunSummaryReader,
+  type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
 import {
@@ -24,7 +24,7 @@ interface EpicSummaryQuery {
 /** @riviere-role command-use-case-input */
 export interface BoardsEntrypointInput {
   readonly listEpics: EpicSummaryQuery
-  readonly telemetry: RunSummaryReader
+  readonly telemetry: RecordedRunLoader
   readonly issueTracker: IssueTrackerReader
   readonly reportUnresolvedIssueNumbers?: ((lines: readonly string[]) => void) | undefined
 }

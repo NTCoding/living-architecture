@@ -35,9 +35,10 @@ import {
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import { RecordedRunLoader } from '@software-factory/execution-telemetry-use-cases'
 import {
   MastraSqliteClient,
-  MastraSqliteTelemetryLoader,
+  MastraSqliteTelemetryStorageClient,
 } from '@software-factory/execution-telemetry-use-cases/node'
 import { Hono } from 'hono'
 import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
@@ -143,8 +144,8 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
   const { issueTracker, githubCli } = composeIssueTracker(options)
-  const telemetry = new MastraSqliteTelemetryLoader(
-    new MastraSqliteClient(options.telemetryDatabasePath),
+  const telemetry = new RecordedRunLoader(
+    new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(options.telemetryDatabasePath)),
   )
   const watcher = new NodeFsWatcher({
     directoryPath: options.artifactsDirectory,
@@ -342,7 +343,7 @@ function registerThreadRoutes(
 
 function registerRunRoutes(
   app: Hono,
-  telemetry: MastraSqliteTelemetryLoader,
+  telemetry: RecordedRunLoader,
   listEpics: ListEpics,
   issueTracker: FactoryIssueTracker,
 ): void {

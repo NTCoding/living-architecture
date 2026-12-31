@@ -2,33 +2,6 @@ import { z } from 'zod'
 import { EXECUTION_STEP_NAMES, EXECUTION_STEP_STATUSES, type StepTiming } from './execution-step'
 import { REVIEWER_NAMES, REVIEWER_VERDICT_STATUSES, type ReviewerVerdict } from './reviewer-verdict'
 
-/** @riviere-role domain-error */
-export class InvalidRunIdError extends Error {
-  constructor(raw: string) {
-    super(`Invalid execution run id '${raw}'. Expected a non-empty identifier.`)
-    this.name = 'InvalidRunIdError'
-  }
-}
-
-/** @riviere-role value-object */
-export class RunId {
-  declare private readonly brand: 'RunId'
-
-  private constructor(readonly value: string) {}
-
-  static parse(raw: string): RunId {
-    const trimmed = raw.trim()
-    if (trimmed.length === 0) {
-      throw new InvalidRunIdError(raw)
-    }
-    return new RunId(trimmed)
-  }
-
-  toString(): string {
-    return this.value
-  }
-}
-
 /** @riviere-role published-language-enumeration */
 export const EXECUTION_RUN_STATUSES = [
   'queued',

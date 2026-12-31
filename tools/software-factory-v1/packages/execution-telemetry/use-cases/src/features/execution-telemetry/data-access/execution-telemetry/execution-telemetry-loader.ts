@@ -1,10 +1,6 @@
-import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type {
-  ExecutionRunSummariesSnapshot,
-  ExecutionTelemetrySources,
-  TelemetryAttributionEpic,
-  TelemetryAttributionTicket,
-} from '../../queries/execution-telemetry-snapshot'
+import { AttributedRun } from '@software-factory/execution-telemetry-domain-model'
+import type { ExecutionRunSummariesSnapshot } from '../../queries/execution-run-summaries-snapshot'
+import type { ExecutionTelemetrySources } from '../../queries/execution-telemetry-sources'
 
 /** @riviere-role query-model-loader */
 export class ExecutionTelemetryLoader {
@@ -24,21 +20,7 @@ export class ExecutionTelemetryLoader {
     }
     const tickets = await attribution.listTicketsByNumbers(runs.map((run) => run.issueNumber))
     return {
-      runs: runs.map((run) => attributeRun(run, epics, tickets)),
+      runs: runs.map((run) => AttributedRun.fromRun(run, { epics, tickets }).toSummary()),
     }
-  }
-}
-
-function attributeRun(
-  run: ExecutionRunSummary,
-  epics: readonly TelemetryAttributionEpic[],
-  tickets: readonly TelemetryAttributionTicket[],
-): ExecutionRunSummary {
-  const epic = epics.find((candidate) => candidate.githubIssueNumbers.includes(run.issueNumber))
-  const ticket = tickets.find((candidate) => candidate.number === run.issueNumber)
-  return {
-    ...run,
-    ...(epic === undefined ? {} : { epicSlug: epic.slug }),
-    ...(ticket === undefined ? {} : { title: ticket.title, issueUrl: ticket.url }),
   }
 }

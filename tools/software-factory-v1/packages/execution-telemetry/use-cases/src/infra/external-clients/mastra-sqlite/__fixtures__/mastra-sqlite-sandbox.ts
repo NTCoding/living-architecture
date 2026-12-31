@@ -2,8 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { MastraSqliteClient } from '../../../../../infra/external-clients/mastra-sqlite/mastra-sqlite-client'
-import { MastraSqliteTelemetryLoader } from '../mastra-sqlite-telemetry-loader'
+import { MastraSqliteClient } from '../mastra-sqlite-client'
 
 const SCHEMA = `
   create table mastra_workflow_snapshot (
@@ -76,8 +75,7 @@ const openSandboxes: SandboxDatabase[] = []
 export class SandboxDatabase {
   readonly directory = mkdtempSync(path.join(tmpdir(), 'mastra-sqlite-'))
   readonly path = path.join(this.directory, 'mastra.db')
-  private readonly client = new MastraSqliteClient(this.path)
-  readonly loader = new MastraSqliteTelemetryLoader(this.client)
+  readonly client = new MastraSqliteClient(this.path)
 
   constructor() {
     openSandboxes.push(this)
@@ -93,12 +91,6 @@ export class SandboxDatabase {
     runs.forEach((run) => this.insertRun(database, run))
     spans.forEach((span) => this.insertSpan(database, span))
     messages.forEach((message) => this.insertMessage(database, message))
-    database.close()
-  }
-
-  execute(sql: string): void {
-    const database = new DatabaseSync(this.path)
-    database.exec(sql)
     database.close()
   }
 

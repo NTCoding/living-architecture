@@ -1,36 +1,37 @@
-import { describe, expect, it } from 'vitest'
 import { ExecutionRunNotFoundError } from '@software-factory/execution-telemetry-domain-model'
-import { FixtureTelemetryLoader, GetRunTranscripts } from '../../../index'
+import { describe, expect, it } from 'vitest'
+import { InMemoryTelemetryStorageClient } from '../data-access/execution-telemetry/in-memory-telemetry-storage-client'
+import { RecordedRunLoader } from '../data-access/execution-telemetry/recorded-run-loader'
+import { GetRunTranscripts } from './get-run-transcripts'
+
+function createQuery(): GetRunTranscripts {
+  return new GetRunTranscripts(new RecordedRunLoader(new InMemoryTelemetryStorageClient()))
+}
 
 describe('GetRunTranscripts', () => {
-  it('loads all transcript messages for an existing run', async () => {
-    const result = await new GetRunTranscripts(new FixtureTelemetryLoader()).execute({
-      runId: 'run-409',
-    })
+  it('returns the messages of every agent when no agent is requested', async () => {
+    const result = await createQuery().execute({ runId: 'run-409' })
 
     expect(result.transcripts.messages).toHaveLength(2)
   })
 
-  it('filters transcript messages by agentId when specified', async () => {
-    const result = await new GetRunTranscripts(new FixtureTelemetryLoader()).execute({
-      runId: 'run-409',
-      agentId: 'code-review',
-    })
+  it('returns only the messages of the requested agent', async () => {
+    const result = await createQuery().execute({ runId: 'run-409', agentId: 'code-review' })
 
-    expect(result.transcripts.messages).toHaveLength(1)
+    expect(result.transcripts.messages.map((message) => message.agentId)).toStrictEqual([
+      'code-review',
+    ])
   })
 
-  it('returns empty messages when an existing run has no transcript entries', async () => {
-    const result = await new GetRunTranscripts(new FixtureTelemetryLoader()).execute({
-      runId: 'run-412',
-    })
+  it('returns no messages for a run without recorded transcripts', async () => {
+    const result = await createQuery().execute({ runId: 'run-412' })
 
-    expect(result.transcripts.messages).toHaveLength(0)
+    expect(result.transcripts.messages).toStrictEqual([])
   })
 
-  it('throws ExecutionRunNotFoundError when the requested run does not exist', async () => {
-    await expect(
-      new GetRunTranscripts(new FixtureTelemetryLoader()).execute({ runId: 'missing' }),
-    ).rejects.toThrow(ExecutionRunNotFoundError)
+  it('throws when the requested run does not exist', async () => {
+    await expect(createQuery().execute({ runId: 'missing' })).rejects.toThrow(
+      new ExecutionRunNotFoundError('missing'),
+    )
   })
 })

@@ -3,7 +3,7 @@ import {
   RunId,
   type RunTranscripts,
 } from '@software-factory/execution-telemetry-published-language'
-import type { RunTranscriptsReader } from './execution-telemetry-snapshot'
+import type { RecordedRunLoader } from '../data-access/execution-telemetry/recorded-run-loader'
 
 /** @riviere-role query-model-use-case-input */
 export interface GetRunTranscriptsInput {
@@ -18,11 +18,11 @@ export interface RunTranscriptsQueryModel {
 
 /** @riviere-role query-model-use-case */
 export class GetRunTranscripts {
-  constructor(private readonly telemetry: RunTranscriptsReader) {}
+  constructor(private readonly loader: RecordedRunLoader) {}
 
   async execute(input: GetRunTranscriptsInput): Promise<RunTranscriptsQueryModel> {
     const id = RunId.parse(input.runId).toString()
-    const { transcripts } = await this.telemetry.loadRunTranscripts(id, input.agentId)
+    const { transcripts } = await this.loader.loadRunTranscripts(id, input.agentId)
     if (transcripts === null) {
       throw new ExecutionRunNotFoundError(id)
     }

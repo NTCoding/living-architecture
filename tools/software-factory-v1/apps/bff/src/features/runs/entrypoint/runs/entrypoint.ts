@@ -5,7 +5,7 @@ import {
   GetRunToolCalls,
   GetRunTranscripts,
   ListExecutionRuns,
-  type ExecutionTelemetryReader,
+  type RecordedRunLoader,
 } from '@software-factory/execution-telemetry-use-cases'
 import { InvalidRunIdError } from '@software-factory/execution-telemetry-published-language'
 import type { IssueTrackerReader } from '@software-factory/issue-tracking-use-cases'
@@ -21,7 +21,7 @@ import {
 
 /** @riviere-role command-use-case-input */
 export interface RunsEntrypointInput {
-  readonly telemetry: ExecutionTelemetryReader
+  readonly telemetry: RecordedRunLoader
   readonly listEpics: ListEpics
   readonly issueTracker: IssueTrackerReader
 }
