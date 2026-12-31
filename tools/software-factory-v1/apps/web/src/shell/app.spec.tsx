@@ -335,6 +335,26 @@ describe('FactoryApp', () => {
     expect(screen.queryByText(/^AGENT:/)).toBeNull()
   })
 
+  it('reads the boards no second time when the event stream first opens', async () => {
+    const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const listenerRef: { emit?: (eventName: string) => void } = {}
+    const connectedClient = withSubscription(baseClient, (cb) => {
+      listenerRef.emit = cb
+      return () => undefined
+    })
+    vi.spyOn(connectedClient, 'getAllEpicsBoard')
+
+    render(<FactoryApp client={connectedClient} initialEntries={['/']} />)
+    expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
+    const readsBeforeOpen = vi.mocked(connectedClient.getAllEpicsBoard).mock.calls.length
+
+    act(() => {
+      listenerRef.emit?.('connection-restored')
+    })
+
+    expect(connectedClient.getAllEpicsBoard).toHaveBeenCalledTimes(readsBeforeOpen)
+  })
+
   it('reads the boards again when the event stream comes back after a drop', async () => {
     const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
     const listenerRef: { emit?: (eventName: string) => void } = {}

@@ -28,10 +28,11 @@ export interface NodeFsWatcherDependencies {
 }
 
 const DEFAULT_POLL_INTERVAL_MILLISECONDS = 3000
+const DIRECTORY_CHANGE_BURST_MILLISECONDS = 50
 
 /**
  * @riviere-role external-client-service
- * @riviere-role-justification Watches a directory recursively and polls a file timestamp so subscribers receive generic filesystem change events.
+ * @riviere-role-justification Watches a directory recursively and polls a file timestamp so subscribers receive generic filesystem change events. One save touches many files, so directory changes that arrive together are published once.
  */
 export class NodeFsWatcher {
   private readonly listeners = new Set<FilesystemWatchListener>()
@@ -40,6 +41,7 @@ export class NodeFsWatcher {
   private readonly pollIntervalMilliseconds: number
   private directoryWatch: DirectoryWatchHandle | null = null
   private pollTimer: ReturnType<typeof setInterval> | null = null
+  private burstTimer: ReturnType<typeof setTimeout> | null = null
   private polledFileStamp: number | null = null
 
   constructor(
@@ -65,7 +67,7 @@ export class NodeFsWatcher {
     }
     this.polledFileStamp = this.readModificationTime(this.options.polledFilePath)
     this.directoryWatch = this.watchDirectory(this.options.directoryPath, () => {
-      this.publish('directory-changed')
+      this.publishDirectoryChangeAfterBurst()
     })
     this.pollTimer = setInterval(() => {
       this.checkPolledFile()
@@ -86,6 +88,10 @@ export class NodeFsWatcher {
   }
 
   stop(): void {
+    if (this.burstTimer !== null) {
+      clearTimeout(this.burstTimer)
+      this.burstTimer = null
+    }
     if (this.directoryWatch !== null) {
       this.directoryWatch.close()
       this.directoryWatch = null
@@ -94,6 +100,16 @@ export class NodeFsWatcher {
       clearInterval(this.pollTimer)
       this.pollTimer = null
     }
+  }
+
+  private publishDirectoryChangeAfterBurst(): void {
+    if (this.burstTimer !== null) {
+      return
+    }
+    this.burstTimer = setTimeout(() => {
+      this.burstTimer = null
+      this.publish('directory-changed')
+    }, DIRECTORY_CHANGE_BURST_MILLISECONDS)
   }
 
   private publish(event: FilesystemWatchEvent): void {

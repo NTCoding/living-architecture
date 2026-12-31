@@ -1,8 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NodeFsWatcher } from './node-fs-watcher'
+
+const BURST_MILLISECONDS = 50
 
 const directories: string[] = []
 
@@ -12,7 +14,12 @@ function createDirectory(): string {
   return directory
 }
 
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   const directory = directories.pop()
   if (directory === undefined) {
     return
@@ -57,9 +64,47 @@ describe('NodeFsWatcher', () => {
     subject.watcher.start()
 
     subject.triggerDirectoryChange()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
 
     expect(subject.changes).toStrictEqual(['directory-changed'])
     subject.watcher.stop()
+  })
+
+  it('reports a burst of directory changes once', () => {
+    const subject = createFakeWatcher([1])
+    subject.watcher.start()
+
+    subject.triggerDirectoryChange()
+    subject.triggerDirectoryChange()
+    subject.triggerDirectoryChange()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
+
+    expect(subject.changes).toStrictEqual(['directory-changed'])
+    subject.watcher.stop()
+  })
+
+  it('reports a directory change that follows an earlier burst', () => {
+    const subject = createFakeWatcher([1])
+    subject.watcher.start()
+    subject.triggerDirectoryChange()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
+
+    subject.triggerDirectoryChange()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
+
+    expect(subject.changes).toStrictEqual(['directory-changed', 'directory-changed'])
+    subject.watcher.stop()
+  })
+
+  it('reports nothing when it stops before the burst ends', () => {
+    const subject = createFakeWatcher([1])
+    subject.watcher.start()
+
+    subject.triggerDirectoryChange()
+    subject.watcher.stop()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
+
+    expect(subject.changes).toStrictEqual([])
   })
 
   it('reports a file change when the polled file modification time changes', () => {
@@ -109,6 +154,7 @@ describe('NodeFsWatcher', () => {
     subject.watcher.start()
 
     subject.triggerDirectoryChange()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
     subject.watcher.stop()
     subject.watcher.stop()
 
@@ -120,8 +166,11 @@ describe('NodeFsWatcher', () => {
     const received: string[] = []
     const unsubscribe = subject.watcher.subscribe((event) => received.push(event))
     unsubscribe()
+    subject.watcher.start()
 
     subject.triggerDirectoryChange()
+    vi.advanceTimersByTime(BURST_MILLISECONDS)
+    subject.watcher.stop()
 
     expect(received).toStrictEqual([])
   })

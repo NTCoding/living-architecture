@@ -6,34 +6,27 @@ import { parseFactoryServerOptions } from './factory-server-options'
 const LOOPBACK_HOST = '127.0.0.1'
 
 /** @riviere-role main */
-export function startFactoryServer(argv: readonly string[]): {
-  readonly port: number
-  readonly close: () => void
-} {
+export function startFactoryServer(argv: readonly string[]): void {
   const parsed = parseFactoryServerOptions(argv)
   if (!parsed.ok) {
     process.stderr.write(`${parsed.message}\n`)
-    return { port: 0, close: () => undefined }
+    process.exitCode = 1
+    return
   }
+  const address = `http://${LOOPBACK_HOST}:${String(parsed.options.port)}/`
   const running = createFactoryApp(parsed.options)
-  running.watcher.start()
-  running.githubCli?.startPullRequestCacheWarming()
-  const server = serve({
-    fetch: running.app.fetch,
-    port: parsed.options.port,
-    hostname: LOOPBACK_HOST,
-  })
-  return {
-    port: parsed.options.port,
-    close: () => {
-      running.githubCli?.stopPullRequestCacheWarming()
-      running.watcher.stop()
-      server.close()
+  const server = serve(
+    { fetch: running.app.fetch, port: parsed.options.port, hostname: LOOPBACK_HOST },
+    () => {
+      running.watcher.start()
+      running.githubCli?.startPullRequestCacheWarming()
+      process.stdout.write(`Software Factory BFF listening on ${address}\n`)
     },
-  }
+  )
+  server.on('error', (error: Error) => {
+    process.stderr.write(`Software Factory BFF cannot listen on ${address}: ${error.message}\n`)
+    process.exitCode = 1
+  })
 }
 
-const started = startFactoryServer(process.argv.slice(2))
-process.stdout.write(
-  `Software Factory BFF listening on http://${LOOPBACK_HOST}:${String(started.port)}/\n`,
-)
+startFactoryServer(process.argv.slice(2))

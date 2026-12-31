@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -35,12 +36,14 @@ export function FactoryClientProvider({
 }: Readonly<FactoryClientProviderProps>): ReactElement {
   const [refreshTick, setRefreshTick] = useState(0)
   const [serverOffline, setServerOffline] = useState(false)
+  const missedChangesRef = useRef(false)
 
   const notifyMutation = useCallback(() => {
     setRefreshTick((previous) => previous + 1)
   }, [])
 
   const markServerOffline = useCallback(() => {
+    missedChangesRef.current = true
     setServerOffline(true)
   }, [])
 
@@ -54,13 +57,17 @@ export function FactoryClientProvider({
     }
     return client.subscribe((eventName) => {
       if (eventName === 'connection-lost') {
-        setServerOffline(true)
+        markServerOffline()
         return
       }
       setServerOffline(false)
+      if (eventName === 'connection-restored' && !missedChangesRef.current) {
+        return
+      }
+      missedChangesRef.current = false
       setRefreshTick((previous) => previous + 1)
     })
-  }, [client])
+  }, [client, markServerOffline])
 
   const value = useMemo<FactoryRuntimeContextValue>(
     () => ({

@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NodeFsWatcher } from '../../../../infra/external-clients/node-fs-watcher/node-fs-watcher'
 import { streamFactoryEvents } from './entrypoint'
 
 const openWatchers: NodeFsWatcher[] = []
 
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   const watcher = openWatchers.pop()
   if (watcher === undefined) {
     return
@@ -48,6 +53,7 @@ describe('streamFactoryEvents', () => {
       (onAbort) => aborts.push(onAbort),
     )
     subject.change()
+    vi.advanceTimersByTime(50)
     aborts.forEach((onAbort) => {
       onAbort()
     })
