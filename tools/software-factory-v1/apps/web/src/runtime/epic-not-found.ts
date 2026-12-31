@@ -1,5 +1,5 @@
 import { EpicNotFoundError } from '@software-factory/planning-use-cases'
-import { FactoryHttpError, isNotFoundStatus } from './http-factory-parsers'
+import { FactoryHttpError, isNotFoundStatus } from './factory-http-error'
 
 /**
  * A page that names an epic the factory does not hold has no epic to show, which is not a failure to

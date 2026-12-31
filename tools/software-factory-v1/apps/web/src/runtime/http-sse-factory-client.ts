@@ -39,6 +39,9 @@ import {
   parsePlanningStageQuestions,
 } from '@software-factory/planning-published-language'
 import { z } from 'zod'
+import { anchorPayload, threadPath } from './comment-thread-request'
+import { parseSavedDocumentResponse, readConflict } from './document-write-response'
+import { parseEpicWorkspaceResponse } from './epic-workspace-response'
 import { subscribeToFactoryEvents, type EventSourceLike } from './factory-event-stream'
 import type {
   FactoryClient,
@@ -54,20 +57,14 @@ import type {
 import {
   FactoryHttpError,
   FactoryUnreachableError,
-  anchorPayload,
-  answersPath,
   isConflictStatus,
-  parseEpicWorkspaceResponse,
-  parseMilestoneTicketsResponse,
-  parseNotifyAgentResponse,
-  parseRuntimeReportResponse,
-  parseSavedDocumentResponse,
-  readConflict,
   readFailure,
-  threadPath,
   unwrap,
-} from './http-factory-parsers'
+} from './factory-http-error'
+import { parseMilestoneTicketsResponse } from './milestone-tickets-response'
+import { parseNotifyAgentResponse } from './notify-agent-response'
 import { OrderedEpicWrites } from './ordered-epic-writes'
+import { parseRuntimeReportResponse } from './runtime-report-response'
 import {
   StalePageError,
   browserStalePageReloadParts,
@@ -84,6 +81,10 @@ export interface HttpSseFactoryClientOptions {
   readonly baseUrl?: string | undefined
   readonly eventSourceFactory?: ((url: string) => EventSourceLike) | undefined
   readonly stalePageReload?: StalePageReloadParts | undefined
+}
+
+function answersPath(epicSlug: string): string {
+  return `/api/epics/${encodeURIComponent(epicSlug)}/questions/answers`
 }
 
 function answeredWithJson(response: Response): boolean {

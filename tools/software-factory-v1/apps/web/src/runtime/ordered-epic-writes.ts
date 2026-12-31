@@ -1,4 +1,4 @@
-import { isConflictStatus, readFailure } from './http-factory-parsers'
+import { isConflictStatus, readFailure } from './factory-http-error'
 
 const EPIC_CHANGED_CODE = 'epic-changed'
 const SEND_ATTEMPTS = 5

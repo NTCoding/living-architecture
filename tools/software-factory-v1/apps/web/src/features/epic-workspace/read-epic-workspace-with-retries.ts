@@ -1,4 +1,4 @@
-import { FactoryHttpError, FactoryUnreachableError } from '../../runtime/http-factory-parsers'
+import { FactoryHttpError, FactoryUnreachableError } from '../../runtime/factory-http-error'
 import { StalePageError } from '../../runtime/stale-page-reload'
 
 const SERVER_ERROR_STATUS = 500
