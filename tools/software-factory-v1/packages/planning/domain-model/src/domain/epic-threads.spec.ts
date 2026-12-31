@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  AgentEditNotice,
-  AgentEditNoticeNotFoundError,
-  CommentThreadNotFoundError,
-  Epic,
-  PlanningDocumentNotFoundError,
-} from '../index'
+import { CommentThreadNotFoundError, Epic, PlanningDocumentNotFoundError } from '../index'
 
 const ANCHOR = {
   quote: 'collaborative review',
@@ -14,237 +8,179 @@ const ANCHOR = {
   headingPath: '## Product Decision',
 } as const
 
-function must<T>(value: T | undefined, label: string): T {
-  if (value === undefined) {
-    throw new RangeError(`Missing test value: ${label}`)
-  }
-  return value
+function newEpic(): Epic {
+  return Epic.createNew({
+    slug: 'software-factory-ux',
+    code: 'EP-15',
+    title: 'Software Factory UX',
+    summary: 'Collaborative workspace.',
+    nowIso: '2026-11-28T10:00:00.000Z',
+  })
 }
 
-describe('Epic', () => {
-  it('detaches inline comment threads when rewritten markdown removes the anchor quote', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-    const initialRev = must(
-      epic.toDocumentSnapshots().find((doc) => doc.docType === 'prd'),
-      'prd snapshot',
-    ).revision
+function epicWithoutDocuments(): Epic {
+  return Epic.rehydrate({
+    epic: newEpic().toSnapshot(),
+    documents: [],
+    threads: [],
+    agentEdits: [],
+    questions: [],
+    agentRequests: [],
+    loadedRevision: 'rev-1',
+  })
+}
 
-    const firstWrite = epic.writeDocument({
-      docType: 'prd',
-      markdown: 'Enable collaborative review inside workspace.',
-      expectedRevision: initialRev,
-      status: 'draft',
-      nowIso: '2026-11-28T10:01:00.000Z',
-    })
-    const thread = epic.addCommentThread({
-      docType: 'prd',
-      anchor: ANCHOR,
-      body: 'Confirm scope.',
-      author: 'human',
-      nowIso: '2026-11-28T10:02:00.000Z',
-    })
-    epic.addCommentThread({
-      docType: 'architecture',
-      anchor: ANCHOR,
-      body: 'Separate doc thread.',
-      author: 'human',
-      threadId: 'T-CUSTOM',
-      messageId: 'm-custom',
-      nowIso: '2026-11-28T10:02:30.000Z',
-    })
-    const secondWrite = epic.writeDocument({
-      docType: 'prd',
-      markdown: 'Enable collaborative review inside workspace now.',
-      expectedRevision: firstWrite.document.revision,
-      nowIso: '2026-11-28T10:03:00.000Z',
-    })
-    const thirdWrite = epic.writeDocument({
-      docType: 'prd',
-      markdown: 'Completely rewritten text.',
-      expectedRevision: secondWrite.document.revision,
-      nowIso: '2026-11-28T10:04:00.000Z',
-    })
+function revisionOfThePrd(epic: Epic): string {
+  const prd = epic.toDocumentSnapshots().find((document) => document.docType === 'prd')
+  if (prd === undefined) {
+    throw new RangeError('A new epic should hold a prd document.')
+  }
+  return prd.revision
+}
+
+function writePrd(epic: Epic, markdown: string) {
+  return epic.writeDocument({
+    docType: 'prd',
+    markdown,
+    expectedRevision: revisionOfThePrd(epic),
+    status: 'draft',
+    nowIso: '2026-11-28T10:03:00.000Z',
+  })
+}
+
+function commentOnThePrd(epic: Epic) {
+  return epic.addCommentThread({
+    docType: 'prd',
+    anchor: ANCHOR,
+    body: 'Confirm scope.',
+    author: 'human',
+    nowIso: '2026-11-28T10:02:00.000Z',
+  })
+}
+
+function commentOnTheArchitecture(epic: Epic) {
+  return epic.addCommentThread({
+    docType: 'architecture',
+    anchor: ANCHOR,
+    body: 'Separate doc thread.',
+    author: 'human',
+    threadId: 'T-CUSTOM',
+    messageId: 'm-custom',
+    nowIso: '2026-11-28T10:02:30.000Z',
+  })
+}
+
+describe('Epic comment threads', () => {
+  it('detaches a comment on a document when a rewrite removes the words it quotes', () => {
+    const epic = newEpic()
+    writePrd(epic, 'Enable collaborative review inside workspace.')
+    const thread = commentOnThePrd(epic)
+    commentOnTheArchitecture(epic)
+
+    const rewrite = writePrd(epic, 'Completely rewritten text.')
+
+    expect(rewrite.detachedThreadIds).toStrictEqual([thread.id])
+  })
+
+  it('keeps a comment attached when a rewrite keeps the words it quotes', () => {
+    const epic = newEpic()
+    writePrd(epic, 'Enable collaborative review inside workspace.')
+    commentOnThePrd(epic)
+
+    const rewrite = writePrd(epic, 'Enable collaborative review inside workspace now.')
+
+    expect(rewrite.detachedThreadIds).toStrictEqual([])
+  })
+
+  it('has the same comment threads after it is rehydrated', () => {
+    const epic = newEpic()
+    commentOnThePrd(epic)
+    commentOnTheArchitecture(epic)
+
     const rehydrated = Epic.rehydrate({
       epic: epic.toSnapshot(),
       documents: epic.toDocumentSnapshots(),
       threads: epic.toThreadSnapshots(),
-      agentEdits: [
-        ...epic.toAgentEditSnapshots(),
-        AgentEditNotice.fromNewNotice({
-          id: 'E-01',
-          epicSlug: 'software-factory-ux',
-          docType: 'prd',
-          kind: 'applied',
-          summary: 'Seeded notice',
-          nowIso: '2026-11-28T10:00:00.000Z',
-        }).toSnapshot(),
-      ],
-      questions: epic.toQuestionSnapshots(),
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
-
-    expect(thirdWrite.detachedThreadIds).toStrictEqual([thread.id])
-    expect(rehydrated.toThreadSnapshots()).toHaveLength(2)
-    expect(rehydrated.toAgentEditSnapshots()).toHaveLength(1)
-  })
-
-  it('throws PlanningDocumentNotFoundError when mutating a missing document', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-    const emptyEpic = Epic.rehydrate({
-      epic: epic.toSnapshot(),
-      documents: [],
-      threads: [],
       agentEdits: [],
       questions: [],
       agentRequests: [],
       loadedRevision: 'rev-1',
     })
 
-    expect(() =>
-      emptyEpic.writeDocument({
-        docType: 'prd',
-        markdown: '# X',
-        expectedRevision: 'rev',
-        nowIso: '2026-11-28T10:01:00.000Z',
-      }),
-    ).toThrow(PlanningDocumentNotFoundError)
-    expect(() =>
-      emptyEpic.addCommentThread({
-        docType: 'prd',
-        anchor: ANCHOR,
-        body: 'Hi',
-        author: 'human',
-        nowIso: '2026-11-28T10:01:00.000Z',
-      }),
-    ).toThrow(PlanningDocumentNotFoundError)
-    expect(() =>
-      emptyEpic.recordAgentEdit({
-        docType: 'prd',
-        kind: 'applied',
-        summary: 'Edit',
-        nowIso: '2026-11-28T10:01:00.000Z',
-      }),
-    ).toThrow(PlanningDocumentNotFoundError)
+    expect(rehydrated.toThreadSnapshots()).toHaveLength(2)
+    expect(rehydrated.toThreadSnapshots()).toStrictEqual(epic.toThreadSnapshots())
   })
 
-  it('throws CommentThreadNotFoundError when mutating an absent thread', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
+  it('throws PlanningDocumentNotFoundError for a comment on a document it does not have', () => {
+    expect(() => commentOnThePrd(epicWithoutDocuments())).toThrow(PlanningDocumentNotFoundError)
+  })
 
+  it('throws CommentThreadNotFoundError for a reply to a thread it does not have', () => {
     expect(() =>
-      epic.replyToCommentThread({
+      newEpic().replyToCommentThread({
         threadId: 'missing',
         author: 'human',
         body: 'Hi',
         nowIso: '2026-11-28T10:01:00.000Z',
       }),
     ).toThrow(CommentThreadNotFoundError)
+  })
+
+  it('throws CommentThreadNotFoundError when it resolves a thread it does not have', () => {
     expect(() =>
-      epic.resolveCommentThread({ threadId: 'missing', nowIso: '2026-11-28T10:01:00.000Z' }),
-    ).toThrow(CommentThreadNotFoundError)
-    expect(() =>
-      epic.reopenCommentThread({ threadId: 'missing', nowIso: '2026-11-28T10:01:00.000Z' }),
+      newEpic().resolveCommentThread({
+        threadId: 'missing',
+        nowIso: '2026-11-28T10:01:00.000Z',
+      }),
     ).toThrow(CommentThreadNotFoundError)
   })
 
-  it('throws AgentEditNoticeNotFoundError when acknowledging an absent notice', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-
-    expect(() => epic.acknowledgeAgentEdit({ noticeId: 'missing' })).toThrow(
-      AgentEditNoticeNotFoundError,
-    )
+  it('throws CommentThreadNotFoundError when it reopens a thread it does not have', () => {
+    expect(() =>
+      newEpic().reopenCommentThread({ threadId: 'missing', nowIso: '2026-11-28T10:01:00.000Z' }),
+    ).toThrow(CommentThreadNotFoundError)
   })
 
-  it('transitions comment thread state across reply, resolve, reopen calls', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-    const thread = epic.addCommentThread({
-      docType: 'prd',
-      anchor: ANCHOR,
-      body: 'Question',
-      author: 'human',
-      nowIso: '2026-11-28T10:01:00.000Z',
-    })
-    epic.addCommentThread({
-      docType: 'prd',
-      anchor: ANCHOR,
-      body: 'Second thread',
-      author: 'human',
-      threadId: 'T-02',
-      nowIso: '2026-11-28T10:01:30.000Z',
-    })
+  it('adds a reply after the messages of the thread it answers', () => {
+    const epic = newEpic()
+    const thread = commentOnThePrd(epic)
+    commentOnTheArchitecture(epic)
+
     const replied = epic.replyToCommentThread({
       threadId: thread.id,
       author: 'agent',
       body: 'Answer',
-      nowIso: '2026-11-28T10:02:00.000Z',
+      nowIso: '2026-11-28T10:03:00.000Z',
     })
+
+    expect(replied.messages.map((message) => message.body)).toStrictEqual([
+      'Confirm scope.',
+      'Answer',
+    ])
+  })
+
+  it('marks an open thread resolved when it resolves the thread', () => {
+    const epic = newEpic()
+    const thread = commentOnThePrd(epic)
+
     const resolved = epic.resolveCommentThread({
       threadId: thread.id,
       nowIso: '2026-11-28T10:03:00.000Z',
     })
+
+    expect(resolved.status).toBe('resolved')
+  })
+
+  it('marks a resolved thread open when it reopens the thread', () => {
+    const epic = newEpic()
+    const thread = commentOnThePrd(epic)
+    epic.resolveCommentThread({ threadId: thread.id, nowIso: '2026-11-28T10:03:00.000Z' })
+
     const reopened = epic.reopenCommentThread({
       threadId: thread.id,
       nowIso: '2026-11-28T10:04:00.000Z',
     })
 
-    expect(replied.messages).toHaveLength(2)
-    expect(resolved.status).toBe('resolved')
     expect(reopened.status).toBe('open')
-  })
-
-  it('acknowledges recorded agent edit notices on the epic', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-    const notice = epic.recordAgentEdit({
-      docType: 'prd',
-      kind: 'applied',
-      summary: 'Synced section',
-      nowIso: '2026-11-28T10:05:00.000Z',
-    })
-    epic.recordAgentEdit({
-      docType: 'prd',
-      kind: 'proposed',
-      summary: 'Second notice',
-      noticeId: 'E-SECOND',
-      nowIso: '2026-11-28T10:05:30.000Z',
-    })
-    const acked = epic.acknowledgeAgentEdit({ noticeId: notice.id })
-
-    expect(acked.acknowledged).toBe(true)
   })
 })

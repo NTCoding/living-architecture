@@ -24,14 +24,14 @@ afterEach(async () => {
   )
 })
 
-describe('git-prd-agent-requests-file', () => {
-  it('returns no requests when the epic holds no agent requests file', async () => {
+describe('readGitPrdAgentRequestsFile', () => {
+  it('returns no requests for an epic that has no agent requests file', async () => {
     const directory = await createEpicDirectory()
 
     expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual([])
   })
 
-  it('parses job alongside stage for each waiting request entry', async () => {
+  it('returns every waiting request of the file', async () => {
     const directory = await createEpicDirectory()
     await writeFile(
       join(directory, 'agent-requests.yml'),
@@ -42,28 +42,6 @@ describe('git-prd-agent-requests-file', () => {
       { job: 'answers-sent', stage: 'prd' },
       { job: 'comment-raised', stage: 'prd' },
     ])
-  })
-
-  it('writes an epic with no waiting request as an empty list', async () => {
-    const directory = await createEpicDirectory()
-
-    await writeGitPrdAgentRequestsFile(directory, [])
-
-    expect(await readFile(join(directory, 'agent-requests.yml'), 'utf8')).toBe('requests: []\n')
-  })
-
-  it('round-trips written agent requests intact across reload', async () => {
-    const directory = await createEpicDirectory()
-    const requests = [
-      { job: 'answers-sent', stage: 'prd' },
-      { job: 'agent-notified', stage: 'architecture' },
-    ] as const
-
-    await writeGitPrdAgentRequestsFile(directory, [])
-
-    expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual([])
-    await writeGitPrdAgentRequestsFile(directory, requests)
-    expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual(requests)
   })
 
   it('refuses an agent requests file that is not YAML', async () => {
@@ -87,7 +65,7 @@ describe('git-prd-agent-requests-file', () => {
     )
   })
 
-  it('normalizes legacy approval-split stage names onto a single stage', async () => {
+  it('reads the legacy stage architecture-approval as architecture', async () => {
     const directory = await createEpicDirectory()
     await writeFile(
       join(directory, 'agent-requests.yml'),
@@ -118,5 +96,36 @@ describe('git-prd-agent-requests-file', () => {
     await expect(readGitPrdAgentRequestsFile(directory)).rejects.toBeInstanceOf(
       GitPrdFileContentError,
     )
+  })
+})
+
+describe('writeGitPrdAgentRequestsFile', () => {
+  it('writes an empty list for an epic that has no waiting request', async () => {
+    const directory = await createEpicDirectory()
+
+    await writeGitPrdAgentRequestsFile(directory, [])
+
+    expect(await readFile(join(directory, 'agent-requests.yml'), 'utf8')).toBe('requests: []\n')
+  })
+
+  it('writes an empty list that is read back as no requests', async () => {
+    const directory = await createEpicDirectory()
+
+    await writeGitPrdAgentRequestsFile(directory, [])
+
+    expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual([])
+  })
+
+  it('writes requests that are read back unchanged', async () => {
+    const directory = await createEpicDirectory()
+    const requests = [
+      { job: 'answers-sent', stage: 'prd' },
+      { job: 'agent-notified', stage: 'architecture' },
+    ] as const
+    await writeGitPrdAgentRequestsFile(directory, [])
+
+    await writeGitPrdAgentRequestsFile(directory, requests)
+
+    expect(await readGitPrdAgentRequestsFile(directory)).toStrictEqual(requests)
   })
 })

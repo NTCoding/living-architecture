@@ -22,7 +22,7 @@ function threadOn(quote: string): CommentThread {
 }
 
 describe('CommentThread', () => {
-  it('returns the same detached instance when markdown remains unmatched', () => {
+  it('returns the same detached thread when the document still lacks the words it quotes', () => {
     const thread = CommentThread.fromNewThread({
       id: 'T-01',
       epicSlug: 'software-factory-ux',

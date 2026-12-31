@@ -8,7 +8,7 @@ import {
 } from '../../../index'
 
 describe('CompleteAgentRequest', () => {
-  it('removes a matching pending agent request from the epic', async () => {
+  it('removes the request from the epic', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     await new NotifyAgentOfDocumentEdits(epics).execute({
       epicSlug: 'software-factory-ux',
@@ -24,7 +24,7 @@ describe('CompleteAgentRequest', () => {
     expect(completed.agentRequests).toStrictEqual([])
   })
 
-  it('throws AgentRequestNotFoundError when completing a non-matching request job', async () => {
+  it('throws AgentRequestNotFoundError for a job the epic has no request for', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     await new NotifyAgentOfDocumentEdits(epics).execute({
       epicSlug: 'software-factory-ux',
@@ -40,7 +40,7 @@ describe('CompleteAgentRequest', () => {
     ).rejects.toThrow(AgentRequestNotFoundError)
   })
 
-  it('refuses to complete an already completed request twice', async () => {
+  it('throws AgentRequestNotFoundError for a request that is already completed', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     await new NotifyAgentOfDocumentEdits(epics).execute({
       epicSlug: 'software-factory-ux',

@@ -1,77 +1,50 @@
 import { describe, expect, it } from 'vitest'
-import {
-  Epic,
-  PlanningQuestionNotFoundError,
-  PlanningStageQuestionsNotFoundError,
-  QuestionRoundSizeError,
-  StageQuestions,
-} from '../index'
-
-const EPIC = {
-  slug: 'software-factory-ux',
-  code: 'EP-15',
-  title: 'Software Factory UX',
-  summary: 'Collaborative workspace.',
-  stage: 'problem-definition',
-  archiveState: 'active',
-  githubIssueNumbers: [],
-  updatedAt: '2026-11-28T10:00:00.000Z',
-} as const
+import { PlanningQuestionNotFoundError, QuestionRoundSizeError, StageQuestions } from '../index'
+import { PROBLEM_DEFINITION_QUESTIONS } from './__fixtures__/problem-definition-questions'
 
 function buildStageQuestions(): StageQuestions {
-  return StageQuestions.fromSnapshot({
-    epicSlug: 'software-factory-ux',
-    stage: 'problem-definition',
-    updatedAt: '2026-11-28T10:00:00.000Z',
-    firstAttempt: {
-      title: 'Three options I would try, from “It costs a day”',
-      lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
-    },
-    questions: [
-      {
-        id: 'q-who',
-        round: 1,
-        question: 'Who has the problem?',
-        why: 'It decides the scope.',
-        options: [{ label: 'Maintainers', detail: 'People who own two repositories.' }],
-      },
-      {
-        id: 'q-why',
-        round: 1,
-        question: 'Why does it matter?',
-        answer: 'It costs a day.',
-        answeredAt: '2026-11-28T09:00:00.000Z',
-      },
-    ],
-  })
+  return StageQuestions.fromSnapshot(PROBLEM_DEFINITION_QUESTIONS)
 }
 
-function buildEpicWithQuestions(): Epic {
-  return Epic.rehydrate({
-    epic: EPIC,
-    documents: [],
-    threads: [],
-    agentEdits: [],
-    questions: [buildStageQuestions().toSnapshot()],
-    agentRequests: [],
-    loadedRevision: 'rev-1',
-  })
-}
+const ANSWERS_TO_THE_WHOLE_ROUND = {
+  answers: [
+    { questionId: 'q-who', answer: 'Maintainers.' },
+    { questionId: 'q-why', answer: 'It costs two days.' },
+  ],
+  nowIso: '2026-11-28T11:00:00.000Z',
+} as const
+
+const ANSWERS_WITH_AN_UNKNOWN_QUESTION = {
+  answers: [
+    { questionId: 'q-who', answer: 'Maintainers.' },
+    { questionId: 'q-nope', answer: 'x' },
+  ],
+  nowIso: '2026-11-28T11:00:00.000Z',
+} as const
 
 describe('StageQuestions', () => {
-  it('answers every question of the round with the one timestamp it was sent at', () => {
-    const sent = buildStageQuestions().sendAnswers({
-      answers: [
-        { questionId: 'q-who', answer: 'Maintainers.' },
-        { questionId: 'q-why', answer: 'It costs two days.' },
-      ],
-      nowIso: '2026-11-28T11:00:00.000Z',
-    })
+  it('names the stage it was read for', () => {
+    expect(buildStageQuestions().stage).toBe('problem-definition')
+  })
+
+  it('counts the questions that are still unanswered', () => {
+    expect(buildStageQuestions().unansweredCount()).toBe(1)
+  })
+})
+
+describe('StageQuestions.sendAnswers', () => {
+  it('stores the answer to every question of the round', () => {
+    const sent = buildStageQuestions().sendAnswers(ANSWERS_TO_THE_WHOLE_ROUND)
 
     expect(sent.toSnapshot().questions.map((question) => question.answer)).toStrictEqual([
       'Maintainers.',
       'It costs two days.',
     ])
+  })
+
+  it('stamps every answer with the moment the round was sent', () => {
+    const sent = buildStageQuestions().sendAnswers(ANSWERS_TO_THE_WHOLE_ROUND)
+
     expect(sent.toSnapshot().questions.map((question) => question.answeredAt)).toStrictEqual([
       '2026-11-28T11:00:00.000Z',
       '2026-11-28T11:00:00.000Z',
@@ -79,7 +52,32 @@ describe('StageQuestions', () => {
     expect(sent.toSnapshot().updatedAt).toBe('2026-11-28T11:00:00.000Z')
   })
 
-  it('leaves the questions it came from unchanged', () => {
+  it('leaves no question unanswered once the last open question is answered', () => {
+    const sent = buildStageQuestions().sendAnswers({
+      answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
+      nowIso: '2026-11-28T11:00:00.000Z',
+    })
+
+    expect(sent.unansweredCount()).toBe(0)
+  })
+
+  it('throws PlanningQuestionNotFoundError for an answer to a question it does not have', () => {
+    expect(() => buildStageQuestions().sendAnswers(ANSWERS_WITH_AN_UNKNOWN_QUESTION)).toThrow(
+      PlanningQuestionNotFoundError,
+    )
+  })
+
+  it('stores no answer of a round that names a question it does not have', () => {
+    const questions = buildStageQuestions()
+
+    expect(() => questions.sendAnswers(ANSWERS_WITH_AN_UNKNOWN_QUESTION)).toThrow(
+      PlanningQuestionNotFoundError,
+    )
+
+    expect(questions.unansweredCount()).toBe(1)
+  })
+
+  it('leaves the questions it was sent from unchanged', () => {
     const questions = buildStageQuestions()
 
     questions.sendAnswers({
@@ -91,20 +89,7 @@ describe('StageQuestions', () => {
     expect(questions.toSnapshot().updatedAt).toBe('2026-11-28T10:00:00.000Z')
   })
 
-  it('counts the questions the round still leaves unanswered', () => {
-    const questions = buildStageQuestions()
-    expect(questions.stage).toBe('problem-definition')
-    expect(questions.unansweredCount()).toBe(1)
-
-    const sent = questions.sendAnswers({
-      answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
-      nowIso: '2026-11-28T11:00:00.000Z',
-    })
-
-    expect(sent.unansweredCount()).toBe(0)
-  })
-
-  it('preserves question text, rationale, with option metadata when answering', () => {
+  it('changes only the answer of a question and the time it was answered', () => {
     const sent = buildStageQuestions().sendAnswers({
       answers: [{ questionId: 'q-who', answer: 'Both of us.' }],
       nowIso: '2026-11-28T11:00:00.000Z',
@@ -121,7 +106,7 @@ describe('StageQuestions', () => {
     })
   })
 
-  it('keeps the first attempt it showed when it answers', () => {
+  it('keeps the first attempt of the agent when a question is answered', () => {
     const sent = buildStageQuestions().sendAnswers({
       answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
       nowIso: '2026-11-28T11:00:00.000Z',
@@ -131,21 +116,6 @@ describe('StageQuestions', () => {
       title: 'Three options I would try, from “It costs a day”',
       lines: ['Show it where the person looks.', 'Say it once, when it changes.'],
     })
-  })
-
-  it('refuses a round that holds a question id it does not hold', () => {
-    const questions = buildStageQuestions()
-
-    expect(() =>
-      questions.sendAnswers({
-        answers: [
-          { questionId: 'q-who', answer: 'Maintainers.' },
-          { questionId: 'q-nope', answer: 'x' },
-        ],
-        nowIso: '2026-11-28T11:00:00.000Z',
-      }),
-    ).toThrow(PlanningQuestionNotFoundError)
-    expect(questions.unansweredCount()).toBe(1)
   })
 })
 
@@ -158,19 +128,34 @@ function openingRound(idPrefix: string) {
 }
 
 describe('StageQuestions.parsePublishedRound', () => {
-  it('holds the four questions a stage opens on, whatever else the round was sent with', () => {
+  const OPENING_ROUND_WITH_A_FOLLOW_UP = [
+    ...openingRound('q'),
+    { id: 'q-follow-up', round: 2, question: 'And then?' },
+  ]
+
+  it('accepts an opening round of four questions followed by a second round', () => {
     const published = StageQuestions.parsePublishedRound({
       epicSlug: 'software-factory-ux',
       stage: 'problem-definition',
-      questions: [...openingRound('q'), { id: 'q-follow-up', round: 2, question: 'And then?' }],
+      questions: OPENING_ROUND_WITH_A_FOLLOW_UP,
       nowIso: '2026-11-28T10:00:00.000Z',
     })
 
     expect(published.toSnapshot().questions).toHaveLength(5)
+  })
+
+  it('stamps the questions with the moment they were published', () => {
+    const published = StageQuestions.parsePublishedRound({
+      epicSlug: 'software-factory-ux',
+      stage: 'problem-definition',
+      questions: OPENING_ROUND_WITH_A_FOLLOW_UP,
+      nowIso: '2026-11-28T10:00:00.000Z',
+    })
+
     expect(published.toSnapshot().updatedAt).toBe('2026-11-28T10:00:00.000Z')
   })
 
-  it('refuses a round that opens on fewer than four questions', () => {
+  it('refuses an opening round of three questions', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',
@@ -181,7 +166,7 @@ describe('StageQuestions.parsePublishedRound', () => {
     ).toThrow(QuestionRoundSizeError)
   })
 
-  it('names stage, round number, with question count when opening round size is invalid', () => {
+  it('says how many questions an opening round of five holds and how many it needs', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',
@@ -192,7 +177,7 @@ describe('StageQuestions.parsePublishedRound', () => {
     ).toThrow("A stage opens on 4 questions, and round 1 of 'problem-definition' holds 5.")
   })
 
-  it('refuses a follow-up round published without the round it follows up on', () => {
+  it('refuses a second round that is published without the opening round', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',
@@ -201,112 +186,5 @@ describe('StageQuestions.parsePublishedRound', () => {
         nowIso: '2026-11-28T10:00:00.000Z',
       }),
     ).toThrow(QuestionRoundSizeError)
-  })
-})
-
-describe('Epic.sendStageAnswers', () => {
-  it('records answers on the matching stage question set returning updated snapshot', () => {
-    const epic = buildEpicWithQuestions()
-
-    const sent = epic.sendStageAnswers({
-      stage: 'problem-definition',
-      answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
-      nowIso: '2026-11-28T11:00:00.000Z',
-    })
-
-    expect(sent.questions[0]?.answer).toBe('Maintainers.')
-    expect(epic.toQuestionSnapshots()[0]?.questions[0]?.answer).toBe('Maintainers.')
-  })
-
-  it('stamps both question set alongside epic snapshot updatedAt with send timestamp', () => {
-    const epic = buildEpicWithQuestions()
-
-    epic.sendStageAnswers({
-      stage: 'problem-definition',
-      answers: [{ questionId: 'q-who', answer: 'Maintainers.' }],
-      nowIso: '2026-11-28T11:00:00.000Z',
-    })
-
-    expect(epic.toQuestionSnapshots()[0]?.updatedAt).toBe('2026-11-28T11:00:00.000Z')
-    expect(epic.toSnapshot().updatedAt).toBe('2026-11-28T11:00:00.000Z')
-  })
-
-  it('leaves the other stages alone when a round is sent', () => {
-    const epic = Epic.rehydrate({
-      epic: EPIC,
-      documents: [],
-      threads: [],
-      agentEdits: [],
-      questions: [
-        buildStageQuestions().toSnapshot(),
-        {
-          epicSlug: 'software-factory-ux',
-          stage: 'prd',
-          updatedAt: '2026-11-28T10:00:00.000Z',
-          questions: [{ id: 'q-goal', round: 1, question: 'What is the goal?' }],
-        },
-      ],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
-
-    epic.sendStageAnswers({
-      stage: 'prd',
-      answers: [{ questionId: 'q-goal', answer: 'A workspace.' }],
-      nowIso: '2026-11-28T11:00:00.000Z',
-    })
-
-    expect(epic.toQuestionSnapshots()[0]?.updatedAt).toBe('2026-11-28T10:00:00.000Z')
-    expect(epic.toQuestionSnapshots()[1]?.questions[0]?.answer).toBe('A workspace.')
-  })
-
-  it('refuses a question that the stage it is sent to does not hold', () => {
-    const epic = buildEpicWithQuestions()
-
-    expect(() =>
-      epic.sendStageAnswers({
-        stage: 'problem-definition',
-        answers: [{ questionId: 'q-nope', answer: 'x' }],
-        nowIso: '2026-11-28T11:00:00.000Z',
-      }),
-    ).toThrow(PlanningQuestionNotFoundError)
-  })
-
-  it('refuses a stage that asks no questions', () => {
-    const epic = buildEpicWithQuestions()
-
-    expect(() =>
-      epic.sendStageAnswers({
-        stage: 'prd',
-        answers: [{ questionId: 'q-who', answer: 'x' }],
-        nowIso: '2026-11-28T11:00:00.000Z',
-      }),
-    ).toThrow(PlanningStageQuestionsNotFoundError)
-  })
-
-  it('retires question rounds for stages producing the written document while keeping remaining stages', () => {
-    const epic = Epic.rehydrate({
-      epic: EPIC,
-      documents: [],
-      threads: [],
-      agentEdits: [],
-      questions: [
-        buildStageQuestions().toSnapshot(),
-        {
-          epicSlug: 'software-factory-ux',
-          stage: 'dogfooding',
-          updatedAt: '2026-11-28T10:00:00.000Z',
-          questions: [{ id: 'q-first-run', round: 1, question: 'What will you run first?' }],
-        },
-      ],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
-
-    epic.retireQuestionsForDocument('problem-definition')
-
-    expect(epic.toQuestionSnapshots().map((questions) => questions.stage)).toStrictEqual([
-      'dogfooding',
-    ])
   })
 })

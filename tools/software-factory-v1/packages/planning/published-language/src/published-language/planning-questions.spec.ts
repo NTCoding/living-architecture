@@ -24,15 +24,24 @@ const QUESTIONS = {
 }
 
 describe('parsePlanningStageQuestions', () => {
-  it('parses answered alongside unanswered stage questions', () => {
+  it('parses the options of a question', () => {
     const parsed = parsePlanningStageQuestions(QUESTIONS)
 
-    expect(parsed.success).toBe(true)
-    expect(parsed.success && parsed.data.questions).toHaveLength(2)
     expect(parsed.success && parsed.data.questions[0]?.options?.[0]?.label).toBe('The maintainer')
+  })
+
+  it('parses the answer of an answered question', () => {
+    const parsed = parsePlanningStageQuestions(QUESTIONS)
+
     expect(parsed.success && parsed.data.questions[1]?.answer).toBe(
       'Planning state lives in files only a command can read.',
     )
+  })
+
+  it('parses every question of the stage', () => {
+    const parsed = parsePlanningStageQuestions(QUESTIONS)
+
+    expect(parsed.success && parsed.data.questions).toHaveLength(2)
   })
 
   it('parses the first attempt the agent shows above a stage’s questions', () => {
@@ -70,7 +79,9 @@ describe('parsePlanningStageQuestions', () => {
 
     expect(parsed.success).toBe(false)
   })
+})
 
+describe('parsePlanningQuestion', () => {
   it('rejects a question with no text', () => {
     const parsed = parsePlanningQuestion({ id: 'Q1', round: 1, question: '' })
 
@@ -83,11 +94,23 @@ describe('parsePlanningStageQuestions', () => {
     expect(parsed.success).toBe(false)
   })
 
-  it('parses an unasked question omitting options plus answer', () => {
+  it('parses a question that has no options', () => {
     const parsed = parsePlanningQuestion({ id: 'Q1', round: 2, question: 'Why does it matter?' })
 
+    expect(parsed.success).toBe(true)
     expect(parsed.success && parsed.data.options).toBeUndefined()
+  })
+
+  it('parses a question that has no answer', () => {
+    const parsed = parsePlanningQuestion({ id: 'Q1', round: 2, question: 'Why does it matter?' })
+
+    expect(parsed.success).toBe(true)
     expect(parsed.success && parsed.data.answer).toBeUndefined()
+  })
+
+  it('parses the round a question was asked in', () => {
+    const parsed = parsePlanningQuestion({ id: 'Q1', round: 2, question: 'Why does it matter?' })
+
     expect(parsed.success && parsed.data.round).toBe(2)
   })
 })

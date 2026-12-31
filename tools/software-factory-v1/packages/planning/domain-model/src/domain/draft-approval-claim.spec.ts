@@ -4,7 +4,7 @@ import { DraftClaimsApprovalError, DraftMarkdown } from '../index'
 const DOCUMENT_TYPE = 'problem-definition'
 
 describe('DraftMarkdown', () => {
-  it('throws DraftClaimsApprovalError quoting the opening line that claims approval', () => {
+  it('throws DraftClaimsApprovalError with the opening line that claims approval', () => {
     const markdown = [
       '# Problem Definition: Waiting on me',
       '',
@@ -30,13 +30,13 @@ describe('DraftMarkdown', () => {
     }).toThrow(DraftClaimsApprovalError)
   })
 
-  it('reads the whole draft for the claim when it holds no section at all', () => {
+  it('throws DraftClaimsApprovalError for a claim in a draft that has no section', () => {
     expect(() => {
       DraftMarkdown.fromText(DOCUMENT_TYPE, '# Problem Definition\n\n**Status:** Approved\n')
     }).toThrow(DraftClaimsApprovalError)
   })
 
-  it('reads the claim across the windows line endings a writer may send', () => {
+  it('throws DraftClaimsApprovalError for a claim in a draft with Windows line endings', () => {
     expect(() => {
       DraftMarkdown.fromText(
         DOCUMENT_TYPE,
@@ -45,13 +45,13 @@ describe('DraftMarkdown', () => {
     }).toThrow(DraftClaimsApprovalError)
   })
 
-  it('leaves a claim a document writes below its first section to the section', () => {
+  it('accepts a draft that claims approval below its first section heading', () => {
     const text = ['# Problem Definition', '', '## Decision', '', '**Status:** Approved'].join('\n')
 
     expect(DraftMarkdown.fromText(DOCUMENT_TYPE, text).toString()).toBe(text)
   })
 
-  it('accepts a draft whose opening block only says what the document is', () => {
+  it('accepts a draft whose opening lines say it is a draft', () => {
     const text = ['# Problem Definition', '', '**Status:** draft', '', '## Who'].join('\n')
 
     expect(DraftMarkdown.fromText(DOCUMENT_TYPE, text).toString()).toBe(text)

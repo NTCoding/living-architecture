@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AgentEditNotice } from '../index'
 
 describe('AgentEditNotice', () => {
-  it('marks an edit notice acknowledged idempotently', () => {
+  it('stays acknowledged when it is acknowledged a second time', () => {
     const notice = AgentEditNotice.fromNewNotice({
       id: 'E-01',
       epicSlug: 'software-factory-ux',

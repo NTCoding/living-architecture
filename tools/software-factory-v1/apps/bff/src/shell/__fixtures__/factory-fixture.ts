@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { onTestFinished } from 'vitest'
 import type { z } from 'zod'
 import type { EpicSnapshot } from '@software-factory/planning-published-language'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
@@ -66,6 +67,14 @@ export async function createFactoryFixture(readOnly = false): Promise<FactoryFix
 export function removeFactoryFixture(fixture: FactoryFixture): void {
   fixture.running.watcher.stop()
   rmSync(fixture.directory, { recursive: true, force: true })
+}
+
+export async function openFactoryFixture(readOnly = false): Promise<FactoryFixture> {
+  const fixture = await createFactoryFixture(readOnly)
+  onTestFinished(() => {
+    removeFactoryFixture(fixture)
+  })
+  return fixture
 }
 
 export function canonicalEpic(slug: string): EpicSnapshot {

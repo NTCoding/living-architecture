@@ -14,16 +14,41 @@ function must<T>(value: T | undefined, label: string): T {
   return value
 }
 
+function clientWithAnswersSentFor(slug: string): InMemoryPlanningStorageClient {
+  return new InMemoryPlanningStorageClient({
+    ...createCanonicalPlanningFixtures(),
+    agentRequests: { [slug]: [{ job: 'answers-sent', stage: 'architecture' }] },
+  })
+}
+
 describe('InMemoryPlanningStorageClient', () => {
-  it('lists canonical fixture records by default returning null for missing slugs', async () => {
-    const client = new InMemoryPlanningStorageClient()
-    const records = await client.listEpicRecords()
+  it('lists the epics of the canonical fixtures when it is given no epics', async () => {
+    const records = await new InMemoryPlanningStorageClient().listEpicRecords()
 
     expect(records.length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('returns null for an epic that does not exist', async () => {
+    const client = new InMemoryPlanningStorageClient()
+
     expect(await client.getEpicRecord('missing-slug')).toBeNull()
   })
 
-  it('throws StorageDuplicateEpicError when creating an already existing epic record', async () => {
+  it('returns the agent requests it was given for an epic', async () => {
+    const client = clientWithAnswersSentFor('eclair-filters')
+
+    expect((await client.getEpicRecord('eclair-filters'))?.agentRequests).toStrictEqual([
+      { job: 'answers-sent', stage: 'architecture' },
+    ])
+  })
+
+  it('returns no agent requests for an epic it was given none for', async () => {
+    const client = clientWithAnswersSentFor('eclair-filters')
+
+    expect((await client.getEpicRecord('software-factory-ux'))?.agentRequests).toStrictEqual([])
+  })
+
+  it('throws StorageDuplicateEpicError when it creates an epic that already exists', async () => {
     const client = new InMemoryPlanningStorageClient()
     const first = must((await client.listEpicRecords())[0], 'first record')
 
@@ -32,7 +57,7 @@ describe('InMemoryPlanningStorageClient', () => {
     )
   })
 
-  it('throws StorageRevisionConflictError when saving with stale document revision', async () => {
+  it('throws StorageRevisionConflictError when the expected document revision is stale', async () => {
     const client = new InMemoryPlanningStorageClient()
     const first = must((await client.listEpicRecords())[0], 'first record')
     const doc = must(first.documents[0], 'first doc')
@@ -44,20 +69,5 @@ describe('InMemoryPlanningStorageClient', () => {
         expectedDocumentRevisions: new Map([[doc.docType, 'wrong-revision']]),
       }),
     ).rejects.toThrow(StorageRevisionConflictError)
-  })
-
-  it('exposes seeded agent requests keyed by epic slug', async () => {
-    const seed = createCanonicalPlanningFixtures()
-    const client = new InMemoryPlanningStorageClient({
-      ...seed,
-      agentRequests: {
-        'eclair-filters': [{ job: 'answers-sent', stage: 'architecture' }],
-      },
-    })
-
-    expect((await client.getEpicRecord('eclair-filters'))?.agentRequests).toStrictEqual([
-      { job: 'answers-sent', stage: 'architecture' },
-    ])
-    expect((await client.getEpicRecord('software-factory-ux'))?.agentRequests).toStrictEqual([])
   })
 })

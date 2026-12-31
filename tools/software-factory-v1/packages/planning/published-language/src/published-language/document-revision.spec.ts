@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DocumentRevision, InvalidPlanningIdentifierError } from '../index'
 
 describe('DocumentRevision', () => {
-  it('computes SHA-256 hashes matching Node crypto', () => {
+  it('computes the same SHA-256 hash as Node crypto', () => {
     const samples = ['', '# Title\n\nBody with UTF-8: Rivière 🚀', 'a'.repeat(120)]
     for (const sample of samples) {
       const expected = createHash('sha256').update(sample, 'utf8').digest('hex')
@@ -11,16 +11,20 @@ describe('DocumentRevision', () => {
     }
   })
 
-  it('treats uppercase equivalent SHA-256 digests as equal', () => {
-    const revA = DocumentRevision.fromContent('# Hello')
-    const revB = DocumentRevision.parse(revA.toString().toUpperCase())
-    const revC = DocumentRevision.fromContent('# World')
+  it('equals the same SHA-256 digest written in uppercase', () => {
+    const revision = DocumentRevision.fromContent('# Hello')
+    const uppercase = DocumentRevision.parse(revision.toString().toUpperCase())
 
-    expect(revA.equals(revB)).toBe(true)
-    expect(revA.equals(revC)).toBe(false)
+    expect(revision.equals(uppercase)).toBe(true)
   })
 
-  it('rejects malformed revision strings', () => {
+  it('differs from the revision of other content', () => {
+    const revision = DocumentRevision.fromContent('# Hello')
+
+    expect(revision.equals(DocumentRevision.fromContent('# World'))).toBe(false)
+  })
+
+  it('rejects a revision that is not a SHA-256 digest', () => {
     expect(() => DocumentRevision.parse('not-a-sha')).toThrow(InvalidPlanningIdentifierError)
     expect(() => DocumentRevision.parse('not-a-sha')).toThrow('Invalid document revision')
   })

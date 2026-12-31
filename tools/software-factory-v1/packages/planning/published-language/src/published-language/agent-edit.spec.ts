@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AGENT_EDIT_KINDS, parseAgentEditNoticeSnapshot } from '../index'
 
 describe('AgentEditNoticeSnapshot', () => {
-  it('exposes applied alongside proposed agent edit kinds', () => {
+  it('has the edit kinds applied, proposed', () => {
     expect(AGENT_EDIT_KINDS).toStrictEqual(['applied', 'proposed'])
   })
 

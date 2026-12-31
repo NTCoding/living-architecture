@@ -2,10 +2,13 @@ import { DraftClaimsApprovalError } from '@software-factory/planning-domain-mode
 import { describe, expect, it } from 'vitest'
 import {
   EpicRepository,
+  EpicWorkspaceLoader,
+  GetEpicWorkspace,
   InMemoryPlanningStorageClient,
   PlanningDocumentLoader,
   ReadPlanningDocument,
   WritePlanningDocument,
+  type WritePlanningDocumentInput,
 } from '../../../index'
 
 const EPIC_SLUG = 'cross-repo-graph-linking'
@@ -15,76 +18,101 @@ function setupStack() {
   return {
     epics: new EpicRepository(storage),
     documentLoader: new PlanningDocumentLoader(storage),
+    workspaceLoader: new EpicWorkspaceLoader(storage),
   }
 }
 
+const DRAFT_THAT_CLAIMS_APPROVAL = [
+  '# Problem Definition: Waiting on me',
+  '',
+  '**Status:** Approved',
+  '',
+  '## Who',
+  '',
+  'Maintainers.',
+].join('\n')
+
+const DRAFT = ['# Problem Definition: Cross-Repo Graph Linking', '', '## Who'].join('\n')
+
+async function readTheProblemDefinition(documentLoader: PlanningDocumentLoader) {
+  const { document } = await new ReadPlanningDocument(documentLoader).execute({
+    epicSlug: EPIC_SLUG,
+    docType: 'problem-definition',
+  })
+  return document
+}
+
+async function writeTheProblemDefinition(
+  { epics, documentLoader }: ReturnType<typeof setupStack>,
+  markdown: string,
+  options: Pick<WritePlanningDocumentInput, 'status' | 'nowIso'> = {
+    status: 'draft',
+    nowIso: '2026-11-30T09:10:00.000Z',
+  },
+) {
+  const { revision } = await readTheProblemDefinition(documentLoader)
+  return new WritePlanningDocument(epics).execute({
+    epicSlug: EPIC_SLUG,
+    docType: 'problem-definition',
+    markdown,
+    expectedRevision: revision,
+    ...options,
+  })
+}
+
 describe('WritePlanningDocument', () => {
-  it('refuses a draft whose opening lines declare it approved', async () => {
-    const { epics, documentLoader } = setupStack()
-    const unwritten = await new ReadPlanningDocument(documentLoader).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-    })
+  it('throws DraftClaimsApprovalError for a draft that says it is approved', async () => {
+    const stack = setupStack()
 
     await expect(
-      new WritePlanningDocument(epics).execute({
-        epicSlug: EPIC_SLUG,
-        docType: 'problem-definition',
-        markdown: [
-          '# Problem Definition: Waiting on me',
-          '',
-          '**Status:** Approved',
-          '',
-          '## Who',
-          '',
-          'Maintainers.',
-        ].join('\n'),
-        expectedRevision: unwritten.document.revision,
-        status: 'draft',
-        nowIso: '2026-11-30T09:10:00.000Z',
-      }),
+      writeTheProblemDefinition(stack, DRAFT_THAT_CLAIMS_APPROVAL),
     ).rejects.toBeInstanceOf(DraftClaimsApprovalError)
-
-    const kept = await new ReadPlanningDocument(documentLoader).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-    })
-    expect(kept.document.markdown).toBe(unwritten.document.markdown)
   })
 
-  it('writes the draft when its opening block claims no approval', async () => {
-    const { epics, documentLoader } = setupStack()
-    const unwritten = await new ReadPlanningDocument(documentLoader).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-    })
+  it('keeps the stored document when it refuses a draft', async () => {
+    const stack = setupStack()
+    const unwritten = await readTheProblemDefinition(stack.documentLoader)
 
-    const written = await new WritePlanningDocument(epics).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-      markdown: ['# Problem Definition: Cross-Repo Graph Linking', '', '## Who'].join('\n'),
-      expectedRevision: unwritten.document.revision,
-      status: 'draft',
-      nowIso: '2026-11-30T09:10:00.000Z',
-    })
+    await expect(
+      writeTheProblemDefinition(stack, DRAFT_THAT_CLAIMS_APPROVAL),
+    ).rejects.toBeInstanceOf(DraftClaimsApprovalError)
+
+    const kept = await readTheProblemDefinition(stack.documentLoader)
+    expect(kept.markdown).toBe(unwritten.markdown)
+  })
+
+  it('stores a draft that claims no approval as a draft', async () => {
+    const written = await writeTheProblemDefinition(setupStack(), DRAFT)
 
     expect(written.document.status).toBe('draft')
   })
 
-  it('defaults updatedAt timestamp when nowIso is omitted', async () => {
-    const { epics, documentLoader } = setupStack()
-    const unwritten = await new ReadPlanningDocument(documentLoader).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-    })
-
-    const written = await new WritePlanningDocument(epics).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-      markdown: ['# Problem Definition: Cross-Repo Graph Linking', '', '## Who'].join('\n'),
-      expectedRevision: unwritten.document.revision,
-    })
+  it('stamps the document with the current time when no time is given', async () => {
+    const written = await writeTheProblemDefinition(setupStack(), DRAFT, {})
 
     expect(written.document.updatedAt.endsWith('Z')).toBe(true)
+  })
+
+  it('removes the questions of the stage whose document it writes', async () => {
+    const stack = setupStack()
+
+    await writeTheProblemDefinition(stack, DRAFT)
+
+    const workspace = await new GetEpicWorkspace(stack.workspaceLoader).execute({
+      epicSlug: EPIC_SLUG,
+    })
+    expect(workspace.questions).toStrictEqual([])
+  })
+
+  it('moves the stage whose document it writes to drafting', async () => {
+    const stack = setupStack()
+
+    await writeTheProblemDefinition(stack, DRAFT)
+
+    const workspace = await new GetEpicWorkspace(stack.workspaceLoader).execute({
+      epicSlug: EPIC_SLUG,
+    })
+    const row = workspace.stageRail.find((candidate) => candidate.stage === 'problem-definition')
+    expect(row?.phase).toStrictEqual({ status: 'drafting' })
   })
 })

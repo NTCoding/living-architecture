@@ -43,26 +43,26 @@ function thread(overrides: Partial<CommentThreadSnapshot>): CommentThreadSnapsho
   }
 }
 
-describe('CommentThreadReading', () => {
-  it('reports the messages created after the read mark as unread', () => {
+describe('CommentThreadReading.unreadMessages', () => {
+  it('returns the messages after the read mark', () => {
     const reading = CommentThreadReading.fromSnapshot(thread({ lastReadMessageId: 'M-01' }))
 
     expect(reading.unreadMessages().map((message) => message.id)).toStrictEqual(['M-02', 'M-03'])
   })
 
-  it('reports no unread messages when the read mark is at the newest message', () => {
+  it('returns no message when the read mark is at the newest message', () => {
     const reading = CommentThreadReading.fromSnapshot(thread({ lastReadMessageId: 'M-03' }))
 
     expect(reading.unreadMessages()).toStrictEqual([])
   })
 
-  it('reports no unread messages for a thread that predates read marks', () => {
+  it('returns no message for a thread that has no read mark', () => {
     const reading = CommentThreadReading.fromSnapshot(thread({}))
 
     expect(reading.unreadMessages()).toStrictEqual([])
   })
 
-  it('throws when the read mark names no message of the thread', () => {
+  it('throws InvalidCommentThreadReadMarkError when the read mark is not a message of the thread', () => {
     const reading = CommentThreadReading.fromSnapshot(thread({ lastReadMessageId: 'M-99' }))
 
     expect(() => reading.unreadMessages()).toThrow(InvalidCommentThreadReadMarkError)

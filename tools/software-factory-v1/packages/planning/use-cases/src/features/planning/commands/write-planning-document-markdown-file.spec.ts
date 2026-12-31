@@ -93,7 +93,7 @@ function markdownCheckSummaryOf(filePath: string): string {
   return summary
 }
 
-describe('the planning document a stage writes', () => {
+describe('WritePlanningDocument markdown file', () => {
   it('ends with one newline when the stage wrote none', async () => {
     const filePath = await writeProblemDefinition(DOCUMENT)
 

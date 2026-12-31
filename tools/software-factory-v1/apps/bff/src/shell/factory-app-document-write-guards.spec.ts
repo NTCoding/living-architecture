@@ -1,13 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
-  createFactoryFixture,
+  openFactoryFixture,
   parseJsonBody,
-  removeFactoryFixture,
   type FactoryFixture,
 } from './__fixtures__/factory-fixture'
-
-const fixtures: FactoryFixture[] = []
 
 const EPIC = 'software-factory-ux'
 
@@ -20,97 +17,106 @@ const documentSchema = z.object({
 
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
-async function fixture(): Promise<FactoryFixture> {
-  const created = await createFactoryFixture()
-  fixtures.push(created)
-  return created
+async function readDocument(
+  { running }: FactoryFixture,
+  docType: string,
+): Promise<z.infer<typeof documentSchema>> {
+  return parseJsonBody(
+    documentSchema,
+    await running.app.request(`/api/epics/${EPIC}/docs/${docType}`),
+  )
 }
 
-afterEach(() => {
-  const last = fixtures.pop()
-  if (last === undefined) {
-    return
+async function writeOnAStaleRevision({ running }: FactoryFixture): Promise<Response> {
+  return running.app.request(`/api/epics/${EPIC}/docs/prd`, {
+    method: 'PUT',
+    body: JSON.stringify({ markdown: '# Stale', expectedRevision: 'stale-revision' }),
+  })
+}
+
+async function approveThePrd({ running }: FactoryFixture): Promise<void> {
+  for (const threadId of ['T-01', 'T-02']) {
+    await running.app.request(`/api/epics/${EPIC}/threads/${threadId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
   }
-  removeFactoryFixture(last)
-})
+  await running.app.request(`/api/epics/${EPIC}/stage`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'approve-draft' }),
+  })
+}
+
+async function writeALateDraft(
+  { running }: FactoryFixture,
+  beforeTheApproval: z.infer<typeof documentSchema>,
+): Promise<Response> {
+  return running.app.request(`/api/epics/${EPIC}/docs/prd`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      markdown: `${beforeTheApproval.markdown}\n\nA line the agent wrote after the approval.`,
+      expectedRevision: beforeTheApproval.revision,
+      status: 'draft',
+    }),
+  })
+}
 
 describe('createFactoryApp document write guards', () => {
-  it('returns 409 conflict with current revision preserving stored document on stale write', async () => {
-    const { running } = await fixture()
-    const read = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/prd`),
-    )
+  it('answers a write on a stale revision with a 409 that names both revisions', async () => {
+    const fixture = await openFactoryFixture()
+    const read = await readDocument(fixture, 'prd')
 
-    const response = await running.app.request(`/api/epics/${EPIC}/docs/prd`, {
-      method: 'PUT',
-      body: JSON.stringify({ markdown: '# Stale', expectedRevision: 'stale-revision' }),
-    })
+    const response = await writeOnAStaleRevision(fixture)
 
     expect(response.status).toBe(409)
-    const { error } = await parseJsonBody(errorSchema, response)
-    expect(error.code).toBe('conflict')
-    expect(error.message).toBe(
-      `Document revision conflict: expected 'stale-revision', actual '${read.revision}'.`,
-    )
-    const afterConflict = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/prd`),
-    )
-    expect(afterConflict.markdown).toBe(read.markdown)
+    expect((await parseJsonBody(errorSchema, response)).error).toStrictEqual({
+      code: 'conflict',
+      message: `Document revision conflict: expected 'stale-revision', actual '${read.revision}'.`,
+    })
   })
 
-  it('refuses a draft the agent finishes writing after the person approved the stage', async () => {
-    const { running } = await fixture()
-    const read = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/prd`),
-    )
-    for (const threadId of ['T-01', 'T-02']) {
-      await running.app.request(`/api/epics/${EPIC}/threads/${threadId}/resolve`, {
-        method: 'POST',
-        body: JSON.stringify({}),
-      })
-    }
-    await running.app.request(`/api/epics/${EPIC}/stage`, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'approve-draft' }),
-    })
+  it('keeps the stored document when a write arrives on a stale revision', async () => {
+    const fixture = await openFactoryFixture()
+    const read = await readDocument(fixture, 'prd')
 
-    const late = await running.app.request(`/api/epics/${EPIC}/docs/prd`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        markdown: `${read.markdown}\n\nA line the agent wrote after the approval.`,
-        expectedRevision: read.revision,
-        status: 'draft',
-      }),
-    })
+    await writeOnAStaleRevision(fixture)
 
-    const { error } = await parseJsonBody(errorSchema, late)
-    expect({ status: late.status, error }).toStrictEqual({
-      status: 409,
-      error: {
-        code: 'not-draftable',
-        message: "The 'prd' document is approved, so it cannot be written as a draft again.",
-      },
+    expect((await readDocument(fixture, 'prd')).markdown).toBe(read.markdown)
+  })
+
+  it('answers a draft that arrives after the approval with 409 not-draftable', async () => {
+    const fixture = await openFactoryFixture()
+    const read = await readDocument(fixture, 'prd')
+    await approveThePrd(fixture)
+
+    const response = await writeALateDraft(fixture, read)
+
+    expect(response.status).toBe(409)
+    expect((await parseJsonBody(errorSchema, response)).error).toStrictEqual({
+      code: 'not-draftable',
+      message: "The 'prd' document is approved, so it cannot be written as a draft again.",
     })
-    const afterApproval = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/prd`),
-    )
-    expect({ markdown: afterApproval.markdown, status: afterApproval.status }).toStrictEqual({
+  })
+
+  it('keeps the approved document when a draft arrives after the approval', async () => {
+    const fixture = await openFactoryFixture()
+    const read = await readDocument(fixture, 'prd')
+    await approveThePrd(fixture)
+
+    await writeALateDraft(fixture, read)
+
+    const stored = await readDocument(fixture, 'prd')
+    expect({ markdown: stored.markdown, status: stored.status }).toStrictEqual({
       markdown: read.markdown,
       status: 'approved',
     })
   })
 
-  it('accepts the ticket references an approved delivery document is given back', async () => {
-    const { running } = await fixture()
-    const read = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/delivery`),
-    )
-    const approved = await running.app.request(`/api/epics/${EPIC}/docs/delivery`, {
+  it('stores a ticket reference added to an approved delivery document', async () => {
+    const fixture = await openFactoryFixture()
+    const { running } = fixture
+    const read = await readDocument(fixture, 'delivery')
+    const approval = await running.app.request(`/api/epics/${EPIC}/docs/delivery`, {
       method: 'PUT',
       body: JSON.stringify({
         markdown: read.markdown,
@@ -118,29 +124,23 @@ describe('createFactoryApp document write guards', () => {
         status: 'approved',
       }),
     })
-    expect(approved.status).toBe(200)
-    const rewritten = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/delivery`),
-    )
+    expect(approval.status).toBe(200)
+    const approved = await readDocument(fixture, 'delivery')
 
     const response = await running.app.request(`/api/epics/${EPIC}/docs/delivery`, {
       method: 'PUT',
       body: JSON.stringify({
-        markdown: `${rewritten.markdown}\n\n- Delivery issue: #501`,
-        expectedRevision: rewritten.revision,
+        markdown: `${approved.markdown}\n\n- Delivery issue: #501`,
+        expectedRevision: approved.revision,
         status: 'approved',
       }),
     })
 
     expect(response.status).toBe(200)
-    const afterTicketReference = await parseJsonBody(
-      documentSchema,
-      await running.app.request(`/api/epics/${EPIC}/docs/delivery`),
-    )
-    expect({
-      status: afterTicketReference.status,
-      refers: afterTicketReference.markdown.includes('#501'),
-    }).toStrictEqual({ status: 'approved', refers: true })
+    const stored = await readDocument(fixture, 'delivery')
+    expect({ status: stored.status, refers: stored.markdown.includes('#501') }).toStrictEqual({
+      status: 'approved',
+      refers: true,
+    })
   })
 })

@@ -28,39 +28,52 @@ function setupStack() {
   }
 }
 
+async function readThePrdOfACommentedEpic() {
+  const { epics, documentLoader } = setupStack()
+  const created = await new CreateEpic(epics).execute({
+    title: 'Zero Code',
+    summary: 'Custom code.',
+    slug: 'custom-slug',
+    code: 'EP-88',
+  })
+  await new CreateCommentThread(epics).execute({
+    epicSlug: created.epic.slug,
+    docType: 'prd',
+    anchor: { quote: 'Custom', prefix: '', suffix: '', headingPath: '# H' },
+    body: 'Check scope',
+  })
+  await new RecordAgentEdit(epics).execute({
+    epicSlug: created.epic.slug,
+    docType: 'prd',
+    kind: 'proposed',
+    summary: 'Default id notice',
+  })
+  return new ReadPlanningDocument(documentLoader).execute({
+    epicSlug: created.epic.slug,
+    docType: 'prd',
+  })
+}
+
 describe('ReadPlanningDocument', () => {
-  it('returns document snapshot including attached threads alongside agent edits', async () => {
-    const { epics, documentLoader } = setupStack()
-    const created = await new CreateEpic(epics).execute({
-      title: 'Zero Code',
-      summary: 'Custom code.',
-      slug: 'custom-slug',
-      code: 'EP-88',
-    })
-    await new CreateCommentThread(epics).execute({
-      epicSlug: created.epic.slug,
-      docType: 'prd',
-      anchor: { quote: 'Custom', prefix: '', suffix: '', headingPath: '# H' },
-      body: 'Check scope',
-    })
-    await new RecordAgentEdit(epics).execute({
-      epicSlug: created.epic.slug,
-      docType: 'prd',
-      kind: 'proposed',
-      summary: 'Default id notice',
-    })
+  it('returns the document of the type it is asked for', async () => {
+    const { document } = await readThePrdOfACommentedEpic()
 
-    const result = await new ReadPlanningDocument(documentLoader).execute({
-      epicSlug: created.epic.slug,
-      docType: 'prd',
-    })
-
-    expect(result.document.docType).toBe('prd')
-    expect(result.threads).toHaveLength(1)
-    expect(result.agentEdits).toHaveLength(1)
+    expect(document.docType).toBe('prd')
   })
 
-  it('throws EpicNotFoundError when reading a document for a missing epic', async () => {
+  it('returns the comment threads of the document', async () => {
+    const { threads } = await readThePrdOfACommentedEpic()
+
+    expect(threads.map((thread) => thread.messages[0]?.body)).toStrictEqual(['Check scope'])
+  })
+
+  it('returns the agent edits of the document', async () => {
+    const { agentEdits } = await readThePrdOfACommentedEpic()
+
+    expect(agentEdits.map((notice) => notice.summary)).toStrictEqual(['Default id notice'])
+  })
+
+  it('throws EpicNotFoundError for an epic that does not exist', async () => {
     const { documentLoader } = setupStack()
 
     await expect(
@@ -71,7 +84,7 @@ describe('ReadPlanningDocument', () => {
     ).rejects.toThrow(EpicNotFoundError)
   })
 
-  it('throws PlanningDocumentMissingError when the epic lacks the requested document type', async () => {
+  it('throws PlanningDocumentMissingError for a document the epic does not have', async () => {
     const { storage, epics, documentLoader } = setupStack()
 
     await new CreateEpic(epics).execute({

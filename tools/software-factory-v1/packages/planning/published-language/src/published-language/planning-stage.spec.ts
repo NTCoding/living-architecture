@@ -17,7 +17,7 @@ describe('PLANNING_STAGES', () => {
 })
 
 describe('parsePlanningStageRailRow', () => {
-  it('parses a drafting row with its stage document type', () => {
+  it('parses a rail row whose stage is drafting', () => {
     const row = parsePlanningStageRailRow({
       stage: 'prd',
       ordinal: 3,

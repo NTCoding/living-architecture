@@ -8,15 +8,15 @@ import {
 } from '../index'
 
 describe('CommentThreadSnapshot', () => {
-  it('exposes the two thread anchor states', () => {
+  it('has the anchor states attached, detached', () => {
     expect(THREAD_ANCHOR_STATES).toStrictEqual(['attached', 'detached'])
   })
 
-  it('exposes open plus resolved thread statuses', () => {
+  it('has the statuses open, resolved', () => {
     expect(THREAD_STATUSES).toStrictEqual(['open', 'resolved'])
   })
 
-  it('exposes human alongside agent planning author roles', () => {
+  it('has the author roles human, agent', () => {
     expect(PLANNING_AUTHOR_ROLES).toStrictEqual(['human', 'agent'])
   })
 

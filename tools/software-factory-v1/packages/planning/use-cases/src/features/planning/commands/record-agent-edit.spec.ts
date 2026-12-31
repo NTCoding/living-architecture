@@ -15,7 +15,7 @@ function setupStack() {
 }
 
 describe('RecordAgentEdit', () => {
-  it('records the proposal against the thread that carries it', async () => {
+  it('links a proposal to the comment thread it was made in', async () => {
     const { epics, createEpic } = setupStack()
     const created = await createEpic.execute({
       title: 'Waiting On Me Queue',
@@ -35,7 +35,7 @@ describe('RecordAgentEdit', () => {
     expect(recorded.notice.threadId).toBe('T-01')
   })
 
-  it('records a change the agent made itself with no thread to retire', async () => {
+  it('links an edit to no comment thread when it is given none', async () => {
     const { epics, createEpic } = setupStack()
     const created = await createEpic.execute({
       title: 'Waiting On Me Queue',
@@ -54,7 +54,7 @@ describe('RecordAgentEdit', () => {
     expect(recorded.notice.threadId).toBeUndefined()
   })
 
-  it('defaults notice identifier with timestamp when omitted', async () => {
+  it('gives the first edit of an epic the id E-01 when it is given no id', async () => {
     const { epics, createEpic } = setupStack()
     const created = await createEpic.execute({
       title: 'Waiting On Me Queue',

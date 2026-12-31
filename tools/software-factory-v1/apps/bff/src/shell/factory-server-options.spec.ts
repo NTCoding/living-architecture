@@ -17,35 +17,23 @@ class FactoryOptionsFixtureError extends Error {
 }
 
 describe('parseFactoryServerOptions', () => {
-  it('uses the documented defaults', () => {
-    const options = optionsOf([])
-
-    expect(options['port']).toBe(4848)
-    expect(options['issueTracker']).toBe('github')
-    expect(options['readOnly']).toBe(false)
-    expect(options['artifactsDirectory']).toBe('tools/software-factory-v1/artifacts/planning/PRDs')
+  it.each([
+    { option: 'port', value: 4848 },
+    { option: 'issueTracker', value: 'github' },
+    { option: 'readOnly', value: false },
+    { option: 'artifactsDirectory', value: 'tools/software-factory-v1/artifacts/planning/PRDs' },
+    { option: 'telemetryDatabasePath', value: '.factory/mastra.db' },
+    { option: 'agentMode', value: 'connected' },
+    { option: 'agentPresenceFilePath', value: '.factory/agent-presence.json' },
+  ])('sets $option to $value when no flag is given', ({ option, value }) => {
+    expect(optionsOf([])[option]).toBe(value)
   })
 
-  it('points the telemetry reader at the factory database', () => {
-    const options = optionsOf([])
-
-    expect(options['telemetryDatabasePath']).toBe('.factory/mastra.db')
-    expect(options['webDistDirectory']).toMatch(/web\/dist$/)
+  it('serves the web app from web/dist when no flag is given', () => {
+    expect(optionsOf([])['webDistDirectory']).toMatch(/web\/dist$/)
   })
 
-  it('starts no agent of its own unless the run says it does', () => {
-    const options = optionsOf([])
-
-    expect(options['agentMode']).toBe('connected')
-  })
-
-  it('reads the record of a connected agent from beside the telemetry database', () => {
-    const options = optionsOf([])
-
-    expect(options['agentPresenceFilePath']).toBe('.factory/agent-presence.json')
-  })
-
-  it('reads every option', () => {
+  it('returns the value of each of the seven flags it is given', () => {
     const options = optionsOf([
       '--artifacts-dir',
       '/artifacts',
@@ -74,7 +62,7 @@ describe('parseFactoryServerOptions', () => {
     })
   })
 
-  it('reads --issues-file when provided', () => {
+  it('reads the issues from the file that --issues-file names', () => {
     const options = optionsOf([
       '--issue-tracker',
       'fixture',
@@ -113,7 +101,7 @@ describe('parseFactoryServerOptions', () => {
     })
   })
 
-  it('rejects an agent mode the factory cannot report', () => {
+  it('rejects an unknown agent mode', () => {
     expect(parseFactoryServerOptions(['--agent', 'somebody'])).toStrictEqual({
       ok: false,
       message: '--agent must be one of connected, pi.',

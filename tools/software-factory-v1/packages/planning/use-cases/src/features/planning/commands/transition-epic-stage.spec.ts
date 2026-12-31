@@ -16,7 +16,7 @@ function must<T>(value: T | null | undefined, label: string): T {
 }
 
 describe('TransitionEpicStage', () => {
-  it('advances an epic through draft approval to a target stage', async () => {
+  it('moves an epic with an approved draft to the stage it is given', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     const created = await new CreateEpic(epics).execute({
       title: 'Role Cache Engine',
@@ -50,7 +50,7 @@ describe('TransitionEpicStage', () => {
     expect(setStageResult.epic.stage).toBe('prd')
   })
 
-  it('archives a planning-complete epic on ship action', async () => {
+  it('marks a planning-complete epic shipped on the ship action', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
 
     const shipped = await new TransitionEpicStage(epics).execute({
@@ -61,7 +61,7 @@ describe('TransitionEpicStage', () => {
     expect(shipped.epic.archiveState).toBe('shipped')
   })
 
-  it('throws InvalidStageTransitionError when set-stage omits targetStage', async () => {
+  it('throws InvalidStageTransitionError when set-stage is given no target stage', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
 
     await expect(

@@ -9,7 +9,7 @@ import {
 } from '../index'
 
 describe('EpicSlug', () => {
-  it('trims surrounding whitespace on a valid slug', () => {
+  it('removes the spaces around a valid slug', () => {
     expect(EpicSlug.parse('  software-factory-ux  ').toString()).toBe('software-factory-ux')
   })
 
@@ -31,7 +31,7 @@ describe('EpicSlug', () => {
 })
 
 describe('EpicCode', () => {
-  it('normalizes whitespace with lowercase casing to uppercase EP-<number>', () => {
+  it('reads “ ep-15 ” as EP-15', () => {
     expect(EpicCode.parse(' ep-15 ').toString()).toBe('EP-15')
   })
 
@@ -50,7 +50,7 @@ describe('EpicCode', () => {
 })
 
 describe('EpicSnapshot', () => {
-  it('exposes active alongside shipped archive states', () => {
+  it('has the archive states active, shipped', () => {
     expect(ARCHIVE_STATES).toStrictEqual(['active', 'shipped'])
   })
 
@@ -88,7 +88,7 @@ describe('EpicSnapshot', () => {
     expect(summary.success).toBe(true)
   })
 
-  it('rejects an invalid EpicSummary with formatted Zod issues', () => {
+  it('rejects an EpicSummary whose slug is not kebab-case', () => {
     const badSummary = parseEpicSummary({ slug: 'BAD SLUG' })
 
     expect(badSummary.success).toBe(false)

@@ -124,7 +124,7 @@ describe('createFactoryApp read-only mode', () => {
     expect((await parseJsonBody(readOnlyErrorSchema, response)).error.code).toBe('read-only')
   })
 
-  it('continues serving read-only board endpoints', async () => {
+  it('serves the all epics board', async () => {
     const { running } = await fixture()
 
     const board = await running.app.request('/api/boards/all-epics')
@@ -132,7 +132,7 @@ describe('createFactoryApp read-only mode', () => {
     expect(board.status).toBe(200)
   })
 
-  it('continues serving read-only document endpoints', async () => {
+  it('serves a planning document', async () => {
     const { running } = await fixture()
 
     const document = await running.app.request(`/api/epics/${EPIC}/docs/prd`)

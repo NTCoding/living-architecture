@@ -36,8 +36,51 @@ function newEpic(): Epic {
   })
 }
 
+function epicWithoutProblemDefinition(): Epic {
+  const epic = newEpic()
+  return Epic.rehydrate({
+    epic: epic.toSnapshot(),
+    documents: epic
+      .toDocumentSnapshots()
+      .filter((document) => document.docType !== 'problem-definition'),
+    threads: [],
+    agentEdits: [],
+    questions: [],
+    agentRequests: [],
+    loadedRevision: 'rev-1',
+  })
+}
+
+interface ApprovedProblemDefinition {
+  readonly epic: Epic
+  readonly drafted: PlanningDocumentSnapshot
+}
+
+function approvedProblemDefinition(): ApprovedProblemDefinition {
+  const epic = newEpic()
+  const { document } = epic.writeDocument({
+    docType: 'problem-definition',
+    markdown: '# Problem Definition\n\n## Who\n\nMaintainers.\n',
+    expectedRevision: documentOf(epic, 'problem-definition').revision,
+    status: 'draft',
+    nowIso: '2026-11-28T10:02:00.000Z',
+  })
+  epic.approveDraft('2026-11-28T10:05:00.000Z')
+  return { epic, drafted: document }
+}
+
+function writeALateDraft(epic: Epic, drafted: PlanningDocumentSnapshot): void {
+  epic.writeDocument({
+    docType: 'problem-definition',
+    markdown: '# Problem Definition\n\n## Who\n\nMaintainers, later.\n',
+    expectedRevision: drafted.revision,
+    status: 'draft',
+    nowIso: '2026-11-28T10:06:00.000Z',
+  })
+}
+
 describe('Epic draft approval', () => {
-  it('opens a new epic on the agent preparing its questionnaire', () => {
+  it('waits for the agent to prepare the questionnaire while it is new', () => {
     const epic = newEpic()
 
     const phase = PlanningProgress.fromSnapshots({
@@ -53,7 +96,7 @@ describe('Epic draft approval', () => {
     })
   })
 
-  it('approves the document of the stage along with the draft', () => {
+  it('marks the document of the stage approved when its draft is approved', () => {
     const epic = newEpic()
     const unwritten = documentOf(epic, 'problem-definition')
 
@@ -75,48 +118,34 @@ describe('Epic draft approval', () => {
     expect(problemDefinition?.status).toBe('approved')
   })
 
-  it('refuses to approve a draft that the preparing phase has not reached', () => {
-    const epic = newEpic()
-    const withoutProblemDefinition = Epic.rehydrate({
-      epic: epic.toSnapshot(),
-      documents: epic
-        .toDocumentSnapshots()
-        .filter((document) => document.docType !== 'problem-definition'),
-      threads: [],
-      agentEdits: [],
-      questions: [],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
-
-    expect(() => withoutProblemDefinition.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(
+  it('refuses to approve a stage whose document does not exist yet', () => {
+    expect(() => epicWithoutProblemDefinition().approveDraft('2026-11-28T10:05:00.000Z')).toThrow(
       "Cannot approve the draft of stage 'problem-definition' before its drafting phase.",
     )
-    expect(withoutProblemDefinition.toSnapshot().stage).toBe('problem-definition')
   })
 
-  it('refuses a draft the agent finished writing after the stage was approved', () => {
-    const epic = newEpic()
-    const drafted = epic.writeDocument({
-      docType: 'problem-definition',
-      markdown: '# Problem Definition\n\n## Who\n\nMaintainers.\n',
-      expectedRevision: documentOf(epic, 'problem-definition').revision,
-      status: 'draft',
-      nowIso: '2026-11-28T10:02:00.000Z',
-    })
-    epic.approveDraft('2026-11-28T10:05:00.000Z')
+  it('stays on the stage whose approval it refused', () => {
+    const epic = epicWithoutProblemDefinition()
 
-    expect(() =>
-      epic.writeDocument({
-        docType: 'problem-definition',
-        markdown: '# Problem Definition\n\n## Who\n\nMaintainers, later.\n',
-        expectedRevision: drafted.document.revision,
-        status: 'draft',
-        nowIso: '2026-11-28T10:06:00.000Z',
-      }),
-    ).toThrow(DocumentNotDraftableError)
-    expect(documentOf(epic, 'problem-definition').status).toBe('approved')
-    expect(documentOf(epic, 'problem-definition').markdown).toBe(drafted.document.markdown)
+    expect(() => epic.approveDraft('2026-11-28T10:05:00.000Z')).toThrow(InvalidStageTransitionError)
+
+    expect(epic.toSnapshot().stage).toBe('problem-definition')
+  })
+
+  it('throws DocumentNotDraftableError for a draft that arrives after the approval', () => {
+    const { epic, drafted } = approvedProblemDefinition()
+
+    expect(() => writeALateDraft(epic, drafted)).toThrow(DocumentNotDraftableError)
+  })
+
+  it('keeps the approved document when a draft arrives after the approval', () => {
+    const { epic, drafted } = approvedProblemDefinition()
+
+    expect(() => writeALateDraft(epic, drafted)).toThrow(DocumentNotDraftableError)
+
+    const stored = documentOf(epic, 'problem-definition')
+    expect(stored.status).toBe('approved')
+    expect(stored.markdown).toBe(drafted.markdown)
   })
 
   it('refuses to approve a shipped epic', () => {

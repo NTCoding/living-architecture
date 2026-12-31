@@ -30,28 +30,64 @@ function createMemoryKeyValueStorage(): KeyValueStorage {
 }
 
 describe('LocalStoragePlanningStorageClient', () => {
-  it('falls back to canonical fixtures when stored snapshot JSON has invalid schema', async () => {
+  const CANONICAL = createCanonicalPlanningFixtures()
+
+  it.each([
+    { problem: 'epics that are not a list', stored: { epics: 'corrupt' } },
+    { problem: 'text instead of an object', stored: 'not-an-object' },
+    {
+      problem: 'an epic without the fields of an epic',
+      stored: { epics: [{ bad: true }], documents: [], threads: [], agentEdits: [] },
+    },
+    { problem: 'null as its agent requests', stored: { ...CANONICAL, agentRequests: null } },
+    { problem: 'a list as its agent requests', stored: { ...CANONICAL, agentRequests: [] } },
+    {
+      problem: 'an agent request with an unknown job',
+      stored: {
+        ...CANONICAL,
+        agentRequests: { 'eclair-filters': [{ job: 'sing-a-song', stage: 'prd' }] },
+      },
+    },
+  ])('lists the canonical fixtures when the browser stored $problem', async ({ stored }) => {
     const kv = createMemoryKeyValueStorage()
-    const canonical = createCanonicalPlanningFixtures()
+    kv.setItem('sf-v1:planning', JSON.stringify(stored))
 
-    kv.setItem('sf-v1:planning', JSON.stringify({ epics: 'corrupt' }))
     expect(await new LocalStoragePlanningStorageClient(kv).listEpicRecords()).toHaveLength(
-      canonical.epics.length,
+      CANONICAL.epics.length,
     )
-
-    kv.setItem('sf-v1:planning', '"not-an-object"')
-    expect(await new LocalStoragePlanningStorageClient(kv).listEpicRecords()).toHaveLength(
-      canonical.epics.length,
-    )
-
-    kv.setItem(
-      'sf-v1:planning',
-      JSON.stringify({ epics: [{ bad: true }], documents: [], threads: [], agentEdits: [] }),
-    )
-    expect(await new LocalStoragePlanningStorageClient(kv).getEpicRecord('missing-slug')).toBeNull()
   })
 
-  it('persists agent requests on save across client reloads', async () => {
+  it('returns null for an epic that does not exist', async () => {
+    const client = new LocalStoragePlanningStorageClient(createMemoryKeyValueStorage())
+
+    expect(await client.getEpicRecord('missing-slug')).toBeNull()
+  })
+
+  it('updates an epic of the canonical fixtures when the browser stored null', async () => {
+    const kv = createMemoryKeyValueStorage()
+    kv.setItem('sf-v1:planning', 'null')
+    const client = new LocalStoragePlanningStorageClient(kv)
+    const first = must((await client.listEpicRecords())[0], 'first record')
+
+    await expect(
+      client.saveEpicRecord(first, {
+        kind: 'update-existing',
+        expectedEpicRevision: computeEpicRecordRevision(first),
+        expectedDocumentRevisions: new Map(),
+      }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('throws StorageDuplicateEpicError when it creates an epic that already exists', async () => {
+    const client = new LocalStoragePlanningStorageClient(createMemoryKeyValueStorage())
+    const first = must((await client.listEpicRecords())[0], 'first record')
+
+    await expect(client.saveEpicRecord(first, { kind: 'create-new' })).rejects.toThrow(
+      StorageDuplicateEpicError,
+    )
+  })
+
+  it('returns the agent requests it saved', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'seeded first')
@@ -72,25 +108,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     expect(reloaded?.agentRequests).toStrictEqual([{ job: 'answers-sent', stage: 'prd' }])
   })
 
-  it('falls back to canonical fixtures when stored agentRequests are unreadable', async () => {
-    const kv = createMemoryKeyValueStorage()
-    const canonical = createCanonicalPlanningFixtures()
-    const unreadableAgentRequests = [
-      null,
-      [],
-      { 'eclair-filters': [{ job: 'sing-a-song', stage: 'prd' }] },
-    ]
-
-    for (const agentRequests of unreadableAgentRequests) {
-      kv.setItem('sf-v1:planning', JSON.stringify({ ...canonical, agentRequests }))
-
-      const client = new LocalStoragePlanningStorageClient(kv)
-
-      expect(await client.listEpicRecords()).toHaveLength(canonical.epics.length)
-    }
-  })
-
-  it('persists updated document revisions across reloads', async () => {
+  it('returns the document text it saved', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'seeded first')
@@ -117,7 +135,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     expect(reloaded?.documents[0]?.markdown).toBe('# Local Storage Edited')
   })
 
-  it('restores canonical fixtures when resetToFixtures is called', async () => {
+  it('returns the canonical document again after resetToFixtures', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'seeded first')
@@ -145,7 +163,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     expect(resetRecord?.documents[0]?.revision).toBe(prdDoc.revision)
   })
 
-  it('returns an empty list when empty valid storage state is persisted', async () => {
+  it('lists no epics when the browser stored no epics', async () => {
     const kv = createMemoryKeyValueStorage()
     kv.setItem(
       'sf-v1:planning',
@@ -162,25 +180,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     expect(await new LocalStoragePlanningStorageClient(kv).listEpicRecords()).toHaveLength(0)
   })
 
-  it('throws StorageDuplicateEpicError on create-new for an existing slug', async () => {
-    const kv = createMemoryKeyValueStorage()
-    kv.setItem('sf-v1:planning', 'null')
-    const client = new LocalStoragePlanningStorageClient(kv)
-    const first = must((await client.listEpicRecords())[0], 'first record')
-
-    await expect(
-      client.saveEpicRecord(first, {
-        kind: 'update-existing',
-        expectedEpicRevision: computeEpicRecordRevision(first),
-        expectedDocumentRevisions: new Map(),
-      }),
-    ).resolves.toBeUndefined()
-    await expect(client.saveEpicRecord(first, { kind: 'create-new' })).rejects.toThrow(
-      StorageDuplicateEpicError,
-    )
-  })
-
-  it('throws StorageRevisionConflictError when expectedDocumentRevisions is stale', async () => {
+  it('throws StorageRevisionConflictError when the expected document revision is stale', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'first record')
@@ -195,7 +195,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     ).rejects.toThrow(StorageRevisionConflictError)
   })
 
-  it('throws StorageRevisionConflictError when expectedEpicRevision is stale', async () => {
+  it('throws StorageRevisionConflictError when the expected epic revision is stale', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'first record')
@@ -210,7 +210,7 @@ describe('LocalStoragePlanningStorageClient', () => {
     ).rejects.toThrow(StorageRevisionConflictError)
   })
 
-  it('writes a record on update-existing when the epic slug is absent from storage', async () => {
+  it('stores an updated epic that the browser had not stored', async () => {
     const kv = createMemoryKeyValueStorage()
     const client = new LocalStoragePlanningStorageClient(kv)
     const first = must((await client.listEpicRecords())[0], 'first record')

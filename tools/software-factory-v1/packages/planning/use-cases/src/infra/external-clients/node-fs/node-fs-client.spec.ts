@@ -29,66 +29,102 @@ afterEach(async () => {
   )
 })
 
-describe('node-fs-client', () => {
-  it('reads existing file contents returning null when absent', async () => {
-    const directory = await createTemporaryDirectory()
-    const filePath = join(directory, 'notes.md')
-    await writeFile(filePath, '# Notes\n', 'utf8')
+async function createNotesFile(): Promise<string> {
+  const filePath = join(await createTemporaryDirectory(), 'notes.md')
+  await writeFile(filePath, '# Notes\n', 'utf8')
+  return filePath
+}
 
-    expect(await readFilesystemTextFile(filePath)).toBe('# Notes\n')
-    expect(await readFilesystemTextFile(join(directory, 'absent.md'))).toBeNull()
+describe('readFilesystemTextFile', () => {
+  it('returns the text of a file', async () => {
+    expect(await readFilesystemTextFile(await createNotesFile())).toBe('# Notes\n')
   })
 
-  it('refuses a file that disappeared before its content could be read', async () => {
+  it('returns null for a file that does not exist', async () => {
+    const directory = await createTemporaryDirectory()
+
+    expect(await readFilesystemTextFile(join(directory, 'absent.md'))).toBeNull()
+  })
+})
+
+describe('requireFilesystemTextFileWithTimestamp', () => {
+  it('returns the text of a file', async () => {
+    const file = await requireFilesystemTextFileWithTimestamp(await createNotesFile())
+
+    expect(file.content).toBe('# Notes\n')
+  })
+
+  it('returns the UTC time the file was last changed', async () => {
+    const file = await requireFilesystemTextFileWithTimestamp(await createNotesFile())
+
+    expect(file.updatedAt.endsWith('Z')).toBe(true)
+  })
+
+  it('throws FilesystemReadError for a file that does not exist', async () => {
     const directory = await createTemporaryDirectory()
 
     await expect(
       requireFilesystemTextFileWithTimestamp(join(directory, 'absent.md')),
     ).rejects.toThrow(FilesystemReadError)
   })
+})
 
-  it('returns text content alongside UTC ISO timestamp for an existing file', async () => {
-    const directory = await createTemporaryDirectory()
-    const filePath = join(directory, 'notes.md')
-    await writeFile(filePath, '# Notes\n', 'utf8')
-
-    const file = await requireFilesystemTextFileWithTimestamp(filePath)
-
-    expect(file.content).toBe('# Notes\n')
-    expect(file.updatedAt.endsWith('Z')).toBe(true)
-  })
-
-  it('creates missing parent directories during atomic write leaving zero temp files', async () => {
+describe('writeFilesystemTextFileAtomically', () => {
+  it('creates the parent directories the file needs', async () => {
     const directory = await createTemporaryDirectory()
     const filePath = join(directory, 'epic', 'nested', 'prd.md')
 
     await writeFilesystemTextFileAtomically(filePath, '# PRD\n')
 
     expect(await readFile(filePath, 'utf8')).toBe('# PRD\n')
-    expect(await listFilesystemDirectory(join(directory, 'epic', 'nested'))).toHaveLength(1)
   })
 
-  it('lists directory entries treating absent directories as empty', async () => {
+  it('leaves no temporary file beside the file it wrote', async () => {
+    const directory = await createTemporaryDirectory()
+
+    await writeFilesystemTextFileAtomically(join(directory, 'prd.md'), '# PRD\n')
+
+    expect(await listFilesystemDirectory(directory)).toStrictEqual([
+      { name: 'prd.md', isDirectory: false },
+    ])
+  })
+})
+
+describe('listFilesystemDirectory', () => {
+  it('returns the entries of a directory', async () => {
     const directory = await createTemporaryDirectory()
     await writeFile(join(directory, 'prd.md'), '# PRD\n', 'utf8')
 
-    const entries = await listFilesystemDirectory(directory)
-
-    expect(entries).toStrictEqual([{ name: 'prd.md', isDirectory: false }])
-    expect(await listFilesystemDirectory(join(directory, 'absent'))).toStrictEqual([])
+    expect(await listFilesystemDirectory(directory)).toStrictEqual([
+      { name: 'prd.md', isDirectory: false },
+    ])
   })
 
-  it('deletes existing files while treating missing files as already gone', async () => {
+  it('returns no entries for a directory that does not exist', async () => {
+    const directory = await createTemporaryDirectory()
+
+    expect(await listFilesystemDirectory(join(directory, 'absent'))).toStrictEqual([])
+  })
+})
+
+describe('attemptFilesystemTextFileRemoval', () => {
+  it('removes the file', async () => {
     const directory = await createTemporaryDirectory()
     const filePath = join(directory, 'notes.md')
     await writeFile(filePath, '# Notes\n', 'utf8')
 
     expect(await attemptFilesystemTextFileRemoval(filePath)).toBeNull()
-    expect(await attemptFilesystemTextFileRemoval(join(directory, 'absent.md'))).toBeNull()
+
     expect(await listFilesystemDirectory(directory)).toStrictEqual([])
   })
 
-  it('answers with the failure of a removal the filesystem refused', async () => {
+  it('returns no failure for a file that does not exist', async () => {
+    const directory = await createTemporaryDirectory()
+
+    expect(await attemptFilesystemTextFileRemoval(join(directory, 'absent.md'))).toBeNull()
+  })
+
+  it('returns FilesystemRemovalError for a file that the filesystem refused to remove', async () => {
     const directory = await createTemporaryDirectory()
     await writeFile(join(directory, 'notes.md'), '# Notes\n', 'utf8')
     await chmod(directory, 0o500)
@@ -101,8 +137,10 @@ describe('node-fs-client', () => {
       await chmod(directory, 0o700)
     }
   })
+})
 
-  it('retries directory lock acquisition until an existing lock clears', async () => {
+describe('withFilesystemDirectoryLock', () => {
+  it('runs the work once another holder releases the lock', async () => {
     const directory = await createTemporaryDirectory()
     const lockPath = join(directory, '.sample.epic.lock')
     await writeFile(lockPath, '', 'utf8')
@@ -117,7 +155,7 @@ describe('node-fs-client', () => {
     expect(result).toBe('acquired')
   })
 
-  it('rejects directory lock acquisition when lock contention persists past retry limit', async () => {
+  it('rejects with EEXIST when the lock is still taken after the last retry', async () => {
     const directory = await createTemporaryDirectory()
     await writeFile(join(directory, '.sample.epic.lock'), '', 'utf8')
 

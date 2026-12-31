@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAgentRequest, parseAgentRequestsFile } from '../index'
 
-describe('parseAgentRequestsFile', () => {
+describe('parseAgentRequest', () => {
   it('parses a request for each of the four jobs the agent acts on', () => {
     const jobs = ['stage-moved', 'answers-sent', 'comment-raised', 'agent-notified'] as const
 
@@ -10,6 +10,15 @@ describe('parseAgentRequestsFile', () => {
     expect(parsed.every((entry) => entry.success)).toBe(true)
   })
 
+  it('rejects a request with an unknown stage', () => {
+    const parsed = parseAgentRequest({ job: 'answers-sent', stage: 'not-a-stage' })
+
+    expect(parsed.success).toBe(false)
+    expect(parsed.success ? [] : parsed.issues).toHaveLength(1)
+  })
+})
+
+describe('parseAgentRequestsFile', () => {
   it('parses each job-stage entry inside a requests file', () => {
     const parsed = parseAgentRequestsFile({
       requests: [
@@ -24,13 +33,13 @@ describe('parseAgentRequestsFile', () => {
     ])
   })
 
-  it('reads a file that holds no entries as no requests', () => {
+  it('parses a file with an empty list of requests', () => {
     const parsed = parseAgentRequestsFile({ requests: [] })
 
     expect(parsed.success && parsed.data.requests).toStrictEqual([])
   })
 
-  it('rejects a job name the code does not act on', () => {
+  it('rejects a request with an unknown job', () => {
     const parsed = parseAgentRequestsFile({
       requests: [{ job: 'sing-a-song', stage: 'prd' }],
     })
@@ -41,14 +50,7 @@ describe('parseAgentRequestsFile', () => {
     ])
   })
 
-  it('rejects a stage the code does not know', () => {
-    const parsed = parseAgentRequest({ job: 'answers-sent', stage: 'not-a-stage' })
-
-    expect(parsed.success).toBe(false)
-    expect(parsed.success ? [] : parsed.issues).toHaveLength(1)
-  })
-
-  it('rejects a file with no request list', () => {
+  it('rejects a file without a list of requests', () => {
     const parsed = parseAgentRequestsFile({
       entries: [{ job: 'answers-sent', stage: 'prd' }],
     })

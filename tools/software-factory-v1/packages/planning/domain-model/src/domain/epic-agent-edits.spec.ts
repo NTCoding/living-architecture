@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Epic } from '../index'
+import { AgentEditNoticeNotFoundError, Epic, PlanningDocumentNotFoundError } from '../index'
 
 function newEpic(): Epic {
   return Epic.createNew({
@@ -12,7 +12,7 @@ function newEpic(): Epic {
 }
 
 describe('Epic agent edits', () => {
-  it('links the proposal it made to the thread that carries it', () => {
+  it('links a proposal of the agent to the comment thread it was made in', () => {
     const epic = newEpic()
     const thread = epic.addCommentThread({
       docType: 'problem-definition',
@@ -42,7 +42,7 @@ describe('Epic agent edits', () => {
     })
   })
 
-  it('carries no thread when the change the agent made left no comment', () => {
+  it('links an agent edit that left no comment to no thread', () => {
     const edit = newEpic().recordAgentEdit({
       docType: 'problem-definition',
       kind: 'applied',
@@ -51,6 +51,91 @@ describe('Epic agent edits', () => {
     })
 
     expect(edit.threadId).toBeUndefined()
+  })
+
+  it('records an agent edit as not yet acknowledged', () => {
+    const edit = newEpic().recordAgentEdit({
+      docType: 'problem-definition',
+      kind: 'applied',
+      summary: 'Wrote the problem definition from your answers.',
+      nowIso: '2026-11-30T09:11:00.000Z',
+    })
+
     expect(edit.acknowledged).toBe(false)
+  })
+
+  it('marks only the agent edit it is asked for as acknowledged', () => {
+    const epic = newEpic()
+    const edit = epic.recordAgentEdit({
+      docType: 'prd',
+      kind: 'applied',
+      summary: 'Synced section',
+      nowIso: '2026-11-30T09:11:00.000Z',
+    })
+    epic.recordAgentEdit({
+      docType: 'prd',
+      kind: 'proposed',
+      summary: 'Second notice',
+      noticeId: 'E-SECOND',
+      nowIso: '2026-11-30T09:12:00.000Z',
+    })
+
+    const acknowledged = epic.acknowledgeAgentEdit({ noticeId: edit.id })
+
+    expect(acknowledged.acknowledged).toBe(true)
+    expect(epic.toAgentEditSnapshots().map((notice) => notice.acknowledged)).toStrictEqual([
+      true,
+      false,
+    ])
+  })
+
+  it('throws AgentEditNoticeNotFoundError when it acknowledges an edit it does not have', () => {
+    expect(() => newEpic().acknowledgeAgentEdit({ noticeId: 'missing' })).toThrow(
+      AgentEditNoticeNotFoundError,
+    )
+  })
+
+  it('throws PlanningDocumentNotFoundError for an edit of a document it does not have', () => {
+    const epic = Epic.rehydrate({
+      epic: newEpic().toSnapshot(),
+      documents: [],
+      threads: [],
+      agentEdits: [],
+      questions: [],
+      agentRequests: [],
+      loadedRevision: 'rev-1',
+    })
+
+    expect(() =>
+      epic.recordAgentEdit({
+        docType: 'prd',
+        kind: 'applied',
+        summary: 'Edit',
+        nowIso: '2026-11-30T09:11:00.000Z',
+      }),
+    ).toThrow(PlanningDocumentNotFoundError)
+  })
+
+  it('has the same agent edits after it is rehydrated', () => {
+    const epic = newEpic()
+    epic.recordAgentEdit({
+      docType: 'prd',
+      kind: 'applied',
+      summary: 'Seeded notice',
+      nowIso: '2026-11-30T09:11:00.000Z',
+    })
+
+    const rehydrated = Epic.rehydrate({
+      epic: epic.toSnapshot(),
+      documents: epic.toDocumentSnapshots(),
+      threads: [],
+      agentEdits: epic.toAgentEditSnapshots(),
+      questions: [],
+      agentRequests: [],
+      loadedRevision: 'rev-1',
+    })
+
+    expect(rehydrated.toAgentEditSnapshots()).toHaveLength(1)
+    expect(rehydrated.toAgentEditSnapshots()).toStrictEqual(epic.toAgentEditSnapshots())
   })
 })

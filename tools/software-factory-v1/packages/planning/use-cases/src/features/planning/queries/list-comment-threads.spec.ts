@@ -17,7 +17,7 @@ function setupStack() {
 }
 
 describe('ListCommentThreads', () => {
-  it('filters comment threads by epicSlug, docType, status', async () => {
+  it('returns the open threads of one document of an epic', async () => {
     const { epics, threadLoader } = setupStack()
     const created = await new CreateEpic(epics).execute({
       title: 'Role Cache Engine',
@@ -48,7 +48,7 @@ describe('ListCommentThreads', () => {
     expect(listedThreads.threads).toHaveLength(1)
   })
 
-  it('lists all seeded comment threads across epics when no filter is supplied', async () => {
+  it('returns the threads of every epic when it is given no filter', async () => {
     const { threadLoader } = setupStack()
 
     const allThreads = await new ListCommentThreads(threadLoader).execute({})

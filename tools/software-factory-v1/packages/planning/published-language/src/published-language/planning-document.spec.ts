@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { DOCUMENT_STATUSES, PLANNING_DOCUMENT_TYPES, parsePlanningDocumentSnapshot } from '../index'
 
 describe('PlanningDocumentSnapshot', () => {
-  it('exposes six planning document types', () => {
+  it('has six document types', () => {
     expect(PLANNING_DOCUMENT_TYPES).toHaveLength(6)
   })
 
-  it('exposes draft, approved, missing document statuses', () => {
+  it('has the statuses draft, approved, missing', () => {
     expect(DOCUMENT_STATUSES).toStrictEqual(['draft', 'approved', 'missing'])
   })
 

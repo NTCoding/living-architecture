@@ -4,6 +4,7 @@ import type {
   PlanningDocumentType,
   PlanningStage,
   PlanningStageQuestions,
+  PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { PLANNING_STAGES } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
@@ -54,68 +55,89 @@ function railRow(stage: PlanningStage, documents: readonly PlanningDocumentSnaps
   return row
 }
 
+function stagesInState(
+  currentStage: PlanningStage,
+  state: PlanningStageRailRow['state'],
+): readonly PlanningStage[] {
+  return progressOf(currentStage)
+    .rail()
+    .filter((row) => row.state === state)
+    .map((row) => row.stage)
+}
+
 describe('PlanningProgress', () => {
   it('returns one rail row per planning stage in workflow order', () => {
-    const rail = PlanningProgress.fromSnapshots({
-      stage: 'problem-definition',
-      documents: NO_DOCUMENTS,
-      questions: NO_QUESTIONS,
-    }).rail()
-
-    expect(rail.map((row) => row.stage)).toStrictEqual([...PLANNING_STAGES])
-    expect(rail.map((row) => row.ordinal)).toStrictEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(
+      progressOf('problem-definition')
+        .rail()
+        .map((row) => row.stage),
+    ).toStrictEqual([...PLANNING_STAGES])
   })
 
-  it('assigns each stage a distinct documentType with zero duplicates', () => {
-    const documentTypes = PlanningProgress.fromSnapshots({
-      stage: 'problem-definition',
-      documents: NO_DOCUMENTS,
-      questions: NO_QUESTIONS,
-    })
-      .rail()
-      .map((row) => row.documentType)
-      .filter((documentType) => documentType !== undefined)
+  it('numbers the rail rows from 1 to 8', () => {
+    expect(
+      progressOf('problem-definition')
+        .rail()
+        .map((row) => row.ordinal),
+    ).toStrictEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
 
-    expect(documentTypes).toStrictEqual([
+  it('names the document of the first six stages on their rail rows', () => {
+    expect(
+      progressOf('problem-definition')
+        .rail()
+        .map((row) => row.documentType),
+    ).toStrictEqual([
       'problem-definition',
       'solution-exploration',
       'prd',
       'architecture',
       'dogfooding',
       'delivery',
+      undefined,
+      undefined,
     ])
+  })
+
+  it('names no document on more than one rail row', () => {
+    const documentTypes = progressOf('problem-definition')
+      .rail()
+      .map((row) => row.documentType)
+      .filter((documentType) => documentType !== undefined)
+
     expect(new Set(documentTypes).size).toBe(documentTypes.length)
   })
 
-  it('marks earlier stages complete while later stages remain locked', () => {
-    const rail = PlanningProgress.fromSnapshots({
-      stage: 'prd',
-      documents: NO_DOCUMENTS,
-      questions: NO_QUESTIONS,
-    }).rail()
-
-    expect(rail.filter((row) => row.state === 'complete').map((row) => row.stage)).toStrictEqual([
+  it('marks the stages before the current one complete', () => {
+    expect(stagesInState('prd', 'complete')).toStrictEqual([
       'problem-definition',
       'solution-exploration',
     ])
-    expect(rail.filter((row) => row.state === 'current').map((row) => row.stage)).toStrictEqual([
-      'prd',
+  })
+
+  it('marks one stage current', () => {
+    expect(stagesInState('prd', 'current')).toStrictEqual(['prd'])
+  })
+
+  it('locks the stages after the current one', () => {
+    expect(stagesInState('prd', 'locked')).toStrictEqual([
+      'architecture',
+      'dogfooding',
+      'delivery-planning',
+      'task-creation',
+      'planning-complete',
     ])
-    expect(rail.at(-1)?.state).toBe('locked')
   })
 
-  it('marks planning-complete as current leaving zero stages locked', () => {
-    const rail = PlanningProgress.fromSnapshots({
-      stage: 'planning-complete',
-      documents: NO_DOCUMENTS,
-      questions: NO_QUESTIONS,
-    }).rail()
-
-    expect(rail.filter((row) => row.state === 'locked')).toHaveLength(0)
-    expect(rail.at(-1)?.state).toBe('current')
+  it('locks no stage once planning is complete', () => {
+    expect(stagesInState('planning-complete', 'locked')).toStrictEqual([])
   })
 
-  it('leaves the phase off every stage that is not current', () => {
+  it('marks the last stage current once planning is complete', () => {
+    expect(stagesInState('planning-complete', 'current')).toStrictEqual(['planning-complete'])
+  })
+
+  it('shows no phase on a rail row that is not current', () => {
     const rail = PlanningProgress.fromSnapshots({
       stage: 'prd',
       documents: [document('prd', 'draft')],
@@ -127,7 +149,7 @@ describe('PlanningProgress', () => {
     )
   })
 
-  it('prepares with your questionnaire while a question is unanswered', () => {
+  it('waits for your answers while a question is unanswered', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'problem-definition',
@@ -137,7 +159,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' })
   })
 
-  it('asks the follow-up round once the opening round is sent', () => {
+  it('waits for the agent to ask a follow-up round once the opening round is answered', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'problem-definition',
@@ -160,7 +182,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' })
   })
 
-  it('writes the first draft when the stage asks no questions at all', () => {
+  it('waits for the first draft when the stage asks no questions', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'problem-definition',
@@ -170,7 +192,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' })
   })
 
-  it('writes the draft once the follow-up round is sent, because nothing is left to ask', () => {
+  it('waits for the first draft once the follow-up round is answered', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'problem-definition',
@@ -200,7 +222,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' })
   })
 
-  it('opens a stage on its questionnaire before the agent has asked anything', () => {
+  it('waits for the agent to prepare the questionnaire before it has asked anything', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'architecture',
@@ -210,7 +232,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' })
   })
 
-  it('drafts once the document is written', () => {
+  it('is drafting once the document is written', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'architecture',
@@ -220,7 +242,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'drafting' })
   })
 
-  it('drafts once the questionnaire is behind the written document', () => {
+  it('is drafting once the document of an answered questionnaire is written', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'problem-definition',
@@ -230,7 +252,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'drafting' })
   })
 
-  it('opens a stage that writes no document straight into drafting', () => {
+  it('is drafting from the start on a stage that writes no document', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'task-creation',
@@ -240,7 +262,7 @@ describe('PlanningProgress', () => {
     ).toStrictEqual({ status: 'drafting' })
   })
 
-  it('gives the last stage no phase at all, because nothing follows it', () => {
+  it('has no phase on the last stage', () => {
     expect(
       PlanningProgress.fromSnapshots({
         stage: 'planning-complete',
@@ -250,10 +272,13 @@ describe('PlanningProgress', () => {
     ).toBeUndefined()
   })
 
-  it('carries the phase of the current stage on its rail row', () => {
+  it('shows the phase drafting on the current rail row once its document is written', () => {
     expect(railRow('architecture', [document('architecture', 'draft')]).phase).toStrictEqual({
       status: 'drafting',
     })
+  })
+
+  it('shows the phase preparing on the current rail row before its document is written', () => {
     expect(railRow('architecture', NO_DOCUMENTS).phase).toStrictEqual({
       status: 'preparing',
       preparation: 'questionnaire',
@@ -261,18 +286,24 @@ describe('PlanningProgress', () => {
     })
   })
 
-  it('names the document a stage writes', () => {
-    expect(progressOf('prd').documentType()).toBe('prd')
-    expect(progressOf('delivery-planning').documentType()).toBe('delivery')
-    expect(progressOf('task-creation').documentType()).toBeUndefined()
-    expect(progressOf('planning-complete').documentType()).toBeUndefined()
+  it.each([
+    { stage: 'prd', documentType: 'prd' },
+    { stage: 'delivery-planning', documentType: 'delivery' },
+    { stage: 'task-creation', documentType: undefined },
+    { stage: 'planning-complete', documentType: undefined },
+  ] as const)('names $documentType as the document of $stage', ({ stage, documentType }) => {
+    expect(progressOf(stage).documentType()).toBe(documentType)
   })
 
-  it('names the one stage whose document a document is', () => {
-    const progress = progressOf('prd')
-    expect(progress.stagesProducingDocument('prd')).toStrictEqual(['prd'])
-    expect(progress.stagesProducingDocument('architecture')).toStrictEqual(['architecture'])
-    expect(progress.stagesProducingDocument('dogfooding')).toStrictEqual(['dogfooding'])
-    expect(progress.stagesProducingDocument('delivery')).toStrictEqual(['delivery-planning'])
-  })
+  it.each([
+    { documentType: 'prd', stage: 'prd' },
+    { documentType: 'architecture', stage: 'architecture' },
+    { documentType: 'dogfooding', stage: 'dogfooding' },
+    { documentType: 'delivery', stage: 'delivery-planning' },
+  ] as const)(
+    'names $stage as the only stage that writes $documentType',
+    ({ documentType, stage }) => {
+      expect(progressOf('prd').stagesProducingDocument(documentType)).toStrictEqual([stage])
+    },
+  )
 })

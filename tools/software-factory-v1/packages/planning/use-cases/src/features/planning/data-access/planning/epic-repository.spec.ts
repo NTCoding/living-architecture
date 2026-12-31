@@ -15,13 +15,13 @@ function must<T>(value: T | null | undefined, label: string): T {
 }
 
 describe('EpicRepository', () => {
-  it('throws EpicNotFoundError when loading a missing slug', async () => {
+  it('throws EpicNotFoundError when it loads an epic that does not exist', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
 
     await expect(epics.loadBySlug('missing-epic')).rejects.toThrow(EpicNotFoundError)
   })
 
-  it('throws EpicRevisionConflictError when saving a stale concurrent aggregate', async () => {
+  it('throws EpicRevisionConflictError when a document changed after the epic was loaded', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     const concurrentA = await epics.loadBySlug('software-factory-ux')
     const concurrentB = await epics.loadBySlug('software-factory-ux')
@@ -48,7 +48,36 @@ describe('EpicRepository', () => {
     await expect(epics.save(concurrentB)).rejects.toThrow(EpicRevisionConflictError)
   })
 
-  it('rethrows unexpected storage errors during saveNew', async () => {
+  it('throws EpicRevisionConflictError when a comment thread changed after the epic was loaded', async () => {
+    const repository = new EpicRepository(new InMemoryPlanningStorageClient())
+    const epicA = await repository.loadBySlug('software-factory-ux')
+    const epicB = await repository.loadBySlug('software-factory-ux')
+
+    epicA.resolveCommentThread({
+      threadId: 'T-01',
+      nowIso: '2026-12-01T10:00:00.000Z',
+    })
+    await repository.save(epicA)
+
+    epicB.addCommentThread({
+      docType: 'prd',
+      anchor: {
+        quote: 'Living CAD',
+        prefix: '',
+        suffix: '',
+        headingPath: '2. Product Decision',
+      },
+      author: 'human',
+      body: 'Concurrent comment',
+      threadId: 'T-CONCURRENT',
+      messageId: 'm-concurrent',
+      nowIso: '2026-12-01T10:00:05.000Z',
+    })
+
+    await expect(repository.save(epicB)).rejects.toThrow(EpicRevisionConflictError)
+  })
+
+  it('rethrows a storage failure when it saves a new epic', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     const loaded = await epics.loadBySlug('software-factory-ux')
     const failingStorage: PlanningStorageClient = {
@@ -60,7 +89,7 @@ describe('EpicRepository', () => {
     await expect(new EpicRepository(failingStorage).saveNew(loaded)).rejects.toThrow(RangeError)
   })
 
-  it('rethrows unexpected storage errors during save', async () => {
+  it('rethrows a storage failure when it saves a changed epic', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
     const loaded = await epics.loadBySlug('software-factory-ux')
     const failingStorage: PlanningStorageClient = {

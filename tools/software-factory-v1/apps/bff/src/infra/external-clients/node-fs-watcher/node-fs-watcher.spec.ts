@@ -135,7 +135,7 @@ describe('NodeFsWatcher', () => {
     subject.watcher.stop()
   })
 
-  it('watches a directory that does not exist without failing', () => {
+  it('does not fail when the watched directory does not exist', () => {
     const watcher = new NodeFsWatcher({
       directoryPath: path.join(createDirectory(), 'missing'),
       polledFilePath: path.join(createDirectory(), 'missing.db'),
@@ -148,20 +148,29 @@ describe('NodeFsWatcher', () => {
     }).not.toThrow()
   })
 
-  it('ignores repeated start or stop calls without duplicating listener events', () => {
+  it('reports a change once when it was started twice', () => {
     const subject = createFakeWatcher([1])
     subject.watcher.start()
     subject.watcher.start()
 
     subject.triggerDirectoryChange()
     vi.advanceTimersByTime(BURST_MILLISECONDS)
-    subject.watcher.stop()
-    subject.watcher.stop()
 
     expect(subject.changes).toStrictEqual(['directory-changed'])
+    subject.watcher.stop()
   })
 
-  it('stops listening when a subscription is removed', () => {
+  it('does not fail when it is stopped twice', () => {
+    const subject = createFakeWatcher([1])
+    subject.watcher.start()
+    subject.watcher.stop()
+
+    expect(() => {
+      subject.watcher.stop()
+    }).not.toThrow()
+  })
+
+  it('reports nothing to a subscriber that unsubscribed', () => {
     const subject = createFakeWatcher([1])
     const received: string[] = []
     const unsubscribe = subject.watcher.subscribe((event) => received.push(event))
@@ -175,7 +184,7 @@ describe('NodeFsWatcher', () => {
     expect(received).toStrictEqual([])
   })
 
-  it('publishes directory-changed directly when notified of a directory mutation', () => {
+  it('reports a directory change it is told about', () => {
     const subject = createFakeWatcher([1])
 
     subject.watcher.notifyDirectoryChanged()

@@ -26,23 +26,23 @@ afterEach(() => {
 })
 
 describe('readAgentLastSeenAt', () => {
-  it('reads the moment the agent bridge last looked', () => {
+  it('returns the lastSeenAt time of the presence file', () => {
     const filePath = writtenPresenceFile(JSON.stringify({ lastSeenAt: '2026-12-05T23:14:07.000Z' }))
 
     expect(readAgentLastSeenAt(filePath)).toBe('2026-12-05T23:14:07.000Z')
   })
 
-  it('reads a factory that keeps no record as an agent it has not seen', () => {
+  it('returns null when the presence file does not exist', () => {
     expect(readAgentLastSeenAt(presenceFilePath())).toBeNull()
   })
 
-  it('reads a record caught halfway through being written as nothing', () => {
+  it('returns null when the presence file is cut off in the middle of its JSON', () => {
     const filePath = writtenPresenceFile('{"lastSeenAt":"2026-12-0')
 
     expect(readAgentLastSeenAt(filePath)).toBeNull()
   })
 
-  it('reads a record of another shape as nothing', () => {
+  it('returns null when lastSeenAt is not a time', () => {
     const filePath = writtenPresenceFile(JSON.stringify({ lastSeenAt: 'just now' }))
 
     expect(readAgentLastSeenAt(filePath)).toBeNull()

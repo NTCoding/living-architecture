@@ -35,7 +35,7 @@ const PRD_OPENING_ROUND = [
 ] as const
 
 describe('PublishPlanningStageQuestions', () => {
-  it('publishes an opening round of stage questions onto the epic', async () => {
+  it('publishes the four questions of an opening round', async () => {
     const epics = new EpicRepository(
       new InMemoryPlanningStorageClient(createCanonicalPlanningFixtures()),
     )
@@ -46,11 +46,6 @@ describe('PublishPlanningStageQuestions', () => {
       questions: PRD_OPENING_ROUND,
       nowIso: '2026-12-03T12:12:00.000Z',
     })
-    const republished = await new PublishPlanningStageQuestions(epics).execute({
-      epicSlug: 'software-factory-ux',
-      stage: 'prd',
-      questions: PRD_OPENING_ROUND,
-    })
 
     expect(published.stageQuestions.questions.map((question) => question.id)).toStrictEqual([
       'scope-boundary',
@@ -58,10 +53,31 @@ describe('PublishPlanningStageQuestions', () => {
       'scope-change',
       'scope-proof',
     ])
-    expect(republished.stageQuestions.updatedAt.length).toBeGreaterThan(0)
   })
 
-  it('throws QuestionRoundSizeError when an opening round has fewer than four questions', async () => {
+  it('stamps a round it publishes a second time with the current time when none is given', async () => {
+    const epics = new EpicRepository(
+      new InMemoryPlanningStorageClient(createCanonicalPlanningFixtures()),
+    )
+    await new PublishPlanningStageQuestions(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+      questions: PRD_OPENING_ROUND,
+      nowIso: '2020-01-01T00:00:00.000Z',
+    })
+
+    const republished = await new PublishPlanningStageQuestions(epics).execute({
+      epicSlug: 'software-factory-ux',
+      stage: 'prd',
+      questions: PRD_OPENING_ROUND,
+    })
+
+    expect(Date.parse(republished.stageQuestions.updatedAt)).toBeGreaterThan(
+      Date.parse('2020-01-01T00:00:00.000Z'),
+    )
+  })
+
+  it('throws QuestionRoundSizeError for an opening round of three questions', async () => {
     const epics = new EpicRepository(
       new InMemoryPlanningStorageClient(createCanonicalPlanningFixtures()),
     )

@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
-  createFactoryFixture,
+  openFactoryFixture,
   parseJsonBody,
-  removeFactoryFixture,
   type FactoryFixture,
 } from './__fixtures__/factory-fixture'
 
@@ -16,53 +15,63 @@ const threadsSchema = z.array(
 
 const refusalSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
-const fixtures: FactoryFixture[] = []
-
-async function fixture(): Promise<FactoryFixture> {
-  const created = await createFactoryFixture()
-  fixtures.push(created)
-  return created
+interface CommentAnswer {
+  readonly body: string
+  readonly response: Response
 }
 
-afterEach(() => {
-  const last = fixtures.pop()
-  if (last === undefined) {
-    return
-  }
-  removeFactoryFixture(last)
-})
+async function postCommentsAtTheSameMoment({
+  running,
+}: FactoryFixture): Promise<readonly CommentAnswer[]> {
+  return Promise.all(
+    CLASHING_COMMENTS.map(async (body) => ({
+      body,
+      response: await running.app.request(THREADS, {
+        method: 'POST',
+        body: JSON.stringify({
+          docType: 'prd',
+          anchor: { quote: 'the', prefix: '', suffix: '', headingPath: 'Problem' },
+          body,
+        }),
+      }),
+    })),
+  )
+}
 
 describe('createFactoryApp comments posted at the same moment', () => {
-  it('stores every comment it accepted and tells the author of every other one', async () => {
-    const { running } = await fixture()
+  it('answers each comment with 200 or 409', async () => {
+    const fixture = await openFactoryFixture()
 
-    const answers = await Promise.all(
-      CLASHING_COMMENTS.map(async (body) => ({
-        body,
-        response: await running.app.request(THREADS, {
-          method: 'POST',
-          body: JSON.stringify({
-            docType: 'prd',
-            anchor: { quote: 'the', prefix: '', suffix: '', headingPath: 'Problem' },
-            body,
-          }),
-        }),
-      })),
-    )
+    const answers = await postCommentsAtTheSameMoment(fixture)
 
-    const accepted = answers.filter(({ response }) => response.status === 200)
-    const refused = answers.filter(({ response }) => response.status === 409)
-    expect(accepted.length + refused.length).toBe(CLASHING_COMMENTS.length)
+    expect(
+      answers.filter(({ response }) => response.status !== 200 && response.status !== 409),
+    ).toStrictEqual([])
+    expect(answers).toHaveLength(CLASHING_COMMENTS.length)
+  })
+
+  it('tells the author of a refused comment that the epic changed', async () => {
+    const fixture = await openFactoryFixture()
+
+    const answers = await postCommentsAtTheSameMoment(fixture)
 
     const refusals = await Promise.all(
-      refused.map(({ response }) => parseJsonBody(refusalSchema, response)),
+      answers
+        .filter(({ response }) => response.status === 409)
+        .map(({ response }) => parseJsonBody(refusalSchema, response)),
     )
     expect(refusals.filter(({ error }) => error.code !== 'epic-changed')).toStrictEqual([])
+  })
 
-    const stored = await parseJsonBody(threadsSchema, await running.app.request(THREADS))
+  it('stores the comments it accepted without the ones it refused', async () => {
+    const fixture = await openFactoryFixture()
+
+    const answers = await postCommentsAtTheSameMoment(fixture)
+
+    const stored = await parseJsonBody(threadsSchema, await fixture.running.app.request(THREADS))
     const storedBodies = stored.flatMap((thread) => thread.messages.map((message) => message.body))
     expect(CLASHING_COMMENTS.filter((body) => storedBodies.includes(body))).toStrictEqual(
-      accepted.map(({ body }) => body),
+      answers.filter(({ response }) => response.status === 200).map(({ body }) => body),
     )
   })
 })
