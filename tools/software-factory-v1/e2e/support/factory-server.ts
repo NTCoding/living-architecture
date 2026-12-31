@@ -1,17 +1,17 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { createRequire } from 'node:module'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
+import { createInterface } from 'node:readline'
+import type { Readable } from 'node:stream'
 
-const requireFromHere = createRequire(import.meta.url)
-
-const REPOSITORY_ROOT = path.resolve(process.cwd())
-const FACTORY_ROOT = path.join(REPOSITORY_ROOT, 'tools', 'software-factory-v1')
-const SANDBOX_ARTIFACTS = path.join(FACTORY_ROOT, '.test-sandbox', 'artifacts', 'planning', 'PRDs')
-const SANDBOX_DATABASE = path.join(FACTORY_ROOT, '.test-sandbox', '.factory', 'mastra.db')
+const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 const SCREENSHOT_DIRECTORY = path.join(FACTORY_ROOT, 'e2e', 'screenshots')
-
-export const FACTORY_URL = 'http://127.0.0.1:4849'
+const TSX_CLI = path.join(
+  path.dirname(createRequire(import.meta.url).resolve('tsx/package.json')),
+  'dist',
+  'cli.mjs',
+)
 
 export class FactoryE2eError extends Error {
   constructor(message: string) {
@@ -20,80 +20,104 @@ export class FactoryE2eError extends Error {
   }
 }
 
-function seedSandbox(): void {
+export interface FactoryServer {
+  readonly url: string
+  readonly startStandInAgent: () => void
+  readonly replyThroughFactoryPlan: (threadId: string, epicSlug: string, reply: string) => void
+  readonly stop: () => void
+}
+
+export async function startFactoryServer(
+  sandboxName: string,
+  port: number,
+): Promise<FactoryServer> {
+  const url = `http://127.0.0.1:${String(port)}`
+  const sandbox = path.join(FACTORY_ROOT, '.test-sandbox', 'e2e', sandboxName)
+  const artifacts = path.join(sandbox, 'artifacts', 'planning', 'PRDs')
+  const environment = {
+    ...process.env,
+    FACTORY_ARTIFACTS_DIR: artifacts,
+    NODE_OPTIONS: '--conditions=@living-architecture/source',
+  }
   execFileSync(
     process.execPath,
-    [tsxCliPath(), path.join(FACTORY_ROOT, 'scripts', 'seed-sandbox.ts')],
-    { cwd: REPOSITORY_ROOT, stdio: 'ignore' },
+    [TSX_CLI, path.join(FACTORY_ROOT, 'scripts/seed-sandbox.ts'), '--sandbox', sandbox],
+    { env: environment, stdio: 'ignore' },
   )
-}
-
-function tsxCliPath(): string {
-  return path.join(path.dirname(requireFromHere.resolve('tsx/package.json')), 'dist', 'cli.mjs')
-}
-
-function nxCliPath(): string {
-  return requireFromHere.resolve('nx/bin/nx.js')
-}
-
-function buildWebAppInBffMode(): void {
-  execFileSync(process.execPath, [nxCliPath(), 'build', '@software-factory/web'], {
-    cwd: REPOSITORY_ROOT,
-    env: { ...process.env, VITE_FACTORY_MODE: 'bff' },
-    stdio: 'ignore',
-  })
-}
-
-export async function startFactoryServer(): Promise<ChildProcess> {
-  seedSandbox()
-  buildWebAppInBffMode()
-  mkdirSync(SCREENSHOT_DIRECTORY, { recursive: true })
   const server = spawn(
     process.execPath,
     [
-      tsxCliPath(),
+      TSX_CLI,
       path.join(FACTORY_ROOT, 'apps/bff/src/shell/main.ts'),
       '--artifacts-dir',
-      SANDBOX_ARTIFACTS,
+      artifacts,
       '--mastra-db',
-      SANDBOX_DATABASE,
+      path.join(sandbox, '.factory', 'mastra.db'),
       '--issue-tracker',
       'fixture',
       '--port',
-      '4849',
+      String(port),
     ],
-    {
-      cwd: REPOSITORY_ROOT,
-      env: { ...process.env, NODE_OPTIONS: '--conditions=@living-architecture/source' },
-      stdio: 'ignore',
-    },
+    { env: environment, stdio: ['ignore', 'pipe', 'ignore'] },
   )
-  await waitForServer()
-  return server
+  await waitUntilListening(server.stdout, url)
+  const running = [server]
+  return {
+    url,
+    startStandInAgent: () => {
+      running.push(
+        spawn(
+          process.execPath,
+          [
+            TSX_CLI,
+            path.join(FACTORY_ROOT, 'scripts/mock-agent.ts'),
+            '--artifacts-dir',
+            artifacts,
+            '--issue-tracker',
+            'fixture',
+            '--issues-file',
+            path.join(sandbox, '.factory', 'issues.json'),
+          ],
+          { env: environment, stdio: ['ignore', 'pipe', 'ignore'] },
+        ),
+      )
+    },
+    replyThroughFactoryPlan: (threadId, epicSlug, reply) => {
+      execFileSync(
+        process.execPath,
+        [
+          TSX_CLI,
+          path.join(FACTORY_ROOT, 'apps/cli/src/shell/main.ts'),
+          'threads',
+          'reply',
+          threadId,
+          '--epic',
+          epicSlug,
+          reply,
+        ],
+        { env: environment, stdio: ['ignore', 'ignore', 'inherit'] },
+      )
+    },
+    stop: () => {
+      for (const started of running) {
+        started.kill()
+      }
+    },
+  }
 }
 
-async function waitForServer(attempt = 0): Promise<void> {
-  if (await isServerReady()) {
-    return
+async function waitUntilListening(serverOutput: Readable, url: string): Promise<void> {
+  const lines = createInterface({ input: serverOutput, signal: AbortSignal.timeout(30_000) })
+  for await (const line of lines) {
+    if (line.includes(`listening on ${url}/`)) {
+      serverOutput.resume()
+      return
+    }
   }
-  if (attempt >= 60) {
-    throw new FactoryE2eError(`The factory server did not answer on ${FACTORY_URL}.`)
-  }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 250)
-  })
-  await waitForServer(attempt + 1)
-}
-
-async function isServerReady(): Promise<boolean> {
-  try {
-    const response = await fetch(`${FACTORY_URL}/api/boards/all-epics`)
-    return response.ok
-  } catch {
-    return false
-  }
+  throw new FactoryE2eError(`The factory server never listened on ${url}.`)
 }
 
 export function screenshotPath(name: string, viewport: string): string {
+  mkdirSync(SCREENSHOT_DIRECTORY, { recursive: true })
   return path.join(SCREENSHOT_DIRECTORY, `${name}-${viewport}.png`)
 }

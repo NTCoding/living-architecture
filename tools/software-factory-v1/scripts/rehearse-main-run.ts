@@ -154,7 +154,9 @@ async function proveBoardAndRail(page: Page, epicSlug: string, run: RehearsalRun
     run.rows.fail('C1', `the board painted: ${boardText.replaceAll('\n', ' | ')}`)
   }
   await card.click()
-  await page.waitForURL(new RegExp(`/epics/${epicSlug}`, 'u'), { timeout: 30_000 })
+  await page.waitForURL((address) => address.pathname === `/epics/${epicSlug}`, {
+    timeout: 30_000,
+  })
   await sleep(LAUNCH_PAUSE_MS)
   await proveTheOpenedEpic(page, epicSlug, run)
 

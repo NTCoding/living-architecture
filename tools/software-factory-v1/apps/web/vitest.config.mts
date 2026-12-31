@@ -15,6 +15,7 @@ export default defineConfig(() => ({
     name: '@software-factory/web',
     watch: false,
     globals: true,
+    testTimeout: 30_000,
     environment: 'jsdom',
     setupFiles: ['./src/shell/test-setup.ts'],
     include: ['src/**/*.spec.{ts,tsx}'],

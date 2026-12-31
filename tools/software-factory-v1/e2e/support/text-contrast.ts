@@ -35,15 +35,27 @@ interface ColourChannels {
 }
 
 function readTextContrast(): readonly TextContrastMeasurement[] {
-  const parseChannels = (value: string): ColourChannels => {
-    const parts = value.match(/[\d.]+/g) ?? []
-    const channelAt = (index: number): number => Number(parts[index] ?? '0')
-    return {
-      r: channelAt(0),
-      g: channelAt(1),
-      b: channelAt(2),
-      a: parts.length > 3 ? channelAt(3) : 1,
+  class ColourCanvasUnavailableError extends Error {
+    constructor() {
+      super('The browser gave no canvas to read colours with.')
+      this.name = 'ColourCanvasUnavailableError'
     }
+  }
+
+  const canvas = document.createElement('canvas')
+  canvas.width = 1
+  canvas.height = 1
+  const pixel = canvas.getContext('2d', { willReadFrequently: true })
+  if (pixel === null) {
+    throw new ColourCanvasUnavailableError()
+  }
+
+  const paintChannels = (value: string): ColourChannels => {
+    pixel.clearRect(0, 0, 1, 1)
+    pixel.fillStyle = value
+    pixel.fillRect(0, 0, 1, 1)
+    const [r = 0, g = 0, b = 0, alpha = 0] = pixel.getImageData(0, 0, 1, 1).data
+    return { r, g, b, a: alpha / 255 }
   }
 
   const white: ColourChannels = { r: 255, g: 255, b: 255, a: 1 }
@@ -60,7 +72,7 @@ function readTextContrast(): readonly TextContrastMeasurement[] {
       return [white]
     }
     const inherited = backgroundLayers(node.parentElement)
-    const own = parseChannels(getComputedStyle(node).backgroundColor)
+    const own = paintChannels(getComputedStyle(node).backgroundColor)
     return own.a > 0 ? [...inherited, own] : inherited
   }
 
@@ -121,7 +133,7 @@ function readTextContrast(): readonly TextContrastMeasurement[] {
       return []
     }
     const background = surfaceBehind(element)
-    const declared = parseChannels(style.color)
+    const declared = paintChannels(style.color)
     const foreground = declared.a < 1 ? compositeOver(declared, background) : declared
     return [
       {
@@ -152,7 +164,7 @@ function violationOf(
   return [...contrastViolation, ...sizeViolation]
 }
 
-export async function findTextContrastMeasurements(
+async function findTextContrastMeasurements(
   page: Page,
 ): Promise<readonly TextContrastMeasurement[]> {
   return page.evaluate(readTextContrast)

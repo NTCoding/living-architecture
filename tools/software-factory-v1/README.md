@@ -39,7 +39,7 @@ falls back on a switch nobody chose.
 | `--issues`  | `json`, `github`  | `json` keeps tickets in one JSON file. `github` opens them in this repository through `gh`.                                                       |
 | `--release` | a flag            | Serves the bundle the run compiles once. Without it the run serves the sources, and the page is the code on disk at each refresh.                 |
 
-`--release` is not one of the three switches. A run serves the sources unless it names `--release`, and
+`--release` isn't one of the three switches. A run serves the sources unless it names `--release`, and
 it prints one address either way: the Vite that compiles the sources, or the BFF that serves the
 released bundle.
 
@@ -59,7 +59,7 @@ pnpm --silent agent-connect
 `--silent` is there because this command's output is the channel the agent reads, so it carries the
 bridge's own lines and none of pnpm's.
 
-The command waits until the agent is needed, and it prints nothing while it waits. Two things need
+The command waits until the agent is needed, and it doesn't print anything while it waits. Two things need
 the agent: a stage that waits on it for questions or a draft, and a comment the director left on a
 document that still waits for an answer. Either is printed as a prompt, plus the file the answer goes
 in. The next run writes that answer into the epic and ends there, printing what waits after it only
@@ -143,16 +143,20 @@ the planning directory and pushes `planning-changed` over `/api/events`.
 
 ```bash
 pnpm verify                    # lint, roles, build, types, tests, knip, markdown
-pnpm factory:e2e               # Playwright journey and screenshots at 1440×900 and 1280×800
+pnpm factory:e2e               # Playwright journeys and screenshots at 1440×900 and 1280×800
 pnpm factory:sandbox:teardown  # always leave the tree clean
 ```
 
-`pnpm factory:e2e` builds the web app in BFF mode, seeds the sandbox when it is missing, serves it
-on port `4849`, and writes screenshots to `e2e/screenshots/`.
+`pnpm factory:e2e` builds the web app in BFF mode once. Then it runs 3 spec files side by side:
 
-`pnpm factory:rehearse` drives every feature this page offers once against real runs — a run of the
+- `factory.e2e.spec.ts` checks every screen against a seeded sandbox on port `4849`. It writes
+  screenshots to `e2e/screenshots/`.
+- `planning-journeys.e2e.spec.ts` covers a new epic, comments and `factory-plan` on port `4852`.
+- `local-mode.e2e.spec.ts` checks every screen on port `4851` when no factory server is running.
+
+`pnpm factory:rehearse` drives every feature this page offers once against real runs (a run of the
 released bundle, a run that serves the sources, a run with no planning directory, the seeded sandbox
-and a run with `pi` answering — and writes a tally of one line per feature to `coverage.md` and
+and a run with `pi` answering), and writes a tally of one line per feature to `coverage.md` and
 `coverage.json` in the report directory. It exits `0` only when every row passed, and it needs ports
 4900–4905 and 5181 free:
 
@@ -172,20 +176,20 @@ PATH=<a directory holding a stand-in gh>:$PATH pnpm factory:rehearse \
   holds a script that records every call and answers from fixtures. Nothing in the rehearsal calls the
   GitHub API itself.
 - **The recorder has to be first on `PATH`.** The factory resolves `gh` from `PATH`, so passing
-  `--recorder` alone changes nothing; the rehearsal asks `command -v gh` which `gh` wins and refuses
+  `--recorder` alone doesn't change anything; the rehearsal asks `command -v gh` which `gh` wins and refuses
   with one sentence when it resolves anywhere but the recorder directory. That refusal is the reason a
   stand-in is always `PATH` prefix rather than a flag.
 
 Everything the run said, and the output of every command it ran, is left in `<report-dir>/run`.
-`--only=<phase>[,<phase>]` drives one phase again — `live`, `missing`, `source`, `main`, `sandbox` or
-`pi` — and a phase that was not driven is reported as a failing row rather than left out.
+`--only=<phase>[,<phase>]` drives one phase again (`live`, `missing`, `source`, `main`, `sandbox` or
+`pi`), and a phase that wasn't driven is reported as a failing row rather than left out.
 
-## What the factory cannot tell you yet
+## What the factory can't tell you yet
 
 - A suspended workflow only shows as running. Mastra records the suspension inside the `snapshot`
-  column of `mastra_workflow_snapshot`, and the reader deliberately does not decode that column.
-- Token counts per run are zero. The `mastra_ai_spans` table does not record them.
-- Reviewer verdicts read "step completed, findings not recorded", because the review output is not
+  column of `mastra_workflow_snapshot`, and the reader deliberately doesn't decode that column.
+- Token counts per run are zero. The `mastra_ai_spans` table doesn't record them.
+- Reviewer verdicts read "step completed, findings not recorded", because the review output isn't
   in the readable span columns.
 
 ## Taking this tool to its own repository

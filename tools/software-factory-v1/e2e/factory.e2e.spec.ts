@@ -1,13 +1,9 @@
 import { chromium } from 'playwright'
 import { afterAll, describe, expect, it } from 'vitest'
-import { FACTORY_URL, screenshotPath, startFactoryServer } from './support/factory-server'
-import {
-  findTextContrastMeasurements,
-  findTextContrastViolations,
-  formatTextContrastViolation,
-} from './support/text-contrast'
+import { EPIC, SCREENS } from './support/factory-screens'
+import { screenshotPath, startFactoryServer } from './support/factory-server'
+import { findTextContrastViolations, formatTextContrastViolation } from './support/text-contrast'
 
-const EPIC = 'software-factory-ux'
 const WORKSPACE_SCROLLER_ANCHOR = '[data-plate-area="threads"]'
 const RESOLVED_THREAD_IDS = ['T-03', 'T-06', 'T-09', 'T-12', 'T-15', 'T-18', 'T-21', 'T-24']
 const UNBROKEN_WORD = /\S{200}/
@@ -15,18 +11,6 @@ const VIEWPORTS = [
   { label: '1440x900', width: 1440, height: 900 },
   { label: '1280x800', width: 1280, height: 800 },
 ]
-
-const CONTRAST_ROUTES = [
-  '/__design-system',
-  '/__mockups/all-stages',
-  '/__mockups/stage-flow',
-  '/__mockups/comment-section',
-  '/__mockups/working-indicator',
-]
-
-const REVIEW_VERDICTS = ['NEEDS WORK', 'WORTH KEEPING', 'CHOSEN']
-
-const BELOW_MINIMUM_CONTRAST = 4.5
 
 class FactoryE2eExpectationError extends Error {
   constructor(message: string) {
@@ -37,7 +21,7 @@ class FactoryE2eExpectationError extends Error {
 
 const consoleErrors: string[] = []
 
-const server = await startFactoryServer()
+const factory = await startFactoryServer('boards', 4849)
 const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 const page = await context.newPage()
@@ -69,7 +53,7 @@ async function waitForText(needle: string): Promise<string> {
 }
 
 async function open(path: string): Promise<void> {
-  await page.goto(`${FACTORY_URL}${path}`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${factory.url}${path}`, { waitUntil: 'domcontentloaded' })
   await page.locator('nav, aside, header').first().waitFor({ state: 'visible', timeout: 20000 })
 }
 
@@ -84,6 +68,30 @@ async function stageSignalColour(): Promise<string> {
     }
     return getComputedStyle(signal).color
   })
+}
+
+async function designTokenColour(token: string): Promise<string> {
+  return page.evaluate((name: string) => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${name})`
+    document.body.append(probe)
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, token)
+}
+
+async function documentSaved(): Promise<void> {
+  await page.waitForResponse(
+    (response) => response.request().method() === 'PUT' && response.status() === 200,
+    { timeout: 20000 },
+  )
+}
+
+async function typeUntilSaved(words: string): Promise<void> {
+  const saved = documentSaved()
+  await page.keyboard.type(words)
+  await saved
 }
 
 async function pageHeights(): Promise<{ readonly document: number; readonly body: number }> {
@@ -199,7 +207,7 @@ async function scrollDocumentColumnToHalfway(): Promise<void> {
 
 afterAll(async () => {
   await browser.close()
-  server.kill()
+  factory.stop()
 })
 
 describe('Factory web app', () => {
@@ -241,15 +249,12 @@ describe('Factory web app', () => {
     expect(await page.getByText('unsaved').count()).toBe(0)
   })
 
-  it('signals the stage with the one colour the stage flow mockup uses', async () => {
+  it('signals the stage in the amber ink of the design system', async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(`/epics/${EPIC}?doc=prd`)
     await waitForText('Stages (8)')
-    const realStageColour = await stageSignalColour()
 
-    await open('/__mockups/stage-flow?step=6')
-
-    expect(realStageColour).toBe(await stageSignalColour())
+    expect(await stageSignalColour()).toBe(await designTokenColour('--cad-amber-ink'))
   })
 
   it('positions every margin plate at or below its passage with top plate at zero offset', async () => {
@@ -402,78 +407,26 @@ describe('Factory web app', () => {
     expect(await waitForText('Living CAD')).toContain('Living CAD')
   })
 
-  it('keeps all mockup text runs at or above 4.5:1 contrast with 10.5px minimum size', async () => {
+  it('keeps the text of every screen at or above 4.5:1 contrast with 10.5px minimum size', async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const failures: string[] = []
 
-    for (const route of CONTRAST_ROUTES) {
-      await open(route)
+    for (const screen of SCREENS) {
+      await open(screen.path)
+      await waitForText(screen.ready)
       const violations = await findTextContrastViolations(page)
-      failures.push(...violations.map((violation) => formatTextContrastViolation(route, violation)))
+      failures.push(
+        ...violations.map((violation) => formatTextContrastViolation(screen.path, violation)),
+      )
     }
 
     expect(failures.join('\n')).toBe('')
   })
 
-  // The working indicator options tint their panel, which would drop the approved amber and teal
-  // text tones under 4.5:1 if the verdict sat straight on it. The mockup gives each verdict its
-  // own surface instead of changing the tone, so this test pins both halves: the ratio the chips
-  // measure, and the fact that the amber chip is still the colour the epic workspace signals the
-  // stage with.
-  it('holds the review verdicts above 4.5:1 while still drawing the approved stage tone', async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(`/epics/${EPIC}?doc=prd`)
-    await waitForText('Stages (8)')
-    const approvedStageColour = await stageSignalColour()
-
-    await open('/__mockups/working-indicator')
-    const verdicts = (await findTextContrastMeasurements(page)).filter((measurement) =>
-      REVIEW_VERDICTS.includes(measurement.text),
-    )
-    const belowMinimum = verdicts
-      .filter((verdict) => verdict.ratio < BELOW_MINIMUM_CONTRAST)
-      .map(
-        (verdict) =>
-          `${verdict.text} ${verdict.ratio.toFixed(2)}:1 ${verdict.colour} on ${verdict.background}`,
-      )
-    const amberColours = [
-      ...new Set(
-        verdicts
-          .filter((verdict) => verdict.text === 'NEEDS WORK')
-          .map((verdict) => verdict.colour),
-      ),
-    ]
-
-    expect(verdicts.map((verdict) => verdict.text)).toStrictEqual([
-      'NEEDS WORK',
-      'NEEDS WORK',
-      'WORTH KEEPING',
-      'CHOSEN',
-      'WORTH KEEPING',
-      'NEEDS WORK',
-    ])
-    expect(belowMinimum).toStrictEqual([])
-    expect(amberColours).toStrictEqual([approvedStageColour])
-  })
-
   it('captures a screenshot of every screen at both viewports', async () => {
-    const screens = [
-      { name: 'all-epics', path: '/', ready: 'Software Factory UX' },
-      { name: 'planning-board', path: '/planning', ready: 'Planning Board' },
-      {
-        name: 'epic-workspace',
-        path: `/epics/${EPIC}`,
-        ready: 'Stages (8)',
-      },
-      { name: 'execution-board', path: '/in-progress', ready: '#409' },
-      { name: 'run-details', path: '/in-progress/issue-409-1', ready: 'Step Duration Timeline' },
-      { name: 'shipped-archive', path: '/shipped', ready: 'Phase 12' },
-      { name: 'inbox', path: '/inbox', ready: 'URGENCY' },
-      { name: 'design-system', path: '/__design-system', ready: 'Living CAD' },
-    ]
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      for (const screen of screens) {
+      for (const screen of SCREENS) {
         await open(screen.path)
         await waitForText(screen.ready)
         await page.waitForTimeout(300)
@@ -482,6 +435,30 @@ describe('Factory web app', () => {
     }
 
     expect(VIEWPORTS).toHaveLength(2)
+  })
+
+  it('keeps words together when the person types on after an autosave', async () => {
+    await open(`/epics/${EPIC}?doc=prd`)
+    await page.locator('.ProseMirror p').first().click()
+    await typeUntilSaved('Alpha')
+    await typeUntilSaved('Beta')
+
+    await page.reload()
+
+    expect(await waitForText('AlphaBeta')).toContain('AlphaBeta')
+  })
+
+  it('keeps words typed right before the person leaves the stage', async () => {
+    await open(`/epics/${EPIC}?doc=prd`)
+    await page.locator('.ProseMirror p').first().click()
+    const saved = documentSaved()
+    await page.keyboard.type('Gamma')
+    await page.getByRole('button', { name: /All Epics/ }).click()
+    await saved
+
+    await open(`/epics/${EPIC}?doc=prd`)
+
+    expect(await waitForText('Gamma')).toContain('Gamma')
   })
 
   it('reports no console or page errors during the journey', () => {

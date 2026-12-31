@@ -11,6 +11,7 @@ export default defineConfig(() => ({
     globals: true,
     environment: 'node',
     include: ['*.e2e.spec.ts'],
+    globalSetup: ['./support/build-web-app.ts'],
     testTimeout: 120000,
     hookTimeout: 180000,
     reporters: ['default'],
