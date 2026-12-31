@@ -113,10 +113,10 @@ describe('ImplementPlan', () => {
     expect(await new ImplementPlan(runAgent, dirty).execute(work)).toStrictEqual({
       outcome: {
         kind: 'waiting',
-        request: {
+        request: expect.objectContaining({
           kind: 'stopped',
           reason: expect.stringContaining('the worktree disagrees'),
-        },
+        }),
       },
     })
   })

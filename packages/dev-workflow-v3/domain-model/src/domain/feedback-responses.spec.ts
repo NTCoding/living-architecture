@@ -9,25 +9,20 @@ const responses = FeedbackResponses.parse([
 ])
 
 describe('FeedbackResponses', () => {
-  it('groups the responses for the person who approves them', () => {
+  it('groups the responses in Markdown for the person who approves them', () => {
     expect(responses.text()).toBe(
       [
-        'Fixes',
-        '',
-        '1. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
-        '   Response: The rule moves to the value object.',
-        '   Scope change: Also renames the port.',
-        '',
-        'Rejections',
-        '',
-        '3. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
-        '   Reason: The rule needs both.',
-        '',
-        'Needs your decision',
-        '',
-        '2. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
-        '   Question: Bytes or lines?',
-      ].join('\n'),
+        '### Fixes',
+        '#### 1. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
+        'Response: The rule moves to the value object.',
+        'Scope change: Also renames the port.',
+        '### Rejections',
+        '#### 3. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
+        'Reason: The rule needs both.',
+        '### Needs your decision',
+        '#### 2. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
+        'Question: Bytes or lines?',
+      ].join('\n\n'),
     )
   })
 

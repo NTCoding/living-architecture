@@ -61,6 +61,20 @@ export function followedRun(overrides: Partial<FollowRunInput> = {}): FollowRunI
   }
 }
 
+/** Lets every command work, because no other command works on the same number. */
+export async function undisturbed<Result>(
+  _number: number,
+  work: () => Promise<Result>,
+): Promise<Result> {
+  return await work()
+}
+
+export class AnotherCommandWorks extends Error {}
+
+export async function disturbed(): Promise<never> {
+  throw new AnotherCommandWorks()
+}
+
 export function followsToTheEnd() {
   return vi.fn<(input: FollowRunInput) => Promise<FollowRunResult>>(async () => finishedRun)
 }

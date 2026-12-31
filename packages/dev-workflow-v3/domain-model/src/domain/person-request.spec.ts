@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PersonReply } from './person-reply'
-import { InvalidPersonRequest, PersonRequest } from './person-request'
+import { InvalidPersonRequest, PersonRequest, ReplyDoesNotFit } from './person-request'
 import { proposedResponse } from './__fixtures__/feedback-test-fixtures'
 
 const approve = PersonReply.parse({ kind: 'approve' })
@@ -60,7 +60,7 @@ describe('PersonRequest', () => {
       'the approval of a stopped agent',
       stopped,
       approve,
-      'The agent stopped before it finished. Continue the run or tell the agent what to do.',
+      'The run waits for a decision about an agent that stopped before it finished.',
     ],
     [
       'an answer to a plan without a question',
@@ -72,7 +72,7 @@ describe('PersonRequest', () => {
       'the approval of a plan with an open question',
       openPlan,
       approve,
-      "The plan has an open question. It can't be approved before the question has an answer.",
+      "The plan can't be approved before its open question has an answer.",
     ],
     [
       'an answer to the responses',
@@ -84,10 +84,35 @@ describe('PersonRequest', () => {
       'the approval of responses that need a decision',
       openResponses,
       approve,
-      "Responses that need your decision: 2. The responses can't be approved before you decide.",
+      "The responses can't be approved before you decide about response 1 and response 2.",
     ],
   ])('refuses %s', (_label, request, reply, refusal) => {
     expect(request.refusalOf(reply)).toBe(refusal)
+  })
+
+  it('stops a reply that does not fit', () => {
+    expect(() => plan.requireFit(answer)).toThrow(ReplyDoesNotFit)
+  })
+
+  it('lets a reply through that fits', () => {
+    expect(() => plan.requireFit(approve)).not.toThrow()
+  })
+
+  it.each([
+    ['a question', question],
+    ['a stopped agent', stopped],
+    ['a plan', plan],
+    ['responses', responses],
+  ])('is written down with the text and the replies of %s', (_label, request) => {
+    expect(request.toJSON()).toMatchObject({
+      kind: request.kind(),
+      text: request.text(),
+      replies: request.replies(),
+    })
+  })
+
+  it('reads a request that it wrote down before', () => {
+    expect(PersonRequest.parse(plan.toJSON()).toJSON()).toStrictEqual(plan.toJSON())
   })
 
   it.each([
@@ -172,9 +197,5 @@ describe('PersonRequest', () => {
 
   it('rejects a request it does not know', () => {
     expect(() => PersonRequest.parse({ kind: 'coffee' })).toThrow(InvalidPersonRequest)
-  })
-
-  it('writes itself down in the shape it was parsed from', () => {
-    expect(plan.toJSON()).toStrictEqual(writtenPlan)
   })
 })

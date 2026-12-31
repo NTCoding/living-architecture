@@ -24,4 +24,22 @@ describe('writeTextOutput', () => {
 
     expect(process.exitCode).toBe(3)
   })
+
+  it('writes the reason of a failure to stderr', () => {
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+    const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+
+    writeTextOutput({ text: 'The run failed.', exitCode: 1, error: 'gh rejected the push.' })
+
+    expect(write).toHaveBeenCalledWith('gh rejected the push.\n')
+  })
+
+  it('writes nothing to stdout when the reason is all there is', () => {
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+
+    writeTextOutput({ text: null, exitCode: 1, error: 'gh rejected the push.' })
+
+    expect(write).not.toHaveBeenCalled()
+  })
 })

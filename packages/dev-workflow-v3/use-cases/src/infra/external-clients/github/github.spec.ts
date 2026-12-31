@@ -27,4 +27,22 @@ describe('ghOutput', () => {
       }),
     ).rejects.toThrow('exited with 4: not logged in')
   })
+
+  it.each([
+    [
+      'GraphQL: Could not resolve to an issue or pull request with the number of 77. (repository.issue)',
+      "This repository doesn't have an issue or pull request with the number 77.",
+    ],
+    [
+      'GraphQL: Could not resolve to a PullRequest with the number of 77. (repository.pullRequest)',
+      "This repository doesn't have a pull request with the number 77.",
+    ],
+  ])('explains plainly that a number is unknown %#', async (stderr, explanation) => {
+    await expect(
+      ghOutput(() => Promise.resolve({ stdout: '', stderr, exitCode: 1 }), {
+        workingDirectory: '/worktree',
+        arguments: ['pr', 'view'],
+      }),
+    ).rejects.toThrow(explanation)
+  })
 })

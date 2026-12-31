@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  AnotherCommandWorks,
+  disturbed,
   finishedRun,
   followsToTheEnd,
   planRequest,
   stoppedRequest,
+  undisturbed,
 } from './__fixtures__/run-test-fixtures'
 import { ContinueRun } from './continue-run'
 import type { ContinueRunInput } from './continue-run'
@@ -22,6 +25,13 @@ function savedRun(overrides: Partial<SavedRun> = {}): SavedRun {
   }
 }
 
+const request: ContinueRunInput = {
+  number: '600',
+  reply: null,
+  askFirst: false,
+  interactive: false,
+}
+
 async function continued(
   input: Partial<ContinueRunInput>,
   runs: readonly SavedRun[] = [savedRun()],
@@ -29,13 +39,9 @@ async function continued(
 ) {
   const followRun = followsToTheEnd()
   const askPerson = vi.fn<(wait: RunWait) => Promise<PersonReplyInput | null>>(async () => said)
-  const result = await new ContinueRun(async () => runs, askPerson, followRun).execute({
-    number: '600',
-    reply: null,
-    askFirst: false,
-    interactive: false,
-    ...input,
-  })
+  const result = await new ContinueRun(async () => runs, askPerson, followRun, undisturbed).execute(
+    { ...request, ...input },
+  )
   return { result, askPerson, followed: followRun.mock.calls[0]?.[0] }
 }
 
@@ -74,26 +80,37 @@ describe('ContinueRun', () => {
     expect(followed?.runId).toBe('issue-600-2')
   })
 
-  describe('when the reply does not fit', () => {
-    it('does not resume the run', async () => {
-      const { followed } = await continued({ reply: { kind: 'answer', answer: 'Yes.' } })
+  it('does not resume the run with a reply that does not fit', async () => {
+    const followRun = followsToTheEnd()
 
-      expect(followed).toBeUndefined()
-    })
+    await expect(
+      new ContinueRun(async () => [savedRun()], null, followRun, undisturbed).execute({
+        ...request,
+        reply: { kind: 'answer', answer: 'Yes.' },
+      }),
+    ).rejects.toThrow('The run waits for a decision on the plan.')
+    expect(followRun).not.toHaveBeenCalled()
+  })
 
-    it('returns why it does not fit', async () => {
-      const { result } = await continued({ reply: { kind: 'answer', answer: 'Yes.' } })
+  it('continues nothing while another command works on the same number', async () => {
+    const followRun = followsToTheEnd()
 
-      expect(result.ending).toMatchObject({
-        kind: 'waiting',
-        refusal: 'The run waits for a decision on the plan.',
-      })
-    })
+    await expect(
+      new ContinueRun(async () => [savedRun()], null, followRun, disturbed).execute({
+        ...request,
+        reply: { kind: 'approve' },
+      }),
+    ).rejects.toThrow(AnotherCommandWorks)
+    expect(followRun).not.toHaveBeenCalled()
   })
 
   describe('without a reply', () => {
-    it('returns what the run waits for', async () => {
-      const { result } = await continued({})
+    it('explains which decision is missing when nobody can type', async () => {
+      await expect(continued({})).rejects.toThrow('The run waits for a decision on the plan.')
+    })
+
+    it('shows what the run waits for when the person wants to see it', async () => {
+      const { result } = await continued({ askFirst: true })
 
       expect(result).toStrictEqual({
         workflow: 'start-implementation',
@@ -104,7 +121,6 @@ describe('ContinueRun', () => {
           waitsFor: 'plan',
           text: '### 1. Do it',
           replies: ['approve', 'change'],
-          refusal: null,
           seen: false,
         },
       })
@@ -137,12 +153,8 @@ describe('ContinueRun', () => {
         async () => [savedRun()],
         null,
         followsToTheEnd(),
-      ).execute({
-        number: '600',
-        reply: null,
-        askFirst: false,
-        interactive: true,
-      })
+        undisturbed,
+      ).execute({ ...request, askFirst: true, interactive: true })
 
       expect(result.ending).toMatchObject({ kind: 'waiting', seen: false })
     })
@@ -162,7 +174,7 @@ describe('ContinueRun', () => {
     const run = savedRun({ status: 'success', waitsFor: null })
 
     await expect(continued({}, [run])).rejects.toThrow(
-      'No run for 600 waits for you. The status of the newest run issue-600 is success.',
+      'Nothing waits for you on 600 because the status of the newest run issue-600 is success.',
     )
   })
 })

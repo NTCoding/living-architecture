@@ -88,6 +88,8 @@ export function createMastraInstance(request: {
     agents: request.agents,
     workflows: request.workflows,
     storage: request.storage,
+    // The log goes to the observability exporters. The terminal belongs to the person.
+    logger: false,
     observability: createObservability(request.logFilePath),
     scorers: Object.fromEntries(
       Object.entries(request.scorers).map(([id, entry]) => [id, entry.scorer]),

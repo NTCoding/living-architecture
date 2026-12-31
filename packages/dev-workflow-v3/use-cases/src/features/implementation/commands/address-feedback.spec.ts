@@ -123,10 +123,10 @@ describe('AddressFeedback', () => {
     expect(await new AddressFeedback(runAgent, async () => dirtyWork).execute(work)).toStrictEqual({
       outcome: {
         kind: 'waiting',
-        request: {
+        request: expect.objectContaining({
           kind: 'stopped',
           reason: expect.stringMatching(/ M src\/order\.ts[^]*Every finding has a response\./),
-        },
+        }),
       },
     })
   })

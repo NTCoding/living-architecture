@@ -36,7 +36,9 @@ import { formatWaitingRuns } from '../features/implementation/entrypoint/status/
 import { formatFollowedRun } from '../infra/cli/presentation/followed-run'
 import { formatPrompt, formatWait } from '../infra/cli/presentation/run-wait'
 import { formatProgress } from '../infra/cli/presentation/step-progress'
+import { formatFailure } from '../infra/cli/presentation/failure'
 import { writeTextOutput } from '../infra/cli/presentation/write-text-output'
+import { runExclusively } from '../infra/external-clients/process/run-exclusively'
 import { runProcess } from '../infra/external-clients/process/run-process'
 import { watchWhile } from '../infra/external-clients/process/watch-while'
 import { askInTerminal } from '../infra/external-clients/terminal/ask-in-terminal'
@@ -56,12 +58,16 @@ export async function main(argv: readonly string[]): Promise<void> {
   const workingDirectory = process.cwd()
   loadLocalEnvironment(workingDirectory)
   mkdirSync(`${workingDirectory}/.factory`, { recursive: true })
-  const factory = await buildFactory(workingDirectory)
+  try {
+    await runCommandLine(await buildFactory(workingDirectory), argv)
+  } catch (error) {
+    writeTextOutput(formatFailure(error instanceof Error ? error.message : String(error), null))
+  }
+}
+
+async function runCommandLine(factory: Factory, argv: readonly string[]): Promise<void> {
   try {
     await createCommandLine(factory).parseAsync(['node', 'factory', ...argv])
-  } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
-    process.exitCode = 1
   } finally {
     // A short-lived CLI process would otherwise exit with spans still buffered.
     await factory.mastra.observability.flush()
@@ -94,12 +100,21 @@ function createCommandLine(factory: Factory): Command {
   const followRun: ConstructorParameters<typeof StartRun>[1] = async (input) =>
     await follow.execute(input)
   const saved = async () => await savedRuns(factory)
+  const workAlone: ConstructorParameters<typeof StartRun>[3] = async (number, work) =>
+    await runExclusively(
+      {
+        path: `${factory.locksDirectory}/${String(number)}.lock`,
+        whenTaken: `Another factory command already works on ${String(number)}.`,
+      },
+      work,
+    )
   const startRun = new StartRun(
     async () => (await saved()).map((run) => run.runId),
     followRun,
     factory.worktreesDirectory,
+    workAlone,
   )
-  const continueRun = new ContinueRun(saved, askPerson, followRun)
+  const continueRun = new ContinueRun(saved, askPerson, followRun, workAlone)
   const listRuns = new ListRuns(new RunsLoader(Object.values(factory.runnable)))
   const readPlan = new ReadPlan(new WrittenPlanLoader(factory.runnable['start-implementation']))
   const listReviewThreads = new ListReviewThreads(

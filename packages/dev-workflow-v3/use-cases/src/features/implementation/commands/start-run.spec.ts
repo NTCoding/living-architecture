@@ -1,21 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { finishedRun, followsToTheEnd } from './__fixtures__/run-test-fixtures'
+import {
+  AnotherCommandWorks,
+  disturbed,
+  finishedRun,
+  followsToTheEnd,
+  undisturbed,
+} from './__fixtures__/run-test-fixtures'
 import { StartRun } from './start-run'
 import type { StartRunInput } from './start-run'
 
+const request: StartRunInput = {
+  workflow: 'start-implementation',
+  number: '600',
+  model: 'zai/glm-5.3',
+  observerModel: 'zai/glm-5.3-flash',
+  thinking: 'low',
+  reviewers: undefined,
+  approvals: true,
+  interactive: false,
+}
+
 async function started(overrides: Partial<StartRunInput> = {}, existing: readonly string[] = []) {
   const followRun = followsToTheEnd()
-  const result = await new StartRun(async () => existing, followRun, '/worktrees').execute({
-    workflow: 'start-implementation',
-    number: '600',
-    model: 'zai/glm-5.3',
-    observerModel: 'zai/glm-5.3-flash',
-    thinking: 'low',
-    reviewers: undefined,
-    approvals: true,
-    interactive: false,
-    ...overrides,
-  })
+  const result = await new StartRun(
+    async () => existing,
+    followRun,
+    '/worktrees',
+    undisturbed,
+  ).execute({ ...request, ...overrides })
   return { result, followed: followRun.mock.calls[0]?.[0] }
 }
 
@@ -59,8 +71,19 @@ describe('StartRun', () => {
     async (workflow) => {
       const { followed } = await started({ workflow, number: '12' }, ['pull-request-12'])
 
-      expect(followed?.begin).toMatchObject({
-        input: { pullRequestNumber: 12, runId: 'pull-request-12-2', subject: 'pull-request-12' },
+      expect(followed?.begin).toStrictEqual({
+        kind: 'start',
+        input: {
+          pullRequestNumber: 12,
+          runId: 'pull-request-12-2',
+          subject: 'pull-request-12',
+          model: 'zai/glm-5.3',
+          observerModel: 'zai/glm-5.3-flash',
+          thinking: 'low',
+          reviewers: ['architecture-review', 'code-review', 'bug-scanner', 'task-check'],
+          approvals: true,
+          worktreesDirectory: '/worktrees',
+        },
       })
     },
   )
@@ -72,7 +95,16 @@ describe('StartRun', () => {
   })
 
   it('rejects a number that is not one', async () => {
-    await expect(started({ number: 'six' })).rejects.toThrow('a positive integer. Got six.')
+    await expect(started({ number: 'six' })).rejects.toThrow('"six" isn\'t the number')
+  })
+
+  it('starts nothing while another command works on the same number', async () => {
+    const followRun = followsToTheEnd()
+
+    await expect(
+      new StartRun(async () => [], followRun, '/worktrees', disturbed).execute(request),
+    ).rejects.toThrow(AnotherCommandWorks)
+    expect(followRun).not.toHaveBeenCalled()
   })
 
   it('rejects a reviewer that the factory does not have', async () => {

@@ -210,7 +210,7 @@ export class MissingThreadForOpenCodeSession extends Error {
 /** @riviere-role external-client-error */
 export class UnroutedModelId extends Error {
   constructor(model: string) {
-    super(`The model id "${model}" carries no provider route prefix such as "opencode-go/".`)
+    super(`The model "${model}" doesn't start with a provider such as "opencode-go/".`)
     this.name = 'UnroutedModelId'
   }
 }

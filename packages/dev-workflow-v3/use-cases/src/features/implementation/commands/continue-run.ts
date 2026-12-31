@@ -35,7 +35,7 @@ class NoRunWaits extends Error {
     super(
       newest === null
         ? `The factory never ran for ${String(number)}.`
-        : `No run for ${String(number)} waits for you. The status of the newest run ${newest.runId} is ${newest.status}.`,
+        : `Nothing waits for you on ${String(number)} because the status of the newest run ${newest.runId} is ${newest.status}.`,
     )
     this.name = 'NoRunWaits'
   }
@@ -52,29 +52,38 @@ export class ContinueRun {
     /** Null when nobody can type in this terminal. */
     private readonly askPerson: ((wait: RunWait) => Promise<PersonReplyInput | null>) | null,
     private readonly followRun: (input: FollowRunInput) => Promise<FollowRunResult>,
+    /** Rejects when another command already works on the number. */
+    private readonly workAlone: <Result>(
+      number: number,
+      work: () => Promise<Result>,
+    ) => Promise<Result>,
   ) {}
 
   async execute(input: ContinueRunInput): Promise<FollowRunResult> {
     const number = IssueOrPullRequestNumber.parse(input.number).value()
+    return await this.workAlone(number, async () => await this.continue(number, input))
+  }
+
+  private async continue(number: number, input: ContinueRunInput): Promise<FollowRunResult> {
     const run = waitingRun(number, await this.listRuns())
     const request = PersonRequest.parse(run.waitsFor)
-    const said =
-      input.reply ??
-      (request.kind() === 'stopped' && !input.askFirst ? { kind: 'continue' as const } : null)
-    const refusal = said === null ? null : request.refusalOf(PersonReply.parse(said))
+    const ask = input.interactive ? this.askPerson : null
+    const carriesOn = !input.askFirst && (request.kind() === 'stopped' || ask === null)
+    const said = input.reply ?? (carriesOn ? { kind: 'continue' as const } : null)
+    if (said !== null) {
+      request.requireFit(PersonReply.parse(said))
+      return await this.resume(run, said, input.interactive)
+    }
     const wait: RunWait = {
       kind: 'waiting',
       waitsFor: request.kind(),
       text: request.text(),
       replies: request.replies(),
-      refusal,
       seen: false,
     }
     const waiting = { workflow: run.workflow, runId: run.runId, number, ending: wait }
-    if (refusal !== null) return waiting
-    if (said !== null) return await this.resume(run, said, input.interactive)
-    if (!input.interactive || this.askPerson === null) return waiting
-    const heard = await this.askPerson(wait)
+    if (ask === null) return waiting
+    const heard = await ask(wait)
     if (heard === null) return { ...waiting, ending: { ...wait, seen: true } }
     return await this.resume(run, heard, input.interactive)
   }

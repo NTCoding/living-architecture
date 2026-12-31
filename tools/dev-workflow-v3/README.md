@@ -44,12 +44,15 @@ These are the reviewers:
 
 ### Where a run can start
 
-The run starts from the newest commit of the default branch on GitHub. It stops with an explanation in these cases:
+The run starts from the newest commit of the default branch on GitHub. It works in its own worktree. You can start it from any branch, even with uncommitted changes in your checkout.
 
-- The checkout has uncommitted changes.
-- The checkout is on a detached HEAD.
-- The current branch has commits that aren't on the default branch.
+The run doesn't contain your uncommitted changes. It doesn't contain commits that aren't on the default branch either. The command shows a notice when your checkout has any of them.
+
+The run needs a new branch for its work. It stops with an explanation in these cases:
+
 - The branch for the issue already exists with other commits.
+- The branch for the issue exists and it's behind the default branch.
+- The branch for the issue is checked out in another worktree.
 
 ## When a run waits for you
 
@@ -80,6 +83,8 @@ Use the number of the issue for a run that builds an issue. Use the number of th
 After `--changes` the agent writes the whole plan or all the responses again. Then the run waits for your decision again.
 
 A plan with an open question can't be approved before you answer the question. Some feedback needs your decision, such as a review comment from a person that the implementer disagrees with. The responses can't be approved before you decide what happens with that feedback.
+
+Only one command at a time can work on the same number. A second command stops with an explanation.
 
 ## Work on any pull request
 
@@ -127,5 +132,5 @@ A failed run can't be continued. Start again on the same issue. The new run is a
 | Code | Meaning |
 | --- | --- |
 | 0 | The command finished. |
-| 1 | The run or the command failed. |
+| 1 | The run or the command failed. The reason is on stderr. |
 | 3 | The run waits for you. |

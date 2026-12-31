@@ -30,7 +30,6 @@ describe('formatFollowedRun', () => {
       waitsFor: 'plan',
       text: '### 1. Do it',
       replies: ['approve', 'change'],
-      refusal: null,
       seen: false,
     } as const
 
@@ -56,8 +55,12 @@ describe('formatFollowedRun', () => {
       expect(shown(failed).exitCode).toBe(1)
     })
 
-    it('shows the reason', () => {
-      expect(shown(failed).text).toContain('gh rejected the push')
+    it('returns the reason as an error', () => {
+      expect(shown(failed)).toMatchObject({ error: 'gh rejected the push' })
+    })
+
+    it('shows which run failed', () => {
+      expect(shown(failed).text).toContain('The run issue-600 failed.')
     })
 
     it('explains that a new start is a new attempt', () => {

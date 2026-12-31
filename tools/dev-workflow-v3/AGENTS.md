@@ -7,8 +7,10 @@ This is a Mastra app that turns a GitHub issue into a pull request that's ready 
 Every working copy of this repository has its own factory state in `<workingDirectory>/.factory/`:
 
 - `mastra.db` is the LibSQL database. It contains the runs and their messages. It also contains the scores and the spans.
+- `mastra-logs.jsonl` contains the log of Mastra with the stack trace of every failed step. Nothing of it is shown in the terminal.
 - `logs/` contains the run log and the log of every failed command. It also contains `<agentId>-failed-request.json`, which is written when a model provider rejects a request.
 - `worktrees/` contains the git worktrees where the agents work.
+- `locks/` contains one lock file for each issue or pull request. Only one command at a time can work on the same number. The operating system releases the lock when the command ends.
 
 ## Workflows
 
@@ -34,6 +36,27 @@ If the review cycle suspends, its parent run suspends with the same request. `re
 `FollowRun` starts or resumes a run. When the run waits, it reads the reply of the person from the terminal. `ContinueRun` finds the newest run that waits for a number.
 
 A change to the shape of a `PersonRequest` breaks the runs that already wait. `status` shows that this version of the factory can't continue them.
+
+## What other programs read
+
+The Software Factory page doesn't import these packages. It starts the commands with `--no-input` and reads the runs from the table `mastra_workflow_snapshot`. Change these things together with the page:
+
+- the ids of the workflows and their steps
+- the exit codes and the one line on stderr that explains a failure
+- the fields of the snapshot in the table below
+
+The column `snapshot` is binary JSON. Read it with `json(snapshot)`.
+
+| Path in the snapshot | Content |
+| --- | --- |
+| `status` | `running`, `suspended`, `success` or `failed` |
+| `context.input` | `issueNumber` or `pullRequestNumber`. It also contains the options that the command was started with. |
+| `suspendedPaths` | The key is the id of the step that waits. |
+| `context.<step>.suspendPayload` | What the run waits for. `kind` is `plan`, `responses`, `question` or `stopped`. `text` is Markdown. `replies` lists the replies that fit. |
+| `context.open-pull-request.output` | `pullRequestNumber` and `pullRequestUrl` as soon as the pull request is open |
+| `result` | `pullRequestNumber` and `pullRequestUrl` of a run that finished |
+
+The text can contain comments that strangers wrote on GitHub. Never render it as raw HTML.
 
 ## Rules for the agents
 

@@ -222,6 +222,14 @@ describe('a run that builds an issue', () => {
     expect(saved?.status).toBe('success')
   })
 
+  it('has no pull request number before the pull request is open', async () => {
+    const { started } = await startedRun()
+
+    expect(started).toMatchObject({
+      steps: { implement: { output: { pullRequestNumber: null } } },
+    })
+  })
+
   it('records how it ended', async () => {
     const recorded: unknown[] = []
     await startedRun({

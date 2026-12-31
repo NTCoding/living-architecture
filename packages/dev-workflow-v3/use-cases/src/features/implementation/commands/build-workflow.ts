@@ -106,7 +106,8 @@ const runStateSchema = z.object({
   commitSha: z.string().default(''),
   pullRequestTitle: z.string().default(''),
   pullRequestBody: z.string().default(''),
-  pullRequestNumber: z.number().int().positive().default(1),
+  /** Null until the pull request is open. */
+  pullRequestNumber: z.number().int().positive().nullable().default(null),
   pullRequestUrl: z.string().default(''),
 })
 

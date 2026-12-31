@@ -72,7 +72,15 @@ export function agentThatAnswers(...answers: readonly unknown[]) {
 }
 
 export const waitingForAnswer = {
-  outcome: { kind: 'waiting', request: { kind: 'question', question: 'Which port?' } },
+  outcome: {
+    kind: 'waiting',
+    request: {
+      kind: 'question',
+      question: 'Which port?',
+      text: 'Which port?',
+      replies: ['answer'],
+    },
+  },
 } as const
 
 export async function agentThatWaits(): Promise<typeof waitingForAnswer> {

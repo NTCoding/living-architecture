@@ -119,6 +119,12 @@ export class FeedbackResponses {
     return this.responses.flatMap((response) => response.scopeChange() ?? [])
   }
 
+  /** The number that the person knows a response by. */
+  numberOf(response: FeedbackResponse): number {
+    return this.responses.indexOf(response) + 1
+  }
+
+  /** The responses in Markdown. Their numbers are part of the headings, so nothing renumbers them. */
   text(): string {
     return [
       ['Fixes', 'Response', this.fixes()] as const,
@@ -126,9 +132,10 @@ export class FeedbackResponses {
       ['Needs your decision', 'Question', this.undecided()] as const,
     ]
       .filter(([, , responses]) => responses.length > 0)
-      .map(([title, label, responses]) =>
-        [title, ...responses.map((response) => this.entry(response, label))].join('\n\n'),
-      )
+      .flatMap(([title, label, responses]) => [
+        `### ${title}`,
+        ...responses.map((response) => this.entry(response, label)),
+      ])
       .join('\n\n')
   }
 
@@ -137,13 +144,12 @@ export class FeedbackResponses {
   }
 
   private entry(response: FeedbackResponse, label: string): string {
-    const number = this.responses.indexOf(response) + 1
     const { response: text, scopeChange } = response.toJSON()
     return [
-      `${String(number)}. ${response.heading()}`,
-      `   ${label}: ${text}`,
-      ...(scopeChange === null ? [] : [`   Scope change: ${scopeChange}`]),
-    ].join('\n')
+      `#### ${String(this.numberOf(response))}. ${response.heading()}`,
+      `${label}: ${text}`,
+      ...(scopeChange === null ? [] : [`Scope change: ${scopeChange}`]),
+    ].join('\n\n')
   }
 
   private withAction(action: ResponseAction): readonly FeedbackResponse[] {

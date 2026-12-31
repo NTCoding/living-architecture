@@ -9,7 +9,7 @@ const NUMBER_TEXT_SCHEMA = z
 /** @riviere-role domain-error */
 export class InvalidIssueOrPullRequestNumber extends Error {
   constructor(value: string) {
-    super(`The number of an issue or a pull request is a positive integer. Got ${value}.`)
+    super(`"${value}" isn't the number of an issue or a pull request.`)
     this.name = 'InvalidIssueOrPullRequestNumber'
   }
 }

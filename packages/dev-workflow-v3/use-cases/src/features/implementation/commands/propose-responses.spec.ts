@@ -102,10 +102,10 @@ describe('ProposeResponses', () => {
     expect(await new ProposeResponses(runAgent).execute(work)).toStrictEqual({
       outcome: {
         kind: 'waiting',
-        request: {
+        request: expect.objectContaining({
           kind: 'stopped',
           reason: 'The implementer did not plan a response to these comments: 501.',
-        },
+        }),
       },
     })
   })

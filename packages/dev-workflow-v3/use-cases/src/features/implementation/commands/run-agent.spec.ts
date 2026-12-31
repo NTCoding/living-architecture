@@ -65,7 +65,7 @@ describe('RunAgent', () => {
     expect(await resultOf(stoppedBecause('suspended', { question: 'Which port?' }))).toStrictEqual({
       outcome: {
         kind: 'waiting',
-        request: { kind: 'question', question: 'Which port?' },
+        request: expect.objectContaining({ kind: 'question', question: 'Which port?' }),
       },
     })
   })
@@ -76,7 +76,7 @@ describe('RunAgent', () => {
       expect(await resultOf(stoppedBecause('suspended', payload))).toStrictEqual({
         outcome: {
           kind: 'waiting',
-          request: { kind: 'question', question: 'The agent is waiting for an answer.' },
+          request: expect.objectContaining({ question: 'The agent is waiting for an answer.' }),
         },
       })
     },
@@ -89,7 +89,10 @@ describe('RunAgent', () => {
     expect(await resultOf(stoppedBecause(finishReason))).toStrictEqual({
       outcome: {
         kind: 'waiting',
-        request: { kind: 'stopped', reason: expect.stringContaining(reason) },
+        request: expect.objectContaining({
+          kind: 'stopped',
+          reason: expect.stringContaining(reason),
+        }),
       },
     })
   })

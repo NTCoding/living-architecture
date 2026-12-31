@@ -11,7 +11,6 @@ export const waitingRun: FollowRunResult = {
     waitsFor: 'plan',
     text: '### 1. Do it',
     replies: ['approve', 'change'],
-    refusal: null,
     seen: false,
   },
 }

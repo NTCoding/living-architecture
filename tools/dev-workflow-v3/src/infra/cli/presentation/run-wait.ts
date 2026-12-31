@@ -3,7 +3,6 @@ type WaitView = {
   readonly waitsFor: 'question' | 'stopped' | 'plan' | 'responses'
   readonly text: string
   readonly replies: readonly ('approve' | 'change' | 'answer' | 'continue')[]
-  readonly refusal: string | null
 }
 
 /**
@@ -32,7 +31,6 @@ export function formatPrompt(wait: Pick<WaitView, 'replies'>): string {
 export function formatWaysToReply(wait: WaitView, number: number): string {
   const resume = `pnpm factory resume ${String(number)}`
   return [
-    ...(wait.refusal === null ? [] : [wait.refusal, '']),
     'The run waits for you.',
     '',
     ...wait.replies.map((reply) => wayTo(reply, resume)),

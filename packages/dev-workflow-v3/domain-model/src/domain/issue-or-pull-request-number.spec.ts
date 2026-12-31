@@ -12,4 +12,10 @@ describe('IssueOrPullRequestNumber', () => {
   it.each(['0', '-1', '1.5', '#600', 'six hundred', ''])('rejects "%s"', (typed) => {
     expect(() => IssueOrPullRequestNumber.parse(typed)).toThrow(InvalidIssueOrPullRequestNumber)
   })
+
+  it('explains what is wrong with the number', () => {
+    expect(() => IssueOrPullRequestNumber.parse('six')).toThrow(
+      '"six" isn\'t the number of an issue or a pull request.',
+    )
+  })
 })

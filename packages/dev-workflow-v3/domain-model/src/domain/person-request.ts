@@ -31,6 +31,14 @@ export class InvalidPersonRequest extends Error {
   }
 }
 
+/** @riviere-role domain-error */
+export class ReplyDoesNotFit extends Error {
+  constructor(refusal: string) {
+    super(refusal)
+    this.name = 'ReplyDoesNotFit'
+  }
+}
+
 /**
  * What a run needs from a person before it can carry on.
  *
@@ -66,7 +74,7 @@ export class PersonRequest {
       case 'plan':
         return this.written.question === null ? ['approve', 'change'] : ['answer', 'change']
       case 'responses':
-        return this.undecided() === 0 ? ['approve', 'change'] : ['change']
+        return this.undecided().length === 0 ? ['approve', 'change'] : ['change']
     }
   }
 
@@ -77,16 +85,21 @@ export class PersonRequest {
       case 'question':
         return 'The run waits for an answer to a question.'
       case 'stopped':
-        return 'The agent stopped before it finished. Continue the run or tell the agent what to do.'
+        return 'The run waits for a decision about an agent that stopped before it finished.'
       case 'plan':
         return this.written.question === null
           ? 'The run waits for a decision on the plan.'
-          : "The plan has an open question. It can't be approved before the question has an answer."
+          : "The plan can't be approved before its open question has an answer."
       case 'responses':
-        return this.undecided() === 0
+        return this.undecided().length === 0
           ? 'The run waits for a decision on the responses.'
-          : `Responses that need your decision: ${String(this.undecided())}. The responses can't be approved before you decide.`
+          : `The responses can't be approved before you decide about ${this.undecided().join(' and ')}.`
     }
+  }
+
+  requireFit(reply: PersonReply): void {
+    const refusal = this.refusalOf(reply)
+    if (refusal !== null) throw new ReplyDoesNotFit(refusal)
   }
 
   question(): string | null {
@@ -153,11 +166,15 @@ export class PersonRequest {
     ]
   }
 
+  /** The text and the replies are for a reader that can't use this class. */
   toJSON(): Readonly<Record<string, unknown>> {
-    return this.written
+    return { ...this.written, text: this.text(), replies: this.replies() }
   }
 
-  private undecided(): number {
-    return this.responses().undecided().length
+  private undecided(): readonly string[] {
+    const responses = this.responses()
+    return responses
+      .undecided()
+      .map((response) => `response ${String(responses.numberOf(response))}`)
   }
 }

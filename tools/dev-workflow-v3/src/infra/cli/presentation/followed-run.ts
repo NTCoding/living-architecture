@@ -1,3 +1,4 @@
+import { formatFailure } from './failure'
 import { formatWait, formatWaysToReply } from './run-wait'
 import type { TextOutput } from './text-output'
 
@@ -43,18 +44,16 @@ export function formatFollowedRun(run: FollowedRunView): TextOutput {
         exitCode: 3,
       }
     case 'failed':
-      return { text: failureOf(run, run.ending.reason), exitCode: 1 }
+      return formatFailure(run.ending.reason, nextStepAfterFailure(run))
     case 'finished':
       return { text: resultOf(run, run.ending), exitCode: 0 }
   }
 }
 
-function failureOf(run: FollowedRunView, reason: string): string {
+function nextStepAfterFailure(run: FollowedRunView): string {
   return [
     '',
     `The run ${run.runId} failed.`,
-    '',
-    reason,
     '',
     run.workflow === 'start-implementation'
       ? 'Nothing was merged. Fix the cause. Then start again on the same issue. A new start is a new attempt on a new branch. The work of this attempt stays in its own worktree.'

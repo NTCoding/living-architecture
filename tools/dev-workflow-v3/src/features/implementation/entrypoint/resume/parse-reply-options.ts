@@ -6,6 +6,14 @@ class SeveralReplies extends Error {
   }
 }
 
+/** @riviere-role cli-error */
+class EmptyReply extends Error {
+  constructor() {
+    super("The text after --changes or --answer can't be empty.")
+    this.name = 'EmptyReply'
+  }
+}
+
 /** @riviere-role entrypoint-cli-input-parser-input */
 export interface ReplyOptions {
   readonly approve?: boolean
@@ -25,6 +33,7 @@ type ReplyFromOptions =
  */
 export function parseReplyOptions(options: ReplyOptions): ReplyFromOptions | null {
   const { approve, changes, answer } = options
+  if (changes?.trim() === '' || answer?.trim() === '') throw new EmptyReply()
   const replies: readonly ReplyFromOptions[] = [
     ...(approve === true ? [{ kind: 'approve' } as const] : []),
     ...(changes === undefined ? [] : [{ kind: 'change', changes } as const]),

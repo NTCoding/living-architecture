@@ -45,8 +45,6 @@ export interface RunWait {
   readonly waitsFor: 'question' | 'stopped' | 'plan' | 'responses'
   readonly text: string
   readonly replies: readonly ('approve' | 'change' | 'answer' | 'continue')[]
-  /** Why the reply of the person didn't fit, or null when the run just waits. */
-  readonly refusal: string | null
   /** Whether the person already saw this in the terminal and left it unanswered. */
   readonly seen: boolean
 }
@@ -144,7 +142,6 @@ function waitFor(request: PersonRequest): RunWait {
     waitsFor: request.kind(),
     text: request.text(),
     replies: request.replies(),
-    refusal: null,
     seen: false,
   }
 }

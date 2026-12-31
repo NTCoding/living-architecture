@@ -5,7 +5,6 @@ const plan = {
   waitsFor: 'plan',
   text: '### 1. Do it',
   replies: ['approve', 'change'],
-  refusal: null,
 } as const
 
 describe('formatWait', () => {
@@ -53,11 +52,5 @@ describe('formatWaysToReply', () => {
 
   it('offers a conversation in the terminal', () => {
     expect(formatWaysToReply(plan, 600)).toContain('pnpm factory chat 600')
-  })
-
-  it('starts with why the last reply was refused', () => {
-    const refused = { ...plan, refusal: 'The run waits for a decision on the plan.' }
-
-    expect(formatWaysToReply(refused, 600)).toMatch(/^The run waits for a decision on the plan\./)
   })
 })

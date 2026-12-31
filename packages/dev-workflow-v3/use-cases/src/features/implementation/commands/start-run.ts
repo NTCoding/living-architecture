@@ -33,10 +33,19 @@ export class StartRun {
     private readonly listRunIds: () => Promise<readonly string[]>,
     private readonly followRun: (input: FollowRunInput) => Promise<FollowRunResult>,
     private readonly worktreesDirectory: string,
+    /** Rejects when another command already works on the number. */
+    private readonly workAlone: <Result>(
+      number: number,
+      work: () => Promise<Result>,
+    ) => Promise<Result>,
   ) {}
 
   async execute(input: StartRunInput): Promise<FollowRunResult> {
     const number = IssueOrPullRequestNumber.parse(input.number).value()
+    return await this.workAlone(number, async () => await this.start(number, input))
+  }
+
+  private async start(number: number, input: StartRunInput): Promise<FollowRunResult> {
     const runId = RunHistory.fromIds(await this.listRunIds()).nextAttempt(
       input.workflow === 'start-implementation' ? 'issue' : 'pull-request',
       number,

@@ -19,4 +19,10 @@ describe('parseReplyOptions', () => {
       'Give one reply: --approve, --changes or --answer.',
     )
   })
+
+  it.each([{ changes: ' ' }, { answer: '' }])('rejects the empty text in %j', (options) => {
+    expect(() => parseReplyOptions(options)).toThrow(
+      "The text after --changes or --answer can't be empty.",
+    )
+  })
 })
