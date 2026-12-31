@@ -17,7 +17,8 @@ export type DirectoryWatch = (directory: string, onChange: () => void) => Direct
 /** @riviere-role external-client-model */
 export interface NodeFsWatcherOptions {
   readonly directoryPath: string
-  readonly polledFilePath: string
+  /** Files that are replaced or written in place, such as a database and its write-ahead log. */
+  readonly polledFilePaths: readonly string[]
   readonly pollIntervalMilliseconds?: number | undefined
 }
 
@@ -32,7 +33,7 @@ const DIRECTORY_CHANGE_BURST_MILLISECONDS = 50
 
 /**
  * @riviere-role external-client-service
- * @riviere-role-justification Watches a directory recursively and polls a file timestamp so subscribers receive generic filesystem change events. One save touches many files, so directory changes that arrive together are published once.
+ * @riviere-role-justification Watches a directory recursively and polls file timestamps so subscribers receive generic filesystem change events. One save touches many files, so directory changes that arrive together are published once.
  */
 export class NodeFsWatcher {
   private readonly listeners = new Set<FilesystemWatchListener>()
@@ -42,7 +43,7 @@ export class NodeFsWatcher {
   private directoryWatch: DirectoryWatchHandle | null = null
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private burstTimer: ReturnType<typeof setTimeout> | null = null
-  private polledFileStamp: number | null = null
+  private polledFileStamps: readonly (number | null)[] = []
 
   constructor(
     private readonly options: NodeFsWatcherOptions,
@@ -65,21 +66,21 @@ export class NodeFsWatcher {
     if (this.directoryWatch !== null || this.pollTimer !== null) {
       return
     }
-    this.polledFileStamp = this.readModificationTime(this.options.polledFilePath)
+    this.polledFileStamps = this.readPolledFileStamps()
     this.directoryWatch = this.watchDirectory(this.options.directoryPath, () => {
       this.publishDirectoryChangeAfterBurst()
     })
     this.pollTimer = setInterval(() => {
-      this.checkPolledFile()
+      this.checkPolledFiles()
     }, this.pollIntervalMilliseconds)
   }
 
-  checkPolledFile(): void {
-    const stamp = this.readModificationTime(this.options.polledFilePath)
-    if (stamp === this.polledFileStamp) {
+  checkPolledFiles(): void {
+    const stamps = this.readPolledFileStamps()
+    if (stamps.every((stamp, position) => stamp === this.polledFileStamps[position])) {
       return
     }
-    this.polledFileStamp = stamp
+    this.polledFileStamps = stamps
     this.publish('file-changed')
   }
 
@@ -100,6 +101,10 @@ export class NodeFsWatcher {
       clearInterval(this.pollTimer)
       this.pollTimer = null
     }
+  }
+
+  private readPolledFileStamps(): readonly (number | null)[] {
+    return this.options.polledFilePaths.map((filePath) => this.readModificationTime(filePath))
   }
 
   private publishDirectoryChangeAfterBurst(): void {

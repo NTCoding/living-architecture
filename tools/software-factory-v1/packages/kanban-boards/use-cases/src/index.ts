@@ -1,4 +1,5 @@
 export { BoardSourceLoader } from './features/boards/data-access/boards/board-source-loader'
+export { TicketsToBuildLoader } from './features/boards/data-access/boards/tickets-to-build-loader'
 export type { AllEpicsBoardSourceSnapshot } from './features/boards/queries/all-epics-board-source-snapshot'
 export type { BoardSources } from './features/boards/queries/board-sources'
 export type { ExecutionBoardSourceSnapshot } from './features/boards/queries/execution-board-source-snapshot'

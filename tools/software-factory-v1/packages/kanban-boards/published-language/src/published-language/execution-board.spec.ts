@@ -15,13 +15,29 @@ const RUN = {
 
 describe('parseExecutionBoard', () => {
   it('returns the runs of a valid board', () => {
-    const board = { columns: [{ column: 'implementing', label: 'Implementing', runs: [RUN] }] }
+    const board = {
+      ticketsToBuild: [
+        {
+          issueNumber: 502,
+          title: 'Add AI enrichment',
+          issueUrl: 'https://github.com/o/r/issues/502',
+          epicSlug: 'phase-13',
+          deliverableCode: 'D3.3',
+          readiness: 'blocked',
+          waitsFor: ['D3.2'],
+          takenBy: [],
+          recommended: false,
+        },
+      ],
+      columns: [{ column: 'implementing', label: 'Implementing', runs: [RUN] }],
+    }
 
     expect(parseExecutionBoard(board)).toStrictEqual({ success: true, data: board })
   })
 
   it('reports the position of an invalid run in its column', () => {
     const parsed = parseExecutionBoard({
+      ticketsToBuild: [],
       columns: [{ column: 'implementing', label: 'Implementing', runs: [{ runId: '' }] }],
     })
 
@@ -32,7 +48,10 @@ describe('parseExecutionBoard', () => {
   })
 
   it('rejects a board with an unknown column', () => {
-    const parsed = parseExecutionBoard({ columns: [{ column: 'unknown', label: 'Unknown' }] })
+    const parsed = parseExecutionBoard({
+      ticketsToBuild: [],
+      columns: [{ column: 'unknown', label: 'Unknown', runs: [] }],
+    })
 
     expect(parsed.success).toBe(false)
   })

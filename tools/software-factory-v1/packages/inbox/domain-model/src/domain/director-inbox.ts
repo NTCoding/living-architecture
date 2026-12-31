@@ -24,6 +24,7 @@ export class DirectorInbox {
     return new DirectorInbox(
       [
         ...input.runs.map((run) => DirectorInboxItem.fromSuspendedRun(run)),
+        ...input.runs.map((run) => DirectorInboxItem.fromFailedRun(run)),
         ...input.runs.map((run) => DirectorInboxItem.fromAnomalousRun(run)),
         ...input.threads.map((thread) => DirectorInboxItem.fromAgentReply(thread)),
         ...input.agentEdits.map((edit) => DirectorInboxItem.fromAgentEdit(edit)),

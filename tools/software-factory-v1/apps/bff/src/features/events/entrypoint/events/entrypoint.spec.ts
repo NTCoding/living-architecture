@@ -20,7 +20,7 @@ afterEach(() => {
 function createWatcher(): { readonly watcher: NodeFsWatcher; readonly change: () => void } {
   const listeners: (() => void)[] = []
   const watcher = new NodeFsWatcher(
-    { directoryPath: '/planning', polledFilePath: '/telemetry.db' },
+    { directoryPath: '/planning', polledFilePaths: ['/telemetry.db'] },
     {
       watchDirectory: (_directory, onChange) => {
         listeners.push(onChange)

@@ -13,12 +13,19 @@ export interface TelemetryFixtureSeed {
   readonly transcriptsByRun: Readonly<Record<string, RunTranscripts>>
 }
 
+const DEMO_SETTINGS = {
+  model: 'opencode-go/deepseek-v4.1-flash',
+  observerModel: 'opencode-go/deepseek-v4.1-flash',
+  thinking: 'medium',
+} as const
+
 /** @riviere-role data-access-storage */
 export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
   const runs: readonly ExecutionRunSummary[] = [
     {
       runId: 'run-409',
       issueNumber: 409,
+      settings: DEMO_SETTINGS,
       epicSlug: 'riviere-extraction-workflows-v1',
       title: 'Load a named workflow as RiviereProject',
       status: 'running',
@@ -77,6 +84,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         { reviewer: 'arch', status: 'passed' },
         { reviewer: 'code-review', status: 'findings', detail: '1 finding' },
         { reviewer: 'bugs', status: 'passed' },
+        { reviewer: 'task-check', status: 'passed' },
         { reviewer: 'coderabbit', status: 'waiting', detail: '22m wait' },
       ],
       updatedAt: '2026-11-28T11:30:00.000Z',
@@ -84,6 +92,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
     {
       runId: 'run-411',
       issueNumber: 411,
+      settings: DEMO_SETTINGS,
       epicSlug: 'riviere-extraction-workflows-v1',
       title: 'Persist workflow snapshot checkpoints',
       status: 'suspended',
@@ -91,7 +100,12 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
       issueUrl: 'https://github.com/NTCoding/living-architecture/issues/411',
       totalDurationSeconds: 740,
       hasAnomaly: false,
-      suspendedReason: 'Awaiting operator decision on snapshot schema migration.',
+      waitsFor: {
+        kind: 'question',
+        text: 'Should the snapshot schema change in place, or should a migration keep the old checkpoints readable?',
+        replies: ['answer'],
+        number: 411,
+      },
       steps: [
         {
           step: 'setup',
@@ -109,23 +123,19 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         },
         {
           step: 'implement',
-          label: 'Suspended 9m 30s',
+          label: 'Implement 9m 30s',
           durationSeconds: 570,
           isAnomaly: false,
           status: 'suspended',
         },
       ],
-      verdicts: [
-        { reviewer: 'arch', status: 'pending' },
-        { reviewer: 'code-review', status: 'pending' },
-        { reviewer: 'bugs', status: 'pending' },
-        { reviewer: 'coderabbit', status: 'pending' },
-      ],
+      verdicts: [],
       updatedAt: '2026-11-28T11:18:00.000Z',
     },
     {
       runId: 'run-410',
       issueNumber: 410,
+      settings: DEMO_SETTINGS,
       epicSlug: 'riviere-extraction-workflows-v1',
       title: 'Emit structured run logs',
       status: 'running',
@@ -150,17 +160,13 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
           status: 'running',
         },
       ],
-      verdicts: [
-        { reviewer: 'arch', status: 'pending' },
-        { reviewer: 'code-review', status: 'pending' },
-        { reviewer: 'bugs', status: 'pending' },
-        { reviewer: 'coderabbit', status: 'pending' },
-      ],
+      verdicts: [],
       updatedAt: '2026-11-28T11:22:00.000Z',
     },
     {
       runId: 'run-407',
       issueNumber: 407,
+      settings: DEMO_SETTINGS,
       epicSlug: 'riviere-extraction-workflows-v1',
       title: 'Retire old aggregate',
       status: 'completed',
@@ -218,6 +224,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         { reviewer: 'arch', status: 'passed' },
         { reviewer: 'code-review', status: 'passed' },
         { reviewer: 'bugs', status: 'passed' },
+        { reviewer: 'task-check', status: 'passed' },
         { reviewer: 'coderabbit', status: 'passed' },
       ],
       updatedAt: '2026-11-28T10:50:00.000Z',
@@ -225,6 +232,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
     {
       runId: 'run-412',
       issueNumber: 412,
+      settings: DEMO_SETTINGS,
       epicSlug: 'riviere-extraction-workflows-v1',
       title: 'Reject invalid workflows',
       status: 'queued',
@@ -239,6 +247,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
     {
       runId: 'run-503',
       issueNumber: 503,
+      settings: DEMO_SETTINGS,
       epicSlug: 'software-factory-ux',
       title: 'Hybrid Markdown canvas + inline agent thread margin',
       status: 'running',

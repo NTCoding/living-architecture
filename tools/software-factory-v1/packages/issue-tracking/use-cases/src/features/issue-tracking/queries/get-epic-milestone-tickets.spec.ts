@@ -19,6 +19,7 @@ const SHELL_MILESTONE: PlannedMilestone = {
       title: 'Shell',
       markdown: '#### D1.1: Shell (#501)',
       acceptanceCriteria: [],
+      dependsOn: [],
       issueNumber: 501,
     },
   ],

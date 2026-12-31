@@ -11,9 +11,16 @@ import {
   type MastraSpanWindow,
 } from './mastra-span'
 import { MastraSqliteReadError } from './mastra-sqlite-read-error'
-import { parseMastraWorkflowRuns, type MastraWorkflowRunRecord } from './mastra-workflow-run'
+import {
+  parseMastraReviewSteps,
+  parseMastraWorkflowRuns,
+  parseMastraWorkflowRunStates,
+  type MastraReviewStepRecord,
+  type MastraWorkflowRunRecord,
+  type MastraWorkflowRunState,
+} from './mastra-workflow-run'
 
-const SPAN_COLUMNS = `spanId, spanType, name, startedAt, endedAt, threadId, errorPreview`
+const SPAN_COLUMNS = `spanId, spanType, name, startedAt, endedAt, threadId`
 
 const WORKFLOW_RUNS_SQL = `
   with run_ends as materialized (
@@ -26,12 +33,67 @@ const WORKFLOW_RUNS_SQL = `
     snapshot.run_id as runId,
     snapshot.workflow_name as workflowName,
     snapshot.createdAt as startedAt,
-    snapshot.updatedAt as updatedAt,
+    (
+      select max(recorded.updatedAt)
+      from mastra_workflow_snapshot recorded
+      where recorded.run_id = snapshot.run_id
+        or recorded.run_id like snapshot.run_id || '-review-%'
+    ) as updatedAt,
     run_ends.endedAt as endedAt
   from mastra_workflow_snapshot snapshot
   left join run_ends on run_ends.runId = snapshot.run_id
   where snapshot.workflow_name = ?
   order by snapshot.createdAt desc
+`
+
+const WORKFLOW_RUN_STATE_SQL = `
+  select
+    coalesce(json_extract(snapshot.snapshot, '$.status'), 'pending') as status,
+    coalesce(
+      (
+        select json_extract(review.snapshot, '$.error.message')
+        from mastra_workflow_snapshot review
+        where review.run_id like snapshot.run_id || '-review-%'
+          and json_extract(review.snapshot, '$.status') = 'failed'
+        order by review.createdAt desc
+        limit 1
+      ),
+      json_extract(snapshot.snapshot, '$.error.message')
+    ) as errorMessage,
+    json_extract(snapshot.snapshot, '$.context.input') as input,
+    (
+      select json_extract(step.value, '$.suspendPayload')
+      from json_each(snapshot.snapshot, '$.context') step
+      where json_extract(step.value, '$.status') = 'suspended'
+      limit 1
+    ) as suspendPayload,
+    json_extract(snapshot.snapshot, '$.context."open-pull-request".output') as openedPullRequest
+  from mastra_workflow_snapshot snapshot
+  where snapshot.workflow_name = ? and snapshot.run_id = ?
+`
+
+const REVIEW_STEPS_SQL = `
+  with newest_review as materialized (
+    select snapshot
+    from mastra_workflow_snapshot
+    where (workflow_name = 'review-cycle' and run_id like ? || '-review-%')
+      or (workflow_name = 'review-pull-request' and run_id = ?)
+    order by createdAt desc
+    limit 1
+  )
+  select
+    step.key as stepName,
+    coalesce(
+      json_extract(
+        newest_review.snapshot,
+        '$.context."collect-verdicts".output.reviewerStatuses."' || step.key || '"'
+      ),
+      json_extract(step.value, '$.output.coderabbitStatus')
+    ) as result
+  from newest_review, json_each(newest_review.snapshot, '$.context') step
+  where step.key in (
+    'architecture-review', 'code-review', 'bug-scanner', 'task-check', 'wait-for-coderabbit'
+  )
 `
 
 const WORKFLOW_STEPS_SQL = `
@@ -101,6 +163,25 @@ export class MastraSqliteClient {
   listWorkflowRuns(workflowName: string): readonly MastraWorkflowRunRecord[] {
     const rows = this.query('read workflow runs', WORKFLOW_RUNS_SQL, [workflowName])
     return parseMastraWorkflowRuns(rows)
+  }
+
+  readWorkflowRunState(run: {
+    readonly workflowName: string
+    readonly runId: string
+  }): MastraWorkflowRunState {
+    const operation = 'read the state of a workflow run'
+    const rows = this.query(operation, WORKFLOW_RUN_STATE_SQL, [run.workflowName, run.runId])
+    const [state] = parseMastraWorkflowRunStates(rows)
+    if (state === undefined) {
+      throw new MastraSqliteReadError(operation, `The run ${run.runId} is not in the database.`)
+    }
+    return state
+  }
+
+  /** The reviewers of the newest review that ran inside the given run. */
+  listReviewSteps(runId: string): readonly MastraReviewStepRecord[] {
+    const rows = this.query('read the reviews of a run', REVIEW_STEPS_SQL, [runId, runId])
+    return parseMastraReviewSteps(rows)
   }
 
   listWorkflowSteps(runId: string): readonly MastraSpanRecord[] {

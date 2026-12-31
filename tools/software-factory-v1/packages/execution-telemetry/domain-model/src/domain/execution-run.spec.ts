@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { ExecutionRun } from './execution-run'
+import { RecordedReview } from './recorded-review'
 import { RecordedWorkflowStep } from './recorded-workflow-step'
 
-const RUN_LAST_ACTIVE_AT = '2026-10-26T20:00:00.000Z'
+const LAST_ACTIVE_AT = '2026-10-26T20:00:00.000Z'
 
-function endedStep(workflowStepName: string, minutes: number): RecordedWorkflowStep {
+type Recording = Parameters<typeof ExecutionRun.fromRecording>[0]
+
+function endedStep(workflowStepName: string, minutes = 1): RecordedWorkflowStep {
   return RecordedWorkflowStep.fromRecording({
     workflowStepName,
     startedAt: '2026-10-26T19:00:00.000Z',
     endedAt: new Date(Date.UTC(2026, 9, 26, 19, minutes)).toISOString(),
-    runLastActiveAt: RUN_LAST_ACTIVE_AT,
-    failed: false,
+    runLastActiveAt: LAST_ACTIVE_AT,
   })
 }
 
@@ -19,49 +21,47 @@ function openStep(workflowStepName: string): RecordedWorkflowStep {
     workflowStepName,
     startedAt: '2026-10-26T19:50:00.000Z',
     endedAt: null,
-    runLastActiveAt: RUN_LAST_ACTIVE_AT,
-    failed: false,
+    runLastActiveAt: LAST_ACTIVE_AT,
   })
 }
 
-function failedStep(workflowStepName: string): RecordedWorkflowStep {
-  return RecordedWorkflowStep.fromRecording({
-    workflowStepName,
-    startedAt: '2026-10-26T19:00:00.000Z',
-    endedAt: '2026-10-26T19:01:00.000Z',
-    runLastActiveAt: RUN_LAST_ACTIVE_AT,
-    failed: true,
-  })
-}
-
-function runWith(recordedSteps: readonly RecordedWorkflowStep[], ended = false): ExecutionRun {
+function runWith(recording: Partial<Recording>): ExecutionRun {
   return ExecutionRun.fromRecording({
     runId: 'issue-501-35',
     issueNumber: 501,
-    ended,
-    updatedAt: RUN_LAST_ACTIVE_AT,
-    recordedSteps,
+    status: 'running',
+    updatedAt: LAST_ACTIVE_AT,
+    readAt: LAST_ACTIVE_AT,
+    recordedSteps: [endedStep('load-issue')],
+    reviews: [],
+    ...recording,
   })
 }
 
 describe('ExecutionRun', () => {
   describe('status', () => {
-    it('is queued before a step was recorded', () => {
-      expect(runWith([]).status()).toBe('queued')
+    it('is queued while a running run has no steps', () => {
+      expect(runWith({ recordedSteps: [] }).status()).toBe('queued')
     })
 
-    it('is running while the run has not ended', () => {
-      expect(runWith([endedStep('implement', 3)]).status()).toBe('running')
+    it.each(['running', 'suspended', 'completed', 'failed'] as const)(
+      'is %s when that was recorded',
+      (status) => {
+        expect(runWith({ status }).status()).toBe(status)
+      },
+    )
+
+    it.each([
+      { readAt: '2026-10-26T21:30:00.000Z', status: 'running' },
+      { readAt: '2026-10-26T21:30:01.000Z', status: 'failed' },
+    ])('is $status at $readAt when the last activity was at 20:00', ({ readAt, status }) => {
+      expect(runWith({ readAt }).status()).toBe(status)
     })
 
-    it('is completed when the run has ended', () => {
-      expect(runWith([endedStep('implement', 3)], true).status()).toBe('completed')
-    })
+    it('stays suspended however long the person needs', () => {
+      const run = runWith({ status: 'suspended', readAt: '2026-11-26T20:00:00.000Z' })
 
-    it('is failed when 1 step of an ended run failed', () => {
-      expect(runWith([endedStep('load-issue', 1), failedStep('implement')], true).status()).toBe(
-        'failed',
-      )
+      expect(run.status()).toBe('suspended')
     })
   })
 
@@ -75,7 +75,26 @@ describe('ExecutionRun', () => {
     ])(
       'is $column after the workflow steps $workflowStepNames',
       ({ workflowStepNames, column }) => {
-        const run = runWith(workflowStepNames.map((name) => endedStep(name, 1)))
+        const run = runWith({ recordedSteps: workflowStepNames.map((name) => endedStep(name)) })
+
+        expect(run.boardColumn()).toBe(column)
+      },
+    )
+
+    it.each([
+      { status: 'running', column: 'ai-review' },
+      { status: 'suspended', column: 'ai-review' },
+      { status: 'completed', column: 'human-review' },
+    ] as const)(
+      'is $column when later work on the pull request is $status',
+      ({ status, column }) => {
+        const run = runWith({
+          status,
+          recordedSteps: [
+            endedStep('mark-ready-for-human'),
+            endedStep('address-pull-request-feedback'),
+          ],
+        })
 
         expect(run.boardColumn()).toBe(column)
       },
@@ -84,14 +103,16 @@ describe('ExecutionRun', () => {
 
   describe('steps', () => {
     it('labels the 6 execution steps in pipeline order', () => {
-      const run = runWith([
-        endedStep('mark-ready-for-human', 1),
-        endedStep('code-review', 1),
-        endedStep('open-pull-request', 1),
-        endedStep('implement', 1),
-        endedStep('draft-plan', 1),
-        endedStep('load-issue', 1),
-      ])
+      const run = runWith({
+        recordedSteps: [
+          endedStep('mark-ready-for-human'),
+          endedStep('review-cycle'),
+          endedStep('open-pull-request'),
+          endedStep('implement'),
+          endedStep('draft-plan'),
+          endedStep('load-issue'),
+        ],
+      })
 
       expect(run.steps().map((step) => `${step.step}: ${step.label}`)).toStrictEqual([
         'setup: Setup',
@@ -104,7 +125,9 @@ describe('ExecutionRun', () => {
     })
 
     it('adds up the durations of the workflow steps of 1 execution step', () => {
-      const run = runWith([endedStep('load-issue', 1), endedStep('prepare-branch', 2)])
+      const run = runWith({
+        recordedSteps: [endedStep('load-issue', 1), endedStep('prepare-branch', 2)],
+      })
 
       expect(run.steps()).toStrictEqual([
         {
@@ -118,39 +141,52 @@ describe('ExecutionRun', () => {
     })
 
     it('is running while 1 of its workflow steps has not ended', () => {
-      const run = runWith([endedStep('load-issue', 1), openStep('prepare-branch')])
+      const run = runWith({ recordedSteps: [endedStep('load-issue'), openStep('prepare-branch')] })
 
       expect(run.steps().map((step) => step.status)).toStrictEqual(['running'])
     })
 
+    it('suspends only the newest execution step of a suspended run', () => {
+      const run = runWith({
+        status: 'suspended',
+        recordedSteps: [endedStep('load-issue'), endedStep('wait-for-plan-approval')],
+      })
+
+      expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
+        'setup: completed',
+        'plan: suspended',
+      ])
+    })
+
     it('leaves out a workflow step that belongs to no execution step', () => {
-      expect(runWith([endedStep('unknown-step', 1)]).steps()).toStrictEqual([])
+      expect(runWith({ recordedSteps: [endedStep('unknown-step')] }).steps()).toStrictEqual([])
     })
   })
 
   describe('verdicts', () => {
-    it('has 1 verdict for each reviewer whose review step was recorded', () => {
-      const run = runWith([
-        openStep('wait-for-coderabbit'),
-        endedStep('code-review', 1),
-        endedStep('architecture-review', 1),
-      ])
+    it('has 1 verdict for each reviewer that a review was recorded for', () => {
+      const run = runWith({
+        reviews: [
+          RecordedReview.fromRecording({
+            workflowStepName: 'wait-for-coderabbit',
+            result: undefined,
+          }),
+          RecordedReview.fromRecording({ workflowStepName: 'code-review', result: 'APPROVED' }),
+        ],
+      })
 
       expect(
         run.verdicts().map((verdict) => `${verdict.reviewer}: ${verdict.status}`),
-      ).toStrictEqual(['arch: passed', 'code-review: passed', 'coderabbit: waiting'])
-    })
-
-    it('uses the first recorded review step of a reviewer', () => {
-      const run = runWith([openStep('code-review'), endedStep('code-review', 1)])
-
-      expect(run.verdicts().map((verdict) => verdict.status)).toStrictEqual(['waiting'])
+      ).toStrictEqual(['code-review: passed', 'coderabbit: waiting'])
     })
   })
 
   describe('toSummary', () => {
     it('contains the total duration of all execution steps', () => {
-      const run = runWith([endedStep('load-issue', 1), endedStep('implement', 10)], true)
+      const run = runWith({
+        status: 'completed',
+        recordedSteps: [endedStep('load-issue', 1), endedStep('implement', 10)],
+      })
 
       expect(run.toSummary()).toStrictEqual({
         runId: 'issue-501-35',
@@ -161,8 +197,40 @@ describe('ExecutionRun', () => {
         hasAnomaly: false,
         steps: run.steps(),
         verdicts: [],
-        updatedAt: RUN_LAST_ACTIVE_AT,
+        updatedAt: LAST_ACTIVE_AT,
       })
+    })
+
+    it('contains what the run waits for, its settings and its pull request', () => {
+      const waitsFor = {
+        kind: 'question',
+        text: 'Which port?',
+        replies: ['answer'],
+        number: 501,
+      } as const
+      const settings = { model: 'a/b', observerModel: 'c/d', thinking: 'low' } as const
+      const pullRequest = { number: 579, url: 'https://github.com/o/r/pull/579' }
+
+      expect(
+        runWith({ status: 'suspended', waitsFor, settings, pullRequest }).toSummary(),
+      ).toMatchObject({ waitsFor, settings, prNumber: 579, prUrl: pullRequest.url })
+    })
+
+    it.each([
+      { recording: { failureReason: 'No access.' }, reason: 'No access.' },
+      { recording: {}, reason: 'The run failed without a reason.' },
+      {
+        recording: { status: 'running', readAt: '2026-10-27T20:00:00.000Z' },
+        reason: 'The run stopped without a result. It recorded nothing for more than 90 minutes.',
+      },
+    ] as const)('contains the failure reason "$reason"', ({ recording, reason }) => {
+      expect(runWith({ status: 'failed', ...recording }).toSummary().failureReason).toBe(reason)
+    })
+
+    it('contains no failure reason while the run has not failed', () => {
+      expect(
+        runWith({ failureReason: 'An earlier review failed.' }).toSummary(),
+      ).not.toHaveProperty('failureReason')
     })
   })
 })

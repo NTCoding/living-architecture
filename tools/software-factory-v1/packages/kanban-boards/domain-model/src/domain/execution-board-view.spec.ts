@@ -21,6 +21,7 @@ const TICKET: TrackedTicket = {
   state: 'open',
   url: 'https://example.test/issues/409',
   labels: [],
+  assignees: [],
   updatedAt: '2026-11-28T10:00:00.000Z',
 }
 
@@ -35,6 +36,7 @@ describe('ExecutionBoardView', () => {
       ],
       tickets: [],
       changeRequests: [],
+      ticketsToBuild: [],
     }).toSnapshot()
 
     expect(
@@ -55,6 +57,7 @@ describe('ExecutionBoardView', () => {
         { ...TICKET, number: 410 },
       ],
       changeRequests: [],
+      ticketsToBuild: [],
     }).toSnapshot()
 
     expect(columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([

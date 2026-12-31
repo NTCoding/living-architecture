@@ -4,10 +4,21 @@ const DELIVERABLE_HEADING = /^#### (D\d+\.\d+)[:·-] (.+)$/u
 const ISSUE_AT_END_OF_HEADING = /\(#(\d+)\)$/u
 const ISSUE_LINE = /^- Issue: #(\d+)\b/u
 const ACCEPTANCE_LABEL = /^[-*]\s*acceptance criteria:?$/iu
+const DEPENDENCIES_LABEL = /^[-*]\s*dependencies:?/iu
 const BULLET_PREFIX = /^[-*]\s+/u
+const DELIVERABLE_CODE = /^D\d+\.\d+$/u
+const END_OF_SENTENCE = /[.;:](?:\s|$)/u
+const BETWEEN_CODES = /,?\s+(?:and\s+)?|,/u
 
 function indentOf(line: string): number {
   return line.length - line.trimStart().length
+}
+
+/** The codes that a dependency starts with. A code later in the text only explains something. */
+function codesAtStartOf(dependency: string): readonly string[] {
+  const words = String(dependency.split(END_OF_SENTENCE, 1)[0]).trim().split(BETWEEN_CODES)
+  const explanation = words.findIndex((word) => !DELIVERABLE_CODE.test(word))
+  return explanation === -1 ? words : words.slice(0, explanation)
 }
 
 /**
@@ -74,14 +85,29 @@ export class PlannedDeliverableSection {
       code: this.code,
       title: this.heading.replace(ISSUE_AT_END_OF_HEADING, '').trim(),
       markdown: this.lines.join('\n').trim(),
-      acceptanceCriteria: this.acceptanceCriteria(),
+      acceptanceCriteria: this.bulletsUnder(ACCEPTANCE_LABEL),
+      dependsOn: this.dependsOn(),
       ...(issueNumber === undefined ? {} : { issueNumber }),
     }
   }
 
-  /** The bullets under "Acceptance criteria", up to the plan's next label for this deliverable. */
-  private acceptanceCriteria(): readonly string[] {
-    const label = this.lines.findIndex((line) => ACCEPTANCE_LABEL.test(line.trim()))
+  private dependsOn(): readonly string[] {
+    const onTheLabelLine = this.lines
+      .map((line) => line.trim())
+      .filter((line) => DEPENDENCIES_LABEL.test(line))
+      .map((line) => line.replace(DEPENDENCIES_LABEL, ''))
+    return Array.from(
+      new Set(
+        [...onTheLabelLine, ...this.bulletsUnder(DEPENDENCIES_LABEL)].flatMap((dependency) =>
+          codesAtStartOf(dependency),
+        ),
+      ),
+    )
+  }
+
+  /** The bullets under a label, up to the plan's next label for this deliverable. */
+  private bulletsUnder(labelPattern: RegExp): readonly string[] {
+    const label = this.lines.findIndex((line) => labelPattern.test(line.trim()))
     if (label === -1) {
       return []
     }

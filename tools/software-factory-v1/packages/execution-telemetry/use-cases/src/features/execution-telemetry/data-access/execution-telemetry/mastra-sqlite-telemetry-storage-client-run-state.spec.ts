@@ -1,0 +1,233 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  removeSandboxes,
+  SandboxDatabase,
+  type RunSeed,
+} from '../../../../infra/external-clients/mastra-sqlite/__fixtures__/mastra-sqlite-sandbox'
+import { MastraSqliteTelemetryStorageClient } from './mastra-sqlite-telemetry-storage-client'
+
+afterEach(removeSandboxes)
+
+const RUN = {
+  runId: 'issue-501-35',
+  createdAt: '2026-10-26T19:00:00.000Z',
+  updatedAt: '2026-10-26T19:30:00.000Z',
+} as const
+
+function storageWith(recording: {
+  readonly runs: readonly RunSeed[]
+}): MastraSqliteTelemetryStorageClient {
+  const sandbox = new SandboxDatabase()
+  sandbox.seed(recording.runs, [], [])
+  return new MastraSqliteTelemetryStorageClient(sandbox.client, () => new Date(RUN.updatedAt))
+}
+
+describe('MastraSqliteTelemetryStorageClient', () => {
+  describe('listRunSummaries when a run needs a person', () => {
+    const PLAN_WAIT = { kind: 'plan', text: '# Plan', replies: ['approve', 'change'] }
+
+    it('contains the plan that a suspended run waits for', async () => {
+      const storage = storageWith({
+        runs: [
+          {
+            ...RUN,
+            snapshot: {
+              status: 'suspended',
+              context: {
+                'wait-for-plan-approval': {
+                  status: 'suspended',
+                  suspendPayload: { ...PLAN_WAIT, plan: '# Plan', scopeChanges: [] },
+                },
+              },
+            },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.waitsFor).toStrictEqual({ ...PLAN_WAIT, number: 501 })
+    })
+
+    it('contains no wait when an older factory suspended the run', async () => {
+      const storage = storageWith({
+        runs: [
+          {
+            ...RUN,
+            snapshot: {
+              status: 'suspended',
+              context: { implement: { status: 'suspended', suspendPayload: { reason: 'Asked.' } } },
+            },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary).toMatchObject({ status: 'suspended' })
+      expect(summary).not.toHaveProperty('waitsFor')
+    })
+
+    it('contains the reason of the review that failed inside the run', async () => {
+      const storage = storageWith({
+        runs: [
+          {
+            ...RUN,
+            snapshot: { status: 'failed', error: { message: 'The review cycle 1 failed.' } },
+          },
+          {
+            ...RUN,
+            workflowName: 'review-cycle',
+            runId: 'issue-501-35-review-1',
+            snapshot: { status: 'failed', error: { message: 'The push was rejected.' } },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.failureReason).toBe('The push was rejected.')
+    })
+
+    it('contains the settings that the run was started with', async () => {
+      const settings = { model: 'a/b', observerModel: 'c/d', thinking: 'medium' }
+      const storage = storageWith({
+        runs: [
+          {
+            ...RUN,
+            snapshot: { status: 'running', context: { input: { ...settings, issueNumber: 501 } } },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.settings).toStrictEqual(settings)
+    })
+  })
+
+  describe('listRunSummaries when a run opened a pull request', () => {
+    const BUILT: RunSeed = {
+      ...RUN,
+      snapshot: {
+        status: 'success',
+        context: {
+          'open-pull-request': {
+            status: 'success',
+            output: {
+              pullRequestNumber: 579,
+              pullRequestUrl: 'https://github.com/o/r/pull/579',
+            },
+          },
+        },
+      },
+    }
+
+    function laterRun(workflowName: string, attempt: number, status: string): RunSeed {
+      return {
+        workflowName,
+        runId: `pull-request-579-${String(attempt)}`,
+        createdAt: `2026-10-26T2${String(attempt)}:00:00.000Z`,
+        updatedAt: `2026-10-26T2${String(attempt)}:05:00.000Z`,
+        snapshot: {
+          status,
+          context: {
+            'code-review': { status: 'success' },
+            'collect-verdicts': {
+              status: 'success',
+              output: { reviewerStatuses: { 'code-review': 'OPEN_FEEDBACK' } },
+            },
+            'wait-for-responses-approval': {
+              status: 'suspended',
+              suspendPayload: { kind: 'responses', text: 'Rename it.', replies: ['approve'] },
+            },
+          },
+        },
+      }
+    }
+
+    it('links the pull request that the run opened', async () => {
+      const [summary] = await storageWith({ runs: [BUILT] }).listRunSummaries()
+
+      expect(summary).toMatchObject({ prNumber: 579, prUrl: 'https://github.com/o/r/pull/579' })
+    })
+
+    it('has the status and the wait of the newest later run on the pull request', async () => {
+      const storage = storageWith({
+        runs: [
+          BUILT,
+          laterRun('address-pull-request-feedback', 2, 'suspended'),
+          laterRun('review-pull-request', 1, 'success'),
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary).toMatchObject({
+        runId: 'issue-501-35',
+        status: 'suspended',
+        boardColumn: 'ai-review',
+        waitsFor: { kind: 'responses', text: 'Rename it.', replies: ['approve'], number: 579 },
+        updatedAt: '2026-10-26T22:05:00.000Z',
+      })
+    })
+
+    it('ignores a run on another pull request', async () => {
+      const storage = storageWith({
+        runs: [
+          BUILT,
+          { ...laterRun('review-pull-request', 1, 'failed'), runId: 'pull-request-600-1' },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.status).toBe('completed')
+    })
+
+    it('contains the verdicts of the newest review', async () => {
+      const storage = storageWith({
+        runs: [
+          BUILT,
+          {
+            ...RUN,
+            workflowName: 'review-cycle',
+            runId: 'issue-501-35-review-1',
+            snapshot: {
+              context: {
+                'code-review': { status: 'success' },
+                'wait-for-coderabbit': {
+                  status: 'success',
+                  output: { coderabbitStatus: 'reviewed' },
+                },
+              },
+            },
+          },
+          laterRun('review-pull-request', 1, 'success'),
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.verdicts).toStrictEqual([{ reviewer: 'code-review', status: 'findings' }])
+    })
+
+    it('contains the verdicts of the review inside the run without a later review', async () => {
+      const storage = storageWith({
+        runs: [
+          BUILT,
+          {
+            ...RUN,
+            workflowName: 'review-cycle',
+            runId: 'issue-501-35-review-1',
+            snapshot: { context: { 'bug-scanner': { status: 'running' } } },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.verdicts).toStrictEqual([{ reviewer: 'bugs', status: 'waiting' }])
+    })
+  })
+})

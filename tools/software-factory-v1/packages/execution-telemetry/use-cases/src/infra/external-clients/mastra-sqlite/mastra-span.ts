@@ -16,7 +16,6 @@ export interface MastraSpanRecord {
   readonly startedAt: string
   readonly endedAt: string | null
   readonly threadId: string | null
-  readonly errorPreview: string | null
 }
 
 /** @riviere-role external-client-model */
@@ -38,7 +37,6 @@ const spanRowSchema = z.object({
   startedAt: z.string().min(1),
   endedAt: z.string().min(1).nullable(),
   threadId: z.string().min(1).nullable(),
-  errorPreview: z.string().min(1).nullable(),
 })
 
 const agentTokensRowSchema = z.object({

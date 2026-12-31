@@ -29,6 +29,7 @@ export function issueBriefing(overrides: Partial<IssueBriefing> = {}): IssueBrie
       title: 'Build the store',
       milestoneCode: 'M1',
       acceptanceCriteria: ['The store opens an empty file.'],
+      dependsOn: [],
       markdown: '#### D1.1: Build the store\n\n- The store opens an empty file.',
     },
     rules: '# task-creation\n\nThe rules for an issue.',

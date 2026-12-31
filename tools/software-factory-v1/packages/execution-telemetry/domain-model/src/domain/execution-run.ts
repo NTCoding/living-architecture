@@ -5,9 +5,14 @@ import {
   type ExecutionRunStatus,
   type ExecutionRunSummary,
   type ExecutionStepName,
+  type ExecutionStepStatus,
   type ReviewerVerdict,
+  type RunSettings,
+  type RunWait,
   type StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
+import { ElapsedTime } from './elapsed-time'
+import type { RecordedReview } from './recorded-review'
 import type { RecordedWorkflowStep } from './recorded-workflow-step'
 
 const STEP_LABELS: Readonly<Record<ExecutionStepName, string>> = {
@@ -19,46 +24,50 @@ const STEP_LABELS: Readonly<Record<ExecutionStepName, string>> = {
   'human-review': 'Human',
 }
 
-/** @riviere-role value-object */
+/** No agent may work longer than this without a result, so a longer silence means it is gone. */
+const LONGEST_SILENCE_SECONDS = 90 * 60
+
+interface RunRecording {
+  readonly runId: string
+  readonly issueNumber: number
+  readonly status: Exclude<ExecutionRunStatus, 'queued'>
+  readonly updatedAt: string
+  readonly readAt: string
+  readonly recordedSteps: readonly RecordedWorkflowStep[]
+  readonly reviews: readonly RecordedReview[]
+  readonly waitsFor?: RunWait | undefined
+  readonly failureReason?: string | undefined
+  readonly settings?: RunSettings | undefined
+  readonly pullRequest?: { readonly number: number; readonly url: string } | undefined
+}
+
+/**
+ * The work on one issue, from the run that builds it to the runs that review and change its pull
+ * request afterwards.
+ * @riviere-role value-object
+ */
 export class ExecutionRun {
   declare private readonly brand: 'ExecutionRun'
 
-  private constructor(
-    private readonly runId: string,
-    private readonly issueNumber: number,
-    private readonly ended: boolean,
-    private readonly updatedAt: string,
-    private readonly recordedSteps: readonly RecordedWorkflowStep[],
-  ) {}
+  private constructor(private readonly recording: RunRecording) {}
 
-  static fromRecording(recording: {
-    readonly runId: string
-    readonly issueNumber: number
-    readonly ended: boolean
-    readonly updatedAt: string
-    readonly recordedSteps: readonly RecordedWorkflowStep[]
-  }): ExecutionRun {
-    return new ExecutionRun(
-      recording.runId,
-      recording.issueNumber,
-      recording.ended,
-      recording.updatedAt,
-      recording.recordedSteps,
-    )
+  static fromRecording(recording: RunRecording): ExecutionRun {
+    return new ExecutionRun(recording)
   }
 
   status(): ExecutionRunStatus {
-    if (this.recordedSteps.length === 0) {
-      return 'queued'
+    const { status, recordedSteps } = this.recording
+    if (status !== 'running') {
+      return status
     }
-    if (this.recordedSteps.some((step) => step.hasFailed())) {
+    if (this.hasGoneSilent()) {
       return 'failed'
     }
-    return this.ended ? 'completed' : 'running'
+    return recordedSteps.length === 0 ? 'queued' : 'running'
   }
 
   boardColumn(): ExecutionBoardColumn {
-    if (this.hasStarted('human-review')) {
+    if (this.hasStarted('human-review') && !this.isBackInReview()) {
       return 'human-review'
     }
     if (this.hasStarted('ai-review')) {
@@ -75,8 +84,8 @@ export class ExecutionRun {
 
   verdicts(): readonly ReviewerVerdict[] {
     return REVIEWER_NAMES.flatMap((reviewer) =>
-      this.recordedSteps
-        .map((step) => step.verdictOf(reviewer))
+      this.recording.reviews
+        .map((review) => review.verdictOf(reviewer))
         .filter((verdict) => verdict !== undefined)
         .slice(0, 1),
     )
@@ -84,31 +93,76 @@ export class ExecutionRun {
 
   toSummary(): ExecutionRunSummary {
     const steps = this.steps()
+    const { runId, issueNumber, updatedAt, waitsFor, settings, pullRequest } = this.recording
+    const failureReason = this.failureReason()
     return {
-      runId: this.runId,
-      issueNumber: this.issueNumber,
+      runId,
+      issueNumber,
       status: this.status(),
       boardColumn: this.boardColumn(),
+      ...(pullRequest === undefined
+        ? {}
+        : { prNumber: pullRequest.number, prUrl: pullRequest.url }),
       totalDurationSeconds: steps.reduce((total, step) => total + step.durationSeconds, 0),
       hasAnomaly: false,
+      ...(waitsFor === undefined ? {} : { waitsFor }),
+      ...(failureReason === undefined ? {} : { failureReason }),
+      ...(settings === undefined ? {} : { settings }),
       steps,
       verdicts: this.verdicts(),
-      updatedAt: this.updatedAt,
+      updatedAt,
     }
   }
 
+  private failureReason(): string | undefined {
+    if (this.status() !== 'failed') {
+      return undefined
+    }
+    if (this.hasGoneSilent()) {
+      return 'The run stopped without a result. It recorded nothing for more than 90 minutes.'
+    }
+    return this.recording.failureReason ?? 'The run failed without a reason.'
+  }
+
+  private hasGoneSilent(): boolean {
+    const { status, updatedAt, readAt } = this.recording
+    return (
+      status === 'running' &&
+      ElapsedTime.fromTimestamps(updatedAt, readAt).inSeconds() > LONGEST_SILENCE_SECONDS
+    )
+  }
+
+  /** A person already had the pull request, and the factory now reviews or changes it again. */
+  private isBackInReview(): boolean {
+    return (
+      this.status() !== 'completed' &&
+      this.recording.recordedSteps.at(-1)?.isPartOf('ai-review') === true
+    )
+  }
+
   private hasStarted(executionStep: ExecutionStepName): boolean {
-    return this.recordedSteps.some((step) => step.isPartOf(executionStep))
+    return this.recording.recordedSteps.some((step) => step.isPartOf(executionStep))
   }
 
   private timingOf(executionStep: ExecutionStepName): StepTiming {
-    const recorded = this.recordedSteps.filter((step) => step.isPartOf(executionStep))
+    const recorded = this.recording.recordedSteps.filter((step) => step.isPartOf(executionStep))
     return {
       step: executionStep,
       label: STEP_LABELS[executionStep],
       durationSeconds: recorded.reduce((total, step) => total + step.durationSeconds(), 0),
       isAnomaly: false,
-      status: recorded.every((step) => step.hasEnded()) ? 'completed' : 'running',
+      status: this.stepStatusOf(executionStep, recorded),
     }
+  }
+
+  private stepStatusOf(
+    executionStep: ExecutionStepName,
+    recorded: readonly RecordedWorkflowStep[],
+  ): ExecutionStepStatus {
+    const isLatest = this.recording.recordedSteps.at(-1)?.isPartOf(executionStep) === true
+    if (isLatest && this.recording.status === 'suspended') {
+      return 'suspended'
+    }
+    return recorded.every((step) => step.hasEnded()) ? 'completed' : 'running'
   }
 }

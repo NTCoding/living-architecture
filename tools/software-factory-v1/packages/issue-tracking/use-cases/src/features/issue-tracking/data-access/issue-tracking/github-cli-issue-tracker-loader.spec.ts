@@ -14,6 +14,7 @@ const ISSUE_LIST_JSON = JSON.stringify([
     state: 'CLOSED',
     url: 'https://github.com/NTCoding/living-architecture/issues/501',
     labels: [{ name: 'software-factory' }, { name: 'ui' }],
+    assignees: [{ login: 'octocat' }],
     milestone: { title: 'software-factory-ux' },
     updatedAt: '2026-11-28T09:00:00.000Z',
   },
@@ -26,6 +27,7 @@ const ISSUES_BY_NUMBER_JSON = [
     state: 'OPEN',
     url: 'https://github.com/NTCoding/living-architecture/issues/503',
     labels: [],
+    assignees: [],
     milestone: null,
     updatedAt: '2026-11-28T10:00:00.000Z',
   }),
@@ -35,6 +37,7 @@ const ISSUES_BY_NUMBER_JSON = [
     state: 'OPEN',
     url: 'https://github.com/NTCoding/living-architecture/issues/504',
     labels: [{ name: 'telemetry' }],
+    assignees: [],
     milestone: { title: 'software-factory-ux' },
     updatedAt: '2026-11-28T10:10:00.000Z',
   }),
@@ -116,6 +119,7 @@ describe('GitHubCliIssueTrackerLoader', () => {
         url: 'https://github.com/NTCoding/living-architecture/issues/501',
         milestoneTitle: 'software-factory-ux',
         labels: ['software-factory', 'ui'],
+        assignees: ['octocat'],
         updatedAt: '2026-11-28T09:00:00.000Z',
       },
     ])
@@ -132,6 +136,16 @@ describe('GitHubCliIssueTrackerLoader', () => {
       undefined,
       'software-factory-ux',
     ])
+  })
+
+  it('loads the open tickets of the whole repository', async () => {
+    const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
+    const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
+
+    const { tickets } = await loader.loadOpenTickets()
+
+    expect(tickets.map((ticket) => ticket.number)).toStrictEqual([501])
+    expect(calls[0]).not.toContain('--milestone')
   })
 
   it('maps pull request lifecycle states from GitHub CLI output', async () => {
@@ -222,10 +236,12 @@ describe('GitHubCliIssueTrackerLoader', () => {
       { exitCode: 1, stdout: '', stderr: 'offline' },
       { exitCode: 1, stdout: '', stderr: 'offline' },
       { exitCode: 1, stdout: '', stderr: 'offline' },
+      { exitCode: 1, stdout: '', stderr: 'offline' },
     ])
     const loader = new GitHubCliIssueTrackerLoader(new GitHubCliClient(runner))
 
     await expect(loader.loadTicketsByNumbers([503])).rejects.toThrow(IssueTrackerUnavailableError)
+    await expect(loader.loadOpenTickets()).rejects.toThrow(IssueTrackerUnavailableError)
     await expect(loader.loadOpenChangeRequests()).rejects.toThrow(IssueTrackerUnavailableError)
     await expect(loader.loadChangeRequestsForTickets([503])).rejects.toThrow(
       IssueTrackerUnavailableError,

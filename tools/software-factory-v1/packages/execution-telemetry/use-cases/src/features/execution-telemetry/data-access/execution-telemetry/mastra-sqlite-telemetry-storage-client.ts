@@ -1,14 +1,21 @@
+import { z } from 'zod'
 import {
   ElapsedTime,
   ExecutionRun,
+  RecordedReview,
   RecordedWorkflowStep,
 } from '@software-factory/execution-telemetry-domain-model'
 import {
+  RUN_REPLY_KINDS,
+  RUN_WAIT_KINDS,
   RunId,
+  THINKING_LEVELS,
+  type ExecutionRunStatus,
   type ExecutionRunSummary,
   type RunSpansAndTokens,
   type RunToolCalls,
   type RunTranscripts,
+  type RunWait,
   type SpanAndTokenEntry,
   type ToolCallEntry,
   type TranscriptMessage,
@@ -23,14 +30,58 @@ import {
   type MastraSpanWindow,
 } from '../../../../infra/external-clients/mastra-sqlite/mastra-span'
 import type { MastraSqliteClient } from '../../../../infra/external-clients/mastra-sqlite/mastra-sqlite-client'
-import type { MastraWorkflowRunRecord } from '../../../../infra/external-clients/mastra-sqlite/mastra-workflow-run'
+import type {
+  MastraRunStatus,
+  MastraWorkflowRunRecord,
+  MastraWorkflowRunState,
+} from '../../../../infra/external-clients/mastra-sqlite/mastra-workflow-run'
 import type { TelemetryStorageClient } from './telemetry-storage-client'
 
 const IMPLEMENTATION_WORKFLOW_NAME = 'start-implementation'
+const PULL_REQUEST_WORKFLOW_NAMES = [
+  'review-pull-request',
+  'address-pull-request-feedback',
+] as const
+
+const STATUS_BY_MASTRA_STATUS: Readonly<
+  Record<MastraRunStatus, Exclude<ExecutionRunStatus, 'queued'>>
+> = {
+  running: 'running',
+  waiting: 'running',
+  pending: 'running',
+  paused: 'running',
+  suspended: 'suspended',
+  success: 'completed',
+  bailed: 'completed',
+  failed: 'failed',
+  tripwire: 'failed',
+  canceled: 'failed',
+  skipped: 'failed',
+}
+
+const pullRequestSchema = z.object({
+  pullRequestNumber: z.number().int().positive(),
+  pullRequestUrl: z.string().min(1),
+})
+
+const settingsSchema = z.object({
+  model: z.string().min(1),
+  observerModel: z.string().min(1),
+  thinking: z.enum(THINKING_LEVELS),
+})
+
+const waitSchema = z.object({
+  kind: z.enum(RUN_WAIT_KINDS),
+  text: z.string().min(1),
+  replies: z.array(z.enum(RUN_REPLY_KINDS)).min(1),
+})
 
 /** @riviere-role data-access-storage */
 export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClient {
-  constructor(private readonly client: MastraSqliteClient) {}
+  constructor(
+    private readonly client: MastraSqliteClient,
+    private readonly now: () => Date,
+  ) {}
 
   async listRunSummaries(): Promise<readonly ExecutionRunSummary[]> {
     const newestRunByIssue = new Map<number, MastraWorkflowRunRecord>()
@@ -40,7 +91,12 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
         newestRunByIssue.set(issueNumber, run)
       }
     })
-    return Array.from(newestRunByIssue, ([issueNumber, run]) => this.summaryOf(run, issueNumber))
+    const pullRequestRuns = PULL_REQUEST_WORKFLOW_NAMES.flatMap((workflowName) =>
+      this.client.listWorkflowRuns(workflowName),
+    )
+    return Array.from(newestRunByIssue, ([issueNumber, run]) =>
+      this.summaryOf(run, issueNumber, pullRequestRuns),
+    )
   }
 
   async getRunSpansAndTokens(runId: string): Promise<RunSpansAndTokens | null> {
@@ -101,23 +157,75 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     return { from: run.startedAt, to: lastActiveAt(run) }
   }
 
-  private summaryOf(run: MastraWorkflowRunRecord, issueNumber: number): ExecutionRunSummary {
+  private summaryOf(
+    run: MastraWorkflowRunRecord,
+    issueNumber: number,
+    pullRequestRuns: readonly MastraWorkflowRunRecord[],
+  ): ExecutionRunSummary {
+    const builtWith = this.client.readWorkflowRunState(run)
+    const pullRequest = pullRequestSchema.safeParse(builtWith.openedPullRequest).data
+    const laterRuns = pullRequestRuns
+      .filter(
+        (candidate) =>
+          candidate.startedAt > run.startedAt &&
+          RunId.parse(candidate.runId).pullRequestNumber() === pullRequest?.pullRequestNumber,
+      )
+      .toSorted((first, second) => first.startedAt.localeCompare(second.startedAt))
+    const newest = laterRuns.at(-1) ?? run
+    const state = newest === run ? builtWith : this.client.readWorkflowRunState(newest)
     return ExecutionRun.fromRecording({
       runId: run.runId,
       issueNumber,
-      ended: run.endedAt !== null,
-      updatedAt: run.updatedAt,
-      recordedSteps: this.client.listWorkflowSteps(run.runId).map((span) =>
-        RecordedWorkflowStep.fromRecording({
-          workflowStepName: parseMastraSpanLabel(span.name),
-          startedAt: span.startedAt,
-          endedAt: span.endedAt,
-          runLastActiveAt: lastActiveAt(run),
-          failed: span.errorPreview !== null,
-        }),
-      ),
+      status: STATUS_BY_MASTRA_STATUS[state.status],
+      updatedAt: newest.updatedAt,
+      readAt: this.now().toISOString(),
+      recordedSteps: [
+        ...this.stepsOf(run),
+        ...laterRuns.map((later) =>
+          RecordedWorkflowStep.fromRecording({
+            workflowStepName: later.workflowName,
+            startedAt: later.startedAt,
+            endedAt: later.endedAt,
+            runLastActiveAt: lastActiveAt(later),
+          }),
+        ),
+      ],
+      reviews: this.newestReviewsOf([run, ...laterRuns]),
+      waitsFor: waitOf(state, RunId.parse(newest.runId).pullRequestNumber() ?? issueNumber),
+      failureReason: state.errorMessage ?? undefined,
+      settings: settingsSchema.safeParse(state.input).data,
+      pullRequest:
+        pullRequest === undefined
+          ? undefined
+          : { number: pullRequest.pullRequestNumber, url: pullRequest.pullRequestUrl },
     }).toSummary()
   }
+
+  private stepsOf(run: MastraWorkflowRunRecord): readonly RecordedWorkflowStep[] {
+    return this.client.listWorkflowSteps(run.runId).map((span) =>
+      RecordedWorkflowStep.fromRecording({
+        workflowStepName: parseMastraSpanLabel(span.name),
+        startedAt: span.startedAt,
+        endedAt: span.endedAt,
+        runLastActiveAt: lastActiveAt(run),
+      }),
+    )
+  }
+
+  private newestReviewsOf(runs: readonly MastraWorkflowRunRecord[]): readonly RecordedReview[] {
+    const newest = runs
+      .map((run) => this.client.listReviewSteps(run.runId))
+      .findLast((reviewSteps) => reviewSteps.length > 0)
+    return (newest ?? []).map(({ stepName, result }) =>
+      RecordedReview.fromRecording({ workflowStepName: stepName, result: result ?? undefined }),
+    )
+  }
+}
+
+/** A run of an older factory waits in a way that no command can continue, so it has no wait. */
+function waitOf(state: MastraWorkflowRunState, number: number): RunWait | undefined {
+  const wait = waitSchema.safeParse(state.suspendPayload).data
+  return wait === undefined ? undefined : { ...wait, number }
 }
 
 function lastActiveAt(run: MastraWorkflowRunRecord): string {

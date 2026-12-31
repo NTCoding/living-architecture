@@ -1,15 +1,10 @@
+import path from 'node:path'
 import { serveStatic } from '@hono/node-server/serve-static'
 import {
-  createCanonicalIssueFixtures,
   GetEpicMilestoneTickets,
-  GitHubCliClient,
-  GitHubCliIssueTrackerLoader,
-  StandInGh,
+  type GitHubCliClient,
+  type GitHubCliIssueTrackerLoader,
 } from '@software-factory/issue-tracking-use-cases'
-import {
-  createGhCommandRunner,
-  StandInGhJsonFile,
-} from '@software-factory/issue-tracking-use-cases/node'
 import {
   AcknowledgeAgentEdit,
   CommentThreadListLoader,
@@ -46,7 +41,7 @@ import {
   MastraSqliteClient,
   MastraSqliteTelemetryStorageClient,
 } from '@software-factory/execution-telemetry-use-cases/node'
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
 import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
 import {
   createAgentWaitEntrypoint,
@@ -77,6 +72,10 @@ import {
   createRunTranscriptsEntrypoint,
   createRunsListEntrypoint,
 } from '../features/runs/entrypoint/runs/entrypoint'
+import {
+  createReplyToRunEntrypoint,
+  createStartRunEntrypoint,
+} from '../features/runs/entrypoint/runs/run-commands-entrypoint'
 import { createSendStageAnswersEntrypoint } from '../features/questions/entrypoint/questions/entrypoint'
 import { createPublishStageQuestionsEntrypoint } from '../features/questions/entrypoint/questions/publish-questions-entrypoint'
 import { createRuntimeEntrypoint } from '../features/runtime/entrypoint/runtime/entrypoint'
@@ -90,74 +89,20 @@ import {
 import { createThreadReadEntrypoint } from '../features/threads/entrypoint/threads/thread-read-entrypoint'
 import { createTicketsEntrypoint } from '../features/tickets/entrypoint/tickets/entrypoint'
 import { NodeFsWatcher } from '../infra/external-clients/node-fs-watcher/node-fs-watcher'
+import { composeRunCommands } from './build-command'
 import type { parseFactoryServerOptions } from './factory-server-options'
+import { composeIssueTracker } from './issue-tracker-composition'
+import { refuseOtherSites } from './local-requests'
 
 type FactoryServerOptions = Extract<
   ReturnType<typeof parseFactoryServerOptions>,
   { readonly ok: true }
 >['options']
 
-const GITHUB_CLI_CACHE_TTL_MILLISECONDS = 120_000
-
 interface RunningFactory {
   readonly app: Hono
   readonly watcher: NodeFsWatcher
   readonly githubCli: GitHubCliClient | undefined
-}
-
-interface ComposedIssueTracker {
-  readonly issueTracker: GitHubCliIssueTrackerLoader
-  readonly closeMilestone: EpicsEntrypointInput['closeMilestone']
-  readonly githubCli: GitHubCliClient | undefined
-}
-
-async function closeMilestoneOn(
-  githubCli: GitHubCliClient,
-  title: string | undefined,
-): ReturnType<EpicsEntrypointInput['closeMilestone']> {
-  if (title === undefined) {
-    return {}
-  }
-  try {
-    await githubCli.closeMilestone(title)
-    return {}
-  } catch (error) {
-    return {
-      leftOpen: `Its GitHub milestone "${title}" is still open, so close it on GitHub. ${String(error)}`,
-    }
-  }
-}
-
-function composeGithubIssueTracker(): ComposedIssueTracker {
-  const githubCli = new GitHubCliClient(createGhCommandRunner(), {
-    cacheTtlMilliseconds: GITHUB_CLI_CACHE_TTL_MILLISECONDS,
-  })
-  return {
-    issueTracker: new GitHubCliIssueTrackerLoader(githubCli),
-    closeMilestone: (title) => closeMilestoneOn(githubCli, title),
-    githubCli,
-  }
-}
-
-function standInGhOf(issuesFilePath: string | undefined): StandInGh {
-  const issues = createCanonicalIssueFixtures()
-  return issuesFilePath === undefined
-    ? StandInGh.fromRecords(issues)
-    : new StandInGh(new StandInGhJsonFile(issuesFilePath, issues))
-}
-
-function composeIssueTracker(options: FactoryServerOptions): ComposedIssueTracker {
-  if (options.issueTracker !== 'fixture') {
-    return composeGithubIssueTracker()
-  }
-  const standIn = new GitHubCliClient(standInGhOf(options.issuesFilePath), {
-    cacheTtlMilliseconds: 0,
-  })
-  return {
-    issueTracker: new GitHubCliIssueTrackerLoader(standIn),
-    closeMilestone: (title) => closeMilestoneOn(standIn, title),
-    githubCli: undefined,
-  }
 }
 
 /** @riviere-role main */
@@ -171,13 +116,16 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const documentLoader = new PlanningDocumentLoader(storage)
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
-  const { issueTracker, closeMilestone, githubCli } = composeIssueTracker(options)
+  const { issueTracker, closeMilestone, assignIssueToMe, githubCli } = composeIssueTracker(options)
   const telemetry = new RecordedRunLoader(
-    new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(options.telemetryDatabasePath)),
+    new MastraSqliteTelemetryStorageClient(
+      new MastraSqliteClient(options.telemetryDatabasePath),
+      () => new Date(),
+    ),
   )
   const watcher = new NodeFsWatcher({
     directoryPath: options.artifactsDirectory,
-    polledFilePath: options.telemetryDatabasePath,
+    polledFilePaths: [options.telemetryDatabasePath, `${options.telemetryDatabasePath}-wal`],
   })
   const boards = {
     listEpics,
@@ -186,9 +134,17 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   }
   const app = new Hono()
 
+  app.use('/api/*', refuseOtherSites)
+
   app.get('/api/boards/all-epics', createAllEpicsBoardEntrypoint(boards))
   app.get('/api/boards/planning', createPlanningBoardEntrypoint(boards))
-  app.get('/api/boards/execution', createExecutionBoardEntrypoint(boards))
+  app.get(
+    '/api/boards/execution',
+    createExecutionBoardEntrypoint({
+      boards,
+      getEpicDeliveryPlan: new GetEpicDeliveryPlan(epicWorkspaceLoader),
+    }),
+  )
   app.get('/api/boards/shipped', createShippedArchiveEntrypoint(boards))
   app.get(
     '/api/inbox',
@@ -215,12 +171,14 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
       agentPresenceFilePath: options.agentPresenceFilePath,
     }),
   )
-  app.use('/api/epics/*', async (context, next) => {
+  const reportSuccessfulWrites: MiddlewareHandler = async (context, next) => {
     await next()
     if (context.req.method !== 'GET' && context.res.status < 400) {
       watcher.notifyDirectoryChanged()
     }
-  })
+  }
+  app.use('/api/epics/*', reportSuccessfulWrites)
+  app.use('/api/runs/*', reportSuccessfulWrites)
   app.get(
     '/api/agent/wait',
     createAgentWaitEntrypoint({
@@ -239,6 +197,16 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     closeMilestone,
   )
   registerRunRoutes(app, telemetry, listEpics, issueTracker)
+  const runCommands = composeRunCommands(
+    {
+      script: options.factoryScriptPath,
+      logDirectory: path.join(path.dirname(options.telemetryDatabasePath), 'logs'),
+      readOnly: options.readOnly,
+    },
+    assignIssueToMe,
+  )
+  app.post('/api/runs', createStartRunEntrypoint(runCommands))
+  app.post('/api/runs/replies', createReplyToRunEntrypoint(runCommands))
   app.use('*', serveStatic({ root: options.webDistDirectory }))
   app.get('*', serveStatic({ root: options.webDistDirectory, path: 'index.html' }))
   return { app, watcher, githubCli }
@@ -252,7 +220,7 @@ function registerEpicRoutes(
   documentLoader: PlanningDocumentLoader,
   threadListLoader: CommentThreadListLoader,
   issueTracker: GitHubCliIssueTrackerLoader,
-  closeMilestone: ComposedIssueTracker['closeMilestone'],
+  closeMilestone: EpicsEntrypointInput['closeMilestone'],
 ): void {
   const epicRoutes = {
     getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),

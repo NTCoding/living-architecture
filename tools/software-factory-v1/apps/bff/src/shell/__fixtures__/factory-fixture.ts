@@ -35,7 +35,10 @@ export interface FactoryFixture {
   readonly running: ReturnType<typeof createFactoryApp>
 }
 
-export async function createFactoryFixture(readOnly = false): Promise<FactoryFixture> {
+export async function createFactoryFixture(
+  readOnly = false,
+  factoryScript?: string,
+): Promise<FactoryFixture> {
   const directory = mkdtempSync(path.join(tmpdir(), 'factory-bff-'))
   const artifactsDirectory = path.join(directory, 'artifacts')
   const webDistDirectory = path.join(directory, 'web')
@@ -57,6 +60,7 @@ export async function createFactoryFixture(readOnly = false): Promise<FactoryFix
       '--issues-file',
       issuesFilePath,
       ...(readOnly ? ['--read-only'] : []),
+      ...(factoryScript === undefined ? [] : ['--factory-script', factoryScript]),
     ]),
     agentPresenceFilePath,
   }
@@ -77,8 +81,11 @@ export function removeFactoryFixture(fixture: FactoryFixture): void {
   rmSync(fixture.directory, { recursive: true, force: true })
 }
 
-export async function openFactoryFixture(readOnly = false): Promise<FactoryFixture> {
-  const fixture = await createFactoryFixture(readOnly)
+export async function openFactoryFixture(
+  readOnly = false,
+  factoryScript?: string,
+): Promise<FactoryFixture> {
+  const fixture = await createFactoryFixture(readOnly, factoryScript)
   onTestFinished(() => {
     removeFactoryFixture(fixture)
   })

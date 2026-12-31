@@ -4,13 +4,13 @@ import { parseInboxSnapshot } from './inbox-snapshot'
 describe('parseInboxSnapshot', () => {
   it('accepts a snapshot with an item of every kind', () => {
     const result = parseInboxSnapshot({
-      unreadCount: 4,
+      unreadCount: 5,
       items: [
         {
-          id: 'run-suspended:1',
+          id: 'execution-suspended:1',
           kind: 'execution-suspended',
           urgencyRank: 1,
-          title: '#411 suspended at Implementer',
+          title: '#411 has a question for you',
           subtitle: 'Needs decision on cache key prefix',
           deepLink: { screen: 'execution', epicSlug: 'living-architecture-v2', issueNumber: 411 },
           epicSlug: 'living-architecture-v2',
@@ -18,7 +18,18 @@ describe('parseInboxSnapshot', () => {
           unread: true,
           runId: 'run-411',
           issueNumber: 411,
-          suspendedReason: 'Needs decision on cache key prefix',
+        },
+        {
+          id: 'execution-failed:2',
+          kind: 'execution-failed',
+          urgencyRank: 1,
+          title: '#412 failed',
+          subtitle: 'The push was rejected.',
+          deepLink: { screen: 'execution', issueNumber: 412 },
+          timestamp: '2026-11-29T10:12:00.000Z',
+          unread: true,
+          runId: 'run-412',
+          issueNumber: 412,
         },
         {
           id: 'run-anomaly:2',

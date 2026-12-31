@@ -35,7 +35,7 @@ function createFakeWatcher(stamps: readonly (number | null)[]): {
   const changes: string[] = []
   const directoryListeners: (() => void)[] = []
   const watcher = new NodeFsWatcher(
-    { directoryPath: '/watched-dir', polledFilePath: '/polled.db' },
+    { directoryPath: '/watched-dir', polledFilePaths: ['/polled.db'] },
     {
       watchDirectory: (_directory, onChange) => {
         directoryListeners.push(onChange)
@@ -107,29 +107,31 @@ describe('NodeFsWatcher', () => {
     expect(subject.changes).toStrictEqual([])
   })
 
-  it('reports a file change when the polled file modification time changes', () => {
-    const changes: string[] = []
-    const directory = createDirectory()
-    const polledFilePath = path.join(directory, 'mastra.db')
-    const watcher = new NodeFsWatcher({
-      directoryPath: directory,
-      polledFilePath,
-    })
-    watcher.subscribe((event) => changes.push(event))
-    watcher.start()
+  it.each(['mastra.db', 'mastra.db-wal'])(
+    'reports a file change when the modification time of %s changes',
+    (changedFile) => {
+      const changes: string[] = []
+      const directory = createDirectory()
+      const watcher = new NodeFsWatcher({
+        directoryPath: directory,
+        polledFilePaths: ['mastra.db', 'mastra.db-wal'].map((file) => path.join(directory, file)),
+      })
+      watcher.subscribe((event) => changes.push(event))
+      watcher.start()
 
-    writeFileSync(polledFilePath, 'telemetry')
-    watcher.checkPolledFile()
+      writeFileSync(path.join(directory, changedFile), 'telemetry')
+      watcher.checkPolledFiles()
 
-    expect(changes).toStrictEqual(['file-changed'])
-    watcher.stop()
-  })
+      expect(changes).toStrictEqual(['file-changed'])
+      watcher.stop()
+    },
+  )
 
   it('reports nothing when the polled file modification time is unchanged', () => {
     const subject = createFakeWatcher([7])
     subject.watcher.start()
 
-    subject.watcher.checkPolledFile()
+    subject.watcher.checkPolledFiles()
 
     expect(subject.changes).toStrictEqual([])
     subject.watcher.stop()
@@ -138,7 +140,7 @@ describe('NodeFsWatcher', () => {
   it('does not fail when the watched directory does not exist', () => {
     const watcher = new NodeFsWatcher({
       directoryPath: path.join(createDirectory(), 'missing'),
-      polledFilePath: path.join(createDirectory(), 'missing.db'),
+      polledFilePaths: [path.join(createDirectory(), 'missing.db')],
     })
 
     watcher.start()

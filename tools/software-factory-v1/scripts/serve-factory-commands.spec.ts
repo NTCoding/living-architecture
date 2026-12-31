@@ -15,6 +15,7 @@ const REPOSITORY_ROOT = path.resolve(process.cwd())
 const FACTORY_DIRECTORY = path.join(REPOSITORY_ROOT, 'tools/software-factory-v1')
 const LIVE_ARTIFACTS_DIRECTORY = path.join(FACTORY_DIRECTORY, 'artifacts/planning/PRDs')
 const BFF_ENTRYPOINT = path.join(FACTORY_DIRECTORY, 'apps/bff/src/shell/main.ts')
+const STAND_IN_FACTORY = path.join(FACTORY_DIRECTORY, 'scripts/stand-in-factory.ts')
 const AGENT_ENTRYPOINT = path.join(FACTORY_DIRECTORY, 'scripts/mock-agent.ts')
 const SCRIPTED_SANDBOX_JSON_RUN: readonly string[] = [
   '--agent=pi',
@@ -49,12 +50,18 @@ describe('bffCommandOf', () => {
         'fixture',
         '--issues-file',
         SANDBOX_ISSUES_PATH,
+        '--factory-script',
+        STAND_IN_FACTORY,
         '--agent',
         'pi',
         '--port',
         '4848',
       ],
-      environment: { NODE_OPTIONS: '--conditions=@living-architecture/source' },
+      environment: {
+        NODE_OPTIONS: '--conditions=@living-architecture/source',
+        STAND_IN_FACTORY_DATABASE: SANDBOX_DATABASE_PATH,
+        STAND_IN_FACTORY_ISSUES: SANDBOX_ISSUES_PATH,
+      },
       workingDirectory: REPOSITORY_ROOT,
       startsChildProcesses: false,
     })
@@ -104,6 +111,8 @@ describe('bffCommandOf', () => {
       SANDBOX_DATABASE_PATH,
       '--issue-tracker',
       'github',
+      '--factory-script',
+      STAND_IN_FACTORY,
       '--agent',
       'pi',
       '--port',

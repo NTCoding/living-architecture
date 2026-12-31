@@ -75,43 +75,98 @@ const CHANGE_REQUEST: ChangeRequest = {
 
 describe('DirectorInboxItem', () => {
   describe('fromSuspendedRun', () => {
-    it('contains the reason of the suspension', () => {
-      const item = DirectorInboxItem.fromSuspendedRun({
-        ...RUN,
-        status: 'suspended',
-        suspendedReason: 'Confirm migration key',
-      })
+    const SUSPENDED: ExecutionRunSummary = {
+      ...RUN,
+      status: 'suspended',
+      waitsFor: {
+        kind: 'question',
+        text: 'Confirm the migration key?\n\nIt is used twice.',
+        replies: ['answer'],
+        number: 501,
+      },
+    }
+
+    it('contains the first line of the question that the run waits for', () => {
+      const item = DirectorInboxItem.fromSuspendedRun(SUSPENDED)
 
       expect(item?.toSnapshot()).toStrictEqual({
-        id: 'run-suspended:issue-501-35',
+        id: 'execution-suspended:issue-501-35',
         kind: 'execution-suspended',
         urgencyRank: 1,
-        title: '#501 suspended',
-        subtitle: 'Implement core pipeline · Confirm migration key',
+        title: '#501 has a question for you',
+        subtitle: 'Implement core pipeline · Confirm the migration key?',
         deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
         epicSlug: 'epic-a',
         timestamp: '2026-11-29T10:00:00.000Z',
         unread: true,
         runId: 'issue-501-35',
         issueNumber: 501,
-        suspendedReason: 'Confirm migration key',
       })
     })
 
-    it('shows the run id with a default reason when the run has neither a title nor a reason', () => {
+    it.each([
+      {
+        kind: 'stopped',
+        title: '#501 stopped and needs you',
+        subtitle: 'Implement core pipeline · No access.',
+      },
+      { kind: 'plan', title: '#501 has a plan for you', subtitle: 'Implement core pipeline' },
+      {
+        kind: 'responses',
+        title: '#501 has responses to its review for you',
+        subtitle: 'Implement core pipeline',
+      },
+    ] as const)('has the title "$title" for a wait of kind $kind', ({ kind, title, subtitle }) => {
       const item = DirectorInboxItem.fromSuspendedRun({
-        ...RUN,
-        title: undefined,
-        status: 'suspended',
+        ...SUSPENDED,
+        waitsFor: { kind, text: 'No access.', replies: ['change'], number: 501 },
       })
 
-      expect(item?.toSnapshot().subtitle).toBe(
-        'Run issue-501-35 · Execution suspended awaiting director input',
-      )
+      expect(item?.toSnapshot()).toMatchObject({ title, subtitle })
     })
 
-    it('needs no attention when the run is not suspended', () => {
-      expect(DirectorInboxItem.fromSuspendedRun(RUN)).toBeUndefined()
+    it('shows only the run id when the run has neither a title nor a wait', () => {
+      const item = DirectorInboxItem.fromSuspendedRun({
+        ...SUSPENDED,
+        title: undefined,
+        waitsFor: undefined,
+      })
+
+      expect(item?.toSnapshot()).toMatchObject({
+        title: '#501 suspended',
+        subtitle: 'Run issue-501-35',
+      })
+    })
+
+    it.each([
+      { situation: 'is not suspended', run: RUN },
+      { situation: 'has a closed issue', run: { ...SUSPENDED, issueClosed: true } },
+    ])('needs no attention when the run $situation', ({ run }) => {
+      expect(DirectorInboxItem.fromSuspendedRun(run)).toBeUndefined()
+    })
+  })
+
+  describe('fromFailedRun', () => {
+    const FAILED: ExecutionRunSummary = {
+      ...RUN,
+      status: 'failed',
+      failureReason: 'The push was rejected.',
+    }
+
+    it('contains the reason of the failure', () => {
+      expect(DirectorInboxItem.fromFailedRun(FAILED)?.toSnapshot()).toMatchObject({
+        id: 'execution-failed:issue-501-35',
+        kind: 'execution-failed',
+        title: '#501 failed',
+        subtitle: 'Implement core pipeline · The push was rejected.',
+      })
+    })
+
+    it.each([
+      { situation: 'has not failed', run: RUN },
+      { situation: 'has a closed issue', run: { ...FAILED, issueClosed: true } },
+    ])('needs no attention when the run $situation', ({ run }) => {
+      expect(DirectorInboxItem.fromFailedRun(run)).toBeUndefined()
     })
   })
 

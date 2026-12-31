@@ -11,7 +11,7 @@ class WaitFailureError extends Error {
 
 function createWatcher(): NodeFsWatcher {
   return new NodeFsWatcher(
-    { directoryPath: '/planning', polledFilePath: '/telemetry.db' },
+    { directoryPath: '/planning', polledFilePaths: ['/telemetry.db'] },
     {
       watchDirectory: () => ({ close: () => undefined }),
       readModificationTime: () => null,

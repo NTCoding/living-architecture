@@ -15,8 +15,10 @@ function fixtureIssue(input: {
   readonly number: number
   readonly title: string
   readonly state: GitHubIssueState
-  readonly milestone: string
+  /** A ticket outside every epic has no milestone. */
+  readonly milestone: string | null
   readonly label: string
+  readonly assignee?: string | undefined
   readonly updatedAt: string
 }): StandInGhIssueRecord {
   return {
@@ -26,7 +28,8 @@ function fixtureIssue(input: {
     state: input.state,
     url: `${REPOSITORY_URL}/issues/${String(input.number)}`,
     labels: [{ name: input.label }],
-    milestone: { title: input.milestone },
+    assignees: input.assignee === undefined ? [] : [{ login: input.assignee }],
+    milestone: input.milestone === null ? null : { title: input.milestone },
     updatedAt: input.updatedAt,
   }
 }
@@ -55,7 +58,11 @@ const ROLE_CHECK_ISSUES = [
   { number: 511, title: 'Hash the source files of a package' },
   { number: 512, title: 'Store the result of a role check by hash' },
   { number: 513, title: 'Skip a package whose hash did not change' },
-  { number: 514, title: 'Drop stored results when the role configuration changes' },
+  {
+    number: 514,
+    title: 'Drop stored results when the role configuration changes',
+    assignee: 'octocat',
+  },
   { number: 515, title: 'Report how many packages were skipped' },
   { number: 516, title: 'Run the cache in CI' },
 ].map((issue) =>
@@ -177,6 +184,22 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
     updatedAt: '2026-11-28T11:15:00.000Z',
   }),
   fixtureIssue({
+    number: 418,
+    title: 'Copy a trace as text from Éclair',
+    state: 'OPEN',
+    milestone: null,
+    label: 'idea',
+    updatedAt: '2026-11-26T10:00:00.000Z',
+  }),
+  fixtureIssue({
+    number: 419,
+    title: 'The trace view loses the zoom level after a reload',
+    state: 'OPEN',
+    milestone: null,
+    label: 'bug',
+    updatedAt: '2026-11-26T11:00:00.000Z',
+  }),
+  fixtureIssue({
     number: 425,
     title: 'Automated PR comments showing flow-level changes',
     state: 'OPEN',
@@ -247,6 +270,6 @@ export function createCanonicalIssueFixtures(): StandInGhRecords {
       'phase-11-metadata-extraction',
       'phase-10-typescript-extraction',
     ],
-    labels: ['software-factory', 'extraction', 'living-docs', 'role-enforcement'],
+    labels: ['software-factory', 'extraction', 'living-docs', 'role-enforcement', 'bug', 'idea'],
   }
 }

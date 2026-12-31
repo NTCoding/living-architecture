@@ -2,8 +2,9 @@ import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-
 import type {
   ExecutionBoard,
   ExecutionBoardColumnGroup,
+  TicketToBuild,
 } from '@software-factory/kanban-boards-published-language'
-import { Fragment, useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Button,
@@ -14,9 +15,11 @@ import {
   SegmentedControl,
   StatusSignal,
 } from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
-import { useFactoryRuntime } from '../../runtime/factory-context'
+import { runStatusSignal } from './run-status-signal'
+import { SelectedTicket } from './selected-ticket'
+import { TicketToBuildCard, TicketToBuildRow } from './ticket-to-build-card'
 import { formatDuration } from './timeline-scale'
+import { useExecutionBoard, type LoadedExecutionBoard } from './use-execution-board'
 
 type ExecutionViewMode = 'board' | 'list'
 
@@ -34,36 +37,23 @@ const COLUMN_LABEL_BY_KEY: Readonly<Record<ExecutionBoardColumnGroup['column'], 
   'human-review': 'Human Review',
 }
 
-function resolveRunTone(run: ExecutionRunSummary): SignalTone {
-  if (run.status === 'suspended' || run.status === 'failed' || run.hasAnomaly) {
-    return 'crimson'
-  }
-  if (run.status === 'completed') {
-    return 'teal'
-  }
-  return 'cobalt'
-}
-
-function resolveRunStatusLabel(run: ExecutionRunSummary): string {
-  if (run.status === 'suspended') {
-    return 'SUSPENDED'
-  }
-  if (run.hasAnomaly) {
-    return 'ANOMALY'
-  }
-  return run.status.toUpperCase()
+interface OpenBoardItem {
+  readonly onOpenRun: (runId: string) => void
+  readonly onOpenTicket: (issueNumber: number) => void
 }
 
 function ExecutionBoardColumns({
   board,
   onOpenRun,
-}: Readonly<{
-  readonly board: ExecutionBoard | undefined
-  readonly onOpenRun: (runId: string) => void
-}>): ReactElement {
+  onOpenTicket,
+}: Readonly<OpenBoardItem & { readonly board: ExecutionBoard }>): ReactElement {
+  const columns = board.columns.map((column) => ({
+    ...column,
+    tickets: column.column === 'queued' ? board.ticketsToBuild : [],
+  }))
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
-      {(board?.columns ?? []).map((column) => (
+      {columns.map((column) => (
         <section
           key={column.column}
           aria-label={column.label}
@@ -73,11 +63,11 @@ function ExecutionBoardColumns({
             className={`flex items-center justify-between border-b-2 pb-2 font-mono text-[11px] font-semibold uppercase ${COLUMN_ACCENT_BY_KEY[column.column]}`}
           >
             <span>{column.label}</span>
-            <span>{String(column.runs.length)}</span>
+            <span>{String(column.runs.length + column.tickets.length)}</span>
           </div>
-          {column.runs.length === 0 ? (
+          {column.runs.length + column.tickets.length === 0 ? (
             <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-              0 runs
+              Nothing here
             </div>
           ) : (
             <div className="space-y-2">
@@ -85,8 +75,8 @@ function ExecutionBoardColumns({
                 <CadCard
                   key={run.runId}
                   code={`#${String(run.issueNumber)} · ${run.epicSlug ?? 'no epic yet'}`}
-                  statusLabel={resolveRunStatusLabel(run)}
-                  statusTone={resolveRunTone(run)}
+                  statusLabel={runStatusSignal(run).label}
+                  statusTone={runStatusSignal(run).tone}
                   title={run.title ?? run.runId}
                   footerLeft={run.prNumber === undefined ? 'No PR' : `PR #${String(run.prNumber)}`}
                   footerRight="Details →"
@@ -94,6 +84,9 @@ function ExecutionBoardColumns({
                     onOpenRun(run.runId)
                   }}
                 />
+              ))}
+              {column.tickets.map((ticket) => (
+                <TicketToBuildCard key={ticket.issueNumber} ticket={ticket} onOpen={onOpenTicket} />
               ))}
             </div>
           )}
@@ -103,20 +96,40 @@ function ExecutionBoardColumns({
   )
 }
 
-function CollapsedRunList({
-  runs,
-  onOpenRun,
+function ListSection({
+  title,
+  count,
+  children,
 }: Readonly<{
-  readonly runs: readonly ExecutionRunSummary[]
-  readonly onOpenRun: (runId: string) => void
+  readonly title: string
+  readonly count: string
+  readonly children: ReactNode
 }>): ReactElement {
   return (
     <div className="overflow-hidden rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] shadow-xs">
       <div className="flex items-center justify-between border-b border-[var(--cad-line-soft)] bg-[var(--cad-glass)] px-3.5 py-2 font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase">
-        <span>Active &amp; Recent Runs</span>
-        <span>{String(runs.length)} runs</span>
+        <span>{title}</span>
+        <span>{count}</span>
       </div>
-      <div className="divide-y divide-[var(--cad-line-soft)]">
+      <div className="divide-y divide-[var(--cad-line-soft)]">{children}</div>
+    </div>
+  )
+}
+
+function ExecutionBoardList({
+  runs,
+  tickets,
+  onOpenRun,
+  onOpenTicket,
+}: Readonly<
+  OpenBoardItem & {
+    readonly runs: readonly ExecutionRunSummary[]
+    readonly tickets: readonly TicketToBuild[]
+  }
+>): ReactElement {
+  return (
+    <div className="space-y-3">
+      <ListSection title="Active & Recent Runs" count={`${String(runs.length)} runs`}>
         {runs.map((run) => (
           <button
             key={run.runId}
@@ -148,29 +161,40 @@ function CollapsedRunList({
               <span className="text-[var(--cad-ink-2)]">
                 {formatDuration(run.totalDurationSeconds)}
               </span>
-              <StatusSignal label={resolveRunStatusLabel(run)} tone={resolveRunTone(run)} />
+              <StatusSignal {...runStatusSignal(run)} />
               <span className="text-[var(--cad-blue-ink)]">Details →</span>
             </div>
           </button>
         ))}
-      </div>
+      </ListSection>
+      <ListSection title="Tickets to build" count={`${String(tickets.length)} tickets`}>
+        {tickets.map((ticket) => (
+          <TicketToBuildRow key={ticket.issueNumber} ticket={ticket} onOpen={onOpenTicket} />
+        ))}
+      </ListSection>
     </div>
   )
 }
 
-function renderRunsView(
-  runs: readonly ExecutionRunSummary[],
-  board: ExecutionBoard | undefined,
-  viewMode: ExecutionViewMode,
-  onOpenRun: (runId: string) => void,
-): ReactElement {
-  if (runs.length === 0) {
-    return <Fragment />
-  }
+function ExecutionBoardItems({
+  viewMode,
+  board,
+  onOpenRun,
+  onOpenTicket,
+}: Readonly<
+  OpenBoardItem & { readonly viewMode: ExecutionViewMode; readonly board: ExecutionBoard }
+>): ReactElement {
   if (viewMode === 'board') {
-    return <ExecutionBoardColumns board={board} onOpenRun={onOpenRun} />
+    return <ExecutionBoardColumns board={board} onOpenRun={onOpenRun} onOpenTicket={onOpenTicket} />
   }
-  return <CollapsedRunList runs={runs} onOpenRun={onOpenRun} />
+  return (
+    <ExecutionBoardList
+      runs={board.columns.flatMap((column) => column.runs)}
+      tickets={board.ticketsToBuild}
+      onOpenRun={onOpenRun}
+      onOpenTicket={onOpenTicket}
+    />
+  )
 }
 
 function EpicFilter({
@@ -201,76 +225,78 @@ function EpicFilter({
   )
 }
 
+function isEmptyBoard(board: ExecutionBoard): boolean {
+  return (
+    board.ticketsToBuild.length === 0 && board.columns.every((column) => column.runs.length === 0)
+  )
+}
+
+function BoardLoadStatus({
+  loaded,
+  empty,
+}: Readonly<{
+  readonly loaded: LoadedExecutionBoard
+  readonly empty: boolean
+}>): ReactElement | null {
+  if (loaded.errorMessage !== undefined) {
+    return (
+      <ErrorNotice
+        title="In Progress failed to load"
+        message={loaded.errorMessage}
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={loaded.retry}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+  if (!empty) {
+    return null
+  }
+  if (loaded.loading) {
+    return (
+      <GlassPanel elevated padding="md">
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
+          LOADING ACTIVE WORKFLOW RUNS…
+        </span>
+      </GlassPanel>
+    )
+  }
+  return (
+    <EmptyState
+      title="No tickets to build"
+      description="Finish the planning of an epic or clear the epic filter to see tickets here."
+    />
+  )
+}
+
 /** @riviere-role ui-page */
 export function ExecutionBoardPage(): ReactElement {
-  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = useState<ExecutionViewMode>('board')
-  const [board, setBoard] = useState<ExecutionBoard | undefined>(undefined)
-  const [allEpicSlugs, setAllEpicSlugs] = useState<readonly string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [reloadTick, setReloadTick] = useState(0)
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
+  const [startNotice, setStartNotice] = useState<string | undefined>(undefined)
 
   const epicFilter = searchParams.get('epic') ?? undefined
   const issueParam = searchParams.get('issue')
-  const deepLinkIssueNumber = issueParam === null ? undefined : Number(issueParam)
+  const selectedIssue = issueParam === null ? undefined : Number(issueParam)
+  const loaded = useExecutionBoard(epicFilter)
+  const { board } = loaded
+  const selectedRunId = loaded.allRuns.find((run) => run.issueNumber === selectedIssue)?.runId
 
   useEffect(() => {
-    const tracker = { cancelled: false }
-    setLoading(true)
-    void Promise.all([client.listExecutionRuns(), client.getExecutionBoard(epicFilter)])
-      .then(([allRuns, loadedBoard]) => {
-        if (tracker.cancelled) {
-          return
-        }
-        setAllEpicSlugs(
-          Array.from(
-            new Set(allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug]))),
-          ),
-        )
-        setBoard(loadedBoard)
-        setErrorMessage(undefined)
-        markServerOnline()
-        if (deepLinkIssueNumber !== undefined) {
-          const matched = allRuns.find((run) => run.issueNumber === deepLinkIssueNumber)
-          if (matched !== undefined) {
-            void navigate(`/in-progress/${encodeURIComponent(matched.runId)}`, { replace: true })
-          }
-        }
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setErrorMessage(error instanceof Error ? error.message : 'Failed to load active runs.')
-          markServerOffline()
-        }
-      })
-      .finally(() => {
-        if (!tracker.cancelled) {
-          setLoading(false)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
+    if (selectedRunId !== undefined) {
+      void navigate(`/in-progress/${encodeURIComponent(selectedRunId)}`, { replace: true })
     }
-  }, [
-    client,
-    deepLinkIssueNumber,
-    epicFilter,
-    markServerOffline,
-    markServerOnline,
-    navigate,
-    refreshTick,
-    reloadTick,
-  ])
+  }, [navigate, selectedRunId])
 
-  function handleEpicFilterChange(nextSlug: string): void {
+  function changeParameter(name: 'epic' | 'issue', value: string): void {
     const nextParams = new URLSearchParams(searchParams)
-    if (nextSlug === '') {
-      nextParams.delete('epic')
+    if (value === '') {
+      nextParams.delete(name)
     } else {
-      nextParams.set('epic', nextSlug)
+      nextParams.set(name, value)
     }
     setSearchParams(nextParams)
   }
@@ -279,8 +305,10 @@ export function ExecutionBoardPage(): ReactElement {
     void navigate(`/in-progress/${encodeURIComponent(runId)}`)
   }
 
-  const runsOnBoard =
-    board === undefined ? [] : board.columns.flatMap((column) => column.runs)
+  const shownBoard = board === undefined || isEmptyBoard(board) ? undefined : board
+  const selectedTicket = shownBoard?.ticketsToBuild.find(
+    (ticket) => ticket.issueNumber === selectedIssue,
+  )
 
   return (
     <div className="space-y-4">
@@ -291,15 +319,17 @@ export function ExecutionBoardPage(): ReactElement {
               In Progress
             </h1>
             <p className="text-[12.5px] text-[var(--cad-ink)]">
-              Track automated implementation runs across your open tickets.
+              Start your open tickets and follow the factory while it builds them.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <EpicFilter
-              epicSlugs={allEpicSlugs}
+              epicSlugs={loaded.epicSlugs}
               selectedSlug={epicFilter}
-              onChange={handleEpicFilterChange}
+              onChange={(slug) => {
+                changeParameter('epic', slug)
+              }}
             />
             <SegmentedControl
               ariaLabel="Execution view mode"
@@ -314,47 +344,34 @@ export function ExecutionBoardPage(): ReactElement {
         </div>
       </GlassPanel>
 
-      {errorMessage === undefined ? (
-        <Fragment />
-      ) : (
-        <ErrorNotice
-          title="In Progress failed to load"
-          message={errorMessage}
-          action={
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setReloadTick((previous) => previous + 1)
-              }}
-            >
-              Retry
-            </Button>
-          }
+      {startNotice === undefined ? null : (
+        <ErrorNotice severity="warning" title="The run started" message={startNotice} />
+      )}
+
+      {selectedTicket === undefined ? null : (
+        <SelectedTicket
+          key={selectedTicket.issueNumber}
+          ticket={selectedTicket}
+          settings={loaded.settings}
+          onClose={(notice) => {
+            setStartNotice(notice)
+            changeParameter('issue', '')
+          }}
         />
       )}
 
-      {loading && runsOnBoard.length === 0 ? (
-        <GlassPanel elevated padding="md">
-          <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-            LOADING ACTIVE WORKFLOW RUNS…
-          </span>
-        </GlassPanel>
-      ) : (
-        <Fragment />
-      )}
+      <BoardLoadStatus loaded={loaded} empty={shownBoard === undefined} />
 
-      {!loading && errorMessage === undefined && runsOnBoard.length === 0 ? (
-        <EmptyState
-          title="No active workflow runs"
-          description="Clear the epic filter or start an issue workflow to track progress here."
+      {shownBoard === undefined ? null : (
+        <ExecutionBoardItems
+          viewMode={viewMode}
+          board={shownBoard}
+          onOpenRun={openRunDetails}
+          onOpenTicket={(issueNumber) => {
+            changeParameter('issue', String(issueNumber))
+          }}
         />
-      ) : (
-        <Fragment />
       )}
-
-      {renderRunsView(runsOnBoard, board, viewMode, openRunDetails)}
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import type {
   ExecutionRunSummary,
+  RunReply,
+  RunRequest,
   RunSpansAndTokens,
   RunToolCalls,
   RunTranscripts,
@@ -105,6 +107,12 @@ export interface FactoryRuntimeReport {
 }
 
 /** @riviere-role ui-client */
+export interface FactoryStartedRun {
+  /** What the person has to do because it failed after the run started. */
+  readonly notice?: string | undefined
+}
+
+/** @riviere-role ui-client */
 export interface FactoryClient {
   readonly runtimeMode: 'local' | 'bff'
   readonly sourceLabel: string
@@ -123,6 +131,8 @@ export interface FactoryClient {
   getRunSpansAndTokens(runId: string): Promise<RunSpansAndTokens | null>
   getRunToolCalls(runId: string): Promise<RunToolCalls | null>
   getRunTranscripts(runId: string, agentId?: string): Promise<RunTranscripts | null>
+  startRun(request: RunRequest): Promise<FactoryStartedRun>
+  replyToRun(number: number, reply: RunReply): Promise<void>
   createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot>
   writeDocument(payload: FactoryWriteDocumentPayload): Promise<FactoryDocumentWriteOutcome>
   transitionEpicStage(payload: FactoryTransitionStagePayload): Promise<EpicSnapshot>

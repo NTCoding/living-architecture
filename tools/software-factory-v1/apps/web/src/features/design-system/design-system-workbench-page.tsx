@@ -10,6 +10,7 @@ import {
   FlowNodeStrip,
   GlassPanel,
   LayerRail,
+  MarkdownText,
   Modal,
   SegmentedControl,
   StatusSignal,
@@ -70,9 +71,7 @@ export function DesignSystemWorkbenchPage(): ReactElement {
                 { id: 'all', label: 'All Epics', count: 5, active: true },
                 { id: 'plan', label: 'Planning', count: 3 },
               ]}
-              futureItems={[
-                { id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' },
-              ]}
+              futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' }]}
             />
           </div>
         </div>
@@ -148,6 +147,14 @@ export function DesignSystemWorkbenchPage(): ReactElement {
         severity="warning"
         message="Document updated on disk since your last read."
       />
+
+      <GlassPanel padding="md">
+        <MarkdownText
+          markdown={
+            '## Plan for issue #511\n\n1. Add the behaviour to the domain model.\n2. Use it from the **command**.'
+          }
+        />
+      </GlassPanel>
 
       <EmptyState
         title="No matching milestones"

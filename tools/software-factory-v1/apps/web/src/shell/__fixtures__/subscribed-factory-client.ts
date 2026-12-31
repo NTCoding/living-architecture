@@ -24,6 +24,8 @@ export function subscribedFactoryClient(
     getRunSpansAndTokens: (r) => inner.getRunSpansAndTokens(r),
     getRunToolCalls: (r) => inner.getRunToolCalls(r),
     getRunTranscripts: (r, a) => inner.getRunTranscripts(r, a),
+    startRun: (r) => inner.startRun(r),
+    replyToRun: (n, r) => inner.replyToRun(n, r),
     createEpic: (p) => inner.createEpic(p),
     writeDocument: (p) => inner.writeDocument(p),
     transitionEpicStage: (p) => inner.transitionEpicStage(p),

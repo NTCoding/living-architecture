@@ -42,6 +42,7 @@ const milestoneTicketGroupSchema = z.object({
           url: z.string().min(1),
           milestoneTitle: z.string().optional(),
           labels: z.array(z.string()),
+          assignees: z.array(z.string()),
           updatedAt: z.string().min(1),
         })
         .optional(),

@@ -16,6 +16,7 @@ const MILESTONE: PlannedMilestone = {
       title: 'Build the store',
       markdown: '#### D1.1: Build the store (#501)',
       acceptanceCriteria: [],
+      dependsOn: [],
       issueNumber: 501,
     },
     {
@@ -24,6 +25,7 @@ const MILESTONE: PlannedMilestone = {
       title: 'Wire the adapter',
       markdown: '#### D1.2: Wire the adapter',
       acceptanceCriteria: [],
+      dependsOn: [],
     },
   ],
 }
@@ -35,6 +37,7 @@ function ticket(state: TrackedTicket['state']): TrackedTicket {
     state,
     url: 'https://github.com/NTCoding/living-architecture/issues/501',
     labels: [],
+    assignees: [],
     updatedAt: '2026-12-31T10:00:00.000Z',
   }
 }

@@ -61,7 +61,7 @@ describe('runFactoryFull with --sandbox', () => {
       argv: NAMED_SANDBOX_RUN,
       runtime: {
         buildWebApp: () => undefined,
-        seedSandbox: (sandboxDirectory) => seededDirectories.push(sandboxDirectory),
+        seedSandbox: async (sandboxDirectory) => seededDirectories.push(sandboxDirectory),
         epicSlugsIn: () => [],
         launch: () => ({ stop: () => undefined, whenStopped: () => undefined }),
         waitUntilWebAppAnswers: () => Promise.resolve(),

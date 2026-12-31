@@ -417,6 +417,91 @@ body,
   margin-bottom: 12px;
 }
 
+/* A plan, a question or a response that the factory wrote. */
+.cad-markdown {
+  font-family: var(--cad-font-sans);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--cad-ink);
+  overflow-wrap: anywhere;
+}
+
+.cad-markdown > :first-child {
+  margin-top: 0;
+}
+
+.cad-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.cad-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--cad-font-head);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 16px 0 6px;
+}
+
+.cad-markdown :is(h1, h2) {
+  font-size: 16px;
+}
+
+.cad-markdown :is(p, ul, ol, blockquote, pre, table) {
+  margin: 0 0 10px;
+}
+
+.cad-markdown :is(ul, ol) {
+  list-style-position: outside;
+  padding-left: 22px;
+}
+
+.cad-markdown ul {
+  list-style-type: disc;
+}
+
+.cad-markdown ol {
+  list-style-type: decimal;
+}
+
+.cad-markdown li + li {
+  margin-top: 4px;
+}
+
+.cad-markdown li > :is(ul, ol, p) {
+  margin: 4px 0 0;
+}
+
+.cad-markdown blockquote {
+  border-left: 2px solid var(--cad-line);
+  padding-left: 12px;
+}
+
+.cad-markdown a {
+  color: var(--cad-blue-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cad-markdown code {
+  font-family: var(--cad-font-mono);
+  font-size: 12px;
+}
+
+.cad-markdown pre {
+  padding: 10px 12px;
+  border-radius: var(--cad-radius);
+  background: var(--cad-navy);
+  color: var(--cad-navy-fg);
+  overflow-x: auto;
+}
+
+.cad-markdown :is(th, td) {
+  padding: 4px 10px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--cad-line);
+}
+
 @keyframes cad-work-orbit {
   0% {
     transform: translate(-22px, 0px) scale(0.95);

@@ -20,6 +20,7 @@ describe('TrackedTicket', () => {
       url: 'https://github.com/NTCoding/living-architecture/issues/501',
       milestoneTitle: 'software-factory-ux',
       labels: ['factory'],
+      assignees: ['octocat'],
       updatedAt: '2026-11-28T10:00:00.000Z',
     })
 

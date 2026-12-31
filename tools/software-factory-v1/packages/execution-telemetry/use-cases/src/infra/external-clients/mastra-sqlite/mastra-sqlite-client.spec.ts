@@ -50,6 +50,77 @@ describe('MastraSqliteClient', () => {
     expect(runs.map((run) => run.endedAt)).toStrictEqual([RUN.updatedAt])
   })
 
+  it('was last updated when a review inside the workflow run was last updated', () => {
+    const sandbox = new SandboxDatabase()
+    const reviewedAt = '2026-10-26T19:55:00.000Z'
+    sandbox.seed(
+      [
+        RUN,
+        {
+          ...RUN,
+          workflowName: 'review-cycle',
+          runId: 'issue-501-35-review-1',
+          updatedAt: reviewedAt,
+        },
+        { ...RUN, runId: 'issue-501-3', updatedAt: '2026-10-26T20:55:00.000Z' },
+      ],
+      [],
+      [],
+    )
+
+    const runs = sandbox.client.listWorkflowRuns('start-implementation')
+
+    expect(runs.find((run) => run.runId === RUN.runId)?.updatedAt).toBe(reviewedAt)
+  })
+
+  it('throws a read error for the state of a workflow run that was not recorded', () => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed([], [], [])
+
+    expect(() =>
+      sandbox.client.readWorkflowRunState({
+        workflowName: 'start-implementation',
+        runId: RUN.runId,
+      }),
+    ).toThrow('The run issue-501-35 is not in the database.')
+  })
+
+  it('reads the state of a workflow run from its snapshot', () => {
+    const sandbox = new SandboxDatabase()
+    const suspendPayload = { kind: 'question', question: 'Which port?' }
+    const openedPullRequest = { pullRequestNumber: 579 }
+    sandbox.seed(
+      [
+        {
+          ...RUN,
+          snapshot: {
+            status: 'suspended',
+            context: {
+              input: { model: 'provider/model' },
+              'open-pull-request': { status: 'success', output: openedPullRequest },
+              'review-cycle': { status: 'suspended', suspendPayload },
+            },
+          },
+        },
+      ],
+      [],
+      [],
+    )
+
+    expect(
+      sandbox.client.readWorkflowRunState({
+        workflowName: 'start-implementation',
+        runId: RUN.runId,
+      }),
+    ).toStrictEqual({
+      status: 'suspended',
+      errorMessage: null,
+      input: { model: 'provider/model' },
+      suspendPayload,
+      openedPullRequest,
+    })
+  })
+
   it('lists only the workflow steps of the given run', () => {
     const sandbox = new SandboxDatabase()
     sandbox.seed(

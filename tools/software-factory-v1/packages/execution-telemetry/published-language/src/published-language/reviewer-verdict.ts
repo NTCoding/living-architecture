@@ -1,5 +1,5 @@
 /** @riviere-role published-language-enumeration */
-export const REVIEWER_NAMES = ['arch', 'code-review', 'bugs', 'coderabbit'] as const
+export const REVIEWER_NAMES = ['arch', 'code-review', 'bugs', 'task-check', 'coderabbit'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type ReviewerName = (typeof REVIEWER_NAMES)[number]

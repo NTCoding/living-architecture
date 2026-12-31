@@ -13,7 +13,6 @@ interface TickScale {
   readonly inSeconds: boolean
 }
 
-const ANOMALY_THRESHOLD_SECONDS = 1200
 const PENDING_SHARE_PERCENT = 6
 const MEASURED_SHARE_PERCENT = 100 - PENDING_SHARE_PERCENT
 
@@ -67,11 +66,11 @@ export function buildTimeScaleTicks(totalSeconds: number): readonly string[] {
 }
 
 function resolveStepTone(step: StepTiming): SignalTone {
-  if (step.isAnomaly || step.status === 'suspended') {
-    return 'crimson'
-  }
-  if (step.durationSeconds > ANOMALY_THRESHOLD_SECONDS) {
+  if (step.status === 'suspended') {
     return 'amber'
+  }
+  if (step.isAnomaly) {
+    return 'crimson'
   }
   if (step.status === 'running') {
     return 'cobalt'

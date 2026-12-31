@@ -4,6 +4,7 @@ const DEFAULT_PORT = 4848
 const DEFAULT_ARTIFACTS_DIRECTORY = 'tools/software-factory-v1/artifacts/planning/PRDs'
 const DEFAULT_TELEMETRY_DATABASE = '.factory/mastra.db'
 const DEFAULT_AGENT_PRESENCE_FILE = '.factory/agent-presence.json'
+const DEFAULT_FACTORY_SCRIPT = 'tools/dev-workflow-v3/src/shell/main.ts'
 const ISSUE_TRACKER_SOURCES = ['github', 'fixture'] as const
 const AGENT_MODES = ['connected', 'pi'] as const
 
@@ -15,6 +16,7 @@ const VALUE_FLAGS = [
   '--issue-tracker',
   '--issues-file',
   '--agent',
+  '--factory-script',
 ] as const
 
 type FactoryIssueTrackerSource = (typeof ISSUE_TRACKER_SOURCES)[number]
@@ -30,6 +32,8 @@ interface FactoryServerOptions {
   readonly agentMode: FactoryAgentMode
   readonly agentPresenceFilePath: string
   readonly issuesFilePath?: string | undefined
+  /** The script that builds tickets. A factory with fixture tickets has none unless it is given. */
+  readonly factoryScriptPath?: string | undefined
   readonly readOnly: boolean
 }
 
@@ -42,6 +46,7 @@ interface MutableOptions {
   agentMode: FactoryAgentMode
   agentPresenceFilePath: string
   issuesFilePath?: string | undefined
+  factoryScriptPath?: string | undefined
   readOnly: boolean
 }
 
@@ -109,7 +114,14 @@ export function parseFactoryServerOptions(argv: readonly string[]): ParsedOption
   if (!parsed.ok) {
     return parsed
   }
-  return { ok: true, options: parsed.values }
+  const { values } = parsed
+  return {
+    ok: true,
+    options:
+      values.issueTracker === 'github' && values.factoryScriptPath === undefined
+        ? { ...values, factoryScriptPath: DEFAULT_FACTORY_SCRIPT }
+        : values,
+  }
 }
 
 function applyAllOptions(
@@ -173,6 +185,10 @@ function applyValueOption(
   }
   if (flag === '--agent') {
     return applyAgentMode(values, value, nextIndex)
+  }
+  if (flag === '--factory-script') {
+    values.factoryScriptPath = value
+    return { ok: true, values, nextIndex }
   }
   if (flag === '--issues-file') {
     values.issuesFilePath = value

@@ -23,4 +23,15 @@ describe('RunId', () => {
       expect(RunId.parse(runId).issueNumber()).toBeUndefined()
     },
   )
+
+  it.each([
+    { runId: 'pull-request-612', pullRequestNumber: 612 },
+    { runId: 'pull-request-612-3', pullRequestNumber: 612 },
+  ])('reads pull request $pullRequestNumber from $runId', ({ runId, pullRequestNumber }) => {
+    expect(RunId.parse(runId).pullRequestNumber()).toBe(pullRequestNumber)
+  })
+
+  it.each(['issue-409-1', 'pull-request-'])('finds no pull request number in %s', (runId) => {
+    expect(RunId.parse(runId).pullRequestNumber()).toBeUndefined()
+  })
 })

@@ -18,7 +18,7 @@ import {
 const DEFAULT_CACHE_TTL_MILLISECONDS = 30_000
 const DEFAULT_CACHE_WARMING_INTERVAL_MILLISECONDS = 60_000
 const LIST_LIMIT = '500'
-const ISSUE_FIELDS = 'number,title,state,url,labels,milestone,updatedAt'
+const ISSUE_FIELDS = 'number,title,state,url,labels,assignees,milestone,updatedAt'
 const PULL_REQUEST_FIELDS =
   'number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt'
 const CREATED_ISSUE_NUMBER_PATTERN = /\/(\d+)\/*$/
@@ -97,6 +97,26 @@ export class GitHubCliClient {
       ISSUE_FIELDS,
     ])
     return readOrUnavailable('gh issue list', parseGitHubIssueRecords(json))
+  }
+
+  async listOpenIssues(): Promise<readonly GitHubIssueRecord[]> {
+    const json = await this.readJson([
+      'issue',
+      'list',
+      '--state',
+      'open',
+      '--limit',
+      LIST_LIMIT,
+      '--json',
+      ISSUE_FIELDS,
+    ])
+    return readOrUnavailable('gh issue list', parseGitHubIssueRecords(json))
+  }
+
+  /** Assigns the issue to the person that gh is signed in as. */
+  async assignIssueToMe(issueNumber: number): Promise<void> {
+    await this.runStdout(['issue', 'edit', String(issueNumber), '--add-assignee', '@me'])
+    this.cache.clear()
   }
 
   async getIssue(issueNumber: number): Promise<GitHubIssueRecord> {

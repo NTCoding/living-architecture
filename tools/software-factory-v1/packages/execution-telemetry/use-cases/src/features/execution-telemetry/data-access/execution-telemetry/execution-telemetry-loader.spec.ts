@@ -27,6 +27,7 @@ const TICKET: TelemetryAttributionTicket = {
   number: 501,
   title: 'Living CAD shell, navy command bar and X-axis ruler',
   url: 'https://github.com/NTCoding/living-architecture/issues/501',
+  state: 'closed',
 }
 
 describe('ExecutionTelemetryLoader', () => {
@@ -52,6 +53,7 @@ describe('ExecutionTelemetryLoader', () => {
         epicSlug: 'software-factory-ux',
         title: 'Living CAD shell, navy command bar and X-axis ruler',
         issueUrl: 'https://github.com/NTCoding/living-architecture/issues/501',
+        issueClosed: true,
       },
     ])
   })

@@ -24,6 +24,34 @@ describe('StandInGh', () => {
     ).toStrictEqual([425])
   })
 
+  it('lists the open issues when it is asked for no milestone', async () => {
+    const numbers = await numbersPrintedBy(sandboxGh(), ['issue', 'list', '--state', 'open'])
+
+    expect(numbers).toContain(419)
+    expect(numbers).not.toContain(501)
+  })
+
+  it('assigns an issue', async () => {
+    const gh = sandboxGh()
+
+    await gh.runGhCommand(['issue', 'edit', '419', '--add-assignee', '@me'])
+
+    const { stdout } = await gh.runGhCommand(['issue', 'view', '419'])
+    expect(JSON.parse(stdout)).toMatchObject({ assignees: [{ login: 'you' }] })
+  })
+
+  it('assigns no issue that it does not have', async () => {
+    const answer = await sandboxGh().runGhCommand([
+      'issue',
+      'edit',
+      '9000',
+      '--add-assignee',
+      '@me',
+    ])
+
+    expect(answer).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'no issue 9000' })
+  })
+
   it('fails for an issue it does not have', async () => {
     expect(await sandboxGh().runGhCommand(['issue', 'view', '9000'])).toStrictEqual({
       exitCode: 1,
@@ -71,6 +99,7 @@ describe('StandInGh', () => {
       state: 'OPEN',
       url: 'https://github.com/living-architecture/living-architecture/issues/517',
       labels: [],
+      assignees: [],
       milestone: { title: 'software-factory-ux' },
       updatedAt: '2026-12-31T10:00:00.000Z',
     })

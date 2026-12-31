@@ -7,7 +7,9 @@ export class AttributedRun {
   private constructor(
     private readonly run: ExecutionRunSummary,
     private readonly epicSlug: string | undefined,
-    private readonly ticket: { readonly title: string; readonly url: string } | undefined,
+    private readonly ticket:
+      | { readonly title: string; readonly url: string; readonly state: 'open' | 'closed' }
+      | undefined,
   ) {}
 
   static fromRun(
@@ -21,6 +23,7 @@ export class AttributedRun {
         readonly number: number
         readonly title: string
         readonly url: string
+        readonly state: 'open' | 'closed'
       }[]
     },
   ): AttributedRun {
@@ -35,7 +38,13 @@ export class AttributedRun {
     return {
       ...this.run,
       ...(this.epicSlug === undefined ? {} : { epicSlug: this.epicSlug }),
-      ...(this.ticket === undefined ? {} : { title: this.ticket.title, issueUrl: this.ticket.url }),
+      ...(this.ticket === undefined
+        ? {}
+        : {
+            title: this.ticket.title,
+            issueUrl: this.ticket.url,
+            issueClosed: this.ticket.state === 'closed',
+          }),
     }
   }
 }

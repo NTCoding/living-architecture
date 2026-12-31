@@ -83,7 +83,7 @@ function itemIdsOf(inbox: DirectorInbox): readonly string[] {
 describe('DirectorInbox', () => {
   it('orders the most urgent item first', () => {
     expect(itemIdsOf(DirectorInbox.fromSignals(SIGNALS))).toStrictEqual([
-      'run-suspended:run-411',
+      'execution-suspended:run-411',
       'prd-reply:T-01',
       'agent-edit:E-01',
       'run-anomaly:run-409',

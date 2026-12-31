@@ -3,9 +3,9 @@ import { openFactoryPage } from './support/factory-page'
 
 const EPIC_PATH = '/epics/role-check-incremental-cache'
 const NEW_DELIVERABLES = [
-  '### M1: The cache',
-  '#### D1.1: Store the file hashes',
-  '#### D1.2: Report the cache hits',
+  '### M3: The cache is easy to follow',
+  '#### D3.1: Print the age of the cache',
+  '#### D3.2: Report the cache hits',
 ]
 
 const { factory, page, pageErrors, open, close } = await openFactoryPage('github-issues', 4855)
@@ -26,6 +26,7 @@ async function returnToDeliveryPlanning(): Promise<void> {
 async function addTheDeliverables(): Promise<void> {
   await page.locator('.ProseMirror p').last().click()
   await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.ok(),
   )
@@ -66,7 +67,7 @@ describe('GitHub issues of an epic', () => {
 
   it('lists the deliverables that wait for an issue while no agent runs', () => {
     expect(seen.withoutAgent).toBe(
-      '0 of 2 deliverables have their GitHub issue. Still waiting: D1.1, D1.2.',
+      '6 of 8 deliverables have their GitHub issue. Still waiting: D3.1, D3.2.',
     )
   })
 

@@ -50,7 +50,10 @@ describe('HttpSseFactoryClient reads', () => {
     const client = new HttpSseFactoryClient()
 
     const calls = stubFetch(() =>
-      jsonResponse({ columns: [{ column: 'implementing', label: 'Implementing', runs: [RUN] }] }),
+      jsonResponse({
+        ticketsToBuild: [],
+        columns: [{ column: 'implementing', label: 'Implementing', runs: [RUN] }],
+      }),
     )
 
     const board = await client.getExecutionBoard()
@@ -62,7 +65,7 @@ describe('HttpSseFactoryClient reads', () => {
   it('reads the execution board of one epic', async () => {
     const client = new HttpSseFactoryClient()
 
-    const calls = stubFetch(() => jsonResponse({ columns: [] }))
+    const calls = stubFetch(() => jsonResponse({ ticketsToBuild: [], columns: [] }))
 
     await client.getExecutionBoard('epic-a')
 

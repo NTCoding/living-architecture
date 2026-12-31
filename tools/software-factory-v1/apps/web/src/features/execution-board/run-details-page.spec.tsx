@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
+import { clientWithRun } from './__fixtures__/client-with-run'
 
 class MissingStepBarError extends Error {
   constructor(stepLabel: string) {
@@ -122,12 +123,22 @@ describe('RunDetailsPage', () => {
     expect(stepBar('Setup').getAttribute('data-tone')).toBe('teal')
   })
 
-  it('says the run is waiting for input when ?issue= links to a suspended run', async () => {
+  it('opens the question of a suspended run from the address of its issue', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/in-progress?issue=411']} />)
 
-    expect(await screen.findByText(/Run waiting for input/i)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'The factory has a question' }),
+    ).toBeInTheDocument()
+  })
+
+  it('opens the newest run of an issue from the address of an earlier run', async () => {
+    const client = clientWithRun({ runId: 'issue-511-2' })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+
+    expect(await screen.findByTestId('run-details-511')).toBeInTheDocument()
   })
 
   it('leaves the reviewers line out while no reviewer has looked at the run', async () => {

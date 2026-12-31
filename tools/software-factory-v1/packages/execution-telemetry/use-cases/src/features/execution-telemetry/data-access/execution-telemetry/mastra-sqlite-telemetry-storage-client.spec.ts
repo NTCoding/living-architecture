@@ -39,7 +39,7 @@ function storageWith(recording: {
 }): MastraSqliteTelemetryStorageClient {
   const sandbox = new SandboxDatabase()
   sandbox.seed(recording.runs ?? [], recording.spans ?? [], recording.messages ?? [])
-  return new MastraSqliteTelemetryStorageClient(sandbox.client)
+  return new MastraSqliteTelemetryStorageClient(sandbox.client, () => new Date(RUN.updatedAt))
 }
 
 describe('MastraSqliteTelemetryStorageClient', () => {
@@ -75,7 +75,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
 
     it('builds the summary from the recorded workflow steps', async () => {
       const storage = storageWith({
-        runs: [RUN],
+        runs: [{ ...RUN, snapshot: { status: 'success' } }],
         spans: [
           RUN_SPAN,
           stepSpan(
@@ -111,32 +111,22 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       ])
     })
 
-    it('reports a run without an ended workflow run span as running', async () => {
+    it.each([
+      { recorded: 'running', status: 'running' },
+      { recorded: 'waiting', status: 'running' },
+      { recorded: 'suspended', status: 'suspended' },
+      { recorded: 'success', status: 'completed' },
+      { recorded: 'failed', status: 'failed' },
+      { recorded: 'canceled', status: 'failed' },
+    ])('reports a run recorded as $recorded as $status', async ({ recorded, status }) => {
       const storage = storageWith({
-        runs: [RUN],
-        spans: [
-          workflowRunSpan('issue-501-35', RUN.createdAt, null),
-          stepSpan('issue-501-35', 's1', 'implement', RUN.createdAt, null),
-        ],
+        runs: [{ ...RUN, snapshot: { status: recorded } }],
+        spans: [stepSpan('issue-501-35', 's1', 'implement', RUN.createdAt, null)],
       })
 
       const summaries = await storage.listRunSummaries()
 
-      expect(summaries.map((summary) => summary.status)).toStrictEqual(['running'])
-    })
-
-    it('reports a run with an error on a step span as failed', async () => {
-      const storage = storageWith({
-        runs: [RUN],
-        spans: [
-          RUN_SPAN,
-          stepSpan('issue-501-35', 's1', 'implement', RUN.createdAt, RUN.updatedAt, 'spawn failed'),
-        ],
-      })
-
-      const summaries = await storage.listRunSummaries()
-
-      expect(summaries.map((summary) => summary.status)).toStrictEqual(['failed'])
+      expect(summaries.map((summary) => summary.status)).toStrictEqual([status])
     })
 
     it.each([

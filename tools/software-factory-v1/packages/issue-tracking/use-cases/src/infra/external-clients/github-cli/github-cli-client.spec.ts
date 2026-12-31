@@ -10,6 +10,7 @@ const ISSUE_LIST_JSON = JSON.stringify([
     state: 'CLOSED',
     url: 'https://github.com/NTCoding/living-architecture/issues/501',
     labels: [{ name: 'software-factory' }],
+    assignees: [],
     milestone: { title: 'software-factory-ux' },
     updatedAt: '2026-11-28T09:00:00.000Z',
   },
@@ -21,6 +22,7 @@ const ISSUE_JSON = JSON.stringify({
   state: 'OPEN',
   url: 'https://github.com/NTCoding/living-architecture/issues/503',
   labels: [],
+  assignees: [],
   milestone: null,
   updatedAt: '2026-11-28T10:00:00.000Z',
 })
@@ -79,9 +81,39 @@ describe('GitHubCliClient', () => {
         '--limit',
         '500',
         '--json',
-        'number,title,state,url,labels,milestone,updatedAt',
+        'number,title,state,url,labels,assignees,milestone,updatedAt',
       ],
     ])
+  })
+
+  it('lists the open issues of the whole repository', async () => {
+    const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
+
+    expect(await new GitHubCliClient(runner).listOpenIssues()).toHaveLength(1)
+    expect(calls[0]?.slice(0, 4)).toStrictEqual(['issue', 'list', '--state', 'open'])
+  })
+
+  it('assigns an issue to the person that gh is signed in as', async () => {
+    const { runner, calls } = createRecordingRunner([completed('')])
+
+    await new GitHubCliClient(runner).assignIssueToMe(503)
+
+    expect(calls).toStrictEqual([['issue', 'edit', '503', '--add-assignee', '@me']])
+  })
+
+  it('reads the issues again after it assigned one', async () => {
+    const { runner, calls } = createRecordingRunner([
+      completed(ISSUE_LIST_JSON),
+      completed(''),
+      completed(ISSUE_LIST_JSON),
+    ])
+    const client = new GitHubCliClient(runner)
+
+    await client.listOpenIssues()
+    await client.assignIssueToMe(503)
+    await client.listOpenIssues()
+
+    expect(calls).toHaveLength(3)
   })
 
   it('reads one issue by number', async () => {
@@ -93,7 +125,13 @@ describe('GitHubCliClient', () => {
     expect(issue.number).toBe(503)
     expect(issue.milestone).toBeNull()
     expect(calls).toStrictEqual([
-      ['issue', 'view', '503', '--json', 'number,title,state,url,labels,milestone,updatedAt'],
+      [
+        'issue',
+        'view',
+        '503',
+        '--json',
+        'number,title,state,url,labels,assignees,milestone,updatedAt',
+      ],
     ])
   })
 
@@ -208,7 +246,7 @@ describe('GitHubCliClient', () => {
     const client = new GitHubCliClient(runner)
 
     await expect(client.listIssuesByMilestone('software-factory-ux')).rejects.toThrow(
-      "'gh issue list --milestone software-factory-ux --state all --limit 500 --json number,title,state,url,labels,milestone,updatedAt' exited with 4: gh: Not logged in to any GitHub hosts.",
+      "'gh issue list --milestone software-factory-ux --state all --limit 500 --json number,title,state,url,labels,assignees,milestone,updatedAt' exited with 4: gh: Not logged in to any GitHub hosts.",
     )
   })
 
@@ -273,7 +311,13 @@ describe('GitHubCliClient', () => {
         '--label',
         'm1',
       ],
-      ['issue', 'view', '503', '--json', 'number,title,state,url,labels,milestone,updatedAt'],
+      [
+        'issue',
+        'view',
+        '503',
+        '--json',
+        'number,title,state,url,labels,assignees,milestone,updatedAt',
+      ],
     ])
     expect(calls).toHaveLength(2)
   })

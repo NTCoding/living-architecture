@@ -24,6 +24,7 @@ export {
   type LayerRailNavItem,
   type LayerRailProps,
 } from './layer-rail'
+export { MarkdownText, type MarkdownTextProps } from './markdown-text'
 export { Modal, type ModalProps } from './modal'
 export {
   SegmentedControl,

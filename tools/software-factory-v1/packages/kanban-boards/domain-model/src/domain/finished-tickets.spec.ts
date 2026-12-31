@@ -11,6 +11,7 @@ const TICKET: TrackedTicket = {
   state: 'open',
   url: 'https://example.test/issues/409',
   labels: [],
+  assignees: [],
   updatedAt: '2026-11-28T10:00:00.000Z',
 }
 

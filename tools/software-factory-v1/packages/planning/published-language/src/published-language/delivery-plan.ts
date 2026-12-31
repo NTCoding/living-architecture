@@ -10,6 +10,8 @@ export interface PlannedDeliverable {
   readonly title: string
   readonly markdown: string
   readonly acceptanceCriteria: readonly string[]
+  /** The codes of the deliverables that have to be finished first. */
+  readonly dependsOn: readonly string[]
   readonly issueNumber?: number | undefined
 }
 

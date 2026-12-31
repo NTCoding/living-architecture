@@ -32,6 +32,7 @@ import {
   GetExecutionBoard,
   GetPlanningBoard,
   GetShippedArchive,
+  TicketsToBuildLoader,
 } from '@software-factory/kanban-boards-use-cases'
 import type {
   AgentEditNoticeSnapshot,
@@ -76,6 +77,7 @@ import type {
   FactoryDocumentWriteOutcome,
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
+  FactoryStartedRun,
   FactoryTransitionStagePayload,
   FactoryWriteDocumentPayload,
 } from './factory-client'
@@ -85,6 +87,13 @@ export interface LocalFactoryClientOptions {
   readonly storage: KeyValueStorage
   readonly issueSeed?: StandInGhRecords | undefined
   readonly telemetrySeed?: TelemetryFixtureSeed | undefined
+}
+
+class DemoWithoutRunsError extends Error {
+  constructor() {
+    super('The demo in the browser builds nothing. Start the factory on your computer to build.')
+    this.name = 'DemoWithoutRunsError'
+  }
 }
 
 function createMemoryFallbackStorage(): KeyValueStorage {
@@ -123,6 +132,7 @@ export class LocalFactoryClient implements FactoryClient {
   private readonly executionTelemetryLoader: ExecutionTelemetryLoader
   private readonly recordedRunLoader: RecordedRunLoader
   private readonly boardLoader: BoardSourceLoader
+  private readonly ticketsToBuildLoader: TicketsToBuildLoader
   private readonly attentionFeedLoader: AttentionFeedLoader
 
   constructor(options: LocalFactoryClientOptions) {
@@ -154,6 +164,17 @@ export class LocalFactoryClient implements FactoryClient {
         (await this.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
     })
 
+    this.ticketsToBuildLoader = new TicketsToBuildLoader({
+      listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
+      listDeliverables: async (epicSlug) => {
+        const plan = await new GetEpicDeliveryPlan(this.epicWorkspaceLoader).execute({ epicSlug })
+        return (plan.plannedMilestones ?? []).flatMap((milestone) => milestone.deliverables)
+      },
+      listOpenTickets: async () => (await this.issueTracker.loadOpenTickets()).tickets,
+      listChangeRequestsForTickets: async (numbers) =>
+        (await this.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
+    })
+
     this.attentionFeedLoader = new AttentionFeedLoader({
       listEpicSummaries: async () => (await new ListEpics(this.epicListLoader).execute({})).epics,
       listExecutionRuns: async () =>
@@ -180,7 +201,7 @@ export class LocalFactoryClient implements FactoryClient {
   }
 
   async getExecutionBoard(epicSlug?: string): Promise<ExecutionBoard> {
-    const result = await new GetExecutionBoard(this.boardLoader).execute(
+    const result = await new GetExecutionBoard(this.boardLoader, this.ticketsToBuildLoader).execute(
       epicSlug === undefined ? {} : { epicSlug },
     )
     return result.board
@@ -255,6 +276,14 @@ export class LocalFactoryClient implements FactoryClient {
       agentId === undefined ? { runId } : { runId, agentId },
     )
     return result.transcripts
+  }
+
+  startRun(): Promise<FactoryStartedRun> {
+    return Promise.reject(new DemoWithoutRunsError())
+  }
+
+  replyToRun(): Promise<void> {
+    return Promise.reject(new DemoWithoutRunsError())
   }
 
   async createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot> {

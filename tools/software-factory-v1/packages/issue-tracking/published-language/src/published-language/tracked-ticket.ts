@@ -27,6 +27,8 @@ export interface TrackedTicket {
   readonly url: string
   readonly milestoneTitle?: string | undefined
   readonly labels: readonly string[]
+  /** Who already works on the ticket. */
+  readonly assignees: readonly string[]
   readonly updatedAt: string
 }
 
@@ -37,6 +39,7 @@ const trackedTicketSchema = z.object({
   url: z.string().min(1),
   milestoneTitle: z.string().optional(),
   labels: z.array(z.string()),
+  assignees: z.array(z.string()),
   updatedAt: z.string().min(1),
 })
 

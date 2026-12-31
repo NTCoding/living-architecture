@@ -1,7 +1,9 @@
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
+import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
 import type { ExecutionBoard } from '@software-factory/kanban-boards-published-language'
 import { describe, expect, it } from 'vitest'
 import { BoardSourceLoader } from '../data-access/boards/board-source-loader'
+import { TicketsToBuildLoader } from '../data-access/boards/tickets-to-build-loader'
 import { GetExecutionBoard } from './get-execution-board'
 
 const RUN: ExecutionRunSummary = {
@@ -16,6 +18,18 @@ const RUN: ExecutionRunSummary = {
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-28T11:30:00.000Z',
+}
+
+function openTicket(number: number): TrackedTicket {
+  return {
+    number,
+    title: `Ticket ${String(number)}`,
+    state: 'open',
+    url: `https://example.test/issues/${String(number)}`,
+    labels: ['bug'],
+    assignees: [],
+    updatedAt: '2026-11-28T11:30:00.000Z',
+  }
 }
 
 function createQuery(): GetExecutionBoard {
@@ -34,9 +48,16 @@ function createQuery(): GetExecutionBoard {
           state: 'closed',
           url: 'https://example.test/issues/413',
           labels: [],
+          assignees: [],
           updatedAt: '2026-11-28T11:30:00.000Z',
         },
       ],
+      listChangeRequestsForTickets: async () => [],
+    }),
+    new TicketsToBuildLoader({
+      listEpicSummaries: async () => [],
+      listDeliverables: async () => [],
+      listOpenTickets: async () => [openTicket(409), openTicket(601)],
       listChangeRequestsForTickets: async () => [],
     }),
   )
@@ -51,6 +72,12 @@ describe('GetExecutionBoard', () => {
     const { board } = await createQuery().execute({})
 
     expect(runIdsOf(board)).toStrictEqual(['run-409', 'run-412'])
+  })
+
+  it('returns the open tickets without a run as tickets to build', async () => {
+    const { board } = await createQuery().execute({})
+
+    expect(board.ticketsToBuild.map((ticket) => ticket.issueNumber)).toStrictEqual([601])
   })
 
   it('returns only the runs of the requested epic', async () => {

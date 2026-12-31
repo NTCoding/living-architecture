@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { EXECUTION_STEP_NAMES, EXECUTION_STEP_STATUSES, type StepTiming } from './execution-step'
 import { REVIEWER_NAMES, REVIEWER_VERDICT_STATUSES, type ReviewerVerdict } from './reviewer-verdict'
+import { THINKING_LEVELS, type RunSettings } from './run-settings'
+import { RUN_REPLY_KINDS, RUN_WAIT_KINDS, type RunWait } from './run-wait'
 
 /** @riviere-role published-language-enumeration */
 export const EXECUTION_RUN_STATUSES = [
@@ -36,10 +38,16 @@ export interface ExecutionRunSummary {
   readonly prNumber?: number | undefined
   readonly prUrl?: string | undefined
   readonly issueUrl?: string | undefined
+  /** A closed issue needs no more work, whatever state its run stopped in. */
+  readonly issueClosed?: boolean | undefined
   readonly totalDurationSeconds: number
   readonly hasAnomaly: boolean
   readonly anomalySummary?: string | undefined
-  readonly suspendedReason?: string | undefined
+  /** Only a suspended run has it. A run of an older factory can be suspended without it. */
+  readonly waitsFor?: RunWait | undefined
+  /** Only a failed run has it. */
+  readonly failureReason?: string | undefined
+  readonly settings?: RunSettings | undefined
   readonly steps: readonly StepTiming[]
   readonly verdicts: readonly ReviewerVerdict[]
   readonly updatedAt: string
@@ -55,10 +63,26 @@ const executionRunSummarySchema = z.object({
   prNumber: z.number().int().positive().optional(),
   prUrl: z.string().optional(),
   issueUrl: z.string().optional(),
+  issueClosed: z.boolean().optional(),
   totalDurationSeconds: z.number().nonnegative(),
   hasAnomaly: z.boolean(),
   anomalySummary: z.string().optional(),
-  suspendedReason: z.string().optional(),
+  waitsFor: z
+    .object({
+      kind: z.enum(RUN_WAIT_KINDS),
+      text: z.string().min(1),
+      replies: z.array(z.enum(RUN_REPLY_KINDS)).min(1),
+      number: z.number().int().positive(),
+    })
+    .optional(),
+  failureReason: z.string().optional(),
+  settings: z
+    .object({
+      model: z.string().min(1),
+      observerModel: z.string().min(1),
+      thinking: z.enum(THINKING_LEVELS),
+    })
+    .optional(),
   steps: z.array(
     z.object({
       step: z.enum(EXECUTION_STEP_NAMES),

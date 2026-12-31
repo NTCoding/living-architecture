@@ -38,6 +38,8 @@ export async function startFactoryServer(
   const environment = {
     ...process.env,
     FACTORY_ARTIFACTS_DIR: artifacts,
+    STAND_IN_FACTORY_DATABASE: path.join(sandbox, '.factory', 'mastra.db'),
+    STAND_IN_FACTORY_ISSUES: issues,
     NODE_OPTIONS: '--conditions=@living-architecture/source',
   }
   execFileSync(
@@ -58,6 +60,8 @@ export async function startFactoryServer(
       'fixture',
       '--issues-file',
       issues,
+      '--factory-script',
+      path.join(FACTORY_ROOT, 'scripts/stand-in-factory.ts'),
       '--port',
       String(port),
     ],

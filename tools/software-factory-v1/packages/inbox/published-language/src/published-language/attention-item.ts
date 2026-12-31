@@ -6,6 +6,7 @@ import type {
 /** @riviere-role published-language-enumeration */
 export const ATTENTION_ITEM_KINDS = [
   'execution-suspended',
+  'execution-failed',
   'execution-anomaly',
   'prd-agent-reply',
   'stage-approval-ready',
@@ -47,7 +48,21 @@ export interface ExecutionSuspendedAttentionItem {
   readonly unread: boolean
   readonly runId: string
   readonly issueNumber: number
-  readonly suspendedReason: string
+}
+
+/** @riviere-role published-language-data-structure */
+export interface ExecutionFailedAttentionItem {
+  readonly id: string
+  readonly kind: 'execution-failed'
+  readonly urgencyRank: 1
+  readonly title: string
+  readonly subtitle: string
+  readonly deepLink: AttentionDeepLink
+  readonly epicSlug?: string | undefined
+  readonly timestamp: string
+  readonly unread: boolean
+  readonly runId: string
+  readonly issueNumber: number
 }
 
 /** @riviere-role published-language-data-structure */
@@ -114,6 +129,7 @@ export interface ChangeRequestReadyAttentionItem {
 /** @riviere-role published-language-union */
 export type AttentionItem =
   | ExecutionSuspendedAttentionItem
+  | ExecutionFailedAttentionItem
   | ExecutionAnomalyAttentionItem
   | PrdAgentReplyAttentionItem
   | StageApprovalReadyAttentionItem

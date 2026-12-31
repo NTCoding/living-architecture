@@ -25,6 +25,7 @@ describe('parseFactoryServerOptions', () => {
     { option: 'telemetryDatabasePath', value: '.factory/mastra.db' },
     { option: 'agentMode', value: 'connected' },
     { option: 'agentPresenceFilePath', value: '.factory/agent-presence.json' },
+    { option: 'factoryScriptPath', value: 'tools/dev-workflow-v3/src/shell/main.ts' },
   ])('sets $option to $value when no flag is given', ({ option, value }) => {
     expect(optionsOf([])[option]).toBe(value)
   })
@@ -71,6 +72,21 @@ describe('parseFactoryServerOptions', () => {
     ])
 
     expect(options['issuesFilePath']).toBe('/sandbox/issues.json')
+  })
+
+  it('has no script that builds tickets when the tickets are fixtures', () => {
+    expect(optionsOf(['--issue-tracker', 'fixture'])).not.toHaveProperty('factoryScriptPath')
+  })
+
+  it('builds tickets with the script that --factory-script names', () => {
+    const options = optionsOf([
+      '--issue-tracker',
+      'fixture',
+      '--factory-script',
+      'scripts/stand-in-factory.ts',
+    ])
+
+    expect(options['factoryScriptPath']).toBe('scripts/stand-in-factory.ts')
   })
 
   it('rejects a flag without a value', () => {

@@ -56,6 +56,14 @@ export class GitHubCliIssueTrackerLoader {
     }
   }
 
+  async loadOpenTickets(): Promise<TrackedTicketsSnapshot> {
+    try {
+      return { tickets: (await this.client.listOpenIssues()).map(toTrackedTicket) }
+    } catch (error) {
+      return trackerUnavailable(error)
+    }
+  }
+
   async loadTicketsByNumbers(numbers: readonly number[]): Promise<TrackedTicketsSnapshot> {
     try {
       const issues = await Promise.all(numbers.map((number) => this.client.getIssue(number)))
@@ -103,6 +111,7 @@ function toTrackedTicket(record: GitHubIssueRecord): TrackedTicket {
     url: record.url,
     ...(record.milestone === null ? {} : { milestoneTitle: record.milestone.title }),
     labels: record.labels.map((label) => label.name),
+    assignees: record.assignees.map((assignee) => assignee.login),
     updatedAt: record.updatedAt,
   }
 }

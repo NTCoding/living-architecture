@@ -27,6 +27,7 @@ describe('ShippedArchiveView', () => {
           state: 'closed',
           url: 'https://example.test/issues/380',
           labels: [],
+          assignees: [],
           updatedAt: '2026-11-15T10:00:00.000Z',
         },
       ],

@@ -7,15 +7,18 @@ import {
   GitHubCliClient,
   GitHubCliIssueTrackerLoader,
   StandInGh,
+  type StandInGhIssueRecord,
 } from '@software-factory/issue-tracking-use-cases'
 import {
   EpicListLoader,
+  EpicWorkspaceLoader,
+  GetEpicDeliveryPlan,
   InMemoryPlanningStorageClient,
   ListEpics,
 } from '@software-factory/planning-use-cases'
-import type { EpicSnapshot } from '@software-factory/planning-published-language'
+import { DocumentRevision, type EpicSnapshot } from '@software-factory/planning-published-language'
 import { vi } from 'vitest'
-import type { BoardsEntrypointInput } from '../entrypoint'
+import type { BoardsEntrypointInput, ExecutionBoardEntrypointInput } from '../entrypoint'
 
 export const EPIC: EpicSnapshot = {
   slug: 'riviere-extraction-workflows-v1',
@@ -50,20 +53,26 @@ class UnexpectedBoardFailureError extends Error {
   }
 }
 
+function openIssue(number: number, title: string): StandInGhIssueRecord {
+  return {
+    number,
+    title,
+    state: 'OPEN',
+    url: `https://github.com/NTCoding/living-architecture/issues/${String(number)}`,
+    labels: [{ name: 'software-factory' }],
+    assignees: [],
+    updatedAt: '2026-11-30T09:00:00.000Z',
+    body: '',
+    milestone: null,
+  }
+}
+
 export const issueTracker = new GitHubCliIssueTrackerLoader(
   new GitHubCliClient(
     StandInGh.fromRecords({
       issues: [
-        {
-          number: 405,
-          title: 'Introduce ExtractionStage and graph extraction services',
-          state: 'OPEN',
-          url: 'https://github.com/NTCoding/living-architecture/issues/405',
-          labels: [{ name: 'software-factory' }],
-          updatedAt: '2026-11-30T09:00:00.000Z',
-          body: '',
-          milestone: null,
-        },
+        openIssue(405, 'Introduce ExtractionStage and graph extraction services'),
+        openIssue(406, 'Write the log of a workflow'),
       ],
       pullRequests: [],
       milestones: [],
@@ -73,19 +82,34 @@ export const issueTracker = new GitHubCliIssueTrackerLoader(
   ),
 )
 
+const DELIVERY_PLAN = [
+  '### M1: One',
+  '#### D1.1: Load the workflow (#405)',
+  '#### D1.2: Write the log (#406)',
+  '- Dependencies: D1.1',
+].join('\n')
+
+function storageOf(epics: readonly EpicSnapshot[]): InMemoryPlanningStorageClient {
+  return new InMemoryPlanningStorageClient({
+    epics,
+    documents: epics.map((epic) => ({
+      epicSlug: epic.slug,
+      docType: 'delivery',
+      title: 'Delivery Plan',
+      markdown: DELIVERY_PLAN,
+      revision: DocumentRevision.fromContent(DELIVERY_PLAN).toString(),
+      status: 'approved',
+      updatedAt: '2026-11-30T09:00:00.000Z',
+    })),
+    threads: [],
+    agentEdits: [],
+    questions: [],
+    agentRequests: {},
+  })
+}
+
 export function listEpicsOf(epics: readonly EpicSnapshot[]): ListEpics {
-  return new ListEpics(
-    new EpicListLoader(
-      new InMemoryPlanningStorageClient({
-        epics,
-        documents: [],
-        threads: [],
-        agentEdits: [],
-        questions: [],
-        agentRequests: {},
-      }),
-    ),
-  )
+  return new ListEpics(new EpicListLoader(storageOf(epics)))
 }
 
 export function failingListEpics(): ListEpics {
@@ -112,5 +136,14 @@ export function createBoardEntrypointInput(
     issueTracker,
     reportUnresolvedIssueNumbers: () => undefined,
     ...overrides,
+  }
+}
+
+export function createExecutionBoardEntrypointInput(
+  overrides: Partial<BoardsEntrypointInput> = {},
+): ExecutionBoardEntrypointInput {
+  return {
+    boards: createBoardEntrypointInput(overrides),
+    getEpicDeliveryPlan: new GetEpicDeliveryPlan(new EpicWorkspaceLoader(storageOf([EPIC]))),
   }
 }

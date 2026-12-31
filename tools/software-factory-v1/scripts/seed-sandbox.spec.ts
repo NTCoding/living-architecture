@@ -19,10 +19,13 @@ function temporaryDirectory(): string {
   return mkdtempSync(path.join(tmpdir(), 'sf-seed-sandbox-'))
 }
 
-function seededTelemetry(): RecordedRunLoader {
-  const { telemetryDatabasePath } = seedSandboxIn(temporaryDirectory())
+async function seededTelemetry(): Promise<RecordedRunLoader> {
+  const { telemetryDatabasePath } = await seedSandboxIn(temporaryDirectory())
   return new RecordedRunLoader(
-    new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(telemetryDatabasePath)),
+    new MastraSqliteTelemetryStorageClient(
+      new MastraSqliteClient(telemetryDatabasePath),
+      () => new Date(),
+    ),
   )
 }
 
@@ -56,28 +59,63 @@ describe('sandboxDirectoryOf', () => {
 })
 
 describe('seedSandboxIn', () => {
-  it('creates the artifacts directory, the telemetry database and the issues file', () => {
+  it('creates the artifacts directory, the telemetry database and the issues file', async () => {
     const sandboxDirectory = temporaryDirectory()
-    const seeded = seedSandboxIn(sandboxDirectory)
+    const seeded = await seedSandboxIn(sandboxDirectory)
     expect(existsSync(seeded.artifactsDirectory)).toBe(true)
     expect(existsSync(seeded.telemetryDatabasePath)).toBe(true)
     expect(existsSync(seeded.issuesFilePath)).toBe(true)
   })
 
+  it.each([
+    { issueNumber: 407, status: 'completed' },
+    { issueNumber: 409, status: 'running' },
+    { issueNumber: 411, status: 'suspended' },
+    { issueNumber: 412, status: 'queued' },
+  ])('seeds the run on issue $issueNumber as $status', async ({ issueNumber, status }) => {
+    const { runs } = await (await seededTelemetry()).loadRunSummaries()
+
+    expect(runs.find((run) => run.issueNumber === issueNumber)?.status).toBe(status)
+  })
+
+  it('seeds the question that the run on issue 411 waits for', async () => {
+    const { runs } = await (await seededTelemetry()).loadRunSummaries()
+
+    expect(runs.find((run) => run.issueNumber === 411)?.waitsFor).toMatchObject({
+      kind: 'question',
+      replies: ['answer'],
+      number: 411,
+    })
+  })
+
+  it('seeds the pull request with the verdicts of the run on issue 409', async () => {
+    const { runs } = await (await seededTelemetry()).loadRunSummaries()
+    const run = runs.find((candidate) => candidate.issueNumber === 409)
+
+    expect(run?.prNumber).toBe(431)
+    expect(run?.verdicts.map((verdict) => `${verdict.reviewer}: ${verdict.status}`)).toStrictEqual([
+      'arch: passed',
+      'code-review: findings',
+      'bugs: passed',
+      'task-check: passed',
+      'coderabbit: waiting',
+    ])
+  })
+
   it('seeds the token total of the run on issue 409', async () => {
-    const { spansAndTokens } = await seededTelemetry().loadRunSpansAndTokens('issue-409-1')
+    const { spansAndTokens } = await (await seededTelemetry()).loadRunSpansAndTokens('issue-409-1')
 
     expect(spansAndTokens?.totalTokens).toBe(56_000)
   })
 
   it('seeds the tool calls of the run on issue 409', async () => {
-    const { toolCalls } = await seededTelemetry().loadRunToolCalls('issue-409-1')
+    const { toolCalls } = await (await seededTelemetry()).loadRunToolCalls('issue-409-1')
 
     expect(toolCalls?.totalCalls).toBe(3)
   })
 
   it('seeds the messages of the agents in the run on issue 409', async () => {
-    const { transcripts } = await seededTelemetry().loadRunTranscripts('issue-409-1')
+    const { transcripts } = await (await seededTelemetry()).loadRunTranscripts('issue-409-1')
 
     expect(transcripts?.messages.map((message) => message.agentId)).toStrictEqual([
       'code-review',
@@ -85,12 +123,12 @@ describe('seedSandboxIn', () => {
     ])
   })
 
-  it('removes an epic that an earlier sandbox left in the directory', () => {
+  it('removes an epic that an earlier sandbox left in the directory', async () => {
     const sandboxDirectory = temporaryDirectory()
     const strayEpicPath = path.join(sandboxPathsIn(sandboxDirectory).artifactsDirectory, 'stray')
     mkdirSync(path.dirname(strayEpicPath), { recursive: true })
     writeFileSync(strayEpicPath, '')
-    seedSandboxIn(sandboxDirectory)
+    await seedSandboxIn(sandboxDirectory)
     expect(existsSync(strayEpicPath)).toBe(false)
   })
 })

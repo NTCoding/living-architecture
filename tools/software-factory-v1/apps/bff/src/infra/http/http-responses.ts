@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 
-type FactoryHttpErrorStatus = 400 | 404 | 409 | 500 | 503
+type FactoryHttpErrorStatus = 400 | 403 | 404 | 409 | 500 | 503
 
 /** @riviere-role http-response-formatter */
 export function okResponse(context: Context, body: unknown): Response {

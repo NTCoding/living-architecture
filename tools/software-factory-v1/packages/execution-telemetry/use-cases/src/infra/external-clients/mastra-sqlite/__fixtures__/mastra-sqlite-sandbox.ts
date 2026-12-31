@@ -24,7 +24,6 @@ const SCHEMA = `
     endedAt text,
     runId text,
     threadId text,
-    errorPreview text,
     attributes blob,
     input blob,
     output blob,
@@ -51,7 +50,6 @@ export interface SpanSeed {
   readonly endedAt?: string | null | undefined
   readonly runId?: string | null | undefined
   readonly threadId?: string | null | undefined
-  readonly errorPreview?: string | null | undefined
 }
 
 export interface RunSeed {
@@ -59,6 +57,8 @@ export interface RunSeed {
   readonly workflowName?: string | undefined
   readonly createdAt: string
   readonly updatedAt: string
+  /** What Mastra writes about the run. */
+  readonly snapshot?: Readonly<Record<string, unknown>> | undefined
 }
 
 export interface MessageSeed {
@@ -107,7 +107,7 @@ export class SandboxDatabase {
       .run(
         run.workflowName ?? 'start-implementation',
         run.runId,
-        '{}',
+        JSON.stringify(run.snapshot ?? {}),
         run.createdAt,
         run.updatedAt,
       )
@@ -117,8 +117,8 @@ export class SandboxDatabase {
     database
       .prepare(
         `insert into mastra_ai_spans
-           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, errorPreview, attributes, createdAt)
-         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, jsonb(?), ?)`,
+           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, attributes, createdAt)
+         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, jsonb(?), ?)`,
       )
       .run(
         span.spanId,
@@ -129,7 +129,6 @@ export class SandboxDatabase {
         span.endedAt ?? null,
         span.runId ?? null,
         span.threadId ?? null,
-        span.errorPreview ?? null,
         span.attributes ?? null,
         span.startedAt,
       )
@@ -181,7 +180,6 @@ export function stepSpan(
   workflowStep: string,
   startedAt: string,
   endedAt: string | null,
-  errorPreview: string | null = null,
 ): SpanSeed {
   return {
     spanId,
@@ -190,7 +188,6 @@ export function stepSpan(
     startedAt,
     endedAt,
     runId,
-    errorPreview,
   }
 }
 

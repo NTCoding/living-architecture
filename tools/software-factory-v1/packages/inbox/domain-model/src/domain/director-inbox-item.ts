@@ -1,4 +1,7 @@
-import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
+import type {
+  ExecutionRunSummary,
+  RunWaitKind,
+} from '@software-factory/execution-telemetry-published-language'
 import type { AttentionItem } from '@software-factory/inbox-published-language'
 import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
 import type {
@@ -7,6 +10,13 @@ import type {
   EpicSummary,
 } from '@software-factory/planning-published-language'
 
+const HEADLINE_BY_WAIT_KIND: Readonly<Record<RunWaitKind, string>> = {
+  question: 'has a question for you',
+  stopped: 'stopped and needs you',
+  plan: 'has a plan for you',
+  responses: 'has responses to its review for you',
+}
+
 /** @riviere-role value-object */
 export class DirectorInboxItem {
   declare private readonly brand: 'DirectorInboxItem'
@@ -14,28 +24,26 @@ export class DirectorInboxItem {
   private constructor(private readonly snapshot: AttentionItem) {}
 
   static fromSuspendedRun(run: ExecutionRunSummary): DirectorInboxItem | undefined {
-    if (run.status !== 'suspended') {
+    if (run.status !== 'suspended' || run.issueClosed === true) {
       return undefined
     }
-    const runTitle = run.title ?? `Run ${run.runId}`
-    const suspendedReason = run.suspendedReason ?? 'Execution suspended awaiting director input'
-    return new DirectorInboxItem({
-      id: `run-suspended:${run.runId}`,
-      kind: 'execution-suspended',
-      urgencyRank: 1,
-      title: `#${String(run.issueNumber)} suspended`,
-      subtitle: `${runTitle} · ${suspendedReason}`,
-      deepLink: {
-        screen: 'execution',
-        epicSlug: run.epicSlug,
-        issueNumber: run.issueNumber,
-      },
-      epicSlug: run.epicSlug,
-      timestamp: run.updatedAt,
-      unread: true,
-      runId: run.runId,
-      issueNumber: run.issueNumber,
-      suspendedReason,
+    const { waitsFor } = run
+    return DirectorInboxItem.fromRun(run, 'execution-suspended', {
+      headline: waitsFor === undefined ? 'suspended' : HEADLINE_BY_WAIT_KIND[waitsFor.kind],
+      detail:
+        waitsFor?.kind === 'question' || waitsFor?.kind === 'stopped'
+          ? waitsFor.text.trim().split('\n', 1)[0]
+          : undefined,
+    })
+  }
+
+  static fromFailedRun(run: ExecutionRunSummary): DirectorInboxItem | undefined {
+    if (run.status !== 'failed' || run.issueClosed === true) {
+      return undefined
+    }
+    return DirectorInboxItem.fromRun(run, 'execution-failed', {
+      headline: 'failed',
+      detail: run.failureReason,
     })
   }
 
@@ -170,6 +178,32 @@ export class DirectorInboxItem {
       unread: false,
       prNumber: changeRequest.number,
       prUrl: changeRequest.url,
+    })
+  }
+
+  private static fromRun(
+    run: ExecutionRunSummary,
+    kind: 'execution-suspended' | 'execution-failed',
+    message: { readonly headline: string; readonly detail: string | undefined },
+  ): DirectorInboxItem {
+    return new DirectorInboxItem({
+      id: `${kind}:${run.runId}`,
+      kind,
+      urgencyRank: 1,
+      title: `#${String(run.issueNumber)} ${message.headline}`,
+      subtitle: [run.title ?? `Run ${run.runId}`, message.detail]
+        .filter((part) => part !== undefined)
+        .join(' · '),
+      deepLink: {
+        screen: 'execution',
+        epicSlug: run.epicSlug,
+        issueNumber: run.issueNumber,
+      },
+      epicSlug: run.epicSlug,
+      timestamp: run.updatedAt,
+      unread: true,
+      runId: run.runId,
+      issueNumber: run.issueNumber,
     })
   }
 

@@ -17,7 +17,8 @@ import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 
 const BADGE_LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
-  'execution-suspended': 'SUSPENDED BLOCKER',
+  'execution-suspended': 'WAITING FOR YOU',
+  'execution-failed': 'FAILED RUN',
   'execution-anomaly': '30m ANOMALY',
   'prd-agent-reply': 'AGENT REPLY / EDIT',
   'stage-approval-ready': 'READY FOR SIGN-OFF',
@@ -25,7 +26,8 @@ const BADGE_LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
 }
 
 const TONE_BY_KIND: Readonly<Record<AttentionItemKind, SignalTone>> = {
-  'execution-suspended': 'crimson',
+  'execution-suspended': 'amber',
+  'execution-failed': 'crimson',
   'execution-anomaly': 'crimson',
   'prd-agent-reply': 'cobalt',
   'stage-approval-ready': 'amber',
@@ -100,7 +102,7 @@ function renderInboxContent(
     return (
       <EmptyState
         title="Inbox is clear"
-        description="No suspended runs, anomalies, unread agent replies, or pending approvals require action."
+        description="No waiting or failed runs, anomalies, unread agent replies, or pending approvals require action."
       />
     )
   }

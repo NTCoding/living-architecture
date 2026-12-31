@@ -47,6 +47,30 @@ describe('parseExecutionRunSummary', () => {
     expect(parsed.success).toBe(true)
   })
 
+  it('accepts a suspended run with what it waits for', () => {
+    const waitsFor = {
+      kind: 'plan',
+      text: '# Plan',
+      replies: ['approve', 'change'],
+      number: 409,
+    } as const
+    const parsed = parseExecutionRunSummary({
+      runId: 'issue-409-1',
+      issueNumber: 409,
+      status: 'suspended',
+      boardColumn: 'implementing',
+      waitsFor,
+      settings: { model: 'provider/model', observerModel: 'provider/observer', thinking: 'medium' },
+      totalDurationSeconds: 60,
+      hasAnomaly: false,
+      steps: [],
+      verdicts: [],
+      updatedAt: '2026-11-28T11:30:00.000Z',
+    })
+
+    expect(parsed).toMatchObject({ success: true, data: { waitsFor } })
+  })
+
   it('rejects a run summary with an empty run id', () => {
     expect(parseExecutionRunSummary({ runId: '' }).success).toBe(false)
   })

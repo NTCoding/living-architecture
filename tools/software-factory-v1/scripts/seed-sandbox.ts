@@ -3,11 +3,22 @@ import { DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanonicalTelemetryFixtures } from '@software-factory/execution-telemetry-use-cases'
+import type {
+  ExecutionRunSummary,
+  ExecutionStepName,
+  ReviewerName,
+} from '@software-factory/execution-telemetry-published-language'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
 import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
+import {
+  RUN_DATABASE_SCHEMA,
+  recordReviewCycle,
+  recordRun,
+  type RecordedStep,
+} from './run-recording'
 import { seedAgentActivity } from './seed-agent-activity'
 
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
@@ -70,47 +81,12 @@ export const SANDBOX_FACTORY_DIRECTORY = SANDBOX_PATHS.factoryDirectory
 export const SANDBOX_DATABASE_PATH = SANDBOX_PATHS.telemetryDatabasePath
 export const SANDBOX_ISSUES_PATH = SANDBOX_PATHS.issuesFilePath
 
-const SPAN_SCHEMA = `
-  create table mastra_workflow_snapshot (
-    workflow_name text,
-    run_id text,
-    resourceId text,
-    snapshot text,
-    createdAt text,
-    updatedAt text
-  );
-  create table mastra_ai_spans (
-    traceId text not null,
-    spanId text not null,
-    parentSpanId text,
-    name text not null,
-    spanType text not null,
-    isEvent integer not null,
-    startedAt text not null,
-    endedAt text,
-    runId text,
-    threadId text,
-    errorPreview text,
-    attributes blob,
-    createdAt text not null
-  );
-  create table mastra_messages (
-    id text not null primary key,
-    thread_id text not null,
-    content text not null,
-    role text not null,
-    type text not null,
-    createdAt text not null,
-    resourceId text
-  );
-`
-
-function seedPlanningArtifacts(artifactsDirectory: string): void {
+async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> {
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
   const seed = createCanonicalPlanningFixtures()
   for (const epic of seed.epics) {
     const canonicalThreads = seed.threads.filter((thread) => thread.epicSlug === epic.slug)
-    void storage.saveEpicRecord(
+    await storage.saveEpicRecord(
       {
         epic,
         documents: seed.documents.filter((document) => document.epicSlug === epic.slug),
@@ -124,87 +100,110 @@ function seedPlanningArtifacts(artifactsDirectory: string): void {
   }
 }
 
-const WORKFLOW_STEP_BY_EXECUTION_STEP: Readonly<Record<string, string>> = {
+const WORKFLOW_STEP_BY_EXECUTION_STEP: Readonly<Record<ExecutionStepName, string>> = {
   setup: 'load-issue',
   plan: 'draft-plan',
   implement: 'implement',
   'create-pr': 'open-pull-request',
-  'ai-review': 'code-review',
+  'ai-review': 'review-cycle',
   'human-review': 'mark-ready-for-human',
 }
 
-interface StepTimelineEntry {
-  readonly step: { readonly step: string; readonly durationSeconds: number }
-  readonly startMillis: number
-  readonly endMillis: number
+const REVIEWER_IN_WORKFLOW: Readonly<Record<ReviewerName, string>> = {
+  arch: 'architecture-review',
+  'code-review': 'code-review',
+  bugs: 'bug-scanner',
+  'task-check': 'task-check',
+  coderabbit: 'wait-for-coderabbit',
 }
 
-function buildStepTimeline(
-  steps: readonly { readonly step: string; readonly durationSeconds: number }[],
-  startMillis: number,
-): readonly StepTimelineEntry[] {
-  return steps.map((step, index) => {
-    const previous = steps
+const RUN_STATUS_IN_WORKFLOW = {
+  queued: 'running',
+  running: 'running',
+  suspended: 'suspended',
+  completed: 'success',
+  failed: 'failed',
+} as const
+
+function stepsOf(run: ExecutionRunSummary, startedAt: Date): readonly RecordedStep[] {
+  const isOpen = run.status === 'running' || run.status === 'suspended'
+  return run.steps.map((step, index) => {
+    const earlierSeconds = run.steps
       .slice(0, index)
-      .reduce((total, earlier) => total + earlier.durationSeconds * 1000, 0)
+      .reduce((total, earlier) => total + earlier.durationSeconds, 0)
+    const start = new Date(startedAt.getTime() + earlierSeconds * 1000)
+    const isNewest = index === run.steps.length - 1
     return {
-      step,
-      startMillis: startMillis + previous,
-      endMillis: startMillis + previous + step.durationSeconds * 1000,
+      name: WORKFLOW_STEP_BY_EXECUTION_STEP[step.step],
+      startedAt: start,
+      endedAt: isOpen && isNewest ? null : new Date(start.getTime() + step.durationSeconds * 1000),
+      ...(step.step === 'create-pr'
+        ? { output: { pullRequestNumber: run.prNumber, pullRequestUrl: run.prUrl } }
+        : {}),
+      ...(isNewest && run.waitsFor !== undefined ? { suspendPayload: { ...run.waitsFor } } : {}),
     }
   })
+}
+
+function seedReview(database: DatabaseSync, run: ExecutionRunSummary, runId: string): void {
+  if (run.verdicts.length === 0) {
+    return
+  }
+  const reviewedAt = new Date(run.updatedAt)
+  const codeRabbit = run.verdicts.find((verdict) => verdict.reviewer === 'coderabbit')
+  recordReviewCycle(database, {
+    runId,
+    cycleNumber: 1,
+    startedAt: reviewedAt,
+    endedAt: codeRabbit?.status === 'waiting' ? null : reviewedAt,
+    results: Object.fromEntries(
+      run.verdicts
+        .filter((verdict) => verdict.reviewer !== 'coderabbit')
+        .map((verdict) => [
+          REVIEWER_IN_WORKFLOW[verdict.reviewer],
+          verdict.status === 'findings' ? 'OPEN_FEEDBACK' : 'APPROVED',
+        ]),
+    ),
+    codeRabbitStatus: codeRabbit?.status === 'waiting' ? undefined : 'reviewed',
+  })
+}
+
+/**
+ * The demo runs as if the newest of them did something right now. A run that works without a sign
+ * of life for too long counts as failed, so the demo runs can't keep their old dates.
+ */
+function runsUntilNow(runs: readonly ExecutionRunSummary[]): readonly ExecutionRunSummary[] {
+  const newest = Math.max(...runs.map((run) => Date.parse(run.updatedAt)))
+  const offset = Date.now() - newest
+  return runs.map((run) => ({
+    ...run,
+    updatedAt:
+      run.status === 'running'
+        ? new Date().toISOString()
+        : new Date(Date.parse(run.updatedAt) + offset).toISOString(),
+  }))
 }
 
 function seedTelemetry(paths: SandboxPaths): void {
   mkdirSync(paths.factoryDirectory, { recursive: true })
   const database = new DatabaseSync(paths.telemetryDatabasePath)
-  database.exec(SPAN_SCHEMA)
+  database.exec(RUN_DATABASE_SCHEMA)
   const seed = createCanonicalTelemetryFixtures()
-  for (const run of seed.runs) {
+  for (const run of runsUntilNow(seed.runs)) {
     const runId = `issue-${String(run.issueNumber)}-1`
-    const startedAt = new Date(Date.parse(run.updatedAt) - run.totalDurationSeconds * 1000)
-    const runStillOpen = run.status === 'running' || run.status === 'suspended'
-    database
-      .prepare(
-        'insert into mastra_workflow_snapshot (workflow_name, run_id, resourceId, snapshot, createdAt, updatedAt) values (?, ?, ?, ?, ?, ?)',
-      )
-      .run('start-implementation', runId, 'factory', '{}', startedAt.toISOString(), run.updatedAt)
-    database
-      .prepare(
-        'insert into mastra_ai_spans (traceId, spanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, createdAt) values (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
-      )
-      .run(
-        `trace-${runId}`,
-        `${runId}-run`,
-        "workflow run: 'start-implementation'",
-        'workflow_run',
-        startedAt.toISOString(),
-        runStillOpen ? null : run.updatedAt,
-        runId,
-        null,
-        startedAt.toISOString(),
-      )
-    const stepTimeline = buildStepTimeline(run.steps, startedAt.getTime())
-    for (const [index, step] of stepTimeline.entries()) {
-      const stepEndMillis = step.endMillis
-      database
-        .prepare(
-          'insert into mastra_ai_spans (traceId, spanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, createdAt) values (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
-        )
-        .run(
-          `trace-${runId}`,
-          `${runId}-step-${String(index)}`,
-          `workflow step: '${WORKFLOW_STEP_BY_EXECUTION_STEP[step.step.step] ?? step.step.step}'`,
-          'workflow_step',
-          new Date(step.startMillis).toISOString(),
-          runStillOpen && index === stepTimeline.length - 1
-            ? null
-            : new Date(stepEndMillis).toISOString(),
-          runId,
-          null,
-          new Date(step.startMillis).toISOString(),
-        )
-    }
+    const updatedAt = new Date(run.updatedAt)
+    const startedAt = new Date(updatedAt.getTime() - run.totalDurationSeconds * 1000)
+    recordRun(database, {
+      workflowName: 'start-implementation',
+      runId,
+      status: RUN_STATUS_IN_WORKFLOW[run.status],
+      startedAt,
+      updatedAt,
+      input: { issueNumber: run.issueNumber, attempt: 1, ...run.settings },
+      steps: stepsOf(run, startedAt),
+      errorMessage: run.failureReason,
+    })
+    seedReview(database, run, runId)
     const spansAndTokens = seed.spansByRun[run.runId]
     const toolCalls = seed.toolCallsByRun[run.runId]
     const transcripts = seed.transcriptsByRun[run.runId]
@@ -215,8 +214,8 @@ function seedTelemetry(paths: SandboxPaths): void {
   database.close()
 }
 
-export function seedSandbox(): void {
-  seedSandboxIn(SANDBOX_DIRECTORY)
+export async function seedSandbox(): Promise<void> {
+  await seedSandboxIn(SANDBOX_DIRECTORY)
 }
 
 /**
@@ -224,11 +223,11 @@ export function seedSandbox(): void {
  * factory reads, and hands back where each of them landed.
  * @riviere-role main
  */
-export function seedSandboxIn(sandboxDirectory: string): SandboxPaths {
+export async function seedSandboxIn(sandboxDirectory: string): Promise<SandboxPaths> {
   const paths = sandboxPathsIn(sandboxDirectory)
   rmSync(sandboxDirectory, { recursive: true, force: true })
   mkdirSync(paths.artifactsDirectory, { recursive: true })
-  seedPlanningArtifacts(paths.artifactsDirectory)
+  await seedPlanningArtifacts(paths.artifactsDirectory)
   seedTelemetry(paths)
   const issues = createCanonicalIssueFixtures()
   new StandInGhJsonFile(paths.issuesFilePath, issues).write(issues)
@@ -240,6 +239,11 @@ if (
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
   const sandboxDirectory = sandboxDirectoryOf(process.argv.slice(2))
-  seedSandboxIn(sandboxDirectory)
-  process.stdout.write(`Seeded the factory sandbox at ${sandboxDirectory}\n`)
+  seedSandboxIn(sandboxDirectory).then(
+    () => process.stdout.write(`Seeded the factory sandbox at ${sandboxDirectory}\n`),
+    (error: unknown) => {
+      process.stderr.write(`${String(error)}\n`)
+      process.exitCode = 1
+    },
+  )
 }

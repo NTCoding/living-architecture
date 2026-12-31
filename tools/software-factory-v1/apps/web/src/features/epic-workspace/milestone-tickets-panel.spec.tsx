@@ -20,6 +20,7 @@ const TICKET_WITHOUT_MILESTONE: FactoryMilestoneTicketsData['unassignedTickets']
   state: 'open',
   url: 'https://example.test/issues/501',
   labels: [],
+  assignees: [],
   updatedAt: '2026-11-01T00:00:00.000Z',
 }
 

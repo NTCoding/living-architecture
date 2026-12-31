@@ -19,9 +19,11 @@ describe('InboxPage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/inbox']} />)
 
-    await user.click(await screen.findByText(/#411 suspended/i))
+    await user.click(await screen.findByText(/#411 has a question for you/i))
 
-    expect(await screen.findByText(/Run waiting for input/i)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'The factory has a question' }),
+    ).toBeInTheDocument()
   })
 
   it('heads the page “Items Waiting on You”', async () => {
@@ -40,7 +42,7 @@ describe('InboxPage', () => {
 
     await user.selectOptions(screen.getByLabelText('Filter by type'), 'execution-suspended')
 
-    expect(await screen.findByText(/#411 suspended/i)).toBeInTheDocument()
+    expect(await screen.findByText(/#411 has a question for you/i)).toBeInTheDocument()
     expect(screen.queryByText(/awaiting PRD sign-off/i)).not.toBeInTheDocument()
   })
 
@@ -50,7 +52,7 @@ describe('InboxPage', () => {
     render(<FactoryApp client={client} initialEntries={['/inbox']} />)
     await screen.findByText(/awaiting PRD sign-off/i)
     await user.selectOptions(screen.getByLabelText('Filter by type'), 'execution-suspended')
-    await screen.findByText(/#411 suspended/i)
+    await screen.findByText(/#411 has a question for you/i)
 
     await user.selectOptions(screen.getByLabelText('Filter by type'), 'all')
 
@@ -70,6 +72,6 @@ describe('InboxPage', () => {
     expect(await screen.findByText('Director inbox failed to load')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    expect(await screen.findByText(/#411 suspended/i)).toBeInTheDocument()
+    expect(await screen.findByText(/#411 has a question for you/i)).toBeInTheDocument()
   })
 })

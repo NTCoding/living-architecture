@@ -7,7 +7,10 @@ import type {
   ChangeRequest,
   TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
-import type { ExecutionBoard } from '@software-factory/kanban-boards-published-language'
+import type {
+  ExecutionBoard,
+  TicketToBuild,
+} from '@software-factory/kanban-boards-published-language'
 import { FinishedTickets } from './finished-tickets'
 
 const COLUMN_LABELS: Readonly<Record<ExecutionBoardColumn, string>> = {
@@ -27,12 +30,14 @@ export class ExecutionBoardView {
     readonly runs: readonly ExecutionRunSummary[]
     readonly tickets: readonly TrackedTicket[]
     readonly changeRequests: readonly ChangeRequest[]
+    readonly ticketsToBuild: readonly TicketToBuild[]
   }): ExecutionBoardView {
     const finishedTickets = FinishedTickets.fromTracker(input.tickets, input.changeRequests)
     const runsOfUnfinishedTickets = input.runs.filter(
       (run) => !finishedTickets.includes(run.issueNumber),
     )
     return new ExecutionBoardView({
+      ticketsToBuild: input.ticketsToBuild,
       columns: EXECUTION_BOARD_COLUMNS.map((column) => ({
         column,
         label: COLUMN_LABELS[column],

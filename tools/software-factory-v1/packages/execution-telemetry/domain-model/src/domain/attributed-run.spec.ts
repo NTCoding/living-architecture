@@ -20,7 +20,8 @@ const TICKET = {
   number: 501,
   title: 'Living CAD shell, navy command bar and X-axis ruler',
   url: 'https://github.com/NTCoding/living-architecture/issues/501',
-}
+  state: 'open',
+} as const
 
 describe('AttributedRun', () => {
   it('has the slug of the epic that lists the issue of the run', () => {
@@ -32,7 +33,21 @@ describe('AttributedRun', () => {
   it('has the title with the link of the ticket of the run', () => {
     const run = AttributedRun.fromRun(RUN, { epics: [], tickets: [TICKET] })
 
-    expect(run.toSummary()).toStrictEqual({ ...RUN, title: TICKET.title, issueUrl: TICKET.url })
+    expect(run.toSummary()).toStrictEqual({
+      ...RUN,
+      title: TICKET.title,
+      issueUrl: TICKET.url,
+      issueClosed: false,
+    })
+  })
+
+  it('has a closed issue when its ticket is closed', () => {
+    const run = AttributedRun.fromRun(RUN, {
+      epics: [],
+      tickets: [{ ...TICKET, state: 'closed' }],
+    })
+
+    expect(run.toSummary().issueClosed).toBe(true)
   })
 
   it('is the recorded run when neither an epic nor a ticket matches', () => {

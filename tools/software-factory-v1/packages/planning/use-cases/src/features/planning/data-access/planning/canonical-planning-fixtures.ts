@@ -128,6 +128,36 @@ const EXTRACTION_WORKFLOWS_DELIVERY = `# Delivery Plan: Riviere Extraction Workf
 
 - Issue: #412`
 
+const ROLE_CHECK_CACHE_DELIVERY = `# Delivery Plan: Role Check Incremental Cache
+
+### M1: Unchanged packages are skipped
+
+#### D1.1: Hash the source files of a package (#511)
+
+- Dependencies: None
+
+#### D1.2: Store the result of a role check by hash (#512)
+
+- Dependencies: D1.1
+
+#### D1.3: Skip a package whose hash did not change (#513)
+
+- Dependencies: D1.1 and D1.2
+
+### M2: The cache can be trusted
+
+#### D2.1: Drop stored results when the role configuration changes (#514)
+
+- Dependencies: D1.2
+
+#### D2.2: Report how many packages were skipped (#515)
+
+- Dependencies: D1.3
+
+#### D2.3: Run the cache in CI (#516)
+
+- Dependencies: D2.1 and D2.2`
+
 /** @riviere-role data-access-storage */
 export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
   const epics: readonly EpicSnapshot[] = [
@@ -265,7 +295,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       'Cache AST role-enforcement analysis on unchanged workspace packages.',
       'approved',
       '2026-11-27T18:00:00.000Z',
-      {},
+      { delivery: ROLE_CHECK_CACHE_DELIVERY },
     ),
     ...buildStandardDocs(
       'riviere-extraction-workflows-v1',

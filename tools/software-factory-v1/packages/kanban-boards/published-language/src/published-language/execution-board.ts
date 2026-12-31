@@ -5,6 +5,7 @@ import {
   type ExecutionRunSummary,
 } from '@software-factory/execution-telemetry-published-language'
 import { z } from 'zod'
+import { TICKET_READINESS, type TicketToBuild } from './ticket-to-build'
 
 /** @riviere-role published-language-data-structure */
 export interface ExecutionBoardColumnGroup {
@@ -15,10 +16,25 @@ export interface ExecutionBoardColumnGroup {
 
 /** @riviere-role published-language-schema */
 export interface ExecutionBoard {
+  readonly ticketsToBuild: readonly TicketToBuild[]
   readonly columns: readonly ExecutionBoardColumnGroup[]
 }
 
 const executionBoardSchema = z.object({
+  ticketsToBuild: z.array(
+    z.object({
+      issueNumber: z.number().int().positive(),
+      title: z.string().min(1),
+      issueUrl: z.string().min(1),
+      epicSlug: z.string().min(1).optional(),
+      deliverableCode: z.string().min(1).optional(),
+      kind: z.string().min(1).optional(),
+      readiness: z.enum(TICKET_READINESS),
+      waitsFor: z.array(z.string().min(1)),
+      takenBy: z.array(z.string().min(1)),
+      recommended: z.boolean(),
+    }),
+  ),
   columns: z.array(
     z.object({
       column: z.enum(EXECUTION_BOARD_COLUMNS),
@@ -55,7 +71,7 @@ export function parseExecutionBoard(
     }),
   }))
   if (runIssues.length === 0) {
-    return { success: true, data: { columns } }
+    return { success: true, data: { ticketsToBuild: parsed.data.ticketsToBuild, columns } }
   }
   return { success: false, issues: runIssues }
 }

@@ -10,9 +10,10 @@ import {
   GetExecutionBoard,
   GetPlanningBoard,
   GetShippedArchive,
+  TicketsToBuildLoader,
 } from '@software-factory/kanban-boards-use-cases'
 import type { PlanningBoardGrouping } from '@software-factory/kanban-boards-published-language'
-import type { ListEpics } from '@software-factory/planning-use-cases'
+import type { GetEpicDeliveryPlan, ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
 import { okResponse } from '../../../../infra/http/http-responses'
 import { boardsFailureResponse } from './boards-failure-response'
@@ -23,6 +24,12 @@ export interface BoardsEntrypointInput {
   readonly telemetry: RecordedRunLoader
   readonly issueTracker: GitHubCliIssueTrackerLoader
   readonly reportUnresolvedIssueNumbers?: ((lines: readonly string[]) => void) | undefined
+}
+
+/** @riviere-role command-use-case-input */
+export interface ExecutionBoardEntrypointInput {
+  readonly boards: BoardsEntrypointInput
+  readonly getEpicDeliveryPlan: GetEpicDeliveryPlan
 }
 
 /** @riviere-role http-response-formatter */
@@ -96,9 +103,10 @@ export function createPlanningBoardEntrypoint(
 }
 
 /** @riviere-role http-entrypoint */
-export function createExecutionBoardEntrypoint(
-  input: BoardsEntrypointInput,
-): (context: Context) => Promise<Response> {
+export function createExecutionBoardEntrypoint({
+  boards: input,
+  getEpicDeliveryPlan,
+}: ExecutionBoardEntrypointInput): (context: Context) => Promise<Response> {
   const listExecutionRuns = new ListExecutionRuns(
     new ExecutionTelemetryLoader({
       listRunSummaries: async () => (await input.telemetry.loadRunSummaries()).runs,
@@ -121,6 +129,16 @@ export function createExecutionBoardEntrypoint(
       reportUnresolvedIssueNumbers:
         input.reportUnresolvedIssueNumbers ??
         ((lines) => lines.forEach((line) => console.error(line))),
+    }),
+    new TicketsToBuildLoader({
+      listEpicSummaries: async () => (await input.listEpics.execute({})).epics,
+      listDeliverables: async (epicSlug) =>
+        ((await getEpicDeliveryPlan.execute({ epicSlug })).plannedMilestones ?? []).flatMap(
+          (milestone) => milestone.deliverables,
+        ),
+      listOpenTickets: async () => (await input.issueTracker.loadOpenTickets()).tickets,
+      listChangeRequestsForTickets: async (numbers) =>
+        (await input.issueTracker.loadChangeRequestsForTickets(numbers)).changeRequests,
     }),
   )
   return async (context) => {

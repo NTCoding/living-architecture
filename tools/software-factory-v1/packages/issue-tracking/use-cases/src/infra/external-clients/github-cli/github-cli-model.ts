@@ -32,6 +32,11 @@ export interface GitHubIssueMilestoneRecord {
 }
 
 /** @riviere-role external-client-model */
+export interface GitHubIssueAssigneeRecord {
+  readonly login: string
+}
+
+/** @riviere-role external-client-model */
 export interface GitHubLabelCreateRequest {
   readonly name: string
   readonly description: string
@@ -65,6 +70,7 @@ export interface GitHubIssueRecord {
   readonly state: GitHubIssueState
   readonly url: string
   readonly labels: readonly GitHubIssueLabelRecord[]
+  readonly assignees: readonly GitHubIssueAssigneeRecord[]
   readonly milestone: GitHubIssueMilestoneRecord | null
   readonly updatedAt: string
 }
@@ -96,6 +102,7 @@ const issueRecordSchema: z.ZodType<GitHubIssueRecord> = z.object({
   state: z.enum(['OPEN', 'CLOSED']),
   url: z.string().min(1),
   labels: z.array(issueLabelSchema),
+  assignees: z.array(z.object({ login: z.string().min(1) })),
   milestone: issueMilestoneSchema.nullable(),
   updatedAt: z.string().min(1),
 })

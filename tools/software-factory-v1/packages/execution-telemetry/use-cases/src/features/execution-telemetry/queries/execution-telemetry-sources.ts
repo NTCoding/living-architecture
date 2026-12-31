@@ -11,6 +11,7 @@ export interface TelemetryAttributionTicket {
   readonly number: number
   readonly title: string
   readonly url: string
+  readonly state: 'open' | 'closed'
 }
 
 /** @riviere-role query-model-value */

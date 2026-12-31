@@ -1,4 +1,8 @@
-import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
+import type {
+  ExecutionRunSummary,
+  RunReply,
+  RunRequest,
+} from '@software-factory/execution-telemetry-published-language'
 import {
   parseExecutionRunSummary,
   parseRunSpansAndTokens,
@@ -51,6 +55,7 @@ import type {
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
   FactoryRuntimeReport,
+  FactoryStartedRun,
   FactoryTransitionStagePayload,
   FactoryWriteDocumentPayload,
 } from './factory-client'
@@ -82,6 +87,8 @@ export interface HttpSseFactoryClientOptions {
   readonly eventSourceFactory?: ((url: string) => EventSourceLike) | undefined
   readonly stalePageReload?: StalePageReloadParts | undefined
 }
+
+const startedRunSchema: z.ZodType<FactoryStartedRun> = z.object({ notice: z.string().optional() })
 
 function answersPath(epicSlug: string): string {
   return `/api/epics/${encodeURIComponent(epicSlug)}/questions/answers`
@@ -187,6 +194,14 @@ export class HttpSseFactoryClient implements FactoryClient {
         ? `/api/runs/${runId}/transcripts`
         : `/api/runs/${runId}/transcripts?agentId=${encodeURIComponent(agentId)}`
     return unwrap(parseRunTranscripts(await this.readJson(path)), 'transcripts')
+  }
+
+  async startRun(request: RunRequest): Promise<FactoryStartedRun> {
+    return startedRunSchema.parse(await this.sendRunCommand('/api/runs', request))
+  }
+
+  async replyToRun(number: number, reply: RunReply): Promise<void> {
+    await this.sendRunCommand('/api/runs/replies', { number, reply })
   }
 
   async createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot> {
@@ -311,6 +326,15 @@ export class HttpSseFactoryClient implements FactoryClient {
       eventSourceFactory: this.options.eventSourceFactory,
       onEvent: listener,
     })
+  }
+
+  /** A run can take seconds to start, so it doesn't wait in the queue of the changes to an epic. */
+  private async sendRunCommand(path: string, body: unknown): Promise<unknown> {
+    const response = await this.requestOf(path, { method: 'POST', body: JSON.stringify(body) })
+    if (!response.ok) {
+      throw await readFailure(response)
+    }
+    return response.json()
   }
 
   private urlOf(path: string): string {

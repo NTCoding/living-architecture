@@ -1,12 +1,14 @@
-import type {
-  ExecutionRunSummary,
-  ReviewerVerdict,
-  ReviewerVerdictStatus,
-  StepTiming,
+import {
+  RunId,
+  type ExecutionRunSummary,
+  type ReviewerVerdict,
+  type ReviewerVerdictStatus,
+  type RunSettings,
+  type StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
 import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-language'
 import { Fragment, useEffect, useState, type ReactElement } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Button,
   EmptyState,
@@ -16,6 +18,8 @@ import {
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { RunNextStep } from './run-next-step'
+import { newestRunSettings, runStatusSignal } from './run-status-signal'
 import { RunTelemetryTabs } from './run-telemetry-tabs'
 import { buildGanttSegments, buildTimeScaleTicks, formatDuration } from './timeline-scale'
 
@@ -43,27 +47,13 @@ function resolveEpicLabel(board: AllEpicsBoard, epicSlug: string | undefined): s
   return card === undefined ? undefined : `${card.code} · ${card.title}`
 }
 
-function resolveRunStatusTone(run: ExecutionRunSummary): SignalTone {
-  if (run.status === 'suspended' || run.status === 'failed' || run.hasAnomaly) {
-    return 'crimson'
-  }
-  if (run.status === 'completed') {
-    return 'teal'
-  }
-  if (run.status === 'running') {
-    return 'cobalt'
-  }
-  return 'neutral'
-}
-
-function resolveRunStatusLabel(run: ExecutionRunSummary): string {
-  if (run.status === 'suspended') {
-    return 'SUSPENDED'
-  }
-  if (run.hasAnomaly) {
-    return 'ANOMALY'
-  }
-  return run.status.toUpperCase()
+/** The factory lists only the newest run of an issue, so the address of an earlier run leads to it. */
+function newestRunForSameIssue(
+  runs: readonly ExecutionRunSummary[],
+  runId: string | undefined,
+): ExecutionRunSummary | undefined {
+  const issueNumber = runId === undefined ? undefined : RunId.parse(runId).issueNumber()
+  return runs.find((run) => run.issueNumber === issueNumber)
 }
 
 function resolveVerdictTone(verdict: ReviewerVerdict): SignalTone {
@@ -200,6 +190,7 @@ function RunDetailsHeader({
                 · PR #{String(run.prNumber)}
               </span>
             )}
+            {run.settings === undefined ? null : <span>· {run.settings.model}</span>}
           </div>
           <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
             {run.title ?? run.runId}
@@ -227,7 +218,7 @@ function RunDetailsHeader({
               PR ↗
             </a>
           )}
-          <StatusSignal label={resolveRunStatusLabel(run)} tone={resolveRunStatusTone(run)} />
+          <StatusSignal {...runStatusSignal(run)} />
         </div>
       </div>
     </GlassPanel>
@@ -238,7 +229,9 @@ function RunDetailsHeader({
 export function RunDetailsPage(): ReactElement {
   const { runId } = useParams<{ runId: string }>()
   const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const navigate = useNavigate()
   const [run, setRun] = useState<ExecutionRunSummary | undefined>(undefined)
+  const [settings, setSettings] = useState<RunSettings | undefined>(undefined)
   const [epicLabel, setEpicLabel] = useState<string | undefined>(undefined)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
@@ -253,7 +246,13 @@ export function RunDetailsPage(): ReactElement {
           return
         }
         const nextRun = runs.find((candidate) => candidate.runId === runId)
+        const newerRun = nextRun ?? newestRunForSameIssue(runs, runId)
+        if (nextRun === undefined && newerRun !== undefined) {
+          void navigate(`/in-progress/${encodeURIComponent(newerRun.runId)}`, { replace: true })
+          return
+        }
         setRun(nextRun)
+        setSettings(newestRunSettings(runs))
         setEpicLabel(resolveEpicLabel(board, nextRun?.epicSlug))
         setErrorMessage(undefined)
         markServerOnline()
@@ -272,7 +271,7 @@ export function RunDetailsPage(): ReactElement {
     return () => {
       tracker.cancelled = true
     }
-  }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick, runId])
+  }, [client, markServerOffline, markServerOnline, navigate, refreshTick, reloadTick, runId])
 
   if (loading && run === undefined) {
     return (
@@ -333,13 +332,7 @@ export function RunDetailsPage(): ReactElement {
         </div>
       )}
 
-      {run.status === 'suspended' ? (
-        <ErrorNotice
-          severity="warning"
-          title="Run waiting for input"
-          message={`${run.suspendedReason ?? 'Workflow paused.'} Execution view is read-only; inspect details below or resume from your terminal.`}
-        />
-      ) : null}
+      <RunNextStep run={run} settings={settings} />
 
       <GlassPanel elevated padding="md">
         <div className="space-y-4">

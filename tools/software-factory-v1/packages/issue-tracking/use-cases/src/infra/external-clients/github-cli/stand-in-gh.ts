@@ -7,6 +7,7 @@ import type {
 } from './github-cli-model'
 
 const REPOSITORY_URL = 'https://github.com/living-architecture/living-architecture'
+const STAND_IN_PERSON = 'you'
 
 /** @riviere-role external-client-model */
 export interface StandInGhIssueRecord extends GitHubIssueRecord, GitHubIssueBodyRecord {}
@@ -41,6 +42,7 @@ export class StandInGh implements GitHubCommandRunner {
     { starts: ['issue', 'list'], run: (args) => this.listIssues(args) },
     { starts: ['issue', 'view'], run: (args) => this.viewIssue(args) },
     { starts: ['issue', 'create'], run: (args) => this.createIssue(args) },
+    { starts: ['issue', 'edit'], run: (args) => this.assignIssue(args) },
     { starts: ['pr', 'list'], run: (args) => this.listPullRequests(args) },
     { starts: ['label', 'list'], run: () => this.listLabels() },
     { starts: ['label', 'create'], run: (args) => this.createLabel(args) },
@@ -75,7 +77,27 @@ export class StandInGh implements GitHubCommandRunner {
 
   private listIssues(args: readonly string[]): GitHubCommandOutput {
     const milestone = valueAfter('--milestone', args)
-    return printed(this.store.read().issues.filter((issue) => issue.milestone?.title === milestone))
+    const { issues } = this.store.read()
+    return printed(
+      milestone === undefined
+        ? issues.filter((issue) => issue.state === 'OPEN')
+        : issues.filter((issue) => issue.milestone?.title === milestone),
+    )
+  }
+
+  private assignIssue(args: readonly string[]): GitHubCommandOutput {
+    const records = this.store.read()
+    const isAssigned = (issue: StandInGhIssueRecord): boolean => String(issue.number) === args[2]
+    if (!records.issues.some(isAssigned)) {
+      return failed(`no issue ${String(args[2])}`)
+    }
+    this.store.write({
+      ...records,
+      issues: records.issues.map((issue) =>
+        isAssigned(issue) ? { ...issue, assignees: [{ login: STAND_IN_PERSON }] } : issue,
+      ),
+    })
+    return succeeded('')
   }
 
   private viewIssue(args: readonly string[]): GitHubCommandOutput {
@@ -107,6 +129,7 @@ export class StandInGh implements GitHubCommandRunner {
           state: 'OPEN',
           url,
           labels: labels.map((name) => ({ name })),
+          assignees: [],
           milestone: { title: milestone },
           updatedAt: this.now().toISOString(),
         },

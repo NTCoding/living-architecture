@@ -64,7 +64,7 @@ function recordingRuntime(epicSlugs: readonly string[]) {
   const stopListeners: ((exitCode: number) => void)[] = []
   const runtime = {
     buildWebApp: () => steps.push('build the web app'),
-    seedSandbox: (sandboxDirectory: string) => steps.push(`seed ${sandboxDirectory}`),
+    seedSandbox: async (sandboxDirectory: string) => steps.push(`seed ${sandboxDirectory}`),
     epicSlugsIn: (artifactsDirectory: string) => {
       steps.push(`list the epics of ${artifactsDirectory}`)
       return epicSlugs

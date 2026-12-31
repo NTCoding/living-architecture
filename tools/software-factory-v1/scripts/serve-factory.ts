@@ -7,7 +7,7 @@ import { agentCommandOf, trackerArgumentsOf } from './agent-command'
 import { DEMO_EPIC_SLUG } from './demo-comment-threads'
 import { factoryFullPlanOf, type FactoryFullPlan } from './factory-full-plan'
 import { requireReadablePlanningDirectoryOf } from './planning-directory'
-import { SANDBOX_FLAG, sandboxPathsIn } from './seed-sandbox'
+import { sandboxPathsIn, seedSandboxIn } from './seed-sandbox'
 
 const requireFromHere = createRequire(import.meta.url)
 
@@ -15,7 +15,7 @@ const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 const REPOSITORY_ROOT = path.resolve(FACTORY_ROOT, '../..')
 const BFF_ENTRYPOINT = path.join(FACTORY_ROOT, 'apps', 'bff', 'src', 'shell', 'main.ts')
 const AGENT_ENTRYPOINT = path.join(FACTORY_ROOT, 'scripts', 'mock-agent.ts')
-const SEED_ENTRYPOINT = path.join(FACTORY_ROOT, 'scripts', 'seed-sandbox.ts')
+const STAND_IN_FACTORY = path.join(FACTORY_ROOT, 'scripts', 'stand-in-factory.ts')
 const AGENT_SKILL_FILE = path.join(FACTORY_ROOT, 'skills', 'connect-to-factory', 'SKILL.md')
 const WEB_APP_DIRECTORY = path.join(FACTORY_ROOT, 'apps', 'web')
 const VITE_ENTRYPOINT = path.join(
@@ -71,7 +71,7 @@ export interface LaunchedFactoryProcess {
 /** @riviere-role main */
 export interface FactoryFullRuntime {
   readonly buildWebApp: () => void
-  readonly seedSandbox: (sandboxDirectory: string) => void
+  readonly seedSandbox: (sandboxDirectory: string) => Promise<unknown>
   readonly epicSlugsIn: (artifactsDirectory: string) => readonly string[]
   readonly launch: (command: FactoryFullCommand) => LaunchedFactoryProcess
   readonly waitUntilWebAppAnswers: (address: string) => Promise<void>
@@ -89,7 +89,8 @@ export interface FactoryFullRun {
 /**
  * The BFF the owner opens in a browser. A run that reads the sandbox reads the planning it seeded
  * and writes its telemetry there; a run that reads the real PRDs leaves telemetry to the BFF. The
- * issue store and the artifacts directory follow their own switch, not this one.
+ * issue store and the artifacts directory follow their own switch, not this one. A run that reads the
+ * sandbox builds its tickets with a stand-in, so nothing real is built and no model is paid.
  * @riviere-role main
  */
 export function bffCommandOf(plan: FactoryFullPlan): FactoryFullCommand {
@@ -100,12 +101,13 @@ export function bffCommandOf(plan: FactoryFullPlan): FactoryFullCommand {
       plan.artifactsDirectory,
       ...telemetryArgumentsOf(plan),
       ...trackerArgumentsOf(plan),
+      ...(plan.data === 'sandbox' ? ['--factory-script', STAND_IN_FACTORY] : []),
       '--agent',
       plan.agent,
       '--port',
       String(plan.port),
     ],
-    environment: { NODE_OPTIONS: NODE_SOURCE_CONDITION },
+    environment: { NODE_OPTIONS: NODE_SOURCE_CONDITION, ...standInEnvironmentOf(plan) },
     workingDirectory: REPOSITORY_ROOT,
     startsChildProcesses: false,
   }
@@ -184,7 +186,7 @@ export function announcementOf(
 export async function runFactoryFull(run: FactoryFullRun): Promise<void> {
   const plan = factoryFullPlanOf(run)
   requireReadablePlanningDirectoryOf(plan)
-  seedSandboxOf(plan, run.runtime)
+  await seedSandboxOf(plan, run.runtime)
   buildWebAppOf(plan, run.runtime)
   const bff = run.runtime.launch(bffCommandOf(plan))
   const webApp = await launchWebAppOf(plan, run.runtime, bff)
@@ -362,10 +364,10 @@ function issuesLineOf(plan: FactoryFullPlan): string {
   }
 }
 
-function seedSandboxOf(plan: FactoryFullPlan, runtime: FactoryFullRuntime): void {
+async function seedSandboxOf(plan: FactoryFullPlan, runtime: FactoryFullRuntime): Promise<void> {
   switch (plan.data) {
     case 'sandbox':
-      runtime.seedSandbox(plan.sandboxDirectory)
+      await runtime.seedSandbox(plan.sandboxDirectory)
       return
     case 'real':
       return
@@ -413,6 +415,20 @@ function bffOriginOf(plan: FactoryFullPlan): string {
   return `http://${LOOPBACK_HOST}:${String(plan.port)}`
 }
 
+function standInEnvironmentOf(plan: FactoryFullPlan): Readonly<Record<string, string>> {
+  switch (plan.data) {
+    case 'sandbox': {
+      const { telemetryDatabasePath, issuesFilePath } = sandboxPathsIn(plan.sandboxDirectory)
+      return {
+        STAND_IN_FACTORY_DATABASE: telemetryDatabasePath,
+        STAND_IN_FACTORY_ISSUES: issuesFilePath,
+      }
+    }
+    case 'real':
+      return {}
+  }
+}
+
 function telemetryArgumentsOf(plan: FactoryFullPlan): readonly string[] {
   switch (plan.data) {
     case 'sandbox':
@@ -425,7 +441,7 @@ function telemetryArgumentsOf(plan: FactoryFullPlan): readonly string[] {
 function factoryFullRuntime(): FactoryFullRuntime {
   return {
     buildWebApp: buildWebAppInBffMode,
-    seedSandbox: seedSandboxForRun,
+    seedSandbox: seedSandboxIn,
     epicSlugsIn: epicDirectoriesIn,
     launch: launchChildProcess,
     waitUntilWebAppAnswers: (address) => waitUntilWebAppAnswers(address, WEB_APP_ANSWER_ATTEMPTS),
@@ -435,18 +451,6 @@ function factoryFullRuntime(): FactoryFullRuntime {
     },
     tell: (lines) => lines.forEach((line) => process.stdout.write(`${line}\n`)),
   }
-}
-
-/**
- * The seed writes the sandbox through promises it does not wait on, so a run that seeded in this
- * process would read the artifacts directory before the epics landed in it. Seeded as a process of
- * its own, the seed is over before the run goes on.
- */
-function seedSandboxForRun(sandboxDirectory: string): void {
-  execFileSync(process.execPath, [tsxCliPath(), SEED_ENTRYPOINT, SANDBOX_FLAG, sandboxDirectory], {
-    cwd: REPOSITORY_ROOT,
-    stdio: 'inherit',
-  })
 }
 
 function buildWebAppInBffMode(): void {

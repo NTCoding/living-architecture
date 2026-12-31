@@ -107,6 +107,29 @@ describe('DeliveryPlan', () => {
     ])
   })
 
+  it.each([
+    { written: 'None.', codes: [] },
+    { written: 'None; it may run in parallel with D1.0.', codes: [] },
+    { written: 'D1.0.', codes: ['D1.0'] },
+    { written: 'D1.0, because the gate must be green.', codes: ['D1.0'] },
+    { written: 'D0.2, D1.1, and D1.5.', codes: ['D0.2', 'D1.1', 'D1.5'] },
+    { written: 'D1.1 and D3.1. It may run in parallel with D3.2.', codes: ['D1.1', 'D3.1'] },
+  ])('waits for $codes when its dependencies are "$written"', ({ written, codes }) => {
+    const [deliverable] = DeliveryPlan.fromMarkdown(
+      `### M1: One\n#### D4.1: Do it\n- Dependencies:\n  - ${written}\n- Out of scope:\n  - D9.9`,
+    ).deliverablesWithoutIssue()
+
+    expect(deliverable?.dependsOn).toStrictEqual(codes)
+  })
+
+  it('reads the dependencies on the line of their label', () => {
+    const [deliverable] = DeliveryPlan.fromMarkdown(
+      '### M1: One\n#### D4.1: Do it\n- Dependencies: D1.1, D1.1',
+    ).deliverablesWithoutIssue()
+
+    expect(deliverable?.dependsOn).toStrictEqual(['D1.1'])
+  })
+
   it('carries everything the plan writes about a deliverable', () => {
     const [adapter] = DeliveryPlan.fromMarkdown(PLAN).deliverablesWithoutIssue()
 
@@ -116,6 +139,7 @@ describe('DeliveryPlan', () => {
       title: 'Wire the adapter',
       markdown: '#### D1.2: Wire the adapter\n\n- Issue: none',
       acceptanceCriteria: [],
+      dependsOn: [],
     })
   })
 

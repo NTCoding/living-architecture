@@ -138,12 +138,11 @@ describe('buildGanttSegments', () => {
     { situation: 'completed step', status: 'completed', durationSeconds: 60, tone: 'teal' },
     { situation: 'running step', status: 'running', durationSeconds: 60, tone: 'cobalt' },
     {
-      situation: 'completed step that took over 20 minutes',
-      status: 'completed',
-      durationSeconds: 1500,
+      situation: 'step that waits for a person',
+      status: 'suspended',
+      durationSeconds: 60,
       tone: 'amber',
     },
-    { situation: 'suspended step', status: 'suspended', durationSeconds: 60, tone: 'crimson' },
     { situation: 'pending step', status: 'pending', durationSeconds: 0, tone: 'neutral' },
   ] as const)('gives a $situation the tone $tone', ({ status, durationSeconds, tone }) => {
     const segments = buildGanttSegments([
