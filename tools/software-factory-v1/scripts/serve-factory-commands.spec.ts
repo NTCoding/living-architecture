@@ -37,7 +37,7 @@ function planOf(argv: readonly string[]) {
 }
 
 describe('bffCommandOf', () => {
-  it('builds BFF args for sandbox artifacts, telemetry database, fixture issues', () => {
+  it('returns the BFF command of a sandbox run with JSON issues', () => {
     expect(bffCommandOf(planOf(SCRIPTED_SANDBOX_JSON_RUN))).toStrictEqual({
       entrypoint: BFF_ENTRYPOINT,
       args: [
@@ -60,7 +60,7 @@ describe('bffCommandOf', () => {
     })
   })
 
-  it('builds BFF args for live PRDs with GitHub issues omitting telemetry database', () => {
+  it('returns the BFF command of a live run without a telemetry database', () => {
     expect(bffCommandOf(planOf(['--live']))).toStrictEqual({
       entrypoint: BFF_ENTRYPOINT,
       args: [
@@ -79,7 +79,7 @@ describe('bffCommandOf', () => {
     })
   })
 
-  it('serves the real PRDs with the JSON issues file of the run itself', () => {
+  it('passes the real PRDs directory and the JSON issues file of the named sandbox', () => {
     const sandboxDirectory = temporaryDirectory()
     const plan = planOf([...SCRIPTED_REAL_JSON_RUN, '--sandbox', sandboxDirectory])
     expect(bffCommandOf(plan).args).toStrictEqual([
@@ -96,7 +96,7 @@ describe('bffCommandOf', () => {
     ])
   })
 
-  it('keeps the sandbox telemetry while the issues come from GitHub', () => {
+  it('passes the sandbox telemetry database when the issues are in GitHub', () => {
     expect(bffCommandOf(planOf(SCRIPTED_SANDBOX_GITHUB_RUN)).args).toStrictEqual([
       '--artifacts-dir',
       SANDBOX_ARTIFACTS_DIRECTORY,
@@ -110,10 +110,16 @@ describe('bffCommandOf', () => {
       '4848',
     ])
   })
+
+  it('passes the PRDs directory in --artifacts-dir', () => {
+    const plan = planOf(['--live', '--artifacts-dir', 'docs/project/PRD'])
+
+    expect(bffCommandOf(plan).args).toContain('docs/project/PRD')
+  })
 })
 
 describe('piAgentCommandOf', () => {
-  it('asks pi for every stage, with nothing else to run', () => {
+  it('returns the command that asks pi for every stage', () => {
     expect(piAgentCommandOf(planOf(SCRIPTED_SANDBOX_JSON_RUN))).toStrictEqual({
       entrypoint: AGENT_ENTRYPOINT,
       args: [
@@ -135,7 +141,7 @@ describe('piAgentCommandOf', () => {
     })
   })
 
-  it('writes the pi bindings into the GitHub issues it was pointed at', () => {
+  it('passes the GitHub issue tracker without an issues file', () => {
     expect(piAgentCommandOf(planOf(SCRIPTED_SANDBOX_GITHUB_RUN)).args).toStrictEqual([
       '--artifacts-dir',
       SANDBOX_ARTIFACTS_DIRECTORY,

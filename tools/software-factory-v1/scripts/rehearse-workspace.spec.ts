@@ -36,22 +36,31 @@ describe('epicWorkspaceIn', () => {
     expect(workspace.questions).toStrictEqual([QUESTIONS])
   })
 
-  it('names the status when the API did not answer with the epic', () => {
+  it('reads the messages of the agent and the person in a thread', () => {
+    const workspace = epicWorkspaceIn(EPIC_SLUG, 200, WORKSPACE_ANSWER)
+
+    expect(workspace.threads[0]).toStrictEqual(THREAD)
+  })
+
+  it('throws UnreadableApiAnswer when the API answers 404', () => {
     expect(() => epicWorkspaceIn(EPIC_SLUG, 404, '{"error":"no such epic"}')).toThrow(
       UnreadableApiAnswer,
     )
+  })
+
+  it('states the status and the body of an answer that is not 200', () => {
     expect(() => epicWorkspaceIn(EPIC_SLUG, 404, '{"error":"no such epic"}')).toThrow(
       'GET /api/epics/the-queue-that-names-what-waits-on-me answered 404: {"error":"no such epic"}',
     )
   })
 
-  it('names what answered when the body is not JSON', () => {
+  it('quotes a body that is not JSON', () => {
     expect(() => epicWorkspaceIn(EPIC_SLUG, 200, '<html>')).toThrow(
       'GET /api/epics/the-queue-that-names-what-waits-on-me answered with something that is not JSON: <html>',
     )
   })
 
-  it('names the member the answer is missing', () => {
+  it('states that an answer without threads has no threads', () => {
     const withoutThreads = JSON.stringify({ epic: EPIC, documents: [], questions: [] })
 
     expect(() => epicWorkspaceIn(EPIC_SLUG, 200, withoutThreads)).toThrow(
@@ -59,7 +68,7 @@ describe('epicWorkspaceIn', () => {
     )
   })
 
-  it('names the member the page answered in the wrong shape', () => {
+  it('states that a thread has the wrong shape', () => {
     const wrongThread = JSON.stringify({
       epic: EPIC,
       documents: [],
@@ -72,7 +81,7 @@ describe('epicWorkspaceIn', () => {
     )
   })
 
-  it('names the member that is not a list', () => {
+  it('states that the documents are not a list', () => {
     const documentsNotAList = JSON.stringify({
       epic: EPIC,
       documents: {},
@@ -85,7 +94,7 @@ describe('epicWorkspaceIn', () => {
     )
   })
 
-  it('refuses an answer that is a list rather than the workspace object', () => {
+  it('states that a list is not the JSON object of the workspace', () => {
     expect(() => epicWorkspaceIn(EPIC_SLUG, 200, '[]')).toThrow(
       'GET /api/epics/the-queue-that-names-what-waits-on-me is not the JSON object the page answers with.',
     )
@@ -93,13 +102,13 @@ describe('epicWorkspaceIn', () => {
 })
 
 describe('createdEpicIn', () => {
-  it('reads the epic the API created', () => {
+  it('returns the epic the API created', () => {
     const created = createdEpicIn(200, JSON.stringify(EPIC))
 
     expect(created).toStrictEqual({ created: true, epic: EPIC })
   })
 
-  it('says nothing was created when the API answered with a refusal', () => {
+  it('returns the status and the body when the API refuses the epic', () => {
     const created = createdEpicIn(409, '{"error":"that epic is already there"}')
 
     expect(created).toStrictEqual({
@@ -111,7 +120,7 @@ describe('createdEpicIn', () => {
 })
 
 describe('milestoneTicketGroupsIn', () => {
-  it('reads the ticket numbers of every deliverable that has one', () => {
+  it('returns the ticket number of every deliverable that has one', () => {
     const groups = milestoneTicketGroupsIn('GET tickets', JSON.parse(MILESTONE_TICKETS_ANSWER))
 
     expect(groups.map((group) => group.code)).toStrictEqual(['M1'])
@@ -124,30 +133,30 @@ describe('milestoneTicketGroupsIn', () => {
     ).toStrictEqual([431])
   })
 
-  it('reads no groups when the run listed no milestones', () => {
+  it('returns no groups for an answer without milestones', () => {
     expect(milestoneTicketGroupsIn('GET tickets', { milestones: [] })).toStrictEqual([])
   })
 
-  it('reads no groups when the answer held nothing at all', () => {
+  it('returns no groups for an undefined answer', () => {
     expect(milestoneTicketGroupsIn('GET tickets', undefined)).toStrictEqual([])
   })
 })
 
 describe('answerFileNamedIn', () => {
-  it('reads the answer file a prompt printed', () => {
+  it('returns the answer file the command printed', () => {
     const printed = ['Answer file: /planning/epic/.agent-answer.json', ''].join('\n')
 
     expect(answerFileNamedIn(printed)).toBe('/planning/epic/.agent-answer.json')
   })
 
-  it('reads nothing when the command printed no answer file', () => {
+  it('returns undefined when the command printed no answer file', () => {
     expect(answerFileNamedIn('')).toBeUndefined()
     expect(answerFileNamedIn('the answer was taken')).toBeUndefined()
   })
 })
 
 describe('refusedAnswerFileIn', () => {
-  it('reads the answer file a refusal named and that is still there', () => {
+  it('returns the answer file in the refusal when the file still exists', () => {
     const printed = `The answer in ${path.join(PLANNING_DIRECTORY, '.agent-answer.json')} is JSON, and a draft is the document itself as markdown.`
 
     expect(refusedAnswerFileIn(printed, stillThere)).toBe(
@@ -155,13 +164,13 @@ describe('refusedAnswerFileIn', () => {
     )
   })
 
-  it('reads nothing when the file the refusal named is gone', () => {
+  it('returns undefined when the file in the refusal no longer exists', () => {
     const printed = `The answer in ${path.join(PLANNING_DIRECTORY, '.agent-answer.json')} is JSON.`
 
     expect(refusedAnswerFileIn(printed, notThere)).toBeUndefined()
   })
 
-  it('reads a file name the sentence goes on after', () => {
+  it('returns a .md answer file that is in the middle of a sentence', () => {
     const printed = `The answer in ${path.join(PLANNING_DIRECTORY, '.agent-answer.md')} is not a draft.`
 
     expect(refusedAnswerFileIn(printed, stillThere)).toBe(
@@ -169,27 +178,19 @@ describe('refusedAnswerFileIn', () => {
     )
   })
 
-  it('reads nothing when no answer file was named', () => {
+  it('returns undefined for a refusal without an answer file', () => {
     expect(refusedAnswerFileIn('nothing to see', stillThere)).toBeUndefined()
   })
 })
 
 describe('firstLineOf', () => {
-  it('reads the first line that is not blank', () => {
+  it('returns the first line that is not blank without its spaces', () => {
     expect(firstLineOf('\n\n  You are the planning agent.  \nsecond')).toBe(
       'You are the planning agent.',
     )
   })
 
-  it('reads nothing when there is nothing but blank lines', () => {
+  it('returns an empty string when every line is blank', () => {
     expect(firstLineOf('  \n\t\n')).toBe('')
-  })
-})
-
-describe('a thread the page answers with', () => {
-  it('keeps the messages the agent and the person wrote', () => {
-    const workspace = epicWorkspaceIn(EPIC_SLUG, 200, WORKSPACE_ANSWER)
-
-    expect(workspace.threads[0]).toStrictEqual(THREAD)
   })
 })

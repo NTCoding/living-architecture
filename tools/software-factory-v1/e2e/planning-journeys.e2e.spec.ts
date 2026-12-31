@@ -1,25 +1,10 @@
-import { chromium } from 'playwright'
+import type { Locator } from 'playwright'
 import { afterAll, describe, expect, it } from 'vitest'
+import { openFactoryPage } from './support/factory-page'
 import { EPIC } from './support/factory-screens'
-import { startFactoryServer } from './support/factory-server'
 
-const NEW_EPIC = 'Find the epic that waits on me'
-
-const factory = await startFactoryServer('planning', 4852)
+const { factory, page, pageErrors, close } = await openFactoryPage('planning', 4852)
 factory.startStandInAgent()
-const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-page.setDefaultTimeout(30_000)
-
-const problems: string[] = []
-page.on('console', (message) => {
-  if (message.type() === 'error') {
-    problems.push(message.text())
-  }
-})
-page.on('pageerror', (error) => {
-  problems.push(error.message)
-})
 
 async function openPrd(): Promise<void> {
   await page.goto(`${factory.url}/epics/${EPIC}?doc=prd`)
@@ -35,46 +20,70 @@ async function answerEveryQuestion(expectedCount: number): Promise<void> {
   await page.getByRole('button', { name: 'Send the answers' }).click()
 }
 
+async function draftTheProblemDefinitionOfANewEpic(title: string): Promise<void> {
+  await page.goto(factory.url)
+  await page.getByRole('button', { name: '+ New Epic' }).click()
+  await page.locator('#new-epic-title').fill(title)
+  await page.locator('#new-epic-summary').fill('One queue that shows what waits on me.')
+  await page.getByRole('button', { name: 'Create Epic' }).click()
+  await answerEveryQuestion(4)
+  await answerEveryQuestion(2)
+  await page.getByRole('button', { name: 'Show thread T-01' }).click()
+}
+
+async function commentOnTheSecondParagraph(body: string): Promise<Locator> {
+  await openPrd()
+  await page.locator('.ProseMirror p').nth(1).click({ clickCount: 3 })
+  await page.getByRole('button', { name: 'Comment', exact: true }).click()
+  await page.getByLabel('New comment body').fill(body)
+  await page.getByRole('button', { name: 'Post the comment' }).click()
+  const plate = page.getByTestId(/^thread-card-/).filter({ hasText: body })
+  await plate.waitFor()
+  return plate
+}
+
 afterAll(async () => {
-  await browser.close()
-  factory.stop()
+  await close()
 })
 
 describe('Planning journeys', () => {
-  it('takes a new epic from its title to an approved problem definition', async () => {
-    await page.goto(factory.url)
-    await page.getByRole('button', { name: '+ New Epic' }).click()
-    await page.locator('#new-epic-title').fill(NEW_EPIC)
-    await page.locator('#new-epic-summary').fill('One queue that shows what waits on me.')
-    await page.getByRole('button', { name: 'Create Epic' }).click()
+  it('disables APPROVE while a comment on the draft of a new epic is open', async () => {
+    await draftTheProblemDefinitionOfANewEpic('Find the epic that waits on me')
 
-    await answerEveryQuestion(4)
-    await answerEveryQuestion(2)
-    await page.getByRole('button', { name: 'Show thread T-01' }).click()
-    const approve = page.getByRole('button', { name: 'APPROVE' })
+    expect(await page.getByRole('button', { name: 'APPROVE' }).isDisabled()).toBe(true)
+  })
 
-    expect(await approve.isDisabled()).toBe(true)
+  it('moves a new epic to stage 2 once its problem definition is approved', async () => {
+    await draftTheProblemDefinitionOfANewEpic('Find the epic that waits on the agent')
 
     await page.getByTestId('thread-card-T-01').getByRole('button', { name: 'Resolve' }).click()
-    await approve.click()
+    await page.getByRole('button', { name: 'APPROVE' }).click()
+
     const nextStage = page.getByText(/STAGE 2 OF 8/)
     await nextStage.first().waitFor()
-
     expect(await nextStage.count()).toBe(1)
   })
 
-  it('posts a comment on selected words then replies to it then resolves it', async () => {
-    await openPrd()
-    await page.locator('.ProseMirror p').nth(1).click({ clickCount: 3 })
-    await page.getByRole('button', { name: 'Comment', exact: true }).click()
-    await page.getByLabel('New comment body').fill('Which reader is this for?')
-    await page.getByRole('button', { name: 'Post the comment' }).click()
+  it('shows a comment on the selected words in the margin', async () => {
+    const plate = await commentOnTheSecondParagraph('Which reader is this for?')
 
-    const plate = page.getByTestId('thread-card-T-26')
-    await plate.getByText('Which reader is this for?').waitFor()
-    await page.getByLabel('Reply to T-26').fill('The maintainer.')
+    expect(await plate.count()).toBe(1)
+  })
+
+  it('shows a reply under the comment it answers', async () => {
+    const plate = await commentOnTheSecondParagraph('Which reader opens this first?')
+
+    await plate.getByLabel(/^Reply to T-/).fill('The maintainer.')
     await plate.getByRole('button', { name: 'Reply', exact: true }).click()
-    await plate.getByText('The maintainer.').waitFor()
+
+    const reply = plate.getByText('The maintainer.')
+    await reply.waitFor()
+    expect(await reply.count()).toBe(1)
+  })
+
+  it('removes a comment from the margin once it is resolved', async () => {
+    const plate = await commentOnTheSecondParagraph('Which reader has the least time?')
+
     await plate.getByRole('button', { name: 'Resolve' }).click()
     await page.getByRole('button', { name: 'Show resolved (9)' }).waitFor()
 
@@ -106,7 +115,7 @@ describe('Planning journeys', () => {
     expect(await reply.count()).toBe(1)
   })
 
-  it('reports no console or page errors during the journeys', () => {
-    expect(problems).toStrictEqual([])
+  it('reports no console or page errors', () => {
+    expect(pageErrors).toStrictEqual([])
   })
 })

@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MissingSandboxDirectoryValue, sandboxPathsIn } from './seed-sandbox'
+import { sandboxPathsIn } from './seed-sandbox'
 import { factoryFullPlanOf } from './factory-full-plan'
 import { announcementOf, bffCommandOf, runFactoryFull, piAgentCommandOf } from './serve-factory'
 
@@ -26,33 +26,8 @@ function planOf(argv: readonly string[]) {
   return factoryFullPlanOf({ argv })
 }
 
-describe('factoryFullPlanOf with --sandbox', () => {
-  it('resolves sandbox paths from the given directory', () => {
-    expect(planOf(NAMED_SANDBOX_RUN)).toStrictEqual({
-      port: 4848,
-      webPort: 5179,
-      sandboxDirectory: NAMED_SANDBOX_DIRECTORY,
-      artifactsDirectory: NAMED_SANDBOX_PATHS.artifactsDirectory,
-      agent: 'pi',
-      data: 'sandbox',
-      issues: 'json',
-      webAppDelivery: 'source',
-    })
-  })
-
-  it('throws MissingSandboxDirectoryValue when --sandbox flag has no value', () => {
-    expect(() => planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--sandbox'])).toThrow(
-      new MissingSandboxDirectoryValue(),
-    )
-  })
-
-  it('keeps real PRDs directory on a --live run even when --sandbox is passed', () => {
-    expect(planOf(['--live', '--sandbox', NAMED_SANDBOX_DIRECTORY]).data).toBe('real')
-  })
-})
-
 describe('bffCommandOf with --sandbox', () => {
-  it('passes named sandbox artifacts directory plus telemetry database path to BFF args', () => {
+  it('passes the PRDs directory and the telemetry database of the named sandbox', () => {
     const plan = planOf(NAMED_SANDBOX_RUN)
     expect(bffCommandOf(plan).args).toContain(NAMED_SANDBOX_PATHS.artifactsDirectory)
     expect(bffCommandOf(plan).args).toContain(NAMED_SANDBOX_PATHS.telemetryDatabasePath)
@@ -60,14 +35,14 @@ describe('bffCommandOf with --sandbox', () => {
 })
 
 describe('piAgentCommandOf with --sandbox', () => {
-  it('passes named sandbox issues file path to pi agent args', () => {
+  it('passes the issues file of the named sandbox', () => {
     const plan = planOf(NAMED_SANDBOX_RUN)
     expect(piAgentCommandOf(plan).args).toContain(NAMED_SANDBOX_PATHS.issuesFilePath)
   })
 })
 
 describe('announcementOf with --sandbox', () => {
-  it('reports the named sandbox directory as the seeded data source', () => {
+  it('states the PRDs directory and the issues file of the named sandbox', () => {
     expect(announcementOf(planOf(NAMED_SANDBOX_RUN), [])).toStrictEqual([
       'The factory is up at http://127.0.0.1:5179/.',
       'Agent: pi, started by this run for testing.',
@@ -80,7 +55,7 @@ describe('announcementOf with --sandbox', () => {
 })
 
 describe('runFactoryFull with --sandbox', () => {
-  it('seeds the named sandbox directory rather than the default repository sandbox', async () => {
+  it('seeds the named sandbox', async () => {
     const seededDirectories: string[] = []
     await runFactoryFull({
       argv: NAMED_SANDBOX_RUN,

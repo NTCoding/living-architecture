@@ -17,29 +17,39 @@ describe('RehearsalRows', () => {
     ])
   })
 
-  it('keeps the first place of a row recorded twice and takes the later state', () => {
+  it('keeps a row that is recorded twice in the place of its first recording', () => {
     const rows = new RehearsalRows()
-
     rows.fail('A3', 'the run left the port listening')
     rows.pass('B7', 'the pill read last seen')
+
     rows.pass('A3', 'SIGINT ended the run')
 
     expect(rows.recorded().map((row) => row.id)).toStrictEqual(['A3', 'B7'])
+  })
+
+  it('keeps the state of the later recording of a row that is recorded twice', () => {
+    const rows = new RehearsalRows()
+    rows.fail('A3', 'the run left the port listening')
+
+    rows.pass('A3', 'SIGINT ended the run')
+
     expect(rows.recorded()[0]?.state).toBe('pass')
     expect(rows.recorded()[0]?.evidence).toBe('SIGINT ended the run')
   })
 
-  it('says whether a row was recorded at all', () => {
-    const rows = new RehearsalRows()
+  it('does not have a row before it is recorded', () => {
+    expect(new RehearsalRows().has('H1')).toBe(false)
+  })
 
-    expect(rows.has('H1')).toBe(false)
+  it('has a row once it is recorded', () => {
+    const rows = new RehearsalRows()
 
     rows.fail('H1', 'the inbox listed nothing')
 
     expect(rows.has('H1')).toBe(true)
   })
 
-  it('keeps every row it was given, so two drives of a stage are two rows', () => {
+  it('records one row for each row id', () => {
     const rows = new RehearsalRows()
 
     for (const id of REHEARSAL_ROW_IDS) {

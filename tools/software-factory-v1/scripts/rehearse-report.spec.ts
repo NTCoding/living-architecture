@@ -20,10 +20,15 @@ function rowsWithOnlyFailures(ids: readonly RehearsalRowId[]): RehearsalRows {
 }
 
 describe('tallyOf', () => {
-  it('reports every required row when the whole rehearsal ran', () => {
+  it('has one row for every rehearsal row ID', () => {
     const tally = tallyOf(rowsWithOnlyFailures([]).recorded())
 
-    expect(tally.rows).toHaveLength(REHEARSAL_ROW_IDS.length)
+    expect(tally.rows.map((row) => row.id)).toStrictEqual([...REHEARSAL_ROW_IDS])
+  })
+
+  it('counts every row as passed when no row failed', () => {
+    const tally = tallyOf(rowsWithOnlyFailures([]).recorded())
+
     expect(tally.passed).toBe(REHEARSAL_ROW_IDS.length)
     expect(tally.failures).toStrictEqual([])
   })
@@ -40,7 +45,7 @@ describe('tallyOf', () => {
     ])
   })
 
-  it('lists the rows in the order the tally is read in, whatever order they were driven', () => {
+  it('lists the rows in the order of their IDs when H1 was driven before A1', () => {
     const rows = new RehearsalRows()
     rows.pass('H1', 'the inbox listed what waits')
     rows.fail('A1', 'the run printed no address')
@@ -52,7 +57,7 @@ describe('tallyOf', () => {
     expect(tally.rows.at(-1)?.id).toBe('H1')
   })
 
-  it('keeps the place of a row recorded twice and reports the later evidence', () => {
+  it('has one row with the later evidence for a row that was recorded twice', () => {
     const rows = new RehearsalRows()
     rows.fail('A3', 'the run left the port listening')
     rows.pass('A3', 'SIGINT ended the run and the port was free')
@@ -81,13 +86,13 @@ describe('exitCodeOf', () => {
 })
 
 describe('tallyLineOf', () => {
-  it('says how many of the rows passed', () => {
+  it('states that 41 of 43 rows pass when two rows failed', () => {
     const tally = tallyOf(rowsWithOnlyFailures(['B4', 'F2']).recorded())
 
     expect(tallyLineOf(tally)).toBe('41 of 43 rows pass')
   })
 
-  it('says all of them passed when every row passed', () => {
+  it('states that 43 of 43 rows pass when no row failed', () => {
     expect(tallyLineOf(tallyOf(rowsWithOnlyFailures([]).recorded()))).toBe('43 of 43 rows pass')
   })
 })
@@ -96,7 +101,7 @@ describe('reportFilesOf', () => {
   const tally = tallyOf(rowsWithOnlyFailures(['A8']).recorded())
   const report = reportFilesOf(tally, COPY, RUN_AT)
 
-  it('writes one line per row into the markdown, in the order the tally is read in', () => {
+  it('writes the rows into the markdown in the order of the tally', () => {
     const rowLines = report.markdown
       .split('\n')
       .filter((line) => line.startsWith('A8 | fail | ') || line.startsWith('H1 | pass | '))
@@ -107,23 +112,23 @@ describe('reportFilesOf', () => {
     ])
   })
 
-  it('names the checkout and the moment the run happened', () => {
+  it('writes the checkout and the time of the run into the markdown', () => {
     expect(report.markdown).toContain(
       `Run at 2026-01-02T03:04:05.000Z against ${COPY} (release bundle on 4900, the gh recorder first on PATH).`,
     )
   })
 
-  it('lists what each row is, so a reader who missed the run can read it', () => {
+  it('writes the feature of a row into the markdown', () => {
     expect(report.markdown).toContain(`E5 | ${FEATURES.E5}`)
   })
 
-  it('lists the rows that failed first with the commit that repaired each', () => {
+  it('writes a repaired row with its commit into the markdown', () => {
     expect(report.markdown).toContain(
       `A3 | failed | ${REPAIRS[1]?.failed} | repaired by ${REPAIRS[1]?.commit}`,
     )
   })
 
-  it('writes the same rows into the JSON, with the commit that repaired each', () => {
+  it('writes the run, its rows and its repairs into the JSON', () => {
     const written: unknown = JSON.parse(report.json)
 
     expect(written).toStrictEqual({

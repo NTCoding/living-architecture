@@ -98,8 +98,27 @@ function recordingRuntime(epicSlugs: readonly string[]) {
   return { runtime, steps, launched, stopped, exitCodes, toldLines, interruptions, stopListeners }
 }
 
+const UNUSABLE_PLANNING_DIRECTORIES = [
+  {
+    fault: 'missing',
+    directory: () => path.join(temporaryDirectory(), 'no-such-planning-directory'),
+  },
+  {
+    fault: 'not a directory',
+    directory: () => {
+      const file = path.join(temporaryDirectory(), 'planning.md')
+      writeFileSync(file, '')
+      return file
+    },
+  },
+] as const
+
+function neverAnswers(address: string): Promise<void> {
+  return Promise.reject(new UnansweredWebApp(address, 2))
+}
+
 describe('announcementOf', () => {
-  it('announces pi agent, sandbox directory, fixture issues, target epic URL', () => {
+  it('returns the lines of a sandbox run with pi', () => {
     const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--port', '4952'])
     expect(announcementOf(plan, ['cross-repo-graph-linking', 'software-factory-ux'])).toStrictEqual(
       [
@@ -113,7 +132,7 @@ describe('announcementOf', () => {
     )
   })
 
-  it('says which of the three switches is real when the run is live', () => {
+  it('returns the lines of a live run', () => {
     expect(announcementOf(planOf(['--live']), ['software-factory-ux'])).toStrictEqual([
       `The factory is up at ${VITE_SERVED_ADDRESS}.`,
       'Agent: the agent you connect. You run `pnpm --silent agent-connect` beside this run.',
@@ -125,7 +144,7 @@ describe('announcementOf', () => {
     ])
   })
 
-  it('names the BFF address when the BFF serves the bundle the run built', () => {
+  it('returns the lines with the BFF address when the run serves the released bundle', () => {
     expect(
       announcementOf(planOf(['--live', '--release', '--port', '4952']), ['software-factory-ux']),
     ).toStrictEqual([
@@ -139,7 +158,7 @@ describe('announcementOf', () => {
     ])
   })
 
-  it('announces real PRDs alongside GitHub issues when pi runs standalone', () => {
+  it('returns the lines of a run with pi, the real PRDs and GitHub issues', () => {
     expect(announcementOf(planOf(SCRIPTED_REAL_GITHUB_RUN), [])).toStrictEqual([
       `The factory is up at ${VITE_SERVED_ADDRESS}.`,
       'Agent: pi, started by this run for testing.',
@@ -150,7 +169,7 @@ describe('announcementOf', () => {
     ])
   })
 
-  it('names the JSON issues file of the sandbox the run keeps', () => {
+  it('states the JSON issues file inside the named sandbox', () => {
     const sandboxDirectory = temporaryDirectory()
     const plan = planOf([...SCRIPTED_REAL_JSON_RUN, '--sandbox', sandboxDirectory])
     expect(announcementOf(plan, [])[3]).toBe(
@@ -158,17 +177,22 @@ describe('announcementOf', () => {
     )
   })
 
-  it('opens the first epic when the sandbox seeded no demo epic', () => {
-    const plan = planOf(['--live'])
-    expect(announcementOf(plan, ['eclair-filters', 'pr-architecture-diff-summaries'])[5]).toBe(
-      `Epic to open: ${VITE_SERVED_ADDRESS}epics/eclair-filters`,
-    )
-    expect(announcementOf(plan, [])[5]).toBe('No epic yet: create one in the app.')
+  it('states the address of the first epic when software-factory-ux does not exist', () => {
+    const lines = announcementOf(planOf(['--live']), [
+      'eclair-filters',
+      'pr-architecture-diff-summaries',
+    ])
+
+    expect(lines[5]).toBe(`Epic to open: ${VITE_SERVED_ADDRESS}epics/eclair-filters`)
+  })
+
+  it('states that there is no epic yet when there is none', () => {
+    expect(announcementOf(planOf(['--live']), [])[5]).toBe('No epic yet: create one in the app.')
   })
 })
 
 describe('epicDirectoriesIn', () => {
-  it('names the epic directories an artifacts directory holds', () => {
+  it('returns the epic directories in alphabetical order without the files', () => {
     const artifactsDirectory = temporaryDirectory()
     mkdirSync(path.join(artifactsDirectory, 'zulu-epic'))
     mkdirSync(path.join(artifactsDirectory, 'alpha-epic'))
@@ -178,7 +202,7 @@ describe('epicDirectoriesIn', () => {
 })
 
 describe('runFactoryFull', () => {
-  it('seeds the sandbox, starts the BFF, serves the sources, then starts the agent', async () => {
+  it('seeds the sandbox before it starts the BFF, the web app and the agent', async () => {
     const recording = recordingRuntime(['software-factory-ux'])
     await runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     expect(recording.steps).toStrictEqual([
@@ -191,7 +215,7 @@ describe('runFactoryFull', () => {
     ])
   })
 
-  it('serves the sources without compiling the app first', async () => {
+  it('does not build the web app when the run serves the sources', async () => {
     const recording = recordingRuntime([])
     await runFactoryFull({ argv: SCRIPTED_REAL_GITHUB_RUN, runtime: recording.runtime })
     expect(recording.steps).toStrictEqual([
@@ -203,7 +227,7 @@ describe('runFactoryFull', () => {
     ])
   })
 
-  it('compiles the app before the BFF when the run serves the released bundle', async () => {
+  it('builds the web app before it starts the BFF when the run serves the released bundle', async () => {
     const recording = recordingRuntime([])
     await runFactoryFull({
       argv: [...SCRIPTED_REAL_GITHUB_RUN, '--release'],
@@ -217,7 +241,7 @@ describe('runFactoryFull', () => {
     ])
   })
 
-  it("starts no agent of its own when the run connects the person's own agent", async () => {
+  it('starts no agent for a --live run', async () => {
     const recording = recordingRuntime([])
     await runFactoryFull({ argv: ['--live', '--port', '4952'], runtime: recording.runtime })
     expect(recording.launched.map((command) => command.entrypoint)).toStrictEqual([
@@ -226,7 +250,7 @@ describe('runFactoryFull', () => {
     ])
   })
 
-  it('tells the person the address of the Vite that serves the sources', async () => {
+  it('prints the announcement of the run', async () => {
     const recording = recordingRuntime(['software-factory-ux'])
     await runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     expect(recording.toldLines).toStrictEqual([
@@ -241,94 +265,98 @@ describe('runFactoryFull', () => {
     ])
   })
 
-  it('stops the agent, the Vite that served the sources, then the BFF on interrupt', async () => {
+  it('stops the agent, the web app and the BFF in that order on an interrupt', async () => {
     const recording = recordingRuntime(['software-factory-ux'])
     await runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     recording.interruptions[0]?.()
     expect(recording.stopped).toStrictEqual(['mock-agent.ts', 'vite.js', 'main.ts'])
   })
 
-  it('stops only the BFF when a run that connects its own agent is interrupted', async () => {
+  it('stops only the BFF on an interrupt of a --live --release run', async () => {
     const recording = recordingRuntime(['software-factory-ux'])
     await runFactoryFull({ argv: ['--live', '--release'], runtime: recording.runtime })
     recording.interruptions[0]?.()
     expect(recording.stopped).toStrictEqual(['main.ts'])
   })
 
-  it('stops agent exiting with failure code when BFF process stops', async () => {
+  it('stops the agent, the web app and the BFF when the BFF stops', async () => {
     const recording = recordingRuntime(['software-factory-ux'])
     await runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
     recording.stopListeners[0]?.(1)
     expect(recording.stopped).toStrictEqual(['mock-agent.ts', 'vite.js', 'main.ts'])
+  })
+
+  it('finishes with the exit code of the BFF that stopped', async () => {
+    const recording = recordingRuntime(['software-factory-ux'])
+    await runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime: recording.runtime })
+    recording.stopListeners[0]?.(1)
     expect(recording.exitCodes).toStrictEqual([1])
   })
 
-  it('stops the BFF when the page never answers', async () => {
-    const stopped: string[] = []
-    const steps: string[] = []
-    const runtime = {
-      buildWebApp: () => undefined,
-      seedSandbox: () => undefined,
-      epicSlugsIn: () => [],
-      launch: (command: RecordedCommand) => ({
-        stop: () => {
-          stopped.push(path.basename(command.entrypoint))
-        },
-        whenStopped: () => undefined,
+  it('throws UnansweredWebApp when the page never answers', async () => {
+    const recording = recordingRuntime([])
+    await expect(
+      runFactoryFull({
+        argv: SCRIPTED_SANDBOX_JSON_RUN,
+        runtime: { ...recording.runtime, waitUntilWebAppAnswers: neverAnswers },
       }),
-      waitUntilWebAppAnswers: (address: string) => {
-        steps.push(`wait for ${address}`)
-        return Promise.reject(new UnansweredWebApp(address, 2))
-      },
-      onInterrupt: () => undefined,
-      finishWith: () => undefined,
-      tell: () => undefined,
-    }
-    await expect(runFactoryFull({ argv: SCRIPTED_SANDBOX_JSON_RUN, runtime })).rejects.toThrow(
-      UnansweredWebApp,
-    )
-    expect(stopped).toStrictEqual(['vite.js', 'main.ts'])
-    expect(steps).toStrictEqual([`wait for ${VITE_SERVED_ADDRESS}`])
+    ).rejects.toThrow(new UnansweredWebApp(VITE_SERVED_ADDRESS, 2))
   })
 
-  it('refuses to start a run that names no switch, before it builds anything', async () => {
+  it('stops the web app and the BFF when the page never answers', async () => {
+    const recording = recordingRuntime([])
+    await expect(
+      runFactoryFull({
+        argv: SCRIPTED_SANDBOX_JSON_RUN,
+        runtime: { ...recording.runtime, waitUntilWebAppAnswers: neverAnswers },
+      }),
+    ).rejects.toThrow(UnansweredWebApp)
+    expect(recording.stopped).toStrictEqual(['vite.js', 'main.ts'])
+  })
+
+  it('throws MissingRunShape for a run without switches', async () => {
     const recording = recordingRuntime([])
     await expect(runFactoryFull({ argv: [], runtime: recording.runtime })).rejects.toThrow(
       new MissingRunShape(),
     )
-    expect(recording.steps).toStrictEqual([])
   })
 
-  it('refuses, in one sentence, a planning directory that is not there, before it starts anything', async () => {
-    const missing = path.join(temporaryDirectory(), 'no-such-planning-directory')
+  it('starts nothing for a run without switches', async () => {
     const recording = recordingRuntime([])
-    const refusal = runFactoryFull({
-      argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', missing],
-      runtime: recording.runtime,
-    })
-    await expect(refusal).rejects.toThrow(UnusablePlanningDirectory)
-    await expect(refusal).rejects.toThrow(
-      `The planning directory ${missing} is not there, so point --artifacts-dir at the folder that holds the epics.`,
+    await expect(runFactoryFull({ argv: [], runtime: recording.runtime })).rejects.toThrow(
+      MissingRunShape,
     )
     expect(recording.steps).toStrictEqual([])
   })
 
-  it('refuses, in one sentence, a planning directory that is a file', async () => {
-    const file = path.join(temporaryDirectory(), 'planning.md')
-    writeFileSync(file, '')
-    const recording = recordingRuntime([])
-    const refusal = runFactoryFull({
-      argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', file],
-      runtime: recording.runtime,
-    })
-    await expect(refusal).rejects.toThrow(UnusablePlanningDirectory)
-    await expect(refusal).rejects.toThrow(
-      `The planning directory ${file} is a file, not a folder, so point --artifacts-dir at the folder that holds the epics.`,
-    )
-    expect(recording.steps).toStrictEqual([])
-  })
+  it.each(UNUSABLE_PLANNING_DIRECTORIES)(
+    'throws UnusablePlanningDirectory when the planning directory is $fault',
+    async ({ fault, directory }) => {
+      const planningDirectory = directory()
+      await expect(
+        runFactoryFull({
+          argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', planningDirectory],
+          runtime: recordingRuntime([]).runtime,
+        }),
+      ).rejects.toThrow(new UnusablePlanningDirectory(planningDirectory, fault))
+    },
+  )
 
-  it('starts a run whose planning directory exists and holds no epic yet', async () => {
+  it.each(UNUSABLE_PLANNING_DIRECTORIES)(
+    'starts nothing when the planning directory is $fault',
+    async ({ directory }) => {
+      const recording = recordingRuntime([])
+      await expect(
+        runFactoryFull({
+          argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', directory()],
+          runtime: recording.runtime,
+        }),
+      ).rejects.toThrow(UnusablePlanningDirectory)
+      expect(recording.steps).toStrictEqual([])
+    },
+  )
+
+  it('starts a run whose planning directory has no epic yet', async () => {
     const empty = temporaryDirectory()
     const recording = recordingRuntime([])
     await runFactoryFull({

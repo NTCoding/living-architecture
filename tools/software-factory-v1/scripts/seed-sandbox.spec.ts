@@ -18,8 +18,13 @@ function temporaryDirectory(): string {
   return mkdtempSync(path.join(tmpdir(), 'sf-seed-sandbox-'))
 }
 
+function seededTelemetry(): MastraSqliteTelemetryLoader {
+  const { telemetryDatabasePath } = seedSandboxIn(temporaryDirectory())
+  return new MastraSqliteTelemetryLoader(new MastraSqliteClient(telemetryDatabasePath))
+}
+
 describe('sandboxPathsIn', () => {
-  it('resolves all sandbox file paths inside the given root directory', () => {
+  it('returns the sandbox paths inside the given directory', () => {
     const sandboxDirectory = path.join(tmpdir(), 'sf-sandbox-option')
     expect(sandboxPathsIn(sandboxDirectory)).toStrictEqual({
       factoryDirectory: path.join(sandboxDirectory, '.factory'),
@@ -31,24 +36,24 @@ describe('sandboxPathsIn', () => {
 })
 
 describe('sandboxDirectoryOf', () => {
-  it('reads the directory a run names', () => {
+  it('returns the directory in --sandbox', () => {
     const namedSandboxDirectory = path.join(tmpdir(), 'sf-sandbox-option')
     expect(sandboxDirectoryOf(['--port', '4958', '--sandbox', namedSandboxDirectory])).toBe(
       namedSandboxDirectory,
     )
   })
 
-  it('keeps the fixed sandbox of the repository when the run names none', () => {
+  it('returns the sandbox of the repository without --sandbox', () => {
     expect(sandboxDirectoryOf([])).toBe(SANDBOX_DIRECTORY)
   })
 
-  it('refuses a sandbox flag left without a directory', () => {
+  it('throws MissingSandboxDirectoryValue when --sandbox has no value', () => {
     expect(() => sandboxDirectoryOf(['--sandbox'])).toThrow(new MissingSandboxDirectoryValue())
   })
 })
 
 describe('seedSandboxIn', () => {
-  it('creates sandbox artifacts directory, telemetry database, with fixture issues file', () => {
+  it('creates the artifacts directory, the telemetry database and the issues file', () => {
     const sandboxDirectory = temporaryDirectory()
     const seeded = seedSandboxIn(sandboxDirectory)
     expect(existsSync(seeded.artifactsDirectory)).toBe(true)
@@ -56,25 +61,28 @@ describe('seedSandboxIn', () => {
     expect(existsSync(seeded.issuesFilePath)).toBe(true)
   })
 
-  it('seeds what the agents of the run on issue 409 did', async () => {
-    const seeded = seedSandboxIn(temporaryDirectory())
-    const telemetry = new MastraSqliteTelemetryLoader(
-      new MastraSqliteClient(seeded.telemetryDatabasePath),
-    )
-
-    const { spansAndTokens } = await telemetry.loadRunSpansAndTokens('issue-409-1')
-    const { toolCalls } = await telemetry.loadRunToolCalls('issue-409-1')
-    const { transcripts } = await telemetry.loadRunTranscripts('issue-409-1')
+  it('seeds the token total of the run on issue 409', async () => {
+    const { spansAndTokens } = await seededTelemetry().loadRunSpansAndTokens('issue-409-1')
 
     expect(spansAndTokens?.totalTokens).toBe(56_000)
+  })
+
+  it('seeds the tool calls of the run on issue 409', async () => {
+    const { toolCalls } = await seededTelemetry().loadRunToolCalls('issue-409-1')
+
     expect(toolCalls?.totalCalls).toBe(3)
+  })
+
+  it('seeds the messages of the agents in the run on issue 409', async () => {
+    const { transcripts } = await seededTelemetry().loadRunTranscripts('issue-409-1')
+
     expect(transcripts?.messages.map((message) => message.agentId)).toStrictEqual([
       'code-review',
       'implementer',
     ])
   })
 
-  it('seeds the directory from scratch, so no epic of an earlier sandbox is left behind', () => {
+  it('removes an epic that an earlier sandbox left in the directory', () => {
     const sandboxDirectory = temporaryDirectory()
     const strayEpicPath = path.join(sandboxPathsIn(sandboxDirectory).artifactsDirectory, 'stray')
     mkdirSync(path.dirname(strayEpicPath), { recursive: true })

@@ -48,7 +48,7 @@ function documentOf(
 }
 
 describe('approvedArtefactsBefore', () => {
-  it('holds nothing for the stage the epic opens on', () => {
+  it('returns nothing for problem-definition', () => {
     expect(
       approvedArtefactsBefore({
         stage: 'problem-definition',
@@ -58,7 +58,7 @@ describe('approvedArtefactsBefore', () => {
     ).toStrictEqual([])
   })
 
-  it('hands the agent the approved documents of every stage before it, in order', () => {
+  it('returns the approved documents of the earlier stages in stage order', () => {
     expect(
       approvedArtefactsBefore({
         stage: 'prd',
@@ -91,7 +91,7 @@ describe('approvedArtefactsBefore', () => {
     ).toStrictEqual([{ documentType: 'problem-definition', markdown: '# problem-definition\n' }])
   })
 
-  it('holds nothing for a stage the rail does not name', () => {
+  it('returns nothing for a stage that is not on the rail', () => {
     expect(
       approvedArtefactsBefore({
         stage: 'prd',
@@ -101,7 +101,7 @@ describe('approvedArtefactsBefore', () => {
     ).toStrictEqual([])
   })
 
-  it('holds nothing for a stage whose document is missing from the workspace', () => {
+  it('returns nothing for a workspace without documents', () => {
     expect(
       approvedArtefactsBefore({
         stage: 'prd',

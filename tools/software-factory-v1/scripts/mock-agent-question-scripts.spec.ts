@@ -15,7 +15,6 @@ const STAGES_THAT_ASK: readonly PlanningStage[] = [
   'dogfooding',
   'delivery-planning',
 ]
-const STAGES_THAT_ASK_NOTHING: readonly PlanningStage[] = ['task-creation', 'planning-complete']
 const FIRST_STAGE: PlanningStage = 'problem-definition'
 const QUOTE = 'a phrase the person wrote'
 // An opening question is asked before the agent has read any answer, so it cannot lean on one.
@@ -101,32 +100,30 @@ function unshownGroups(): readonly string[] {
 }
 
 describe('stageQuestionScript opening questions', () => {
-  it('asks four opening questions on every stage that asks', () => {
+  it('has four opening questions for every stage that asks', () => {
     expect(STAGES_THAT_ASK.map((stage) => askingScript(stage).opening.length)).toStrictEqual(
       STAGES_THAT_ASK.map(() => 4),
     )
   })
 
-  it('asks all four opening questions in round one', () => {
+  it('puts every opening question in round 1', () => {
     const rounds = STAGES_THAT_ASK.flatMap((stage) =>
       askingScript(stage).opening.map((question) => question.round),
     )
     expect(rounds.every((round) => round === OPENING_ROUND)).toBe(true)
   })
 
-  it('gives every opening question an id of its own that ends in a question mark', () => {
-    for (const stage of STAGES_THAT_ASK) {
-      const ids = askingScript(stage).opening.map((question) => question.id)
-      expect(new Set(ids).size).toBe(ids.length)
-      expect(
-        askingScript(stage)
-          .opening.filter((question) => !question.question.endsWith('?'))
-          .map((question) => question.id),
-      ).toStrictEqual([])
-    }
+  it.each(STAGES_THAT_ASK)('gives every opening question of %s an ID of its own', (stage) => {
+    const ids = askingScript(stage).opening.map((question) => question.id)
+
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('says why the stage asks each of its four questions', () => {
+  it('ends every opening question with a question mark', () => {
+    expect(openingQuestions().filter((asked) => !asked.question.endsWith('?'))).toStrictEqual([])
+  })
+
+  it('gives every opening question a reason', () => {
     const unanswered = STAGES_THAT_ASK.flatMap((stage) =>
       askingScript(stage)
         .opening.filter(
@@ -137,37 +134,40 @@ describe('stageQuestionScript opening questions', () => {
     expect(unanswered).toStrictEqual([])
   })
 
-  it('asks nothing on the stages that end the flow', () => {
-    expect(
-      STAGES_THAT_ASK_NOTHING.filter((stage) => stageQuestionScript(stage).asks),
-    ).toStrictEqual([])
+  it('asks questions on every stage up to delivery-planning', () => {
+    expect(PLANNING_STAGES.filter((stage) => stageQuestionScript(stage).asks)).toStrictEqual([
+      ...STAGES_THAT_ASK,
+    ])
   })
 
-  it('covers every stage of the flow with one of the two shapes', () => {
-    expect([...STAGES_THAT_ASK, ...STAGES_THAT_ASK_NOTHING]).toStrictEqual([...PLANNING_STAGES])
+  it('asks nothing on task-creation or planning-complete', () => {
+    expect(PLANNING_STAGES.filter((stage) => !stageQuestionScript(stage).asks)).toStrictEqual([
+      'task-creation',
+      'planning-complete',
+    ])
   })
 })
 
 describe('stageQuestionScript firstAttempt', () => {
-  it('makes its first attempt on every stage that reads a document the stage before wrote', () => {
+  it('has a first attempt for every stage after problem-definition', () => {
     const withoutAttempt = STAGES_THAT_ASK.filter((stage) => stage !== FIRST_STAGE).filter(
       (stage) => askingScript(stage).firstAttempt === undefined,
     )
     expect(withoutAttempt).toStrictEqual([])
   })
 
-  it('makes no first attempt on the first stage, which has no document before it', () => {
+  it('has no first attempt for problem-definition', () => {
     expect(askingScript(FIRST_STAGE).firstAttempt).toBeUndefined()
   })
 
-  it('quotes the document before it in the title of every attempt', () => {
+  it('quotes the given phrase in the title of every first attempt', () => {
     const unquoted = STAGES_THAT_ASK.filter((stage) => stage !== FIRST_STAGE).filter(
       (stage) => !firstAttemptOf(stage).title(QUOTE).includes(QUOTE),
     )
     expect(unquoted).toStrictEqual([])
   })
 
-  it('gives every attempt at least one line to show', () => {
+  it('has at least one line in every first attempt', () => {
     const empty = STAGES_THAT_ASK.filter((stage) => stage !== FIRST_STAGE).filter(
       (stage) => firstAttemptOf(stage).lines.length === 0,
     )
@@ -176,11 +176,11 @@ describe('stageQuestionScript firstAttempt', () => {
 })
 
 describe('stageQuestionScript question references', () => {
-  it('names the group a question points at, rather than a group the card never shows', () => {
+  it('points only at a group of things that the card shows', () => {
     expect(unshownGroups()).toStrictEqual([])
   })
 
-  it('points at nothing on a stage that shows no first attempt', () => {
+  it('does not point at anything on a stage without a first attempt', () => {
     const stagesWithoutAttempt = STAGES_THAT_ASK.filter(
       (stage) => askingScript(stage).firstAttempt === undefined,
     )
@@ -192,7 +192,7 @@ describe('stageQuestionScript question references', () => {
     expect(pointing).toStrictEqual([])
   })
 
-  it('does not send a question back to an answer the person has not written yet', () => {
+  it('does not refer to an earlier answer in an opening question', () => {
     const leaning = openingQuestions()
       .filter((asked) => REFERS_TO_AN_EARLIER_ANSWER.test(asked.question))
       .map((asked) => `${asked.stage}: ${asked.question}`)
@@ -201,7 +201,7 @@ describe('stageQuestionScript question references', () => {
 })
 
 describe('stageQuestionScript followUps', () => {
-  it('follows up on a question its stage asked in the opening round', () => {
+  it('follows up only on an opening question of the same stage', () => {
     const orphaned = STAGES_THAT_ASK.flatMap((stage) => {
       const script = askingScript(stage)
       const asked = script.opening.map((question) => question.id)
@@ -212,7 +212,7 @@ describe('stageQuestionScript followUps', () => {
     expect(orphaned).toStrictEqual([])
   })
 
-  it('quotes the answer it follows up on', () => {
+  it('quotes the answer in every follow-up', () => {
     const unquoted = STAGES_THAT_ASK.flatMap((stage) =>
       askingScript(stage)
         .followUps.filter((followUp) => !followUp.ask(QUOTE).includes(QUOTE))
@@ -221,7 +221,7 @@ describe('stageQuestionScript followUps', () => {
     expect(unquoted).toStrictEqual([])
   })
 
-  it('gives every follow-up an id of its own', () => {
+  it('gives every follow-up of a stage an ID of its own', () => {
     const duplicated = STAGES_THAT_ASK.filter((stage) => {
       const ids = askingScript(stage).followUps.map((followUp) => followUp.id)
       return new Set(ids).size !== ids.length

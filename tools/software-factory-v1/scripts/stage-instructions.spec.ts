@@ -28,6 +28,28 @@ function instructionsDirectoryHolding(files: Readonly<Record<string, string>>): 
   return directory
 }
 
+function objectivesOfAFileWithStatusLines(): string | undefined {
+  const directory = instructionsDirectoryHolding({
+    'problem-definition.md': [
+      '# problem-definition',
+      '',
+      'Write the file with this structure:',
+      '',
+      '```markdown',
+      '# Problem Definition: <title>',
+      '',
+      '**Status:** Draft',
+      '```',
+      '',
+      '## Completion rule',
+      '',
+      '1. `problem-definition.md` exists',
+      '2. its header contains `**Status:** Approved`',
+    ].join('\n'),
+  })
+  return stageInstructionsOf('problem-definition', directory)?.objectives
+}
+
 describe('stageInstructionsOf', () => {
   it('reads the objectives of problem definition from its stage file', () => {
     const directory = instructionsDirectoryHolding({
@@ -61,34 +83,16 @@ describe('stageInstructionsOf', () => {
     )
   })
 
-  it('hands the model no status line of the maintainer workflow to copy into its draft', () => {
-    const directory = instructionsDirectoryHolding({
-      'problem-definition.md': [
-        '# problem-definition',
-        '',
-        'Write the file with this structure:',
-        '',
-        '```markdown',
-        '# Problem Definition: <title>',
-        '',
-        '**Status:** Draft',
-        '```',
-        '',
-        '## Completion rule',
-        '',
-        '1. `problem-definition.md` exists',
-        '2. its header contains `**Status:** Approved`',
-      ].join('\n'),
-    })
-
-    const instructions = stageInstructionsOf('problem-definition', directory)
-
-    expect(instructions?.objectives).not.toContain('**Status:**')
-    expect(instructions?.objectives).toContain('# Problem Definition: <title>')
-    expect(instructions?.objectives).toContain('1. `problem-definition.md` exists')
+  it('leaves the status lines out of the objectives', () => {
+    expect(objectivesOfAFileWithStatusLines()).not.toContain('**Status:**')
   })
 
-  it('tells the model in the objectives that the page owns the status, not the document', () => {
+  it('keeps the lines beside a status line in the objectives', () => {
+    expect(objectivesOfAFileWithStatusLines()).toContain('# Problem Definition: <title>')
+    expect(objectivesOfAFileWithStatusLines()).toContain('1. `problem-definition.md` exists')
+  })
+
+  it('states in the objectives that the page owns the status of the document', () => {
     const directory = instructionsDirectoryHolding({
       'problem-definition.md': '# problem-definition',
     })
@@ -98,7 +102,7 @@ describe('stageInstructionsOf', () => {
     )
   })
 
-  it('hands the model no status line from the approval checks either', () => {
+  it('leaves the status line out of the approval checks', () => {
     const directory = instructionsDirectoryHolding({
       'prd-drafting.md': '# prd-drafting',
       'prd-approval.md': '# prd-approval\n\n**Status:** Approved\n',
@@ -107,14 +111,14 @@ describe('stageInstructionsOf', () => {
     expect(stageInstructionsOf('prd', directory)?.approvalChecks).toBe('# prd-approval\n\n')
   })
 
-  it.each(STAGES_THAT_ASK)('hands %s no status line from the objectives it keeps', (stage) => {
+  it.each(STAGES_THAT_ASK)('returns the objectives of %s without a status line', (stage) => {
     expect(stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.objectives).not.toContain(
       '**Status:**',
     )
   })
 
   it.each(STAGES_WITH_APPROVAL_CHECKS)(
-    'hands %s no status line from the approval checks it keeps',
+    'returns the approval checks of %s without a status line',
     (stage) => {
       expect(
         stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.approvalChecks,
@@ -122,36 +126,36 @@ describe('stageInstructionsOf', () => {
     },
   )
 
-  it.each(STAGES_THAT_ASK)('reads objectives for %s from the stage files it keeps', (stage) => {
+  it.each(STAGES_THAT_ASK)('returns the objectives of %s from its stage file', (stage) => {
     expect(stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.objectives).toMatch(/^# /u)
   })
 
-  it.each(STAGES_THAT_ASK_NOTHING)('asks nothing, so it holds no objectives for %s', (stage) => {
+  it.each(STAGES_THAT_ASK_NOTHING)('returns undefined for %s', (stage) => {
     expect(stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)).toBeUndefined()
   })
 
-  it('reads the approval checks of every stage that has a separate approval file', () => {
-    expect(stageInstructionsOf('prd', STAGE_INSTRUCTIONS_DIRECTORY)?.approvalChecks).toContain(
-      '## Approval checks',
-    )
-    expect(
-      stageInstructionsOf('architecture', STAGE_INSTRUCTIONS_DIRECTORY)?.approvalChecks,
-    ).toContain('## Approval checks')
-  })
+  it.each(STAGES_WITH_APPROVAL_CHECKS)(
+    'returns the approval checks of %s from its approval file',
+    (stage) => {
+      expect(stageInstructionsOf(stage, STAGE_INSTRUCTIONS_DIRECTORY)?.approvalChecks).toContain(
+        '## Approval checks',
+      )
+    },
+  )
 
-  it('has no approval checks for a stage whose instruction file already ends in an approval', () => {
+  it('returns no approval checks for delivery-planning', () => {
     expect(
       stageInstructionsOf('delivery-planning', STAGE_INSTRUCTIONS_DIRECTORY)?.approvalChecks,
     ).toBeUndefined()
   })
 
-  it('fails when the objectives file it was told to read is not there', () => {
+  it('throws an error about problem-definition.md when that file does not exist', () => {
     expect(() => stageInstructionsOf('problem-definition', tmpdir())).toThrow(
       /problem-definition\.md/u,
     )
   })
 
-  it('fails when the approval file it was told to read is not there', () => {
+  it('throws an error about prd-approval.md when that file does not exist', () => {
     const directory = instructionsDirectoryHolding({ 'prd-drafting.md': '# prd-drafting\n' })
 
     expect(() => stageInstructionsOf('prd', directory)).toThrow(/prd-approval\.md/u)
@@ -159,11 +163,11 @@ describe('stageInstructionsOf', () => {
 })
 
 describe('stageHasStageFile', () => {
-  it.each(STAGES_THAT_ASK)('says the workflow writes %s a stage file', (stage) => {
+  it.each(STAGES_THAT_ASK)('returns true for %s', (stage) => {
     expect(stageHasStageFile(stage)).toBe(true)
   })
 
-  it.each(STAGES_THAT_ASK_NOTHING)('says the workflow writes %s no stage file', (stage) => {
+  it.each(STAGES_THAT_ASK_NOTHING)('returns false for %s', (stage) => {
     expect(stageHasStageFile(stage)).toBe(false)
   })
 })

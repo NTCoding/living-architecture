@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import path from 'node:path'
 import type { PlanningStage } from '@software-factory/planning-published-language'
-import type { StageQuestionCli } from './ai-cli-stage-question-answering'
 import { StageThatAsksNothing } from './scripted-stage-writing'
 import { StageWithoutObjectives, type StageAnswering } from './model-stage-writing'
 import {
@@ -15,9 +14,9 @@ import type {
   StageDraftBriefing,
   StageFollowUpBriefing,
   StageQuestionBriefing,
+  StageWriting,
 } from './stage-writing'
 
-const OPENING_ROUND = 1
 const CLI_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI'
 const CLI_ARGS_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI_ARGS'
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..')
@@ -61,6 +60,15 @@ const MODEL_ANSWER = {
     { id: 'why', question: 'What does it cost them?', why: 'The draft names the impact.' },
   ],
 }
+
+const MODEL_FOLLOW_UPS = {
+  questions: [
+    { id: 'who-signs-off', question: 'Who signs off?', why: 'The draft names them.' },
+    { id: 'what-worst', question: 'What is the worst that happens?', why: 'The draft sizes it.' },
+  ],
+}
+
+const ASSISTANT_THAT_WRITES_MODEL_ANSWER = `process.stdin.resume().on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(MODEL_ANSWER))}))`
 
 function briefing(overrides: Partial<StageQuestionBriefing> = {}): StageQuestionBriefing {
   return {
@@ -119,35 +127,40 @@ function followUpBriefing(overrides: Partial<StageFollowUpBriefing> = {}): Stage
   }
 }
 
-function answeringOnlyWith(answered: StageAnswering): {
-  readonly answering: (cli: StageQuestionCli) => StageAnswering
+interface WritingWithAssistant {
+  readonly writing: StageWriting
   readonly askedCommands: readonly string[]
-} {
+}
+
+function writingWithAssistant(
+  answered: StageAnswering,
+  input: {
+    readonly environment?: Readonly<Record<string, string>>
+    readonly repositoryPaths?: RepositoryPaths
+  } = {},
+): WritingWithAssistant {
   const askedCommands: string[] = []
   return {
     askedCommands,
-    answering: (cli) => {
-      askedCommands.push(cli.command)
-      return answered
-    },
+    writing: stageWritingOf({
+      environment: input.environment ?? { [CLI_VARIABLE]: 'pi' },
+      cliAnswering: (cli) => {
+        askedCommands.push(cli.command)
+        return answered
+      },
+      repositoryPaths: input.repositoryPaths ?? REPOSITORY_PATHS,
+    }),
   }
 }
 
-describe('stageWritingOf', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
-  it('opens on the scripted stand-in when the run names no assistant, so no seed or test needs one', async () => {
-    const settings = answeringOnlyWith(answeringQuestionsWith(MODEL_ANSWER))
-
-    const questions = await stageWritingOf({
+describe('stageWritingOf without an assistant in the environment', () => {
+  it('returns the scripted opening questions', async () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER), {
       environment: {},
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).openingQuestions(briefing())
+    })
 
-    expect(settings.askedCommands).toStrictEqual([])
+    const questions = await writing.openingQuestions(briefing())
+
     expect(questions.map((question) => question.id)).toStrictEqual([
       'q-who',
       'q-what',
@@ -156,178 +169,144 @@ describe('stageWritingOf', () => {
     ])
   })
 
-  it('has the assistant write problem definition when the run names one', async () => {
-    const settings = answeringOnlyWith(answeringQuestionsWith(MODEL_ANSWER))
-
-    const questions = await stageWritingOf({
-      environment: { [CLI_VARIABLE]: 'pi' },
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).openingQuestions(briefing())
-
-    expect(settings.askedCommands).toStrictEqual(['pi'])
-    expect(questions.map((question) => question.id)).toStrictEqual(['who', 'what', 'when', 'why'])
-    expect(questions.map((question) => question.round)).toStrictEqual([
-      OPENING_ROUND,
-      OPENING_ROUND,
-      OPENING_ROUND,
-      OPENING_ROUND,
-    ])
-  })
-
-  it('keeps the scripted stand-in for the stage the workflow writes no stage file for', async () => {
-    const settings = answeringOnlyWith(answeringQuestionsWith(MODEL_ANSWER))
-
-    await expect(
-      stageWritingOf({
-        environment: { [CLI_VARIABLE]: 'pi' },
-        cliAnswering: settings.answering,
-        repositoryPaths: REPOSITORY_PATHS,
-      }).openingQuestions(briefing({ stage: 'task-creation', objectives: undefined })),
-    ).rejects.toThrow(StageThatAsksNothing)
-  })
-
-  it('has the assistant write the follow-ups when the run names one', async () => {
-    const settings = answeringOnlyWith(
-      answeringQuestionsWith({
-        questions: [
-          { id: 'who-signs-off', question: 'Who signs off?', why: 'The draft names them.' },
-          {
-            id: 'what-worst',
-            question: 'What is the worst that happens?',
-            why: 'The draft sizes it.',
-          },
-        ],
-      }),
-    )
-
-    const questions = await stageWritingOf({
-      environment: { [CLI_VARIABLE]: 'pi' },
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).followUpQuestions(followUpBriefing())
-
-    expect(settings.askedCommands).toStrictEqual(['pi'])
-    expect(questions.map((question) => question.id)).toStrictEqual(['who-signs-off', 'what-worst'])
-    expect(questions.map((question) => question.round)).toStrictEqual([2, 2])
-  })
-
-  it('keeps the scripted follow-ups for the stage the workflow writes no stage file for', async () => {
-    const settings = answeringOnlyWith(answeringQuestionsWith(MODEL_ANSWER))
-
-    const questions = await stageWritingOf({
-      environment: { [CLI_VARIABLE]: 'pi' },
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).followUpQuestions(followUpBriefing({ stage: 'planning-complete', objectives: undefined }))
-
-    expect(questions).toStrictEqual([])
-  })
-
-  it('has the assistant write the delivery plan when the run names one', async () => {
-    const draft = [
-      '# A board nobody can read',
-      '',
-      '### M1: The badge',
-      '',
-      '#### D1.1: Show the waiting epic',
-      '',
-    ].join('\n')
-    const settings = answeringOnlyWith(answeringDocumentWith(draft))
-
-    const written = await stageWritingOf({
-      environment: { [CLI_VARIABLE]: 'pi' },
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).stageDraft(planBriefing())
-
-    expect(settings.askedCommands).toStrictEqual(['pi'])
-    expect(written).toBe(draft)
-  })
-
-  it('has the assistant write the draft of every stage the workflow writes a stage file for', async () => {
-    for (const stage of STAGES_WITH_A_STAGE_FILE) {
-      const settings = answeringOnlyWith(answeringDocumentWith(draftOf(stage)))
-      const briefingForStage = planBriefing({ stage, answeredQuestions: [] })
-
-      await stageWritingOf({
-        environment: { [CLI_VARIABLE]: 'pi' },
-        cliAnswering: settings.answering,
-        repositoryPaths: REPOSITORY_PATHS,
-      }).stageDraft(briefingForStage)
-
-      expect(settings.askedCommands).toStrictEqual(['pi'])
-    }
-  })
-
-  it('refuses to write a stage with a stage file whose briefing carries no objectives', async () => {
-    const settings = answeringOnlyWith(answeringDocumentWith(draftOf('problem-definition')))
-    const briefingWithoutObjectives = planBriefing({
-      stage: 'problem-definition',
-      objectives: undefined,
+  it('asks no assistant for the opening questions', async () => {
+    const { writing, askedCommands } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER), {
+      environment: {},
     })
 
+    await writing.openingQuestions(briefing())
+
+    expect(askedCommands).toStrictEqual([])
+  })
+
+  it('returns the scripted follow-ups', async () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER), {
+      environment: {},
+    })
+
+    const questions = await writing.followUpQuestions(followUpBriefing())
+
+    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-signs-off'])
+  })
+
+  it('returns the scripted draft', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith('# nothing'), {
+      environment: {},
+    })
+
+    expect(await writing.stageDraft(planBriefing())).toContain('### M1: The waiting state')
+  })
+})
+
+describe('stageWritingOf with the assistant pi in the environment', () => {
+  it('returns the opening questions that pi wrote', async () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER))
+
+    const questions = await writing.openingQuestions(briefing())
+
+    expect(questions).toStrictEqual(
+      MODEL_ANSWER.questions.map((question) => ({ ...question, round: 1 })),
+    )
+  })
+
+  it('asks pi once for the opening questions', async () => {
+    const { writing, askedCommands } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER))
+
+    await writing.openingQuestions(briefing())
+
+    expect(askedCommands).toStrictEqual(['pi'])
+  })
+
+  it('returns the follow-ups that pi wrote', async () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_FOLLOW_UPS))
+
+    const questions = await writing.followUpQuestions(followUpBriefing())
+
+    expect(questions).toStrictEqual(
+      MODEL_FOLLOW_UPS.questions.map((question) => ({ ...question, round: 2 })),
+    )
+  })
+
+  it('asks pi once for the follow-ups', async () => {
+    const { writing, askedCommands } = writingWithAssistant(
+      answeringQuestionsWith(MODEL_FOLLOW_UPS),
+    )
+
+    await writing.followUpQuestions(followUpBriefing())
+
+    expect(askedCommands).toStrictEqual(['pi'])
+  })
+
+  it('returns the delivery plan that pi wrote', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith(DELIVERY_PLAN_DRAFT))
+
+    expect(await writing.stageDraft(planBriefing())).toBe(DELIVERY_PLAN_DRAFT)
+  })
+
+  it.each(STAGES_WITH_A_STAGE_FILE)('asks pi once for the draft of %s', async (stage) => {
+    const { writing, askedCommands } = writingWithAssistant(answeringDocumentWith(draftOf(stage)))
+
+    await writing.stageDraft(planBriefing({ stage, answeredQuestions: [] }))
+
+    expect(askedCommands).toStrictEqual(['pi'])
+  })
+
+  it('throws StageWithoutObjectives for a briefing without objectives', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith(DOCUMENT_DRAFT))
+
     await expect(
-      stageWritingOf({
-        environment: { [CLI_VARIABLE]: 'pi' },
-        cliAnswering: settings.answering,
-        repositoryPaths: REPOSITORY_PATHS,
-      }).stageDraft(briefingWithoutObjectives),
+      writing.stageDraft(planBriefing({ stage: 'problem-definition', objectives: undefined })),
     ).rejects.toThrow(StageWithoutObjectives)
   })
 
-  it('leaves the stage without a stage file to the scripted stand-in, not to the assistant', async () => {
-    const settings = answeringOnlyWith(answeringDocumentWith('# nothing'))
-
-    const written = await stageWritingOf({
-      environment: { [CLI_VARIABLE]: 'pi' },
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).stageDraft(planBriefing({ stage: 'task-creation' }))
-
-    expect(written).toContain('# A board nobody can read')
-    expect(written).toContain('Two milestones, the waiting state and the badge.')
-    expect(written).not.toBe('# nothing')
-  })
-
-  it('refuses the assistant a draft that cites a record the repository does not have', async () => {
+  it('throws StageDraftCitesMissingPath for a draft that cites a missing record', async () => {
     const citingARecord = [
       DOCUMENT_DRAFT,
       'Deferred work is recorded at `project-memory/ideas/nobody-created-this/` and left there.',
       '',
     ].join('\n')
+    const { writing } = writingWithAssistant(answeringDocumentWith(citingARecord), {
+      repositoryPaths: repositoryPathsUnder(REPOSITORY_ROOT),
+    })
+
+    await expect(writing.stageDraft(planBriefing({ stage: 'problem-definition' }))).rejects.toThrow(
+      StageDraftCitesMissingPath,
+    )
+  })
+})
+
+describe('stageWritingOf with the assistant pi for a stage without a stage file', () => {
+  it('throws StageThatAsksNothing for the opening questions of task-creation', async () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER))
 
     await expect(
-      stageWritingOf({
-        environment: { [CLI_VARIABLE]: 'pi' },
-        cliAnswering: answeringOnlyWith(answeringDocumentWith(citingARecord)).answering,
-        repositoryPaths: repositoryPathsUnder(REPOSITORY_ROOT),
-      }).stageDraft(planBriefing({ stage: 'problem-definition' })),
-    ).rejects.toThrow(StageDraftCitesMissingPath)
+      writing.openingQuestions(briefing({ stage: 'task-creation', objectives: undefined })),
+    ).rejects.toThrow(StageThatAsksNothing)
   })
 
-  it('writes the stage draft from the scripted stand-in when the run names no assistant', async () => {
-    const settings = answeringOnlyWith(answeringDocumentWith('# nothing'))
+  it('returns no follow-ups for planning-complete', async () => {
+    const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER))
 
-    const written = await stageWritingOf({
-      environment: {},
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).stageDraft(planBriefing())
-
-    expect(written).toContain('### M1: The waiting state')
+    expect(
+      await writing.followUpQuestions(
+        followUpBriefing({ stage: 'planning-complete', objectives: undefined }),
+      ),
+    ).toStrictEqual([])
   })
 
-  it('follows up from the scripted stand-in when the run names no assistant', async () => {
-    const settings = answeringOnlyWith(answeringQuestionsWith(MODEL_ANSWER))
+  it('returns the scripted draft for task-creation', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith('# nothing'))
 
-    const questions = await stageWritingOf({
-      environment: {},
-      cliAnswering: settings.answering,
-      repositoryPaths: REPOSITORY_PATHS,
-    }).followUpQuestions(followUpBriefing())
+    const written = await writing.stageDraft(planBriefing({ stage: 'task-creation' }))
 
-    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-signs-off'])
+    expect(written).toContain('# A board nobody can read')
+    expect(written).toContain('Two milestones, the waiting state and the badge.')
+  })
+
+  it('does not return the draft of the assistant for task-creation', async () => {
+    const { writing } = writingWithAssistant(answeringDocumentWith('# nothing'))
+
+    expect(await writing.stageDraft(planBriefing({ stage: 'task-creation' }))).not.toBe('# nothing')
   })
 })
 
@@ -336,7 +315,7 @@ describe('stageWritingFromEnvironment', () => {
     vi.unstubAllEnvs()
   })
 
-  it('opens on the scripted stand-in when this shell names no assistant', async () => {
+  it('returns the scripted opening questions when the shell names no assistant', async () => {
     vi.stubEnv(CLI_VARIABLE, '')
     vi.stubEnv(CLI_ARGS_VARIABLE, '')
 
@@ -350,10 +329,12 @@ describe('stageWritingFromEnvironment', () => {
     ])
   })
 
-  it('has the assistant this shell names write the questions', () => {
-    vi.stubEnv(CLI_VARIABLE, 'pi')
-    vi.stubEnv(CLI_ARGS_VARIABLE, '["--print"]')
+  it('returns the opening questions that the assistant in the shell wrote', async () => {
+    vi.stubEnv(CLI_VARIABLE, process.execPath)
+    vi.stubEnv(CLI_ARGS_VARIABLE, JSON.stringify(['-e', ASSISTANT_THAT_WRITES_MODEL_ANSWER]))
 
-    expect(stageWritingFromEnvironment().openingQuestions).toBeTypeOf('function')
+    const questions = await stageWritingFromEnvironment().openingQuestions(briefing())
+
+    expect(questions.map((question) => question.id)).toStrictEqual(['who', 'what', 'when', 'why'])
   })
 })

@@ -58,8 +58,14 @@ function closed(server: Server): Promise<void> {
   })
 }
 
+async function addressThatNeverAnswers(): Promise<string> {
+  const started = await startedServer()
+  await closed(started.server)
+  return started.address
+}
+
 describe('webAppCommandOf', () => {
-  it('serves the sources from Vite, proxied to the BFF this run listens on', () => {
+  it('returns the Vite command with the address of the BFF of this run', () => {
     const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--port', '4952'])
     expect(webAppCommandOf(plan)).toStrictEqual({
       entrypoint: VITE_ENTRYPOINT,
@@ -73,7 +79,7 @@ describe('webAppCommandOf', () => {
     })
   })
 
-  it('serves the sources on the page port the run names', () => {
+  it('passes the port in --web-port to Vite', () => {
     const plan = planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--port', '4952', '--web-port', '5181'])
     expect(webAppCommandOf(plan)?.args).toStrictEqual([
       '--port',
@@ -84,7 +90,7 @@ describe('webAppCommandOf', () => {
     ])
   })
 
-  it('starts no server when the BFF serves the bundle the run built', () => {
+  it('returns undefined for a run with --release', () => {
     expect(webAppCommandOf(planOf([...SCRIPTED_SANDBOX_JSON_RUN, '--release']))).toBeUndefined()
   })
 })
@@ -96,13 +102,17 @@ describe('waitUntilWebAppAnswers', () => {
     await closed(started.server)
   })
 
-  it('names the address a page never answered on', async () => {
-    const started = await startedServer()
-    const address = started.address
-    await closed(started.server)
+  it('throws UnansweredWebApp when the address never answers', async () => {
+    const address = await addressThatNeverAnswers()
+
+    await expect(waitUntilWebAppAnswers(address, 2)).rejects.toThrow(UnansweredWebApp)
+  })
+
+  it('states the address that never answered with the number of tries', async () => {
+    const address = await addressThatNeverAnswers()
+
     await expect(waitUntilWebAppAnswers(address, 2)).rejects.toThrow(
       `The web app did not answer at ${address} after 2 tries.`,
     )
-    await expect(waitUntilWebAppAnswers(address, 2)).rejects.toThrow(UnansweredWebApp)
   })
 })

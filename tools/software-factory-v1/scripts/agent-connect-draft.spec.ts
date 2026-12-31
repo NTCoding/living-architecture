@@ -1,38 +1,70 @@
 import { existsSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { AgentConnectPass } from './agent-connect'
 import {
   DRAFT_ANSWER_PROMPT_LINE,
   DRAFT_MARKDOWN,
   EPIC_SLUG,
   PRODUCED_DOC_TYPE,
   STAGE_DIRECTORY,
+  WAITING_EPIC_SEED,
+  WAITING_EPIC_SLUG,
+  answerFileLineOf,
   answerPathPrintedIn,
   documentAnswerFileLineIn,
   followedUpQuestions,
   removeTempDirectories,
   runInDirectory,
   seedEpic,
+  seedEpicIn,
   workspaceOf,
   writeAnswer,
   writeDocument,
+  type SeededEpic,
 } from './agent-connect-fixtures'
+
+const DRAFT_WITHOUT_A_SECTION =
+  '# A board nobody can read\n\nOne paragraph, and no section heading.\n'
+
+function stageThatWaitsForItsDraft(): Promise<SeededEpic> {
+  return seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
+}
+
+interface AnsweredDraft {
+  readonly seeded: SeededEpic
+  readonly answerPath: string
+  readonly pass: AgentConnectPass
+}
+
+async function answerWithTheDraft(markdown: string): Promise<AnsweredDraft> {
+  const seeded = await stageThatWaitsForItsDraft()
+  const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+  writeDocument(answerPath, markdown)
+  await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
+  return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
+}
+
+async function producedDocumentOf(seeded: SeededEpic) {
+  const { documents } = await workspaceOf(seeded)
+  return documents.find((document) => document.docType === PRODUCED_DOC_TYPE)
+}
 
 describe('runAgentConnect draft rounds', () => {
   afterEach(() => {
     removeTempDirectories()
   })
 
-  it('asks a stage that waits for its draft to answer in the markdown file', async () => {
-    const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
+  it('asks for the draft of a stage in a markdown file', async () => {
+    const seeded = await stageThatWaitsForItsDraft()
 
     const pass = await runInDirectory(seeded.artifactsDirectory)
 
     expect(pass.lines.at(-1)).toBe(documentAnswerFileLineIn(seeded.artifactsDirectory, EPIC_SLUG))
-    expect(pass.lines.at(-1)?.endsWith('.agent-answer.md')).toBe(true)
+    expect(pass.lines.at(-1)).toMatch(/\.agent-answer\.md$/)
   })
 
-  it('asks a stage that waits for its draft for the document itself, as markdown', async () => {
-    const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
+  it('asks for the document itself as markdown', async () => {
+    const seeded = await stageThatWaitsForItsDraft()
 
     const pass = await runInDirectory(seeded.artifactsDirectory)
 
@@ -40,8 +72,43 @@ describe('runAgentConnect draft rounds', () => {
     expect(pass.lines[0]).not.toContain('{"draft":')
   })
 
-  it('refuses a draft answered as JSON, naming the file the markdown belongs in', async () => {
-    const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
+  it('writes the draft to the document of the stage unchanged', async () => {
+    const { seeded } = await answerWithTheDraft(DRAFT_MARKDOWN)
+
+    expect(await producedDocumentOf(seeded)).toMatchObject({
+      status: 'draft',
+      markdown: DRAFT_MARKDOWN,
+    })
+  })
+
+  it('removes the answer file after it wrote the draft', async () => {
+    const { answerPath } = await answerWithTheDraft(DRAFT_MARKDOWN)
+
+    expect(existsSync(answerPath)).toBe(false)
+  })
+
+  it('completes the request of the stage whose draft it wrote', async () => {
+    const { seeded } = await answerWithTheDraft(DRAFT_MARKDOWN)
+
+    expect((await workspaceOf(seeded)).agentRequests).toStrictEqual([])
+  })
+
+  it('adds no comment to the draft it wrote', async () => {
+    const { seeded } = await answerWithTheDraft(DRAFT_MARKDOWN)
+
+    const workspace = await workspaceOf(seeded)
+    expect(workspace.threads).toHaveLength(0)
+    expect(workspace.agentEdits).toHaveLength(0)
+  })
+
+  it('prints the prompt of the next waiting stage after it wrote the draft', async () => {
+    const { seeded, pass } = await answerWithTheDraft(DRAFT_MARKDOWN)
+
+    expect(pass.lines.at(1)).toBe(answerFileLineOf(seeded.artifactsDirectory, WAITING_EPIC_SLUG))
+  })
+
+  it('exits 1 when the draft is answered as JSON', async () => {
+    const seeded = await stageThatWaitsForItsDraft()
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeAnswer(answerPath, { draft: DRAFT_MARKDOWN })
 
@@ -55,33 +122,26 @@ describe('runAgentConnect draft rounds', () => {
     })
   })
 
-  it('leaves a draft it refused where the agent wrote it, and the document unwritten', async () => {
-    const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeDocument(answerPath, '# A board nobody can read\n\nNo section decides anything.\n')
+  it('exits 1 with the draft it refused, printed with its line breaks', async () => {
+    const { pass } = await answerWithTheDraft(DRAFT_WITHOUT_A_SECTION)
 
-    await runInDirectory(seeded.artifactsDirectory)
-
-    expect(existsSync(answerPath)).toBe(true)
-    const workspace = await workspaceOf(seeded)
-    expect(
-      workspace.documents.find((document) => document.docType === PRODUCED_DOC_TYPE),
-    ).toMatchObject({ status: 'missing' })
+    expect(pass).toStrictEqual({
+      lines: [
+        `The draft the model wrote for ${STAGE_DIRECTORY} could not be read. Its reply was:\n\n${DRAFT_WITHOUT_A_SECTION}`,
+      ],
+      exitCode: 1,
+    })
   })
 
-  it('prints a refused draft as the markdown the person would read, line by line', async () => {
-    const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    const refusedDraft = '# A board nobody can read\n\nOne paragraph, and no section heading.\n'
-    writeDocument(answerPath, refusedDraft)
+  it('keeps the answer file of a draft that it refused', async () => {
+    const { answerPath } = await answerWithTheDraft(DRAFT_WITHOUT_A_SECTION)
 
-    const pass = await runInDirectory(seeded.artifactsDirectory)
+    expect(existsSync(answerPath)).toBe(true)
+  })
 
-    expect(pass.exitCode).toBe(1)
-    expect(pass.lines).toStrictEqual([
-      `The draft the model wrote for ${STAGE_DIRECTORY} could not be read. Its reply was:\n\n${refusedDraft}`,
-    ])
-    expect(pass.lines[0]).toContain('\nOne paragraph, and no section heading.')
-    expect(pass.lines[0]).not.toContain('\\n')
+  it('leaves the document of the stage missing when it refused the draft', async () => {
+    const { seeded } = await answerWithTheDraft(DRAFT_WITHOUT_A_SECTION)
+
+    expect(await producedDocumentOf(seeded)).toMatchObject({ status: 'missing' })
   })
 })

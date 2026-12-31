@@ -66,15 +66,18 @@ const PROBLEM_DRAFT = [
   '',
 ].join('\n')
 
-describe('repositoryPathsUnder', () => {
-  it('holds the paths the repository it is read from has', () => {
-    const paths = repositoryPathsUnder(REPOSITORY_ROOT)
+const DRAFT_THAT_CITES_A_MISSING_RECORD = [
+  PROBLEM_DRAFT,
+  'Deferred work is recorded at `project-memory/ideas/nobody-created-this/`.',
+  '',
+].join('\n')
 
-    expect(paths.pathExists('package.json')).toBe(true)
-    expect(paths.pathExists('docs/architecture/adr')).toBe(true)
+describe('repositoryPathsUnder', () => {
+  it.each(['package.json', 'docs/architecture/adr'])('finds %s in the repository', (existing) => {
+    expect(repositoryPathsUnder(REPOSITORY_ROOT).pathExists(existing)).toBe(true)
   })
 
-  it('holds no path the repository it is read from does not have', () => {
+  it('does not find a path that the repository does not have', () => {
     const paths = repositoryPathsUnder(REPOSITORY_ROOT)
 
     expect(paths.pathExists('project-memory/ideas/design-stage-waiting-visibility/')).toBe(false)
@@ -82,7 +85,7 @@ describe('repositoryPathsUnder', () => {
 })
 
 describe('missingCitedPathIn', () => {
-  it('returns missing backticked directory path with its citing line', () => {
+  it('returns a missing directory in backticks with the line that cites it', () => {
     const line = 'Deferred work is recorded at `project-memory/ideas/nobody-created-this/` today.'
 
     expect(missingCitedPathIn(`## Deferred work\n\n${line}\n`, CITES_NOTHING)).toStrictEqual({
@@ -91,7 +94,7 @@ describe('missingCitedPathIn', () => {
     })
   })
 
-  it('finds a file a draft cites in backticks, because nobody wrote it', () => {
+  it('returns a missing file in backticks with the line that cites it', () => {
     expect(
       missingCitedPathIn('See the file `docs/architecture/adr/ADR-999.md` for why.', CITES_NOTHING),
     ).toStrictEqual({
@@ -100,7 +103,7 @@ describe('missingCitedPathIn', () => {
     })
   })
 
-  it('finds a bare path a draft cites without backticks', () => {
+  it('returns a missing path without backticks with the line that cites it', () => {
     expect(
       missingCitedPathIn(
         'Deferred work is recorded at project-memory/ideas/left-out/',
@@ -112,7 +115,7 @@ describe('missingCitedPathIn', () => {
     })
   })
 
-  it('keeps a draft whose cited path the repository has', () => {
+  it('returns undefined when the repository has the cited path', () => {
     const paths: RepositoryPaths = {
       pathExists: (repositoryPath) => repositoryPath === 'docs/architecture/adr/',
     }
@@ -122,13 +125,13 @@ describe('missingCitedPathIn', () => {
     )
   })
 
-  it('ignores non-path slash tokens such as "either/or" or "24/7"', () => {
+  it('returns undefined for words with a slash such as and/or', () => {
     const prose = 'A board for the maintainer and/or the reviewer, read 24/7, in two/three ways.'
 
     expect(missingCitedPathIn(prose, CITES_NOTHING)).toBe(undefined)
   })
 
-  it('reads no path out of a web address', () => {
+  it('returns undefined for a web address', () => {
     expect(
       missingCitedPathIn('The board is at https://example.com/epics/board for now.', CITES_NOTHING),
     ).toBe(undefined)
@@ -136,7 +139,7 @@ describe('missingCitedPathIn', () => {
 })
 
 describe('firstPersonAcceptanceLineIn', () => {
-  it('returns deliverable heading with its first-person acceptance line', () => {
+  it('returns a first-person acceptance line with the heading of its deliverable', () => {
     expect(
       firstPersonAcceptanceLineIn(acceptancePlan('Do not plan on two of us every morning.')),
     ).toStrictEqual({
@@ -151,14 +154,14 @@ describe('firstPersonAcceptanceLineIn', () => {
     'My morning is lost.',
     'Our board stays unread.',
     'Nobody tells us what waits.',
-  ])('refuses the acceptance line "%s"', (acceptanceLine) => {
+  ])('returns the acceptance line "%s"', (acceptanceLine) => {
     expect(firstPersonAcceptanceLineIn(acceptancePlan(acceptanceLine))).toStrictEqual({
       deliverable: 'D1.1: Read the waiting state',
       line: acceptanceLine,
     })
   })
 
-  it('keeps an acceptance line that states a condition someone could check', () => {
+  it('returns undefined for acceptance lines in the third person', () => {
     expect(
       firstPersonAcceptanceLineIn(
         acceptancePlan(
@@ -169,7 +172,7 @@ describe('firstPersonAcceptanceLineIn', () => {
     ).toBe(undefined)
   })
 
-  it('reads no acceptance line out of a deliverable with no acceptance criteria', () => {
+  it('returns undefined for a deliverable without acceptance criteria', () => {
     const planWithoutAcceptance = [
       '# A board nobody can read',
       '',
@@ -184,7 +187,7 @@ describe('firstPersonAcceptanceLineIn', () => {
     expect(firstPersonAcceptanceLineIn(planWithoutAcceptance)).toBe(undefined)
   })
 
-  it('stops reading acceptance lines where the list under them ends', () => {
+  it('returns undefined for a first-person sentence after the list of acceptance criteria', () => {
     const planWithProseBelowTheList = [
       '# A board nobody can read',
       '',
@@ -202,7 +205,7 @@ describe('firstPersonAcceptanceLineIn', () => {
     expect(firstPersonAcceptanceLineIn(planWithProseBelowTheList)).toBe(undefined)
   })
 
-  it('reads the acceptance lines of each deliverable under its own heading', () => {
+  it('returns the heading of the second deliverable for its first-person line', () => {
     const planWithTwoDeliverables = [
       '# A board nobody can read',
       '',
@@ -228,23 +231,27 @@ describe('firstPersonAcceptanceLineIn', () => {
 })
 
 describe('acceptedStageDraft', () => {
-  it('refuses a prose draft that cites a record the repository does not have', () => {
-    const citingDraft = [
-      PROBLEM_DRAFT,
-      'Deferred work is recorded at `project-memory/ideas/nobody-created-this/`.',
-      '',
-    ].join('\n')
-
-    const refusal = (): string =>
-      acceptedStageDraft(problemDefinitionBriefing(), citingDraft, CITES_NOTHING)
-
-    expect(refusal).toThrow(StageDraftCitesMissingPath)
-    expect(refusal).toThrow(
-      'The problem-definition draft names a repository path that does not exist',
-    )
+  it('throws StageDraftCitesMissingPath for a draft that cites a missing record', () => {
+    expect(() =>
+      acceptedStageDraft(
+        problemDefinitionBriefing(),
+        DRAFT_THAT_CITES_A_MISSING_RECORD,
+        CITES_NOTHING,
+      ),
+    ).toThrow(StageDraftCitesMissingPath)
   })
 
-  it('refuses a delivery plan whose acceptance line is the person speaking', () => {
+  it('states the stage of the draft that cites a missing record', () => {
+    expect(() =>
+      acceptedStageDraft(
+        problemDefinitionBriefing(),
+        DRAFT_THAT_CITES_A_MISSING_RECORD,
+        CITES_NOTHING,
+      ),
+    ).toThrow('The problem-definition draft names a repository path that does not exist')
+  })
+
+  it('throws StageAcceptanceLineIsFirstPerson for a first-person acceptance line', () => {
     const refusal = (): string =>
       acceptedStageDraft(
         deliveryPlanBriefing(),
@@ -255,7 +262,7 @@ describe('acceptedStageDraft', () => {
     expect(refusal).toThrow(StageAcceptanceLineIsFirstPerson)
   })
 
-  it('returns prose draft unchanged when no cited paths are missing', () => {
+  it('returns a draft that cites no path unchanged', () => {
     expect(acceptedStageDraft(problemDefinitionBriefing(), PROBLEM_DRAFT, CITES_NOTHING)).toBe(
       PROBLEM_DRAFT,
     )

@@ -11,12 +11,16 @@ function stoppedCodeOf(launched: {
 }
 
 describe('launchedProcessOf', () => {
-  it('reports the code a process stopped with on its own', async () => {
-    const launched = launchedProcessOf(spawn(process.execPath, ['-e', 'process.exit(4)']), false)
-    expect(await stoppedCodeOf(launched)).toBe(4)
+  it.each([0, 4])('reports code %i when the process exits with that code', async (exitCode) => {
+    const launched = launchedProcessOf(
+      spawn(process.execPath, ['-e', `process.exit(${String(exitCode)})`]),
+      false,
+    )
+
+    expect(await stoppedCodeOf(launched)).toBe(exitCode)
   })
 
-  it('stops a process that is still running, and reports it as a failure', async () => {
+  it('reports code 1 when it stops a process that is still running', async () => {
     const launched = launchedProcessOf(
       spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)']),
       false,
@@ -26,7 +30,7 @@ describe('launchedProcessOf', () => {
     expect(await reported).toBe(1)
   })
 
-  it('stops a child that leads its own process group, and reports it as a failure', async () => {
+  it('reports code 1 when it stops a process that leads its own process group', async () => {
     const launched = launchedProcessOf(
       spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)'], { detached: true }),
       true,
@@ -36,9 +40,9 @@ describe('launchedProcessOf', () => {
     expect(await reported).toBe(1)
   })
 
-  it('does nothing when the process it stops has already stopped', async () => {
+  it('does not throw when it stops a process that has already exited', async () => {
     const launched = launchedProcessOf(spawn(process.execPath, ['-e', 'process.exit(0)']), false)
-    expect(await stoppedCodeOf(launched)).toBe(0)
+    await stoppedCodeOf(launched)
 
     expect(() => {
       launched.stop()

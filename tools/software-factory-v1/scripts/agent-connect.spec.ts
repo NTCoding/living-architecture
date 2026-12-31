@@ -1,27 +1,17 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  agentConnectPassOf,
-  agentPresenceBeaconIn,
-  artifactsDirectoryOf,
-  isRefusal,
-  parseAgentConnectOptions,
-  presenceFilePathIn,
   runAgentConnect,
-  UnreadableAgentConnectOption,
   waitOfInterval,
   type AgentConnectPass,
   type AgentConnectWait,
 } from './agent-connect'
 import { UnreadableAgentAnswer } from './agent-answer'
-import { StageDraftIsTheAnswers } from './stage-draft-acceptance'
 import {
-  DRAFT_MARKDOWN,
   EPIC_SLUG,
   OPENING_QUESTIONS_PROMPT_LINE,
   OPENING_ROUND_ANSWER,
-  PRODUCED_DOC_TYPE,
   SHORT_ROUND_ANSWER,
   STAGE_DIRECTORY,
   WAITING_EPIC_SEED,
@@ -29,7 +19,6 @@ import {
   answerFileLineOf,
   answerPathPrintedIn,
   emptyPlanningDirectory,
-  followedUpQuestions,
   makeTempDir,
   questionsReadFrom,
   recordingPresence,
@@ -41,20 +30,11 @@ import {
   waitThatEndsTheRun,
   workspaceOf,
   writeAnswer,
-  writeDocument,
   type EpicSeed,
   type SeededEpic,
 } from './agent-connect-fixtures'
 
 const REFUSAL_LINE = 'A stage opens on 4 questions, and this answer has 2.'
-const MISSING_DIRECTORY_PREFIX = 'sf-agent-connect-missing-'
-
-class UnplannedFailure extends Error {
-  constructor() {
-    super('December 5th came twice, and nothing was written for either of them.')
-    this.name = 'UnplannedFailure'
-  }
-}
 
 interface CountingWait extends AgentConnectWait {
   readonly looks: () => number
@@ -77,89 +57,67 @@ function waitThatSeedsAfter(
   }
 }
 
-interface RefusedAnswer {
+interface WaitingStage {
   readonly seeded: SeededEpic
   readonly answerPath: string
-  readonly pass: AgentConnectPass
 }
 
-async function refusedAnswer(): Promise<RefusedAnswer> {
+async function stageThatWaitsForItsQuestions(): Promise<WaitingStage> {
   const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-  const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-  writeAnswer(answerPath, SHORT_ROUND_ANSWER)
-  return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
+  const { lines } = await runInDirectory(seeded.artifactsDirectory)
+  return { seeded, answerPath: answerPathPrintedIn(lines) }
 }
 
-const PRESENCE_SEEN_AT = Date.parse('2026-12-05T23:14:07.000Z')
-
-function presenceRecordIn(presenceFilePath: string): unknown {
-  return JSON.parse(readFileSync(presenceFilePath, 'utf8'))
+async function stageWithAnAnswerFile(answer: unknown): Promise<WaitingStage> {
+  const waiting = await stageThatWaitsForItsQuestions()
+  writeAnswer(waiting.answerPath, answer)
+  return waiting
 }
 
-describe('presenceFilePathIn', () => {
-  it('keeps the record beside the telemetry database, out of the planning directory', () => {
-    expect(presenceFilePathIn('/working')).toBe('/working/.factory/agent-presence.json')
+async function stageWithAnAnswerFileThatIsNotJson(): Promise<WaitingStage> {
+  const waiting = await stageThatWaitsForItsQuestions()
+  writeFileSync(waiting.answerPath, '{"questions": [')
+  return waiting
+}
+
+function runOnce({ seeded }: WaitingStage): Promise<AgentConnectPass> {
+  return runBridge({
+    argv: ['--artifacts-dir', seeded.artifactsDirectory],
+    environment: {},
+    wait: waitThatEndsTheRun(),
   })
-})
-
-describe('agentPresenceBeaconIn', () => {
-  afterEach(() => {
-    removeTempDirectories()
-  })
-
-  it('records the moment the bridge looked', () => {
-    const presenceFilePath = presenceFilePathIn(makeTempDir('sf-agent-presence-'))
-
-    agentPresenceBeaconIn(presenceFilePath, { nowMs: () => PRESENCE_SEEN_AT }).recordSeen()
-
-    expect(presenceRecordIn(presenceFilePath)).toStrictEqual({
-      lastSeenAt: '2026-12-05T23:14:07.000Z',
-    })
-  })
-
-  it('writes the record at most once every five seconds', () => {
-    const presenceFilePath = presenceFilePathIn(makeTempDir('sf-agent-presence-'))
-    const now = { ms: PRESENCE_SEEN_AT }
-    const beacon = agentPresenceBeaconIn(presenceFilePath, { nowMs: () => now.ms })
-
-    beacon.recordSeen()
-    now.ms += 1000
-    beacon.recordSeen()
-
-    expect(presenceRecordIn(presenceFilePath)).toStrictEqual({
-      lastSeenAt: '2026-12-05T23:14:07.000Z',
-    })
-
-    now.ms += 4000
-    beacon.recordSeen()
-
-    expect(presenceRecordIn(presenceFilePath)).toStrictEqual({
-      lastSeenAt: '2026-12-05T23:14:12.000Z',
-    })
-  })
-})
+}
 
 describe('runAgentConnect', () => {
   afterEach(() => {
     removeTempDirectories()
   })
 
-  it('waits in silence until a stage appears, then prints the prompt of that stage', async () => {
+  it('looks at the planning directory until a stage waits for the agent', async () => {
     const artifactsDirectory = emptyPlanningDirectory()
     const wait = waitThatSeedsAfter(artifactsDirectory, WAITING_EPIC_SEED, 2)
+
+    await runBridge({ argv: ['--artifacts-dir', artifactsDirectory], environment: {}, wait })
+
+    expect(wait.looks()).toBe(2)
+  })
+
+  it('prints the prompt of a stage that appears while it waits', async () => {
+    const artifactsDirectory = emptyPlanningDirectory()
 
     const pass = await runBridge({
       argv: ['--artifacts-dir', artifactsDirectory],
       environment: {},
-      wait,
+      wait: waitThatSeedsAfter(artifactsDirectory, WAITING_EPIC_SEED, 2),
     })
 
-    expect(wait.looks()).toBe(2)
-    expect(pass.lines).toStrictEqual([
-      expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
-      answerFileLineOf(artifactsDirectory, WAITING_EPIC_SLUG),
-    ])
-    expect(pass.exitCode).toBe(0)
+    expect(pass).toStrictEqual({
+      lines: [
+        expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
+        answerFileLineOf(artifactsDirectory, WAITING_EPIC_SLUG),
+      ],
+      exitCode: 0,
+    })
   })
 
   it('records the agent as seen on each look at the planning directory', async () => {
@@ -177,7 +135,7 @@ describe('runAgentConnect', () => {
     expect(presence.looks()).toBe(wait.looks() + 1)
   })
 
-  it('finds the stage that appears while it waits a real interval', async () => {
+  it('prints the prompt of a stage that appears while it waits a real interval', async () => {
     const artifactsDirectory = emptyPlanningDirectory()
     setTimeout(() => {
       void seedEpicIn(artifactsDirectory, WAITING_EPIC_SEED)
@@ -189,114 +147,106 @@ describe('runAgentConnect', () => {
       wait: waitOfInterval(5),
     })
 
-    expect(pass.lines).toStrictEqual([
-      expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
-      answerFileLineOf(artifactsDirectory, WAITING_EPIC_SLUG),
-    ])
-    expect(pass.exitCode).toBe(0)
-  })
-
-  it('prints waiting stage prompt alongside answer file path', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-
-    const pass = await runInDirectory(seeded.artifactsDirectory)
-
-    expect(pass.lines).toStrictEqual([
-      expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
-      answerFileLineOf(seeded.artifactsDirectory, EPIC_SLUG),
-    ])
-    expect(pass.exitCode).toBe(0)
-  })
-
-  it('writes submitted answer into epic before printing next waiting stage prompt', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeAnswer(answerPath, OPENING_ROUND_ANSWER)
-    await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
-
-    const pass = await runBridge({
-      argv: ['--artifacts-dir', seeded.artifactsDirectory],
-      environment: {},
-      wait: waitThatEndsTheRun(),
+    expect(pass).toStrictEqual({
+      lines: [
+        expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
+        answerFileLineOf(artifactsDirectory, WAITING_EPIC_SLUG),
+      ],
+      exitCode: 0,
     })
+  })
+
+  it('prints the answer file path under the prompt of the waiting stage', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+
+    const pass = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(pass).toStrictEqual({
+      lines: [
+        expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
+        answerFileLineOf(seeded.artifactsDirectory, EPIC_SLUG),
+      ],
+      exitCode: 0,
+    })
+  })
+
+  it('asks for the opening questions of a stage in a JSON file', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+
+    const pass = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(pass.lines.at(-1)).toMatch(/\.agent-answer\.json$/)
+  })
+
+  it('writes the four questions of the answer file to the epic', async () => {
+    const waiting = await stageWithAnAnswerFile(OPENING_ROUND_ANSWER)
+
+    await runOnce(waiting)
+
+    expect((await questionsReadFrom(waiting.seeded))[0]?.questions).toHaveLength(4)
+  })
+
+  it('removes the answer file after it wrote the answer to the epic', async () => {
+    const waiting = await stageWithAnAnswerFile(OPENING_ROUND_ANSWER)
+
+    await runOnce(waiting)
+
+    expect(existsSync(waiting.answerPath)).toBe(false)
+  })
+
+  it('prints the prompt of the next waiting stage after it wrote the answer', async () => {
+    const waiting = await stageWithAnAnswerFile(OPENING_ROUND_ANSWER)
+    await seedEpicIn(waiting.seeded.artifactsDirectory, WAITING_EPIC_SEED)
+
+    const pass = await runOnce(waiting)
 
     expect(pass.lines).toStrictEqual([
       expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
-      answerFileLineOf(seeded.artifactsDirectory, WAITING_EPIC_SLUG),
+      answerFileLineOf(waiting.seeded.artifactsDirectory, WAITING_EPIC_SLUG),
     ])
-    expect(existsSync(answerPath)).toBe(false)
-    expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
   })
 
-  it('ends the run with nothing to say once the answer it wrote leaves nothing to answer', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeAnswer(answerPath, OPENING_ROUND_ANSWER)
+  it('prints nothing when no stage waits after it wrote the answer', async () => {
+    const waiting = await stageWithAnAnswerFile(OPENING_ROUND_ANSWER)
 
-    const pass = await runBridge({
-      argv: ['--artifacts-dir', seeded.artifactsDirectory],
-      environment: {},
-      wait: waitThatEndsTheRun(),
-    })
-
-    expect(pass).toStrictEqual({ lines: [], exitCode: 0 })
-    expect(existsSync(answerPath)).toBe(false)
-    expect((await questionsReadFrom(seeded))[0]?.questions).toHaveLength(4)
+    expect(await runOnce(waiting)).toStrictEqual({ lines: [], exitCode: 0 })
   })
 
-  it('writes the document of a stage that waits for its draft as the agent wrote it', async () => {
-    const seeded = await seedEpic({ questions: [followedUpQuestions()], job: 'answers-sent' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeDocument(answerPath, DRAFT_MARKDOWN)
-    await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
+  it('exits 1 with only the refusal when it refuses an answer', async () => {
+    const waiting = await stageWithAnAnswerFile(SHORT_ROUND_ANSWER)
+    await seedEpicIn(waiting.seeded.artifactsDirectory, WAITING_EPIC_SEED)
 
-    const pass = await runInDirectory(seeded.artifactsDirectory)
-
-    expect(pass.lines.at(1)).toBe(answerFileLineOf(seeded.artifactsDirectory, WAITING_EPIC_SLUG))
-    expect(existsSync(answerPath)).toBe(false)
-    const workspace = await workspaceOf(seeded)
-    expect(
-      workspace.documents.find((document) => document.docType === PRODUCED_DOC_TYPE),
-    ).toMatchObject({ status: 'draft', markdown: DRAFT_MARKDOWN })
-    expect({
-      threads: workspace.threads.length,
-      agentEdits: workspace.agentEdits.length,
-      agentRequests: workspace.agentRequests,
-    }).toStrictEqual({ threads: 0, agentEdits: 0, agentRequests: [] })
+    expect(await runOnce(waiting)).toStrictEqual({ lines: [REFUSAL_LINE], exitCode: 1 })
   })
 
-  it('asks a stage that opens on its questions to answer in the JSON file', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+  it('keeps the answer file that it refused', async () => {
+    const waiting = await stageWithAnAnswerFile(SHORT_ROUND_ANSWER)
 
-    const pass = await runInDirectory(seeded.artifactsDirectory)
+    await runOnce(waiting)
 
-    expect(pass.lines.at(-1)).toBe(answerFileLineOf(seeded.artifactsDirectory, EPIC_SLUG))
-    expect(pass.lines.at(-1)?.endsWith('.agent-answer.json')).toBe(true)
+    expect(existsSync(waiting.answerPath)).toBe(true)
   })
 
-  it('prints refusal line alone exiting with code 1 instead of prompting next stage', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeAnswer(answerPath, SHORT_ROUND_ANSWER)
-    await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
+  it('writes no questions from an answer that it refused', async () => {
+    const waiting = await stageWithAnAnswerFile(SHORT_ROUND_ANSWER)
 
-    const pass = await runInDirectory(seeded.artifactsDirectory)
+    await runOnce(waiting)
 
-    expect(pass).toStrictEqual({ lines: [REFUSAL_LINE], exitCode: 1 })
+    expect(await questionsReadFrom(waiting.seeded)).toStrictEqual([])
   })
 
-  it('leaves epic questions with answer file untouched after stage refusal', async () => {
-    const { seeded, answerPath } = await refusedAnswer()
+  it('keeps the request of a stage whose answer it refused', async () => {
+    const waiting = await stageWithAnAnswerFile(SHORT_ROUND_ANSWER)
 
-    expect(existsSync(answerPath)).toBe(true)
-    expect(await questionsReadFrom(seeded)).toStrictEqual([])
-    expect((await workspaceOf(seeded)).agentRequests).toStrictEqual([
+    await runOnce(waiting)
+
+    expect((await workspaceOf(waiting.seeded)).agentRequests).toStrictEqual([
       { job: 'stage-moved', stage: STAGE_DIRECTORY },
     ])
   })
 
-  it('reports missing planning directory exiting with code 1 instead of waiting', async () => {
-    const missingDirectory = path.join(makeTempDir(MISSING_DIRECTORY_PREFIX), 'PRDs')
+  it('exits 1 when the planning directory does not exist', async () => {
+    const missingDirectory = path.join(makeTempDir('sf-agent-connect-missing-'), 'PRDs')
 
     const pass = await runBridge({
       argv: ['--artifacts-dir', missingDirectory],
@@ -310,7 +260,7 @@ describe('runAgentConnect', () => {
     })
   })
 
-  it('looks in the planning directory the environment names when the run names none', async () => {
+  it('reads the planning directory of FACTORY_ARTIFACTS_DIR when it is given no flag', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
 
     const pass = await runBridge({
@@ -324,143 +274,25 @@ describe('runAgentConnect', () => {
     ])
   })
 
-  it('rejects non-JSON answer file leaving epic untouched', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeFileSync(answerPath, '{"questions": [')
+  it('throws UnreadableAgentAnswer for an answer file that is not JSON', async () => {
+    const waiting = await stageWithAnAnswerFileThatIsNotJson()
 
-    await expect(runInDirectory(seeded.artifactsDirectory)).rejects.toThrow(
-      /is not JSON, so nothing it answers can be written/,
-    )
-    expect(existsSync(answerPath)).toBe(true)
-    expect(await questionsReadFrom(seeded)).toStrictEqual([])
-  })
-})
-
-describe('artifactsDirectoryOf', () => {
-  it('reads the planning directory from --artifacts-dir', () => {
-    expect(
-      artifactsDirectoryOf({
-        argv: ['--artifacts-dir', 'a/planning/directory'],
-        environment: { FACTORY_ARTIFACTS_DIR: 'the/environment/directory' },
-      }),
-    ).toBe(path.resolve('a/planning/directory'))
+    await expect(runOnce(waiting)).rejects.toThrow(new UnreadableAgentAnswer(waiting.answerPath))
   })
 
-  it('reads the planning directory from FACTORY_ARTIFACTS_DIR', () => {
-    expect(
-      artifactsDirectoryOf({
-        argv: [],
-        environment: { FACTORY_ARTIFACTS_DIR: 'the/environment/directory' },
-      }),
-    ).toBe(path.resolve('the/environment/directory'))
+  it('keeps an answer file that is not JSON', async () => {
+    const waiting = await stageWithAnAnswerFileThatIsNotJson()
+
+    await expect(runOnce(waiting)).rejects.toThrow(UnreadableAgentAnswer)
+
+    expect(existsSync(waiting.answerPath)).toBe(true)
   })
 
-  it('falls back to the planning artefacts of this repository', () => {
-    expect(artifactsDirectoryOf({ argv: [], environment: { FACTORY_ARTIFACTS_DIR: '  ' } })).toBe(
-      path.join(process.cwd(), 'tools', 'software-factory-v1', 'artifacts', 'planning', 'PRDs'),
-    )
-  })
-})
+  it('writes no questions from an answer file that is not JSON', async () => {
+    const waiting = await stageWithAnAnswerFileThatIsNotJson()
 
-describe('isRefusal', () => {
-  it('names an option the bridge does not take as a refusal the person can act on', () => {
-    expect(
-      isRefusal(new UnreadableAgentConnectOption('"--once" is no option of the bridge.')),
-    ).toBe(true)
-  })
+    await expect(runOnce(waiting)).rejects.toThrow(UnreadableAgentAnswer)
 
-  it('names an answer file that is not JSON as a refusal the person can act on', () => {
-    expect(isRefusal(new UnreadableAgentAnswer('/planning/an-epic/.agent-answer.json'))).toBe(true)
-  })
-
-  it('names a draft the stage refused as a refusal the person can act on', () => {
-    expect(
-      isRefusal(new StageDraftIsTheAnswers(STAGE_DIRECTORY, 'the answers, one per heading')),
-    ).toBe(true)
-  })
-
-  it('leaves an error nobody expected to its stack', () => {
-    expect(isRefusal(new UnplannedFailure())).toBe(false)
-  })
-})
-
-describe('agentConnectPassOf', () => {
-  afterEach(() => {
-    removeTempDirectories()
-  })
-
-  it('hands back a refused option as the sentence the agent reads beside a prompt', async () => {
-    const pass = await agentConnectPassOf({
-      argv: ['--bogus'],
-      environment: {},
-      presence: recordingPresence(),
-    })
-
-    expect(pass).toStrictEqual({
-      lines: [
-        'The agent bridge takes "--artifacts-dir <path>", and this is not: "--bogus" is no option of the bridge.',
-      ],
-      exitCode: 1,
-    })
-  })
-
-  it('hands back an answer file that is not JSON as the sentence the agent reads beside a prompt', async () => {
-    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
-    const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-    writeFileSync(answerPath, '{"questions": [')
-
-    const pass = await agentConnectPassOf({
-      argv: ['--artifacts-dir', seeded.artifactsDirectory],
-      environment: {},
-      presence: recordingPresence(),
-    })
-
-    expect(pass).toStrictEqual({
-      lines: [`The answer in ${answerPath} is not JSON, so nothing it answers can be written.`],
-      exitCode: 1,
-    })
-  })
-
-  it('throws the failure nobody expected rather than printing it as a refusal', async () => {
-    const notADirectory = path.join(makeTempDir('sf-agent-not-a-directory-'), 'PRDs')
-    writeFileSync(notADirectory, '')
-
-    await expect(
-      agentConnectPassOf({
-        argv: ['--artifacts-dir', notADirectory],
-        environment: {},
-        presence: recordingPresence(),
-      }),
-    ).rejects.toThrow(/ENOTDIR|not a directory/u)
-  })
-})
-
-describe('parseAgentConnectOptions', () => {
-  it('reads the planning directory the run names', () => {
-    expect(
-      parseAgentConnectOptions({
-        argv: ['--artifacts-dir', 'a/planning/directory'],
-        environment: {},
-      }),
-    ).toStrictEqual({ artifactsDirectory: path.resolve('a/planning/directory') })
-  })
-
-  it('refuses the option of the loop the bridge no longer runs', () => {
-    expect(() => parseAgentConnectOptions({ argv: ['--once'], environment: {} })).toThrow(
-      UnreadableAgentConnectOption,
-    )
-  })
-
-  it('refuses an option that is no option of the bridge', () => {
-    expect(() =>
-      parseAgentConnectOptions({ argv: ['prompt', EPIC_SLUG], environment: {} }),
-    ).toThrow(UnreadableAgentConnectOption)
-  })
-
-  it('refuses an artifacts directory flag with no value', () => {
-    expect(() => parseAgentConnectOptions({ argv: ['--artifacts-dir'], environment: {} })).toThrow(
-      UnreadableAgentConnectOption,
-    )
+    expect(await questionsReadFrom(waiting.seeded)).toStrictEqual([])
   })
 })

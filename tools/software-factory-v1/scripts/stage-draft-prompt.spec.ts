@@ -8,13 +8,13 @@ const DOCUMENT_ANSWER_RULE =
 describe('stageDraftPrompt', () => {
   const prompt = stageDraftPrompt(deliveryPlanBriefing())
 
-  it('includes ordered question-answer pairs in delivery-plan prompt', () => {
+  it('shows each question with its answer', () => {
     expect(prompt).toContain('The answers the person has sent you, in the order you asked:')
     expect(prompt).toContain('Q: Who opens the board first?')
     expect(prompt).toContain('A: The maintainer, and nobody else.')
   })
 
-  it('names the shape the milestone parser reads', () => {
+  it('shows the milestone format that the parser reads', () => {
     expect(prompt).toContain('### M1: <the name of the first milestone the person asked for>')
     expect(prompt).toContain('#### D1.1: <one deliverable that gets that milestone to its end>')
     expect(prompt).toContain('- Acceptance criteria:')
@@ -23,51 +23,68 @@ describe('stageDraftPrompt', () => {
     )
   })
 
-  it("asks for an acceptance line that is a condition, not the person's own sentence", () => {
+  it('asks for an acceptance line that states a condition someone can check', () => {
     expect(prompt).toContain(
       'Every acceptance line states a condition someone could check once the deliverable is done, in the third person or the imperative',
     )
+  })
+
+  it('forbids the first person in an acceptance line', () => {
     expect(prompt).toContain('no acceptance line carries "I", "we", "my", "our" or "us"')
   })
 
-  it('forbids citing nonexistent repository records in delivery-plan prompt', () => {
+  it('forbids a delivery plan that cites a record that does not exist', () => {
     expect(prompt).toContain(
       'Name no record nobody created: no "recorded at `…`", no "see the file", no "in `…`", and no repository path that does not already exist.',
     )
   })
 
-  it('forbids citing nonexistent repository records in non-delivery stage prompt', () => {
+  it('forbids a problem definition that cites a record that does not exist', () => {
     expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
       'A document may point at a decision the person made; it may never cite a file, a directory or a record that is not there',
     )
   })
 
-  it('says the plan names as many milestones as the person named, no more', () => {
+  it('asks for one milestone heading per milestone the person named', () => {
     expect(prompt).toContain('One `### M<n>` heading per milestone the person named')
     expect(prompt).toContain('If they named two, the plan has two.')
   })
 
-  it('asks for the document itself as markdown, and not as a field of a JSON answer', () => {
-    expect(prompt.endsWith(DOCUMENT_ANSWER_RULE)).toBe(true)
+  it.each([
+    { stage: 'delivery-planning', stagePrompt: prompt },
+    {
+      stage: 'problem-definition',
+      stagePrompt: stageDraftPrompt(problemDefinitionDraftBriefing()),
+    },
+  ])('ends by asking for the $stage document itself as markdown', ({ stagePrompt }) => {
+    expect(stagePrompt.endsWith(DOCUMENT_ANSWER_RULE)).toBe(true)
+  })
+
+  it('does not ask for the document as a field of a JSON answer', () => {
     expect(prompt).not.toContain('{"draft":')
   })
 
-  it('forbids copying questions as headings or answers verbatim as section bodies', () => {
-    const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
-
-    expect(prosePrompt).toContain(
+  it('forbids a question of the interview as a heading', () => {
+    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
       'Never make a question above a heading, in its own words or in yours',
     )
-    expect(prosePrompt).toContain('never write a "Q1", "Question 1" or "A:" label')
-    expect(prosePrompt).toContain('it is never a section body copied out as the person typed it')
   })
 
-  it('forbids interview preambles while asking for the document as markdown', () => {
-    const prosePrompt = stageDraftPrompt(problemDefinitionDraftBriefing())
+  it('forbids a question label or an answer label', () => {
+    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
+      'never write a "Q1", "Question 1" or "A:" label',
+    )
+  })
 
-    expect(prosePrompt).toContain(
+  it('forbids an answer that is copied out as the body of a section', () => {
+    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
+      'it is never a section body copied out as the person typed it',
+    )
+  })
+
+  it('forbids an opening line about the interview', () => {
+    expect(stageDraftPrompt(problemDefinitionDraftBriefing())).toContain(
       'Do not open with a line about the interview, such as "Written from your 4 answers."',
     )
-    expect(prosePrompt.endsWith(DOCUMENT_ANSWER_RULE)).toBe(true)
   })
 })

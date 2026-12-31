@@ -3,14 +3,14 @@ import { SANDBOX_ARTIFACTS_DIRECTORY, SANDBOX_ISSUES_PATH } from './seed-sandbox
 import { InvalidMockAgentOptionError, parseMockAgentOptions } from './mock-agent-options'
 
 describe('parseMockAgentOptions', () => {
-  it('reads the sandbox directories the mock agent seeded by default', () => {
+  it('returns the github tracker with the sandbox PRDs directory without flags', () => {
     expect(parseMockAgentOptions([])).toStrictEqual({
       issueTracker: 'github',
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
     })
   })
 
-  it('writes the fixture issues file when the tracker is the fixture', () => {
+  it('returns the sandbox issues file for the fixture tracker', () => {
     expect(parseMockAgentOptions(['--issue-tracker', 'fixture'])).toStrictEqual({
       issueTracker: 'fixture',
       artifactsDirectory: SANDBOX_ARTIFACTS_DIRECTORY,
@@ -18,7 +18,7 @@ describe('parseMockAgentOptions', () => {
     })
   })
 
-  it('uses explicit --artifacts-dir with --issues-file flags when provided', () => {
+  it('returns the paths in --artifacts-dir and --issues-file', () => {
     expect(
       parseMockAgentOptions([
         '--artifacts-dir',
@@ -35,7 +35,7 @@ describe('parseMockAgentOptions', () => {
     })
   })
 
-  it('leaves the issues file out of a live GitHub run', () => {
+  it('returns no issues file for the github tracker', () => {
     expect(
       parseMockAgentOptions([
         '--artifacts-dir',
@@ -46,18 +46,18 @@ describe('parseMockAgentOptions', () => {
     ).toStrictEqual({ issueTracker: 'github', artifactsDirectory: '/factory-sandbox/PRDs' })
   })
 
-  it('rejects a tracker this agent cannot write to', () => {
+  it('throws InvalidMockAgentOptionError for the tracker jira', () => {
     expect(() => parseMockAgentOptions(['--issue-tracker', 'jira'])).toThrow(
       new InvalidMockAgentOptionError('--issue-tracker must be one of github, fixture.'),
     )
   })
 
-  it('rejects a flag left without its value', () => {
-    expect(() => parseMockAgentOptions(['--artifacts-dir'])).toThrow(
-      new InvalidMockAgentOptionError('--artifacts-dir needs a value.'),
-    )
-    expect(() => parseMockAgentOptions(['--issues-file', '--issue-tracker', 'fixture'])).toThrow(
-      new InvalidMockAgentOptionError('--issues-file needs a value.'),
+  it.each([
+    { flag: '--artifacts-dir', argv: ['--artifacts-dir'] },
+    { flag: '--issues-file', argv: ['--issues-file', '--issue-tracker', 'fixture'] },
+  ])('throws InvalidMockAgentOptionError when $flag has no value', ({ flag, argv }) => {
+    expect(() => parseMockAgentOptions(argv)).toThrow(
+      new InvalidMockAgentOptionError(`${flag} needs a value.`),
     )
   })
 })

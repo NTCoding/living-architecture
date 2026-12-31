@@ -8,7 +8,6 @@ import {
   planningDirectoryFaultOf,
   requireReadablePlanningDirectoryOf,
 } from './planning-directory'
-import { SANDBOX_ARTIFACTS_DIRECTORY } from './seed-sandbox'
 
 const SCRIPTED_REAL_GITHUB_RUN: readonly string[] = ['--agent=pi', '--data=real', '--issues=github']
 const SCRIPTED_SANDBOX_JSON_RUN: readonly string[] = [
@@ -22,26 +21,26 @@ function temporaryDirectory(): string {
 }
 
 describe('planningDirectoryFaultOf', () => {
-  it('names a missing directory as missing', () => {
+  it('returns missing for a directory that does not exist', () => {
     const missing = path.join(temporaryDirectory(), 'no-such-planning-directory')
 
     expect(planningDirectoryFaultOf(missing)).toBe('missing')
   })
 
-  it('names a file where the directory should be as not a directory', () => {
+  it('returns not a directory for a file', () => {
     const file = path.join(temporaryDirectory(), 'planning.md')
     writeFileSync(file, '')
 
     expect(planningDirectoryFaultOf(file)).toBe('not a directory')
   })
 
-  it('accepts a directory that holds no epic yet', () => {
+  it('returns undefined for a directory without epics', () => {
     expect(planningDirectoryFaultOf(temporaryDirectory())).toBeUndefined()
   })
 })
 
 describe('requireReadablePlanningDirectoryOf', () => {
-  it('throws UnusablePlanningDirectory when the real planning directory is not there', () => {
+  it('throws UnusablePlanningDirectory when the directory does not exist', () => {
     const missing = path.join(temporaryDirectory(), 'no-such-planning-directory')
     const plan = factoryFullPlanOf({
       argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', missing],
@@ -52,7 +51,7 @@ describe('requireReadablePlanningDirectoryOf', () => {
     }).toThrow(new UnusablePlanningDirectory(missing, 'missing'))
   })
 
-  it('throws UnusablePlanningDirectory when a file sits where the planning directory should be', () => {
+  it('throws UnusablePlanningDirectory when the directory is a file', () => {
     const file = path.join(temporaryDirectory(), 'planning.md')
     writeFileSync(file, '')
     const plan = factoryFullPlanOf({ argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', file] })
@@ -62,7 +61,7 @@ describe('requireReadablePlanningDirectoryOf', () => {
     }).toThrow(new UnusablePlanningDirectory(file, 'not a directory'))
   })
 
-  it('accepts the real planning directory when it exists and holds no epic yet', () => {
+  it('does not throw for a directory without epics', () => {
     const empty = temporaryDirectory()
     const plan = factoryFullPlanOf({
       argv: [...SCRIPTED_REAL_GITHUB_RUN, '--artifacts-dir', empty],
@@ -73,10 +72,9 @@ describe('requireReadablePlanningDirectoryOf', () => {
     }).not.toThrow()
   })
 
-  it('accepts the sandbox a run seeds for itself', () => {
+  it('does not throw for a run that seeds its own sandbox', () => {
     const plan = factoryFullPlanOf({ argv: SCRIPTED_SANDBOX_JSON_RUN })
 
-    expect(plan.artifactsDirectory).toBe(SANDBOX_ARTIFACTS_DIRECTORY)
     expect(() => {
       requireReadablePlanningDirectoryOf(plan)
     }).not.toThrow()
@@ -84,7 +82,7 @@ describe('requireReadablePlanningDirectoryOf', () => {
 })
 
 describe('UnusablePlanningDirectory', () => {
-  it('says what is wrong with a missing directory in one sentence', () => {
+  it('states that a missing directory is not there', () => {
     const message = new UnusablePlanningDirectory('/rehearsal/PRDs', 'missing').message
 
     expect(message).toBe(
@@ -92,7 +90,7 @@ describe('UnusablePlanningDirectory', () => {
     )
   })
 
-  it('says what is wrong with a file in place of a directory in one sentence', () => {
+  it('states that a file is not a folder', () => {
     const message = new UnusablePlanningDirectory('/rehearsal/PRDs', 'not a directory').message
 
     expect(message).toBe(

@@ -51,13 +51,21 @@ function wordingsOffered(body: string): readonly string[] {
 }
 
 describe('proposalForDraft', () => {
-  it('offers the two clauses of a sentence the person wrote as two wordings', () => {
+  it('quotes the sentence of the person that it can split', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
       markdown: draftHolding(answer),
     })
     expect(proposal.quote).toBe(answer)
+  })
+
+  it('offers the two clauses of a sentence as two wordings', () => {
+    const answer = 'Feasibility, because nothing writes that state yet.'
+    const proposal = proposalFor({
+      questions: [questionWith(answer)],
+      markdown: draftHolding(answer),
+    })
     expect(wordingsOffered(proposal.body)).toStrictEqual([
       'Feasibility.',
       'Nothing writes that state yet.',
@@ -78,7 +86,7 @@ describe('proposalForDraft', () => {
     ).toBeUndefined()
   })
 
-  it('offers no wording for a draft that neither names the answer nor says anything in two', () => {
+  it('offers no wording for a draft of one short sentence that is not the answer', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     expect(
       proposalForDraft({
@@ -88,7 +96,7 @@ describe('proposalForDraft', () => {
     ).toBeUndefined()
   })
 
-  it('proposes a sentence of the draft when the draft says the answer in its own words', () => {
+  it('quotes the sentence of the draft that says the answer in other words', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     const written = 'The risk is feasibility, and nothing writes that state yet.'
     const proposal = proposalFor({
@@ -100,7 +108,7 @@ describe('proposalForDraft', () => {
     expect(proposal.heading).toBe('Risk review')
   })
 
-  it('prefers the sentence that carries the answer over an earlier sentence of the draft', () => {
+  it('quotes the sentence with the answer when an earlier sentence can be split too', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
@@ -127,7 +135,7 @@ describe('proposalForDraft', () => {
     ).toBeUndefined()
   })
 
-  it('anchors the proposal to the heading of the section the sentence sits under', () => {
+  it('anchors the proposal to the heading of the section with the sentence', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
@@ -148,7 +156,7 @@ describe('proposalForDraft', () => {
     expect(proposal.quote).toBe(answer)
   })
 
-  it('anchors to the nearest heading above the sentence, not the heading the draft opens with', () => {
+  it('anchors the proposal to the nearest heading above the sentence', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
@@ -166,7 +174,7 @@ describe('proposalForDraft', () => {
     expect(proposal.heading).toBe('The board can be read in one pass')
   })
 
-  it('offers no wording for a sentence the draft only has inside a code sample', () => {
+  it('offers no wording for a sentence that is only in a code sample', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     expect(
       proposalForDraft({
@@ -176,14 +184,14 @@ describe('proposalForDraft', () => {
     ).toBeUndefined()
   })
 
-  it('offers no wording for a sentence no heading of the draft stands over', () => {
+  it('offers no wording for a sentence without a heading above it', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     expect(
       proposalForDraft({ questions: [questionWith(answer)], markdown: `${answer}\n` }),
     ).toBeUndefined()
   })
 
-  it('offers no wording for a sentence the draft only has as a heading', () => {
+  it('offers no wording for a sentence that is only a heading', () => {
     const answer = 'Feasibility, because nothing writes that state yet.'
     expect(
       proposalForDraft({
@@ -225,41 +233,11 @@ function firstAttemptFrom(paragraph: string, stage: PlanningStage): AgentFirstAt
   return attempt
 }
 
-describe('openingFirstAttempt title formatting', () => {
-  it('shortens a phrase at a place a phrase ends, rather than in the middle of one', () => {
-    const attempt = firstAttemptFrom(
-      'The maintainer who runs this repository alone, and today they scroll every epic to find the one waiting on them.',
-      'solution-exploration',
-    )
-
-    expect(attempt.title).toBe(
-      'Three options I would try, from “The maintainer who runs this repository alone…”',
-    )
-  })
-
-  it('drops a word a phrase cannot end on, so the shortening does not stop short of it', () => {
-    const attempt = firstAttemptFrom(
-      'Every morning, and again at night once the agents have run.',
-      'solution-exploration',
-    )
-
-    expect(attempt.title).toBe(
-      'Three options I would try, from “Every morning, and again at night once the agents…”',
-    )
-  })
-
-  it('quotes a phrase that fits as it was written, with no ellipsis', () => {
-    const attempt = firstAttemptFrom('Nobody can see the flow.', 'solution-exploration')
-
-    expect(attempt.title).toBe('Three options I would try, from “Nobody can see the flow”')
-  })
-})
-
 describe('followUpQuestions', () => {
   const LONG_ANSWER =
     'Every morning, and again after the agents have run overnight, I read every epic on the board to find the one that is waiting on me.'
 
-  it('quotes an answer that holds no full stop as it was written', () => {
+  it('quotes a short answer in full', () => {
     expect(
       followUpQuestions({
         stage: 'problem-definition',
@@ -270,7 +248,7 @@ describe('followUpQuestions', () => {
     ])
   })
 
-  it('quotes the answer it came from, shortened at a place the phrase ends', () => {
+  it('shortens a long answer in the question that quotes it', () => {
     expect(
       followUpQuestions({
         stage: 'problem-definition',
@@ -285,14 +263,42 @@ describe('followUpQuestions', () => {
 const LONG_URL =
   'https://example.com/a-path-that-goes-on-longer-than-the-phrase-the-block-has-room-for'
 
-describe('openingFirstAttempt missing source errors', () => {
-  it('refuses to attempt the work when there is no document before it', () => {
+describe('openingFirstAttempt', () => {
+  it('shortens a long phrase at the end of a clause', () => {
+    const attempt = firstAttemptFrom(
+      'The maintainer who runs this repository alone, and today they scroll every epic to find the one waiting on them.',
+      'solution-exploration',
+    )
+
+    expect(attempt.title).toBe(
+      'Three options I would try, from “The maintainer who runs this repository alone…”',
+    )
+  })
+
+  it('does not end a shortened phrase on the word have', () => {
+    const attempt = firstAttemptFrom(
+      'Every morning, and again at night once the agents have run.',
+      'solution-exploration',
+    )
+
+    expect(attempt.title).toBe(
+      'Three options I would try, from “Every morning, and again at night once the agents…”',
+    )
+  })
+
+  it('quotes a short phrase without an ellipsis', () => {
+    const attempt = firstAttemptFrom('Nobody can see the flow.', 'solution-exploration')
+
+    expect(attempt.title).toBe('Three options I would try, from “Nobody can see the flow”')
+  })
+
+  it('throws MissingFirstAttemptSourceError without an earlier document', () => {
     expect(() =>
       openingFirstAttempt({ stage: 'solution-exploration', previousMarkdown: undefined }),
     ).toThrow(MissingFirstAttemptSourceError)
   })
 
-  it('refuses to attempt the work when the document before it holds no section', () => {
+  it('throws MissingFirstAttemptSourceError for an earlier document without a section', () => {
     expect(() =>
       openingFirstAttempt({
         stage: 'solution-exploration',
@@ -301,7 +307,7 @@ describe('openingFirstAttempt missing source errors', () => {
     ).toThrow(MissingFirstAttemptSourceError)
   })
 
-  it('refuses to attempt the work when that document holds no paragraph under its first section', () => {
+  it('throws MissingFirstAttemptSourceError for a first section without a paragraph', () => {
     expect(() =>
       openingFirstAttempt({
         stage: 'solution-exploration',
@@ -310,7 +316,7 @@ describe('openingFirstAttempt missing source errors', () => {
     ).toThrow(MissingFirstAttemptSourceError)
   })
 
-  it('opens a stage that asks nothing without a block', () => {
+  it('returns undefined for task-creation', () => {
     expect(
       openingFirstAttempt({
         stage: 'task-creation',
@@ -319,7 +325,7 @@ describe('openingFirstAttempt missing source errors', () => {
     ).toBeUndefined()
   })
 
-  it('opens a stage that asks but reads no earlier document without a block', () => {
+  it('returns undefined for problem-definition', () => {
     expect(
       openingFirstAttempt({
         stage: 'problem-definition',
@@ -328,13 +334,13 @@ describe('openingFirstAttempt missing source errors', () => {
     ).toBeUndefined()
   })
 
-  it('quotes a whole first word that is wider than the phrase the block has room for', () => {
+  it('quotes the whole first word when that word alone is too long', () => {
     const attempt = firstAttemptFrom(`${LONG_URL} holds the page.`, 'solution-exploration')
 
     expect(attempt.title).toBe(`Three options I would try, from “${LONG_URL}…”`)
   })
 
-  it('quotes a phrase that holds no place to cut at all, rather than cutting inside a word', () => {
+  it('quotes the whole phrase when it is one long word', () => {
     const attempt = firstAttemptFrom(LONG_URL, 'solution-exploration')
 
     expect(attempt.title).toBe(`Three options I would try, from “${LONG_URL}…”`)

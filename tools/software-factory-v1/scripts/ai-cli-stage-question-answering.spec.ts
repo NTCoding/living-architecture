@@ -108,8 +108,8 @@ function assistant(command: string, contents: string): StageQuestionCli {
   return { command: executable, args: [], timeoutSeconds: 20 }
 }
 
-describe('cliStageQuestionAnswering', () => {
-  it('sends prompt on stdin to the configured assistant, parsing its JSON response', async () => {
+describe('cliStageQuestionAnswering.answerQuestions', () => {
+  it('returns the JSON the assistant answers to the prompt it reads on stdin', async () => {
     const answering = cliStageQuestionAnswering(assistant('answering', ANSWERING_ASSISTANT))
 
     await expect(answering.answerQuestions('who opens the board?')).resolves.toStrictEqual({
@@ -117,19 +117,19 @@ describe('cliStageQuestionAnswering', () => {
     })
   })
 
-  it('reads an answer the assistant fenced as JSON', async () => {
+  it('returns the JSON inside the code fence of an answer', async () => {
     const answering = cliStageQuestionAnswering(assistant('fenced', FENCED_ASSISTANT))
 
     await expect(answering.answerQuestions('the prompt')).resolves.toStrictEqual({ questions: [] })
   })
 
-  it('refuses an answer whose fence the assistant never closed', async () => {
+  it('throws UnreadableModelAnswer for a code fence that is never closed', async () => {
     const answering = cliStageQuestionAnswering(assistant('unclosed', UNCLOSED_ASSISTANT))
 
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(UnreadableModelAnswer)
   })
 
-  it('refuses an answer whose fence carries no line of its own', async () => {
+  it('throws UnreadableModelAnswer for a code fence on one line', async () => {
     const answering = cliStageQuestionAnswering(
       assistant('one-line-fence', ONE_LINE_FENCE_ASSISTANT),
     )
@@ -137,13 +137,13 @@ describe('cliStageQuestionAnswering', () => {
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(UnreadableModelAnswer)
   })
 
-  it('refuses an answer that carries no JSON', async () => {
+  it('throws UnreadableModelAnswer for an answer without JSON', async () => {
     const answering = cliStageQuestionAnswering(assistant('prose', PROSE_ASSISTANT))
 
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(UnreadableModelAnswer)
   })
 
-  it('fails with what the assistant said when it stops unsuccessfully', async () => {
+  it('throws an error with the exit code and the stderr text of the assistant', async () => {
     const answering = cliStageQuestionAnswering(assistant('failing', FAILING_ASSISTANT))
 
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(
@@ -151,7 +151,7 @@ describe('cliStageQuestionAnswering', () => {
     )
   })
 
-  it('fails when the assistant is not on this machine', async () => {
+  it('throws StageQuestionCliFailed when the command does not exist', async () => {
     const answering = cliStageQuestionAnswering({
       command: 'no-such-assistant-at-all',
       args: [],
@@ -161,7 +161,7 @@ describe('cliStageQuestionAnswering', () => {
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(StageQuestionCliFailed)
   })
 
-  it('gives up on an assistant that never answers', async () => {
+  it('throws an error when the assistant does not answer within the timeout', async () => {
     const answering = cliStageQuestionAnswering({
       ...assistant('hanging', HANGING_ASSISTANT),
       timeoutSeconds: 0.2,
@@ -170,7 +170,7 @@ describe('cliStageQuestionAnswering', () => {
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(/no answer within 0.2s/u)
   })
 
-  it('refuses an answer that grew past the size the factory reads', async () => {
+  it('throws an error for an answer that is larger than the factory reads', async () => {
     const answering = cliStageQuestionAnswering(assistant('chatty', CHATTY_ASSISTANT))
 
     await expect(answering.answerQuestions('the prompt')).rejects.toThrow(
@@ -178,7 +178,7 @@ describe('cliStageQuestionAnswering', () => {
     )
   })
 
-  it('survives an assistant that stops without reading the prompt', async () => {
+  it('throws UnreadableModelAnswer when the assistant stops without reading the prompt', async () => {
     const answering = cliStageQuestionAnswering(
       assistant('stops-at-once', ASSISTANT_THAT_STOPS_AT_ONCE),
     )
@@ -189,8 +189,8 @@ describe('cliStageQuestionAnswering', () => {
   })
 })
 
-describe('cliStageQuestionAnswering documents', () => {
-  it("answers a draft with the assistant's own words, as the markdown the prompt asked for", async () => {
+describe('cliStageQuestionAnswering.answerDocument', () => {
+  it('returns the markdown the assistant wrote unchanged', async () => {
     const answering = cliStageQuestionAnswering(assistant('document', DOCUMENT_ASSISTANT))
 
     await expect(answering.answerDocument('the prompt')).resolves.toBe(
@@ -198,7 +198,7 @@ describe('cliStageQuestionAnswering documents', () => {
     )
   })
 
-  it('reads a document the assistant fenced as the document itself', async () => {
+  it('returns the markdown inside the code fence of a document', async () => {
     const answering = cliStageQuestionAnswering(
       assistant('fenced-document', FENCED_DOCUMENT_ASSISTANT),
     )
@@ -208,7 +208,7 @@ describe('cliStageQuestionAnswering documents', () => {
     )
   })
 
-  it('fails with what the assistant said when it stops before answering a draft', async () => {
+  it('throws an error with the exit code and the stderr text of the assistant', async () => {
     const answering = cliStageQuestionAnswering(assistant('failing-document', FAILING_ASSISTANT))
 
     await expect(answering.answerDocument('the prompt')).rejects.toThrow(
@@ -218,7 +218,7 @@ describe('cliStageQuestionAnswering documents', () => {
 })
 
 describe('stageQuestionCliOf', () => {
-  it('parses CLI command with arguments from environment variables', () => {
+  it('reads the command with its arguments from the environment', () => {
     expect(
       stageQuestionCliOf({
         FACTORY_STAGE_QUESTION_CLI: 'pi',
@@ -227,7 +227,7 @@ describe('stageQuestionCliOf', () => {
     ).toStrictEqual({ command: 'pi', args: ['--print', '--mode', 'text'], timeoutSeconds: 180 })
   })
 
-  it('asks the command on its own when the run names no arguments', () => {
+  it('returns the command without arguments when the environment names none', () => {
     expect(stageQuestionCliOf({ FACTORY_STAGE_QUESTION_CLI: 'pi' })).toStrictEqual({
       command: 'pi',
       args: [],
@@ -235,11 +235,11 @@ describe('stageQuestionCliOf', () => {
     })
   })
 
-  it('fails when the run names no assistant', () => {
+  it('throws StageQuestionCliNotConfigured when the environment names no assistant', () => {
     expect(() => stageQuestionCliOf({})).toThrow(StageQuestionCliNotConfigured)
   })
 
-  it('fails when the arguments are not a JSON array of strings', () => {
+  it('throws StageQuestionCliArgsUnreadable for arguments that are a JSON object', () => {
     expect(() =>
       stageQuestionCliOf({
         FACTORY_STAGE_QUESTION_CLI: 'pi',
@@ -248,7 +248,7 @@ describe('stageQuestionCliOf', () => {
     ).toThrow(StageQuestionCliArgsUnreadable)
   })
 
-  it('fails when the arguments are JSON but not strings', () => {
+  it('throws StageQuestionCliArgsUnreadable for a JSON array of numbers', () => {
     expect(() =>
       stageQuestionCliOf({
         FACTORY_STAGE_QUESTION_CLI: 'pi',
@@ -257,7 +257,7 @@ describe('stageQuestionCliOf', () => {
     ).toThrow(StageQuestionCliArgsUnreadable)
   })
 
-  it('fails when the arguments are not JSON at all', () => {
+  it('throws StageQuestionCliArgsUnreadable for arguments that are not JSON', () => {
     expect(() =>
       stageQuestionCliOf({
         FACTORY_STAGE_QUESTION_CLI: 'pi',

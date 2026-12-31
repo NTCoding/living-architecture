@@ -1,213 +1,40 @@
-import { chromium } from 'playwright'
 import { afterAll, describe, expect, it } from 'vitest'
-import { EPIC, SCREENS } from './support/factory-screens'
-import { screenshotPath, startFactoryServer } from './support/factory-server'
-import { findTextContrastViolations, formatTextContrastViolation } from './support/text-contrast'
+import { openFactoryPage } from './support/factory-page'
+import { SCREENS } from './support/factory-screens'
+import { screenshotPath } from './support/factory-server'
+import {
+  findTextContrastViolations,
+  formatTextContrastViolation,
+  type TextContrastViolation,
+} from './support/text-contrast'
 
-const WORKSPACE_SCROLLER_ANCHOR = '[data-plate-area="threads"]'
-const RESOLVED_THREAD_IDS = ['T-03', 'T-06', 'T-09', 'T-12', 'T-15', 'T-18', 'T-21', 'T-24']
-const UNBROKEN_WORD = /\S{200}/
 const VIEWPORTS = [
   { label: '1440x900', width: 1440, height: 900 },
   { label: '1280x800', width: 1280, height: 800 },
 ]
 
-class FactoryE2eExpectationError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'FactoryE2eExpectationError'
-  }
-}
+const { page, pageErrors, open, waitForText, close } = await openFactoryPage('boards', 4849)
 
-const consoleErrors: string[] = []
-
-const factory = await startFactoryServer('boards', 4849)
-const browser = await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-const page = await context.newPage()
-
-page.on('console', (message) => {
-  if (message.type() === 'error') {
-    consoleErrors.push(message.text())
-  }
-})
-page.on('pageerror', (error) => {
-  consoleErrors.push(error.message)
-})
-
-async function pageText(): Promise<string> {
-  const text = await page.textContent('body')
-  if (text === null) {
-    throw new FactoryE2eExpectationError('The factory page has no body text.')
-  }
-  return text
-}
-
-async function waitForText(needle: string): Promise<string> {
-  await page.waitForFunction(
-    (text: string) => document.body.innerText.toLowerCase().includes(text.toLowerCase()),
-    needle,
-    { timeout: 20000 },
-  )
-  return pageText()
-}
-
-async function open(path: string): Promise<void> {
-  await page.goto(`${factory.url}${path}`, { waitUntil: 'domcontentloaded' })
-  await page.locator('nav, aside, header').first().waitFor({ state: 'visible', timeout: 20000 })
-}
-
-async function stageSignalColour(): Promise<string> {
-  return page.evaluate(() => {
-    const signal = [...document.querySelectorAll('span')].find((element) => {
-      const label = element.textContent
-      return typeof label === 'string' && /^STAGE \d+ OF \d+ · /.test(label.trim())
-    })
-    if (signal === undefined) {
-      throw new FactoryE2eExpectationError('The stage signal is missing from the workspace.')
-    }
-    return getComputedStyle(signal).color
-  })
-}
-
-async function designTokenColour(token: string): Promise<string> {
-  return page.evaluate((name: string) => {
-    const probe = document.createElement('span')
-    probe.style.color = `var(${name})`
-    document.body.append(probe)
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, token)
-}
-
-async function documentSaved(): Promise<void> {
-  await page.waitForResponse(
-    (response) => response.request().method() === 'PUT' && response.status() === 200,
-    { timeout: 20000 },
-  )
-}
-
-async function typeUntilSaved(words: string): Promise<void> {
-  const saved = documentSaved()
-  await page.keyboard.type(words)
-  await saved
-}
-
-async function pageHeights(): Promise<{ readonly document: number; readonly body: number }> {
-  return page.evaluate(() => ({
-    document: document.documentElement.scrollHeight,
-    body: document.body.scrollHeight,
-  }))
-}
-
-// The workspace body is the one element that scrolls inside the shell, so the margin size and the
-// document column travel both read that seat through one walk.
-async function measureNearestScroller(
-  input: readonly [string, boolean, boolean],
-): Promise<{ readonly clientHeight: number; readonly scrollHeight: number } | null> {
-  return page.evaluate(
-    ([selector, fromParent, scrollToHalf]: readonly [string, boolean, boolean]) => {
-      const scrollsOnItsOwn = (element: Element): boolean =>
-        element.scrollHeight > element.clientHeight &&
-        getComputedStyle(element).overflowY === 'auto'
-      const nearestScroller = (element: Element | null): Element | null => {
-        if (element === null || scrollsOnItsOwn(element)) {
-          return element
-        }
-        return nearestScroller(element.parentElement)
-      }
-      const target = document.querySelector(selector)
-      const scroller = nearestScroller(fromParent ? (target?.parentElement ?? null) : target)
-      if (scroller === null) {
-        return null
-      }
-      if (scrollToHalf) {
-        scroller.scrollTop = Math.round((scroller.scrollHeight - scroller.clientHeight) / 2)
-      }
-      return { clientHeight: scroller.clientHeight, scrollHeight: scroller.scrollHeight }
-    },
-    input,
-  )
-}
-
-async function marginScrollHeight(): Promise<number> {
-  return page.evaluate((selector: string) => {
-    const area = document.querySelector(selector)
-    if (area === null) {
-      throw new FactoryE2eExpectationError('The comment margin plate area is missing.')
-    }
-    return area.scrollHeight
-  }, WORKSPACE_SCROLLER_ANCHOR)
-}
-
-async function waitForMarginGrowth(previousScrollHeight: number): Promise<void> {
-  await page.waitForFunction(
-    (input: { readonly selector: string; readonly previousScrollHeight: number }) => {
-      const area = document.querySelector(input.selector)
-      return area !== null && area.scrollHeight !== input.previousScrollHeight
-    },
-    { selector: WORKSPACE_SCROLLER_ANCHOR, previousScrollHeight },
-    { timeout: 20000 },
-  )
-}
-
-async function elementWidths(
-  testId: string,
-): Promise<{ readonly clientWidth: number; readonly scrollWidth: number }> {
-  return page.evaluate((id: string) => {
-    const element = document.querySelector(`[data-testid="${id}"]`)
-    if (element === null) {
-      throw new FactoryE2eExpectationError(`The message ${id} is missing.`)
-    }
-    return { clientWidth: element.clientWidth, scrollWidth: element.scrollWidth }
-  }, testId)
-}
-
-async function resolvedPlateCounts(): Promise<readonly number[]> {
-  const counts: number[] = []
-  for (const threadId of RESOLVED_THREAD_IDS) {
-    counts.push(await page.locator(`[data-testid="thread-card-${threadId}"]`).count())
-  }
-  return counts
-}
-
-async function openEpicPrdWithEveryThread(): Promise<void> {
+async function textViolationsOnEveryScreen(
+  reason: TextContrastViolation['reason'],
+): Promise<string> {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(`/epics/${EPIC}?doc=prd`)
-  await waitForText('Threads (25)')
-}
-
-async function plateOffsetsFromPassages(): Promise<readonly number[]> {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('[data-plate-id]')].flatMap((plate) => {
-      const plateId = plate.getAttribute('data-plate-id')
-      const passage =
-        plateId === null ? null : document.querySelector(`[data-thread-ids~="${plateId}"]`)
-      if (passage === null) {
-        return []
-      }
-      const offset = plate.getBoundingClientRect().top - passage.getBoundingClientRect().top
-      return [Math.round(offset)]
-    }),
-  )
-}
-
-// The document column scrolls inside its own row of the shell, so the page never moves and the
-// plates have to follow the column instead. Halfway is enough for every plate that starts level to
-// leave the top of the row with the passage it is about.
-async function scrollDocumentColumnToHalfway(): Promise<void> {
-  const viewport = await measureNearestScroller(['[data-thread-ids]', true, true])
-  if (viewport === null) {
-    throw new FactoryE2eExpectationError('The document column does not scroll on its own.')
+  const violations: string[] = []
+  for (const screen of SCREENS) {
+    await open(screen.path)
+    await waitForText(screen.ready)
+    const found = await findTextContrastViolations(page)
+    violations.push(
+      ...found
+        .filter((violation) => violation.reason === reason)
+        .map((violation) => formatTextContrastViolation(screen.path, violation)),
+    )
   }
-  expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
-  await page.waitForTimeout(300)
+  return violations.join('\n')
 }
 
 afterAll(async () => {
-  await browser.close()
-  factory.stop()
+  await close()
 })
 
 describe('Factory web app', () => {
@@ -217,7 +44,7 @@ describe('Factory web app', () => {
     expect(await waitForText('Software Factory UX')).toContain('All Epics')
   })
 
-  it('switches planning board between five-group mode with stage-by-stage mode', async () => {
+  it('shows one column per stage on the planning board after a click on “ALL STAGES”', async () => {
     await open('/planning')
     await waitForText('Planning Board')
 
@@ -226,161 +53,22 @@ describe('Factory web app', () => {
     expect(await waitForText('03 PRD')).toContain('01 Problem')
   })
 
-  it('opens epic workspace showing stage documents then milestone tickets on Task creation', async () => {
-    await open(`/epics/${EPIC}`)
-    expect(await waitForText('Stages (8)')).toContain('EP-15')
-    expect(await waitForText('Software Factory UX')).not.toContain('GITHUB ISSUE TRACKER')
-
-    await page.getByRole('listitem').filter({ hasText: 'Task creation' }).click()
-
-    expect(await waitForText('M1 ·')).toContain('GITHUB ISSUE TRACKER')
-  })
-
-  it('renders epic code menu trigger alongside agent sync control omitting save button', async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(`/epics/${EPIC}?doc=prd`)
-    await waitForText('Stages (8)')
-
-    expect(await page.getByRole('button', { name: 'EP-15' }).getAttribute('aria-haspopup')).toBe(
-      'menu',
-    )
-    expect(await page.getByRole('button', { name: 'Agent synced' }).count()).toBe(1)
-    expect(await page.getByRole('button', { name: /save/i }).count()).toBe(0)
-    expect(await page.getByText('unsaved').count()).toBe(0)
-  })
-
-  it('signals the stage in the amber ink of the design system', async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(`/epics/${EPIC}?doc=prd`)
-    await waitForText('Stages (8)')
-
-    expect(await stageSignalColour()).toBe(await designTokenColour('--cad-amber-ink'))
-  })
-
-  it('positions every margin plate at or below its passage with top plate at zero offset', async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(`/epics/${EPIC}?doc=prd`)
-    await waitForText('Stages (8)')
-    await page.waitForTimeout(500)
-
-    const offsets = await plateOffsetsFromPassages()
-
-    expect(offsets.length).toBeGreaterThan(0)
-    expect(offsets.filter((offset) => offset > 0).length).toBeGreaterThan(0)
-    expect(Math.min(...offsets)).toBe(0)
-    expect(offsets.filter((offset) => offset < 0)).toStrictEqual([])
-  })
-
-  it('keeps every margin plate on its passage while the document column scrolls', async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(`/epics/${EPIC}?doc=prd`)
-    await waitForText('Stages (8)')
-
-    // At 1440 by 700 the workspace row keeps its margin open while being taller than its viewport
-    // and scrolling inside its one scroll container, so the margin plates move with the prose
-    // passages and never drift.
-    await page.setViewportSize({ width: 1440, height: 700 })
-    await page.waitForTimeout(400)
-    const columnOffsets = await plateOffsetsFromPassages()
-
-    await scrollDocumentColumnToHalfway()
-    const scrolledOffsets = await plateOffsetsFromPassages()
-
-    expect(Math.min(...columnOffsets)).toBe(0)
-    expect(scrolledOffsets).toStrictEqual(columnOffsets)
-    expect(await pageHeights()).toStrictEqual({ document: 700, body: 700 })
-  })
-
-  it('scrolls twenty five comment threads inside the margin viewport', async () => {
-    await openEpicPrdWithEveryThread()
-
-    const viewport = await measureNearestScroller([WORKSPACE_SCROLLER_ANCHOR, false, false])
-
-    expect(viewport?.scrollHeight ?? 0).toBeGreaterThan(viewport?.clientHeight ?? 0)
-  })
-
-  it('preserves document viewport height while threads, long messages, or replies expand margin', async () => {
-    await openEpicPrdWithEveryThread()
-    const before = await pageHeights()
-    const marginBeforeExpanding = await marginScrollHeight()
-
-    await page.getByRole('button', { name: 'Show thread T-01' }).click()
-    await waitForMarginGrowth(marginBeforeExpanding)
-    await page.waitForTimeout(250)
-    const afterExpandingThread = await pageHeights()
-    const marginAfterExpandingThread = await marginScrollHeight()
-
-    await page.getByRole('button', { name: 'Show thread T-04' }).click()
-    await waitForMarginGrowth(marginAfterExpandingThread)
-    const marginAfterExpandingSecondThread = await marginScrollHeight()
-    await page.getByRole('button', { name: 'Show the whole message t-04-m02' }).click()
-    await waitForMarginGrowth(marginAfterExpandingSecondThread)
-    await page.waitForTimeout(250)
-    const afterRevealingLongMessage = await pageHeights()
-    const marginAfterRevealingLongMessage = await marginScrollHeight()
-
-    const composer = page.getByLabel('Reply to T-01')
-    await composer.click()
-    await composer.pressSequentially(
-      Array.from({ length: 20 }, (_, line) => `line ${String(line + 1)}`).join('\n'),
-    )
-    await waitForMarginGrowth(marginAfterRevealingLongMessage)
-    await page.waitForTimeout(250)
-    const afterTypingTwentyLines = await pageHeights()
-
-    expect(afterExpandingThread).toStrictEqual(before)
-    expect(afterRevealingLongMessage).toStrictEqual(before)
-    expect(afterTypingTwentyLines).toStrictEqual(before)
-  })
-
-  it('hides resolved margin plates until show-resolved toggle restores them', async () => {
-    await openEpicPrdWithEveryThread()
-
-    expect(await resolvedPlateCounts()).toStrictEqual([0, 0, 0, 0, 0, 0, 0, 0])
-
-    await page.getByRole('button', { name: 'Show resolved (8)' }).click()
-    await page.locator('[data-testid="thread-card-T-03"]').waitFor({ state: 'visible' })
-
-    expect(await resolvedPlateCounts()).toStrictEqual([1, 1, 1, 1, 1, 1, 1, 1])
-
-    await page.getByRole('button', { name: 'Hide resolved (8)' }).click()
-    await page.locator('[data-testid="thread-card-T-03"]').waitFor({ state: 'detached' })
-
-    expect(await resolvedPlateCounts()).toStrictEqual([0, 0, 0, 0, 0, 0, 0, 0])
-  })
-
-  it('wraps a 200-character unbroken word without horizontal overflow across plate or full-size view', async () => {
-    await openEpicPrdWithEveryThread()
-
-    await page.getByRole('button', { name: 'Show thread T-07' }).click()
-    await page.locator('[data-testid="thread-message-t-07-m03"]').waitFor({ state: 'visible' })
-
-    const plateText = await page.getByTestId('thread-message-t-07-m03').innerText()
-    const plateWidths = await elementWidths('thread-message-t-07-m03')
-
-    expect(UNBROKEN_WORD.test(plateText)).toBe(true)
-    expect(plateWidths.scrollWidth).toBe(plateWidths.clientWidth)
-
-    await page.getByRole('button', { name: 'Open T-07 full size' }).click()
-    await page.locator('[data-testid="full-thread-message-t-07-m03"]').waitFor({ state: 'visible' })
-
-    const fullSizeWidths = await elementWidths('full-thread-message-t-07-m03')
-
-    expect(fullSizeWidths.scrollWidth).toBe(fullSizeWidths.clientWidth)
-  })
-
-  it('switches in-progress board to list mode opening run details for issue #409', async () => {
+  it('groups the runs in progress by their status', async () => {
     await open('/in-progress')
-    expect(await waitForText('Human Review')).toContain('Implementing')
 
+    expect(await waitForText('Human Review')).toContain('Implementing')
+  })
+
+  it('opens the details of the run that is clicked in the list of runs', async () => {
+    await open('/in-progress')
     await page.getByRole('button', { name: /^LIST$/i }).click()
-    await page.getByTestId('list-run-409').waitFor({ state: 'visible', timeout: 20000 })
+
     await page.getByTestId('list-run-409').click()
 
     expect(await waitForText('Step Duration Timeline')).toContain('#409')
   })
 
-  it('loads the telemetry tabs on the run details page', async () => {
+  it('shows the token total on the “Spans & Tokens” tab of a run', async () => {
     await open('/in-progress/issue-409-1')
     await waitForText('Step Duration Timeline')
 
@@ -389,13 +77,13 @@ describe('Factory web app', () => {
     expect(await waitForText('Total Tokens:')).toContain('Total Tokens:')
   })
 
-  it('shows the shipped archive', async () => {
+  it('shows the shipped epics in the archive', async () => {
     await open('/shipped')
 
     expect(await waitForText('Phase 12')).toContain('Shipped')
   })
 
-  it('shows the items waiting on the director', async () => {
+  it('shows the items waiting on the person in the inbox', async () => {
     await open('/inbox')
 
     expect(await waitForText('URGENCY')).toContain('Items Waiting on You')
@@ -407,20 +95,12 @@ describe('Factory web app', () => {
     expect(await waitForText('Living CAD')).toContain('Living CAD')
   })
 
-  it('keeps the text of every screen at or above 4.5:1 contrast with 10.5px minimum size', async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    const failures: string[] = []
+  it('gives the text of every screen a contrast of at least 4.5:1', async () => {
+    expect(await textViolationsOnEveryScreen('below-minimum-contrast')).toBe('')
+  })
 
-    for (const screen of SCREENS) {
-      await open(screen.path)
-      await waitForText(screen.ready)
-      const violations = await findTextContrastViolations(page)
-      failures.push(
-        ...violations.map((violation) => formatTextContrastViolation(screen.path, violation)),
-      )
-    }
-
-    expect(failures.join('\n')).toBe('')
+  it('shows no text smaller than 10.5px on any screen', async () => {
+    expect(await textViolationsOnEveryScreen('below-minimum-size')).toBe('')
   })
 
   it('captures a screenshot of every screen at both viewports', async () => {
@@ -437,31 +117,7 @@ describe('Factory web app', () => {
     expect(VIEWPORTS).toHaveLength(2)
   })
 
-  it('keeps words together when the person types on after an autosave', async () => {
-    await open(`/epics/${EPIC}?doc=prd`)
-    await page.locator('.ProseMirror p').first().click()
-    await typeUntilSaved('Alpha')
-    await typeUntilSaved('Beta')
-
-    await page.reload()
-
-    expect(await waitForText('AlphaBeta')).toContain('AlphaBeta')
-  })
-
-  it('keeps words typed right before the person leaves the stage', async () => {
-    await open(`/epics/${EPIC}?doc=prd`)
-    await page.locator('.ProseMirror p').first().click()
-    const saved = documentSaved()
-    await page.keyboard.type('Gamma')
-    await page.getByRole('button', { name: /All Epics/ }).click()
-    await saved
-
-    await open(`/epics/${EPIC}?doc=prd`)
-
-    expect(await waitForText('Gamma')).toContain('Gamma')
-  })
-
-  it('reports no console or page errors during the journey', () => {
-    expect(consoleErrors).toStrictEqual([])
+  it('reports no console or page errors', () => {
+    expect(pageErrors).toStrictEqual([])
   })
 })

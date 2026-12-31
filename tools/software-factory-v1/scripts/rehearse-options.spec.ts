@@ -35,7 +35,7 @@ describe('rehearsalOptionsIn', () => {
     })
   })
 
-  it('reads the checkout and the recorder from the variables a harness sets', () => {
+  it('reads the checkout and the recorder from the environment variables', () => {
     const options = rehearsalOptionsIn(
       [],
       { REHEARSAL_COPY: COPY, REHEARSAL_RECORDER: RECORDER },
@@ -44,10 +44,15 @@ describe('rehearsalOptionsIn', () => {
 
     expect(options.copyDirectory).toBe(COPY)
     expect(options.recorderDirectory).toBe(RECORDER)
+  })
+
+  it('writes the report to the default directory when no flag names one', () => {
+    const options = rehearsalOptionsIn(['--copy', COPY, '--recorder', RECORDER], {}, '/elsewhere')
+
     expect(options.reportDirectory).toBe('/elsewhere')
   })
 
-  it('prefers a flag over the variable that stands in for it', () => {
+  it('reads --copy rather than REHEARSAL_COPY when both are there', () => {
     const options = rehearsalOptionsIn(
       ['--copy', COPY],
       { REHEARSAL_COPY: path.join(PREFLIGHT, 'somewhere-else'), REHEARSAL_RECORDER: RECORDER },
@@ -57,13 +62,13 @@ describe('rehearsalOptionsIn', () => {
     expect(options.copyDirectory).toBe(COPY)
   })
 
-  it('drives every phase in order when no phase is named', () => {
+  it('returns every phase in order when no phase is named', () => {
     const options = rehearsalOptionsIn(['--copy', COPY, '--recorder', RECORDER])
 
     expect(options.phaseNames).toStrictEqual(['live', 'missing', 'source', 'main', 'sandbox', 'pi'])
   })
 
-  it('drives only the phases named with --only', () => {
+  it('returns only the phases in --only', () => {
     const options = rehearsalOptionsIn([
       '--copy',
       COPY,
@@ -86,10 +91,13 @@ describe('rehearsalOptionsIn', () => {
     expect(() => rehearsalOptionsIn(['--copy', COPY], {})).toThrow(MissingRehearsalOptions)
   })
 
-  it('throws UnknownRehearsalPhase naming the phase it has no row for', () => {
+  it('throws UnknownRehearsalPhase for a phase that does not exist', () => {
     expect(() =>
       rehearsalOptionsIn(['--copy', COPY, '--recorder', RECORDER, '--only=sandbx']),
     ).toThrow(UnknownRehearsalPhase)
+  })
+
+  it('states the phase that does not exist', () => {
     expect(() =>
       rehearsalOptionsIn(['--copy', COPY, '--recorder', RECORDER, '--only=sandbx']),
     ).toThrow('no phase named sandbx')
@@ -97,13 +105,13 @@ describe('rehearsalOptionsIn', () => {
 })
 
 describe('recorderRefusalFor', () => {
-  it('refuses nothing when gh resolves inside the recorder directory', () => {
+  it('returns undefined when gh is inside the recorder directory', () => {
     const refusal = recorderRefusalFor(path.join(RECORDER, 'gh'), RECORDER)
 
     expect(refusal).toBeUndefined()
   })
 
-  it('names the gh that resolved when it is not the recorder', () => {
+  it('returns a refusal with the path of a gh that is not the recorder', () => {
     const refusal = recorderRefusalFor('/usr/local/bin/gh', RECORDER)
 
     expect(refusal).toBe(
@@ -111,7 +119,7 @@ describe('recorderRefusalFor', () => {
     )
   })
 
-  it('says nothing resolved when no gh is on the path at all', () => {
+  it('returns a refusal that says gh resolves to nothing when no gh is on the path', () => {
     const refusal = recorderRefusalFor('', RECORDER)
 
     expect(refusal).toBe(
@@ -119,7 +127,7 @@ describe('recorderRefusalFor', () => {
     )
   })
 
-  it('resolves a relative recorder directory before comparing it', () => {
+  it('returns undefined when gh is inside a relative recorder directory', () => {
     const refusal = recorderRefusalFor(path.join(process.cwd(), 'bin', 'gh'), 'bin')
 
     expect(refusal).toBeUndefined()
@@ -127,14 +135,17 @@ describe('recorderRefusalFor', () => {
 })
 
 describe('requireRecorderFirstOnPath', () => {
-  it('starts the rehearsal when the recorder is first on the path', () => {
+  it('does not throw when the recorder is first on the path', () => {
     expect(() => requireRecorderFirstOnPath(path.join(RECORDER, 'gh'), RECORDER)).not.toThrow()
   })
 
-  it('throws RecorderNotFirstOnPath carrying the sentence', () => {
+  it('throws RecorderNotFirstOnPath when another gh is first on the path', () => {
     expect(() => requireRecorderFirstOnPath('/usr/local/bin/gh', RECORDER)).toThrow(
       RecorderNotFirstOnPath,
     )
+  })
+
+  it('states that the rehearsal never calls the real GitHub', () => {
     expect(() => requireRecorderFirstOnPath('/usr/local/bin/gh', RECORDER)).toThrow(
       'and this rehearsal never calls the real GitHub.',
     )

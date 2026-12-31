@@ -8,20 +8,24 @@ const QUESTION: PlanningQuestion = {
   question: 'Which of these would sink it?',
 }
 
+const MILESTONES_ANSWER: PlanningQuestion = {
+  id: 'q-milestones',
+  round: 1,
+  question: 'Which milestones?',
+  answer: 'The badge, and the queue',
+}
+
 function questionWith(answer: string): PlanningQuestion {
   return { ...QUESTION, answer }
 }
 
 describe('draftMarkdown', () => {
-  it('renders each answered question under a heading while omitting unanswered questions', () => {
+  it('writes an answered question as the heading of its answer', () => {
     expect(
       draftMarkdown({
         stage: 'problem-definition',
         title: 'Waiting On Me Queue',
-        questions: [
-          questionWith('The maintainer cannot find the one epic waiting on them.'),
-          QUESTION,
-        ],
+        questions: [questionWith('The maintainer cannot find the one epic waiting on them.')],
       }),
     ).toBe(
       [
@@ -34,18 +38,37 @@ describe('draftMarkdown', () => {
       ].join('\n'),
     )
   })
-  it('renders milestone headings while omitting deliverables with empty answers', () => {
+
+  it('leaves out a question that has no answer', () => {
+    expect(
+      draftMarkdown({
+        stage: 'problem-definition',
+        title: 'Waiting On Me Queue',
+        questions: [
+          questionWith('The maintainer cannot find the one epic waiting on them.'),
+          { ...QUESTION, question: 'Who decides?' },
+        ],
+      }),
+    ).not.toContain('Who decides?')
+  })
+
+  it('writes one numbered heading per milestone of the answer', () => {
+    expect(
+      draftMarkdown({
+        stage: 'delivery-planning',
+        title: 'Waiting On Me Queue',
+        questions: [MILESTONES_ANSWER],
+      }),
+    ).toContain(['### M1: The badge', '', '### M2: The queue'].join('\n'))
+  })
+
+  it('writes no deliverable under a milestone when the acceptance answer names none', () => {
     expect(
       draftMarkdown({
         stage: 'delivery-planning',
         title: 'Waiting On Me Queue',
         questions: [
-          {
-            id: 'q-milestones',
-            round: 1,
-            question: 'Which milestones?',
-            answer: 'The badge, and the queue',
-          },
+          MILESTONES_ANSWER,
           { id: 'q-acceptance', round: 1, question: 'What is accepted?', answer: ',' },
         ],
       }),
