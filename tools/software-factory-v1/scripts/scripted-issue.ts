@@ -1,5 +1,5 @@
+import type { PlanningDocumentType } from '@software-factory/planning-published-language'
 import { milestoneLineOf } from './issue-prompt'
-import type { PlanningPath } from './planning-paths'
 import type { IssueBriefing } from './stage-writing'
 
 /**
@@ -8,20 +8,21 @@ import type { IssueBriefing } from './stage-writing'
  */
 export function scriptedIssue(briefing: IssueBriefing): string {
   const { deliverable } = briefing
-  const fileOf = (name: PlanningPath['name']): string =>
-    briefing.paths.find((known) => known.name === name)?.path ?? 'not written for this epic'
+  const fileOf = (documentType: PlanningDocumentType): string =>
+    briefing.paths.find((known) => known.documentType === documentType)?.path ??
+    'not written for this epic'
   const criteria = deliverable.acceptanceCriteria.map((criterion) => `- ${criterion}`)
   return [
     `# ${deliverable.title}`,
     '',
     milestoneLineOf(briefing),
-    `**PRD:** ${fileOf('prdPath')}`,
-    `**Architecture:** ${fileOf('architecturePath')}`,
-    `**Delivery plan:** ${fileOf('deliveryPath')} ${deliverable.code}`,
+    `**PRD:** ${fileOf('prd')}`,
+    `**Architecture:** ${fileOf('architecture')}`,
+    `**Delivery plan:** ${fileOf('delivery')} ${deliverable.code}`,
     '',
     '## Problem',
     '',
-    `${briefing.epicTitle}: see the problem definition in ${fileOf('problemDefinitionPath')}.`,
+    `${briefing.epicTitle}: see the problem definition in ${fileOf('problem-definition')}.`,
     '',
     '## Solution',
     '',
@@ -31,23 +32,23 @@ export function scriptedIssue(briefing: IssueBriefing): string {
     '',
     '### Full architecture context',
     '',
-    `Read ${fileOf('architecturePath')} for the full approved architecture.`,
+    `Read ${fileOf('architecture')} for the full approved architecture.`,
     '',
     '### Target components, boundaries, and responsibilities',
     '',
-    `Read ${fileOf('architecturePath')}.`,
+    `Read ${fileOf('architecture')}.`,
     '',
     '### Code/config/flow from the architecture document',
     '',
-    `Read ${fileOf('architecturePath')}.`,
+    `Read ${fileOf('architecture')}.`,
     '',
     '### Role and location decisions',
     '',
-    `Read ${fileOf('architecturePath')}.`,
+    `Read ${fileOf('architecture')}.`,
     '',
     '### Design challenge instruction',
     '',
-    '> If implementation reveals the agreed design is impractical, incomplete, or sub-optimal, stop and push back. Do not silently implement a different design.',
+    "If implementation reveals the agreed design is impractical, incomplete, or sub-optimal, stop and push back. Don't silently implement a different design.",
     '',
     '## What "done" looks like',
     '',
@@ -57,7 +58,7 @@ export function scriptedIssue(briefing: IssueBriefing): string {
     '',
     '### Design',
     '',
-    `- The change follows ${fileOf('architecturePath')}.`,
+    `- The change follows ${fileOf('architecture')}.`,
     '',
     '### Quality',
     '',
@@ -67,7 +68,7 @@ export function scriptedIssue(briefing: IssueBriefing): string {
     '',
     '### Change areas',
     '',
-    `Read ${fileOf('architecturePath')}.`,
+    `Read ${fileOf('architecture')}.`,
     '',
     '### Relevant repository rules',
     '',

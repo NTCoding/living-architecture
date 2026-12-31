@@ -5,12 +5,11 @@ import {
 } from './__fixtures__/problem-definition-briefing'
 import {
   StageQuestionCountNotFour,
-  StageWithoutObjectives,
   UnreadableStageQuestionAnswer,
   modelStageWriting,
-  stageQuestionPrompt,
 } from './model-stage-writing'
 import { answeringQuestionsWith, REPOSITORY_PATHS } from './stage-draft-fixtures'
+import { stageQuestionPrompt, StageWithoutRules } from './stage-prompts'
 
 describe('modelStageWriting.openingQuestions', () => {
   it('sends the model the opening prompt of the stage', async () => {
@@ -106,15 +105,15 @@ describe('modelStageWriting.openingQuestions', () => {
     ).rejects.toThrow(StageQuestionCountNotFour)
   })
 
-  it('throws StageWithoutObjectives for a briefing without objectives', async () => {
+  it('throws StageWithoutRules for a briefing without a stage file', async () => {
     await expect(
       modelStageWriting(
         answeringQuestionsWith(FOUR_OPENING_QUESTIONS),
         REPOSITORY_PATHS,
       ).openingQuestions({
         ...problemDefinitionBriefing(),
-        objectives: undefined,
+        stageRules: undefined,
       }),
-    ).rejects.toThrow(StageWithoutObjectives)
+    ).rejects.toThrow(StageWithoutRules)
   })
 })

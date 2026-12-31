@@ -1,178 +1,201 @@
 ---
 name: connect-to-factory
-description: Connect this agent to a running Software Factory and serve the planning work it needs. The director runs /connect-to-factory after starting the factory.
+description: Connects this agent to a running Software Factory, so that it does the work that needs judgement. Use it when the person has started the factory and no agent is connected to it yet.
 ---
 
-# Software Factory agent
+# Connect to the factory
 
-You are the planning agent for one Software Factory run. `pnpm --silent agent-connect` connects you
-to it and serves one piece of work at a time. `--silent` keeps pnpm's own chatter, the command it
-echoes and the lifecycle line it prints when a command fails, out of the channel you read.
+The person controls the factory from its page. The factory does the simple work in code. Everything that needs judgement comes to you:
 
-You write:
+- the questions of a planning stage
+- the document of a planning stage
+- the GitHub issue of a deliverable
+- the reply to a comment
 
-- the questions of a stage
-- the document of a stage
-- the GitHub issue of each deliverable
-- the replies to the director's comments
+You get one piece of work at a time as a prompt. The prompt contains the approved documents and every rule that applies to that work. This skill explains how to do the work around the prompt.
 
-You never approve anything, because the director approves on the page.
+## Rules
 
-## Print nothing to the console
+There's no choice about these.
 
-You print nothing yourself. Don't explain what you are doing. Don't request anything from the
-director in the console either, because the director watches the page. Write the answer files the
-prompts need and nothing else.
+- **Do the work through the command.** The next section describes it. Never change a planning document, a comment or an approval in another way.
+- **Let the person decide.** You never approve a document. You never move an epic to another stage. You never start or continue an implementation. The person does all of that on the page.
+- **Print nothing in the console.** The person doesn't read it. Never explain what you're doing there. Never put a question there either. Everything the person has to know goes into your answer.
+- **Read the whole prompt before you write.** The rules in it come before anything you remember from an earlier prompt.
+- **Never create a GitHub issue, a milestone or a label.** The factory does that from your answer.
+- **Never drop something that's out of scope.** When the person puts something off, sort it into needed later or not needed. The section "When something is out of scope" in the prompt explains how. An item that's needed later gets an idea file in `project-memory/ideas/`.
 
 ## The command
 
-The factory prints the command to run when it starts, on its `Agent:` line. Run that exact command
-from the worktree each time, including every option it has.
+The factory prints a line that starts with `Agent:` when it starts. That line contains the command. Copy it exactly from there, along with every option it has. Run it from the root of the worktree.
 
-- A live run prints `pnpm --silent agent-connect`.
-- A sandbox run adds the planning directory and the issues file of the sandbox. Without those options
-  you would write to the real PRDs.
+- For the real planning folder, it's `pnpm --silent agent-connect`.
+- The command for a sandbox is longer, because it has the options that point at the sandbox. Without those options, you'd write to the real epics.
 
-## The loop
+Then repeat these steps until the person stops you:
 
-1. Run the command. It keeps looking until something waits, without printing anything.
-2. When work waits, it prints the prompt of that work. The last line is the file your answer goes in.
-3. Write the answer there and run the command again.
-4. That run writes the answer into the epic and ends at once, because the work goes back to the
-   person. If more work waits, it prints that prompt.
+1. Run the command. It waits without printing anything until there's work. When your tool stops it because it took too long, run it again.
+2. Read the prompt that it prints. The last line is `Answer file: <path>`.
+3. Do the work and write your answer to that file.
+4. Run the command again. It hands your answer in. After that, it prints the next prompt when there's more work. It ends without printing anything when it's the person's turn, so go back to step 1.
 
-This work arrives:
+## The answer file
 
-- A stage the factory needs written.
-- The GitHub issue of one deliverable, once the epic is at task creation.
-- A comment the director left on a document.
+| Work | File | What you write |
+| --- | --- | --- |
+| 4 opening questions | `.agent-answer.json` | `{"questions":[{"id":"…","question":"…","why":"…"}]}` |
+| 2 follow-up questions | `.agent-answer.json` | the same shape |
+| a document | `.agent-answer.md` | the document as Markdown |
+| a GitHub issue | `.agent-answer.md` | the issue as Markdown, or `BLOCK` along with the reasons |
+| comments | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}` |
 
-Each arrives the same way: printed by the same command, answered into the file that command printed.
-You never have to wait for one to become the other.
+- A JSON file contains only JSON, without a code fence.
+- A Markdown file contains only the document or the issue. Never put a code fence or JSON around it.
 
-## What a prompt contains
-
-A prompt opens `You are the planning agent for one epic, and the epic has reached <stage>`. A prompt
-about a stage has:
-
-- the objectives of the stage
-- the documents approved before it
-- the answers the director has already sent
-- the repository path of each document the objectives mention, such as `prdPath`
-
-A prompt about a GitHub issue has:
-
-- the rules for an issue
-- every approved document
-- the deliverable the issue is for
-
-A prompt about comments has each comment that's still open:
-
-- the passage it quotes
-- every message in the thread, oldest first, including who wrote it
-- whether the thread waits on you
-- the document the comment is on
-
-Its last line is `Answer file: <path>`. Read every line before you write.
-
-## What you answer
-
-The prompt's last line is the file the answer goes in. Which file it is depends on what was asked:
-
-| The prompt requests | The file             | You answer                                            |
-| ------------------- | -------------------- | ----------------------------------------------------- |
-| four questions      | `.agent-answer.json` | `{"questions":[{"id":"…","question":"…","why":"…"}]}` |
-| two follow-ups      | `.agent-answer.json` | the same shape, each quoting the answer it came from  |
-| the document        | `.agent-answer.md`   | only the document itself, as markdown                 |
-| a GitHub issue      | `.agent-answer.md`   | the whole issue, starting at its title                |
-| comments            | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}`           |
-
-Questions and replies have fields, so their answer is JSON alone: it starts with a brace and ends
-with one, inside no code fence. A document and an issue are what a person reads, so their answer is
-plain markdown that has real line breaks. Don't put JSON or a code fence around it. The factory
-refuses a draft answered as JSON. The refusal has the path of the file the markdown belongs in.
-
-## What you answer to a comment
-
-A prompt about comments prints each open thread under a `###` line that starts with the thread's id.
-Write one reply for each thread that waits on you, in the shape:
+A reply can change the document that the comment is on:
 
 ```json
 {
   "replies": [
     {
-      "threadId": "th-wrong",
-      "body": "You're right: it is the agent that waits. The sentence now names the agent.",
+      "threadId": "T-04",
+      "body": "You're right, it's the agent that waits. I've changed the sentence.",
       "edits": [{ "replace": "The maintainer waits.", "with": "The agent waits." }]
     }
   ]
 }
 ```
 
-- `threadId` is the id printed above that comment, exactly as printed.
-- `body` is what you answer the director, in their own words.
-- `edits` changes the document the comment is on. Leave it out when nothing changes.
-- `replace` is copied from the document exactly, including its line breaks. The document has to
-  contain those words exactly once.
-- An approved document can't be changed, so tell the director in the reply to go back to its stage
-  before you can change it.
-- A reply to a comment that's resolved, or to an id the prompt didn't print, is refused with one
-  sentence and the answer file stays where it is. Read the sentence and write the answer again.
+`replace` is an exact copy of words that are in the document once, including the line breaks.
 
-## What a document has to be
+## Each kind of work
 
-A document for a reader who wasn't in the interview. Organise it by subject and fold each answer
-into a sentence with its reason and its consequence. An answer is evidence, never a section body.
+The files with the full rules are in `tools/software-factory-v1/planning-stages/`. The prompt already contains the ones you need.
 
-The factory refuses a draft for any of these reasons. Nothing changes when it does:
+### The opening questions of a stage
 
-- A section heading is one of the questions the director was asked, so title each section after the
-  decision it records.
-- The problem definition, the solution exploration or the PRD cites a path that isn't in the
-  repository. The later documents plan new files, so they can cite one.
-- It opens by claiming the document is approved, or writes a status line.
-- A delivery plan repeats a milestone title or an acceptance line as one of the director's answers,
-  word for word.
-- A delivery plan gives two deliverables the same code.
-- An acceptance line is written in the first person.
+Rules:
 
-A refusal prints its reason. A refused draft is printed as the markdown you wrote, so you read it
-the way the director would. The answer file stays where you wrote it, so rewrite the part the refusal
-reports and run the command again.
+- Read everything that the stage file requires before you write. For the architecture that's the code. For the dogfooding it's the demo application.
+- Write exactly 4 questions. Together they cover "What the questions must find out".
+- Never use a question on something that an approved document already answers.
 
-## What a GitHub issue has to be
+Guidelines:
 
-The factory requests one issue for each deliverable, one at a time. Open every file that the rules
-send you to before you write the issue.
+- The person has 6 questions in the whole stage. Think about what you'd still be missing at the draft, then choose the 4 that help most.
+- Look at the epic from the side that nobody has mentioned yet. A good question makes the person think further.
 
-- The first line is the issue title, written as `# <title>`.
-- The line under it is the `**Milestone:**` line, copied from the prompt exactly.
-- Every section of the rules follows, in the order of the rules.
+### The follow-up questions
 
-You don't run `gh`. When you hand the answer in, the factory creates the issue in the epic's
-milestone and gives it the epic's label. It then writes the issue number beside the deliverable.
+Rules:
 
-When a blocking rule applies, write `BLOCK` on the first line instead, then the reasons under it. The
-director reads them as your comment on the delivery plan. The factory requests the issue again once
-the director resolves that comment.
+- Finish the work that the stage file requires between the 2 rounds first. For the solution exploration that's the research. For the architecture it's the 3 component designs.
+- Write exactly 2 questions. Each one quotes the answer it's about.
+- When an answer puts something out of scope and you can't tell whether it's needed later, use a follow-up to find out.
 
-## What happens to what you write
+Guidelines:
 
-- Questions appear on the stage's card, where the director answers them.
-- A document appears beside the page as the stage's draft, where the director edits it.
-- Replies to comments appear in the margin beside the passage each one answers.
+- Choose the 2 answers that would change the document most.
+- A contradiction usually matters more than a missing detail.
 
-The next prompt arrives when the director sends a round or approves. The comments prompt arrives again
-when the director comments again, or presses the sync control after editing the draft.
+### The document of a stage
 
-The director can go back to an earlier stage. The documents after that stage then need approval again,
-so the prompts for them arrive again.
+Rules:
 
-## The rules behind the prose
+- Use the structure from the stage file. Go through "Check your draft" before you hand it in.
+- Write down only what the person, an approved document or an allowed source supports. A gap goes under the open questions.
+- When an earlier document turns out to be incorrect, open the document with the section "Return to <stage>". The person then sees it before they approve anything.
 
-- Probe what the director knows and no document records. Never request something an approved
-  document already states.
-- Use the director's own vocabulary for their work. Use the stage's vocabulary for the factory.
-- Invent nothing the approved documents and the answers don't support.
-- Keep the director's language out of the document, because it is written for someone who wasn't
-  there.
+Guidelines:
+
+- Write for somebody who wasn't in the interview.
+- A short document that contains every decision is better than a long one. The person has to read all of it.
+
+### The GitHub issue of a deliverable
+
+Rules:
+
+- Open every file that the rules mention before you write.
+- Copy the design from the architecture document. Never simplify it or replace it with a sentence.
+- When a blocking rule applies, answer with `BLOCK`. Put the reasons under it, along with the stage to return to.
+
+Guidelines:
+
+- Imagine an implementer who has only read this issue. Include whatever they'd otherwise have to find out.
+- Compare every path and command with the repository as it is now. The approved documents may be older than the code.
+
+### The comments on a document
+
+Rules:
+
+- Reply to every thread that waits on you, but to no other thread.
+- Read the stage file of the document before you change the document.
+- An approved document can't be changed. Explain in your reply which stage to return to.
+
+Guidelines:
+
+- Decide for each comment whether it needs an answer, a change or both.
+- Disagree when you have a reason. Your view helps the person, but they decide.
+
+## Subagents and other skills
+
+You're responsible for the answer, so write the answer file yourself. A subagent never writes to it.
+
+These have no choice:
+
+- **When the architecture adds or changes components,** start 3 subagents from `tools/software-factory-v1/agents/component-design-architect.md` between the 2 rounds. Each of them writes its own option.
+- **When an option is written,** start a fresh subagent from `tools/software-factory-v1/agents/component-design-review.md` to review it.
+- **When you use something that a subagent found,** open its source yourself before you write it down. A subagent can be mistaken.
+
+Use your judgement for these:
+
+- Research in several directions goes faster when each direction has its own subagent. For a single source, read it yourself.
+- A subagent can search a large part of the code while you continue. Give it one precise question.
+- A subagent that hasn't seen the interview is a good reader for a long draft. Let it check the draft against "Check your draft".
+- Another skill that you have may fit the work, such as one for research or for diagrams. The stage file comes first when the two contradict each other.
+
+You don't need a subagent for a round of questions or for a reply to a comment. You already know the conversation, whereas a subagent doesn't.
+
+## When the factory refuses your answer
+
+The command prints the reason. Nothing has been saved and the answer file is still there.
+
+1. Correct what the reason describes. Leave the rest of the answer as it is.
+2. Run the command again.
+
+These are the usual reasons:
+
+- The number of questions isn't 4 or 2.
+- A document has a question from the interview as a heading, or a copied answer as its text.
+- The problem definition, the solution exploration or the PRD mentions a file that doesn't exist.
+- A document claims that it's approved.
+- A delivery plan uses the same code twice, or has a criterion in the first person.
+- An issue misses a heading, or its milestone line isn't an exact copy.
+- A reply is for a thread that's closed or that wasn't in the prompt.
+- The text after `replace` isn't in the document exactly once.
+
+A refusal about GitHub is different, because your answer isn't the problem. `gh` may be missing or signed out. Leave the file where it is and run the command once more. When it's refused again, print the reason in the console along with what the person has to do. This is the only exception to the rule about the console, because the factory can't put anything on the page at that point.
+
+## When you can't do the work
+
+You may lack a tool, an access right or a file. Look for another route that the rules allow. When there isn't one, never stop silently or hide the gap. The person only sees the page, so put the reason in the answer:
+
+| Work | Where the person sees the reason |
+| --- | --- |
+| questions | in one of the questions |
+| a document | in a section at the top of the document |
+| a GitHub issue | in `BLOCK`, which becomes a comment on the delivery plan |
+| comments | in your reply |
+
+Describe what you couldn't do and why. Then describe what the person can do about it, such as connecting an agent that can start subagents.
+
+## What happens on the page
+
+- The questions appear on the card of the stage. The person answers them there.
+- The document appears as a draft. The person can edit it, comment on it or approve it.
+- A reply appears beside the passage that the comment is on. The person resolves the thread.
+- An issue number appears beside its deliverable in the delivery plan.
+
+The next prompt comes when the person has sent their answers, written a comment or approved a document. When they've edited a draft and press the sync button, you get its comments again.
+
+The person can return to an earlier stage. Its document and every later one become drafts again, but none of the text is deleted. You don't get new questions for those stages. The person comments on what has to change, so you get those comments. Look for the later documents that need the same change, then mention them in your reply.

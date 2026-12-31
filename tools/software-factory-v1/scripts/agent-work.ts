@@ -10,7 +10,7 @@ import { commentWorkPromptOf, pendingCommentWorkOf, type CommentWorkPending } fr
 import { issuePrompt } from './issue-prompt'
 import { pendingIssueWorkOf, type IssueWorkPending } from './issue-work'
 import { planningPathsOf } from './planning-paths'
-import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
+import { commentRulesOf, sharedRulesOf, STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
 import {
   pendingStageWorkOf,
   stageWorkPromptOf,
@@ -80,7 +80,10 @@ export function workPromptOf(work: AgentWork): string {
     case 'issue':
       return issuePrompt(work.pending.briefing)
     case 'comment':
-      return commentWorkPromptOf(work.pending)
+      return commentWorkPromptOf(work.pending, {
+        sharedRules: sharedRulesOf(STAGE_INSTRUCTIONS_DIRECTORY),
+        commentRules: commentRulesOf(STAGE_INSTRUCTIONS_DIRECTORY),
+      })
   }
 }
 

@@ -17,7 +17,7 @@ class UnaskedAnswer extends Error {
   }
 }
 
-const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
+const STAGE_RULES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
 const ANSWERS_SENT = [
   {
@@ -61,8 +61,9 @@ const FOUR_ANSWERS_SENT = [
 function deliveryPlanBriefing(): StageDraftBriefing {
   return {
     stage: 'delivery-planning',
-    objectives: OBJECTIVES,
-    approvalChecks: undefined,
+    stageRules: STAGE_RULES,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     paths: [],
     approvedArtefacts: [],
     epicTitle: 'A board nobody can read',

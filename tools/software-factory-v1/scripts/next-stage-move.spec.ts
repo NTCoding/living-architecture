@@ -95,14 +95,6 @@ describe('nextStageMove', () => {
     )
   })
 
-  it('writes a first attempt for a stage that follows an approved document', async () => {
-    const seeded = await seedStage('solution-exploration', [])
-
-    await moveOf(seeded, { thinking: ALREADY_THOUGHT_OVER })
-
-    expect((await questionsWrittenFor(seeded))?.firstAttempt).toBeDefined()
-  })
-
   it('returns undefined while the person has questions to answer', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [unansweredQuestions()])
 

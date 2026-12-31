@@ -27,7 +27,7 @@ import { gitHubCliOf } from './issue-tracker-cli'
 import { pendingIssueWorkOf, writeIssue, type IssueWorkCommands } from './issue-work'
 import { planningPathsOf } from './planning-paths'
 import { SANDBOX_ARTIFACTS_DIRECTORY } from './seed-sandbox'
-import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
+import { commentRulesOf, sharedRulesOf, STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
 import {
   nextStageMove,
   standInThinkingAt,
@@ -77,15 +77,20 @@ async function answerComments(input: {
   readonly workspace: EpicWorkspaceQueryModel
   readonly deps: MockAgentDependencies
 }): Promise<string | undefined> {
-  const { commentReplies } = input.deps.stageWriting
+  const { stageInstructionsDirectory, stageWriting } = input.deps
+  const { commentReplies } = stageWriting
   const pending = pendingCommentWorkOf(input)
   if (commentReplies === undefined || pending === undefined) {
     return undefined
   }
+  const prompt = commentWorkPromptOf(pending, {
+    sharedRules: sharedRulesOf(stageInstructionsDirectory),
+    commentRules: commentRulesOf(stageInstructionsDirectory),
+  })
   await writeCommentReplies({
     pending,
     commands: input.deps,
-    answer: await commentReplies(commentWorkPromptOf(pending)),
+    answer: await commentReplies(prompt),
   })
   return `answered the comments on ${input.epicSlug}`
 }

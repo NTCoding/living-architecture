@@ -7,7 +7,7 @@ import {
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
 } from './stage-draft-acceptance'
-import { StageWithoutObjectives, modelStageWriting, stageDraftPrompt } from './model-stage-writing'
+import { modelStageWriting } from './model-stage-writing'
 import {
   DELIVERY_PLAN,
   FOUR_ANSWERS_SENT,
@@ -18,6 +18,7 @@ import {
   problemDefinitionDraftBriefing,
   writingWith,
 } from './stage-draft-fixtures'
+import { stageDraftPrompt, StageWithoutRules } from './stage-prompts'
 
 const DRAFTED_STAGES = [
   { stage: 'delivery-planning', briefing: deliveryPlanBriefing(), markdown: DELIVERY_PLAN },
@@ -317,12 +318,12 @@ describe('modelStageWriting.stageDraft', () => {
     )
   })
 
-  it('throws StageWithoutObjectives for a briefing without objectives', async () => {
+  it('throws StageWithoutRules for a briefing without a stage file', async () => {
     await expect(
       writingWith(DELIVERY_PLAN).stageDraft({
         ...deliveryPlanBriefing(),
-        objectives: undefined,
+        stageRules: undefined,
       }),
-    ).rejects.toThrow(StageWithoutObjectives)
+    ).rejects.toThrow(StageWithoutRules)
   })
 })

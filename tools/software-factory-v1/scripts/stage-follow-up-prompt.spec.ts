@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { problemDefinitionFollowUpBriefing } from './__fixtures__/problem-definition-briefing'
-import { stageFollowUpPrompt } from './model-stage-writing'
+import { stageFollowUpPrompt } from './stage-prompts'
 
 describe('stageFollowUpPrompt', () => {
   const prompt = stageFollowUpPrompt(problemDefinitionFollowUpBriefing())
@@ -22,51 +22,38 @@ describe('stageFollowUpPrompt', () => {
     )
   })
 
-  it('states the objectives of the stage', () => {
-    expect(prompt).toContain('### W1 — Who')
-    expect(prompt).toContain('The people affected.')
+  it.each([
+    { rules: 'the rules for every stage', text: '<rules>\n# Rules for every stage\n</rules>' },
+    { rules: 'the stage file', text: '### W1 — Who\nThe people affected.\n</rules>' },
+    { rules: 'the rules for writing questions', text: '<rules>\n# Interviewing\n</rules>' },
+  ])('has $rules', ({ text }) => {
+    expect(prompt).toContain(text)
   })
 
   it('asks for exactly 2 questions', () => {
-    expect(prompt).toContain('Write the 2 questions you still need answered')
+    expect(prompt).toContain(
+      'Write the 2 questions you still need answered before you can write the draft.',
+    )
     expect(prompt).toContain('with exactly 2 questions')
   })
 
-  it('asks for questions that quote the answer they came from', () => {
-    expect(prompt).toContain('Each question quotes the answer it came from')
+  it('asks for questions that quote the answer they are about', () => {
+    expect(prompt).toContain(
+      'Each question quotes the answer it is about, in the exact words of the person.',
+    )
   })
 
-  it('forbids a question that an answer already settles', () => {
-    expect(prompt).toContain('Do not ask again what an answer above already says.')
-  })
-
-  it('shows an approved document under a heading of its own', () => {
+  it('shows an approved document between tags of its own', () => {
     const withArtefacts = stageFollowUpPrompt({
       ...problemDefinitionFollowUpBriefing(),
       stage: 'prd',
       approvedArtefacts: [
-        {
-          documentType: 'problem-definition',
-          markdown: '# problem-definition\n\nNobody sees it.\n',
-        },
+        { documentType: 'problem-definition', markdown: '# The board\n\nNobody sees it.\n' },
       ],
     })
 
-    expect(withArtefacts).toContain('### problem-definition\n\n# problem-definition')
-  })
-
-  it('states the approval checks of the document', () => {
-    const withChecks = stageFollowUpPrompt({
-      ...problemDefinitionFollowUpBriefing(),
-      stage: 'prd',
-      approvalChecks: '## Approval checks\n\n- The PRD names one decision.\n',
-    })
-
-    expect(withChecks).toContain('The approval checks the person will apply')
-    expect(withChecks).toContain('## Approval checks\n\n- The PRD names one decision.')
-  })
-
-  it('does not mention a first attempt', () => {
-    expect(prompt).not.toContain('Your own first attempt')
+    expect(withArtefacts).toContain(
+      '<document type="problem-definition">\n# The board\n\nNobody sees it.\n</document>',
+    )
   })
 })

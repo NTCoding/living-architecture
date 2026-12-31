@@ -4,18 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import path from 'node:path'
 import type { PlanningStage } from '@software-factory/planning-published-language'
 import { StageThatAsksNothing } from './scripted-stage-writing'
-import { StageWithoutObjectives, type StageAnswering } from './model-stage-writing'
+import type { StageAnswering } from './model-stage-writing'
 import {
   repositoryPathsUnder,
   StageDraftCitesMissingPath,
   type RepositoryPaths,
 } from './stage-draft-acceptance'
 import { answeringDocumentWith, answeringQuestionsWith } from './stage-draft-fixtures'
+import { StageWithoutRules } from './stage-prompts'
 import { stageWritingFromEnvironment, stageWritingOf } from './stage-writings'
 import type {
   StageDraftBriefing,
   StageFollowUpBriefing,
-  StageQuestionBriefing,
+  StageContext,
   StageWriting,
 } from './stage-writing'
 
@@ -72,16 +73,16 @@ const MODEL_FOLLOW_UPS = {
 
 const ASSISTANT_THAT_WRITES_MODEL_ANSWER = `process.stdin.resume().on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(MODEL_ANSWER))}))`
 
-function briefing(overrides: Partial<StageQuestionBriefing> = {}): StageQuestionBriefing {
+function briefing(overrides: Partial<StageContext> = {}): StageContext {
   return {
     stage: 'problem-definition',
-    objectives: '# problem-definition\n',
-    approvalChecks: undefined,
+    stageRules: '# problem-definition\n',
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once.',
-    firstAttempt: undefined,
     ...overrides,
   }
 }
@@ -89,8 +90,9 @@ function briefing(overrides: Partial<StageQuestionBriefing> = {}): StageQuestion
 function planBriefing(overrides: Partial<StageDraftBriefing> = {}): StageDraftBriefing {
   return {
     stage: 'delivery-planning',
-    objectives: '# delivery-planning\n',
-    approvalChecks: undefined,
+    stageRules: '# delivery-planning\n',
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
@@ -99,7 +101,7 @@ function planBriefing(overrides: Partial<StageDraftBriefing> = {}): StageDraftBr
       {
         id: 'q-milestones',
         round: 1,
-        question: 'Does each of these milestones end at a point you could show somebody?',
+        question: 'Which milestones end at a point you could show somebody?',
         why: 'The delivery plan is a set of milestones with one outcome each.',
         answer: 'Two milestones, the waiting state and the badge.',
         answeredAt: '2026-11-29T09:00:00.000Z',
@@ -112,8 +114,9 @@ function planBriefing(overrides: Partial<StageDraftBriefing> = {}): StageDraftBr
 function followUpBriefing(overrides: Partial<StageFollowUpBriefing> = {}): StageFollowUpBriefing {
   return {
     stage: 'problem-definition',
-    objectives: '# problem-definition\n',
-    approvalChecks: undefined,
+    stageRules: '# problem-definition\n',
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
@@ -256,12 +259,12 @@ describe('stageWritingOf with the assistant pi in the environment', () => {
     expect(askedCommands).toStrictEqual(['pi'])
   })
 
-  it('throws StageWithoutObjectives for a briefing without objectives', async () => {
+  it('throws StageWithoutRules for a briefing without a stage file', async () => {
     const { writing } = writingWithAssistant(answeringDocumentWith(DOCUMENT_DRAFT))
 
     await expect(
-      writing.stageDraft(planBriefing({ stage: 'problem-definition', objectives: undefined })),
-    ).rejects.toThrow(StageWithoutObjectives)
+      writing.stageDraft(planBriefing({ stage: 'problem-definition', stageRules: undefined })),
+    ).rejects.toThrow(StageWithoutRules)
   })
 
   it('throws StageDraftCitesMissingPath for a draft that cites a missing record', async () => {
@@ -318,7 +321,7 @@ describe('stageWritingOf with the assistant pi for a stage without a stage file'
     const { writing } = writingWithAssistant(answeringQuestionsWith(MODEL_ANSWER))
 
     await expect(
-      writing.openingQuestions(briefing({ stage: 'task-creation', objectives: undefined })),
+      writing.openingQuestions(briefing({ stage: 'task-creation', stageRules: undefined })),
     ).rejects.toThrow(StageThatAsksNothing)
   })
 
@@ -327,7 +330,7 @@ describe('stageWritingOf with the assistant pi for a stage without a stage file'
 
     expect(
       await writing.followUpQuestions(
-        followUpBriefing({ stage: 'planning-complete', objectives: undefined }),
+        followUpBriefing({ stage: 'planning-complete', stageRules: undefined }),
       ),
     ).toStrictEqual([])
   })

@@ -3,13 +3,9 @@ import {
   problemDefinitionFollowUpBriefing,
   TWO_FOLLOW_UPS,
 } from './__fixtures__/problem-definition-briefing'
-import {
-  StageFollowUpCountNotTwo,
-  StageWithoutObjectives,
-  modelStageWriting,
-  stageFollowUpPrompt,
-} from './model-stage-writing'
+import { StageFollowUpCountNotTwo, modelStageWriting } from './model-stage-writing'
 import { answeringQuestionsWith, REPOSITORY_PATHS } from './stage-draft-fixtures'
+import { stageFollowUpPrompt, StageWithoutRules } from './stage-prompts'
 
 describe('modelStageWriting.followUpQuestions', () => {
   it('sends the model the follow-up prompt of the stage', async () => {
@@ -63,14 +59,14 @@ describe('modelStageWriting.followUpQuestions', () => {
     ).rejects.toThrow(/question 2: /u)
   })
 
-  it('throws StageWithoutObjectives for a briefing without objectives', async () => {
+  it('throws StageWithoutRules for a briefing without a stage file', async () => {
     await expect(
       modelStageWriting(answeringQuestionsWith(TWO_FOLLOW_UPS), REPOSITORY_PATHS).followUpQuestions(
         {
           ...problemDefinitionFollowUpBriefing(),
-          objectives: undefined,
+          stageRules: undefined,
         },
       ),
-    ).rejects.toThrow(StageWithoutObjectives)
+    ).rejects.toThrow(StageWithoutRules)
   })
 })

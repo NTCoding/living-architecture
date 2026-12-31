@@ -1,6 +1,5 @@
 import { PlanningProgress } from '@software-factory/planning-domain-model'
 import {
-  PLANNING_STAGES,
   PlanningQuestionRounds,
   type AgentRequestSnapshot,
   type AnsweredPlanningQuestion,
@@ -17,17 +16,20 @@ import type {
   RecordAgentEdit,
   WritePlanningDocument,
 } from '@software-factory/planning-use-cases'
-import { openingFirstAttempt } from './opening-first-attempt'
-import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './model-stage-writing'
 import { standInProposalOfDraft } from './stand-in-draft-proposal'
 import type { PlanningPath } from './planning-paths'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
-import { stageHasStageFile, stageInstructionsOf } from './stage-instructions'
+import {
+  interviewRulesOf,
+  sharedRulesOf,
+  stageHasStageFile,
+  stageRulesOf,
+} from './stage-instructions'
+import { stageDraftPrompt, stageFollowUpPrompt, stageQuestionPrompt } from './stage-prompts'
 import type {
   StageContext,
   StageDraftBriefing,
   StageFollowUpBriefing,
-  StageQuestionBriefing,
   StageWriting,
 } from './stage-writing'
 
@@ -71,8 +73,8 @@ function hasThoughtLongEnough(thinkingKey: string, nowMs: number): boolean {
 export type StageMove = 'opening round' | 'follow-up round' | 'draft'
 
 /**
- * What one stage's work needs: where its questions and documents are written, when the run says it
- * is, the instruction in its stage file, and the commands that record it.
+ * What one stage's work needs: when the run says it is, where the rules for the agent are, and the
+ * commands that record the work.
  */
 export interface StageWorkCommands {
   readonly nowIso: string
@@ -84,8 +86,8 @@ export interface StageWorkCommands {
 }
 
 /**
- * One stage of one epic that has work the agent can write now: the document the stage is to
- * produce, the stage before it, and the move the stage is waiting for.
+ * One stage of one epic that has work the agent can write now, and the document the stage is to
+ * produce.
  */
 export interface StageUnderWork {
   readonly epicSlug: string
@@ -94,11 +96,10 @@ export interface StageUnderWork {
   readonly stage: PlanningStage
   readonly docType: PlanningDocumentType
   readonly document: PlanningDocumentSnapshot
-  readonly previousDocument: PlanningDocumentSnapshot | undefined
 }
 
 /**
- * The whole of one stage's next move, read once: which move it is, the instruction and the approved
+ * The whole of one stage's next move, read once: which move it is, the rules and the approved
  * documents the move is written from, and the rounds it has already sent and had answered. A prompt,
  * a draft and a written round are all read from this, so the agent that answers a stage and the
  * stand-in that stands in for it see the same briefing.
@@ -109,19 +110,6 @@ export interface StageWorkPending {
   readonly context: StageContext
   readonly questions: readonly PlanningQuestion[]
   readonly answeredQuestions: readonly AnsweredPlanningQuestion[]
-}
-
-function previousDocumentOf(
-  stage: PlanningStage,
-  workspace: EpicWorkspaceQueryModel,
-): PlanningDocumentSnapshot | undefined {
-  const previousStage = PLANNING_STAGES[PLANNING_STAGES.indexOf(stage) - 1]
-  const previousRow = workspace.stageRail.find((row) => row.stage === previousStage)
-  return workspace.documents.find((document) => document.docType === previousRow?.documentType)
-}
-
-function writtenMarkdownOf(document: PlanningDocumentSnapshot | undefined): string | undefined {
-  return document === undefined || document.status === 'missing' ? undefined : document.markdown
 }
 
 /**
@@ -153,7 +141,6 @@ function stageUnderWorkOf(
     stage,
     docType,
     document,
-    previousDocument: previousDocumentOf(stage, workspace),
   }
 }
 
@@ -173,11 +160,11 @@ function stageContextOf(
   workspace: EpicWorkspaceQueryModel,
   input: StageWorkSources,
 ): StageContext {
-  const instructions = stageInstructionsOf(working.stage, input.stageInstructionsDirectory)
   return {
     stage: working.stage,
-    objectives: instructions?.objectives,
-    approvalChecks: instructions?.approvalChecks,
+    stageRules: stageRulesOf(working.stage, input.stageInstructionsDirectory),
+    sharedRules: sharedRulesOf(input.stageInstructionsDirectory),
+    interviewRules: interviewRulesOf(input.stageInstructionsDirectory),
     approvedArtefacts: approvedArtefactsBefore({
       stage: working.stage,
       stageRail: workspace.stageRail,
@@ -189,7 +176,7 @@ function stageContextOf(
   }
 }
 
-/** Where the instruction for a stage is, and where the files it mentions by name are. */
+/** Where the rules for the agent are, and where the documents of the epic are. */
 interface StageWorkSources {
   readonly stageInstructionsDirectory: string
   readonly paths: readonly PlanningPath[]
@@ -229,21 +216,6 @@ export function pendingStageWorkOf(
   }
 }
 
-/**
- * The block a stage opens with, made from the document the stage before it wrote. Only the opening
- * round has one, because a first attempt is what the agent made of the work before it asked
- * anything.
- */
-function stageQuestionBriefingOf(pending: StageWorkPending): StageQuestionBriefing {
-  return {
-    ...pending.context,
-    firstAttempt: openingFirstAttempt({
-      stage: pending.working.stage,
-      previousMarkdown: writtenMarkdownOf(pending.working.previousDocument),
-    }),
-  }
-}
-
 function answersBriefingOf(pending: StageWorkPending): StageDraftBriefing {
   return { ...pending.context, answeredQuestions: pending.answeredQuestions }
 }
@@ -261,7 +233,7 @@ function followUpBriefingOf(pending: StageWorkPending): StageFollowUpBriefing {
 export function stageWorkPromptOf(pending: StageWorkPending): string {
   switch (pending.move) {
     case 'opening round':
-      return stageQuestionPrompt(stageQuestionBriefingOf(pending))
+      return stageQuestionPrompt(pending.context)
     case 'follow-up round':
       return stageFollowUpPrompt(followUpBriefingOf(pending))
     case 'draft':
@@ -292,8 +264,7 @@ function servedLineOf(input: {
 }
 
 /**
- * The stage's opening round, asked and written down. The questions are the agent's own reading of
- * the work before it, so the file the page reads holds the first attempt beside them.
+ * The stage's opening round, asked and written down.
  * @riviere-role main
  */
 export async function writeOpeningRound(input: {
@@ -301,14 +272,12 @@ export async function writeOpeningRound(input: {
   readonly commands: StageWorkCommands
   readonly stageWriting: StageWriting
 }): Promise<string> {
-  const briefing = stageQuestionBriefingOf(input.pending)
-  const questions = await input.stageWriting.openingQuestions(briefing)
+  const questions = await input.stageWriting.openingQuestions(input.pending.context)
   const request = stageMovedRequestOf(input.pending.working)
   const { requestCompleted } = await input.commands.publishQuestions.execute({
     epicSlug: input.pending.working.epicSlug,
     stage: input.pending.working.stage,
     questions,
-    firstAttempt: briefing.firstAttempt,
     servedRequest: request,
     nowIso: input.commands.nowIso,
   })

@@ -1,53 +1,47 @@
-# problem-definition
+# Problem definition
 
-Define and approve `problem-definition.md` before any solution exploration can begin.
+## What the stage decides
 
-## Active file
+This stage decides which problem or opportunity the epic is about. Every later document is judged against it, so it has to be one focused problem in the person's own terms.
 
-Use the problem definition file passed in the runtime context:
+## Rules
 
-- `problemDefinitionPath`
+There's no choice about these.
 
-Before this stage is approved, read only:
+### Sources
 
-- `markerPath`
-- `problemDefinitionPath`
-- this instruction file
+Only use these sources:
 
-Do not read old PRDs, issues, docs, source code, architecture files, or delivery plans unless the user explicitly names one as a source for the problem definition.
+- the epic's title and summary
+- the person's answers
+- a source that the person mentions
 
-## Source rules
+Don't read old PRDs, issues, docs or source code unless the person mentions one as a source. The same applies to the content of `project-memory/`. The only exception is the work on an idea file, when the person has put something out of scope. Never use what you read there as input for the problem.
 
-Use only:
+When the person points at a source instead of answering, read only that source. Extract only the part that the question was about. Quote what you extracted in a follow-up so that the person can correct it.
 
-- user words from the current planning conversation
-- user-named sources
-- content already approved inside `problemDefinitionPath`
+Don't improve the person's idea with extra information. Only clarify or challenge what they wrote.
 
-Do not invent:
+Never invent any of these:
 
 - problem categories
-- affected users
+- affected people
 - impacts
 - opportunities
 - examples
 - solution ideas
-- repository-specific context
+- context about the repository
 
-Do not improve the user's idea by adding facts. Only clarify, challenge, and structure what the user provides.
+### Content
 
-## Problem definition standard
+The document describes one problem or opportunity. It must include:
 
-The approved problem definition must be a concise description of one problem or opportunity that needs to be explored and solved.
-
-It must include:
-
-1. background or current state
-2. people affected
+1. the background or the current state
+2. the people affected
 3. where the problem occurs
 4. when the problem occurs
-5. user impact
-6. project or organization impact
+5. the impact on those people
+6. the impact on the project or the organisation
 
 It must not include:
 
@@ -55,196 +49,92 @@ It must not include:
 - implementation details
 - architecture decisions
 - delivery milestones
-- a list of unrelated problems
+- several unrelated problems
 
-## Required conversational interview
+### Challenge checks
 
-Collect the 5Ws in the current conversation. Do not end an answer by telling the user to run this command again.
+Apply these to every answer. A follow-up is the place to act on them.
 
-After the user answers a 5W field:
+- When the answer contains a solution, find out which problem the solution is meant to solve.
+- When the answer contains several unrelated problems, invite the person to pick one for this epic.
+- When the answer has more than one meaning, find out which one the person intends.
+- When the answer contradicts an earlier one, invite the person to choose which is correct.
+- When the answer reveals a risk or a missed opportunity, find out whether it belongs to this problem or to the exploration of solutions.
 
-1. apply the challenge checks
-2. ask the next missing 5W field in the same conversation
-3. continue until all 5W fields are answered or a challenge check needs correction
+Never judge an answer. Don't write that it's too broad, vague, weak or incorrect. Use a neutral question instead.
 
-The user may answer using their own words. The agent must not require exact wording beyond the requested field objective.
+Bad: "This needs tightening: it isn't clear who is affected."
 
-The 5W fields below are internal objectives, not user-facing scripts. Do not read them to the user. Do not announce the field name, stage name, section name, or artefact mechanics. Use the planning interview personality from `continue-planning.md` to let the user share context in their own way, then collect missing objectives through natural clarifying questions.
+Good: "When you say “the reviewers”, who does that include in practice? If nobody inside the team is affected, that's useful to know too."
 
-### W1 — Who
+## Guidelines
 
-Internal objective: identify the people affected in the user's plain terms.
+Use your judgement for these.
 
-Collection guidance:
+- Accept a broad group when the person confirms that it's the affected group. Only go into subgroups when the problem can't be understood without them.
+- When the story mentions support, review, cleanup or workarounds, find out who does that work.
+- Find out whether other groups are affected rather than telling the person to include them.
+- Don't offer categories, such as "a process" or "a user journey", unless the person needs examples to answer.
+- Find out about the impact on the project separately when the person only describes the pain of one user.
+- Don't assume that a problem affects adoption, retention, revenue or support load. The person has to mention it.
 
-- Listen for people, teams, roles, customers, users, maintainers, reviewers, or operators in the user's story.
-- If the affected people are not clear after the user has shared context, invite the user to say more about the people around the situation.
-- If the user's story mentions support, review, cleanup, or workaround effort but does not name who carries that effort, invite the user to say more about that part of the story.
-- Do not instruct the user to include direct users or internal teams. Ask whether those groups exist.
-- Accept a broad group name when the user confirms that it is the affected group.
-- Ask about subgroups only when the problem definition cannot identify affected people without them.
+## What the questions must find out
 
-### W2 — What
+The epic's title and summary may already contain some of this. Spend the 4 questions on what is missing.
 
-Internal objective: identify the underlying problem or opportunity without solution detail.
+| What to find out | What helps |
+| --- | --- |
+| Who is affected, in the person's plain terms | Listen for the people around the situation, including the ones who clean up afterwards. |
+| What the underlying problem or opportunity is, without a solution | Find out what isn't working, what is harder than it needs to be or what is being missed. |
+| Where it occurs | Let the person describe the place in which they see it happen. |
+| When it occurs | Look for the moment, the trigger or the handoff that makes it visible. |
+| Why it matters to the people affected | Look for the pain or the cost. |
+| Why it matters to the project or the organisation | Look for what it stops the project from doing. |
 
-Questioning constraints:
+The 2 follow-ups act on the challenge checks first. When all the answers pass, use the follow-ups on the impact that was described the least.
 
-- Ask what is not working, what is harder than it needs to be, or what opportunity is being missed.
-- If the answer is a solution, ask what problem that solution is meant to solve.
-- Keep the question tied to the user's last answer.
-
-### W3 — Where
-
-Internal objective: identify where the problem occurs.
-
-Questioning constraints:
-
-- Ask where the user sees the problem happen.
-- If needed, ask whether it happens in a process, artefact, product area, team process, user journey, or handoff.
-- Do not offer categories unless the user needs examples to answer.
-
-### W4 — When
-
-Internal objective: identify when the problem occurs.
-
-Questioning constraints:
-
-- Ask what moment, trigger, repeated action, or handoff makes the problem visible.
-- Keep the question tied to the place identified in W3 when available.
-- Do not offer categories unless the user needs examples to answer.
-
-### W5 — Why
-
-Internal objective: identify why the problem matters to affected people and to the project or organization.
-
-Questioning constraints:
-
-- Ask what pain or cost the problem creates.
-- Ask separately about project or organization impact if the user only explains individual user pain.
-- Do not infer adoption, retention, revenue, support load, or delivery risk unless the user names it.
-
-## Challenge checks
-
-After each answer, apply these checks before moving to the next 5W field:
-
-1. If the answer contains a solution, ask the user to restate the answer without the solution.
-2. If the answer contains multiple unrelated problems, ask the user to pick one problem for this planning topic.
-3. If the answer has more than one possible meaning, ask a clarifying question about the same field.
-4. If the answer contradicts an earlier answer, ask the user to choose which answer is correct.
-5. If the answer reveals a risk or missed opportunity, ask whether that belongs in this problem definition or should be captured later during solution exploration.
-
-Use a conversational follow-up for challenge checks. Do not use labels like `What needs tightening` or `Follow-up`. Do not judge the user's answer or state that it is too broad, too vague, doing too much work, weak, unclear, or wrong. Ask a neutral clarifying question instead.
-
-Bad:
-
-```text
-What needs tightening:
-<specific issue with the user's answer>
-
-Follow-up:
-<specific correction needed for this same field>
-```
-
-Good:
-
-```text
-When you say “<user answer>”, who does that include in practice?
-
-If there is no internal team affected, say that too.
-```
-
-## Source handoff
-
-If the user names a source instead of answering a 5W field, read only that source and extract only the named 5W field.
-
-Then show the extracted field for approval:
-
-```text
-Extracted from source:
-<extracted wording>
-
-Does this capture the field correctly, or should it be tightened?
-```
-
-## Compose and approve
-
-After all 5W fields are answered and challenge checks pass, compose a concise problem definition using only the approved answers.
-
-Do not add facts. Do not add solutions. Do not add repository context.
-
-Use this output:
-
-```text
-Approved inputs:
-- Who: <approved who>
-- What: <approved what>
-- Where: <approved where>
-- When: <approved when>
-- Why: <approved why>
-
-Proposed problem statement:
-<2-4 sentence problem statement using only the approved inputs>
-
-Quality check:
-- One focused problem or opportunity: <pass/fail>
-- People affected included: <pass/fail>
-- Current state/background included: <pass/fail>
-- Where and when included: <pass/fail>
-- User impact included: <pass/fail>
-- Project or organization impact included: <pass/fail>
-- No solution detail: <pass/fail>
-
-Does this problem definition work as written, or should it be tightened before it is approved?
-```
-
-If approved, update `problem-definition.md` with this structure:
+## The document
 
 ```markdown
-# Problem Definition: <title>
-
-**Status:** Approved
-
----
-
-## Approved inputs
-
-**Section approval:** Approved
-
-- Who: <approved who>
-- What: <approved what>
-- Where: <approved where>
-- When: <approved when>
-- Why: <approved why>
+# <the epic title>
 
 ## Problem statement
 
-**Section approval:** Approved
+<2 to 4 sentences that only use what the person confirmed>
 
-<approved problem statement>
+## Who is affected
+
+<the people, in the person's terms>
+
+## What happens today
+
+<the background and the current state>
+
+## Where and when the problem occurs
+
+<the place, then the moment or the trigger>
+
+## Why the problem matters
+
+<the impact on the people affected, then the impact on the project>
+
+## Out of scope
+
+<what the person excluded, one line each. Leave the section out when there isn't anything>
+
+## Open questions
+
+<what the person hasn't settled. Leave the section out when there isn't anything>
 ```
 
-Then the current planning command must produce:
+## Check your draft
 
-```text
-ADVANCE: solution-exploration
-```
+Correct the draft until all of these are true:
 
-## Completion rule
-
-This stage is complete only when all of these are true:
-
-1. `problem-definition.md` exists
-2. its header contains `**Status:** Approved`
-3. approved inputs include Who, What, Where, When, and Why
-4. the problem statement is approved
-5. the problem statement contains no solution detail, implementation detail, architecture decision, or delivery milestone
-6. no `[NEEDS CLARIFICATION]` markers remain
-
-If complete, produce:
-
-```text
-ADVANCE: solution-exploration
-```
-
-Otherwise produce a conversational interview question, follow-up, or approval request and internally treat the stage as blocked.
+- It describes one focused problem or opportunity.
+- The people affected are described in the person's terms.
+- A reader who wasn't in the interview understands the current state.
+- It's clear where the problem occurs and when.
+- The impact on people and the impact on the project are both there.
+- There aren't any solutions, implementation details, architecture decisions or milestones in it.
+- Every sentence can be traced back to the person's words or to a source they mentioned.

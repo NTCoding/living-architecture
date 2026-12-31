@@ -1,7 +1,7 @@
 import { ANSWERS_SENT } from '../stage-draft-fixtures'
-import type { StageFollowUpBriefing, StageQuestionBriefing } from '../stage-writing'
+import type { StageFollowUpBriefing, StageContext } from '../stage-writing'
 
-const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
+const STAGE_RULES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
 export const FOUR_OPENING_QUESTIONS = {
   questions: [
@@ -12,16 +12,16 @@ export const FOUR_OPENING_QUESTIONS = {
   ],
 }
 
-export function problemDefinitionBriefing(): StageQuestionBriefing {
+export function problemDefinitionBriefing(): StageContext {
   return {
     stage: 'problem-definition',
-    objectives: OBJECTIVES,
-    approvalChecks: undefined,
+    stageRules: STAGE_RULES,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',
     epicSummary: 'The board shows every epic at once, so the one that needs work is lost.',
-    firstAttempt: undefined,
   }
 }
 
@@ -44,8 +44,9 @@ export const TWO_FOLLOW_UPS = {
 export function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
   return {
     stage: 'problem-definition',
-    objectives: OBJECTIVES,
-    approvalChecks: undefined,
+    stageRules: STAGE_RULES,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',

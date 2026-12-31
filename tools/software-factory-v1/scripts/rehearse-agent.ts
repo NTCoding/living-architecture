@@ -27,8 +27,6 @@ const OPENING_MARKER = 'Write the 4 questions this stage opens on, for this epic
 const FOLLOW_UP_MARKER =
   'Write the 2 questions you still need answered before you can write the draft.'
 const DRAFT_MARKER = 'Answer with the document itself, as markdown'
-const DELIVERY_PLAN_MARKER =
-  'Write the delivery plan this stage produces, from those answers and nothing else.'
 const ISSUE_MARKER = 'Write the GitHub issue for deliverable '
 const COMMENT_MARKER =
   'The person has written to you about it. These are the comments on it that are still open'
@@ -155,7 +153,7 @@ export function scriptedAnswerFor(prompt: string, answerFile: string): ScriptedA
       body: JSON.stringify({ questions: questionsFor(stageNamedIn(prompt), 2) }),
     }
   }
-  if (prompt.includes(DELIVERY_PLAN_MARKER) || prompt.includes(DRAFT_MARKER)) {
+  if (prompt.includes(DRAFT_MARKER)) {
     const stage = stageNamedIn(prompt)
     const draft = DRAFTS_BY_STAGE[stage]
     if (draft !== undefined) {

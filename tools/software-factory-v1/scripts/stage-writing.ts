@@ -1,5 +1,4 @@
 import type {
-  AgentFirstAttempt,
   AnsweredPlanningQuestion,
   CommentThreadSnapshot,
   PlannedDeliverable,
@@ -16,21 +15,18 @@ export interface ApprovedArtefact {
 
 /**
  * What the agent knows about the stage it is working on, whatever it is writing: the stage, the
- * instruction its work has to satisfy, the documents approved before it and the epic as the person
- * wrote it.
+ * rules its work has to follow, the documents approved before it and the epic as the person wrote
+ * it. The shared rules apply to every stage, and the interview rules to every round of questions.
  */
 export interface StageContext {
   readonly stage: PlanningStage
-  readonly objectives: string | undefined
-  readonly approvalChecks: string | undefined
+  readonly stageRules: string | undefined
+  readonly sharedRules: string
+  readonly interviewRules: string
   readonly approvedArtefacts: readonly ApprovedArtefact[]
   readonly paths: readonly PlanningPath[]
   readonly epicTitle: string
   readonly epicSummary: string
-}
-
-export interface StageQuestionBriefing extends StageContext {
-  readonly firstAttempt: AgentFirstAttempt | undefined
 }
 
 export interface StageFollowUpBriefing extends StageContext {
@@ -54,15 +50,13 @@ export interface IssueBriefing {
 
 /**
  * The agent thinking about one stage. A stage does not open on questions a script decided before
- * the epic existed: it opens on the questions the agent writes for this run, from the stage's
- * objectives, the artefacts approved before it and its own first attempt. Its second round comes
- * from the same place, read off the answers the person just sent, and so does the stage's draft,
- * which the agent writes from those answers rather than rearranging them under headings.
+ * the epic existed: it opens on the questions the agent writes for this run, from the rules of the
+ * stage and the documents approved before it. Its second round comes from the same place, read off
+ * the answers the person just sent, and so does the stage's draft, which the agent writes from those
+ * answers rather than rearranging them under headings.
  */
 export interface StageWriting {
-  readonly openingQuestions: (
-    briefing: StageQuestionBriefing,
-  ) => Promise<readonly PlanningQuestion[]>
+  readonly openingQuestions: (briefing: StageContext) => Promise<readonly PlanningQuestion[]>
   readonly followUpQuestions: (
     briefing: StageFollowUpBriefing,
   ) => Promise<readonly PlanningQuestion[]>

@@ -25,17 +25,15 @@ function pathsIn(repositoryRoot: string) {
 describe('planningPathsOf', () => {
   it('returns the path of a document that is written', () => {
     expect(pathsIn(repositoryWith(['PRDs/role-cache/architecture.md']))).toStrictEqual([
-      { name: 'architecturePath', path: 'PRDs/role-cache/architecture.md' },
+      { documentType: 'architecture', path: 'PRDs/role-cache/architecture.md' },
     ])
   })
 
-  it('returns the project memory that the repository has', () => {
-    expect(pathsIn(repositoryWith(['project-memory/priorities.md']))).toStrictEqual([
-      { name: 'projectMemoryPrioritiesPath', path: 'project-memory/priorities.md' },
-    ])
+  it('leaves out a file that is not a planning document', () => {
+    expect(pathsIn(repositoryWith(['PRDs/role-cache/notes.md']))).toStrictEqual([])
   })
 
-  it('returns nothing for a repository without planning documents or project memory', () => {
+  it('returns nothing for a repository without planning documents', () => {
     expect(pathsIn(repositoryWith([]))).toStrictEqual([])
   })
 })

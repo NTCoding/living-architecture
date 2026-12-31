@@ -1,332 +1,180 @@
-# solution-exploration
+# Solution exploration
 
-Explore and approve the product direction before drafting `PRD.md`.
+## What the stage decides
 
-This stage is where product discovery happens after the problem is defined. It is not architecture drafting and it is not delivery planning.
+This stage decides which product concept solves the approved problem. The product is discovered here. The PRD only records the decision afterwards.
 
-## Active file
+## Rules
 
-Use the solution exploration file passed in the runtime context:
+There's no choice about these.
 
-- `solutionExplorationPath`
+### Sources
 
-Use the approved problem definition passed in the runtime context:
+Only use these sources:
 
-- `problemDefinitionPath`
+- the approved problem definition
+- the person's answers
+- a source or a research direction that the person approved in an answer
+- your own research inside that direction, when you can link to the page or the file
 
-Do not write PRD content.
-Do not write architecture decisions.
-Do not create delivery milestones.
+Never invent any of these:
 
-## Required starting condition
-
-`problem-definition.md` must contain:
-
-```text
-**Status:** Approved
-```
-
-If not, the current planning command must produce:
-
-```text
-BLOCK
-- Problem definition is not approved
-```
-
-## Core principle
-
-A PRD records the product decision once discovery has produced one. It is not the place where the product is discovered.
-
-This stage must explore possible solutions, research existing alternatives, examine risks, and gain user approval for the selected product concept before PRD drafting begins.
-
-## Sources
-
-Use only:
-
-- approved `problem-definition.md`
-- user words from the current planning conversation
-- user-approved sources
-- user-approved research directions
-- web or repository findings that are shown to the user and accepted as relevant
-
-Project memory may be updated for deferred future work, but it must not be used to invent product scope, requirements, research findings, or reasons.
-
-Do not invent:
-
-- market facts
-- competitor capabilities
-- open-source project capabilities
-- technical feasibility claims
-- user behaviour
+- what the market needs or does
+- what a competitor or an open-source project can do
+- whether something is technically feasible
+- how users behave
 - business constraints
 
-You may propose candidate approaches as hypotheses, but they must be clearly framed as options to discuss, not facts.
+An approach that you came up with is a hypothesis. Describe it as an option rather than as something that's known.
 
-## Required exploration areas
+### Research
 
-The approved `solution-exploration.md` must cover all of these:
+- When the person has approved a direction for the research, research it before you write the follow-ups. The approaches in the follow-ups have to come from what you found.
+- When the person writes that external research isn't relevant, record their reason. Without their reason, the research is mandatory.
+- When you write down a finding, include the link to the source. The person can only judge a finding that they can open.
+- When the evidence is weak or old, write that beside the finding.
+- Don't search the whole repository for earlier work unless the person approved internal sources.
 
-1. approved problem anchor
-2. research scope and approved sources
-3. existing / market / comparable solution research
-4. open-source or framework research where relevant
-5. candidate solution approaches
-6. trade-offs between the options
-7. selected product concept
-8. happy path
-9. unhappy paths
-10. explicit no-gos / excluded scenarios
-11. risky assumptions
-12. Cagan four-risk review:
-    - value risk
-    - usability risk
-    - feasibility risk
-    - business viability risk
-13. remaining open discovery questions, if any
+### Approaches
 
-External research is expected. Do not skip existing-solution research unless the user explicitly approves that it is not relevant for this planning topic and the reason is recorded.
+- Describe at least 2 approaches, unless the person confirmed that only one is viable.
+- You may recommend an approach, but the person chooses.
+- Never write that an approach is selected before the person has chosen it. Write "Proposed" in the section about the selected concept and put the choice under the open questions.
 
-For no-gos and excluded scenarios, distinguish explicit exclusions from work that is probably or definitely needed later. Apply the project-memory deferred-work triage rules before approving the selected concept.
+### The 4 risks
 
-## Cagan four-risk model
+Review the concept against Marty Cagan's 4 big risks (<https://www.svpg.com/four-big-risks/>):
 
-Use Marty Cagan's four big risks as a required discovery gate before PRD drafting:
+1. **Value:** will users choose to use it?
+2. **Usability:** can users work out how to use it?
+3. **Feasibility:** can engineers build it in the time that's available? They also need to have the skills or the technology for it.
+4. **Business viability:** does it work for the wider project? Think of legal, operational, strategic or business constraints.
 
-1. **Value risk** — whether users will choose to use it.
-2. **Usability risk** — whether users can figure out how to use it.
-3. **Feasibility risk** — whether engineers can build what is needed with the time, skills, and technology available.
-4. **Business viability risk** — whether the solution works for the wider project, business, legal, operational, or strategic constraints.
+Write these 4 things for each risk:
 
-Source: <https://www.svpg.com/four-big-risks/>
+- the confidence, which is High, Medium or Low
+- the evidence
+- the concern that's left
+- the next step
 
-Feasibility must be explored here at product-discovery depth. Full architecture decisions still belong in `ARCH.md`.
+When the feasibility is low or unknown, the PRD can't be written yet. Refine the concept, or write down exactly what has to be found out first. Put it at the top of the open questions so that the person sees it before they approve.
 
-## Conversation flow
+### What belongs to a later stage
 
-The prompts below are internal objectives, not user-facing scripts. Ask naturally. Avoid prompt IDs and stage mechanics.
+- Don't write requirements for the PRD.
+- Don't decide the architecture. Feasibility only needs enough depth to know that the concept can be built.
+- Don't plan milestones.
 
-### Objective 1 — Anchor the problem
+## Guidelines
 
-Summarise the approved problem in plain language and ask the user whether this is the right anchor for solution exploration.
+Use your judgement for these.
 
-Use only the approved problem definition. Do not add new facts.
+- Offer examples of where to look so that the person doesn't face a blank canvas. Comparable products and open-source tools are good ones. So are established product patterns or frameworks.
+- Make the approaches really different from each other. An approach that nobody would choose is only there to fill the list.
+- Look for the assumption that would make the whole concept fail. It's usually worth a question.
+- Think through the edge cases at the level of the product, such as what the user sees when there isn't any data.
+- Spend most of the research on the risk with the lowest confidence.
 
-If the user changes the problem materially, stop and ask whether the approved problem definition should be revised. If the user approves revising the problem definition, the current planning command must produce:
+## What the questions must find out
 
-```text
-RETURN: problem-definition
-```
+The 4 opening questions:
 
-### Objective 2 — Approve research scope
+- what a good outcome looks like. The answer also shows whether the approved problem is still the right starting point
+- where to look for existing solutions, including any product or source the person already knows
+- which constraints and exclusions already apply
+- which journey matters most, or which failure in it would hurt the user most
 
-Invite the user to shape the research direction before researching.
+Then research the direction that the person approved. The 2 follow-ups:
 
-Avoid a blank canvas by offering useful categories such as:
+- The first one describes the approaches in one short phrase each. It recommends one with a reason, but it leaves the choice to the person.
+- The second one is about whatever threatens the concept most. That's usually an unhappy path, a risk with low confidence or an exclusion with an unclear need.
 
-- comparable commercial products
-- comparable open-source tools
-- established product patterns or frameworks
-- internal prior work, but only if the user approves it as context
-- "no external research is relevant", only if the user explicitly approves and gives a reason
-
-Ask which categories are relevant and whether there are named sources, products, frameworks, or constraints to include.
-
-Do not conduct broad repository mining unless the user approves internal sources.
-
-### Objective 3 — Research existing solutions
-
-Research the approved scope.
-
-For each source, capture:
-
-- source name and URL or file path
-- what it does
-- what looks relevant to the approved problem
-- what does not fit
-- risks or assumptions revealed
-
-Then ask the user whether the research findings are accepted, need correction, or need more research.
-
-Do not treat research findings as approved until the user accepts them.
-
-### Objective 4 — Generate candidate approaches
-
-Generate multiple candidate product approaches from the approved problem and accepted research.
-
-Require at least two candidate approaches unless the user explicitly approves that only one viable approach exists.
-
-Each option must include:
-
-- plain-language concept
-- who it helps
-- what changes for the user
-- what it borrows or avoids from existing solutions
-- likely trade-off
-- obvious risk
-
-Do not choose for the user. You may recommend an option, but the user owns the decision.
-
-### Objective 5 — Explore paths and exclusions
-
-For the likely or selected approach, explore:
-
-- happy path
-- unhappy paths
-- edge cases at product level
-- no-gos / excluded scenarios
-- assumptions that would make the approach fail
-
-Keep this at product and user-experience level. Do not decide architecture or implementation.
-
-For each no-go or excluded scenario, ask enough to distinguish whether it is explicitly not needed, probably needed later, definitely needed later, or uncertain. If it is probably or definitely needed later, capture it under `project-memory/ideas/` and keep only concise exclusion context in `solution-exploration.md`.
-
-### Objective 6 — Review the four risks
-
-Review the selected approach against all four Cagan risks.
-
-For each risk, capture:
-
-- current confidence: High / Medium / Low
-- evidence or reason
-- open concern
-- mitigation or next step
-
-If feasibility is low or unresolved, do not advance to PRD drafting. Either refine the concept or capture the feasibility work required before PRD drafting.
-
-### Objective 7 — Approve selected concept
-
-Compose the selected concept and the discovery rationale.
-
-Ask whether the user approves this as the product direction to record in a PRD.
-
-If approved, write `solution-exploration.md` and advance to `prd-drafting`.
-
-## Required document structure
-
-When the user approves the selected concept, write or update `solution-exploration.md` with this structure:
+## The document
 
 ```markdown
-# Solution Exploration: <title>
+# <the epic title>
 
-**Status:** Approved
+## Problem anchor
 
----
+<the approved problem in 2 or 3 sentences>
 
-## 1. Problem anchor
+## Research scope and sources
 
-<approved problem summary>
+<the direction that the person approved, or their reason to skip the research>
 
-## 2. Research scope and sources
-
-<approved research scope>
-
-| Source | Type | Why included | Accepted finding |
+| Source | Type | Why it's included | Finding |
 | --- | --- | --- | --- |
-| `<source>` | `<market/open-source/framework/internal/other>` | `<reason>` | `<finding>` |
+| <name and link> | <market, open source, framework, internal or other> | <reason> | <finding> |
 
-## 3. Existing solution research
+## Existing solutions
 
-<accepted research findings, including market/comparable/open-source findings or approved reason research was not relevant>
+<what each one does, what fits the problem, what doesn't and which risk it reveals>
 
-## 4. Candidate approaches
+## Candidate approaches
 
 ### Option A: <name>
 
-- Concept: <plain-language concept>
-- User change: <what changes for the user>
-- Relevant research: <source/finding>
-- Trade-off: <trade-off>
-- Risk: <risk>
+- Concept: <in plain language>
+- Who it helps: <the people>
+- What changes for them: <the change>
+- What it borrows or avoids: <the source and the finding>
+- Trade-off: <the trade-off>
+- Risk: <the most obvious risk>
 
 ### Option B: <name>
 
-<same structure>
+<the same list>
 
-## 5. Selected product concept
+## Selected product concept
 
-**Concept approval:** Approved
+<the concept, why it fits the problem and who chose it>
 
-<approved selected concept>
-
-## 6. Product paths
+## Product paths
 
 ### Happy path
 
-<happy path>
+<step by step, as the user experiences it>
 
-### Unhappy paths
+### Unhappy paths and edge cases
 
-- <condition> -> <expected product behaviour>
+- <condition>: <what the product does>
 
-## 7. No-gos and exclusions
+## No-gos and exclusions
 
-- <excluded scenario and reason; if probably or definitely needed later, link to `project-memory/ideas/<idea-slug>/`>
+- <the excluded scenario, the reason and the path of the idea file when it's needed later>
 
-## 8. Risk review
+## Risk review
 
-| Risk | Confidence | Evidence / reason | Open concern | Mitigation / next step |
+| Risk | Confidence | Evidence | Open concern | Next step |
 | --- | --- | --- | --- | --- |
-| Value | High/Medium/Low | <evidence> | <concern> | <mitigation> |
-| Usability | High/Medium/Low | <evidence> | <concern> | <mitigation> |
-| Feasibility | High/Medium/Low | <evidence> | <concern> | <mitigation> |
-| Business viability | High/Medium/Low | <evidence> | <concern> | <mitigation> |
+| Value | <High, Medium or Low> | <evidence> | <concern> | <next step> |
+| Usability | <High, Medium or Low> | <evidence> | <concern> | <next step> |
+| Feasibility | <High, Medium or Low> | <evidence> | <concern> | <next step> |
+| Business viability | <High, Medium or Low> | <evidence> | <concern> | <next step> |
 
-## 9. Risky assumptions
+## Risky assumptions
 
-- <assumption and why it matters>
+- <the assumption and what fails if it's wrong>
 
-## 10. Rejected options
+## Rejected options
 
-- <option and reason rejected>
+- <the option and the reason>
 
-## 11. Open discovery questions
+## Open discovery questions
 
-<questions, or "No open discovery questions.">
+<the questions, or "There aren't any open discovery questions.">
 ```
 
-## Approval output
+## Check your draft
 
-Before writing the approved file, show the user:
+Correct the draft until all of these are true:
 
-```text
-Proposed selected concept:
-<selected concept>
-
-Why this concept fits the problem:
-<short rationale tied to approved problem and accepted research>
-
-Four-risk check:
-- Value: <confidence and concern>
-- Usability: <confidence and concern>
-- Feasibility: <confidence and concern>
-- Business viability: <confidence and concern>
-
-No-gos:
-- <excluded item>
-
-Does this product direction work as the basis for the PRD, or should we keep exploring?
-```
-
-## Completion rule
-
-This stage is complete only when all of these are true:
-
-1. `solution-exploration.md` exists
-2. it contains `**Status:** Approved`
-3. it includes the approved problem anchor
-4. it includes accepted existing-solution research or an explicitly approved reason external research was not relevant
-5. it includes at least two candidate approaches, unless the user approved that only one viable approach exists
-6. it includes `**Concept approval:** Approved`
-7. it includes happy path, unhappy paths, no-gos, risky assumptions, and rejected options
-8. its risk review covers value, usability, feasibility, and business viability
-9. feasibility is not unresolved in a way that blocks PRD drafting
-10. no `[NEEDS CLARIFICATION]` markers remain
-11. no-gos and exclusions have been triaged so probably or definitely needed future work is captured in project memory
-
-If complete, produce:
-
-```text
-ADVANCE: prd-drafting
-```
-
-Otherwise produce a conversational question, research summary approval request, concept approval request, or refinement prompt and internally treat the stage as blocked.
+- The problem anchor matches the approved problem definition.
+- Every finding has a link, or the person's reason for skipping the research is written down.
+- There are at least 2 approaches, unless the person confirmed that only one is viable.
+- The selected concept is the one that the person chose.
+- The happy path is described. So is every unhappy path that the user can run into.
+- Every exclusion has been sorted into needed later or not needed.
+- All 4 risks have a confidence and the evidence for it.
+- A feasibility problem that blocks the PRD is at the top of the open questions.
+- There aren't any architecture decisions or milestones in it.

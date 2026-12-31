@@ -14,7 +14,7 @@ import type { StageDraftBriefing } from './stage-writing'
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..')
 const CITES_NOTHING: RepositoryPaths = { pathExists: () => false }
 
-const OBJECTIVES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
+const STAGE_RULES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
 const ANSWERS_SENT = [
   {
@@ -30,8 +30,9 @@ const ANSWERS_SENT = [
 function problemDefinitionBriefing(): StageDraftBriefing {
   return {
     stage: 'problem-definition',
-    objectives: OBJECTIVES,
-    approvalChecks: undefined,
+    stageRules: STAGE_RULES,
+    sharedRules: '# Rules for every stage\n',
+    interviewRules: '# Interviewing\n',
     approvedArtefacts: [],
     paths: [],
     epicTitle: 'A board nobody can read',

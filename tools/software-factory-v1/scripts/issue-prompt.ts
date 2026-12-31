@@ -1,5 +1,5 @@
 import type { CommentThreadSnapshot } from '@software-factory/planning-published-language'
-import { artefactLines, planningPathLines } from './planning-prompt-lines'
+import { approvedDocumentLines, rulesLines } from './planning-prompt-lines'
 import type { IssueBriefing } from './stage-writing'
 
 /**
@@ -25,14 +25,10 @@ export function issuePrompt(briefing: IssueBriefing): string {
     '',
     `Write the GitHub issue for deliverable ${briefing.deliverable.code} and for no other deliverable.`,
     '',
-    ...planningPathLines(briefing.paths),
     'The approved documents, whole:',
     '',
-    ...briefing.approvedArtefacts.flatMap(artefactLines),
-    'The rules for the issue:',
-    '',
-    briefing.rules.trim(),
-    '',
+    ...approvedDocumentLines(briefing.approvedArtefacts, briefing.paths),
+    ...rulesLines('The rules for the issue:', briefing.rules),
     `The deliverable this issue is for, as the delivery plan has it under ${briefing.deliverable.milestoneCode}:`,
     '',
     briefing.deliverable.markdown,
@@ -46,10 +42,10 @@ export function issuePrompt(briefing: IssueBriefing): string {
     '',
     '<the rest of the issue, as the rules say>',
     '',
-    'If a blocking rule applies, answer with this instead, and the person reads it as your comment on the delivery plan:',
+    'When the rules say that you have to block the issue, answer with this instead. The person reads it as your comment on the delivery plan:',
     '',
     'BLOCK',
-    '- <what has to be decided or written before this issue can be>',
+    '- <what is missing or wrong, in which section of which document, and the stage to return to>',
   ].join('\n')
 }
 

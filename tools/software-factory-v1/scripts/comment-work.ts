@@ -11,6 +11,7 @@ import type {
   AnswerCommentRound,
   EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
+import { rulesLines } from './planning-prompt-lines'
 
 /**
  * The loop that serves each request job. A stage's own move is served by the stage loop, from the
@@ -177,12 +178,22 @@ export function pendingCommentWorkOf(input: {
 }
 
 /**
- * The prompt the comment round is answered from. It has every open thread with the passage it was
- * written on, the documents those threads are on as they are now, and the shape of the answer: a
- * model reading this needs nothing else.
+ * The rules a comment is answered by: the ones for everything the agent writes, and the ones for a
+ * reply.
  * @riviere-role main
  */
-export function commentWorkPromptOf(pending: CommentWorkPending): string {
+export interface CommentRules {
+  readonly sharedRules: string
+  readonly commentRules: string
+}
+
+/**
+ * The prompt the comment round is answered from. It has every open thread with the passage it was
+ * written on, the documents those threads are on as they are now, the rules for a reply and the shape
+ * of the answer.
+ * @riviere-role main
+ */
+export function commentWorkPromptOf(pending: CommentWorkPending, rules: CommentRules): string {
   const openThreads = openThreadsOf(pending.threads)
   return [
     `You are the planning agent for one epic, and the epic has reached ${pending.working.stage}.`,
@@ -199,9 +210,11 @@ export function commentWorkPromptOf(pending: CommentWorkPending): string {
     ...pending.documents
       .filter((document) => openThreads.some((thread) => thread.docType === document.docType))
       .flatMap(documentLines),
+    ...rulesLines('The rules for every stage:', rules.sharedRules),
+    ...rulesLines('The rules for a reply:', rules.commentRules),
     'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
     'Reply to each thread above that waits on you, and to no thread that is not named above.',
-    'If the person wants something changed and you agree, change it with "edits" and say in the reply what you changed. If you disagree, say why and leave "edits" out.',
+    'Change a document with "edits", and leave "edits" out of a reply that changes nothing.',
     'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
   ].join('\n')
 }

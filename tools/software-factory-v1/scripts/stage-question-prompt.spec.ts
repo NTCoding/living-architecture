@@ -1,25 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { problemDefinitionBriefing } from './__fixtures__/problem-definition-briefing'
-import { stageQuestionPrompt } from './model-stage-writing'
-import type { StageQuestionBriefing } from './stage-writing'
+import { stageQuestionPrompt } from './stage-prompts'
+import type { StageContext } from './stage-writing'
 
-const FIRST_ATTEMPT = {
-  title: 'Three options I would try',
-  lines: ['Show it where the person already looks.'],
-}
-
-const PROBLEM_DEFINITION_AND_SOLUTION_EXPLORATION: StageQuestionBriefing['approvedArtefacts'] = [
-  { documentType: 'problem-definition', markdown: '# problem-definition\n\nNobody sees it.\n' },
-  { documentType: 'solution-exploration', markdown: '# solution-exploration\n' },
+const PROBLEM_DEFINITION_AND_SOLUTION_EXPLORATION: StageContext['approvedArtefacts'] = [
+  { documentType: 'problem-definition', markdown: '# The board\n\nNobody sees it.\n' },
+  { documentType: 'solution-exploration', markdown: '# The badge\n' },
 ]
 
-const DOCUMENT_OF_12050_CHARACTERS: StageQuestionBriefing['approvedArtefacts'] = [
+const DOCUMENT_OF_12050_CHARACTERS: StageContext['approvedArtefacts'] = [
   { documentType: 'problem-definition', markdown: 'A'.repeat(12_050) },
 ]
 
-const APPROVAL_CHECKS = '## Approval checks\n\n- The PRD names one decision.\n'
-
-function promptOf(briefing: Partial<StageQuestionBriefing> = {}): string {
+function promptOf(briefing: Partial<StageContext> = {}): string {
   return stageQuestionPrompt({ ...problemDefinitionBriefing(), ...briefing })
 }
 
@@ -32,13 +25,16 @@ describe('stageQuestionPrompt', () => {
     )
   })
 
-  it('states the objectives of the stage', () => {
-    expect(promptOf()).toContain('### W1 — Who')
-    expect(promptOf()).toContain('The people affected.')
+  it.each([
+    { rules: 'the rules for every stage', text: '<rules>\n# Rules for every stage\n</rules>' },
+    { rules: 'the stage file', text: '### W1 — Who\nThe people affected.\n</rules>' },
+    { rules: 'the rules for writing questions', text: '<rules>\n# Interviewing\n</rules>' },
+  ])('has $rules', ({ text }) => {
+    expect(promptOf()).toContain(text)
   })
 
   it('asks for exactly 4 questions', () => {
-    expect(promptOf()).toContain('Write the 4 questions this stage opens on')
+    expect(promptOf()).toContain('Write the 4 questions this stage opens on, for this epic.')
     expect(promptOf()).toContain('with exactly 4 questions')
   })
 
@@ -46,29 +42,31 @@ describe('stageQuestionPrompt', () => {
     expect(promptOf()).toContain('{"questions":[{"id":"...","question":"...","why":"..."}]}')
   })
 
-  it('shows the first attempt of the agent when there is one', () => {
-    const prompt = promptOf({ firstAttempt: FIRST_ATTEMPT })
-
-    expect(prompt).toContain('Your own first attempt at this stage')
-    expect(prompt).toContain('Three options I would try')
-    expect(prompt).toContain('Show it where the person already looks.')
-  })
-
-  it('does not mention a first attempt when there is none', () => {
-    expect(promptOf()).not.toContain('Your own first attempt')
-  })
-
-  it('shows every approved document under a heading of its own', () => {
-    const prompt = promptOf({
-      stage: 'prd',
-      approvedArtefacts: PROBLEM_DEFINITION_AND_SOLUTION_EXPLORATION,
-    })
-
-    expect(prompt).toContain(
-      'The documents approved before this stage, in the order they were approved:',
+  it('shows every approved document in order, between tags of its own', () => {
+    expect(
+      promptOf({ stage: 'prd', approvedArtefacts: PROBLEM_DEFINITION_AND_SOLUTION_EXPLORATION }),
+    ).toContain(
+      [
+        'The documents approved before this stage, in the order they were approved:',
+        '',
+        '<document type="problem-definition">',
+        '# The board\n\nNobody sees it.',
+        '</document>',
+        '',
+        '<document type="solution-exploration">',
+        '# The badge',
+        '</document>',
+      ].join('\n'),
     )
-    expect(prompt).toContain('### problem-definition\n\n# problem-definition\n\nNobody sees it.')
-    expect(prompt).toContain('### solution-exploration\n\n# solution-exploration\n')
+  })
+
+  it('shows the file of an approved document', () => {
+    expect(
+      promptOf({
+        approvedArtefacts: PROBLEM_DEFINITION_AND_SOLUTION_EXPLORATION,
+        paths: [{ documentType: 'problem-definition', path: 'planning/problem-definition.md' }],
+      }),
+    ).toContain('<document type="problem-definition" file="planning/problem-definition.md">')
   })
 
   it('does not mention approved documents when there are none', () => {
@@ -79,30 +77,5 @@ describe('stageQuestionPrompt', () => {
     expect(promptOf({ approvedArtefacts: DOCUMENT_OF_12050_CHARACTERS })).toContain(
       'A'.repeat(12_050),
     )
-  })
-
-  it('has the path of each document that the stage file mentions', () => {
-    expect(promptOf({ paths: [{ name: 'prdPath', path: 'planning/PRD.md' }] })).toContain(
-      '- `prdPath`: planning/PRD.md',
-    )
-  })
-
-  it('states the approval checks of the document', () => {
-    const prompt = promptOf({ stage: 'prd', approvalChecks: APPROVAL_CHECKS })
-
-    expect(prompt).toContain(
-      'The approval checks the person will apply to the document this stage writes. They decide nothing about which questions you ask, but keep them in view, so an answer that cannot survive them is challenged now:',
-    )
-    expect(prompt).toContain('## Approval checks\n\n- The PRD names one decision.')
-  })
-
-  it('puts the approval checks after the objectives', () => {
-    const prompt = promptOf({ stage: 'prd', approvalChecks: APPROVAL_CHECKS })
-
-    expect(prompt.indexOf('### W1 — Who')).toBeLessThan(prompt.indexOf('## Approval checks'))
-  })
-
-  it('does not mention approval checks for a stage that has none', () => {
-    expect(promptOf()).not.toContain('The approval checks the person will apply')
   })
 })
