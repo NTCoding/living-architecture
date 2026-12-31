@@ -21,9 +21,14 @@ export interface HighlightRange {
   readonly threadIds: readonly string[]
 }
 
-interface TextblockEntry {
+interface DocumentText {
   readonly text: string
   readonly charPositions: readonly number[]
+  readonly blocks: readonly PlacedBlock[]
+}
+
+interface PlacedBlock {
+  readonly startIndex: number
   readonly headingPath: string
 }
 
@@ -41,6 +46,7 @@ const CONTEXT_WINDOW = 24
 interface RawBlock {
   readonly text: string
   readonly charPositions: readonly number[]
+  readonly endPosition: number
   readonly isHeading: boolean
 }
 
@@ -61,14 +67,12 @@ function collectRawBlocks(doc: ProseMirrorNode): readonly RawBlock[] {
       textParts.push(...child.text)
       charPositions.push(...Array.from(child.text, (_character, index) => basePos + index))
     })
-    const blockText = textParts.join('')
-    if (blockText.length > 0) {
-      blocks.push({
-        text: blockText,
-        charPositions,
-        isHeading: node.type.name === 'heading',
-      })
-    }
+    blocks.push({
+      text: textParts.join(''),
+      charPositions,
+      endPosition: pos + node.nodeSize - 1,
+      isHeading: node.type.name === 'heading',
+    })
     return false
   })
 
@@ -87,13 +91,19 @@ function headingPathFor(blocks: readonly RawBlock[], index: number): string {
   return heading === undefined ? 'Document' : heading.text.trim()
 }
 
-function collectTextblocks(doc: ProseMirrorNode): readonly TextblockEntry[] {
-  const blocks = collectRawBlocks(doc)
-  return blocks.map((block, index) => ({
-    text: block.text,
-    charPositions: block.charPositions,
-    headingPath: headingPathFor(blocks, index),
-  }))
+/**
+ * The whole document as one text, with one space between two blocks. A comment stores its quote the
+ * same way, so a passage that runs over several blocks is found like any other.
+ */
+function readDocumentText(doc: ProseMirrorNode): DocumentText {
+  const rawBlocks = collectRawBlocks(doc)
+  const charPositions: number[] = []
+  const blocks = rawBlocks.map((block, index): PlacedBlock => {
+    const startIndex = charPositions.length
+    charPositions.push(...block.charPositions, block.endPosition)
+    return { startIndex, headingPath: headingPathFor(rawBlocks, index) }
+  })
+  return { text: rawBlocks.map((block) => block.text).join(' '), charPositions, blocks }
 }
 
 function findOccurrences(text: string, quote: string, searchFrom: number): readonly number[] {
@@ -104,40 +114,33 @@ function findOccurrences(text: string, quote: string, searchFrom: number): reado
   return [index, ...findOccurrences(text, quote, index + 1)]
 }
 
-function quoteCandidates(
-  block: TextblockEntry,
+function findQuoteCandidates(
+  document: DocumentText,
   thread: CommentThreadSnapshot,
 ): readonly CandidateRange[] {
-  return findOccurrences(block.text, thread.anchor.quote, 0).flatMap((matchIndex) => {
-    const from = block.charPositions[matchIndex]
-    const endCharPos = block.charPositions[matchIndex + thread.anchor.quote.length - 1]
-    if (from === undefined || endCharPos === undefined) {
+  const { quote } = thread.anchor
+  if (quote.length === 0) {
+    return []
+  }
+  return findOccurrences(document.text, quote, 0).flatMap((matchIndex) => {
+    const matchEnd = matchIndex + quote.length
+    const from = document.charPositions[matchIndex]
+    const lastCharPosition = document.charPositions[matchEnd - 1]
+    const block = document.blocks.findLast((placed) => placed.startIndex <= matchIndex)
+    if (from === undefined || lastCharPosition === undefined || block === undefined) {
       return []
     }
     return [
       {
         threadId: thread.id,
         from,
-        to: endCharPos + 1,
-        prefix: block.text.slice(Math.max(0, matchIndex - CONTEXT_WINDOW), matchIndex),
-        suffix: block.text.slice(
-          matchIndex + thread.anchor.quote.length,
-          Math.min(block.text.length, matchIndex + thread.anchor.quote.length + CONTEXT_WINDOW),
-        ),
+        to: lastCharPosition + 1,
+        prefix: document.text.slice(Math.max(0, matchIndex - CONTEXT_WINDOW), matchIndex),
+        suffix: document.text.slice(matchEnd, matchEnd + CONTEXT_WINDOW),
         headingPath: block.headingPath,
       },
     ]
   })
-}
-
-function findQuoteCandidates(
-  blocks: readonly TextblockEntry[],
-  thread: CommentThreadSnapshot,
-): readonly CandidateRange[] {
-  if (thread.anchor.quote.length === 0) {
-    return []
-  }
-  return blocks.flatMap((block) => quoteCandidates(block, thread))
 }
 
 function headingScore(candidate: CandidateRange, thread: CommentThreadSnapshot): number {
@@ -185,10 +188,10 @@ export function resolveInlineThreadRanges(
   if (threads.length === 0) {
     return []
   }
-  const blocks = collectTextblocks(doc)
+  const document = readDocumentText(doc)
   const ranked = threads
     .flatMap((thread) =>
-      findQuoteCandidates(blocks, thread).map((candidate) => ({
+      findQuoteCandidates(document, thread).map((candidate) => ({
         candidate,
         score: contextScore(candidate, thread),
       })),

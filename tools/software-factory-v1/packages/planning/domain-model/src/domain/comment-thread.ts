@@ -9,11 +9,23 @@ import type {
   ThreadAnchorState,
 } from '@software-factory/planning-published-language'
 
+const LINK_TARGET = /\]\([^()]*\)/gu
+const ORDERED_LIST_MARKER = /^[ \t]*\d+[.)]/gmu
+const NEITHER_LETTER_NOR_DIGIT = /[^\p{L}\p{N}]+/gu
+
+function lettersAndDigitsOf(text: string): string {
+  return text.replaceAll(NEITHER_LETTER_NOR_DIGIT, '')
+}
+
 function resolveAnchorState(markdown: string, anchor: TextPassageAnchor): ThreadAnchorState {
   if (markdown.includes(anchor.quote)) {
     return 'attached'
   }
-  return 'detached'
+  const quoted = lettersAndDigitsOf(anchor.quote)
+  const written = lettersAndDigitsOf(
+    markdown.replaceAll(LINK_TARGET, ']').replaceAll(ORDERED_LIST_MARKER, ''),
+  )
+  return quoted.length > 0 && written.includes(quoted) ? 'attached' : 'detached'
 }
 
 /** @riviere-role value-object */

@@ -182,6 +182,21 @@ describe('groupHighlightRanges', () => {
     ])
   })
 
+  it('finds a passage that runs over several blocks, one of them empty', () => {
+    const doc = TEST_SCHEMA.node('doc', null, [
+      TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('Every epic stays where it is.')]),
+      TEST_SCHEMA.node('paragraph', null, []),
+      TEST_SCHEMA.node('heading', { level: 2 }, [TEST_SCHEMA.text('Why this shape')]),
+      TEST_SCHEMA.node('paragraph', null, [TEST_SCHEMA.text('The decision is written down.')]),
+    ])
+    const quote = doc.textBetween(7, 62, ' ')
+
+    const ranges = resolveInlineThreadRanges(doc, [makeThread('T-01', quote)])
+
+    expect(quote).toBe('epic stays where it is.  Why this shape The decision')
+    expect(ranges).toStrictEqual([{ threadId: 'T-01', from: 7, to: 62 }])
+  })
+
   it('leaves a comment whose passage is gone out of the highlights rather than guessing one', () => {
     const ranges = resolveInlineThreadRanges(PRODUCT_DECISION, [
       makeThread('T-02', 'amber pulsing badge in the left rail'),
