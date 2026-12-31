@@ -8,7 +8,6 @@ const MESSAGE = 'The agent is writing the draft.'
 const TEXT_SIZE_PATTERN = /text-\[(?<pixels>\d+(?:\.\d+)?)px\]/g
 const REDUCED_MOTION_MARKER = '@media (prefers-reduced-motion: reduce)'
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
-const MOCKUP_CSS = readFileSync(resolve('src/design-system/tokens/working-cad-mockups.css'), 'utf8')
 
 const SHEET: CrystallisingSheetProps = {
   heading: 'Technical Architecture',
@@ -119,10 +118,5 @@ describe('CrystallisingSheet', () => {
     const reducedMotion = TOKENS_CSS.slice(TOKENS_CSS.indexOf(REDUCED_MOTION_MARKER))
 
     expect(reducedMotion).toContain('.cad-wait-liquid-lens')
-  })
-
-  it('leaves no crystallising keyframes behind in the mockup stylesheet', () => {
-    expect(MOCKUP_CSS).not.toContain('@keyframes cad-wait-caustic-wave')
-    expect(MOCKUP_CSS).not.toContain('@keyframes cad-wait-liquid-lens')
   })
 })

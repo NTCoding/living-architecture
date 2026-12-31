@@ -8,7 +8,7 @@ Authoritative guide for UI work inside `tools/software-factory-v1/apps/web`.
 - **Drafting Grid**: Dual-scale `21px` minor / `84px` major architectural grid below a `22px` X-axis coordinate ruler.
 - **Typography**: `Space Grotesk` (headings & brand), `Inter` (UI controls & prose capped at `680px`), `IBM Plex Mono` (codes, timings, metadata, coordinates). Bundled locally via `@fontsource/*`.
 - **Corner Radius**: Uniform `5px` technical corners everywhere (`--cad-radius: 5px`).
-- **Motion means something is happening**: nothing on the page moves for decoration. A working indicator pulses while the agent works, so it is obvious the page is busy rather than stuck, and that is the only thing that moves. An active state that is not a job running uses concentric static SVG rings and solid colour paths.
+- **Motion means something is happening**: nothing on the page moves for decoration. A working indicator pulses while the agent works, so it is obvious the page is busy rather than stuck, and that's the only thing that moves. An active state that's not a job running uses concentric static SVG rings and solid colour paths.
 
 ## Anti-Drift Guardrails
 
@@ -78,7 +78,7 @@ Nothing is set below `10.5px`. That floor covers mono captions, ruler coordinate
 | `ErrorNotice` | Explicit offline / conflict notice | `warning` / `error` severity, action callback |
 | `WorkingIndicator` | Agent working signal: label plus one moving figure; `cube` is the default so call sites never name a variant | `variant`: `orbit`, `conveyor`, `plotter`, `cube`, `scan`, `gear-train` |
 
-Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`. Compare the six `WorkingIndicator` variants side by side at `/__mockups/working-indicator`, where each one carries the verdict from the design review: the cube is chosen, the plotter and the scan are worth keeping, and the orbit, the conveyor and the gear train need work.
+Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`. The design review chose the cube as the `WorkingIndicator` variant. It found the plotter and the scan worth keeping, while the other 3 variants need work.
 
 The `WorkingIndicator` variants cycle in 1 to 1.8 seconds. That speed is deliberate: the panel has to read as busy from a metre away. Every variant also holds a still frame under `prefers-reduced-motion: reduce`, so a reduced-motion user still sees that a job is running.
 

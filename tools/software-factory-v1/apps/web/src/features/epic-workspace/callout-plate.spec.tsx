@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { CalloutPlateFrame } from './callout-plate'
 
 const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 'utf8')
-const MOCKUP_CSS = readFileSync(resolve('src/design-system/tokens/comment-cad-mockups.css'), 'utf8')
 
 function missingTokens(...snippets: readonly string[]): readonly string[] {
   return snippets.filter((snippet) => !TOKENS_CSS.includes(snippet))
@@ -30,10 +29,9 @@ function renderStatefulPlate(active: boolean, resolved: boolean): SVGPolylineEle
 }
 
 describe('CalloutPlateFrame', () => {
-  it('defines callout halo CSS rules solely inside design-system tokens.css', () => {
+  it('defines callout halo CSS rules inside design-system tokens.css', () => {
     expect(TOKENS_CSS).toContain('.cad-callout-halo {')
     expect(TOKENS_CSS).toContain('@keyframes cad-callout-arrive')
-    expect(MOCKUP_CSS).not.toContain('.cad-callout-halo')
   })
 
   it('highlights the plate frame alongside its SVG leader when active', () => {

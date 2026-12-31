@@ -78,8 +78,6 @@ export function StageGateBar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
       <div className="flex min-w-0 items-center gap-3">
-        {/* One colour for the stage label on every stage and every epic. The mockup draws it amber
-            whether the stage is locked, preparing, drafting or waiting for approval. */}
         <StatusSignal label={stageLabel(row, stageCount)} tone="amber" />
       </div>
 
