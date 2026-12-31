@@ -4,7 +4,6 @@ import { waitFor } from './rehearse-processes'
 /**
  * Every look the scripted agent takes, as the one line it writes about that look. The union is closed,
  * so a look the rehearsal does not read cannot be waited for by mistake.
- * @riviere-role external-client-model
  */
 export type RehearsalAgentEvent =
   | {
@@ -26,16 +25,12 @@ export type RehearsalAgentEvent =
   | { readonly kind: 'agent started' }
   | { readonly kind: 'agent failed' }
 
-/** @riviere-role external-client-model */
 export type RehearsalAgentPrompt = Extract<RehearsalAgentEvent, { kind: 'prompt' }>
 
-/** @riviere-role external-client-model */
 export type RehearsalAgentHolding = Extract<RehearsalAgentEvent, { kind: 'holding' }>
 
-/** @riviere-role external-client-model */
 export type RehearsalAgentAnswered = Extract<RehearsalAgentEvent, { kind: 'answered' }>
 
-/** @riviere-role external-client-model */
 export type RehearsalAgentHandedIn = Extract<RehearsalAgentEvent, { kind: 'handed in' }>
 
 const OTHER_KINDS = [
@@ -145,7 +140,6 @@ function isAnswered(event: RehearsalAgentEvent): event is RehearsalAgentAnswered
 /**
  * One line of the agent's events file, read as the look it says it is. Only the two looks that carry a
  * prompt and an answer file are read as those; every other look says nothing the rehearsal reads.
- * @riviere-role external-client-service
  */
 function agentEventIn(line: string, eventsFile: string): RehearsalAgentEvent {
   const written = writtenIn(line, eventsFile)

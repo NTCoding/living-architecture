@@ -17,7 +17,6 @@ const ADDRESS_MARKER = 'The factory is up at '
 /**
  * How a run of the factory is started: the name its log carries, the port it is told to listen on,
  * the arguments a person would type, and the checkout it runs from.
- * @riviere-role external-client-model
  */
 export interface FactoryRunPlan {
   readonly name: string
@@ -44,7 +43,6 @@ export class FactoryRunNotStarted extends Error {
  * rehearsal that started the app in its own process would prove nothing about the command a person
  * types, so every row drives this instead. Its stderr is written to the run directory as it arrives,
  * so a run that died can be read afterwards.
- * @riviere-role external-client-service
  */
 export class FactoryRun {
   readonly #plan: FactoryRunPlan

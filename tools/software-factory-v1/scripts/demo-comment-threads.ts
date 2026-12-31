@@ -405,7 +405,6 @@ function buildThread(plan: DemoThreadPlan, threadIndex: number): CommentThreadSn
   }
 }
 
-/** @riviere-role external-client-model */
 export const DEMO_EPIC_COMMENT_THREADS: readonly CommentThreadSnapshot[] = THREAD_PLANS.map(
   (plan, threadIndex) => buildThread(plan, threadIndex),
 )

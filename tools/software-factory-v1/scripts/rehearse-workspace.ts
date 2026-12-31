@@ -21,7 +21,6 @@ const ANSWER_FILE_SUFFIXES = ['.agent-answer.json', '.agent-answer.md'] as const
  * The part of one epic's workspace the rehearsal reads: the epic itself, the documents, the comment
  * threads written about them, and the question rounds of every stage. Nothing else the page answers
  * with is a row's evidence, so nothing else is read.
- * @riviere-role external-client-model
  */
 export interface RehearsalEpicWorkspace {
   readonly epic: EpicSnapshot
@@ -33,7 +32,6 @@ export interface RehearsalEpicWorkspace {
 /**
  * Whether an epic was created, said as the two things the API can answer with rather than as an
  * epic that may or may not be there.
- * @riviere-role external-client-model
  */
 export type CreatedEpic =
   | { readonly created: true; readonly epic: EpicSnapshot }
@@ -58,7 +56,6 @@ type ParsedAnswer<Parsed> =
 /**
  * One epic's workspace, parsed once at the boundary so every row reads a typed value instead of a
  * property name that may not be there.
- * @riviere-role external-client-service
  */
 export function epicWorkspaceIn(
   epicSlug: string,
@@ -86,7 +83,6 @@ export function epicWorkspaceIn(
 
 /**
  * One epic's workspace, fetched from a run and parsed once, so every row reads a typed value.
- * @riviere-role external-client-service
  */
 export async function epicWorkspaceAt(
   address: string,
@@ -98,7 +94,6 @@ export async function epicWorkspaceAt(
 
 /**
  * The epic the API answered a create with, or the refusal it answered with instead.
- * @riviere-role external-client-service
  */
 export function createdEpicIn(status: number, answerText: string): CreatedEpic {
   const answeredBy = 'POST /api/epics'
@@ -114,7 +109,6 @@ export function createdEpicIn(status: number, answerText: string): CreatedEpic {
 /**
  * The milestone tickets the API listed for one epic. A run with no milestone tickets listed answers
  * with no groups, which is a row that has nothing to show rather than a fault in the answer.
- * @riviere-role external-client-service
  */
 export function milestoneTicketGroupsIn(
   answeredBy: string,
@@ -134,7 +128,6 @@ export function milestoneTicketGroupsIn(
 
 /**
  * The answer file a command printed, which is the file the agent writes its answer into.
- * @riviere-role external-client-service
  */
 export function answerFileNamedIn(stdout: string): string | undefined {
   const line = stdout.split('\n').find((candidate) => candidate.startsWith(ANSWER_FILE_MARKER))
@@ -144,7 +137,6 @@ export function answerFileNamedIn(stdout: string): string | undefined {
 /**
  * The answer file a refusal printed, which is the file an agent has to rewrite. A file the refusal
  * named but that is no longer there is not a refused answer.
- * @riviere-role external-client-service
  */
 export function refusedAnswerFileIn(
   stdout: string,
@@ -163,7 +155,6 @@ export function refusedAnswerFileIn(
 
 /**
  * The first line of what a command printed, said as one line so the row about it reads as a sentence.
- * @riviere-role external-client-service
  */
 export function firstLineOf(text: string): string {
   const line = text.split('\n').find((candidate) => candidate.trim().length > 0)

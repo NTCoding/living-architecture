@@ -13,7 +13,6 @@ const AGENT_STOP_TIME_BUDGET_MS = 20_000
  * The scripted agent a main run keeps alive beside it, so every stage it walks is answered by an agent
  * running the same command a person's agent runs. Its stderr goes to the run directory, and it is
  * stopped whether the rows passed or not.
- * @riviere-role external-client-service
  */
 export class ScriptedAgentProcess {
   readonly #run: RehearsalRun

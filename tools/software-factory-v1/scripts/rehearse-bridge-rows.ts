@@ -29,7 +29,6 @@ const OPENING_QUESTION_NUMBERS = [1, 2, 3, 4]
 
 /**
  * The epic the page created, as the folder it was created in.
- * @riviere-role external-client-model
  */
 interface CreatedEpicDirectory {
   readonly epicSlug: string
@@ -39,7 +38,6 @@ interface CreatedEpicDirectory {
 /**
  * A bridge started while nothing waits, kept alive so a row can prove it said nothing too early and
  * then printed the prompt the moment an epic landed.
- * @riviere-role external-client-service
  */
 class WaitingBridgeProbe {
   readonly #printed = { stdout: '' }
