@@ -67,6 +67,7 @@ import {
   createCreateEpicEntrypoint,
   createEpicDetailEntrypoint,
   createEpicStageEntrypoint,
+  type EpicsEntrypointInput,
 } from '../features/epics/entrypoint/epics/entrypoint'
 import { createEventsEntrypoint } from '../features/events/entrypoint/events/entrypoint'
 import { createInboxEntrypoint } from '../features/inbox/entrypoint/inbox/entrypoint'
@@ -106,7 +107,25 @@ interface RunningFactory {
 
 interface ComposedIssueTracker {
   readonly issueTracker: GitHubCliIssueTrackerLoader
+  readonly closeMilestone: EpicsEntrypointInput['closeMilestone']
   readonly githubCli: GitHubCliClient | undefined
+}
+
+async function closeMilestoneOn(
+  githubCli: GitHubCliClient,
+  title: string | undefined,
+): ReturnType<EpicsEntrypointInput['closeMilestone']> {
+  if (title === undefined) {
+    return {}
+  }
+  try {
+    await githubCli.closeMilestone(title)
+    return {}
+  } catch (error) {
+    return {
+      leftOpen: `Its GitHub milestone "${title}" is still open, so close it on GitHub. ${String(error)}`,
+    }
+  }
 }
 
 function composeGithubIssueTracker(): ComposedIssueTracker {
@@ -115,6 +134,7 @@ function composeGithubIssueTracker(): ComposedIssueTracker {
   })
   return {
     issueTracker: new GitHubCliIssueTrackerLoader(githubCli),
+    closeMilestone: (title) => closeMilestoneOn(githubCli, title),
     githubCli,
   }
 }
@@ -130,10 +150,12 @@ function composeIssueTracker(options: FactoryServerOptions): ComposedIssueTracke
   if (options.issueTracker !== 'fixture') {
     return composeGithubIssueTracker()
   }
+  const standIn = new GitHubCliClient(standInGhOf(options.issuesFilePath), {
+    cacheTtlMilliseconds: 0,
+  })
   return {
-    issueTracker: new GitHubCliIssueTrackerLoader(
-      new GitHubCliClient(standInGhOf(options.issuesFilePath), { cacheTtlMilliseconds: 0 }),
-    ),
+    issueTracker: new GitHubCliIssueTrackerLoader(standIn),
+    closeMilestone: (title) => closeMilestoneOn(standIn, title),
     githubCli: undefined,
   }
 }
@@ -149,7 +171,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const documentLoader = new PlanningDocumentLoader(storage)
   const threadListLoader = new CommentThreadListLoader(storage)
   const listEpics = new ListEpics(epicListLoader)
-  const { issueTracker, githubCli } = composeIssueTracker(options)
+  const { issueTracker, closeMilestone, githubCli } = composeIssueTracker(options)
   const telemetry = new RecordedRunLoader(
     new MastraSqliteTelemetryStorageClient(new MastraSqliteClient(options.telemetryDatabasePath)),
   )
@@ -214,6 +236,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     documentLoader,
     threadListLoader,
     issueTracker,
+    closeMilestone,
   )
   registerRunRoutes(app, telemetry, listEpics, issueTracker)
   app.use('*', serveStatic({ root: options.webDistDirectory }))
@@ -229,34 +252,18 @@ function registerEpicRoutes(
   documentLoader: PlanningDocumentLoader,
   threadListLoader: CommentThreadListLoader,
   issueTracker: GitHubCliIssueTrackerLoader,
+  closeMilestone: ComposedIssueTracker['closeMilestone'],
 ): void {
-  app.post(
-    '/api/epics',
-    createCreateEpicEntrypoint({
-      getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
-      createEpic: new CreateEpic(epics),
-      transitionEpicStage: new TransitionEpicStage(epics),
-      readOnly: options.readOnly,
-    }),
-  )
-  app.get(
-    '/api/epics/:slug',
-    createEpicDetailEntrypoint({
-      getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
-      createEpic: new CreateEpic(epics),
-      transitionEpicStage: new TransitionEpicStage(epics),
-      readOnly: options.readOnly,
-    }),
-  )
-  app.post(
-    '/api/epics/:slug/stage',
-    createEpicStageEntrypoint({
-      getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
-      createEpic: new CreateEpic(epics),
-      transitionEpicStage: new TransitionEpicStage(epics),
-      readOnly: options.readOnly,
-    }),
-  )
+  const epicRoutes = {
+    getEpicWorkspace: new GetEpicWorkspace(epicWorkspaceLoader),
+    createEpic: new CreateEpic(epics),
+    transitionEpicStage: new TransitionEpicStage(epics),
+    closeMilestone,
+    readOnly: options.readOnly,
+  }
+  app.post('/api/epics', createCreateEpicEntrypoint(epicRoutes))
+  app.get('/api/epics/:slug', createEpicDetailEntrypoint(epicRoutes))
+  app.post('/api/epics/:slug/stage', createEpicStageEntrypoint(epicRoutes))
   registerDocumentRoutes(app, options, epics, documentLoader)
   registerThreadRoutes(app, options, epics, threadListLoader)
   registerQuestionRoutes(app, options, epics)

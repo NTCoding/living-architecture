@@ -109,8 +109,14 @@ describe('IssueCreationNotice', () => {
     expect(document.body.textContent).toBe('')
   })
 
-  it('shows nothing before the tickets are loaded', () => {
-    renderNotice({ data: undefined })
+  it.each([
+    { loaded: 'no tickets', data: undefined },
+    {
+      loaded: 'the tickets from before the plan was approved',
+      data: { ...TICKETS, milestones: [] },
+    },
+  ])('shows nothing while the page has $loaded', ({ data }) => {
+    renderNotice({ data })
 
     expect(document.body.textContent).toBe('')
   })

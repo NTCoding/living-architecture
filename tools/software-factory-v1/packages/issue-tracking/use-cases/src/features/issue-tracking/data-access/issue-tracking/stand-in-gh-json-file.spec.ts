@@ -46,11 +46,13 @@ describe('StandInGhJsonFile', () => {
     { what: 'no lists', content: '{}' },
     {
       what: 'a broken issue',
-      content: '{"issues":[{"number":1}],"pullRequests":[],"milestones":[],"labels":[]}',
+      content:
+        '{"issues":[{"number":1}],"pullRequests":[],"milestones":[],"closedMilestones":[],"labels":[]}',
     },
     {
       what: 'a broken pull request',
-      content: '{"issues":[],"pullRequests":[{"number":1}],"milestones":[],"labels":[]}',
+      content:
+        '{"issues":[],"pullRequests":[{"number":1}],"milestones":[],"closedMilestones":[],"labels":[]}',
     },
   ])('refuses a file with $what', ({ content }) => {
     writeFileSync(path.join(workspace.directory, 'issues.json'), content)

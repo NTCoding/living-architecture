@@ -90,6 +90,19 @@ describe('StandInGh', () => {
     expect(output.stderr).toContain('not found')
   })
 
+  it('fails to close a milestone it does not have', async () => {
+    const closing = [
+      'api',
+      '-X',
+      'PATCH',
+      'repos/{owner}/{repo}/milestones/9000',
+      '-f',
+      'state=closed',
+    ]
+
+    expect((await sandboxGh().runGhCommand(closing)).stderr).toBe('no milestone 9000')
+  })
+
   it('fails for a command the factory does not run', async () => {
     const output = await sandboxGh().runGhCommand(['repo', 'delete'])
 

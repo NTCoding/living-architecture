@@ -129,16 +129,38 @@ export class GitHubCliClient {
   }
 
   async ensureMilestone(title: string): Promise<void> {
-    const titles = await this.runStdout([
+    if ((await this.findMilestoneNumber(title)) === undefined) {
+      await this.runStdout(['api', '-X', 'POST', REPOSITORY_MILESTONES, '-f', `title=${title}`])
+    }
+  }
+
+  /** Closes the milestone. A repository without that milestone has nothing to close. */
+  async closeMilestone(title: string): Promise<void> {
+    const milestoneNumber = await this.findMilestoneNumber(title)
+    if (milestoneNumber !== undefined) {
+      await this.runStdout([
+        'api',
+        '-X',
+        'PATCH',
+        `${REPOSITORY_MILESTONES}/${milestoneNumber}`,
+        '-f',
+        'state=closed',
+      ])
+    }
+  }
+
+  private async findMilestoneNumber(title: string): Promise<string | undefined> {
+    const numberedTitles = await this.runStdout([
       'api',
       `${REPOSITORY_MILESTONES}?state=all&per_page=100`,
       '--paginate',
       '--jq',
-      '.[].title',
+      '.[] | "\\(.number)\\t\\(.title)"',
     ])
-    if (!titles.split('\n').includes(title)) {
-      await this.runStdout(['api', '-X', 'POST', REPOSITORY_MILESTONES, '-f', `title=${title}`])
-    }
+    return numberedTitles
+      .split('\n')
+      .map((line) => line.split('\t'))
+      .find(([, milestoneTitle]) => milestoneTitle === title)?.[0]
   }
 
   async ensureLabel(request: GitHubLabelCreateRequest): Promise<void> {

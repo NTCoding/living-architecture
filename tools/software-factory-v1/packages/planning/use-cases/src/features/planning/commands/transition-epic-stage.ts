@@ -7,7 +7,7 @@ export interface TransitionEpicStageInput {
   readonly epicSlug: string
   readonly action: 'approve-draft' | 'return-to-stage' | 'ship'
   /** The earlier stage the epic returns to. */
-  readonly targetStage?: PlanningStage
+  readonly targetStage?: PlanningStage | undefined
   /** The revision of the stage's document that the person read before approving it. */
   readonly readRevision?: string | undefined
   readonly nowIso?: string

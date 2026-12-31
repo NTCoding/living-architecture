@@ -3,7 +3,13 @@ import { GitHubCliClient } from './github-cli-client'
 import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
 import { StandInGh, type StandInGhRecords } from './stand-in-gh'
 
-const EMPTY: StandInGhRecords = { issues: [], pullRequests: [], milestones: [], labels: [] }
+const EMPTY: StandInGhRecords = {
+  issues: [],
+  pullRequests: [],
+  milestones: [],
+  closedMilestones: [],
+  labels: [],
+}
 const FOUNDATION: StandInGhRecords = {
   ...EMPTY,
   milestones: ['role-cache'],
@@ -33,11 +39,11 @@ function recorded(gh: GitHubCommandRunner): {
     created: () =>
       calls
         .map((args) => args.join(' '))
-        .filter((command) => /^(?:api -X POST|label create|issue create)/u.test(command)),
+        .filter((command) => /^(?:api -X|label create|issue create)/u.test(command)),
   }
 }
 
-describe('GitHubCliClient ensuring what an epic needs', () => {
+describe('GitHubCliClient milestones, labels and issues of an epic', () => {
   it('creates a milestone the repository does not have', async () => {
     const { client, created } = recorded(StandInGh.fromRecords(EMPTY))
 
@@ -52,6 +58,26 @@ describe('GitHubCliClient ensuring what an epic needs', () => {
     const { client, created } = recorded(StandInGh.fromRecords(FOUNDATION))
 
     await client.ensureMilestone('role-cache')
+
+    expect(created()).toStrictEqual([])
+  })
+
+  it('closes the milestone by its number', async () => {
+    const { client, created } = recorded(
+      StandInGh.fromRecords({ ...EMPTY, milestones: ['eclair-filters', 'role-cache'] }),
+    )
+
+    await client.closeMilestone('role-cache')
+
+    expect(created()).toStrictEqual([
+      'api -X PATCH repos/{owner}/{repo}/milestones/2 -f state=closed',
+    ])
+  })
+
+  it('closes nothing in a repository without the milestone', async () => {
+    const { client, created } = recorded(StandInGh.fromRecords(EMPTY))
+
+    await client.closeMilestone('role-cache')
 
     expect(created()).toStrictEqual([])
   })

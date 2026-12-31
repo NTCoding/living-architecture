@@ -16,6 +16,7 @@ export interface StandInGhRecords {
   readonly issues: readonly StandInGhIssueRecord[]
   readonly pullRequests: readonly GitHubPullRequestRecord[]
   readonly milestones: readonly string[]
+  readonly closedMilestones: readonly string[]
   readonly labels: readonly string[]
 }
 
@@ -44,6 +45,7 @@ export class StandInGh implements GitHubCommandRunner {
     { starts: ['label', 'list'], run: () => this.listLabels() },
     { starts: ['label', 'create'], run: (args) => this.createLabel(args) },
     { starts: ['api', '-X', 'POST'], run: (args) => this.createMilestone(args) },
+    { starts: ['api', '-X', 'PATCH'], run: (args) => this.closeMilestone(args) },
     { starts: ['api'], run: () => this.listMilestones() },
   ]
 
@@ -133,7 +135,10 @@ export class StandInGh implements GitHubCommandRunner {
   }
 
   private listMilestones(): GitHubCommandOutput {
-    return succeeded(`${this.store.read().milestones.join('\n')}\n`)
+    const numberedTitles = this.store
+      .read()
+      .milestones.map((title, position) => `${String(position + 1)}\t${title}`)
+    return succeeded(`${numberedTitles.join('\n')}\n`)
   }
 
   private createMilestone(args: readonly string[]): GitHubCommandOutput {
@@ -141,6 +146,17 @@ export class StandInGh implements GitHubCommandRunner {
     const title = String(valueAfter('-f', args)).replace('title=', '')
     this.store.write({ ...records, milestones: [...records.milestones, title] })
     return printed({ title })
+  }
+
+  private closeMilestone(args: readonly string[]): GitHubCommandOutput {
+    const records = this.store.read()
+    const milestoneNumber = Number(String(args[3]).split('/').at(-1))
+    const title = records.milestones[milestoneNumber - 1]
+    if (title === undefined) {
+      return failed(`no milestone ${String(milestoneNumber)}`)
+    }
+    this.store.write({ ...records, closedMilestones: [...records.closedMilestones, title] })
+    return printed({ title, state: 'closed' })
   }
 }
 

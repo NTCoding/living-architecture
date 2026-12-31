@@ -33,6 +33,7 @@ const recordsSchema: z.ZodType<StandInGhRecords> = z.object({
     return z.NEVER
   }),
   milestones: z.array(z.string()),
+  closedMilestones: z.array(z.string()),
   labels: z.array(z.string()),
 })
 

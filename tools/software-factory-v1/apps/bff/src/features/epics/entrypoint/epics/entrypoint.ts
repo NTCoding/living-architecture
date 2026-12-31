@@ -21,6 +21,7 @@ import {
   notFoundResponse,
   readOnlyResponse,
   okResponse,
+  unavailableResponse,
   unexpectedErrorResponse,
 } from '../../../../infra/http/http-responses'
 import { z } from 'zod'
@@ -30,6 +31,7 @@ export interface EpicsEntrypointInput {
   readonly getEpicWorkspace: GetEpicWorkspace
   readonly createEpic: CreateEpic
   readonly transitionEpicStage: TransitionEpicStage
+  readonly closeMilestone: (title: string | undefined) => Promise<{ readonly leftOpen?: string }>
   readonly readOnly: boolean
 }
 
@@ -131,10 +133,15 @@ export function createEpicStageEntrypoint(
       const result = await input.transitionEpicStage.execute({
         epicSlug: slug.value,
         action: body.value.action,
-        ...(targetStage === undefined ? {} : { targetStage }),
+        targetStage,
         readRevision: body.value.readRevision,
       })
-      return okResponse(context, result.epic)
+      const { leftOpen } = await input.closeMilestone(
+        body.value.action === 'ship' ? result.epic.githubMilestone : undefined,
+      )
+      return leftOpen === undefined
+        ? okResponse(context, result.epic)
+        : unavailableResponse(context, `The epic is shipped. ${leftOpen}`)
     } catch (error) {
       if (error instanceof EpicNotFoundError) {
         return notFoundResponse(context, error.message)

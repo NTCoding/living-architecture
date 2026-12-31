@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { onTestFinished } from 'vitest'
 import type { z } from 'zod'
-import type { EpicSnapshot } from '@software-factory/planning-published-language'
+import type {
+  EpicSnapshot,
+  PlanningStageQuestions,
+} from '@software-factory/planning-published-language'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { createFactoryApp } from '../factory-app'
@@ -27,6 +30,7 @@ export interface FactoryFixture {
   readonly webDistDirectory: string
   readonly telemetryDatabasePath: string
   readonly agentPresenceFilePath: string
+  readonly issuesFilePath: string
   readonly options: FactoryServerOptions
   readonly running: ReturnType<typeof createFactoryApp>
 }
@@ -37,6 +41,7 @@ export async function createFactoryFixture(readOnly = false): Promise<FactoryFix
   const webDistDirectory = path.join(directory, 'web')
   const telemetryDatabasePath = path.join(directory, 'missing-mastra.db')
   const agentPresenceFilePath = path.join(directory, 'agent-presence.json')
+  const issuesFilePath = path.join(directory, 'issues.json')
   await seedPlanningArtifacts(artifactsDirectory)
   writeIndexPage(webDistDirectory)
   const options = {
@@ -49,6 +54,8 @@ export async function createFactoryFixture(readOnly = false): Promise<FactoryFix
       webDistDirectory,
       '--issue-tracker',
       'fixture',
+      '--issues-file',
+      issuesFilePath,
       ...(readOnly ? ['--read-only'] : []),
     ]),
     agentPresenceFilePath,
@@ -59,6 +66,7 @@ export async function createFactoryFixture(readOnly = false): Promise<FactoryFix
     webDistDirectory,
     telemetryDatabasePath,
     agentPresenceFilePath,
+    issuesFilePath,
     options,
     running: createFactoryApp(options),
   }
@@ -102,7 +110,6 @@ function writeIndexPage(webDistDirectory: string): void {
 }
 
 async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> {
-  const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
   const seed = createCanonicalPlanningFixtures()
   const questions = [
     {
@@ -120,18 +127,31 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
   )
   await Promise.all(
     epics.map((epic) =>
-      storage.saveEpicRecord(
-        {
-          epic,
-          documents: seed.documents.filter((document) => document.epicSlug === epic.slug),
-          threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
-          agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
-          questions: questions.filter((questions) => questions.epicSlug === epic.slug),
-          agentRequests: seed.agentRequests[epic.slug] ?? [],
-        },
-        { kind: 'create-new' },
+      saveCanonicalEpic(
+        artifactsDirectory,
+        epic.slug,
+        questions.filter((stageQuestions) => stageQuestions.epicSlug === epic.slug),
       ),
     ),
+  )
+}
+
+export async function saveCanonicalEpic(
+  artifactsDirectory: string,
+  slug: string,
+  questions: readonly PlanningStageQuestions[] = [],
+): Promise<void> {
+  const seed = createCanonicalPlanningFixtures()
+  await new GitFilesystemPlanningStorageClient({ artifactsDirectory }).saveEpicRecord(
+    {
+      epic: canonicalEpic(slug),
+      documents: seed.documents.filter((document) => document.epicSlug === slug),
+      threads: seed.threads.filter((thread) => thread.epicSlug === slug),
+      agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === slug),
+      questions,
+      agentRequests: seed.agentRequests[slug] ?? [],
+    },
+    { kind: 'create-new' },
   )
 }
 

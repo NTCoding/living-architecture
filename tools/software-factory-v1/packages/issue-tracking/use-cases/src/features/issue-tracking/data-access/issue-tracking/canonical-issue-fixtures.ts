@@ -237,6 +237,7 @@ export function createCanonicalIssueFixtures(): StandInGhRecords {
   return {
     issues: ISSUES,
     pullRequests: PULL_REQUESTS,
+    closedMilestones: [],
     milestones: [
       'software-factory-ux',
       'riviere-extraction-workflows-v1',
