@@ -185,7 +185,7 @@ async function generateOnce(
             },
           })
     return {
-      object: response.object,
+      object: ownAnswerOf(request.responseSchema, response.text) ?? response.object,
       text: response.text,
       finishReason: String(response.finishReason),
       suspendPayload: response.suspendPayload,
@@ -202,6 +202,23 @@ async function generateOnce(
     return { object: undefined, text: '', finishReason: 'aborted', suspendPayload: null }
   } finally {
     clearTimeout(timer)
+  }
+}
+
+/**
+ * The data that the agent wrote itself. Mastra lets a second model turn the text into data, and
+ * that model shortens a long answer, so its version only counts when the text isn't the data yet.
+ */
+function ownAnswerOf(schema: z.ZodType<unknown> | null, text: string): unknown {
+  const written = jsonObjectIn(text)
+  return schema?.safeParse(written).success === true ? written : undefined
+}
+
+function jsonObjectIn(text: string): unknown {
+  try {
+    return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
+  } catch {
+    return undefined
   }
 }
 

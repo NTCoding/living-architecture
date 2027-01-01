@@ -175,6 +175,41 @@ describe('createAgentGeneration', () => {
     expect(calls[0]?.options.structuredOutput?.schema).toBe(schema)
   })
 
+  it.each([
+    ['only the data', '{"answer":"the full answer"}'],
+    ['the data in a code block', '```json\n{"answer":"the full answer"}\n```'],
+    ['words around the data', 'This is my answer: {"answer":"the full answer"} Done.'],
+  ])('returns what the agent wrote itself when its text is %s', async (_case, text) => {
+    const { agent } = agentWithResponseQueue([
+      { object: { answer: 'short' }, text, finishReason: 'stop' },
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(aRequest({ responseSchema: z.object({ answer: z.string() }) }))
+
+    expect(response.object).toStrictEqual({ answer: 'the full answer' })
+  })
+
+  it.each([
+    ['has no data', 'The answer is yes.'],
+    ['has other data than the schema asks for', '{"reply":"yes"}'],
+  ])('returns the structured answer of Mastra when the text %s', async (_case, text) => {
+    const { agent } = agentWithResponseQueue([
+      { object: { answer: 'yes' }, text, finishReason: 'stop' },
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(aRequest({ responseSchema: z.object({ answer: z.string() }) }))
+
+    expect(response.object).toStrictEqual({ answer: 'yes' })
+  })
+
   it('retries when the first answer is empty and returns the next answer', async () => {
     const { agent, calls } = agentWithResponseQueue([emptyAnswer(), usefulAnswer()])
     const generate = createAgentGeneration({
