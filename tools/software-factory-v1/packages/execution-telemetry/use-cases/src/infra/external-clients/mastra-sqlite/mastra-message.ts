@@ -32,11 +32,7 @@ export function parseMastraMessages(rows: readonly unknown[]): readonly MastraMe
   return parseMastraRows(messageRowSchema, 'mastra_messages', rows)
 }
 
-/**
- * What a message says in words. The tool calls and the thoughts in a message have no words for a
- * person, so a message with nothing else has an empty text.
- * @riviere-role external-client-service
- */
+/** @riviere-role external-client-service */
 export function parseMastraMessageText(record: MastraMessageRecord): string {
   if (record.contentType !== 'v2') {
     return record.content
@@ -45,13 +41,12 @@ export function parseMastraMessageText(record: MastraMessageRecord): string {
   if (parsed === null) {
     return record.content
   }
-  return parsed.parts
-    .flatMap((part) => (part.text === undefined ? [] : [part.text.trim()]))
-    .filter((text) => text !== '')
-    .join('\n\n')
+  return parsed.parts.map(renderMessagePart).join('\n\n')
 }
 
 type MessageParts = z.infer<typeof messagePartsSchema>
+
+type MessagePart = MessageParts['parts'][number]
 
 function parseMessageParts(content: string): MessageParts | null {
   const decoded = decodeJson(content)
@@ -71,4 +66,11 @@ function decodeJson(content: string): unknown {
   } catch {
     return undefined
   }
+}
+
+function renderMessagePart(part: MessagePart): string {
+  if (part.text === undefined) {
+    return `[${part.type}]`
+  }
+  return part.text
 }

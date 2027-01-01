@@ -42,7 +42,7 @@ describe('QuestionDocuments', () => {
   it('shows nothing to read for a question without documents', () => {
     renderQuestion()
 
-    expect(screen.getAllByText('Read this first:')).toHaveLength(1)
+    expect(screen.getAllByText('Read before you answer:')).toHaveLength(1)
   })
 
   it('opens the whole text of a document', async () => {
@@ -61,7 +61,7 @@ describe('QuestionDocuments', () => {
     await user.type(screen.getByRole('textbox', { name: 'Which design?' }), 'The first')
 
     await user.click(screen.getByRole('button', { name: 'Option 2: One writer' }))
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Close modal' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Which design?' })).toHaveValue('The first')

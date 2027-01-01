@@ -16,7 +16,7 @@ const COMMAND_BY_WORK: Readonly<Record<RunWork, string>> = {
 /** The command stops with 0 when a run ends, and with 3 when a run waits for a person. */
 const SUCCESSFUL_EXIT_CODES = [0, 3]
 
-const NO_BUILD_COMMAND = 'This factory was started without the command that implements tickets.'
+const NO_BUILD_COMMAND = 'This factory was started without a command that builds tickets.'
 
 interface BuildCommandOptions {
   /** The script behind "pnpm factory", or undefined when nothing may be built. */
@@ -41,7 +41,7 @@ export function composeRunCommands(
         return start
       } catch (error) {
         return {
-          notice: `The agents started, but ticket #${String(request.number)} isn't assigned to you on GitHub. ${String(error)}`,
+          notice: `The run started, but issue #${String(request.number)} isn't assigned to you on GitHub. ${String(error)}`,
         }
       }
     },

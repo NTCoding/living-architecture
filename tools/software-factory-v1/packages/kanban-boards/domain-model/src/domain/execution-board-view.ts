@@ -14,10 +14,10 @@ import type {
 import { FinishedTickets } from './finished-tickets'
 
 const COLUMN_LABELS: Readonly<Record<ExecutionBoardColumn, string>> = {
-  queued: 'Not started',
+  queued: 'Queued',
   implementing: 'Implementing',
-  'ai-review': 'AI review',
-  'human-review': 'Your review',
+  'ai-review': 'AI Review',
+  'human-review': 'Human Review',
 }
 
 /** @riviere-role value-object */

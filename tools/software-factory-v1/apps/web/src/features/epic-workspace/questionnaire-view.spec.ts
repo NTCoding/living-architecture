@@ -4,18 +4,84 @@ import type {
 } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
 import { PROBLEM_DEFINITION_QUESTIONS } from './__fixtures__/questionnaire-rounds'
-import { questionnaireNote, resolveQuestionnaireView } from './questionnaire-view'
+import { questionnaireHeadline, resolveQuestionnaireView } from './questionnaire-view'
 
-describe('questionnaireNote', () => {
-  it('returns nothing for the first questions of a stage', () => {
-    expect(questionnaireNote({ questionCount: 2, needsAnotherRound: false })).toBeUndefined()
+describe('questionnaireHeadline', () => {
+  it('counts the answers of a first round in whatever order they come', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 1,
+          answeredAt: undefined,
+          questions: PROBLEM_DEFINITION_QUESTIONS.questions,
+        },
+        answeredCount: 2,
+        needsAnotherRound: false,
+      }),
+    ).toBe('2 questions · 2 answered')
   })
 
-  it.each([
-    { questionCount: 1, note: 'Your answers led to 1 more question.' },
-    { questionCount: 12, note: 'Your answers led to 12 more questions.' },
-  ])('explains why the agent asks $questionCount more', ({ questionCount, note }) => {
-    expect(questionnaireNote({ questionCount, needsAnotherRound: true })).toBe(note)
+  it('counts a single question as 1 question', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 1,
+          answeredAt: undefined,
+          questions: [{ id: 'q-a', round: 1, question: 'Which design do you want?' }],
+        },
+        answeredCount: 0,
+        needsAnotherRound: false,
+      }),
+    ).toBe('1 question · 0 answered')
+  })
+
+  it('says how many more answers the agent needs before it writes the draft', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 2,
+          answeredAt: undefined,
+          questions: [
+            { id: 'q-a', round: 2, question: 'First?' },
+            { id: 'q-b', round: 2, question: 'Second?' },
+          ],
+        },
+        answeredCount: 0,
+        needsAnotherRound: true,
+      }),
+    ).toBe('Two more answers and I can write the draft.')
+  })
+
+  it('asks for one more answer in the singular when that is all the agent needs', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 2,
+          answeredAt: undefined,
+          questions: [{ id: 'q-a', round: 2, question: 'Only one?' }],
+        },
+        answeredCount: 0,
+        needsAnotherRound: true,
+      }),
+    ).toBe('One more answer and I can write the draft.')
+  })
+
+  it('writes a count of 12 in digits rather than as a word', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 2,
+          answeredAt: undefined,
+          questions: Array.from({ length: 12 }, (_unused, position) => ({
+            id: `q-${String(position)}`,
+            round: 2,
+            question: 'Another?',
+          })),
+        },
+        answeredCount: 0,
+        needsAnotherRound: true,
+      }),
+    ).toBe('12 more answers and I can write the draft.')
   })
 })
 
@@ -104,13 +170,23 @@ describe('resolveQuestionnaireView', () => {
     ])
   })
 
-  it('asks nothing once every opening question is answered, whenever each answer arrived', () => {
+  it('asks no round once every opening question is answered, whenever each answer arrived', () => {
     const view = resolveQuestionnaireView({
       questions: [OPENING_ROUND_ANSWERED_AT_TWO_TIMES],
       selectedRailRow: ROW,
     })
 
-    expect(view).toBeUndefined()
+    expect(view?.stage).toBe('problem-definition')
+    expect(view?.currentRound).toBeUndefined()
+  })
+
+  it('needs another round once every opening question is answered', () => {
+    const view = resolveQuestionnaireView({
+      questions: [OPENING_ROUND_ANSWERED_AT_TWO_TIMES],
+      selectedRailRow: ROW,
+    })
+
+    expect(view?.needsAnotherRound).toBe(true)
   })
 
   it('reads the four questions a stage opened on as its first round when one is already answered', () => {

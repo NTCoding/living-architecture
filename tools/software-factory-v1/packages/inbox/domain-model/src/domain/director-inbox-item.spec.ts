@@ -94,8 +94,8 @@ describe('DirectorInboxItem', () => {
         id: 'execution-suspended:issue-501-35',
         kind: 'execution-suspended',
         urgencyRank: 1,
-        title: '#501 Implement core pipeline',
-        subtitle: 'The agents ask: Confirm the migration key?',
+        title: '#501 has a question for you',
+        subtitle: 'Implement core pipeline · Confirm the migration key?',
         deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
         epicSlug: 'epic-a',
         timestamp: '2026-11-29T10:00:00.000Z',
@@ -106,13 +106,18 @@ describe('DirectorInboxItem', () => {
     })
 
     it.each([
-      { kind: 'stopped', subtitle: 'The factory stopped: No access.' },
       {
-        kind: 'plan',
-        subtitle: 'Approve the plan, so that the factory can implement the ticket.',
+        kind: 'stopped',
+        title: '#501 stopped and needs you',
+        subtitle: 'Implement core pipeline · No access.',
       },
-      { kind: 'responses', subtitle: 'Approve the responses to the review of the pull request.' },
-    ] as const)('says what the person can do about a wait of kind $kind', ({ kind, subtitle }) => {
+      { kind: 'plan', title: '#501 has a plan for you', subtitle: 'Implement core pipeline' },
+      {
+        kind: 'responses',
+        title: '#501 has responses to its review for you',
+        subtitle: 'Implement core pipeline',
+      },
+    ] as const)('has the title "$title" for a wait of kind $kind', ({ kind, title, subtitle }) => {
       const item = DirectorInboxItem.fromSuspendedRun({
         ...SUSPENDED,
         waitsFor: {
@@ -124,10 +129,10 @@ describe('DirectorInboxItem', () => {
         },
       })
 
-      expect(item?.toSnapshot().subtitle).toBe(subtitle)
+      expect(item?.toSnapshot()).toMatchObject({ title, subtitle })
     })
 
-    it('asks for a new start when the run has neither a title nor a wait', () => {
+    it('shows only the run id when the run has neither a title nor a wait', () => {
       const item = DirectorInboxItem.fromSuspendedRun({
         ...SUSPENDED,
         title: undefined,
@@ -135,8 +140,8 @@ describe('DirectorInboxItem', () => {
       })
 
       expect(item?.toSnapshot()).toMatchObject({
-        title: 'Ticket #501',
-        subtitle: 'An older version of the factory started this ticket. Start it again.',
+        title: '#501 suspended',
+        subtitle: 'Run issue-501-35',
       })
     })
 
@@ -159,15 +164,9 @@ describe('DirectorInboxItem', () => {
       expect(DirectorInboxItem.fromFailedRun(FAILED)?.toSnapshot()).toMatchObject({
         id: 'execution-failed:issue-501-35',
         kind: 'execution-failed',
-        title: '#501 Implement core pipeline',
-        subtitle: 'The push was rejected.',
+        title: '#501 failed',
+        subtitle: 'Implement core pipeline · The push was rejected.',
       })
-    })
-
-    it('admits that no reason is known', () => {
-      const item = DirectorInboxItem.fromFailedRun({ ...FAILED, failureReason: undefined })
-
-      expect(item?.toSnapshot().subtitle).toBe('The factory recorded no reason.')
     })
 
     it.each([
@@ -179,20 +178,19 @@ describe('DirectorInboxItem', () => {
   })
 
   describe('fromAnomalousRun', () => {
-    const SLOW: ExecutionRunSummary = { ...RUN, hasAnomaly: true }
-
     it('contains the summary of the anomaly', () => {
       const item = DirectorInboxItem.fromAnomalousRun({
-        ...SLOW,
+        ...RUN,
+        hasAnomaly: true,
         anomalySummary: '30m in Review Fix 1',
       })
 
       expect(item?.toSnapshot()).toStrictEqual({
         id: 'run-anomaly:issue-501-35',
         kind: 'execution-anomaly',
-        urgencyRank: 4,
-        title: '#501 Implement core pipeline',
-        subtitle: '30m in Review Fix 1',
+        urgencyRank: 2,
+        title: '#501 duration anomaly',
+        subtitle: 'Implement core pipeline · 30m in Review Fix 1',
         deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
         epicSlug: 'epic-a',
         timestamp: '2026-11-29T10:00:00.000Z',
@@ -203,38 +201,20 @@ describe('DirectorInboxItem', () => {
       })
     })
 
-    it('names the slow step when the run has no summary', () => {
+    it('shows the run id with a default summary when the run has neither a title nor a summary', () => {
       const item = DirectorInboxItem.fromAnomalousRun({
-        ...SLOW,
-        steps: [
-          {
-            step: 'ai-review',
-            label: 'AI review',
-            durationSeconds: 1646,
-            isAnomaly: true,
-            status: 'anomaly',
-          },
-        ],
+        ...RUN,
+        title: undefined,
+        hasAnomaly: true,
       })
 
-      expect(item?.toSnapshot().subtitle).toBe('The step “AI review” took 27 minutes.')
+      expect(item?.toSnapshot().subtitle).toBe(
+        'Run issue-501-35 · Step duration exceeded anomaly budget',
+      )
     })
 
-    it('has a default summary when no slow step is known', () => {
-      const item = DirectorInboxItem.fromAnomalousRun(SLOW)
-
-      expect(item?.toSnapshot().subtitle).toBe('One step took longer than it should.')
-    })
-
-    it.each([
-      { situation: 'has no anomaly', run: RUN },
-      { situation: 'is completed', run: { ...SLOW, status: 'completed' as const } },
-      {
-        situation: 'already waits for the person',
-        run: { ...SLOW, boardColumn: 'human-review' as const },
-      },
-    ])('needs no attention when the run $situation', ({ run }) => {
-      expect(DirectorInboxItem.fromAnomalousRun(run)).toBeUndefined()
+    it('needs no attention when the run has no anomaly', () => {
+      expect(DirectorInboxItem.fromAnomalousRun(RUN)).toBeUndefined()
     })
   })
 
@@ -243,8 +223,8 @@ describe('DirectorInboxItem', () => {
       expect(DirectorInboxItem.fromAgentReply(THREAD)?.toSnapshot()).toStrictEqual({
         id: 'prd-reply:T-01',
         kind: 'prd-agent-reply',
-        urgencyRank: 3,
-        title: 'The agent replied to your comment on the PRD',
+        urgencyRank: 2,
+        title: 'Agent replied on T-01 (prd)',
         subtitle: 'Scoped to v1',
         deepLink: {
           screen: 'planning-workspace',
@@ -280,8 +260,8 @@ describe('DirectorInboxItem', () => {
       expect(DirectorInboxItem.fromAgentEdit(EDIT)?.toSnapshot()).toStrictEqual({
         id: 'agent-edit:E-01',
         kind: 'prd-agent-reply',
-        urgencyRank: 3,
-        title: 'The agent changed the PRD',
+        urgencyRank: 2,
+        title: 'Unread agent edit on prd',
         subtitle: 'Refined error handling section',
         deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a', docType: 'prd' },
         epicSlug: 'epic-a',
@@ -297,15 +277,15 @@ describe('DirectorInboxItem', () => {
     })
   })
 
-  describe('fromEpicThatWaits', () => {
-    it('contains the document that is ready for a review', () => {
-      expect(DirectorInboxItem.fromEpicThatWaits(EPIC)?.toSnapshot()).toStrictEqual({
+  describe('fromEpicAwaitingSignOff', () => {
+    it('contains the document that awaits the sign-off', () => {
+      expect(DirectorInboxItem.fromEpicAwaitingSignOff(EPIC)?.toSnapshot()).toStrictEqual({
         id: 'stage-approval:epic-a',
         kind: 'stage-approval-ready',
-        urgencyRank: 2,
-        title: 'The PRD is ready for your review',
-        subtitle: 'Approve it, or comment on what has to change.',
-        deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a' },
+        urgencyRank: 3,
+        title: 'E-01 awaiting PRD sign-off',
+        subtitle: 'Epic A',
+        deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a', docType: 'prd' },
         epicSlug: 'epic-a',
         timestamp: '2026-11-29T09:00:00.000Z',
         unread: true,
@@ -313,79 +293,29 @@ describe('DirectorInboxItem', () => {
       })
     })
 
-    it('contains the tickets when the stage has no document', () => {
-      const item = DirectorInboxItem.fromEpicThatWaits({
-        ...EPIC,
-        stage: 'task-creation',
-        activeDocType: 'delivery',
-      })
-
-      expect(item?.toSnapshot().title).toBe('The tickets are ready for your review')
+    it('needs no attention when the epic is shipped', () => {
+      expect(
+        DirectorInboxItem.fromEpicAwaitingSignOff({ ...EPIC, archiveState: 'shipped' }),
+      ).toBeUndefined()
     })
 
-    it('contains the questions that the agent waits for', () => {
-      const item = DirectorInboxItem.fromEpicThatWaits({
-        ...EPIC,
-        phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
-      })
-
-      expect(item?.toSnapshot()).toMatchObject({
-        id: 'stage-questions:epic-a',
-        kind: 'stage-questions-ready',
-        urgencyRank: 2,
-        title: 'The agent has questions about the PRD',
-        subtitle: 'Answer them, and the agent writes the draft.',
-      })
-    })
-
-    it.each([
-      { situation: 'the epic is shipped', change: { archiveState: 'shipped' } },
-      {
-        situation: 'the agent writes the first draft',
-        change: {
+    it('needs no attention while the agent prepares the first draft', () => {
+      expect(
+        DirectorInboxItem.fromEpicAwaitingSignOff({
+          ...EPIC,
           phase: { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' },
-        },
-      },
-      {
-        situation: 'planning is complete',
-        change: { stage: 'planning-complete', phase: undefined },
-      },
-    ] as const)('needs no attention when $situation', ({ change }) => {
-      expect(DirectorInboxItem.fromEpicThatWaits({ ...EPIC, ...change })).toBeUndefined()
-    })
-  })
-
-  describe('fromRunReadyForReview', () => {
-    const READY: ExecutionRunSummary = {
-      ...RUN,
-      status: 'completed',
-      boardColumn: 'human-review',
-      prNumber: 608,
-      prUrl: 'https://github.com/NTCoding/living-architecture/pull/608',
-    }
-
-    it('contains the pull request of the ticket', () => {
-      expect(DirectorInboxItem.fromRunReadyForReview(READY)?.toSnapshot()).toStrictEqual({
-        id: 'cr-review:608',
-        kind: 'change-request-ready-for-review',
-        urgencyRank: 2,
-        title: '#501 Implement core pipeline',
-        subtitle: 'Pull request #608 is ready for your review.',
-        deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
-        epicSlug: 'epic-a',
-        timestamp: '2026-11-29T10:00:00.000Z',
-        unread: false,
-        prNumber: 608,
-        prUrl: 'https://github.com/NTCoding/living-architecture/pull/608',
-      })
+        }),
+      ).toBeUndefined()
     })
 
-    it.each([
-      { situation: 'has no pull request', run: { ...READY, prNumber: undefined } },
-      { situation: 'has no link to its pull request', run: { ...READY, prUrl: undefined } },
-      { situation: 'has a closed issue', run: { ...READY, issueClosed: true } },
-    ])('needs no attention when the run $situation', ({ run }) => {
-      expect(DirectorInboxItem.fromRunReadyForReview(run)).toBeUndefined()
+    it('needs no attention when planning is complete', () => {
+      expect(
+        DirectorInboxItem.fromEpicAwaitingSignOff({
+          ...EPIC,
+          stage: 'planning-complete',
+          phase: undefined,
+        }),
+      ).toBeUndefined()
     })
   })
 
@@ -396,9 +326,9 @@ describe('DirectorInboxItem', () => {
       expect(item?.toSnapshot()).toStrictEqual({
         id: 'cr-review:599',
         kind: 'change-request-ready-for-review',
-        urgencyRank: 2,
-        title: 'Add extractor pipeline',
-        subtitle: 'Pull request #599 is ready for your review.',
+        urgencyRank: 4,
+        title: 'PR #599 ready for review',
+        subtitle: 'Add extractor pipeline',
         deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 401 },
         epicSlug: 'epic-a',
         timestamp: '2026-11-29T09:30:00.000Z',

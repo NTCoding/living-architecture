@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
-import { revealThread } from './__fixtures__/workspace-dom-fixtures'
 
 const REFUSAL = 'This epic changed at the same moment, so the change was not applied.'
 
@@ -17,20 +16,19 @@ class RefusedChangeError extends Error {
 
 async function openThread(client: LocalFactoryClient): Promise<HTMLElement> {
   render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-  const card = await screen.findByTestId('thread-card-T-01')
-  await revealThread(userEvent.setup(), 'T-01')
-  return card
+  await userEvent.click(await screen.findByRole('button', { name: 'Show thread T-01' }))
+  return screen.getByTestId('thread-card-T-01')
 }
 
 async function sendReply(card: HTMLElement): Promise<void> {
-  await userEvent.type(screen.getByLabelText('Your reply'), 'Keep the ruler.')
+  await userEvent.type(screen.getByLabelText('Reply to T-01'), 'Keep the ruler.')
   await userEvent.click(within(card).getByRole('button', { name: 'Reply' }))
 }
 
 afterEach(cleanup)
 
 describe('EpicWorkspacePage when the factory refuses an action', () => {
-  it('shows why a reply was refused', async () => {
+  it('says why a reply was refused', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     vi.spyOn(client, 'replyToCommentThread').mockRejectedValueOnce(new RefusedChangeError())
     const card = await openThread(client)
@@ -48,7 +46,7 @@ describe('EpicWorkspacePage when the factory refuses an action', () => {
     await sendReply(card)
 
     await screen.findByRole('alert')
-    expect(screen.getByLabelText('Your reply')).toHaveValue('Keep the ruler.')
+    expect(screen.getByLabelText('Reply to T-01')).toHaveValue('Keep the ruler.')
   })
 
   it('clears the refusal once the reply is accepted', async () => {
@@ -75,11 +73,11 @@ describe('EpicWorkspacePage when the factory refuses an action', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Reply' }))
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Your reply')).toHaveValue('')
+      expect(screen.getByLabelText('Reply to T-01')).toHaveValue('')
     })
   })
 
-  it('shows why a comment could not be resolved', async () => {
+  it('says why a comment could not be resolved', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     vi.spyOn(client, 'resolveCommentThread').mockRejectedValueOnce(new RefusedChangeError())

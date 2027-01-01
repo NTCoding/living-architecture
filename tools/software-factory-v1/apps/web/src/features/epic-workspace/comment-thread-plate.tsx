@@ -1,12 +1,18 @@
 import {
   CommentThreadReading,
+  type CommentMessageSnapshot,
   type CommentThreadSnapshot,
 } from '@software-factory/planning-published-language'
-import { ChevronUp, LocateFixed, Maximize2 } from 'lucide-react'
-import { useLayoutEffect, useState, type ReactElement, type SyntheticEvent } from 'react'
-import { Button, counted, Modal, StatusSignal } from '../../design-system/primitives'
-import { CommentComposer } from './comment-composer'
-import { CommentMessage, commentAuthorName } from './comment-message'
+import { ArrowUpRight, ChevronDown, ChevronRight, Crosshair } from 'lucide-react'
+import {
+  useLayoutEffect,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type SyntheticEvent,
+} from 'react'
+import { Button, Modal } from '../../design-system/primitives'
+import { CalloutPlateFrame } from './callout-plate'
 import { ThreadUnreadChip } from './thread-unread-chip'
 
 /** @riviere-role ui-component */
@@ -15,84 +21,165 @@ export interface CommentThreadPlateProps {
   readonly selected: boolean
   readonly expanded: boolean
   readonly busy: boolean
-  readonly onOpen: () => void
-  readonly onClose: () => void
+  readonly onSelect: () => void
   readonly onRevealPassage: () => void
+  readonly onToggleExpanded: () => void
   readonly onReply: (body: string) => Promise<boolean>
   readonly onResolve: () => Promise<void>
   readonly onReopen: () => Promise<void>
   readonly onPlateResized: () => void
 }
 
-function ThreadSignals({
-  thread,
-}: Readonly<{ readonly thread: CommentThreadSnapshot }>): ReactElement {
+const COMPOSER_BUTTON_CLASS =
+  'mt-0.5 cursor-pointer border-0 bg-transparent p-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-blue-ink)] uppercase hover:underline'
+
+function messageCountLabel(count: number): string {
+  return count === 1 ? '1 message' : `${String(count)} messages`
+}
+
+function authorLabel(author: CommentMessageSnapshot['author']): string {
+  return author === 'agent' ? 'Agent:' : 'You:'
+}
+
+function ThreadStatusWord({
+  isDetached,
+  isResolved,
+}: Readonly<{ readonly isDetached: boolean; readonly isResolved: boolean }>): ReactElement | null {
+  if (isDetached) {
+    return (
+      <span className="shrink-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-amber-ink)] uppercase">
+        PASSAGE CHANGED
+      </span>
+    )
+  }
+  if (isResolved) {
+    return (
+      <span className="shrink-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-teal-ink)] uppercase">
+        RESOLVED
+      </span>
+    )
+  }
+  return null
+}
+
+function ThreadMessage({
+  message,
+  onPlateResized,
+}: Readonly<{
+  readonly message: CommentMessageSnapshot
+  readonly onPlateResized: () => void
+}>): ReactElement {
+  const [revealed, setRevealed] = useState(false)
+  const [holdsMoreLines, setHoldsMoreLines] = useState(false)
+  const [messageBody, setMessageBody] = useState<HTMLDivElement | null>(null)
+
+  useLayoutEffect(() => {
+    if (messageBody === null || revealed) {
+      return
+    }
+    const nextHoldsMoreLines = messageBody.scrollHeight > messageBody.clientHeight
+    if (nextHoldsMoreLines === holdsMoreLines) {
+      return
+    }
+    setHoldsMoreLines(nextHoldsMoreLines)
+    onPlateResized()
+  })
+
+  const clampClass = revealed ? 'cad-comment-prose' : 'cad-comment-prose cad-comment-clamp-4'
+
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      <ThreadUnreadChip
-        threadId={thread.id}
-        unreadCount={CommentThreadReading.fromSnapshot(thread).unreadMessages().length}
-      />
-      {thread.anchorState === 'detached' ? (
-        <StatusSignal tone="amber" label="Passage changed" />
+    <div className="mb-1.5 min-w-0">
+      <div
+        ref={setMessageBody}
+        data-testid={`thread-message-${message.id}`}
+        className={`text-[13px] leading-[1.55] text-[var(--cad-ink)] ${clampClass}`}
+      >
+        <b className="mr-1 capitalize">{authorLabel(message.author)}</b>
+        {message.body}
+      </div>
+      {holdsMoreLines ? (
+        <button
+          type="button"
+          aria-expanded={revealed}
+          aria-label={
+            revealed ? `Show less of message ${message.id}` : `Show the whole message ${message.id}`
+          }
+          onClick={() => {
+            setRevealed((current) => !current)
+            onPlateResized()
+          }}
+          className={COMPOSER_BUTTON_CLASS}
+        >
+          {revealed ? 'Less' : 'More'}
+        </button>
       ) : null}
-      {thread.status === 'resolved' ? <StatusSignal tone="teal" label="Resolved" /> : null}
-    </span>
+    </div>
   )
 }
 
-function PlateAction({
+function submitsOnKey(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+  return event.key === 'Enter' && (event.altKey || event.metaKey || event.ctrlKey)
+}
+
+function ReplyComposer({
   label,
-  icon,
-  onClick,
+  value,
+  placeholder,
+  onSubmit,
+  onValueChange,
 }: Readonly<{
   readonly label: string
-  readonly icon: ReactElement
-  readonly onClick: () => void
+  readonly value: string
+  readonly placeholder: string
+  readonly onSubmit: () => void
+  readonly onValueChange: (value: string) => void
 }>): ReactElement {
   return (
-    <button
-      type="button"
+    <textarea
       aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="grid h-7 w-7 cursor-pointer place-items-center rounded-cad text-[var(--cad-ink-2)] hover:bg-[var(--cad-neutral-tint)] hover:text-[var(--cad-ink)]"
-    >
-      {icon}
-    </button>
+      value={value}
+      rows={2}
+      placeholder={placeholder}
+      onChange={(event) => {
+        onValueChange(event.target.value)
+      }}
+      onKeyDown={(event) => {
+        if (!submitsOnKey(event)) {
+          return
+        }
+        event.preventDefault()
+        onSubmit()
+      }}
+      className="cad-comment-composer mt-1.5 w-full rounded-cad border border-[var(--cad-line)] bg-white px-2.5 py-2 text-[13px] leading-[1.5] text-[var(--cad-ink)] outline-none placeholder:text-[var(--cad-ink-2)] focus:border-[var(--cad-blue)]"
+    />
   )
 }
 
-/** The first words of a comment. A click opens the whole conversation. */
-function ClosedPlate({
+function ResolvedThreadRow({
   thread,
   onOpen,
 }: Readonly<{
   readonly thread: CommentThreadSnapshot
   readonly onOpen: () => void
 }>): ReactElement {
-  const replyCount = thread.messages.length - 1
   return (
     <button
       type="button"
       aria-expanded={false}
+      aria-label={`Show thread ${thread.id}`}
       onClick={onOpen}
-      className="block w-full cursor-pointer px-3.5 py-3 text-left text-body text-[var(--cad-ink)]"
+      className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-2.5 py-1 text-left"
     >
-      {thread.messages.slice(0, 1).map((message) => (
-        <span key={message.id} className="block">
-          <span className="flex items-start justify-between gap-2">
-            <span className="font-semibold">{commentAuthorName(message.author)}</span>
-            <ThreadSignals thread={thread} />
-          </span>
-          <span className="cad-comment-clamp-2">{message.body}</span>
-        </span>
-      ))}
-      {replyCount > 0 ? (
-        <span className="mt-1 block text-small font-medium text-[var(--cad-blue-ink)]">
-          {counted(replyCount, 'reply', 'replies')}
-        </span>
-      ) : null}
+      <span className="min-w-0 truncate font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink-2)]">
+        {thread.id}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <ThreadUnreadChip
+          threadId={thread.id}
+          unreadCount={CommentThreadReading.fromSnapshot(thread).unreadMessages().length}
+        />
+        <ThreadStatusWord isDetached={false} isResolved />
+      </span>
     </button>
   )
 }
@@ -103,21 +190,26 @@ export function CommentThreadPlate({
   selected,
   expanded,
   busy,
-  onOpen,
-  onClose,
+  onSelect,
   onRevealPassage,
+  onToggleExpanded,
   onReply,
   onResolve,
   onReopen,
   onPlateResized,
 }: Readonly<CommentThreadPlateProps>): ReactElement {
   const [replyBody, setReplyBody] = useState('')
-  const [fullSizeOpen, setFullSizeOpen] = useState(false)
+  const [fullThreadOpen, setFullThreadOpen] = useState(false)
   const [plateElement, setPlateElement] = useState<HTMLElement | null>(null)
   const [reportedHeight, setReportedHeight] = useState<number | undefined>(undefined)
+  const isDetached = thread.anchorState === 'detached'
+  const isResolved = thread.status === 'resolved'
+  const idInkClass = isResolved ? 'text-[var(--cad-ink-2)]' : 'text-[var(--cad-blue-ink)]'
+  const focusLabel = isDetached
+    ? `Focus thread ${thread.id}, detached from the passage`
+    : `Focus thread ${thread.id}`
   const replyText = replyBody.trim()
   const canReply = !busy && replyText.length > 0
-  const isResolved = thread.status === 'resolved'
 
   useLayoutEffect(() => {
     if (plateElement === null) {
@@ -145,110 +237,189 @@ export function CommentThreadPlate({
     submitReply()
   }
 
-  function renderReplyForm(): ReactElement {
+  function renderStatusAction(): ReactElement {
+    if (isResolved) {
+      return (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            void onReopen()
+          }}
+        >
+          Reopen
+        </Button>
+      )
+    }
     return (
-      <form className="space-y-2.5" onSubmit={handleSubmit}>
-        <CommentComposer
-          label="Your reply"
-          value={replyBody}
-          placeholder="Write a reply"
-          onSubmit={submitReply}
-          onValueChange={setReplyBody}
-        />
-        <div className="flex items-center gap-2">
-          <Button type="submit" size="sm" variant="primary" disabled={!canReply}>
-            Reply
-          </Button>
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              void (isResolved ? onReopen() : onResolve())
-            }}
-          >
-            {isResolved ? 'Open again' : 'Resolve'}
-          </Button>
-        </div>
-      </form>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={busy}
+        onClick={() => {
+          void onResolve()
+        }}
+      >
+        Resolve
+      </Button>
+    )
+  }
+
+  if (isResolved && !expanded) {
+    return (
+      <CalloutPlateFrame
+        surface="thread"
+        testId={`thread-card-${thread.id}`}
+        active={selected}
+        resolved={isResolved}
+        plateElementRef={setPlateElement}
+      >
+        <ResolvedThreadRow thread={thread} onOpen={onToggleExpanded} />
+      </CalloutPlateFrame>
     )
   }
 
   return (
-    <article
-      ref={setPlateElement}
-      aria-label={`Comment on “${thread.anchor.quote}”`}
-      data-testid={`thread-card-${thread.id}`}
-      data-comment-active={selected ? 'true' : 'false'}
-      className={`cad-comment-plate ${selected ? 'cad-comment-plate-active' : ''}`}
+    <CalloutPlateFrame
+      surface="thread"
+      testId={`thread-card-${thread.id}`}
+      active={selected}
+      resolved={isResolved}
+      plateElementRef={setPlateElement}
     >
+      <div className="cad-callout-datum-bar flex items-center gap-2 px-2.5 py-1">
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={focusLabel}
+          onClick={onSelect}
+          className={`min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left font-mono text-[10.5px] font-semibold tracking-wider ${idInkClass}`}
+        >
+          {thread.id}
+        </button>
+        <ThreadUnreadChip
+          threadId={thread.id}
+          unreadCount={CommentThreadReading.fromSnapshot(thread).unreadMessages().length}
+        />
+        <ThreadStatusWord isDetached={isDetached} isResolved={isResolved} />
+        {isDetached ? null : (
+          <button
+            type="button"
+            aria-label={`Show the passage for ${thread.id}`}
+            title="Show the passage"
+            onClick={onRevealPassage}
+            className="-my-0.5 grid h-[15px] w-[15px] shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 text-[var(--cad-ink-2)] hover:text-[var(--cad-blue-ink)]"
+          >
+            <Crosshair size={12} aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? `Hide thread ${thread.id}` : `Show thread ${thread.id}`}
+          onClick={onToggleExpanded}
+          className="-my-0.5 grid h-[15px] w-[15px] shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 text-[var(--cad-ink-2)] hover:text-[var(--cad-blue-ink)]"
+        >
+          {expanded ? (
+            <ChevronDown size={12} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={12} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
       {expanded ? (
-        <>
-          <div className="flex min-h-11 items-center justify-between gap-2 border-b border-[var(--cad-line)] py-1.5 pr-2 pl-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-body font-semibold text-[var(--cad-ink)]">Comment</h3>
-              <ThreadSignals thread={thread} />
+        <div className="block min-w-0 px-2.5 py-2">
+          {thread.messages.map((message) => (
+            <ThreadMessage key={message.id} message={message} onPlateResized={onPlateResized} />
+          ))}
+          <span className="cad-comment-prose mt-2 block border-t border-[var(--cad-line-soft)] pt-1.5 font-mono text-[11.5px] leading-snug text-[var(--cad-ink)]">
+            {`“${thread.anchor.quote}”`}
+          </span>
+        </div>
+      ) : null}
+
+      <div className="px-2.5 pb-2">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--cad-line-soft)] pt-1.5 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+          <span className="truncate">{messageCountLabel(thread.messages.length)}</span>
+          {expanded ? (
+            <button
+              type="button"
+              aria-label={`Open ${thread.id} full size`}
+              onClick={() => {
+                setFullThreadOpen(true)
+              }}
+              className="-my-0.5 flex shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-ink)] uppercase hover:text-[var(--cad-blue-ink)]"
+            >
+              Open
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        {expanded ? (
+          <form className="mt-1.5 space-y-1.5" onSubmit={handleSubmit}>
+            <ReplyComposer
+              label={`Reply to ${thread.id}`}
+              value={replyBody}
+              placeholder="Reply. This box grows and you can paste into it."
+              onSubmit={submitReply}
+              onValueChange={setReplyBody}
+            />
+            <div className="flex items-center gap-1.5">
+              <Button type="submit" size="sm" variant="primary" disabled={!canReply}>
+                Reply
+              </Button>
+              {renderStatusAction()}
             </div>
-            <div className="flex shrink-0">
-              {thread.anchorState === 'detached' ? null : (
-                <PlateAction
-                  label="Show the passage"
-                  icon={<LocateFixed size={15} />}
-                  onClick={onRevealPassage}
-                />
-              )}
-              <PlateAction
-                label="Open in full size"
-                icon={<Maximize2 size={15} />}
-                onClick={() => {
-                  setFullSizeOpen(true)
-                }}
-              />
-              <PlateAction
-                label="Close the comment"
-                icon={<ChevronUp size={15} />}
-                onClick={onClose}
-              />
-            </div>
-          </div>
-          <div className="space-y-3 px-3.5 py-3">
-            <blockquote className="cad-comment-clamp-2 border-l-2 border-[var(--cad-line)] pl-2.5 text-small text-[var(--cad-ink-2)]">
-              {thread.anchor.quote}
-            </blockquote>
-            {thread.messages.map((message) => (
-              <CommentMessage
-                key={message.id}
-                message={message}
-                shortened
-                onResized={onPlateResized}
-              />
-            ))}
-            {renderReplyForm()}
-          </div>
-        </>
-      ) : (
-        <ClosedPlate thread={thread} onOpen={onOpen} />
-      )}
+          </form>
+        ) : null}
+      </div>
 
       <Modal
-        open={fullSizeOpen}
-        onOpenChange={setFullSizeOpen}
-        title="Comment"
-        description={`On the passage “${thread.anchor.quote}”`}
+        open={fullThreadOpen}
+        onOpenChange={setFullThreadOpen}
+        title={`Thread ${thread.id}`}
+        description={`On the passage "${thread.anchor.quote}"`}
       >
-        <div className="space-y-5">
-          <div className="space-y-4">
+        <div className="space-y-2">
+          <div className="max-h-[46vh] space-y-2 overflow-y-auto rounded-cad border border-[var(--cad-line)] bg-white p-3">
             {thread.messages.map((message) => (
-              <CommentMessage
+              <p
                 key={message.id}
-                message={message}
-                shortened={false}
-                onResized={onPlateResized}
-              />
+                data-testid={`full-thread-message-${message.id}`}
+                className="cad-comment-prose m-0 min-w-0 text-[14px] leading-relaxed text-[var(--cad-ink)]"
+              >
+                <b className="mr-1 capitalize">{authorLabel(message.author)}</b>
+                {message.body}
+              </p>
             ))}
           </div>
-          {renderReplyForm()}
+          <ReplyComposer
+            label={`Reply to ${thread.id} full size`}
+            value={replyBody}
+            placeholder="Reply. This box grows and you can paste into it."
+            onSubmit={submitReply}
+            onValueChange={setReplyBody}
+          />
+          <div className="flex items-center justify-end gap-2">
+            {renderStatusAction()}
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!canReply}
+              onClick={() => {
+                submitReply()
+              }}
+            >
+              Reply
+            </Button>
+          </div>
         </div>
       </Modal>
-    </article>
+    </CalloutPlateFrame>
   )
 }

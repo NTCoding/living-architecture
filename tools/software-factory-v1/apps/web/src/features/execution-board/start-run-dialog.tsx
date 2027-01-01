@@ -5,18 +5,8 @@ import {
   type RunWork,
   type ThinkingLevel,
 } from '@software-factory/execution-telemetry-published-language'
-import { ExternalLink } from 'lucide-react'
 import { useState, type ReactElement, type SyntheticEvent } from 'react'
-import {
-  Button,
-  ErrorNotice,
-  FormField,
-  InlineCode,
-  Modal,
-  ModalActions,
-  SegmentedControl,
-  TextInput,
-} from '../../design-system/primitives'
+import { Button, ErrorNotice, Modal, SegmentedControl } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { PlanNotOnMainNotice } from './plan-not-on-main-notice'
 
@@ -29,8 +19,6 @@ export interface RunToStart {
   readonly epicSlug?: string | undefined
   /** Why the person may want to wait with this run. */
   readonly warning?: string | undefined
-  /** The pull request that the agents opened when they implemented this ticket before. */
-  readonly earlierPullRequest?: number | undefined
 }
 
 /** @riviere-role ui-component */
@@ -44,127 +32,73 @@ export interface StartRunDialogProps {
 interface WorkWords {
   readonly heading: (number: number) => string
   readonly description: string
-  /** When the agents wait. Undefined when the work has nothing to approve. */
+  /** Undefined when the work has nothing to approve. */
   readonly approvals: string | undefined
 }
 
 const WORDS_BY_WORK: Readonly<Record<RunWork, WorkWords>> = {
   'build-issue': {
-    heading: (number) => `Implement ticket #${String(number)}`,
-    description: 'The agents write a plan, the code and a pull request.',
-    approvals: 'The agents stop after the plan, and again before they respond to a review.',
+    heading: (number) => `Build issue #${String(number)}`,
+    description: 'The factory plans the ticket, builds it and opens a pull request.',
+    approvals: 'Wait for me to approve the plan and the responses to reviews',
   },
   'review-pull-request': {
     heading: (number) => `Review pull request #${String(number)}`,
-    description: 'The AI reviewers read the pull request and post what they find on GitHub.',
+    description: 'The reviewers read the pull request and post what they find on GitHub.',
     approvals: undefined,
   },
   'address-feedback': {
     heading: (number) => `Address the comments on pull request #${String(number)}`,
-    description: 'The agents respond to every open comment and make the changes.',
-    approvals: 'The agents stop before they respond, and show you every response.',
+    description: 'The factory responds to every open comment and makes the changes.',
+    approvals: 'Wait for me to approve the responses',
   },
 }
 
-const THINKING_LABELS: Readonly<Record<ThinkingLevel, string>> = {
-  off: 'Off',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-}
+const LABEL_CLASSES =
+  'mb-1 block font-mono text-[10.5px] font-semibold text-[var(--cad-ink-2)] uppercase'
 
 function ModelField({
   id,
   label,
-  hint,
   value,
   onChange,
 }: Readonly<{
   readonly id: string
   readonly label: string
-  readonly hint: string
   readonly value: string
   readonly onChange: (value: string) => void
 }>): ReactElement {
   return (
-    <FormField id={id} label={label} hint={hint}>
-      <TextInput
+    <div>
+      <label htmlFor={id} className={LABEL_CLASSES}>
+        {label}
+      </label>
+      <input
         id={id}
-        aria-describedby={`${id}-hint`}
         required
         value={value}
         spellCheck={false}
         pattern="[\w.\-]+/\S+"
         title="Write the provider, a slash and the model, such as opencode-go/deepseek."
+        placeholder="provider/model"
         onChange={(event) => {
           onChange(event.target.value)
         }}
+        className="w-full rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2 font-mono text-[12px] text-[var(--cad-ink)]"
       />
-    </FormField>
+    </div>
   )
 }
 
 function ReasonsToWait({ run }: Readonly<{ readonly run: RunToStart }>): ReactElement {
   return (
     <>
-      {run.earlierPullRequest === undefined ? null : (
-        <ErrorNotice
-          severity="warning"
-          title={`Pull request #${String(run.earlierPullRequest)} stays open`}
-          message="The agents start again from the main branch and open another pull request. Close the old one on GitHub if you don’t need it."
-        />
-      )}
       {run.warning === undefined ? null : (
         <ErrorNotice severity="warning" title="This ticket is not ready" message={run.warning} />
       )}
       {run.epicSlug === undefined ? null : <PlanNotOnMainNotice epicSlug={run.epicSlug} />}
     </>
   )
-}
-
-function ApprovalChoice({
-  hint,
-  checked,
-  onChange,
-}: Readonly<{
-  readonly hint: string | undefined
-  readonly checked: boolean
-  readonly onChange: (checked: boolean) => void
-}>): ReactElement | null {
-  if (hint === undefined) {
-    return null
-  }
-  return (
-    <label className="flex cursor-pointer items-start gap-2.5 text-body text-[var(--cad-ink)]">
-      <input
-        type="checkbox"
-        className="mt-0.5 h-4 w-4 shrink-0"
-        aria-describedby="run-approvals-hint"
-        checked={checked}
-        onChange={(event) => {
-          onChange(event.target.checked)
-        }}
-      />
-      <span>
-        <span className="block font-semibold">Wait for my approval</span>
-        <span id="run-approvals-hint" className="block text-[var(--cad-ink-2)]">
-          {hint}
-        </span>
-      </span>
-    </label>
-  )
-}
-
-function startLabelFor(run: RunToStart, refusal: string | undefined): string {
-  if (refusal !== undefined) {
-    return 'Try again'
-  }
-  return run.warning === undefined ? 'Start' : 'Start anyway'
-}
-
-function headingFor(run: RunToStart): string {
-  const heading = WORDS_BY_WORK[run.work].heading(run.number)
-  return run.earlierPullRequest === undefined ? heading : `${heading} again`
 }
 
 /** @riviere-role ui-component */
@@ -174,7 +108,7 @@ export function StartRunDialog({
   onClose,
   onStarted,
 }: Readonly<StartRunDialogProps>): ReactElement {
-  const { client, notifyMutation } = useFactoryRuntime()
+  const { client } = useFactoryRuntime()
   const [model, setModel] = useState(settings?.model ?? '')
   const [observerModel, setObserverModel] = useState(settings?.observerModel ?? '')
   const [thinking, setThinking] = useState<ThinkingLevel>(settings?.thinking ?? 'medium')
@@ -213,77 +147,61 @@ export function StartRunDialog({
           onClose()
         }
       }}
-      title={headingFor(run)}
+      title={words.heading(run.number)}
       description={words.description}
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <p className="flex items-start justify-between gap-4 rounded-cad bg-[var(--cad-paper)] px-4 py-3 text-subheading font-semibold text-[var(--cad-ink)]">
-          <span className="min-w-0">
-            <InlineCode text={run.title} />
-          </span>
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <p className="text-[13px] font-semibold text-[var(--cad-ink)]">
+          {run.title}
           {run.url === undefined ? null : (
             <a
               href={run.url}
               target="_blank"
               rel="noreferrer"
-              className="mt-px flex shrink-0 items-center gap-1 text-body font-medium text-[var(--cad-blue-ink)] hover:underline"
+              className="ml-2 font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
             >
-              Open on GitHub
-              <ExternalLink size={14} aria-hidden="true" />
+              GitHub ↗
             </a>
           )}
         </p>
         <ReasonsToWait run={run} />
-        <ApprovalChoice hint={words.approvals} checked={approvals} onChange={setApprovals} />
-        <ModelField
-          id="run-model"
-          label="Model of the agents"
-          hint="The provider, a slash and the model, such as opencode-go/deepseek."
-          value={model}
-          onChange={setModel}
-        />
+        <ModelField id="run-model" label="Model" value={model} onChange={setModel} />
         <ModelField
           id="run-observer-model"
-          label="Model for the notes"
-          hint="It sums up long conversations for the agents. A small, cheap model is enough."
+          label="Model that keeps the agents' notes"
           value={observerModel}
           onChange={setObserverModel}
         />
         <div>
-          <p className="mb-1.5 text-body font-semibold text-[var(--cad-ink)]">
-            How much the agents think
-          </p>
+          <span className={LABEL_CLASSES}>Thinking</span>
           <SegmentedControl
-            ariaLabel="How much the agents think"
-            options={THINKING_LEVELS.map((level) => ({
-              value: level,
-              label: THINKING_LABELS[level],
-            }))}
+            ariaLabel="Thinking"
+            options={THINKING_LEVELS.map((level) => ({ value: level, label: level.toUpperCase() }))}
             value={thinking}
             onValueChange={setThinking}
           />
         </div>
-        <ModalActions
-          problem={
-            refusal === undefined ? undefined : (
-              <ErrorNotice title="The agents did not start" message={refusal} />
-            )
-          }
-        >
-          <Button
-            onClick={() => {
-              onClose()
-              if (refusal !== undefined) {
-                notifyMutation()
-              }
-            }}
-          >
-            {refusal === undefined ? 'Cancel' : 'Close'}
-          </Button>
+        {words.approvals === undefined ? null : (
+          <label className="flex items-center gap-2 text-[13px] text-[var(--cad-ink)]">
+            <input
+              type="checkbox"
+              checked={approvals}
+              onChange={(event) => {
+                setApprovals(event.target.checked)
+              }}
+            />
+            {words.approvals}
+          </label>
+        )}
+        {refusal === undefined ? null : (
+          <ErrorNotice title="The run did not start" message={refusal} />
+        )}
+        <div className="flex justify-end gap-2 pt-1">
+          <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" disabled={starting}>
-            {starting ? 'Starting…' : startLabelFor(run, refusal)}
+            {starting ? 'Starting…' : 'Start'}
           </Button>
-        </ModalActions>
+        </div>
       </form>
     </Modal>
   )

@@ -116,7 +116,7 @@ describe('AllEpicsCardView', () => {
         mergedTicketCount: 1,
         totalTicketCount: 2,
         activeRunCount: 0,
-        waitingTicketCount: 0,
+        hasAnomaly: false,
         updatedAt: '2026-11-28T10:00:00.000Z',
       })
     })
@@ -129,36 +129,18 @@ describe('AllEpicsCardView', () => {
       expect(card.toSnapshot().activeRunCount).toBe(2)
     })
 
-    it('contains what the current stage needs from the person', () => {
+    it('shows the summary of the anomaly of a run', () => {
       const card = createCard({
-        epic: { ...EPIC, stage: 'prd', phase: { status: 'drafting' } },
+        runs: [{ ...RUN, hasAnomaly: true, anomalySummary: '30m AI review' }],
       })
 
-      expect(card.toSnapshot().request).toBe('review')
+      expect(card.toSnapshot().anomalyLabel).toBe('30m AI review')
     })
 
-    it.each([
-      {
-        tickets: 'a ticket whose agents stopped',
-        runs: [{ ...RUN, status: 'suspended' as const }],
-      },
-      {
-        tickets: 'a ticket whose pull request is ready',
-        runs: [{ ...RUN, boardColumn: 'human-review' as const }],
-      },
-    ])('counts $tickets as waiting for the person', ({ runs }) => {
-      expect(createCard({ runs }).toSnapshot().waitingTicketCount).toBe(1)
-    })
+    it('has an anomaly when a run is suspended', () => {
+      const card = createCard({ runs: [{ ...RUN, status: 'suspended' }] })
 
-    it('counts a ticket with an approved change request as waiting, once for each ticket', () => {
-      const card = createCard({
-        runs: [{ ...RUN, boardColumn: 'human-review' }],
-        changeRequests: [
-          { ...CHANGE_REQUEST, reviewDecision: 'approved', linkedTicketNumbers: [409, 410, 777] },
-        ],
-      })
-
-      expect(card.toSnapshot().waitingTicketCount).toBe(2)
+      expect(card.toSnapshot().hasAnomaly).toBe(true)
     })
   })
 })

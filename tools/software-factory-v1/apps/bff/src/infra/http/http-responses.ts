@@ -29,7 +29,7 @@ export function readOnlyResponse(context: Context): Response {
     context,
     409,
     'read-only',
-    'This factory is read-only, so your change was not saved.',
+    'The factory runs in read only mode, so this change was not applied.',
   )
 }
 

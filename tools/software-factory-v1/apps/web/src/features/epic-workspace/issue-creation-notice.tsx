@@ -3,10 +3,10 @@ import type {
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import type { ReactElement } from 'react'
-import { ErrorNotice, Panel, WorkingIndicator } from '../../design-system/primitives'
+import { ErrorNotice, GlassPanel, WorkingIndicator } from '../../design-system/primitives'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
 import { AbsentAgentNotice } from './absent-agent-notice'
-import type { AbsentAgent } from '../../runtime/absent-agent'
+import type { AbsentAgent } from './absent-agent'
 
 /** @riviere-role ui-component */
 export interface IssueCreationNoticeProps {
@@ -36,17 +36,17 @@ export function IssueCreationNotice({
   if (waiting.length === 0) {
     return null
   }
-  const opened = `${String(deliverables.length - waiting.length)} of ${String(deliverables.length)} deliverables have their ticket.`
+  const opened = `${String(deliverables.length - waiting.length)} of ${String(deliverables.length)} deliverables have their GitHub issue.`
   if (threads.some((thread) => thread.docType === 'delivery' && thread.status === 'open')) {
     return (
       <ErrorNotice
         severity="warning"
         title="The agent waits for you"
-        message={`${opened} The delivery plan has an open comment. Resolve it, and the agent opens the next ticket.`}
+        message={`${opened} The delivery plan has an open comment. Resolve it, and the agent opens the next issue.`}
         action={
           <a
             href="?stage=delivery-planning"
-            className="text-body font-medium text-[var(--cad-blue-ink)] underline"
+            className="text-[12px] text-[var(--cad-blue-ink)] underline"
           >
             Open the delivery plan
           </a>
@@ -59,9 +59,9 @@ export function IssueCreationNotice({
     return <AbsentAgentNotice absentAgent={absentAgent} waitingWork={progress} />
   }
   return (
-    <Panel>
-      <WorkingIndicator label="The agent is opening the tickets on GitHub" />
-      <p className="mt-2 text-body text-[var(--cad-ink)]">{progress}</p>
-    </Panel>
+    <GlassPanel elevated padding="md">
+      <WorkingIndicator label="Opening the GitHub issues" />
+      <p className="mt-2 mb-0 text-[12.5px] text-[var(--cad-ink)]">{progress}</p>
+    </GlassPanel>
   )
 }

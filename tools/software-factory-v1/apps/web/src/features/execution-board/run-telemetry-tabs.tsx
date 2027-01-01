@@ -4,46 +4,38 @@ import type {
   RunToolCalls,
   RunTranscripts,
 } from '@software-factory/execution-telemetry-published-language'
-import { useEffect, useState, type ReactElement } from 'react'
-import {
-  counted,
-  ErrorNotice,
-  Panel,
-  PlainTable,
-  SegmentedControl,
-  WorkingIndicator,
-} from '../../design-system/primitives'
+import { Fragment, useEffect, useState, type ReactElement } from 'react'
+import { ErrorNotice } from '../../design-system/primitives'
 import type { FactoryClient } from '../../runtime/factory-client'
 import { useFactoryRuntime } from '../../runtime/factory-context'
-import { agentName, toolName } from './agent-names'
-import { RunConversation } from './run-conversation'
 import { formatDuration } from './timeline-scale'
 
-type TelemetryTabKind = 'agents' | 'tools' | 'conversation'
+type TelemetryTabKind = 'spans' | 'tools' | 'transcripts'
 
-const TABS: readonly { readonly value: TelemetryTabKind; readonly label: string }[] = [
-  { value: 'agents', label: 'Agents' },
-  { value: 'conversation', label: 'Conversation' },
-  { value: 'tools', label: 'Tools' },
+const TELEMETRY_TABS: readonly { readonly kind: TelemetryTabKind; readonly label: string }[] = [
+  { kind: 'spans', label: 'Spans & Tokens' },
+  { kind: 'tools', label: 'Tool Calls' },
+  { kind: 'transcripts', label: 'Agent Transcripts' },
 ]
 
-const AGENT_COLUMNS = [
-  { id: 'agent', label: 'Agent' },
-  { id: 'work', label: 'How often' },
-  { id: 'time', label: 'Time', numeric: true },
-  { id: 'tokens', label: 'Tokens', numeric: true },
-]
+const EMPTY_CAPTIONS: Readonly<Record<TelemetryTabKind, string>> = {
+  spans: 'No spans recorded for this run.',
+  tools: 'No tool calls recorded for this run.',
+  transcripts: 'No transcripts available for this run.',
+}
 
-const TOOL_COLUMNS = [
-  { id: 'tool', label: 'Tool' },
-  { id: 'calls', label: 'Calls', numeric: true },
-  { id: 'time', label: 'Time', numeric: true },
-]
+const LOADING_CAPTIONS: Readonly<Record<TelemetryTabKind, string>> = {
+  spans: 'Loading spans and tokens…',
+  tools: 'Loading tool calls…',
+  transcripts: 'Loading agent transcripts…',
+}
 
 type TabContent =
-  | { readonly kind: 'agents'; readonly details: RunSpansAndTokens | null }
+  | { readonly kind: 'spans'; readonly details: RunSpansAndTokens | null }
   | { readonly kind: 'tools'; readonly details: RunToolCalls | null }
-  | { readonly kind: 'conversation'; readonly details: RunTranscripts | null }
+  | { readonly kind: 'transcripts'; readonly details: RunTranscripts | null }
+
+const MONO_HINT = 'font-mono text-[11px] text-[var(--cad-ink-2)]'
 
 /** @riviere-role ui-component */
 export interface RunTelemetryTabsProps {
@@ -51,75 +43,110 @@ export interface RunTelemetryTabsProps {
   readonly run: ExecutionRunSummary
 }
 
-function TabMessage({ text }: Readonly<{ readonly text: string }>): ReactElement {
+function TabHint({ text }: Readonly<{ readonly text: string }>): ReactElement {
+  return <div className={MONO_HINT}>{text}</div>
+}
+
+function SpansTabPanel({
+  spans,
+}: Readonly<{ readonly spans: RunSpansAndTokens | null }>): ReactElement {
+  if (spans === null) {
+    return <TabHint text={EMPTY_CAPTIONS.spans} />
+  }
   return (
-    <p className="border-t border-[var(--cad-line)] px-5 py-8 text-center text-body text-[var(--cad-ink-2)]">
-      {text}
-    </p>
+    <div className="space-y-2.5">
+      <div className="font-mono text-[11px] font-semibold text-[var(--cad-ink)]">
+        Total Tokens: {spans.totalTokens.toLocaleString()}
+      </div>
+      <div className="divide-y divide-[var(--cad-line-soft)]">
+        {spans.spans.map((span) => (
+          <div
+            key={span.spanId}
+            className="grid grid-cols-3 items-center gap-2 py-2 font-mono text-[11px]"
+          >
+            <span className="font-semibold break-words text-[var(--cad-ink)]">{span.name}</span>
+            <span className="text-[var(--cad-ink-2)]">{span.detail}</span>
+            <span className="text-right text-[var(--cad-blue-ink)]">
+              {formatDuration(span.durationSeconds)} · {span.tokensUsed.toLocaleString()} tok
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
-function AgentsTable({ work }: Readonly<{ readonly work: RunSpansAndTokens }>): ReactElement {
+function ToolCallsTabPanel({
+  toolCalls,
+}: Readonly<{ readonly toolCalls: RunToolCalls | null }>): ReactElement {
+  if (toolCalls === null) {
+    return <TabHint text={EMPTY_CAPTIONS.tools} />
+  }
   return (
-    <>
-      <PlainTable
-        columns={AGENT_COLUMNS}
-        rows={work.spans.map((span) => ({
-          key: span.spanId,
-          cells: {
-            agent: agentName(span.name),
-            work: span.detail,
-            time: formatDuration(span.durationSeconds),
-            tokens: span.tokensUsed.toLocaleString('en-GB'),
-          },
-        }))}
-      />
-      <p className="border-t border-[var(--cad-line)] px-5 py-3 text-right text-body font-semibold text-[var(--cad-ink)]">
-        {counted(work.totalTokens, 'token')} in total
-      </p>
-    </>
+    <div className="space-y-2">
+      <div className="font-mono text-[11px] font-semibold text-[var(--cad-ink)]">
+        Total Calls: {String(toolCalls.totalCalls)}
+      </div>
+      <div className="divide-y divide-[var(--cad-line-soft)]">
+        {toolCalls.calls.map((call) => (
+          <div
+            key={call.index}
+            className="flex flex-wrap items-center justify-between gap-2 py-1.5 font-mono text-[11px]"
+          >
+            <span className="font-semibold text-[var(--cad-blue-ink)]">{call.toolName}</span>
+            <span className="text-[var(--cad-ink-2)]">{String(call.durationMs)}ms</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
-function ToolsTable({ toolCalls }: Readonly<{ readonly toolCalls: RunToolCalls }>): ReactElement {
-  const tools = [...new Set(toolCalls.calls.map((call) => call.toolName))]
-    .map((name) => ({ name, calls: toolCalls.calls.filter((call) => call.toolName === name) }))
-    .toSorted((first, second) => second.calls.length - first.calls.length)
+function TranscriptsTabPanel({
+  transcripts,
+}: Readonly<{ readonly transcripts: RunTranscripts | null }>): ReactElement {
+  if (transcripts === null || transcripts.messages.length === 0) {
+    return <TabHint text={EMPTY_CAPTIONS.transcripts} />
+  }
   return (
-    <PlainTable
-      columns={TOOL_COLUMNS}
-      rows={tools.map(({ name, calls }) => ({
-        key: name,
-        cells: {
-          tool: toolName(name),
-          calls: calls.length.toLocaleString('en-GB'),
-          time: formatDuration(calls.reduce((total, call) => total + call.durationMs, 0) / 1000),
-        },
-      }))}
-    />
+    <div className="space-y-3">
+      {transcripts.messages.map((message, index) => (
+        <div
+          key={`${message.agentId}-${String(index)}`}
+          className="rounded-cad border border-[var(--cad-line-soft)] bg-[var(--cad-paper)] p-3"
+        >
+          <div className="flex items-center justify-between font-mono text-[10.5px]">
+            <span className="font-semibold text-[var(--cad-blue-ink)] uppercase">
+              {message.agentId} · {message.role}
+            </span>
+            <span className="text-[var(--cad-ink-2)]">{message.createdAt}</span>
+          </div>
+          <p className="mt-1.5 text-[12.5px] leading-relaxed whitespace-pre-wrap text-[var(--cad-ink)]">
+            {message.content}
+          </p>
+        </div>
+      ))}
+    </div>
   )
 }
 
-function TabPanelBody({ content }: Readonly<{ readonly content: TabContent }>): ReactElement {
+function TelemetryPanelBody({
+  kind,
+  content,
+}: Readonly<{
+  readonly kind: TelemetryTabKind
+  readonly content: TabContent | undefined
+}>): ReactElement {
+  if (content?.kind !== kind) {
+    return <TabHint text={LOADING_CAPTIONS[kind]} />
+  }
   switch (content.kind) {
-    case 'agents':
-      return content.details === null || content.details.spans.length === 0 ? (
-        <TabMessage text="There is no record of the agents’ work yet." />
-      ) : (
-        <AgentsTable work={content.details} />
-      )
+    case 'spans':
+      return <SpansTabPanel spans={content.details} />
     case 'tools':
-      return content.details === null || content.details.calls.length === 0 ? (
-        <TabMessage text="There is no record of their tools yet." />
-      ) : (
-        <ToolsTable toolCalls={content.details} />
-      )
-    case 'conversation':
-      return content.details === null || content.details.messages.length === 0 ? (
-        <TabMessage text="There is no record of their conversation yet." />
-      ) : (
-        <RunConversation messages={content.details.messages} />
-      )
+      return <ToolCallsTabPanel toolCalls={content.details} />
+    case 'transcripts':
+      return <TranscriptsTabPanel transcripts={content.details} />
   }
 }
 
@@ -129,11 +156,11 @@ async function readTab(
   runId: string,
 ): Promise<TabContent> {
   switch (kind) {
-    case 'agents':
+    case 'spans':
       return { kind, details: await client.getRunSpansAndTokens(runId) }
     case 'tools':
       return { kind, details: await client.getRunToolCalls(runId) }
-    case 'conversation':
+    case 'transcripts':
       return { kind, details: await client.getRunTranscripts(runId) }
   }
 }
@@ -141,11 +168,14 @@ async function readTab(
 /** @riviere-role ui-component */
 export function RunTelemetryTabs({ run }: Readonly<RunTelemetryTabsProps>): ReactElement {
   const { client } = useFactoryRuntime()
-  const [activeTab, setActiveTab] = useState<TelemetryTabKind>('agents')
+  const [activeTab, setActiveTab] = useState<TelemetryTabKind | undefined>(undefined)
   const [content, setContent] = useState<TabContent | undefined>(undefined)
   const [loadError, setLoadError] = useState<string | undefined>(undefined)
 
   useEffect(() => {
+    if (activeTab === undefined) {
+      return undefined
+    }
     const tracker = { cancelled: false }
     void readTab(client, activeTab, run.runId)
       .then((nextContent) => {
@@ -156,7 +186,7 @@ export function RunTelemetryTabs({ run }: Readonly<RunTelemetryTabsProps>): Reac
       })
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
-          setLoadError(error instanceof Error ? error.message : 'The factory gave no reason.')
+          setLoadError(error instanceof Error ? error.message : 'Unable to load telemetry details.')
         }
       })
     return () => {
@@ -165,36 +195,50 @@ export function RunTelemetryTabs({ run }: Readonly<RunTelemetryTabsProps>): Reac
   }, [activeTab, client, run])
 
   return (
-    <Panel padding="none">
-      <section aria-label="What the agents did">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <h2 className="font-head text-heading font-bold text-[var(--cad-ink)]">
-            What the agents did
-          </h2>
-          <SegmentedControl
-            ariaLabel="What to show"
-            options={TABS}
-            value={activeTab}
-            onValueChange={(tab) => {
-              setLoadError(undefined)
-              setActiveTab(tab)
-            }}
-          />
+    <div className="space-y-3">
+      <div
+        role="tablist"
+        aria-label="Run telemetry sections"
+        className="flex gap-5 border-b border-[var(--cad-line)]"
+      >
+        {TELEMETRY_TABS.map((tab) => {
+          const isSelected = activeTab === tab.kind
+          const activeClasses = isSelected
+            ? 'border-[var(--cad-blue)] text-[var(--cad-blue-ink)]'
+            : 'border-transparent text-[var(--cad-ink-2)] hover:text-[var(--cad-ink)]'
+          return (
+            <button
+              key={tab.kind}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => {
+                setLoadError(undefined)
+                setActiveTab(tab.kind)
+              }}
+              className={`cursor-pointer border-b-2 px-0.5 pt-1 pb-2 font-mono text-[11px] font-semibold uppercase ${activeClasses}`}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {loadError === undefined ? (
+        <Fragment />
+      ) : (
+        <ErrorNotice title="Telemetry tab failed to load" message={loadError} />
+      )}
+
+      {activeTab === undefined ? (
+        <p className="font-mono text-[11px] text-[var(--cad-ink)]">
+          Select a tab above to inspect spans, tool calls, or full agent transcripts.
+        </p>
+      ) : (
+        <div role="tabpanel" className="rounded-cad border border-[var(--cad-line)] bg-white p-4">
+          <TelemetryPanelBody kind={activeTab} content={content} />
         </div>
-        {loadError === undefined ? null : (
-          <div className="px-5 pb-5">
-            <ErrorNotice title="This did not load" message={loadError} />
-          </div>
-        )}
-        {loadError === undefined && content?.kind !== activeTab ? (
-          <div className="flex justify-center border-t border-[var(--cad-line)] px-5 py-8">
-            <WorkingIndicator label="Loading" />
-          </div>
-        ) : null}
-        {loadError === undefined && content?.kind === activeTab ? (
-          <TabPanelBody content={content} />
-        ) : null}
-      </section>
-    </Panel>
+      )}
+    </div>
   )
 }

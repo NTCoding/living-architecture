@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderPlanningDocEditor } from './__fixtures__/planning-doc-editor-fixtures'
-import { stubBox, stubWorkspaceSeat, type TestUser } from './__fixtures__/workspace-dom-fixtures'
+import { stubBox, stubWorkspaceSeat } from './__fixtures__/workspace-dom-fixtures'
 
 const OUTLINE_MARKDOWN = [
   '# DDD Expertise',
@@ -36,10 +36,10 @@ const HEADING_TITLES = ['Where it appears', 'Who carries it', 'What it costs']
 const SEAT_HEIGHT = 600
 const MIDDLE_HEADING_TOP = 700
 const HEADING_HEIGHT = 30
+const REVEAL_AIR = 12
 
-async function openContents(user: TestUser): Promise<HTMLElement> {
-  await user.click(await screen.findByRole('button', { name: 'Contents' }))
-  return screen.getByRole('navigation', { name: 'Contents of the document' })
+function outline(): HTMLElement {
+  return screen.getByRole('navigation', { name: 'Draft outline' })
 }
 
 class MissingDraftHeadingError extends Error {
@@ -68,49 +68,23 @@ function headingAt(headings: readonly HTMLElement[], index: number): HTMLElement
   return heading
 }
 
-describe('PlanningDocEditor without text', () => {
-  it('says that the document is empty', async () => {
-    renderPlanningDocEditor({ ...PROBLEM_DEFINITION, markdown: '' })
-
-    expect(await screen.findByText('This document is empty.')).toBeVisible()
-  })
-
-  it('says nothing about a document that has text', async () => {
+describe('PlanningDocEditor draft outline', () => {
+  it('lists the headings of the draft in the order they are written', async () => {
     renderPlanningDocEditor(PROBLEM_DEFINITION)
 
-    await screen.findByText('The maintainer carries it first.')
-
-    expect(screen.queryByText('This document is empty.')).not.toBeInTheDocument()
-  })
-})
-
-describe('PlanningDocEditor contents', () => {
-  it('lists the headings of the document in the order they are written', async () => {
-    renderPlanningDocEditor(PROBLEM_DEFINITION)
-
-    const contents = await openContents(userEvent.setup())
+    await screen.findByRole('heading', { name: 'Where it appears' })
 
     expect(
-      within(contents)
+      within(outline())
         .getAllByRole('button')
         .map((entry) => entry.textContent),
     ).toStrictEqual(HEADING_TITLES)
   })
 
-  it('keeps the contents closed until the person opens them', async () => {
-    renderPlanningDocEditor(PROBLEM_DEFINITION)
-
-    expect(await screen.findByRole('button', { name: 'Contents' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-    expect(screen.queryByRole('navigation', { name: 'Contents of the document' })).toBeNull()
-  })
-
-  it('scrolls to the heading that the person picks and closes the contents', async () => {
+  it('scrolls to the heading the reader picks from the outline', async () => {
     const user = userEvent.setup()
     renderPlanningDocEditor(PROBLEM_DEFINITION)
-    const contents = await openContents(user)
+    await screen.findByRole('heading', { name: 'Who carries it' })
     const seat = stubWorkspaceSeat(0, SEAT_HEIGHT)
     const headings = drawnHeadings()
     const middleHeading = headingAt(headings, 1)
@@ -119,30 +93,47 @@ describe('PlanningDocEditor contents', () => {
     }
     stubBox(middleHeading, MIDDLE_HEADING_TOP, HEADING_HEIGHT)
 
-    await user.click(within(contents).getByRole('button', { name: 'Who carries it' }))
+    await user.click(within(outline()).getByRole('button', { name: 'Who carries it' }))
 
-    expect(seat.requests).toStrictEqual([{ top: MIDDLE_HEADING_TOP, behavior: 'smooth' }])
-    expect(contents).not.toBeInTheDocument()
+    expect(seat.requests).toStrictEqual([
+      { top: MIDDLE_HEADING_TOP - REVEAL_AIR, behavior: 'smooth' },
+    ])
   })
 
-  it('closes the contents when the person presses Contents again', async () => {
+  it('closes the outline when the reader presses the Outline control', async () => {
     const user = userEvent.setup()
     renderPlanningDocEditor(PROBLEM_DEFINITION)
-    const contents = await openContents(user)
+    const control = await screen.findByRole('button', { name: 'Outline' })
 
-    await user.click(screen.getByRole('button', { name: 'Contents' }))
+    await user.click(control)
 
-    expect(contents).not.toBeInTheDocument()
+    expect(control).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('navigation', { name: 'Draft outline' })).toBeNull()
   })
 
-  it.each([
-    { length: 'no headings', markdown: 'Only one paragraph.' },
-    { length: '2 headings', markdown: '## Scope\n\nOnly one paragraph.\n\n## Risks' },
-  ])('offers no contents for a document that has $length', async ({ markdown }) => {
-    renderPlanningDocEditor({ ...PROBLEM_DEFINITION, markdown })
+  it('opens a closed outline when the reader presses the Outline control', async () => {
+    const user = userEvent.setup()
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
+    const control = await screen.findByRole('button', { name: 'Outline' })
+    await user.click(control)
 
-    await screen.findByText('Only one paragraph.')
+    await user.click(control)
 
-    expect(screen.queryByRole('button', { name: 'Contents' })).not.toBeInTheDocument()
+    expect(control).toHaveAttribute('aria-expanded', 'true')
+    expect(outline()).toBeInTheDocument()
+  })
+
+  it('offers no outline for a draft that holds no headings', async () => {
+    renderPlanningDocEditor({
+      ...PROBLEM_DEFINITION,
+      markdown: 'A draft that is one paragraph and nothing else.',
+    })
+
+    await screen.findByText('A draft that is one paragraph and nothing else.')
+
+    expect({
+      control: screen.queryByRole('button', { name: 'Outline' }) !== null,
+      outline: screen.queryByRole('navigation', { name: 'Draft outline' }) !== null,
+    }).toStrictEqual({ control: false, outline: false })
   })
 })

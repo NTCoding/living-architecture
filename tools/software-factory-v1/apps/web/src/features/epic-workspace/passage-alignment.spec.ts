@@ -139,32 +139,6 @@ describe('resolveAlignedPlateTops', () => {
     expect(plateTop(tops, 'T-02')).toBe(377)
   })
 
-  it('keeps the active plate beside its passage and moves the plates above it up', () => {
-    expect(
-      resolveAlignedPlateTops(
-        [
-          { id: 'T-01', passageTop: 300, height: 60 },
-          { id: 'T-02', passageTop: 320, height: 60 },
-        ],
-        0,
-        'T-02',
-      ),
-    ).toStrictEqual({ 'T-01': 246, 'T-02': 320 })
-  })
-
-  it('leaves room at the top of the margin for every plate above the active one', () => {
-    expect(
-      resolveAlignedPlateTops(
-        [
-          { id: 'T-01', passageTop: 20, height: 60 },
-          { id: 'T-02', passageTop: 30, height: 60 },
-        ],
-        0,
-        'T-02',
-      ),
-    ).toStrictEqual({ 'T-01': 0, 'T-02': 74 })
-  })
-
   it('keeps a plate level with its passage after the page scrolls by 240px', () => {
     const editor = document.createElement('div')
     const passage = document.createElement('span')
@@ -334,9 +308,8 @@ describe('revealScrollTop', () => {
         seatTop: 100,
         seatHeight: 800,
         seatScrollTop: 0,
-        coveredHeight: 0,
       }),
-    ).toBe(800)
+    ).toBe(788)
   })
 
   it('returns the current scroll for a target the reader already sees in full', () => {
@@ -347,7 +320,6 @@ describe('revealScrollTop', () => {
         seatTop: 100,
         seatHeight: 800,
         seatScrollTop: 240,
-        coveredHeight: 0,
       }),
     ).toBe(240)
   })
@@ -360,22 +332,8 @@ describe('revealScrollTop', () => {
         seatTop: 100,
         seatHeight: 800,
         seatScrollTop: 12,
-        coveredHeight: 0,
       }),
     ).toBe(0)
-  })
-
-  it('scrolls a target out from under the bar that covers the head of the seat', () => {
-    expect(
-      revealScrollTop({
-        targetTop: 140,
-        targetHeight: 63,
-        seatTop: 100,
-        seatHeight: 800,
-        seatScrollTop: 240,
-        coveredHeight: 70,
-      }),
-    ).toBe(210)
   })
 })
 
@@ -396,7 +354,7 @@ describe('revealInWorkspaceSeat', () => {
     stubGeometry(plate, { top: 900, height: 63 })
 
     expect(revealInWorkspaceSeat(plate)).toBe(true)
-    expect(requested).toStrictEqual([{ top: 800, behavior: 'smooth' }])
+    expect(requested).toStrictEqual([{ top: 788, behavior: 'smooth' }])
   })
 
   it('returns false for a target outside a workspace scroll seat', () => {

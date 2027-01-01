@@ -2,7 +2,7 @@ import { Inbox, PanelLeft, RotateCcw } from 'lucide-react'
 import type { ReactElement } from 'react'
 
 /** @riviere-role ui-design-system-primitive */
-export interface CommandBarStatus {
+export interface CommandBarStatusPill {
   readonly label: string
   readonly tooltip: string
   readonly tone: 'amber' | 'crimson' | 'teal'
@@ -10,123 +10,116 @@ export interface CommandBarStatus {
 
 /** @riviere-role ui-design-system-primitive */
 export interface CommandBarProps {
-  /** What is special about the factory, such as test data. Most factories have nothing to say. */
-  readonly factoryStatus?: CommandBarStatus | undefined
-  readonly agentStatus?: CommandBarStatus | undefined
-  readonly inboxCount: number
+  readonly statusPill?: CommandBarStatusPill | undefined
+  readonly agentPill?: CommandBarStatusPill | undefined
+  readonly inboxUnreadCount: number
   readonly inboxActive?: boolean | undefined
-  readonly onToggleMenu: () => void
+  readonly onToggleRail: () => void
   readonly onOpenInbox: () => void
   readonly onResetDemoData?: (() => void) | undefined
 }
 
-const DOT_CLASSES: Readonly<Record<CommandBarStatus['tone'], string>> = {
-  amber: 'bg-[var(--cad-navy-amber-ink)]',
-  crimson: 'bg-[var(--cad-crimson)]',
-  teal: 'bg-[var(--cad-navy-teal-ink)]',
+const STATUS_PILL_TONE_CLASSES: Readonly<Record<CommandBarStatusPill['tone'], string>> = {
+  amber: 'border-[var(--cad-amber)]/50 bg-[var(--cad-navy-elevated)] text-[#FBBF24]',
+  crimson: 'border-[var(--cad-crimson)]/60 bg-[var(--cad-navy-elevated)] text-[#FB7185]',
+  teal: 'border-[var(--cad-teal)]/50 bg-[var(--cad-navy-elevated)] text-[var(--cad-navy-teal-ink)]',
 }
 
-const BAR_BUTTON_CLASSES =
-  'inline-flex h-9 cursor-pointer items-center gap-2 rounded-cad border px-3 text-body font-medium'
-
-const QUIET_BUTTON_CLASSES =
-  'border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] text-white hover:border-[var(--cad-navy-blue-ink)]'
-
-function BarStatus({ status }: Readonly<{ readonly status: CommandBarStatus }>): ReactElement {
+function StatusPill({ pill }: Readonly<{ pill: CommandBarStatusPill }>): ReactElement {
   return (
-    <span
-      title={status.tooltip}
-      className="inline-flex items-center gap-2 text-body whitespace-nowrap text-[var(--cad-navy-fg)]"
+    <div
+      title={pill.tooltip}
+      aria-label={pill.label}
+      className={`inline-flex h-[26px] items-center rounded-cad border px-2.5 font-mono text-[10.5px] font-semibold tracking-tight ${STATUS_PILL_TONE_CLASSES[pill.tone]}`}
     >
-      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${DOT_CLASSES[status.tone]}`} />
-      {status.label}
-    </span>
-  )
-}
-
-function Logo(): ReactElement {
-  return (
-    <span className="flex items-center gap-2.5">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect
-          x="1.5"
-          y="1.5"
-          width="21"
-          height="21"
-          rx="3"
-          stroke="var(--cad-navy-muted)"
-          strokeWidth="1.6"
-        />
-        <circle cx="7.5" cy="8" r="2" fill="#FFFFFF" />
-        <circle cx="16.5" cy="12" r="2.2" fill="var(--cad-cyan)" />
-        <circle cx="7.5" cy="16" r="2" fill="#FFFFFF" />
-        <path d="M9.5 8.8l5 2.4M9.5 15.2l5-2.4" stroke="var(--cad-navy-muted)" strokeWidth="1.5" />
-      </svg>
-      <span className="font-head text-heading font-bold tracking-tight text-white">
-        Software Factory
-      </span>
-    </span>
+      {pill.label}
+    </div>
   )
 }
 
 /** @riviere-role ui-design-system-primitive */
 export function CommandBar({
-  factoryStatus,
-  agentStatus,
-  inboxCount,
+  statusPill,
+  agentPill,
+  inboxUnreadCount,
   inboxActive = false,
-  onToggleMenu,
+  onToggleRail,
   onOpenInbox,
   onResetDemoData,
 }: Readonly<CommandBarProps>): ReactElement {
-  const inboxClasses = inboxActive
-    ? 'border-white bg-white text-[var(--cad-navy)]'
-    : QUIET_BUTTON_CLASSES
+  const inboxButtonTone = inboxActive
+    ? 'border-[var(--cad-blue)] bg-[var(--cad-blue)] text-white'
+    : 'border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]'
 
   return (
     <header className="cad-cmd-bar">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
-          onClick={onToggleMenu}
-          aria-label="Show or hide the menu"
-          title="Show or hide the menu"
-          className="grid h-9 w-9 cursor-pointer place-items-center rounded-cad text-[var(--cad-navy-fg)] hover:bg-[var(--cad-navy-elevated)] hover:text-white"
+          onClick={onToggleRail}
+          aria-label="Toggle navigation rail"
+          title="Toggle Navigation"
+          className="grid h-7 w-7 cursor-pointer place-items-center rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]"
         >
-          <PanelLeft size={18} aria-hidden="true" />
+          <PanelLeft size={15} />
         </button>
-        <Logo />
+
+        {statusPill === undefined ? null : <StatusPill pill={statusPill} />}
+        {agentPill === undefined ? null : <StatusPill pill={agentPill} />}
       </div>
 
-      <div className="flex items-center gap-5">
-        {factoryStatus === undefined ? null : <BarStatus status={factoryStatus} />}
-        {agentStatus === undefined ? null : <BarStatus status={agentStatus} />}
+      <div className="flex items-center gap-3">
         {onResetDemoData === undefined ? null : (
           <button
             type="button"
             onClick={onResetDemoData}
-            title="Put the examples back the way they were"
-            className={`${BAR_BUTTON_CLASSES} ${QUIET_BUTTON_CLASSES}`}
+            title="Reset browser demo data back to initial examples"
+            className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-cad border border-[var(--cad-navy-border)] bg-[var(--cad-navy-elevated)] px-2.5 font-mono text-[10.5px] font-semibold text-[var(--cad-navy-fg)] hover:border-[var(--cad-blue)]"
           >
-            <RotateCcw size={16} aria-hidden="true" />
-            Reset the examples
+            <RotateCcw size={12} />
+            RESET DEMO DATA
           </button>
         )}
+
         <button
           type="button"
           onClick={onOpenInbox}
-          aria-label={`Inbox (${String(inboxCount)} items waiting)`}
-          aria-current={inboxActive ? 'page' : undefined}
-          className={`${BAR_BUTTON_CLASSES} ${inboxClasses}`}
+          aria-label={`Inbox (${String(inboxUnreadCount)} items waiting)`}
+          title={`Inbox (${String(inboxUnreadCount)} items waiting)`}
+          className={`relative grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-cad border ${inboxButtonTone}`}
         >
-          <Inbox size={16} aria-hidden="true" />
-          Inbox
-          {inboxCount > 0 ? (
-            <span className="min-w-6 rounded-full bg-[var(--cad-crimson-ink)] px-1.5 text-center text-small font-semibold text-white tabular-nums">
-              {inboxCount}
+          <Inbox size={15} />
+          {inboxUnreadCount > 0 ? (
+            <span className="absolute -top-1.5 -right-1.5 rounded-[4px] border border-[var(--cad-navy)] bg-[var(--cad-crimson)] px-1 font-mono text-[10.5px] leading-tight font-bold text-white">
+              {inboxUnreadCount}
             </span>
           ) : null}
         </button>
+
+        <div className="flex items-center gap-2 border-l border-[var(--cad-navy-border)] pl-3">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect
+              x="1.5"
+              y="1.5"
+              width="21"
+              height="21"
+              rx="3"
+              stroke="var(--cad-navy-muted)"
+              strokeWidth="1.6"
+            />
+            <circle cx="7.5" cy="8" r="2" fill="#FFFFFF" />
+            <circle cx="16.5" cy="12" r="2.2" fill="var(--cad-cyan)" />
+            <circle cx="7.5" cy="16" r="2" fill="#FFFFFF" />
+            <path
+              d="M9.5 8.8l5 2.4M9.5 15.2l5-2.4"
+              stroke="var(--cad-navy-muted)"
+              strokeWidth="1.5"
+            />
+          </svg>
+          <span className="font-head text-[13.5px] font-bold tracking-tight text-white">
+            Living Architecture
+          </span>
+        </div>
       </div>
     </header>
   )

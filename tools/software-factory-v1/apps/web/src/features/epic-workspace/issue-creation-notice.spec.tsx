@@ -5,7 +5,7 @@ import type {
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
-import type { AbsentAgent } from '../../runtime/absent-agent'
+import type { AbsentAgent } from './absent-agent'
 import { IssueCreationNotice } from './issue-creation-notice'
 
 const WAITING_FOR_ISSUES: PlanningStagePhase = {
@@ -63,8 +63,8 @@ function renderNotice(input: {
       row={{
         stage: 'task-creation',
         ordinal: 7,
-        label: 'Ticket creation',
-        agentWork: 'Opens the tickets on GitHub.',
+        label: 'Task creation',
+        agentWork: 'Opens the GitHub issues.',
         state: 'current',
         documentType: undefined,
         phase: input.phase ?? WAITING_FOR_ISSUES,
@@ -77,11 +77,11 @@ function renderNotice(input: {
 }
 
 describe('IssueCreationNotice', () => {
-  it('lists the deliverables that still wait for their ticket', () => {
+  it('lists the deliverables that still wait for their GitHub issue', () => {
     renderNotice({})
 
     expect(
-      screen.getByText('1 of 3 deliverables have their ticket. Still waiting: D1.2, D1.3.'),
+      screen.getByText('1 of 3 deliverables have their GitHub issue. Still waiting: D1.2, D1.3.'),
     ).toBeInTheDocument()
   })
 
@@ -89,7 +89,7 @@ describe('IssueCreationNotice', () => {
     renderNotice({ absentAgent: { kind: 'never-seen' } })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'No agent is connected1 of 3 deliverables have their ticket. Still waiting: D1.2, D1.3. Start your agent',
+      'No agent is connected1 of 3 deliverables have their GitHub issue. Still waiting: D1.2, D1.3. Start your agent',
     )
   })
 
@@ -114,7 +114,7 @@ describe('IssueCreationNotice', () => {
     expect(screen.queryByText('The agent waits for you')).not.toBeInTheDocument()
   })
 
-  it('shows nothing once every deliverable has its ticket', () => {
+  it('shows nothing once every deliverable has its GitHub issue', () => {
     renderNotice({ phase: { status: 'drafting' } })
 
     expect(document.body.textContent).toBe('')

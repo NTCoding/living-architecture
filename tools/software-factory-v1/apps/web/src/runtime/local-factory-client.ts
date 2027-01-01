@@ -94,7 +94,7 @@ export interface LocalFactoryClientOptions {
 
 class DemoWithoutRunsError extends Error {
   constructor() {
-    super('This demo can’t implement tickets. Start the factory on your computer to do that.')
+    super('The demo in the browser builds nothing. Start the factory on your computer to build.')
     this.name = 'DemoWithoutRunsError'
   }
 }

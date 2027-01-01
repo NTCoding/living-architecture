@@ -105,7 +105,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   ...SHIPPED_ISSUES,
   fixtureIssue({
     number: 501,
-    title: 'Show the menu and the top bar on every page',
+    title: 'Living CAD shell, navy command bar, X-axis ruler, collapsible rails',
     state: 'CLOSED',
     milestone: 'software-factory-ux',
     label: 'software-factory',
@@ -113,7 +113,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   }),
   fixtureIssue({
     number: 502,
-    title: 'Show every epic on a board, by stage',
+    title: 'All Epics + 5/10-stage Planning Board backed by marker.yml',
     state: 'CLOSED',
     milestone: 'software-factory-ux',
     label: 'software-factory',
@@ -121,7 +121,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   }),
   fixtureIssue({
     number: 503,
-    title: 'Comment on a passage of a document',
+    title: 'Hybrid Markdown canvas + inline agent thread margin',
     state: 'OPEN',
     milestone: 'software-factory-ux',
     label: 'software-factory',
@@ -129,7 +129,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   }),
   fixtureIssue({
     number: 504,
-    title: 'Show how long each step of a ticket took',
+    title: 'Read-only Mastra timing ruler + progressive-disclosure span drawer',
     state: 'OPEN',
     milestone: 'software-factory-ux',
     label: 'software-factory',
@@ -146,7 +146,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   fixtureIssue({
     number: 407,
     title: 'Retire old aggregate',
-    state: 'CLOSED',
+    state: 'OPEN',
     milestone: 'riviere-extraction-workflows-v1',
     label: 'extraction',
     updatedAt: '2026-11-28T08:30:00.000Z',
@@ -212,7 +212,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
 const PULL_REQUESTS: readonly GitHubPullRequestRecord[] = [
   fixturePullRequest({
     number: 551,
-    title: 'feat(web): show the menu and the top bar on every page',
+    title: 'feat(web): Living CAD shell',
     state: 'MERGED',
     closes: 501,
     reviewDecision: 'APPROVED',

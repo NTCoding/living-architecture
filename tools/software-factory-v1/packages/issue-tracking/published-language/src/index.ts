@@ -6,7 +6,6 @@ export {
   type ChangeRequestState,
   type ReviewDecision,
 } from './published-language/change-request'
-export { ChangeRequestReading } from './published-language/change-request-reading'
 export {
   DELIVERY_PLAN_PRESENCE,
   parseMilestoneTicketGroup,

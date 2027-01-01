@@ -2,7 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { Page } from 'playwright'
 import { addressOn } from './rehearse-addresses'
 import type { AgentLog } from './rehearse-agent-events'
-import { openPage, reloadPage, selectedStageOf, textOf } from './rehearse-browser'
+import { openPage, reloadPage, stageLabelText, textOf } from './rehearse-browser'
 import type { RehearsalRun } from './rehearse-context'
 import { EPIC_TITLE, STAGES, type WalkedStage } from './rehearse-plan'
 import { runCommandWithDeadline, runWithDeadlinePnpm, sleep, waitFor } from './rehearse-processes'
@@ -17,7 +17,8 @@ import {
 } from './rehearse-draft-rows'
 import { answerFileNamedIn, epicWorkspaceAt } from './rehearse-workspace'
 
-const ANSWER_FIELDS = 'main textarea[aria-label]'
+const QUESTIONNAIRE_CARD = '.cad-read-crown-sheet'
+const ANSWER_FIELDS = 'textarea[aria-label]'
 const DRAFT_EDITOR = '.ProseMirror'
 const ANSWER_WAIT_TIME_BUDGET_MS = 30_000
 const SHELL_TIME_BUDGET_MS = 60_000
@@ -56,7 +57,7 @@ export async function walkEveryStage(
   agentLog: AgentLog,
   run: RehearsalRun,
 ): Promise<void> {
-  run.log.say('\n=== the walk: six stages of questions, answers, a draft and Approve ===')
+  run.log.say('\n=== the walk: six stages of questions, answers, a draft and APPROVE ===')
   for (const [position, stage] of STAGES.entries()) {
     await walkOneStage(page, epicSlug, agentLog, stage, position + 1, run)
   }
@@ -156,8 +157,8 @@ async function approveTheStage(
 ): Promise<void> {
   await openPage(page, addressOn('main'), `/epics/${epicSlug}`)
   await sleep(STAGE_SETTLE_MS)
-  const beforeApprove = await selectedStageOf(page)
-  await page.getByRole('button', { name: 'Approve' }).click()
+  const beforeApprove = stageLabelText(await textOf(page))
+  await page.getByRole('button', { name: 'APPROVE' }).click()
   const expected = STAGES[STAGES.indexOf(stage) + 1] ?? 'task-creation'
   const advanced = await waitFor(
     async () => {
@@ -168,11 +169,11 @@ async function approveTheStage(
     `the epic to advance past ${stage}`,
   )
   await sleep(APPROVE_SETTLE_MS)
-  const afterApprove = await selectedStageOf(page)
+  const afterApprove = stageLabelText(await textOf(page))
   if ((afterApprove?.ordinal ?? 0) > (beforeApprove?.ordinal ?? 0)) {
     run.rows.pass(
       'E5',
-      `pressing Approve at stage ${String(beforeApprove?.ordinal)} carried the epic to ${advanced} and the page moved to stage ${String(afterApprove?.ordinal)}, "${String(afterApprove?.label)}"`,
+      `pressing APPROVE at stage ${String(beforeApprove?.ordinal)} carried the epic to ${advanced} and the page's stage bar moved to "STAGE ${String(afterApprove?.ordinal)} OF 8 · ${String(afterApprove?.label)}"`,
     )
   }
 }
@@ -185,8 +186,9 @@ async function answerQuestionnaire(
   rowId: 'E2' | 'E3',
   run: RehearsalRun,
 ): Promise<void> {
+  const card = page.locator(QUESTIONNAIRE_CARD)
+  await card.first().waitFor({ state: 'visible', timeout: ANSWER_WAIT_TIME_BUDGET_MS })
   const fields = page.locator(ANSWER_FIELDS)
-  await fields.first().waitFor({ state: 'visible', timeout: ANSWER_WAIT_TIME_BUDGET_MS })
   const fieldCount = await fields.count()
   if (fieldCount !== expectedCount) {
     throw new QuestionnaireOfferedOtherCount(stage, fieldCount, expectedCount, await textOf(page))
@@ -365,19 +367,22 @@ export async function provePlanningEnd(
   const issueReferences = issueNumbers.map((number) => `#${number}`).join(', ')
   const issuesOnThePage = issueNumbers.filter((number) => ticketsText.includes(`#${number}`))
   if (
-    ticketsText.includes('M1: A row above the board names the epic that waits on the maintainer') &&
+    ticketsText.includes('GITHUB ISSUE TRACKER · CONNECTED') &&
+    ticketsText.includes(
+      'M1 · A row above the board names the epic that waits on the maintainer',
+    ) &&
     issuesOnThePage.length === PLANNED_DELIVERABLES
   ) {
     run.rows.pass(
       'E16',
-      `at task-creation the agent opened one issue for each deliverable of delivery.md (${issueReferences}), and the workspace listed each one under its milestone`,
+      `at task-creation the agent opened one issue for each deliverable of delivery.md (${issueReferences}), and the workspace listed each one under its milestone with the tracker reported as connected`,
     )
   } else {
     run.rows.fail('E16', `the task-creation step showed: ${ticketsText.replaceAll('\n', ' | ')}`)
   }
 
   run.log.say('\n=== E17: planning complete shows a summary ===')
-  await page.getByRole('button', { name: 'Approve' }).click()
+  await page.getByRole('button', { name: 'APPROVE' }).click()
   await waitFor(
     async () => {
       const workspace = await epicWorkspaceAt(addressOn('main'), epicSlug)
@@ -391,13 +396,13 @@ export async function provePlanningEnd(
   const editorsAtCompletion = await page.locator(DRAFT_EDITOR).count()
   if (
     completionText.includes('Planning is complete') &&
-    completionText.includes('Implement the tickets') &&
-    completionText.includes('Mark the epic as shipped') &&
+    completionText.includes('WHAT YOU CAN DO NEXT') &&
+    completionText.includes('Look at the milestone tickets.') &&
     editorsAtCompletion === 0
   ) {
     run.rows.pass(
       'E17',
-      'at planning-complete the document column was replaced by "Planning is complete" and the next steps, and no editor was on the page',
+      'at planning-complete the document column was replaced by "Planning is complete", "Every stage is approved." and "WHAT YOU CAN DO NEXT", and no editor was on the page',
     )
   } else {
     run.rows.fail('E17', `the completion step showed: ${completionText.replaceAll('\n', ' | ')}`)
@@ -405,10 +410,6 @@ export async function provePlanningEnd(
 
   run.log.say('\n=== G1: Shipped lists archived epics ===')
   await page.getByRole('button', { name: 'Mark as shipped' }).click()
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /^Mark as shipped/u })
-    .click()
   const archiveState = await waitFor(
     async () => {
       const workspace = await epicWorkspaceAt(addressOn('main'), epicSlug)
@@ -419,10 +420,10 @@ export async function provePlanningEnd(
   )
   await openPage(page, addressOn('main'), '/shipped')
   const shippedText = await textOf(page)
-  if (shippedText.includes(EPIC_TITLE) && shippedText.includes('1 shipped epic')) {
+  if (shippedText.includes(EPIC_TITLE) && shippedText.includes('SHIPPED · PRD.md')) {
     run.rows.pass(
       'G1',
-      `after pressing "Mark as shipped", /shipped listed "${EPIC_TITLE}" under "1 shipped epic"`,
+      `after pressing "Mark as shipped", /shipped listed "${EPIC_TITLE}" as EP-1 with "SHIPPED · PRD.md"`,
     )
   } else {
     run.rows.fail(

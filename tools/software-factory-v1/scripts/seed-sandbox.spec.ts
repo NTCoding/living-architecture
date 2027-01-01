@@ -100,14 +100,14 @@ describe('seedSandboxIn', () => {
       'code-review: findings',
       'bugs: passed',
       'task-check: passed',
-      'coderabbit: passed',
+      'coderabbit: waiting',
     ])
   })
 
   it('seeds the token total of the run on issue 409', async () => {
     const { spansAndTokens } = await (await seededTelemetry()).loadRunSpansAndTokens('issue-409-1')
 
-    expect(spansAndTokens?.totalTokens).toBe(74_300)
+    expect(spansAndTokens?.totalTokens).toBe(56_000)
   })
 
   it('seeds the tool calls of the run on issue 409', async () => {

@@ -4,14 +4,7 @@ import { stripVTControlCharacters } from 'node:util'
 import type { Page } from 'playwright'
 import { addressOn, REHEARSAL_PORTS } from './rehearse-addresses'
 import { proveBridgeAndCreation } from './rehearse-bridge-rows'
-import {
-  agentPillOf,
-  openPage,
-  openRehearsalBrowser,
-  STAGE_LABELS,
-  STAGE_RAIL,
-  textOf,
-} from './rehearse-browser'
+import { agentPillOf, openPage, openRehearsalBrowser, textOf } from './rehearse-browser'
 import type { RehearsalRun } from './rehearse-context'
 import { FactoryRun } from './rehearse-factory-run'
 import { EPIC_TITLE } from './rehearse-plan'
@@ -23,12 +16,18 @@ const BUNDLE_SCRIPT = /<script[^>]+src="\/assets\/index-[^"]+\.js"/u
 const BUILD_LINE = 'Successfully ran target build for project @software-factory/web'
 const LAUNCH_PAUSE_MS = 1200
 const STOP_PAUSE_MS = 2500
-const EMPTY_COLUMN_TEXTS = [
-  'Create a new epic to start planning.',
-  'An epic comes here when its plan is complete.',
-  'An epic comes here when you start its first ticket.',
-]
 const NOISY_LINE = /ELIFECYCLE|Command failed|ErrnoException|^\s+at |Error:/u
+const EXPECTED_RAIL = [
+  'Problem definition',
+  'Solution exploration',
+  'PRD',
+  'Architecture',
+  'Dogfooding',
+  'Delivery planning',
+  'Task creation',
+  'Planning complete',
+]
+
 /**
  * The main run: the planning directory is emptied, the run is started with the gh recorder behind it,
  * the page is driven from an empty board to planning complete, and the run is ended with the Ctrl-C a
@@ -123,13 +122,17 @@ async function proveReleaseAndEmptyBoard(
 
 async function proveTheEmptyBoard(page: Page, run: RehearsalRun): Promise<void> {
   const emptyBoard = await textOf(page)
+  const emptyStateCount = (emptyBoard.match(/No epics/gu) ?? []).length
   if (
-    emptyBoard.includes('All epics') &&
-    EMPTY_COLUMN_TEXTS.every((columnText) => emptyBoard.includes(columnText))
+    emptyBoard.includes('All Epics') &&
+    emptyStateCount === 3 &&
+    emptyBoard.includes('Start a new epic from planning.') &&
+    emptyBoard.includes('Epics with completed specs appear here.') &&
+    emptyBoard.includes('No active Mastra execution runs.')
   ) {
     run.rows.pass(
       'C4',
-      `the empty folder paints three columns, each with its own sentence: ${EMPTY_COLUMN_TEXTS.join(' / ')}`,
+      'the empty folder paints three columns, each saying "No epics" with its own sentence ("Start a new epic from planning." / "Epics with completed specs appear here." / "No active Mastra execution runs.")',
     )
     return
   }
@@ -145,7 +148,7 @@ async function proveBoardAndRail(page: Page, epicSlug: string, run: RehearsalRun
   if (cardVisible && boardText.includes('EP-1') && boardText.includes(EPIC_TITLE)) {
     run.rows.pass(
       'C1',
-      `with the folder holding ${epicSlug}, "All epics" painted a card for it: code EP-1, the title "${EPIC_TITLE}", its summary and its stage`,
+      `with the folder holding ${epicSlug}, All Epics painted a card for it: code EP-1, the title "${EPIC_TITLE}", its summary, "0 open threads" and the six-node strip`,
     )
   } else {
     run.rows.fail('C1', `the board painted: ${boardText.replaceAll('\n', ' | ')}`)
@@ -166,7 +169,7 @@ async function proveTheOpenedEpic(page: Page, epicSlug: string, run: RehearsalRu
   if (openedText.includes(EPIC_TITLE) && openedText.includes('Problem definition')) {
     run.rows.pass(
       'C3',
-      `clicking the EP-1 card opened /epics/${epicSlug}, whose header names "${EPIC_TITLE}" and whose list of stages holds "Problem definition"`,
+      `clicking the EP-1 card opened /epics/${epicSlug}, whose header names "${EPIC_TITLE}" and whose rail marks 01 Problem definition current`,
     )
     return
   }
@@ -177,15 +180,15 @@ async function proveTheOpenedEpic(page: Page, epicSlug: string, run: RehearsalRu
 }
 
 async function proveTheRail(page: Page, run: RehearsalRun): Promise<void> {
-  const railRows = await page.locator(`${STAGE_RAIL} li`).allInnerTexts()
+  const railRows = await page.locator('nav[aria-label="Epic planning stages"] li').allInnerTexts()
   const railOrder = railRows.map((row) => row.split('\n').filter((part) => part.trim().length > 0))
   const matchesOrder =
-    railRows.length === STAGE_LABELS.length &&
-    STAGE_LABELS.every((label, position) => railRows[position]?.includes(label) === true)
+    railRows.length === EXPECTED_RAIL.length &&
+    EXPECTED_RAIL.every((label, position) => railRows[position]?.includes(label) === true)
   if (matchesOrder) {
     run.rows.pass(
       'E1',
-      `the rail holds 8 rows in order (read: ${railOrder.map((parts) => parts.join(' ')).join(' / ')})`,
+      `the rail holds 8 rows in order: 01 Problem definition … 08 Planning complete (read: ${railOrder.map((parts) => parts.join(' ')).join(' / ')})`,
     )
     return
   }

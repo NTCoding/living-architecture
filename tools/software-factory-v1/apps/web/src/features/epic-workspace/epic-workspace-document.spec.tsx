@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
@@ -15,18 +15,39 @@ class RefusedAcknowledgeError extends Error {
 }
 
 describe('FactoryApp epic workspace document', () => {
-  it('keeps the document to its reading measure when the comments close', async () => {
+  it('fills the centre column with the document card', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByText('Stages (8)')
+    expect(
+      requiredElement(document.querySelector('.cad-read-crown-sheet'), 'the document card'),
+    ).not.toHaveClass('cad-prose-measure')
+  })
+
+  it('keeps the prose to its reading measure while the threads panel is open', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByText('Stages (8)')
+    expect(
+      requiredElement(document.querySelector('.cad-tiptap-editor'), 'the prose editor'),
+    ).toHaveClass('cad-prose-measure')
+  })
+
+  it('lets the prose fill the document card once the threads panel is collapsed', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await screen.findByText('Stages (8)')
 
-    await user.click(await screen.findByRole('button', { name: 'Hide the comments' }))
+    await user.click(screen.getByRole('button', { name: 'Collapse threads panel' }))
 
     expect(
-      requiredElement(document.querySelector('.cad-tiptap-editor'), 'the prose editor').closest(
-        '.cad-prose-measure',
-      ),
-    ).not.toBeNull()
+      requiredElement(document.querySelector('.cad-tiptap-editor'), 'the prose editor'),
+    ).not.toHaveClass('cad-prose-measure')
   })
 
   it('acknowledges the unread agent edit E-01 once when the document opens', async () => {
@@ -35,7 +56,7 @@ describe('FactoryApp epic workspace document', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    await screen.findByTestId('thread-card-T-01')
+    await screen.findByText(/T-01/)
     await waitFor(() => {
       expect(acknowledge).toHaveBeenCalledWith({
         epicSlug: 'software-factory-ux',
@@ -90,16 +111,22 @@ describe('FactoryApp epic workspace document', () => {
     expect(acknowledge).toHaveBeenCalledTimes(1)
   })
 
-  it('shows what the agent changed until the person closes the notice', async () => {
-    const user = userEvent.setup()
+  it('shows no Acknowledge button in the document', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-    const notice = await screen.findByRole('region', { name: 'Changes of the agent' })
-    expect(notice).toHaveTextContent('Added what happens to a comment when its passage changes.')
 
-    await user.click(within(notice).getByRole('button', { name: 'Close' }))
+    await screen.findByText(/T-01/)
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument()
+  })
 
-    expect(notice).not.toBeInTheDocument()
+  it('shows no banner about an agent edit in the document', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+
+    await screen.findByText(/T-01/)
+    expect(screen.queryByText(/Agent edit (applied|proposed)/i)).not.toBeInTheDocument()
   })
 
   it('shows no toolbar row above the document', async () => {
@@ -145,12 +172,12 @@ describe('FactoryApp epic workspace document', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-    await screen.findByTestId('thread-card-T-01')
+    await screen.findByText(/T-01/)
 
     proseEditorHost().focus()
     await user.keyboard('Edited ')
 
-    expect(await screen.findByRole('button', { name: 'Send my edits to the agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
     expect(screen.queryByText('unsaved')).not.toBeInTheDocument()
     expect(screen.queryByText('saving')).not.toBeInTheDocument()
   })
@@ -160,7 +187,7 @@ describe('FactoryApp epic workspace document', () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-    await screen.findByTestId('thread-card-T-01')
+    await screen.findByText(/T-01/)
 
     proseEditorHost().focus()
     await user.keyboard('Edited ')
@@ -173,16 +200,16 @@ describe('FactoryApp epic workspace document', () => {
     expect(screen.queryByText('unsaved')).not.toBeInTheDocument()
   })
 
-  it('saves the edit when the person sends the edits to the agent', async () => {
+  it('saves the edit when the reader presses the sync control', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-    await screen.findByTestId('thread-card-T-01')
+    await screen.findByText(/T-01/)
     proseEditorHost().focus()
     await user.keyboard('Edited ')
 
-    await user.click(await screen.findByRole('button', { name: 'Send my edits to the agent' }))
+    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
 
     await waitFor(() => {
       expect(writeDocument).toHaveBeenCalledWith(

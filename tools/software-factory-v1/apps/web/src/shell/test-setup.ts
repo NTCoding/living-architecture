@@ -42,8 +42,3 @@ class StationaryScrollSeat {
 if (typeof Element.prototype.scrollTo !== 'function') {
   Element.prototype.scrollTo = StationaryScrollSeat.prototype.scrollTo
 }
-
-/** The editor asks which element is under the mouse, and jsdom has no layout to answer that. */
-Document.prototype.elementFromPoint = function elementFromPoint(): Element | null {
-  return null
-}

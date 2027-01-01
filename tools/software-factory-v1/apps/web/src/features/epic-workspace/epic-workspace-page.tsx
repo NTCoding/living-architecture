@@ -5,18 +5,12 @@ import {
   type PlanningStage,
   type PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import {
-  EmptyState,
-  LoadingState,
-  Page,
-  RetryNotice,
-  StatusSignal,
-} from '../../design-system/primitives'
+import { Button, EmptyState, ErrorNotice, GlassPanel } from '../../design-system/primitives'
 import type { FactoryEpicWorkspaceData } from '../../runtime/factory-client'
 import { EpicStageDocsPanel } from './epic-stage-docs-panel'
-import { EpicSwitcher } from './epic-switcher'
+import { EpicWorkspaceHeader } from './epic-workspace-header'
 import { useEpicWorkspaceState } from './use-epic-workspace-state'
 
 function parseDocParam(rawDoc: string | null): PlanningDocumentType | undefined {
@@ -42,26 +36,43 @@ function resolveSelectedRow(
   return workspace.stageRail.find((row) => row.documentType === docParam) ?? currentStageRow
 }
 
-function MissingWorkspace({
-  loading,
-  errorMessage,
-  onRetry,
-}: Readonly<{
-  readonly loading: boolean
-  readonly errorMessage: string | undefined
-  readonly onRetry: () => void
-}>): ReactElement {
-  if (loading) {
-    return <LoadingState label="Loading the epic" />
+function renderWorkspaceStateNotice(
+  loading: boolean,
+  workspace: FactoryEpicWorkspaceData | undefined,
+  errorMessage: string | undefined,
+  onRetry: () => void,
+): ReactElement | undefined {
+  if (loading && workspace === undefined) {
+    return (
+      <GlassPanel padding="md">
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
+          LOADING EPIC WORKSPACE…
+        </span>
+      </GlassPanel>
+    )
   }
-  return errorMessage === undefined ? (
-    <EmptyState
-      title="There is no epic at this address"
-      description="Open an epic from the page All epics."
-    />
-  ) : (
-    <RetryNotice title="The epic did not load" message={errorMessage} onRetry={onRetry} />
-  )
+  if (errorMessage !== undefined && workspace === undefined) {
+    return (
+      <ErrorNotice
+        title="Epic workspace failed to load"
+        message={errorMessage}
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+  if (workspace === undefined) {
+    return (
+      <EmptyState
+        title="Epic not found"
+        description="Select an epic from the Planning Board or All Epics view."
+      />
+    )
+  }
+  return undefined
 }
 
 /** @riviere-role ui-page */
@@ -106,18 +117,16 @@ export function EpicWorkspacePage(): ReactElement {
     void navigate(`/epics/${encodeURIComponent(nextSlug)}`)
   }
 
-  if (state.workspace === undefined) {
-    return (
-      <Page title={state.loading || state.errorMessage !== undefined ? 'Epic' : 'Epic not found'}>
-        <MissingWorkspace
-          loading={state.loading}
-          errorMessage={state.errorMessage}
-          onRetry={() => {
-            void state.loadWorkspace()
-          }}
-        />
-      </Page>
-    )
+  const stateNotice = renderWorkspaceStateNotice(
+    state.loading,
+    state.workspace,
+    state.errorMessage,
+    () => {
+      void state.loadWorkspace()
+    },
+  )
+  if (stateNotice !== undefined || state.workspace === undefined) {
+    return stateNotice ?? <Fragment />
   }
 
   const workspace = state.workspace
@@ -127,21 +136,13 @@ export function EpicWorkspacePage(): ReactElement {
   const activeDocument = workspace.documents.find((doc) => doc.docType === activeDocType)
 
   return (
-    <Page
-      title={workspace.epic.title}
-      status={
-        workspace.epic.archiveState === 'shipped' ? (
-          <StatusSignal label="Shipped" tone="teal" />
-        ) : undefined
-      }
-      actions={
-        <EpicSwitcher
-          epic={workspace.epic}
-          epics={state.switcherEpics}
-          onSwitchEpic={handleSwitchEpic}
-        />
-      }
-    >
+    <div className="flex h-full min-h-0 flex-col gap-3.5">
+      <EpicWorkspaceHeader
+        epic={workspace.epic}
+        epics={state.switcherEpics}
+        onSwitchEpic={handleSwitchEpic}
+      />
+
       <EpicStageDocsPanel
         workspace={workspace}
         selectedRailRow={selectedRailRow}
@@ -173,6 +174,6 @@ export function EpicWorkspacePage(): ReactElement {
           setSearchParams(new URLSearchParams())
         }}
       />
-    </Page>
+    </div>
   )
 }

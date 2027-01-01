@@ -5,74 +5,38 @@ export interface AlignedPlatePlacement {
   readonly height: number
 }
 
-/**
- * Stands for the comment that the person is writing. It has no id of its own until it is posted.
- * @riviere-role ui-component
- */
-export function draftCommentId(): string {
-  return 'draft-thread'
-}
-
 const PLATE_GAP = 14
-
-interface PlacedPlate {
-  readonly id: string
-  readonly height: number
-  readonly top: number
-}
 
 function readingOrderTop(placement: AlignedPlatePlacement): number {
   return placement.passageTop ?? Number.POSITIVE_INFINITY
 }
 
-function stackDownwards(
-  placements: readonly AlignedPlatePlacement[],
-  firstPlateTop: number,
-): readonly PlacedPlate[] {
-  return placements.reduce<readonly PlacedPlate[]>((placed, { id, passageTop, height }) => {
-    const above = placed.at(-1)
-    const firstFreeTop = above === undefined ? firstPlateTop : above.top + above.height + PLATE_GAP
-    return [...placed, { id, height, top: Math.max(passageTop ?? firstFreeTop, firstFreeTop) }]
-  }, [])
-}
-
-/** Moves the plates up as far as they have to, so that the lowest one ends above the limit. */
-function pushUpwards(plates: readonly PlacedPlate[], limit: number): readonly PlacedPlate[] {
-  return plates.reduceRight<readonly PlacedPlate[]>((placed, plate) => {
-    const freeBottom = (placed[0]?.top ?? limit) - PLATE_GAP
-    return [{ ...plate, top: Math.min(plate.top, freeBottom - plate.height) }, ...placed]
-  }, [])
-}
-
 /**
  * @riviere-role ui-component
  * A plate never covers the plate above it. Two passages a few lines apart would otherwise land two
- * cards on the same spot, so the lower plate slides down and both stay readable. The plate that the
- * person works on stays beside its passage, and the plates above it make room.
+ * cards on the same spot, so the lower plate slides down and both stay readable.
  */
 export function resolveAlignedPlateTops(
   placements: readonly AlignedPlatePlacement[],
   firstPlateTop: number,
-  activePlateId?: string,
 ): Readonly<Record<string, number>> {
   const inReadingOrder = [...placements].sort(
     (left, right) => readingOrderTop(left) - readingOrderTop(right),
   )
-  const activeIndex = Math.max(
-    0,
-    inReadingOrder.findIndex(({ id }) => id === activePlateId),
+  const resolved = inReadingOrder.reduce<{
+    readonly tops: Readonly<Record<string, number>>
+    readonly nextFreeTop: number
+  }>(
+    (state, placement) => {
+      const top = Math.max(placement.passageTop ?? firstPlateTop, state.nextFreeTop)
+      return {
+        tops: { ...state.tops, [placement.id]: top },
+        nextFreeTop: top + placement.height + PLATE_GAP,
+      }
+    },
+    { tops: {}, nextFreeTop: firstPlateTop },
   )
-  const above = inReadingOrder.slice(0, activeIndex)
-  const roomForAbove = above.reduce((room, { height }) => room + height + PLATE_GAP, firstPlateTop)
-  const fromActive = stackDownwards(inReadingOrder.slice(activeIndex), roomForAbove)
-  const placed = [
-    ...pushUpwards(
-      stackDownwards(above, firstPlateTop),
-      fromActive[0]?.top ?? Number.POSITIVE_INFINITY,
-    ),
-    ...fromActive,
-  ]
-  return Object.fromEntries(placed.map(({ id, top }) => [id, top]))
+  return resolved.tops
 }
 
 /**
@@ -175,11 +139,7 @@ export function readRenderedHeight(element: Element): number {
   return element.getBoundingClientRect().height
 }
 
-/** The bar with the Approve button stays at the top, so what is under it can't be read. */
-function stageBarHeight(seat: HTMLElement): number {
-  const bar = seat.querySelector('.cad-gate-bar-seat')
-  return bar === null ? 0 : Math.round(readRenderedHeight(bar))
-}
+const REVEAL_TOP_AIR = 12
 
 /**
  * @riviere-role ui-component
@@ -193,16 +153,13 @@ export function revealScrollTop(input: {
   readonly seatTop: number
   readonly seatHeight: number
   readonly seatScrollTop: number
-  /** How much of the seat's head is covered, so a target can't be read there. */
-  readonly coveredHeight: number
 }): number {
   const targetOffset = input.targetTop - input.seatTop
-  const readsInFull =
-    targetOffset >= input.coveredHeight && targetOffset + input.targetHeight <= input.seatHeight
+  const readsInFull = targetOffset >= 0 && targetOffset + input.targetHeight <= input.seatHeight
   if (readsInFull) {
     return input.seatScrollTop
   }
-  return Math.max(0, input.seatScrollTop + targetOffset - input.coveredHeight)
+  return Math.max(0, input.seatScrollTop + targetOffset - REVEAL_TOP_AIR)
 }
 
 /**
@@ -225,7 +182,6 @@ export function revealInWorkspaceSeat(target: HTMLElement): boolean {
       seatTop: seatRect.top,
       seatHeight: seat.clientHeight,
       seatScrollTop: seat.scrollTop,
-      coveredHeight: stageBarHeight(seat),
     }),
     behavior: 'smooth',
   })

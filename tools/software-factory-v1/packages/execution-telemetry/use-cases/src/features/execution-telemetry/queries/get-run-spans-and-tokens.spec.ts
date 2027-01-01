@@ -12,7 +12,7 @@ describe('GetRunSpansAndTokens', () => {
   it('returns the total tokens of the requested run', async () => {
     const result = await createQuery().execute({ runId: 'run-409' })
 
-    expect(result.spansAndTokens.totalTokens).toBe(74300)
+    expect(result.spansAndTokens.totalTokens).toBe(56000)
   })
 
   it('returns no spans for a run without recorded spans', async () => {

@@ -1,112 +1,125 @@
-import {
-  PLANNING_DOCUMENT_NAMES,
-  type PlanningStageRailRow,
-} from '@software-factory/planning-published-language'
+import type { PlanningStageRailRow } from '@software-factory/planning-published-language'
+import { StatusSignal } from '../../design-system/primitives'
 import type { ReactElement } from 'react'
-import { Button, counted, StatusSignal } from '../../design-system/primitives'
 import type { DocumentSaveState } from './planning-doc-editor'
-import { ConfirmedActionButton } from './confirmed-action-button'
-import { stageSignal, type StageCircumstances } from './stage-phase-label'
+import { planningDocumentFileName } from './planning-document-labels'
+import { ReturnToStageControl } from './return-to-stage-control'
+import { stagePhaseLabel } from './stage-phase-label'
 
-/** @riviere-role ui-component */
-export interface StageGateBarProps extends StageCircumstances {
-  readonly row: PlanningStageRailRow
-  readonly openCommentCount: number
-  readonly busy: boolean
-  readonly saveState: DocumentSaveState
-  readonly shipped: boolean
-  /** Undefined while the comments are beside the document already. */
-  readonly onShowComments: (() => void) | undefined
-  readonly onApprove: () => void
-  readonly onReturn: () => void
+function stageLabel(row: PlanningStageRailRow, stageCount: number): string {
+  const step = `STAGE ${String(row.ordinal)} OF ${String(stageCount)} · ${row.label.toUpperCase()}`
+  const phaseLabel = stagePhaseLabel(row)
+  return phaseLabel === undefined ? step : `${step} · ${phaseLabel}`
 }
 
-function isReadyForReview(row: PlanningStageRailRow): boolean {
+function showsDraftingPhase(row: PlanningStageRailRow): boolean {
   return row.state === 'current' && row.phase?.status === 'drafting'
 }
 
-/** Why the draft can't be approved now. */
-function approvalBlocker(input: {
+/**
+ * The reason an approval cannot be pressed belongs in the title of its button.
+ * A permanent complaint line would tell every reader about a block that only the approver meets.
+ */
+function describeApproveBlocker(input: {
   readonly openCommentCount: number
+  readonly busy: boolean
   readonly saveState: DocumentSaveState
 }): string | undefined {
-  if (input.openCommentCount > 0) {
-    const pronoun = input.openCommentCount === 1 ? 'it' : 'them'
-    return `There ${input.openCommentCount === 1 ? 'is' : 'are'} ${counted(input.openCommentCount, 'open comment')}. Resolve ${pronoun} before you approve.`
+  const { openCommentCount, busy, saveState } = input
+  if (openCommentCount > 0) {
+    return `${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this draft can be approved.`
   }
-  if (input.saveState === 'conflict') {
-    return 'This document changed while you were editing it. Load the latest version first.'
+  if (saveState === 'conflict') {
+    return 'Your edits are not saved, because somebody else changed this document. Reload the latest version first.'
   }
-  return input.saveState === 'saved' ? undefined : 'Your edits are still being saved.'
+  if (saveState !== 'saved') {
+    return 'Your edits are still being saved.'
+  }
+  if (busy) {
+    return 'A stage transition is already running.'
+  }
+  return undefined
 }
 
-function nextStepFor(row: PlanningStageRailRow, { hasResult }: StageCircumstances): string {
-  if (isReadyForReview(row)) {
-    return row.documentType === undefined
-      ? 'Check the tickets, then approve them.'
-      : `Read the ${PLANNING_DOCUMENT_NAMES[row.documentType]}, then approve it.`
-  }
-  if (row.state === 'complete') {
-    return row.documentType === undefined
-      ? 'Every ticket is on GitHub.'
-      : 'You can still read and change it.'
-  }
-  if (row.state === 'locked') {
-    return hasResult
-      ? 'Approve the stages before it first.'
-      : 'It starts when you approve the stages before it.'
-  }
-  if (row.phase?.status === 'preparing' && row.phase.waitingOn === 'you') {
-    return 'Answer them, and the agent writes the draft.'
-  }
-  return 'You don’t have to do anything now.'
+function ApproveControl({
+  blockedReason,
+  onApprove,
+}: Readonly<{
+  readonly blockedReason: string | undefined
+  readonly onApprove: () => void
+}>): ReactElement {
+  const blocked = blockedReason !== undefined
+  return (
+    <button
+      type="button"
+      disabled={blocked}
+      title={blockedReason}
+      onClick={onApprove}
+      className={`rounded-cad px-2.5 py-1 font-mono text-[10.5px] font-semibold tracking-wider uppercase ${
+        blocked
+          ? 'cursor-not-allowed bg-[var(--cad-line)] text-[var(--cad-ink-2)]'
+          : 'cursor-pointer bg-[var(--cad-navy)] text-white hover:bg-[var(--cad-blue)]'
+      }`}
+    >
+      APPROVE
+    </button>
+  )
+}
+
+/** @riviere-role ui-component */
+export interface StageGateBarProps {
+  readonly row: PlanningStageRailRow
+  readonly stageCount: number
+  readonly openCommentCount: number
+  readonly busy: boolean
+  readonly saveState: DocumentSaveState
+  readonly errorMessage: string | undefined
+  readonly shipped: boolean
+  readonly onApprove: () => void
+  readonly onReturn: () => void
 }
 
 /** @riviere-role ui-component */
 export function StageGateBar({
   row,
+  stageCount,
   openCommentCount,
   busy,
   saveState,
+  errorMessage,
   shipped,
-  agentIsAbsent,
-  hasResult,
-  onShowComments,
   onApprove,
   onReturn,
 }: Readonly<StageGateBarProps>): ReactElement {
-  const blocker = approvalBlocker({ openCommentCount, saveState })
-  const circumstances = { agentIsAbsent, hasResult }
-  const readyForReview = isReadyForReview(row)
+  const fileName =
+    row.documentType === undefined ? undefined : planningDocumentFileName(row.documentType)
+
   return (
-    <section
-      aria-label="What to do in this stage"
-      className="cad-panel flex min-h-14 flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-2.5"
-    >
-      <div className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusSignal {...stageSignal(row, circumstances)} />
-        <p className="min-w-0 flex-1 basis-60 text-body text-[var(--cad-ink)]">
-          {readyForReview && blocker !== undefined ? blocker : nextStepFor(row, circumstances)}
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 py-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <StatusSignal label={stageLabel(row, stageCount)} tone="amber" />
       </div>
-      {readyForReview && openCommentCount > 0 && onShowComments !== undefined ? (
-        <Button onClick={onShowComments}>Show the comments</Button>
-      ) : null}
-      {readyForReview ? (
-        <Button variant="primary" disabled={busy || blocker !== undefined} onClick={onApprove}>
-          Approve
-        </Button>
-      ) : null}
-      {row.state === 'complete' && !shipped ? (
-        <ConfirmedActionButton
-          label="Reopen this stage"
-          question={`Reopen “${row.label}”?`}
-          consequence="You then approve this stage and every stage after it again. No document is deleted."
-          confirmLabel="Reopen"
-          busy={busy}
-          onConfirm={onReturn}
-        />
-      ) : null}
-    </section>
+
+      <div className="flex min-w-0 items-center gap-3">
+        {fileName === undefined ? null : (
+          <span className="truncate font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+            {fileName}
+          </span>
+        )}
+        {showsDraftingPhase(row) ? (
+          <ApproveControl
+            blockedReason={describeApproveBlocker({ openCommentCount, busy, saveState })}
+            onApprove={onApprove}
+          />
+        ) : null}
+        {row.state === 'complete' && !shipped ? (
+          <ReturnToStageControl stageLabel={row.label} busy={busy} onReturn={onReturn} />
+        ) : null}
+      </div>
+
+      {errorMessage === undefined ? null : (
+        <p className="m-0 w-full text-[11px] text-[var(--cad-crimson-ink)]">{errorMessage}</p>
+      )}
+    </div>
   )
 }

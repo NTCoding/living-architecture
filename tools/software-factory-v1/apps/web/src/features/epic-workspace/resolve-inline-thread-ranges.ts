@@ -1,12 +1,6 @@
 import type { CommentThreadSnapshot } from '@software-factory/planning-published-language'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
-/**
- * What a comment needs to find its passage in the document.
- * @riviere-role ui-component
- */
-export type AnchoredComment = Pick<CommentThreadSnapshot, 'id' | 'anchor'>
-
 /** @riviere-role ui-component */
 export interface ResolvedInlineThreadRange {
   readonly threadId: string
@@ -122,7 +116,7 @@ function findOccurrences(text: string, quote: string, searchFrom: number): reado
 
 function findQuoteCandidates(
   document: DocumentText,
-  thread: AnchoredComment,
+  thread: CommentThreadSnapshot,
 ): readonly CandidateRange[] {
   const { quote } = thread.anchor
   if (quote.length === 0) {
@@ -149,14 +143,14 @@ function findQuoteCandidates(
   })
 }
 
-function headingScore(candidate: CandidateRange, thread: AnchoredComment): number {
+function headingScore(candidate: CandidateRange, thread: CommentThreadSnapshot): number {
   if (candidate.headingPath === thread.anchor.headingPath) {
     return 4
   }
   return thread.anchor.headingPath.startsWith(candidate.headingPath) ? 2 : 0
 }
 
-function surroundingScore(candidate: CandidateRange, thread: AnchoredComment): number {
+function surroundingScore(candidate: CandidateRange, thread: CommentThreadSnapshot): number {
   const prefixScore =
     thread.anchor.prefix.length > 0 && candidate.prefix.endsWith(thread.anchor.prefix) ? 3 : 0
   const suffixScore =
@@ -164,7 +158,7 @@ function surroundingScore(candidate: CandidateRange, thread: AnchoredComment): n
   return prefixScore + suffixScore
 }
 
-function contextScore(candidate: CandidateRange, thread: AnchoredComment): number {
+function contextScore(candidate: CandidateRange, thread: CommentThreadSnapshot): number {
   return headingScore(candidate, thread) + surroundingScore(candidate, thread)
 }
 
@@ -189,7 +183,7 @@ function overlapsClaimed(candidate: CandidateRange, claimed: readonly CandidateR
  */
 export function resolveInlineThreadRanges(
   doc: ProseMirrorNode,
-  threads: readonly AnchoredComment[],
+  threads: readonly CommentThreadSnapshot[],
 ): readonly ResolvedInlineThreadRange[] {
   if (threads.length === 0) {
     return []

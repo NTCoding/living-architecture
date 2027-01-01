@@ -23,15 +23,15 @@ const SANDBOX_REPORT: FactoryRuntimeReport = {
 }
 
 describe('FactoryApp status', () => {
-  it('says “Examples only” when the page shows the examples', async () => {
+  it('reads DEMO DATA when the page reads demo data', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('Examples only')).toBeInTheDocument()
+    expect(await screen.findByText('DEMO DATA')).toBeInTheDocument()
   })
 
-  it('says “Test data” when the factory has made-up epics', async () => {
+  it('reads SANDBOX when the factory runs in a sandbox', async () => {
     const client = subscribedFactoryClient(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
       () => () => undefined,
@@ -40,14 +40,14 @@ describe('FactoryApp status', () => {
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('Test data')).toBeInTheDocument()
+    expect(await screen.findByText('SANDBOX')).toBeInTheDocument()
   })
 
   it.each([
-    { environment: 'repository', label: 'Read-only' },
-    { environment: 'sandbox', label: 'Test data, read-only' },
+    { environment: 'repository', label: 'READ ONLY' },
+    { environment: 'sandbox', label: 'SANDBOX · READ ONLY' },
   ] as const)(
-    'says “$label” when the factory refuses every change to a $environment',
+    'reads $label when the factory refuses every change to a $environment',
     async ({ environment, label }) => {
       const client = subscribedFactoryClient(
         new LocalFactoryClient({ storage: createMemoryStorage() }),
@@ -61,7 +61,7 @@ describe('FactoryApp status', () => {
     },
   )
 
-  it('says that the factory has stopped once the event stream drops', async () => {
+  it('reads SERVER OFFLINE once the event stream drops', async () => {
     const events = heldEventStream()
     const client = subscribedFactoryClient(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
@@ -69,16 +69,16 @@ describe('FactoryApp status', () => {
       { runtimeMode: 'bff', runtimeReport: SANDBOX_REPORT },
     )
     render(<FactoryApp client={client} initialEntries={['/']} />)
-    await screen.findByText('Test data')
+    await screen.findByText('SANDBOX')
 
     act(() => {
       events.emit('connection-lost')
     })
 
-    expect(await screen.findByText('The factory has stopped')).toBeInTheDocument()
+    expect(await screen.findByText('SERVER OFFLINE')).toBeInTheDocument()
   })
 
-  it('no longer says so once the event stream comes back', async () => {
+  it('stops reading SERVER OFFLINE once the event stream comes back', async () => {
     const events = heldEventStream()
     const client = subscribedFactoryClient(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
@@ -86,22 +86,22 @@ describe('FactoryApp status', () => {
       { runtimeMode: 'bff', runtimeReport: SANDBOX_REPORT },
     )
     render(<FactoryApp client={client} initialEntries={['/']} />)
-    await screen.findByText('Test data')
+    await screen.findByText('SANDBOX')
     act(() => {
       events.emit('connection-lost')
     })
-    await screen.findByText('The factory has stopped')
+    await screen.findByText('SERVER OFFLINE')
 
     act(() => {
       events.emit('connection-restored')
     })
 
     await waitFor(() => {
-      expect(screen.queryByText('The factory has stopped')).toBeNull()
+      expect(screen.queryByText('SERVER OFFLINE')).toBeNull()
     })
   })
 
-  it('says nothing about the data when the factory runs in a repository', async () => {
+  it('does not read SANDBOX when the factory runs in a repository', async () => {
     const baseClient = new LocalFactoryClient({ storage: createMemoryStorage() })
     const repoClient = subscribedFactoryClient(baseClient, () => () => undefined, {
       runtimeMode: 'bff',
@@ -116,10 +116,10 @@ describe('FactoryApp status', () => {
     render(<FactoryApp client={repoClient} initialEntries={['/']} />)
 
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
-    expect(screen.queryByText('Test data')).toBeNull()
+    expect(screen.queryByText('SANDBOX')).toBeNull()
   })
 
-  it('says that the factory runs its own agent', async () => {
+  it('reads AGENT: pi when the factory started pi itself', async () => {
     const client = subscribedFactoryClient(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
       () => () => undefined,
@@ -136,10 +136,10 @@ describe('FactoryApp status', () => {
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('Planning agent connected')).toBeInTheDocument()
+    expect(await screen.findByText('AGENT: pi')).toBeInTheDocument()
   })
 
-  it('says that no agent is connected', async () => {
+  it('reads AGENT: not seen yet when no agent has connected', async () => {
     const client = subscribedFactoryClient(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
       () => () => undefined,
@@ -156,10 +156,10 @@ describe('FactoryApp status', () => {
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('Planning agent not connected')).toBeInTheDocument()
+    expect(await screen.findByText('AGENT: not seen yet')).toBeInTheDocument()
   })
 
-  it('says since when the agent is gone', async () => {
+  it('reads the time the agent was last seen', async () => {
     const client = subscribedFactoryClient(
       new LocalFactoryClient({ storage: createMemoryStorage() }),
       () => () => undefined,
@@ -176,59 +176,39 @@ describe('FactoryApp status', () => {
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(
-      await screen.findByText(/^Planning agent not seen since \d{2}:\d{2}$/),
-    ).toBeInTheDocument()
+    expect(await screen.findByLabelText(/^AGENT: last seen \d{2}:\d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
-  it('says that an agent is connected while it was here a moment ago', async () => {
-    const client = subscribedFactoryClient(
-      new LocalFactoryClient({ storage: createMemoryStorage() }),
-      () => () => undefined,
-      {
-        runtimeMode: 'bff',
-        runtimeReport: { ...SANDBOX_REPORT, agentLastSeenAt: new Date().toISOString() },
-      },
-    )
-
-    render(<FactoryApp client={client} initialEntries={['/']} />)
-
-    expect(await screen.findByText('Planning agent connected')).toBeVisible()
-  })
-
-  it('says nothing about an agent when the page shows the examples', async () => {
+  it('reads no AGENT status when the page reads demo data', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('Examples only')).toBeInTheDocument()
-    expect(screen.queryByText(/^Planning agent/)).toBeNull()
+    expect(await screen.findByText('DEMO DATA')).toBeInTheDocument()
+    expect(screen.queryByText(/^AGENT:/)).toBeNull()
   })
 
-  it('says that the factory has stopped when the first read of the boards fails', async () => {
+  it('reads SERVER OFFLINE when the first read of the boards fails', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     vi.spyOn(client, 'getAllEpicsBoard').mockRejectedValue(new TestNetworkError('Network down'))
 
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    expect(await screen.findByText('The factory has stopped')).toBeInTheDocument()
+    expect(await screen.findByText('SERVER OFFLINE')).toBeInTheDocument()
   })
 
   it.each([
     { failure: 'written by the factory', code: 'internal-error', shown: 0 },
     { failure: 'without a readable reason', code: 'request-failed', shown: 1 },
-  ])(
-    'says that the factory has stopped $shown times after a failure $failure',
-    async ({ code, shown }) => {
-      const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-      vi.spyOn(client, 'getAllEpicsBoard').mockRejectedValue(
-        new FactoryHttpError(500, code, 'The epics are unreadable'),
-      )
+  ])('shows SERVER OFFLINE $shown times after a failure $failure', async ({ code, shown }) => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockRejectedValue(
+      new FactoryHttpError(500, code, 'The epics are unreadable'),
+    )
 
-      render(<FactoryApp client={client} initialEntries={['/']} />)
+    render(<FactoryApp client={client} initialEntries={['/']} />)
 
-      expect(await screen.findByText('The epics did not load')).toBeInTheDocument()
-      expect(screen.queryAllByText('The factory has stopped')).toHaveLength(shown)
-    },
-  )
+    expect(await screen.findByText('All Epics board failed to load')).toBeInTheDocument()
+    expect(screen.queryAllByText('SERVER OFFLINE')).toHaveLength(shown)
+  })
 })

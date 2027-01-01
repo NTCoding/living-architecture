@@ -1,5 +1,4 @@
 import { useState, type ReactElement } from 'react'
-import { ErrorNotice } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { QuestionnairePanel } from './questionnaire-panel'
 import type { QuestionnaireView } from './questionnaire-view'
@@ -50,7 +49,7 @@ export function StageQuestionnaire({
         }}
       />
       {refusal === undefined ? null : (
-        <ErrorNotice title="Your answers were not sent" message={refusal} />
+        <p className="m-0 px-8 text-[11px] text-[var(--cad-crimson-ink)]">{refusal}</p>
       )}
     </>
   )

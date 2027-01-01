@@ -42,10 +42,10 @@ describe('ExecutionBoardView', () => {
     expect(
       columns.map((column) => [column.label, ...column.runs.map((run) => run.runId)]),
     ).toStrictEqual([
-      ['Not started', 'run-410'],
+      ['Queued', 'run-410'],
       ['Implementing', 'run-409'],
-      ['AI review', 'run-412'],
-      ['Your review', 'run-411'],
+      ['AI Review', 'run-412'],
+      ['Human Review', 'run-411'],
     ])
   })
 

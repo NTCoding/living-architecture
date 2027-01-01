@@ -1,74 +1,100 @@
-import {
-  ExecutionRunReading,
-  type ExecutionRunSummary,
-  type StepTiming,
-} from '@software-factory/execution-telemetry-published-language'
+import type { StepTiming } from '@software-factory/execution-telemetry-published-language'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 
 /** @riviere-role ui-state-hook */
-export interface StepBar {
+export interface GanttSegment {
   readonly step: StepTiming
-  /** Where the bar starts, in percent of the time of all steps. */
-  readonly startPercent: number
-  readonly widthPercent: number
+  readonly growFactor: number
   readonly tone: SignalTone
-  /** What the length of the bar doesn't say. */
-  readonly note: string | undefined
 }
 
-const SECONDS_IN_AN_HOUR = 3600
+interface TickScale {
+  readonly intervalSeconds: number
+  readonly inSeconds: boolean
+}
+
+const PENDING_SHARE_PERCENT = 6
+const MEASURED_SHARE_PERCENT = 100 - PENDING_SHARE_PERCENT
 
 /** @riviere-role ui-state-hook */
 export function formatDuration(totalSeconds: number): string {
   const wholeSeconds = Math.round(totalSeconds)
-  const hours = Math.floor(wholeSeconds / SECONDS_IN_AN_HOUR)
-  const minutes = Math.floor((wholeSeconds % SECONDS_IN_AN_HOUR) / 60)
+  const minutes = Math.floor(wholeSeconds / 60)
   const seconds = wholeSeconds % 60
-  if (hours > 0) {
-    return `${String(hours)}h ${String(minutes)}m`
+  if (minutes === 0) {
+    return `${String(seconds)}s`
   }
-  return minutes === 0 ? `${String(seconds)}s` : `${String(minutes)}m ${String(seconds)}s`
+  return `${String(minutes)}m ${String(seconds).padStart(2, '0')}s`
 }
 
-const WAITING = { tone: 'amber', note: 'Waiting for you' } as const
-const DONE = { tone: 'teal', note: undefined } as const
-
-/** The factory is done with the last step when it opens the pull request for review. */
-function toneAndNoteOf(step: StepTiming, readyForReview: boolean): Pick<StepBar, 'tone' | 'note'> {
-  const reviewByPerson = readyForReview ? WAITING : DONE
-  switch (step.status) {
-    case 'suspended':
-      return WAITING
-    case 'failed':
-      return { tone: 'crimson', note: 'Failed' }
-    case 'anomaly':
-      return step.step === 'human-review' ? reviewByPerson : { tone: 'amber', note: 'Slow' }
-    case 'running':
-      return step.step === 'human-review' ? reviewByPerson : { tone: 'cobalt', note: 'Working' }
-    case 'completed':
-      return step.step === 'human-review' ? reviewByPerson : DONE
-    case 'pending':
-      return { tone: 'neutral', note: 'Not started' }
+function resolveTickScale(totalSeconds: number): TickScale {
+  if (totalSeconds <= 120) {
+    return { intervalSeconds: 30, inSeconds: true }
   }
+  if (totalSeconds <= 600) {
+    return { intervalSeconds: 120, inSeconds: false }
+  }
+  if (totalSeconds <= 1800) {
+    return { intervalSeconds: 300, inSeconds: false }
+  }
+  return { intervalSeconds: 600, inSeconds: false }
+}
+
+function formatTickLabel(seconds: number, inSeconds: boolean): string {
+  if (inSeconds) {
+    return `${String(seconds).padStart(2, '0')}s`
+  }
+  return `${String(Math.round(seconds / 60)).padStart(2, '0')}m`
 }
 
 /** @riviere-role ui-state-hook */
-export function stepBarsOf(run: ExecutionRunSummary): readonly StepBar[] {
-  const { steps } = run
-  const readyForReview = ExecutionRunReading.fromSummary(run).isReadyForReview()
-  const totalSeconds = Math.max(
-    steps.reduce((total, step) => total + step.durationSeconds, 0),
-    1,
+export function buildTimeScaleTicks(totalSeconds: number): readonly string[] {
+  const wholeSeconds = Math.round(totalSeconds)
+  if (wholeSeconds <= 0) {
+    return ['00m']
+  }
+  const scale = resolveTickScale(wholeSeconds)
+  const tickCount = Math.floor(wholeSeconds / scale.intervalSeconds)
+  const labels = Array.from({ length: tickCount + 1 }, (_unused, index) =>
+    formatTickLabel(index * scale.intervalSeconds, scale.inSeconds),
   )
-  return steps.map((step, index) => {
-    const secondsBefore = steps
-      .slice(0, index)
-      .reduce((total, earlier) => total + earlier.durationSeconds, 0)
+  const totalLabel = formatTickLabel(wholeSeconds, scale.inSeconds)
+  if (labels.includes(totalLabel)) {
+    return labels
+  }
+  return [...labels, totalLabel]
+}
+
+function resolveStepTone(step: StepTiming): SignalTone {
+  if (step.status === 'suspended') {
+    return 'amber'
+  }
+  if (step.isAnomaly) {
+    return 'crimson'
+  }
+  if (step.status === 'running') {
+    return 'cobalt'
+  }
+  if (step.status === 'completed') {
+    return 'teal'
+  }
+  return 'neutral'
+}
+
+/** @riviere-role ui-state-hook */
+export function buildGanttSegments(steps: readonly StepTiming[]): readonly GanttSegment[] {
+  const measuredSeconds = steps.reduce((total, step) => total + step.durationSeconds, 0)
+  const pendingStepCount = steps.filter((step) => step.durationSeconds === 0).length
+  const pendingShare = pendingStepCount === 0 ? 0 : PENDING_SHARE_PERCENT / pendingStepCount
+  const measuredShare = pendingStepCount === 0 ? 100 : MEASURED_SHARE_PERCENT
+  return steps.map((step) => {
+    const isMeasured = step.durationSeconds > 0 && measuredSeconds > 0
     return {
       step,
-      startPercent: (secondsBefore / totalSeconds) * 100,
-      widthPercent: (step.durationSeconds / totalSeconds) * 100,
-      ...toneAndNoteOf(step, readyForReview),
+      growFactor: isMeasured
+        ? (step.durationSeconds / measuredSeconds) * measuredShare
+        : pendingShare,
+      tone: resolveStepTone(step),
     }
   })
 }

@@ -1,10 +1,9 @@
-import {
-  ExecutionRunReading,
-  type ExecutionRunSummary,
-  type RunSettings,
+import type {
+  ExecutionRunSummary,
+  RunSettings,
 } from '@software-factory/execution-telemetry-published-language'
 import { useState, type ReactElement } from 'react'
-import { Button, ButtonLink, ErrorNotice, Panel } from '../../design-system/primitives'
+import { Button, ErrorNotice, GlassPanel } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { RunReplyPanel } from './run-reply-panel'
 import { StartRunDialog, type RunToStart } from './start-run-dialog'
@@ -23,7 +22,6 @@ function ticketOf(run: ExecutionRunSummary): RunToStart {
     number: run.issueNumber,
     title: run.title ?? run.runId,
     url: run.issueUrl,
-    earlierPullRequest: run.prNumber,
   }
 }
 
@@ -38,46 +36,39 @@ function PullRequestActions({
 }>): ReactElement {
   const subject = { number: prNumber, title: run.title ?? run.runId, url: run.prUrl }
   return (
-    <Panel>
-      <section aria-label="What you can do now" className="space-y-4">
-        <h2 className="font-head text-heading font-bold text-[var(--cad-ink)]">
-          {ExecutionRunReading.fromSummary(run).isReadyForReview()
-            ? `Pull request #${String(prNumber)} is ready for your review`
-            : `Pull request #${String(prNumber)} is open`}
-        </h2>
-        <div className="flex flex-wrap gap-3">
-          {run.prUrl === undefined ? null : (
-            <ButtonLink href={run.prUrl} variant="primary">
-              Open the pull request
-            </ButtonLink>
-          )}
+    <GlassPanel elevated>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-[var(--cad-ink)]">
+          {run.status === 'completed'
+            ? `Pull request #${String(prNumber)} is ready for you to review.`
+            : `Pull request #${String(prNumber)} is open.`}
+        </p>
+        <div className="flex flex-wrap gap-2">
           <Button
-            title="The agents respond to the open comments on GitHub and make the changes."
             onClick={() => {
               onStart({ work: 'address-feedback', ...subject })
             }}
           >
-            Let the agents address the comments
+            Address the comments
           </Button>
           <Button
-            title="The reviewers read the pull request again and comment on GitHub."
             onClick={() => {
               onStart({ work: 'review-pull-request', ...subject })
             }}
           >
-            Run the AI review again
+            Review it again
           </Button>
           <Button
-            title="The agents start again from the main branch and open another pull request."
+            title="A new run starts from the main branch and opens another pull request."
             onClick={() => {
               onStart(ticketOf(run))
             }}
           >
-            Implement the ticket again
+            Build the ticket again
           </Button>
         </div>
-      </section>
-    </Panel>
+      </div>
+    </GlassPanel>
   )
 }
 
@@ -92,16 +83,16 @@ function StoppedRunNotice({
   return (
     <ErrorNotice
       severity={failed ? 'error' : 'warning'}
-      title={failed ? 'The agents failed' : 'The agents can’t continue'}
+      title={failed ? 'This run failed' : 'This run can’t continue'}
       message={
         failed
           ? (run.failureReason ?? NO_REASON)
-          : 'An older version of the factory started this ticket. Start it again.'
+          : 'An older version of the factory started it. Start the ticket again.'
       }
       action={
         run.prNumber === undefined ? (
           <Button
-            variant="primary"
+            size="sm"
             onClick={() => {
               onStart(ticketOf(run))
             }}
@@ -112,11 +103,6 @@ function StoppedRunNotice({
       }
     />
   )
-}
-
-function isWorkedOn(run: ExecutionRunSummary): boolean {
-  const isRunning = run.status === 'queued' || run.status === 'running'
-  return isRunning && !ExecutionRunReading.fromSummary(run).isReadyForReview()
 }
 
 /**
@@ -135,13 +121,14 @@ export function RunNextStep({ run, settings }: Readonly<RunNextStepProps>): Reac
     return <RunReplyPanel run={run} wait={run.waitsFor} />
   }
   const stopped = run.status === 'failed' || run.status === 'suspended'
+  const working = run.status === 'running' || run.status === 'queued'
   return (
     <>
       {notice === undefined ? null : (
-        <ErrorNotice severity="warning" title="The agents started" message={notice} />
+        <ErrorNotice severity="warning" title="The run started" message={notice} />
       )}
       {stopped ? <StoppedRunNotice run={run} onStart={setToStart} /> : null}
-      {run.prNumber === undefined || isWorkedOn(run) ? null : (
+      {run.prNumber === undefined || working ? null : (
         <PullRequestActions run={run} prNumber={run.prNumber} onStart={setToStart} />
       )}
       {toStart === undefined ? null : (

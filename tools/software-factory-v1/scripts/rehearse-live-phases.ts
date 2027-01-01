@@ -21,7 +21,7 @@ const MISSING_DIRECTORY_TIME_BUDGET_MS = 45_000
  * The source file a row edits to prove a refresh reads the latest source, and the heading it replaces.
  * @riviere-role cli-option
  */
-export const REFRESHED_TITLE = 'All epics rehearsal refresh'
+export const REFRESHED_HEADING = 'All Epics rehearsal refresh\n'
 
 /**
  * A source edit that found nothing to replace, which means the page no longer holds the heading the
@@ -184,7 +184,7 @@ export async function phaseSourceDelivery(run: RehearsalRun): Promise<void> {
     )
     await openPage(browser.page, addressOn('source'), '/')
     const before = await textOf(browser.page)
-    const edited = original.replace('title="All epics"', `title="${REFRESHED_TITLE}"`)
+    const edited = original.replace('All Epics\n', REFRESHED_HEADING)
     if (edited === original) {
       throw new SourceEditFoundNothing(boardFile)
     }
@@ -197,13 +197,13 @@ export async function phaseSourceDelivery(run: RehearsalRun): Promise<void> {
       !address.includes(`:${String(REHEARSAL_PORTS.sourceBff)}/`)
     if (
       oneAddress &&
-      before.includes('All epics') &&
-      !before.includes(REFRESHED_TITLE) &&
-      after.includes(REFRESHED_TITLE)
+      before.includes('All Epics') &&
+      !before.includes(REFRESHED_HEADING.trim()) &&
+      after.includes(REFRESHED_HEADING.trim())
     ) {
       run.rows.pass(
         'A2',
-        `the run announced only ${pageAddress} and served the page there itself; editing the heading in epics-board-page.tsx and refreshing showed "${REFRESHED_TITLE}" with nothing restarted (run with --web-port ${String(REHEARSAL_PORTS.source)} because the fixed default 5179 is held by the director's run)`,
+        `the run announced only ${pageAddress} and served the page there itself; editing the heading in epics-board-page.tsx and refreshing showed "${REFRESHED_HEADING.trim()}" with nothing restarted (run with --web-port ${String(REHEARSAL_PORTS.source)} because the fixed default 5179 is held by the director's run)`,
       )
     } else {
       run.rows.fail(

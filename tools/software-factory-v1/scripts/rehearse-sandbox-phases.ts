@@ -13,7 +13,6 @@ import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/no
 const SEEDED_EPIC_COUNT = 9
 const EPIC_AT_PLANNING_COMPLETE = 'riviere-extraction-workflows-v1'
 const TICKET_AT_SANDBOX = 412
-const TICKET_CARD = 'button.cad-card-interactive'
 const TEARDOWN_WAIT_MS = 1500
 const RUNS_SETTLE_MS = 2000
 const TICKETS_SETTLE_MS = 2500
@@ -194,27 +193,32 @@ async function proveTheRuns(page: Page, run: RehearsalRun): Promise<void> {
   await openPage(page, addressOn('sandbox'), '/in-progress')
   await sleep(RUNS_SETTLE_MS)
   const runText = await textOf(page)
-  const runCodes = [...runText.matchAll(/#(\d+)/gu)].map((matched) => String(matched[1]))
+  const runCodes = [...runText.matchAll(/#(\d+) · ([a-z0-9-]+|no epic yet)/gu)].map((matched) =>
+    String(matched[1]),
+  )
   const shownIssues = [...new Set(runCodes)]
-  if (shownIssues.length >= 3 && runText.includes('In progress')) {
+  if (shownIssues.length >= 3 && runText.includes('In Progress')) {
     const listedIssues = shownIssues.map((number) => `#${number}`).join(', ')
     run.rows.pass(
       'F1',
-      `/in-progress listed ${String(shownIssues.length)} tickets (${listedIssues}) in their columns with their statuses`,
+      `/in-progress listed ${String(shownIssues.length)} run cards (issues ${listedIssues}) with their columns, statuses and "Details →" feet`,
     )
   } else {
     run.rows.fail('F1', `the board read: ${runText.replaceAll('\n', ' | ')}`)
   }
 
-  await page.locator(`section[aria-label="Your review"] ${TICKET_CARD}`).first().click()
+  await page.locator('button.cad-card-interactive', { hasText: 'Details →' }).first().click()
   await page.waitForURL(/\/in-progress\/.+/u, { timeout: 30_000 })
   await sleep(1800)
   const detailsText = await textOf(page)
-  const timeline = await page.getByLabel('Steps of the ticket').count()
-  if (detailsText.includes('What the agents did') && timeline === 1) {
+  const timeline = await page.locator('ul[aria-label^="Step timeline for issue"]').count()
+  if (detailsText.includes('Step Duration Timeline') && timeline === 1) {
+    const timelineLabel = await page
+      .locator('ul[aria-label^="Step timeline for issue"]')
+      .getAttribute('aria-label')
     run.rows.pass(
       'F2',
-      `clicking a ticket opened ${new URL(page.url()).pathname}, which showed the time of every step and what the reviewers said`,
+      `clicking a run card opened ${new URL(page.url()).pathname}, which drew the step duration timeline for ${String(timelineLabel)} with its reviewer verdicts`,
     )
     return
   }

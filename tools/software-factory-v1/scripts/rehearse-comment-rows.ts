@@ -3,13 +3,14 @@ import path from 'node:path'
 import type { Locator, Page } from 'playwright'
 import { addressOn } from './rehearse-addresses'
 import type { AgentLog, RehearsalAgentPrompt } from './rehearse-agent-events'
-import { COMMENTS, openPage, openThreadPlate, reloadPage, textOf } from './rehearse-browser'
+import { openPage, openThreadPlate, reloadPage, textOf } from './rehearse-browser'
 import type { RehearsalRun } from './rehearse-context'
 import { STAGES } from './rehearse-plan'
 import { sleep, waitFor } from './rehearse-processes'
 import { epicWorkspaceAt } from './rehearse-workspace'
 
 const DRAFT_EDITOR = '.ProseMirror'
+const MARGIN = 'aside[aria-label="Document margin threads"]'
 const ANSWER_WAIT_TIME_BUDGET_MS = 30_000
 const COMMENT_PROMPT_TIME_BUDGET_MS = 120_000
 const INBOX_SETTLE_MS = 900
@@ -17,7 +18,6 @@ const REPLY_SETTLE_MS = 800
 const PLATE_SETTLE_MS = 700
 const COMMENT_BODY = 'This sentence decides how the row reads. Say which round it waits on.'
 const PERSON_REPLY = 'The round is read from the questions already answered, so say it that way.'
-const INBOX_ROWS = 'ul[aria-label="Items that wait for you"] li'
 const QUOTED_SENTENCE = 'the sentence you quoted'
 const NOTHING_SELECTED = ''
 
@@ -52,17 +52,17 @@ async function proveASelectionStartsAComment(page: Page, run: RehearsalRun): Pro
   await page.keyboard.press('Shift+End')
   const selection =
     (await page.evaluate(() => window.getSelection()?.toString())) ?? NOTHING_SELECTED
-  const chip = page.getByRole('button', { name: 'Comment', exact: true })
+  const chip = page.getByRole('button', { name: 'Comment' })
   await chip.waitFor({ state: 'visible', timeout: 15_000 })
   const chipVisible = (await chip.count()) > 0
   await chip.click()
   const plate = page.locator('[data-testid="new-thread-card"]')
   await plate.waitFor({ state: 'visible', timeout: 15_000 })
   const plateText = await plate.innerText()
-  if (chipVisible && plateText.includes('New comment') && selection.length > 0) {
+  if (chipVisible && plateText.includes('NEW THREAD') && selection.length > 0) {
     run.rows.pass(
       'E6',
-      `selecting a line of the ${STAGES[1]} draft ("${selection.trim()}") raised a "Comment" button beside it, and pressing it opened a "New comment" card that quotes those words`,
+      `selecting a line of the ${STAGES[1]} draft ("${selection.trim()}") raised a "Comment" chip beside it, and pressing it opened a "NEW THREAD · § What the shape of the answer" plate quoting those words`,
     )
     return
   }
@@ -70,7 +70,7 @@ async function proveASelectionStartsAComment(page: Page, run: RehearsalRun): Pro
 }
 
 async function postTheComment(page: Page, epicSlug: string, run: RehearsalRun): Promise<string> {
-  await page.locator('textarea[aria-label="Your comment"]').fill(COMMENT_BODY)
+  await page.locator('textarea[aria-label="New comment body"]').fill(COMMENT_BODY)
   await page.getByRole('button', { name: 'Post the comment' }).click()
   const createdThread = await waitFor(
     async () => {
@@ -81,7 +81,7 @@ async function postTheComment(page: Page, epicSlug: string, run: RehearsalRun): 
     'the comment thread to be written',
   )
   await sleep(INBOX_SETTLE_MS)
-  const marginText = await page.locator(COMMENTS).innerText()
+  const marginText = await page.locator(MARGIN).innerText()
   if (marginText.includes('This sentence decides how the row reads.')) {
     run.rows.pass(
       'E7',
@@ -112,11 +112,11 @@ async function proveTheAgentReplied(
   if (threadWasAnswered(commentPrompt, threadId, agentMessage !== undefined, plate)) {
     run.rows.pass(
       'B5',
-      `the open thread ${threadId} made the waiting bridge print a comment prompt naming "### ${threadId}, on the solution-exploration document", the scripted agent answered in .agent-answer.json, threads.yml took the reply, and after a reload the card held a message of "Agent"`,
+      `the open thread ${threadId} made the waiting bridge print a comment prompt naming "### ${threadId}, on the solution-exploration document", the scripted agent answered in .agent-answer.json, threads.yml took the reply, and after a reload the plate read "Agent: …"`,
     )
     run.rows.pass(
       'E8',
-      `the agent's reply to ${threadId} appeared on its card under "Agent" and was still there after the page reloaded`,
+      `the agent's reply to ${threadId} appeared in the thread plate as "Agent: …" and was still there after the page reloaded`,
     )
     return
   }
@@ -137,7 +137,7 @@ function threadWasAnswered(
     commentPrompt.prompt.includes(`### ${threadId},`) &&
     commentPrompt.answerFile.endsWith('.agent-answer.json') &&
     replyOnEpic &&
-    plate.includes('Agent') &&
+    plate.includes('Agent:') &&
     plate.includes(QUOTED_SENTENCE)
   )
 }
@@ -145,13 +145,13 @@ function threadWasAnswered(
 async function proveTheInbox(page: Page, epicSlug: string, run: RehearsalRun): Promise<void> {
   await openPage(page, addressOn('main'), '/inbox')
   const inboxText = await textOf(page)
-  const inboxCards = await page.locator(INBOX_ROWS).count()
-  const filter = page.locator('select[aria-label="Kind of item"]')
+  const inboxCards = await page.locator('button.cad-card-interactive').count()
+  const filter = page.locator('select[aria-label="Filter by type"]')
   const filterOptions = await filter.locator('option').allInnerTexts()
-  const waitingKinds = filterOptions.filter((option) => !option.startsWith('Everything'))
+  const waitingKinds = filterOptions.filter((option) => !option.startsWith('All'))
   const chosenKind = waitingKinds[0]
   const narrowed = await narrowedBy(page, filter, chosenKind, inboxCards)
-  if (inboxText.includes('Everything that waits for you') && inboxCards > 0 && narrowed) {
+  if (inboxText.includes('Items Waiting on You') && inboxCards > 0 && narrowed) {
     run.rows.pass(
       'H1',
       `the inbox listed ${String(inboxCards)} waiting items with a type filter of ${String(waitingKinds.length)} other kinds, and choosing "${String(chosenKind)}" narrowed the list to that kind alone`,
@@ -181,7 +181,7 @@ async function narrowedBy(
   }
   await filter.selectOption({ label: chosenKind })
   await sleep(INBOX_SETTLE_MS)
-  return (await page.locator(INBOX_ROWS).count()) <= inboxCards
+  return (await page.locator('button.cad-card-interactive').count()) <= inboxCards
 }
 
 async function proveThePersonsReply(
@@ -192,9 +192,7 @@ async function proveThePersonsReply(
   run: RehearsalRun,
 ): Promise<void> {
   await openThreadPlate(page, threadId, run.log)
-  await page
-    .locator(`[data-testid="thread-card-${threadId}"] textarea[aria-label="Your reply"]`)
-    .fill(PERSON_REPLY)
+  await page.locator(`textarea[aria-label="Reply to ${threadId}"]`).fill(PERSON_REPLY)
   await page.getByRole('button', { name: 'Reply', exact: true }).first().click()
   await waitFor(
     async () => {
@@ -210,10 +208,10 @@ async function proveThePersonsReply(
   )
   await sleep(REPLY_SETTLE_MS)
   const plate = await page.locator(`[data-testid="thread-card-${threadId}"]`).innerText()
-  if (plate.includes('You') && plate.includes('so say it that way')) {
+  if (plate.includes('You:') && plate.includes('so say it that way')) {
     run.rows.pass(
       'E10',
-      `typing in "Your reply" on ${threadId} and pressing Reply put the message on its card under "You", which an independent GET of the epic also held`,
+      `typing in "Reply to ${threadId}" and pressing Reply put the message in the thread as "You: The round is read …", which an independent GET of the epic also held`,
     )
   } else {
     run.rows.fail('E10', `the thread plate read: ${plate.replaceAll('\n', ' | ')}`)
@@ -244,20 +242,20 @@ async function proveTheThreadResolves(
     'the thread to resolve',
   )
   await reloadPage(page, 1200)
-  const showResolved = page.getByRole('button', { name: /^Show \d+ resolved$/u })
+  const showResolved = page.getByRole('button', { name: /Show resolved/u })
   if ((await showResolved.count()) > 0) {
     await showResolved.first().click()
     await sleep(PLATE_SETTLE_MS)
   }
-  const margin = await page.locator(COMMENTS).innerText()
+  const margin = await page.locator(MARGIN).innerText()
   const resolvedOnDisk = readFileSync(
     path.join(run.paths.mainArtifacts, epicSlug, 'threads.yml'),
     'utf8',
   ).includes('status: resolved')
-  if (margin.includes('Resolved') && margin.includes('0 open') && resolvedOnDisk) {
+  if (margin.includes('RESOLVED') && margin.includes('0 OPEN') && resolvedOnDisk) {
     run.rows.pass(
       'E9',
-      `pressing Resolve on ${threadId} marked it resolved: the margin then read "0 open" and its card said "Resolved", and threads.yml held status: resolved`,
+      `pressing Resolve on ${threadId} marked it resolved: the margin then read "0 open" and the thread's row carried RESOLVED, and threads.yml held status: resolved`,
     )
     return
   }

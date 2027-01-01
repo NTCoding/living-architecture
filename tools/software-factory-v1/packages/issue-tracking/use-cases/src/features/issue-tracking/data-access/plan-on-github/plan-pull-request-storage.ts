@@ -87,7 +87,7 @@ export class PlanPullRequestStorage {
 function bodyFor(epicSlug: string, directories: readonly string[]): string {
   return [
     `This is the plan of the epic "${epicSlug}" as it is in the factory.`,
-    'The agents that implement its tickets read the plan on the main branch.',
+    'The agents that build its tickets read the plan on the main branch.',
     `After the merge, \`git pull\` can refuse because the factory already has these files. Run \`git add ${directories.join(' ')}\` first and pull again.`,
   ].join('\n\n')
 }

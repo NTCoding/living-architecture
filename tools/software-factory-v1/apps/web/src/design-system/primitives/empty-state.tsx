@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { Panel } from './panel'
+import { GlassPanel } from './glass-panel'
 
 /** @riviere-role ui-design-system-primitive */
 export interface EmptyStateProps {
@@ -15,12 +15,14 @@ export function EmptyState({
   action,
 }: Readonly<EmptyStateProps>): ReactElement {
   return (
-    <Panel>
-      <div className="mx-auto flex max-w-[460px] flex-col items-center gap-2 py-10 text-center">
-        <h2 className="font-head text-heading font-bold text-[var(--cad-ink)]">{title}</h2>
-        <p className="text-balance text-body text-[var(--cad-ink-2)]">{description}</p>
-        {action === undefined ? null : <div className="pt-3">{action}</div>}
+    <GlassPanel elevated padding="md">
+      <div className="flex flex-col items-start gap-2 py-4">
+        <h3 className="font-head text-[14px] font-bold text-[var(--cad-ink)]">
+          {title}
+        </h3>
+        <p className="text-[12.5px] text-[var(--cad-ink)]">{description}</p>
+        {action === undefined ? null : <div className="pt-1">{action}</div>}
       </div>
-    </Panel>
+    </GlassPanel>
   )
 }

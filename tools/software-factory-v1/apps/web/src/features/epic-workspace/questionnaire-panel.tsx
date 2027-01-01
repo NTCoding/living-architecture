@@ -1,63 +1,74 @@
 import type {
   PlanningQuestion,
   PlanningQuestionAnswer,
+  PlanningQuestionRound,
 } from '@software-factory/planning-published-language'
 import { useState, type ReactElement } from 'react'
-import { Button, DocumentSheet, TextArea } from '../../design-system/primitives'
+import { Button } from '../../design-system/primitives'
 import { QuestionDocuments } from './question-documents'
-import { questionnaireNote, type QuestionnaireView } from './questionnaire-view'
+import { questionnaireHeadline, type QuestionnaireView } from './questionnaire-view'
 
 const MINIMUM_ANSWER_ROWS = 4
 const ANSWER_LINE_LENGTH = 62
-
-type AnswerDrafts = Readonly<Record<string, string>>
 
 function answerRows(draft: string): number {
   return Math.max(MINIMUM_ANSWER_ROWS, Math.ceil(draft.length / ANSWER_LINE_LENGTH) + 1)
 }
 
-function draftOf(drafts: AnswerDrafts, questionId: string): string {
+function draftOf(drafts: Readonly<Record<string, string>>, questionId: string): string {
   return drafts[questionId] ?? ''
 }
 
-function QuestionField({
-  number,
-  question,
+function hasSentAnswer(question: PlanningQuestion): boolean {
+  return question.answer !== undefined
+}
+
+function isWaitingForAnswer(question: PlanningQuestion): boolean {
+  return question.answer === undefined
+}
+
+function countLabel(
+  questionnaire: QuestionnaireView,
+  round: PlanningQuestionRound,
+  drafts: Readonly<Record<string, string>>,
+): string {
+  const answeredCount = round.questions.filter(
+    (question) => hasSentAnswer(question) || draftOf(drafts, question.id).trim().length > 0,
+  ).length
+  return questionnaireHeadline({
+    round,
+    answeredCount,
+    needsAnotherRound: questionnaire.needsAnotherRound,
+  })
+}
+
+function AnswerField({
+  questionId,
+  label,
   draft,
   busy,
   onChange,
 }: Readonly<{
-  /** Undefined when it is the only question. */
-  readonly number: number | undefined
-  readonly question: PlanningQuestion
+  readonly questionId: string
+  readonly label: string
   readonly draft: string
   readonly busy: boolean
-  readonly onChange: (value: string) => void
+  readonly onChange: (questionId: string, value: string) => void
 }>): ReactElement {
   return (
-    <section className="space-y-3">
-      <div>
-        <h3 className="font-head text-heading leading-snug font-bold text-[var(--cad-ink)]">
-          {number === undefined ? question.question : `${String(number)}. ${question.question}`}
-        </h3>
-        {question.why === undefined ? null : (
-          <p className="mt-1 text-body text-[var(--cad-ink-2)]">{question.why}</p>
-        )}
-      </div>
-      {question.documents === undefined ? null : (
-        <QuestionDocuments documents={question.documents} />
-      )}
-      <TextArea
-        aria-label={question.question}
+    <div className="cad-read-crown-answer mt-2 px-4 py-3">
+      <textarea
+        aria-label={label}
         value={draft}
         rows={answerRows(draft)}
         disabled={busy}
         placeholder="Your answer"
         onChange={(event) => {
-          onChange(event.target.value)
+          onChange(questionId, event.target.value)
         }}
+        className="cad-read-textarea-reset cad-type-o3-answer min-h-[104px]"
       />
-    </section>
+    </div>
   )
 }
 
@@ -74,68 +85,97 @@ export function QuestionnairePanel({
   busy,
   onSendAnswers,
 }: Readonly<QuestionnairePanelProps>): ReactElement {
-  const [drafts, setDrafts] = useState<AnswerDrafts>({})
-  const openQuestions = questionnaire.currentRound.questions.filter(
-    (question) => question.answer === undefined,
-  )
-  const answeredCount = openQuestions.filter(
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
+  const round = questionnaire.currentRound
+  const waitingForAnswer = round?.questions.filter(isWaitingForAnswer) ?? []
+  const roundFilled = waitingForAnswer.every(
     (question) => draftOf(drafts, question.id).trim().length > 0,
-  ).length
+  )
 
-  const isOnlyQuestion = openQuestions.length === 1
+  function writeDraft(questionId: string, value: string): void {
+    setDrafts((current) => ({ ...current, [questionId]: value }))
+  }
 
-  async function sendAnswers(): Promise<void> {
+  async function sendRound(current: PlanningQuestionRound): Promise<void> {
+    const answers = current.questions.filter(isWaitingForAnswer).map((question) => ({
+      questionId: question.id,
+      answer: draftOf(drafts, question.id).trim(),
+    }))
     try {
-      await onSendAnswers(
-        openQuestions.map((question) => ({
-          questionId: question.id,
-          answer: draftOf(drafts, question.id).trim(),
-        })),
-      )
+      await onSendAnswers(answers)
     } catch {
       return
     }
     setDrafts({})
   }
 
+  const eyebrow = questionnaire.needsAnotherRound
+    ? 'Follow-up questions from agent'
+    : 'Stage interview · reply inline'
+
   return (
-    <DocumentSheet
-      title={questionnaire.stageLabel}
-      note={questionnaireNote({
-        questionCount: openQuestions.length,
-        needsAnotherRound: questionnaire.needsAnotherRound,
-      })}
-    >
-      <div className="space-y-9">
-        {openQuestions.map((question, index) => (
-          <QuestionField
-            key={question.id}
-            number={isOnlyQuestion ? undefined : index + 1}
-            question={question}
-            draft={draftOf(drafts, question.id)}
-            busy={busy}
-            onChange={(value) => {
-              setDrafts((current) => ({ ...current, [question.id]: value }))
-            }}
-          />
-        ))}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--cad-line)] pt-5">
-          <p className="text-body text-[var(--cad-ink-2)]">
-            {isOnlyQuestion
-              ? null
-              : `${String(answeredCount)} of ${String(openQuestions.length)} answered`}
-          </p>
-          <Button
-            variant="primary"
-            disabled={busy || answeredCount < openQuestions.length}
-            onClick={() => {
-              void sendAnswers()
-            }}
-          >
-            {isOnlyQuestion ? 'Send the answer' : 'Send the answers'}
-          </Button>
+    <div className="cad-read-crown-sheet">
+      <header className="cad-read-crown-head px-8 py-6">
+        <div className="cad-prose-measure mx-auto">
+          <div className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cad-navy-blue-ink)] uppercase">
+            {eyebrow}
+          </div>
+          <h2 className="cad-type-o3-h1 m-0 mt-2 text-[var(--cad-navy-ink)]">
+            {questionnaire.stageLabel}
+          </h2>
+          {round === undefined ? null : (
+            <p className="m-0 mt-2 font-mono text-[11px] text-[var(--cad-navy-muted-hi)]">
+              {countLabel(questionnaire, round, drafts)}
+            </p>
+          )}
         </div>
-      </div>
-    </DocumentSheet>
+      </header>
+
+      {round === undefined ? null : (
+        <div className="px-8 py-7">
+          <div className="cad-prose-measure mx-auto space-y-7">
+            {waitingForAnswer.map((question, index) => (
+              <section key={question.id} className="cad-read-crown-q-shell p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-cad bg-[var(--cad-navy)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-navy-ink)] uppercase">
+                    {`Agent · Q${String(index + 1)}`}
+                  </span>
+                  {question.why === undefined ? null : (
+                    <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+                      {question.why}
+                    </span>
+                  )}
+                </div>
+                <h3 className="cad-type-o3-q m-0 mt-2.5 text-[var(--cad-ink)]">
+                  {question.question}
+                </h3>
+                {question.documents === undefined ? null : (
+                  <QuestionDocuments documents={question.documents} />
+                )}
+                <AnswerField
+                  questionId={question.id}
+                  label={question.question}
+                  draft={draftOf(drafts, question.id)}
+                  busy={busy}
+                  onChange={writeDraft}
+                />
+              </section>
+            ))}
+            <div className="flex items-center justify-end">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={busy || !roundFilled}
+                onClick={() => {
+                  void sendRound(round)
+                }}
+              >
+                Send the answers
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

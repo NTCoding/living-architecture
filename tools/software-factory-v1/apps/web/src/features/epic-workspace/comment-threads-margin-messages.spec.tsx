@@ -37,10 +37,10 @@ describe('CommentThreadsMargin messages', () => {
     renderMargin({ threads: [thread({ messages: [message({ body: FOUR_HUNDRED_WORD_REPLY })] })] })
     await revealThread(user, 'T-01')
 
-    await user.click(screen.getByRole('button', { name: 'Show all' }))
+    await user.click(screen.getByRole('button', { name: 'Show the whole message M-01' }))
 
     expect(screen.getByTestId('thread-message-M-01')).not.toHaveClass('cad-comment-clamp-4')
-    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Show less of message M-01' })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
@@ -51,9 +51,9 @@ describe('CommentThreadsMargin messages', () => {
     stubTruncatedMessages()
     renderMargin({ threads: [thread({ messages: [message({ body: FOUR_HUNDRED_WORD_REPLY })] })] })
     await revealThread(user, 'T-01')
-    await user.click(screen.getByRole('button', { name: 'Show all' }))
+    await user.click(screen.getByRole('button', { name: 'Show the whole message M-01' }))
 
-    await user.click(screen.getByRole('button', { name: 'Show less' }))
+    await user.click(screen.getByRole('button', { name: 'Show less of message M-01' }))
 
     expect(screen.getByTestId('thread-message-M-01')).toHaveClass('cad-comment-clamp-4')
   })
@@ -64,7 +64,9 @@ describe('CommentThreadsMargin messages', () => {
 
     await revealThread(user, 'T-01')
 
-    expect(screen.queryByRole('button', { name: 'Show all' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^Show the whole message/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('wraps a two hundred character word inside the plate', async () => {

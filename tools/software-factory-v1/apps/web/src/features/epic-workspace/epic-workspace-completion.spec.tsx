@@ -14,6 +14,57 @@ const STAGE_DOCUMENTS = [
   'delivery',
 ] as const
 
+interface CardPlacement {
+  readonly rowAfterStageStrip: boolean
+  readonly rowAddsNoInsetOfItsOwn: boolean
+  readonly cardAtMeasure: boolean
+}
+
+// A card padded, centred or given a height by the row that places it moves off the top edge the
+// step above it ended on, and a card narrowed away from the column's left edge leaves the reading
+// line in the middle of empty space. Both are the row's doing rather than the card's, so both are
+// read from the row here.
+const CARD_INSET_CLASS_PREFIXES = [
+  'min-h-',
+  'max-h-',
+  'p-',
+  'px-',
+  'py-',
+  'pt-',
+  'pb-',
+  'm-',
+  'mx-',
+  'my-',
+  'mt-',
+  'mb-',
+  'justify-',
+  'items-',
+  'place-content-',
+]
+
+function addsInset(className: string): boolean {
+  return CARD_INSET_CLASS_PREFIXES.some((prefix) => className.startsWith(prefix))
+}
+
+function isRowAfterStageStrip(card: Element | null): boolean {
+  const row = card?.parentElement ?? null
+  if (row === null) {
+    return false
+  }
+  const column = row.parentElement
+  return column !== null && Array.from(column.children).indexOf(row) === 1
+}
+
+function readCardPlacement(card: Element | null): CardPlacement {
+  const row = card?.parentElement ?? null
+  const rowClasses = typeof row?.className === 'string' ? row.className.split(/\s+/) : []
+  return {
+    rowAfterStageStrip: isRowAfterStageStrip(card),
+    rowAddsNoInsetOfItsOwn: rowClasses.length > 0 && !rowClasses.some(addsInset),
+    cardAtMeasure: rowClasses.includes('cad-prose-measure'),
+  }
+}
+
 async function approveSixStagesUpToTaskCreation(client: LocalFactoryClient): Promise<void> {
   for (const docType of STAGE_DOCUMENTS) {
     const readRevision = await writeAgentDraft(client, docType)
@@ -72,9 +123,11 @@ describe('FactoryApp epic completion stage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
 
-    const summary = within(await screen.findByRole('region', { name: 'Planning is complete' }))
+    const summary = within(
+      await screen.findByRole('region', { name: 'Planning completion summary' }),
+    )
     expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
-    expect(summary.getByRole('button', { name: 'Open the tickets' })).toBeInTheDocument()
+    expect(summary.getByText('Every stage is approved.')).toBeInTheDocument()
   })
 
   it('shows no document editor on an epic whose planning is complete', async () => {
@@ -82,12 +135,13 @@ describe('FactoryApp epic completion stage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
 
-    await screen.findByRole('region', { name: 'Planning is complete' })
+    await screen.findByRole('region', { name: 'Planning completion summary' })
     expect([
       document.querySelector('[contenteditable]'),
       document.querySelector('.ProseMirror'),
+      screen.queryByText('prd.md'),
       screen.queryByRole('textbox'),
-    ]).toStrictEqual([null, null, null])
+    ]).toStrictEqual([null, null, null, null])
   })
 
   it('shows no table in the completion summary', async () => {
@@ -95,35 +149,75 @@ describe('FactoryApp epic completion stage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
 
-    const summary = await screen.findByRole('region', { name: 'Planning is complete' })
+    const summary = await screen.findByRole('region', { name: 'Planning completion summary' })
     expect(within(summary).queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it.each([
-    { stage: 'problem-definition', title: 'Problem Definition: Software Factory UX' },
-    { stage: 'solution-exploration', title: 'Solution Exploration: Software Factory UX' },
-    { stage: 'prd', title: 'PRD: Software Factory UX' },
-    { stage: 'architecture', title: 'Technical Architecture: Software Factory UX' },
-    { stage: 'dogfooding', title: 'Dogfooding Plan: Software Factory UX' },
-    { stage: 'delivery-planning', title: 'Delivery Plan: Software Factory UX' },
-  ])('opens “$title” on the $stage stage', async ({ stage, title }) => {
+  it('places a document card directly under the stage strip at the full column width', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
-      <FactoryApp client={client} initialEntries={[`/epics/software-factory-ux?stage=${stage}`]} />,
+      <FactoryApp
+        client={client}
+        initialEntries={['/epics/role-check-incremental-cache?stage=delivery-planning']}
+      />,
     )
 
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(document.querySelector('.ProseMirror')).not.toBeNull()
-    expect(screen.queryByRole('region', { name: 'Planning is complete' })).not.toBeInTheDocument()
+    await screen.findByText('delivery.md')
+    expect(readCardPlacement(document.querySelector('.cad-read-crown-sheet'))).toStrictEqual({
+      rowAfterStageStrip: true,
+      rowAddsNoInsetOfItsOwn: true,
+      cardAtMeasure: false,
+    })
   })
+
+  it('places the completion summary directly under the stage strip at the prose measure', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/epics/role-check-incremental-cache']} />)
+
+    const summary = await screen.findByRole('region', { name: 'Planning completion summary' })
+    expect(readCardPlacement(summary.closest('.cad-glass-panel'))).toStrictEqual({
+      rowAfterStageStrip: true,
+      rowAddsNoInsetOfItsOwn: true,
+      cardAtMeasure: true,
+    })
+  })
+
+  it.each([
+    { stage: 'problem-definition', fileName: 'problem-definition.md' },
+    { stage: 'solution-exploration', fileName: 'solution-exploration.md' },
+    { stage: 'prd', fileName: 'prd.md' },
+    { stage: 'architecture', fileName: 'architecture.md' },
+    { stage: 'dogfooding', fileName: 'dogfooding.md' },
+    { stage: 'delivery-planning', fileName: 'delivery.md' },
+  ])(
+    'opens $fileName instead of the completion summary on the $stage stage',
+    async ({ stage, fileName }) => {
+      const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+      render(
+        <FactoryApp
+          client={client}
+          initialEntries={[`/epics/software-factory-ux?stage=${stage}`]}
+        />,
+      )
+
+      expect(await screen.findByText(fileName)).toBeInTheDocument()
+      expect(document.querySelector('.ProseMirror')).not.toBeNull()
+      expect(
+        screen.queryByRole('region', { name: 'Planning completion summary' }),
+      ).not.toBeInTheDocument()
+    },
+  )
 
   it('shows the milestone tickets on the task creation stage', async () => {
     const client = await epicAtTaskCreation()
 
     render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
 
-    expect(await screen.findByRole('region', { name: 'M1: Foundation' })).toBeInTheDocument()
+    expect(await screen.findByText(/STAGE 7 OF 8 · TASK CREATION/)).toBeInTheDocument()
+    expect(await screen.findByText('GITHUB ISSUE TRACKER · CONNECTED')).toBeInTheDocument()
   })
 
   it('shows no completion summary on the task creation stage', async () => {
@@ -131,8 +225,10 @@ describe('FactoryApp epic completion stage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
 
-    await screen.findByRole('region', { name: 'M1: Foundation' })
-    expect(screen.queryByRole('region', { name: 'Planning is complete' })).not.toBeInTheDocument()
+    await screen.findByText('GITHUB ISSUE TRACKER · CONNECTED')
+    expect(
+      screen.queryByRole('region', { name: 'Planning completion summary' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows no document editor on the task creation stage', async () => {
@@ -140,7 +236,7 @@ describe('FactoryApp epic completion stage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
 
-    await screen.findByRole('region', { name: 'M1: Foundation' })
+    await screen.findByText('GITHUB ISSUE TRACKER · CONNECTED')
     expect(document.querySelector('.ProseMirror')).toBeNull()
   })
 
@@ -158,7 +254,7 @@ describe('FactoryApp epic completion stage', () => {
     render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
 
     await screen.findByRole('heading', { name: 'Planning is complete' })
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'APPROVE' })).not.toBeInTheDocument()
   })
 
   it('offers nothing to edit once the task creation stage is approved', async () => {
@@ -176,7 +272,8 @@ describe('FactoryApp epic completion stage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/epics/sample-epic']} />)
 
-    await screen.findByRole('region', { name: 'Planning is complete' })
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Planning completion summary' })
+    expect(screen.queryByText('GITHUB ISSUE TRACKER · CONNECTED')).not.toBeInTheDocument()
+    expect(document.getElementById('milestone-tickets')).toBeNull()
   })
 })

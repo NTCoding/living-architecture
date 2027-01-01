@@ -1,4 +1,4 @@
-import type { Locator, Page } from 'playwright'
+import type { Page } from 'playwright'
 import { FactoryE2eError } from './factory-server'
 
 const MARGIN_PLATE_AREA = '[data-plate-area="threads"]'
@@ -59,9 +59,8 @@ export async function scrollDocumentColumnToHalfway(page: Page): Promise<void> {
   await page.waitForTimeout(300)
 }
 
-/** A closed comment is one button that opens it. */
-export function closedThread(page: Page, threadId: string): Locator {
-  return page.getByTestId(`thread-card-${threadId}`).getByRole('button', { expanded: false })
+export async function clickThatGrowsTheMargin(page: Page, buttonName: string): Promise<void> {
+  await growTheMargin(page, () => page.getByRole('button', { name: buttonName }).click())
 }
 
 export async function growTheMargin(page: Page, action: () => Promise<void>): Promise<void> {
@@ -80,9 +79,10 @@ export async function growTheMargin(page: Page, action: () => Promise<void>): Pr
 }
 
 export async function elementWidths(
-  target: Locator,
+  page: Page,
+  testId: string,
 ): Promise<{ readonly clientWidth: number; readonly scrollWidth: number }> {
-  return target.evaluate((element) => ({
+  return page.getByTestId(testId).evaluate((element) => ({
     clientWidth: element.clientWidth,
     scrollWidth: element.scrollWidth,
   }))
@@ -98,8 +98,7 @@ export async function plateOffsetsFromPassages(page: Page): Promise<readonly num
         return []
       }
       const offset = plate.getBoundingClientRect().top - passage.getBoundingClientRect().top
-      // A line of text can start between two pixels.
-      return [Math.abs(offset) < 1.5 ? 0 : Math.round(offset)]
+      return [Math.round(offset)]
     }),
   )
 }

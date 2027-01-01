@@ -1,7 +1,6 @@
-import {
-  ExecutionRunReading,
-  type ExecutionRunSummary,
-  type RunSettings,
+import type {
+  ExecutionRunSummary,
+  RunSettings,
 } from '@software-factory/execution-telemetry-published-language'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 
@@ -13,22 +12,22 @@ export interface RunStatusSignal {
 
 /** @riviere-role ui-state-hook */
 export function runStatusSignal(run: ExecutionRunSummary): RunStatusSignal {
-  if (ExecutionRunReading.fromSummary(run).isReadyForReview()) {
-    return { label: 'Ready for your review', tone: 'amber' }
+  if (run.status === 'suspended') {
+    return { label: 'WAITS FOR YOU', tone: 'amber' }
+  }
+  if (run.status === 'failed') {
+    return { label: 'FAILED', tone: 'crimson' }
+  }
+  if (run.hasAnomaly) {
+    return { label: 'ANOMALY', tone: 'crimson' }
   }
   switch (run.status) {
-    case 'suspended':
-      return { label: 'Waiting for you', tone: 'amber' }
-    case 'failed':
-      return { label: 'Failed', tone: 'crimson' }
     case 'completed':
-      return { label: 'Finished', tone: 'teal' }
+      return { label: 'COMPLETED', tone: 'teal' }
     case 'running':
-      return run.hasAnomaly
-        ? { label: 'Slow step', tone: 'amber' }
-        : { label: 'Working', tone: 'cobalt' }
+      return { label: 'RUNNING', tone: 'cobalt' }
     case 'queued':
-      return { label: 'Queued', tone: 'neutral' }
+      return { label: 'QUEUED', tone: 'neutral' }
   }
 }
 

@@ -1,166 +1,175 @@
 import { useState, type ReactElement } from 'react'
 import {
-  BoardColumn,
   Button,
   CadCard,
-  CrystallisingSheet,
+  CommandBar,
+  CoordinateRuler,
   DataTable,
-  DetailList,
-  DocumentSheet,
   EmptyState,
   ErrorNotice,
-  FormField,
+  FlowNodeStrip,
+  GlassPanel,
+  LayerRail,
   MarkdownText,
   Modal,
-  Page,
-  Panel,
-  ProgressBar,
   SegmentedControl,
   StatusSignal,
-  TextArea,
-  TextInput,
-  WorkingIndicator,
 } from '../../design-system/primitives'
-
-const TABLE_COLUMNS = [
-  { id: 'name', label: 'Name' },
-  { id: 'state', label: 'State' },
-  { id: 'time', label: 'Time', numeric: true },
-]
-
-function Controls(): ReactElement {
-  const [view, setView] = useState<'list' | 'board'>('list')
-  return (
-    <Panel>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="primary">Primary</Button>
-          <Button>Secondary</Button>
-          <Button variant="ghost">Ghost</Button>
-          <Button variant="danger">Danger</Button>
-          <Button disabled>Disabled</Button>
-          <SegmentedControl
-            ariaLabel="View"
-            value={view}
-            onValueChange={setView}
-            options={[
-              { value: 'list', label: 'List' },
-              { value: 'board', label: 'Board' },
-            ]}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusSignal label="Not started" />
-          <StatusSignal tone="cobalt" label="Working" />
-          <StatusSignal tone="teal" label="Finished" />
-          <StatusSignal tone="amber" label="Waiting for you" />
-          <StatusSignal tone="crimson" label="Failed" />
-          <WorkingIndicator label="Working" />
-        </div>
-        <FormField id="sample-title" label="Title" hint="A few words are enough.">
-          <TextInput id="sample-title" placeholder="Show the tickets that wait" />
-        </FormField>
-        <FormField id="sample-summary" label="Summary">
-          <TextArea id="sample-summary" rows={3} />
-        </FormField>
-      </div>
-    </Panel>
-  )
-}
 
 /** @riviere-role ui-page */
 export function DesignSystemWorkbenchPage(): ReactElement {
+  const [segmentValue, setSegmentValue] = useState<'timelines' | 'board'>('timelines')
   const [modalOpen, setModalOpen] = useState(false)
+  const [railCollapsed, setRailCollapsed] = useState(false)
+
   return (
-    <Page
-      title="Design system"
-      description="Every part that the pages of the factory are made of."
-      actions={
-        <Button
-          variant="primary"
-          onClick={() => {
-            setModalOpen(true)
-          }}
-        >
-          Open a dialog
-        </Button>
-      }
-      details={
-        <DetailList
-          items={[
-            { label: 'Smallest text', value: '13 px' },
-            { label: 'Body text', value: '14 px' },
-          ]}
-        />
-      }
-    >
-      <Controls />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <BoardColumn title="Column with a card" emptyText="Nothing here">
-          <CadCard
-            code="EP-1"
-            title="Filters for the graph"
-            onClick={() => undefined}
-            statusLabel="Ready for your review"
-            statusTone="amber"
-            summary="People can hide the domains they don't need."
+    <section className="space-y-4" aria-label="Living CAD Design System Workbench">
+      <GlassPanel padding="sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--cad-navy)]">
+              DS // 13 PRIMITIVES
+            </span>
+            <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+              Living CAD Component Workbench
+            </h1>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setModalOpen(true)
+            }}
           >
-            <ProgressBar label="Stages approved" count="3 of 7" done={3} total={7} />
-          </CadCard>
-        </BoardColumn>
-        <BoardColumn title="Empty column" emptyText="Nothing here">
-          {[]}
-        </BoardColumn>
+            Open Modal Primitive
+          </Button>
+        </div>
+      </GlassPanel>
+
+      <GlassPanel elevated padding="md">
+        <div className="mb-2 font-mono text-[10.5px] font-semibold uppercase text-[var(--cad-ink-2)]">
+          CommandBar + CoordinateRuler + LayerRail
+        </div>
+        <div className="overflow-hidden rounded-cad border border-[var(--cad-line)]">
+          <CommandBar
+            statusPill={{
+              label: 'DEMO DATA',
+              tooltip: 'Preview pill shown only in sandbox/demo mode or when server is offline.',
+              tone: 'amber',
+            }}
+            inboxUnreadCount={4}
+            onToggleRail={() => {
+              setRailCollapsed((prev) => !prev)
+            }}
+            onOpenInbox={() => undefined}
+            onResetDemoData={() => undefined}
+          />
+          <CoordinateRuler rightLabel="PREVIEW // WORKBENCH" />
+          <div className="p-3">
+            <LayerRail
+              collapsed={railCollapsed}
+              workItems={[
+                { id: 'all', label: 'All Epics', count: 5, active: true },
+                { id: 'plan', label: 'Planning', count: 3 },
+              ]}
+              futureItems={[{ id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' }]}
+            />
+          </div>
+        </div>
+      </GlassPanel>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <CadCard
+          code="EP-15"
+          statusLabel="STAGE 3 OF 8 · PRD · REVIEW"
+          statusTone="cobalt"
+          title="Software Factory UX"
+          summary="Collaborative PRD workspace, inline threads, and Mastra execution visibility."
+          footerLeft={<StatusSignal tone="cobalt" label="2 open threads" />}
+          footerRight={<StatusSignal tone="teal" label="PRD.md · verified" />}
+        >
+          <FlowNodeStrip
+            nodes={[
+              { label: 'PROB', state: 'completed' },
+              { label: 'EXPL', state: 'completed' },
+              { label: 'PRD', state: 'active' },
+              { label: 'ARCH', state: 'pending' },
+              { label: 'DOG', state: 'pending' },
+              { label: 'DEL', state: 'pending' },
+            ]}
+          />
+        </CadCard>
+
+        <GlassPanel padding="md">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button variant="primary">Primary</Button>
+            <Button variant="secondary">Secondary</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="danger">Danger</Button>
+          </div>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <StatusSignal tone="neutral" label="QUEUED" />
+            <StatusSignal tone="cobalt" label="ACTIVE" />
+            <StatusSignal tone="teal" label="MERGED" />
+            <StatusSignal tone="amber" label="APPROVAL" />
+            <StatusSignal tone="crimson" label="ANOMALY" />
+          </div>
+          <SegmentedControl
+            ariaLabel="Execution view mode"
+            value={segmentValue}
+            onValueChange={setSegmentValue}
+            options={[
+              { value: 'timelines', label: 'TIMELINES' },
+              { value: 'board', label: 'BOARD' },
+            ]}
+          />
+        </GlassPanel>
       </div>
+
       <DataTable
-        title="Table"
-        note="1 of 2 finished"
-        columns={TABLE_COLUMNS}
+        headerLeft="MILESTONE // SAMPLE"
+        headerRight={<StatusSignal tone="teal" label="2 / 2 MERGED" />}
         rows={[
           {
-            key: 'first',
-            cells: {
-              name: 'First row',
-              state: <StatusSignal tone="teal" label="Finished" />,
-              time: '4m',
-            },
+            key: 'row-1',
+            primary: '#501 Living CAD shell and tokens',
+            secondary: <StatusSignal tone="teal" label="MERGED" />,
           },
           {
-            key: 'second',
-            cells: {
-              name: 'Second row',
-              state: <StatusSignal tone="cobalt" label="Working" />,
-              time: '12m',
-            },
+            key: 'row-2',
+            primary: '#502 Board projections and triage',
+            secondary: <StatusSignal tone="cobalt" label="RUNNING" />,
           },
         ]}
       />
+
       <ErrorNotice
+        title="409 Revision Conflict"
         severity="warning"
-        title="The factory can’t read GitHub"
-        message="The factory tries again in a minute."
+        message="Document updated on disk since your last read."
       />
-      <DocumentSheet title="A document" status={<StatusSignal tone="amber" label="Draft" />}>
+
+      <GlassPanel padding="md">
         <MarkdownText
           markdown={
-            '## Goal\n\nPeople find the domain they need.\n\n1. Open the graph.\n2. Use a **filter**.'
+            '## Plan for issue #511\n\n1. Add the behaviour to the domain model.\n2. Use it from the **command**.'
           }
         />
-      </DocumentSheet>
-      <CrystallisingSheet
-        heading="A document that the agent writes"
-        message="The agent is writing the draft"
-        sectionTitles={['Goal']}
+      </GlassPanel>
+
+      <EmptyState
+        title="No matching milestones"
+        description="Epics without GitHub milestone tickets display this calm placeholder."
       />
-      <EmptyState title="Nothing here yet" description="This is what an empty page looks like." />
+
       <Modal
         open={modalOpen}
         onOpenChange={setModalOpen}
-        title="A dialog"
-        description="It asks one thing."
+        title="Living CAD Modal Primitive"
+        description="Accessible Radix Dialog adhering to 5px geometry and calm motion."
       >
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
           <Button
+            variant="secondary"
             onClick={() => {
               setModalOpen(false)
             }}
@@ -169,6 +178,6 @@ export function DesignSystemWorkbenchPage(): ReactElement {
           </Button>
         </div>
       </Modal>
-    </Page>
+    </section>
   )
 }

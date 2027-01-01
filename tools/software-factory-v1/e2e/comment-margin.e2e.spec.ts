@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import {
-  closedThread,
+  clickThatGrowsTheMargin,
   elementWidths,
   growTheMargin,
   marginScrollerHeights,
@@ -24,23 +24,19 @@ async function resolvedPlateCounts(): Promise<readonly number[]> {
 }
 
 async function showResolvedThreads(): Promise<void> {
-  await page.getByRole('button', { name: 'Show 8 resolved' }).click()
+  await page.getByRole('button', { name: 'Show resolved (8)' }).click()
   await page.getByTestId('thread-card-T-03').waitFor({ state: 'visible' })
 }
 
-async function openThread(threadId: string): Promise<void> {
-  await closedThread(page, threadId).click()
-}
-
 async function openThreadWithAnUnbrokenWord(): Promise<void> {
-  await openThread('T-07')
+  await page.getByRole('button', { name: 'Show thread T-07' }).click()
   await page.getByTestId('thread-message-t-07-m03').waitFor({ state: 'visible' })
 }
 
 beforeEach(async () => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(`/epics/${EPIC}?doc=prd`)
-  await waitForText('17 open')
+  await waitForText('Threads (25)')
   await page.waitForTimeout(500)
 })
 
@@ -95,30 +91,24 @@ describe('Comment margin of the epic workspace', () => {
   it('keeps the height of the page when a comment thread opens', async () => {
     const before = await pageHeights(page)
 
-    await growTheMargin(page, () => openThread('T-01'))
+    await clickThatGrowsTheMargin(page, 'Show thread T-01')
 
     expect(await pageHeights(page)).toStrictEqual(before)
   })
 
   it('keeps the height of the page when a long message is shown in full', async () => {
     const before = await pageHeights(page)
-    await growTheMargin(page, () => openThread('T-04'))
+    await clickThatGrowsTheMargin(page, 'Show thread T-04')
 
-    await growTheMargin(page, () =>
-      page
-        .getByTestId('thread-card-T-04')
-        .getByRole('button', { name: 'Show all' })
-        .first()
-        .click(),
-    )
+    await clickThatGrowsTheMargin(page, 'Show the whole message t-04-m02')
 
     expect(await pageHeights(page)).toStrictEqual(before)
   })
 
   it('keeps the height of the page when a reply grows to twenty lines', async () => {
     const before = await pageHeights(page)
-    await growTheMargin(page, () => openThread('T-01'))
-    const composer = page.getByTestId('thread-card-T-01').getByLabel('Your reply')
+    await clickThatGrowsTheMargin(page, 'Show thread T-01')
+    const composer = page.getByLabel('Reply to T-01')
     await composer.click()
 
     await growTheMargin(page, () => composer.pressSequentially(TWENTY_LINES))
@@ -130,16 +120,16 @@ describe('Comment margin of the epic workspace', () => {
     expect(await resolvedPlateCounts()).toStrictEqual([0, 0, 0, 0, 0, 0, 0, 0])
   })
 
-  it('shows the resolved threads after a click on “Show 8 resolved”', async () => {
+  it('shows the resolved threads after a click on “Show resolved”', async () => {
     await showResolvedThreads()
 
     expect(await resolvedPlateCounts()).toStrictEqual([1, 1, 1, 1, 1, 1, 1, 1])
   })
 
-  it('hides the resolved threads again after a click on “Hide 8 resolved”', async () => {
+  it('hides the resolved threads again after a click on “Hide resolved”', async () => {
     await showResolvedThreads()
 
-    await page.getByRole('button', { name: 'Hide 8 resolved' }).click()
+    await page.getByRole('button', { name: 'Hide resolved (8)' }).click()
     await page.getByTestId('thread-card-T-03').waitFor({ state: 'detached' })
 
     expect(await resolvedPlateCounts()).toStrictEqual([0, 0, 0, 0, 0, 0, 0, 0])
@@ -148,7 +138,7 @@ describe('Comment margin of the epic workspace', () => {
   it('wraps an unbroken word of 200 characters inside the plate', async () => {
     await openThreadWithAnUnbrokenWord()
 
-    const widths = await elementWidths(page.getByTestId('thread-message-t-07-m03'))
+    const widths = await elementWidths(page, 'thread-message-t-07-m03')
 
     expect(await page.getByTestId('thread-message-t-07-m03').innerText()).toMatch(UNBROKEN_WORD)
     expect(widths.scrollWidth).toBe(widths.clientWidth)
@@ -157,11 +147,10 @@ describe('Comment margin of the epic workspace', () => {
   it('wraps an unbroken word of 200 characters inside the full-size thread', async () => {
     await openThreadWithAnUnbrokenWord()
 
-    await page.getByRole('button', { name: 'Open in full size' }).click()
-    const message = page.getByRole('dialog').getByTestId('thread-message-t-07-m03')
-    await message.waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Open T-07 full size' }).click()
+    await page.getByTestId('full-thread-message-t-07-m03').waitFor({ state: 'visible' })
 
-    const widths = await elementWidths(message)
+    const widths = await elementWidths(page, 'full-thread-message-t-07-m03')
     expect(widths.scrollWidth).toBe(widths.clientWidth)
   })
 

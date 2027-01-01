@@ -9,11 +9,8 @@ import { useState, type ReactElement, type SyntheticEvent } from 'react'
 import {
   Button,
   ErrorNotice,
-  FormField,
-  LoadingState,
+  GlassPanel,
   MarkdownText,
-  Panel,
-  TextArea,
   WorkingIndicator,
 } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
@@ -29,8 +26,8 @@ type WrittenReplyKind = Extract<RunReplyKind, 'change' | 'answer'>
 const HEADINGS: Readonly<Record<RunWaitKind, string>> = {
   plan: 'Do you approve this plan?',
   responses: 'Do you approve these responses?',
-  question: 'The agents have a question for you',
-  stopped: 'The agents stopped before they were done',
+  question: 'The factory has a question',
+  stopped: 'The factory stopped before it was done',
 }
 
 const WRITTEN_REPLY_WORDS: Readonly<
@@ -49,7 +46,7 @@ function WrittenReplyForm({
   readonly kind: WrittenReplyKind
   readonly sending: boolean
   readonly onSend: (text: string) => void
-  readonly onCancel: (() => void) | undefined
+  readonly onCancel: () => void
 }>): ReactElement {
   const [text, setText] = useState('')
   const fieldId = `run-reply-${kind}`
@@ -60,26 +57,26 @@ function WrittenReplyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <FormField id={fieldId} label={WRITTEN_REPLY_WORDS[kind].label}>
-        <TextArea
-          id={fieldId}
-          rows={4}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value)
-          }}
-        />
-      </FormField>
-      <div className="flex gap-3">
+    <form onSubmit={handleSubmit} className="space-y-2">
+      <label htmlFor={fieldId} className="block text-[13px] font-semibold text-[var(--cad-ink)]">
+        {WRITTEN_REPLY_WORDS[kind].label}
+      </label>
+      <textarea
+        id={fieldId}
+        rows={4}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+        }}
+        className="w-full rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2 text-[13px] text-[var(--cad-ink)]"
+      />
+      <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={sending || text.trim().length === 0}>
           {sending ? 'Sending…' : 'Send'}
         </Button>
-        {onCancel === undefined ? null : (
-          <Button variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
+        <Button variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
       </div>
     </form>
   )
@@ -131,16 +128,17 @@ function ReplyButton({
  */
 export function RunReplyPanel({ run, wait }: Readonly<RunReplyPanelProps>): ReactElement {
   const { client, notifyMutation } = useFactoryRuntime()
-  // A question has one reply, so its text field is there from the start.
-  const onlyReply = wait.replies.length === 1 ? wait.replies[0] : undefined
-  const firstForm = onlyReply === 'answer' ? onlyReply : undefined
-  const [writing, setWriting] = useState<WrittenReplyKind | undefined>(firstForm)
+  const [writing, setWriting] = useState<WrittenReplyKind | undefined>(undefined)
   const [sending, setSending] = useState(false)
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
   const [repliedAt, setRepliedAt] = useState<string | undefined>(undefined)
 
   if (repliedAt === run.updatedAt) {
-    return <LoadingState label="The agents continue with your reply" />
+    return (
+      <GlassPanel elevated>
+        <WorkingIndicator label="The factory works with your reply" />
+      </GlassPanel>
+    )
   }
 
   async function send(reply: RunReply): Promise<void> {
@@ -150,7 +148,7 @@ export function RunReplyPanel({ run, wait }: Readonly<RunReplyPanelProps>): Reac
       const { number, runId, version } = wait
       await client.replyToRun({ seen: { number, runId, version }, reply })
       setRepliedAt(run.updatedAt)
-      setWriting(firstForm)
+      setWriting(undefined)
       notifyMutation()
     } catch (error) {
       setRefusal(error instanceof Error ? error.message : 'The factory gave no reason.')
@@ -160,55 +158,41 @@ export function RunReplyPanel({ run, wait }: Readonly<RunReplyPanelProps>): Reac
   }
 
   return (
-    <Panel padding="none">
-      <section aria-label="Waiting for your reply">
-        <h2 className="border-b border-[var(--cad-line)] px-5 py-4 font-head text-heading font-bold text-[var(--cad-ink)]">
+    <GlassPanel elevated>
+      <section aria-label="Waiting for your reply" className="space-y-3">
+        <h2 className="font-head text-[16px] font-bold text-[var(--cad-ink)]">
           {HEADINGS[wait.kind]}
         </h2>
-        <div className="max-w-[calc(75ch+40px)] px-5 py-5">
+        <div className="cad-paper-surface px-5 py-4">
           <MarkdownText markdown={wait.text} />
         </div>
-        <div className="sticky bottom-0 space-y-3 rounded-b-cad border-t border-[var(--cad-line)] bg-white px-5 py-4">
-          {refusal === undefined ? null : (
-            <ErrorNotice
-              title="Your reply was not sent"
-              message={refusal}
-              action={
-                <Button size="sm" onClick={notifyMutation}>
-                  Load the ticket again
-                </Button>
-              }
-            />
-          )}
-          {writing === undefined ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {wait.replies.map((kind) => (
-                <ReplyButton
-                  key={kind}
-                  kind={kind}
-                  sending={sending}
-                  onReply={(reply) => void send(reply)}
-                  onWrite={setWriting}
-                />
-              ))}
-              {sending ? <WorkingIndicator label="Sending" /> : null}
-            </div>
-          ) : (
-            <WrittenReplyForm
-              kind={writing}
-              sending={sending}
-              onSend={(text) => void send({ kind: writing, text })}
-              onCancel={
-                firstForm === undefined
-                  ? () => {
-                      setWriting(undefined)
-                    }
-                  : undefined
-              }
-            />
-          )}
-        </div>
+        {refusal === undefined ? null : (
+          <ErrorNotice title="Your reply was not sent" message={refusal} />
+        )}
+        {writing === undefined ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {wait.replies.map((kind) => (
+              <ReplyButton
+                key={kind}
+                kind={kind}
+                sending={sending}
+                onReply={(reply) => void send(reply)}
+                onWrite={setWriting}
+              />
+            ))}
+            {sending ? <WorkingIndicator label="Sending" /> : null}
+          </div>
+        ) : (
+          <WrittenReplyForm
+            kind={writing}
+            sending={sending}
+            onSend={(text) => void send({ kind: writing, text })}
+            onCancel={() => {
+              setWriting(undefined)
+            }}
+          />
+        )}
       </section>
-    </Panel>
+    </GlassPanel>
   )
 }

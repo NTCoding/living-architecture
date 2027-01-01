@@ -85,7 +85,7 @@ describe('TicketsToBuild', () => {
         issueUrl: 'https://github.com/o/r/issues/502',
         epicSlug: 'phase-13',
         deliverableCode: 'D1.2',
-        waitsFor: ['#501'],
+        waitsFor: ['D1.1'],
         readiness: 'blocked',
         takenBy: [],
         recommended: false,
@@ -136,7 +136,7 @@ describe('TicketsToBuild', () => {
     expect(tickets.at(-1)).toMatchObject({
       issueNumber: 501,
       readiness: 'taken',
-      takenBy: ['octocat', 'pull request #612'],
+      takenBy: ['octocat', 'PR #612'],
     })
   })
 

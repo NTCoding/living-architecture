@@ -3,36 +3,36 @@ import rawTokens from './tokens.json'
 /** @riviere-role ui-design-system-token */
 export interface LivingCadTokens {
   readonly radiusPx: number
-  readonly commentWidthPx: number
+  readonly gridMinorPx: number
+  readonly gridMajorPx: number
+  readonly commandBarHeightPx: number
+  readonly rulerHeightPx: number
+  readonly railWidthPx: number
   readonly proseMeasurePx: number
-  /** The value of every CSS variable that the pages take from the design tokens. */
   readonly cssVariables: Readonly<Record<string, string>>
 }
 
 /** @riviere-role ui-design-system-token */
 export const LIVING_CAD_TOKENS: LivingCadTokens = {
   radiusPx: 5,
-  commentWidthPx: 320,
+  gridMinorPx: 21,
+  gridMajorPx: 84,
+  commandBarHeightPx: 48,
+  rulerHeightPx: 22,
+  railWidthPx: 204,
   proseMeasurePx: 680,
   cssVariables: {
-    '--cad-navy': rawTokens.livingCad.color.command.navy.$value,
-    '--cad-navy-elevated': rawTokens.livingCad.color.command.elevated.$value,
-    '--cad-navy-border': rawTokens.livingCad.color.command.border.$value,
-    '--cad-navy-fg': rawTokens.livingCad.color.command.foreground.$value,
-    '--cad-navy-muted': rawTokens.livingCad.color.command.muted.$value,
-    '--cad-paper': rawTokens.livingCad.color.canvas.paper.$value,
-    '--cad-column': rawTokens.livingCad.color.canvas.column.$value,
-    '--cad-surface': rawTokens.livingCad.color.surface.white.$value,
-    '--cad-ink': rawTokens.livingCad.color.ink.primary.$value,
-    '--cad-ink-2': rawTokens.livingCad.color.ink.secondary.$value,
-    '--cad-ink-3': rawTokens.livingCad.color.ink.muted.$value,
-    '--cad-line': rawTokens.livingCad.color.ink.line.$value,
-    '--cad-line-soft': rawTokens.livingCad.color.ink.lineSoft.$value,
-    '--cad-blue': rawTokens.livingCad.color.signal.cobalt.$value,
-    '--cad-cyan': rawTokens.livingCad.color.signal.cyan.$value,
-    '--cad-teal': rawTokens.livingCad.color.signal.teal.$value,
-    '--cad-amber': rawTokens.livingCad.color.signal.amber.$value,
-    '--cad-crimson': rawTokens.livingCad.color.signal.crimson.$value,
+    navy: rawTokens.livingCad.color.command.navy.$value,
+    navyElevated: rawTokens.livingCad.color.command.elevated.$value,
+    navyBorder: rawTokens.livingCad.color.command.border.$value,
+    paper: rawTokens.livingCad.color.canvas.paper.$value,
+    inkPrimary: rawTokens.livingCad.color.ink.primary.$value,
+    inkSecondary: rawTokens.livingCad.color.ink.secondary.$value,
+    inkMuted: rawTokens.livingCad.color.ink.muted.$value,
+    cobalt: rawTokens.livingCad.color.signal.cobalt.$value,
+    teal: rawTokens.livingCad.color.signal.teal.$value,
+    amber: rawTokens.livingCad.color.signal.amber.$value,
+    crimson: rawTokens.livingCad.color.signal.crimson.$value,
   },
 }
 

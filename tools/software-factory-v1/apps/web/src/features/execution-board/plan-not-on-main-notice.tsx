@@ -42,7 +42,7 @@ export function PlanNotOnMainNotice({
       action={
         <a
           href={`/epics/${epicSlug}`}
-          className="shrink-0 text-body font-medium text-[var(--cad-blue-ink)] underline"
+          className="shrink-0 text-[12.5px] text-[var(--cad-blue-ink)] underline"
         >
           Open the epic
         </a>

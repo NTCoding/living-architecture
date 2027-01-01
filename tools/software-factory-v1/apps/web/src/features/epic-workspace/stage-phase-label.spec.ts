@@ -1,9 +1,6 @@
-import type {
-  PlanningStagePhase,
-  PlanningStageRailRow,
-} from '@software-factory/planning-published-language'
+import type { PlanningStageRailRow } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { rowForGateBar, stageSignal } from './stage-phase-label'
+import { phaseLabel, stagePhaseLabel } from './stage-phase-label'
 
 function railRow(overrides: Partial<PlanningStageRailRow>): PlanningStageRailRow {
   return {
@@ -17,83 +14,69 @@ function railRow(overrides: Partial<PlanningStageRailRow>): PlanningStageRailRow
   }
 }
 
-const AGENT_IS_THERE = { agentIsAbsent: false, hasResult: false }
-const WAITS_FOR_ANSWERS: PlanningStagePhase = {
-  status: 'preparing',
-  preparation: 'questionnaire',
-  waitingOn: 'you',
-}
-const AGENT_WRITES_DRAFT: PlanningStagePhase = {
-  status: 'preparing',
-  preparation: 'first-draft',
-  waitingOn: 'agent',
-}
+const TASK_CREATION_ROW = railRow({
+  stage: 'task-creation',
+  ordinal: 7,
+  label: 'Task creation',
+  documentType: undefined,
+})
 
-describe('stageSignal', () => {
-  it.each([
-    { phase: WAITS_FOR_ANSWERS, label: 'Questions for you' },
-    { phase: { status: 'drafting' } as const, label: 'Ready for your review' },
-  ])('returns $label in amber, because it is the turn of the person', ({ phase, label }) => {
-    expect(stageSignal(railRow({ phase }), AGENT_IS_THERE)).toStrictEqual({ label, tone: 'amber' })
+const PLANNING_COMPLETE_ROW = railRow({
+  stage: 'planning-complete',
+  ordinal: 8,
+  label: 'Planning complete',
+  documentType: undefined,
+  phase: undefined,
+})
+
+describe('stagePhaseLabel', () => {
+  it('returns REVIEW for a stage with a finished draft', () => {
+    expect(stagePhaseLabel(railRow({ phase: { status: 'drafting' } }))).toBe('REVIEW')
   })
 
-  it.each([
-    { preparation: 'questionnaire', label: 'Agent writes questions' },
-    { preparation: 'first-draft', label: 'Agent writes the draft' },
-    { preparation: 'github-issues', label: 'Agent opens the tickets' },
-  ] as const)('returns $label while the agent works on it', ({ preparation, label }) => {
-    const row = railRow({ phase: { status: 'preparing', preparation, waitingOn: 'agent' } })
-
-    expect(stageSignal(row, AGENT_IS_THERE)).toStrictEqual({ label, tone: 'cobalt' })
-  })
-
-  it('returns Waiting for an agent when the agent has the next move and is absent', () => {
+  it('returns QUESTIONS for a stage that waits for the answers of the reader', () => {
     expect(
-      stageSignal(railRow({ phase: AGENT_WRITES_DRAFT }), {
-        agentIsAbsent: true,
-        hasResult: false,
-      }),
-    ).toStrictEqual({ label: 'Waiting for an agent', tone: 'amber' })
+      stagePhaseLabel(
+        railRow({
+          phase: { status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' },
+        }),
+      ),
+    ).toBe('QUESTIONS')
   })
 
-  it('returns Approved for a complete stage', () => {
-    expect(stageSignal(railRow({ state: 'complete' }), AGENT_IS_THERE)).toStrictEqual({
-      label: 'Approved',
-      tone: 'teal',
-    })
+  it('returns undefined for a drafting stage that writes no document', () => {
+    expect(stagePhaseLabel({ ...TASK_CREATION_ROW, phase: { status: 'drafting' } })).toBeUndefined()
   })
 
-  it('returns Finished for the last stage once the epic is in it', () => {
-    const row = railRow({ stage: 'planning-complete', label: 'Planning complete' })
-
-    expect(stageSignal(row, AGENT_IS_THERE)).toStrictEqual({ label: 'Finished', tone: 'teal' })
+  it('returns undefined for the last stage', () => {
+    expect(stagePhaseLabel(PLANNING_COMPLETE_ROW)).toBeUndefined()
   })
 
-  it.each([
-    { hasResult: false, label: 'Not started' },
-    { hasResult: true, label: 'Not approved yet' },
-  ])('returns $label for a locked stage when hasResult is $hasResult', ({ hasResult, label }) => {
-    expect(
-      stageSignal(railRow({ state: 'locked' }), { agentIsAbsent: false, hasResult }),
-    ).toStrictEqual({ label, tone: 'neutral' })
+  it('returns undefined for a stage without a phase', () => {
+    expect(stagePhaseLabel(railRow({ phase: undefined }))).toBeUndefined()
   })
 })
 
-describe('rowForGateBar', () => {
-  it('returns undefined while the stage waits for an absent agent', () => {
-    expect(rowForGateBar(railRow({ phase: AGENT_WRITES_DRAFT }), true)).toBeUndefined()
+describe('phaseLabel', () => {
+  it('returns QUESTIONS while the questionnaire waits for the reader', () => {
+    expect(
+      phaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'you' }),
+    ).toBe('QUESTIONS')
   })
 
-  it.each([
-    { moment: 'the agent is there', phase: AGENT_WRITES_DRAFT, agentIsAbsent: false },
-    { moment: 'the stage waits for the person', phase: WAITS_FOR_ANSWERS, agentIsAbsent: true },
-  ])('returns the stage when $moment', ({ phase, agentIsAbsent }) => {
-    const row = railRow({ phase })
-
-    expect(rowForGateBar(row, agentIsAbsent)).toBe(row)
+  it('returns PREPARING while the agent prepares the questionnaire', () => {
+    expect(
+      phaseLabel({ status: 'preparing', preparation: 'questionnaire', waitingOn: 'agent' }),
+    ).toBe('PREPARING')
   })
 
-  it('returns undefined when no stage is selected', () => {
-    expect(rowForGateBar(undefined, false)).toBeUndefined()
+  it('returns DRAFTING while the agent prepares the first draft', () => {
+    expect(
+      phaseLabel({ status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' }),
+    ).toBe('DRAFTING')
+  })
+
+  it('returns REVIEW once the draft is written', () => {
+    expect(phaseLabel({ status: 'drafting' })).toBe('REVIEW')
   })
 })

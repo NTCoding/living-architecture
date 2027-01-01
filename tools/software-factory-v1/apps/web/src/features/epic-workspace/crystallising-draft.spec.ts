@@ -66,21 +66,23 @@ const AGENT_WRITING_FIRST_DRAFT = railRow('current', {
 })
 
 describe('resolveCrystallisingDraft', () => {
-  it('describes that the agent writes your questions, without the sections of the document', () => {
+  it('says the agent is composing your questions while it prepares the questionnaire', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
       activeDocument: ARCHITECTURE_DOCUMENT,
     })
 
     expect(draft).toStrictEqual({
-      heading: 'Architecture',
-      sectionTitles: [],
-      message: 'The agent is writing your questions',
+      heading: 'Technical Architecture',
+      subLabel: 'Composing your questions',
+      signalLabel: 'PREPARING',
+      sectionTitles: ['Scope', 'Ownership and boundaries', 'Confirmations', 'Consequences'],
+      message: 'The agent is composing your questions.',
       waitingWork: 'The agent writes your questions next.',
     })
   })
 
-  it('describes that the agent writes the draft while it prepares the first draft', () => {
+  it('says the agent is writing the draft while it prepares the first draft', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_FIRST_DRAFT,
       activeDocument: undefined,
@@ -88,24 +90,12 @@ describe('resolveCrystallisingDraft', () => {
 
     expect(draft).toStrictEqual({
       heading: 'Architecture',
+      subLabel: 'Composing the first draft',
+      signalLabel: 'DRAFTING',
       sectionTitles: [],
-      message: 'The agent is writing the draft',
+      message: 'The agent is writing the draft.',
       waitingWork: 'The agent writes the draft next.',
     })
-  })
-
-  it('returns the first 4 section titles of the document that the agent writes again', () => {
-    const draft = resolveCrystallisingDraft({
-      row: AGENT_WRITING_FIRST_DRAFT,
-      activeDocument: ARCHITECTURE_DOCUMENT,
-    })
-
-    expect(draft?.sectionTitles).toStrictEqual([
-      'Scope',
-      'Ownership and boundaries',
-      'Confirmations',
-      'Consequences',
-    ])
   })
 
   it('returns undefined while the questionnaire waits for the reader', () => {
@@ -170,7 +160,7 @@ describe('resolveCrystallisingDraft', () => {
 
   it('leaves a heading inside a code sample out of the section titles', () => {
     const draft = resolveCrystallisingDraft({
-      row: AGENT_WRITING_FIRST_DRAFT,
+      row: AGENT_WRITING_ANSWERS,
       activeDocument: {
         ...ARCHITECTURE_DOCUMENT,
         markdown: '## Scope\n\n```md\n## Not a section, a code sample\n```',
@@ -182,7 +172,7 @@ describe('resolveCrystallisingDraft', () => {
 
   it('leaves a heading that has no words out of the section titles', () => {
     const draft = resolveCrystallisingDraft({
-      row: AGENT_WRITING_FIRST_DRAFT,
+      row: AGENT_WRITING_ANSWERS,
       activeDocument: {
         ...ARCHITECTURE_DOCUMENT,
         markdown: '# Title only\n\n##\n\n##   \n\n## One real section',
@@ -194,7 +184,7 @@ describe('resolveCrystallisingDraft', () => {
 
   it('returns no section titles while the document is empty', () => {
     const draft = resolveCrystallisingDraft({
-      row: AGENT_WRITING_FIRST_DRAFT,
+      row: AGENT_WRITING_ANSWERS,
       activeDocument: { ...ARCHITECTURE_DOCUMENT, markdown: '' },
     })
 

@@ -6,7 +6,6 @@ import {
   stubBox,
   stubPlateHeights,
   stubWorkspaceSeat,
-  revealThread,
 } from './__fixtures__/workspace-dom-fixtures'
 import { renderMargin, thread } from './__fixtures__/comment-thread-margin-fixtures'
 
@@ -19,7 +18,7 @@ describe('CommentThreadsMargin selected thread', () => {
 
     margin.rerenderSelectedThread('T-01')
 
-    expect(seat.requests).toStrictEqual([{ top: 800, behavior: 'smooth' }])
+    expect(seat.requests).toStrictEqual([{ top: 788, behavior: 'smooth' }])
   })
 
   it('leaves the seat alone when the selected plate is already in front of the reader', () => {
@@ -36,31 +35,28 @@ describe('CommentThreadsMargin selected thread', () => {
   it('calls onRevealPassage with the thread whose passage the reader asks for', async () => {
     const user = userEvent.setup()
     const margin = renderMargin({})
-    await revealThread(user, 'T-01')
 
-    await user.click(screen.getByRole('button', { name: 'Show the passage' }))
+    await user.click(screen.getByRole('button', { name: 'Show the passage for T-01' }))
 
     expect(margin.onRevealPassage).toHaveBeenCalledWith('T-01')
   })
 
-  it('offers no Show the passage button on a thread whose passage is gone', async () => {
-    const user = userEvent.setup()
+  it('offers no Show the passage button on a thread whose passage is gone', () => {
     renderMargin({ threads: [thread({ anchorState: 'detached' })] })
-    await revealThread(user, 'T-01')
 
-    expect(screen.queryByRole('button', { name: 'Show the passage' })).toBeNull()
-    expect(screen.getByText('Passage changed')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show the passage for T-01' })).toBeNull()
+    expect(screen.getByText('PASSAGE CHANGED')).toBeInTheDocument()
   })
 
   it('keeps a thread folded once the reader folded it while it stays selected', async () => {
     const user = userEvent.setup()
     const margin = renderMargin({})
     margin.rerenderSelectedThread('T-01')
-    await user.click(screen.getByRole('button', { name: 'Close the comment' }))
+    await user.click(screen.getByRole('button', { name: 'Hide thread T-01' }))
 
     margin.rerenderSelectedThread('T-01')
 
-    expect(screen.queryByLabelText('Your reply')).toBeNull()
+    expect(screen.queryByLabelText('Reply to T-01')).toBeNull()
   })
 
   it('marks no thread as active when the selected thread belongs to another document', () => {

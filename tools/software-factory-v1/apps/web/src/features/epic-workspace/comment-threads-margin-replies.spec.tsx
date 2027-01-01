@@ -20,7 +20,7 @@ describe('CommentThreadsMargin replies', () => {
     const handlers = renderMargin({})
     await revealThread(user, 'T-01')
 
-    await user.type(screen.getByLabelText('Your reply'), 'Ruler ticks confirmed.')
+    await user.type(screen.getByLabelText('Reply to T-01'), 'Ruler ticks confirmed.')
     await user.click(screen.getByRole('button', { name: 'Reply' }))
 
     expect(handlers.onReplyThread).toHaveBeenCalledWith('T-01', 'Ruler ticks confirmed.')
@@ -31,7 +31,7 @@ describe('CommentThreadsMargin replies', () => {
     const handlers = renderMargin({ busy: true })
 
     await revealThread(user, 'T-01')
-    await user.type(screen.getByLabelText('Your reply'), 'Dropped while busy.')
+    await user.type(screen.getByLabelText('Reply to T-01'), 'Dropped while busy.')
     await user.click(screen.getByRole('button', { name: 'Reply' }))
 
     expect(handlers.onReplyThread).not.toHaveBeenCalled()
@@ -42,7 +42,7 @@ describe('CommentThreadsMargin replies', () => {
     const handlers = renderMargin({})
 
     await revealThread(user, 'T-01')
-    await user.click(screen.getByLabelText('Your reply'))
+    await user.click(screen.getByLabelText('Reply to T-01'))
     await user.keyboard('{Alt>}{Enter}{/Alt}')
 
     expect(handlers.onReplyThread).not.toHaveBeenCalled()
@@ -62,10 +62,7 @@ describe('CommentThreadsMargin replies', () => {
     const handlers = renderMargin({})
     await openFullThread(user, 'T-01')
 
-    await user.type(
-      within(screen.getByRole('dialog')).getByLabelText('Your reply'),
-      'Answered in the modal.',
-    )
+    await user.type(screen.getByLabelText('Reply to T-01 full size'), 'Answered in the modal.')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reply' }))
 
     expect(handlers.onReplyThread).toHaveBeenCalledWith('T-01', 'Answered in the modal.')
@@ -77,7 +74,7 @@ describe('CommentThreadsMargin replies', () => {
 
     await revealThread(user, 'T-01')
 
-    const composer = screen.getByLabelText('Your reply')
+    const composer = screen.getByLabelText('Reply to T-01')
     expect(composer.tagName).toBe('TEXTAREA')
     expect(composer).toHaveClass('cad-comment-composer')
   })
@@ -86,7 +83,7 @@ describe('CommentThreadsMargin replies', () => {
     const user = userEvent.setup()
     const handlers = renderMargin({})
     await revealThread(user, 'T-01')
-    const composer = screen.getByLabelText('Your reply')
+    const composer = screen.getByLabelText('Reply to T-01')
 
     await user.type(composer, 'Outer ring{Enter}inner reticle')
 
@@ -101,7 +98,7 @@ describe('CommentThreadsMargin replies', () => {
       const handlers = renderMargin({})
 
       await revealThread(user, 'T-01')
-      const composer = screen.getByLabelText('Your reply')
+      const composer = screen.getByLabelText('Reply to T-01')
       await user.click(composer)
       await user.type(composer, 'Outer ring{Enter}inner reticle')
       await user.keyboard(keystroke)
@@ -115,7 +112,7 @@ describe('CommentThreadsMargin replies', () => {
     const handlers = renderMargin({})
 
     await openFullThread(user, 'T-01')
-    const composer = within(screen.getByRole('dialog')).getByLabelText('Your reply')
+    const composer = screen.getByLabelText('Reply to T-01 full size')
     await user.click(composer)
     await user.type(composer, 'Answered in the modal.')
     await user.keyboard('{Alt>}{Enter}{/Alt}')

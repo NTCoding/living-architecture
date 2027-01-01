@@ -7,14 +7,13 @@ const { page, pageErrors, open, waitForText, close } = await openFactoryPage('ep
 
 async function openPrd(): Promise<void> {
   await open(`/epics/${EPIC}?doc=prd`)
-  await waitForText('Planning complete')
+  await waitForText('Stages (8)')
 }
 
 async function stageSignalColour(): Promise<string> {
   const colour = await page.evaluate(() => {
-    const bar = document.querySelector('[aria-label="What to do in this stage"]')
-    const signal = [...(bar?.querySelectorAll('span') ?? [])].find(
-      (element) => element.innerText.trim() === 'Ready for your review',
+    const signal = [...document.querySelectorAll('span')].find((element) =>
+      /^STAGE \d+ OF \d+ · /.test(element.innerText.trim()),
     )
     return signal === undefined ? null : getComputedStyle(signal).color
   })
@@ -53,35 +52,39 @@ afterAll(async () => {
 })
 
 describe('Epic workspace', () => {
-  it('shows the title of the epic above its eight stages', async () => {
+  it('shows the epic code above its eight stages', async () => {
     await open(`/epics/${EPIC}`)
-    await waitForText('Planning complete')
 
-    expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('Software Factory UX')
-    expect(await page.getByLabel('Planning stages').getByRole('listitem').count()).toBe(8)
+    expect(await waitForText('Stages (8)')).toContain('EP-15')
   })
 
-  it('shows the tickets of each milestone after a click on the Ticket creation stage', async () => {
+  it('shows no issue tracker before the Task creation stage is selected', async () => {
     await open(`/epics/${EPIC}`)
-    await waitForText('Planning complete')
 
-    await page.getByRole('listitem').filter({ hasText: 'Ticket creation' }).click()
-
-    expect(await waitForText('of 2 merged')).toContain('#503')
+    expect(await waitForText('Software Factory UX')).not.toContain('GITHUB ISSUE TRACKER')
   })
 
-  it('offers a menu with the other epics', async () => {
+  it('shows the milestone tickets after a click on the Task creation stage', async () => {
+    await open(`/epics/${EPIC}`)
+    await waitForText('Stages (8)')
+
+    await page.getByRole('listitem').filter({ hasText: 'Task creation' }).click()
+
+    expect(await waitForText('M1 ·')).toContain('GITHUB ISSUE TRACKER')
+  })
+
+  it('offers a menu on the epic code', async () => {
     await openPrd()
 
-    expect(
-      await page.getByRole('button', { name: 'Switch epic' }).getAttribute('aria-haspopup'),
-    ).toBe('menu')
+    expect(await page.getByRole('button', { name: 'EP-15' }).getAttribute('aria-haspopup')).toBe(
+      'menu',
+    )
   })
 
-  it('says at the top that no agent is connected', async () => {
+  it('says that the agent is synced', async () => {
     await openPrd()
 
-    expect(await page.getByText('Planning agent not connected').count()).toBe(1)
+    expect(await page.getByRole('button', { name: 'Agent synced' }).count()).toBe(1)
   })
 
   it('shows no save button, because the document saves itself', async () => {
@@ -94,7 +97,7 @@ describe('Epic workspace', () => {
   it('shows the stage signal in the amber ink of the design system', async () => {
     await openPrd()
 
-    expect(await stageSignalColour()).toBe(await designTokenColour('--cad-amber-ink-deep'))
+    expect(await stageSignalColour()).toBe(await designTokenColour('--cad-amber-ink'))
   })
 
   it('keeps words together when the person types on after an autosave', async () => {
@@ -113,7 +116,7 @@ describe('Epic workspace', () => {
     await page.locator('.ProseMirror p').first().click()
     const saved = documentSaved()
     await page.keyboard.type('Gamma')
-    await page.getByRole('button', { name: 'All epics' }).click()
+    await page.getByRole('button', { name: /All Epics/ }).click()
     await saved
 
     await openPrd()

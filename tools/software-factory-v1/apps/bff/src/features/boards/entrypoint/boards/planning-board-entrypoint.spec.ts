@@ -1,12 +1,7 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import {
-  createBoardEntrypointInput,
-  EPIC,
-  failingListEpics,
-  listEpicsOf,
-} from './__fixtures__/board-entrypoint-input'
+import { createBoardEntrypointInput, failingListEpics } from './__fixtures__/board-entrypoint-input'
 import { createPlanningBoardEntrypoint } from './entrypoint'
 
 const planningBoardResponseSchema = z.object({
@@ -16,10 +11,10 @@ const planningBoardResponseSchema = z.object({
 
 describe('createPlanningBoardEntrypoint', () => {
   it('serves the epics in the requested grouping', async () => {
-    const input = createBoardEntrypointInput({
-      listEpics: listEpicsOf([{ ...EPIC, stage: 'task-creation' }]),
-    })
-    const app = new Hono().get('/board', createPlanningBoardEntrypoint(input))
+    const app = new Hono().get(
+      '/board',
+      createPlanningBoardEntrypoint(createBoardEntrypointInput()),
+    )
 
     const response = await app.request('/board?grouping=stage-by-stage')
 

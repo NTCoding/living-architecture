@@ -20,17 +20,19 @@ export function DraftConflictNotice({
         title="Your edit was not saved"
         message={message}
         action={
-          <div className="flex shrink-0 items-center gap-3">
-            <Button size="sm" onClick={onCopyDraft}>
-              Copy your text
-            </Button>
+          <div className="flex shrink-0 items-center gap-2">
             <Button
+              type="button"
               size="sm"
+              variant="secondary"
               onClick={() => {
                 void onReloadLatest()
               }}
             >
-              Load the latest version
+              Reload Latest
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={onCopyDraft}>
+              Copy Your Draft
             </Button>
           </div>
         }

@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Locator, type Page } from 'playwright'
+import { chromium, type Browser, type Page } from 'playwright'
 import { sleep } from './rehearse-processes'
 import type { RehearsalLog } from './rehearse-tally'
 
@@ -30,43 +30,45 @@ export async function openRehearsalBrowser(): Promise<RehearsalBrowser> {
 }
 
 /**
- * One of the eight stages, as the list of stages on the page shows it.
+ * What the stage bar says the page is at: which stage of the eight, and its label.
  */
-export interface SelectedStage {
+export interface StageLabel {
   readonly ordinal: number
+  readonly count: number
   readonly label: string
 }
 
-/** The stages in the order in which the page lists them. */
-export const STAGE_LABELS = [
-  'Problem definition',
-  'Solution exploration',
+const STAGE_LABELS = [
+  'PROBLEM DEFINITION',
+  'SOLUTION EXPLORATION',
   'PRD',
-  'Architecture',
-  'Dogfooding',
-  'Delivery planning',
-  'Ticket creation',
-  'Planning complete',
+  'ARCHITECTURE',
+  'DOGFOODING',
+  'DELIVERY PLANNING',
+  'TASK CREATION',
+  'PLANNING COMPLETE',
 ]
 
-/** The list of stages beside the document of an epic. */
-export const STAGE_RAIL = '[aria-label="Planning stages"]'
-
-/** The comments beside the document of an epic. */
-export const COMMENTS = 'aside[aria-label="Comments on the document"]'
+const STAGE_BAR = /STAGE (\d+) OF (\d+) · ([A-Z ]+)/u
 
 /**
- * The stage that the page shows, read from the list of stages rather than from the epic, so a row
- * about the page is proven by the page.
+ * The stage the page says it is at, read from the stage bar rather than from the epic, so a row about
+ * the bar is proven by the bar.
  */
-export async function selectedStageOf(page: Page): Promise<SelectedStage | undefined> {
-  const rows = page.locator(`${STAGE_RAIL} li`)
-  const marks = await rows.evaluateAll((items) =>
-    items.map((item) => item.querySelector('[aria-current="page"]') !== null),
-  )
-  const index = marks.indexOf(true)
-  const label = STAGE_LABELS[index]
-  return label === undefined ? undefined : { ordinal: index + 1, label }
+export function stageLabelText(text: string): StageLabel | undefined {
+  const matched = STAGE_BAR.exec(text)
+  if (matched === null) {
+    return undefined
+  }
+  const spoken = String(matched[3])
+  const label = STAGE_LABELS.filter((candidate) => spoken.startsWith(candidate)).sort(
+    (earlier, later) => later.length - earlier.length,
+  )[0]
+  return {
+    ordinal: Number(matched[1]),
+    count: Number(matched[2]),
+    label: label ?? spoken.trim(),
+  }
 }
 
 /**
@@ -95,22 +97,14 @@ export async function textOf(page: Page): Promise<string> {
 }
 
 /**
- * What the top of the page says about the planning agent, or nothing when it says nothing.
+ * What the agent pill in the page header says, or nothing when the header draws no pill.
  */
 export async function agentPillOf(page: Page): Promise<string | undefined> {
-  const pill = page
-    .locator('header')
-    .getByText(/^Planning agent/u)
-    .first()
+  const pill = page.locator('header [aria-label^="AGENT"]').first()
   if ((await pill.count()) === 0) {
     return undefined
   }
   return (await pill.innerText()).trim()
-}
-
-/** The tab that takes the place of the comments while they are closed. */
-export function closedCommentsTab(page: Page): Locator {
-  return page.getByRole('button', { name: /^(?:Comments|\d+ open comments?)$/u, expanded: false })
 }
 
 /**
@@ -122,22 +116,22 @@ export async function openThreadPlate(
   threadId: string,
   log: RehearsalLog,
 ): Promise<boolean> {
-  const commentsTab = closedCommentsTab(page)
+  const commentsTab = page.getByRole('button', { name: 'Comments', exact: true })
   if ((await commentsTab.count()) > 0) {
     await commentsTab.click()
     await sleep(PLATE_PAUSE_MS)
   }
-  const plate = page.locator(`[data-testid="thread-card-${threadId}"]`)
-  const show = plate.getByRole('button', { expanded: false })
+  const show = page.getByRole('button', { name: `Show thread ${threadId}` })
   if ((await show.count()) > 0) {
     await show.click()
     await sleep(PAGE_PAUSE_MS)
     return true
   }
+  const plate = page.locator(`[data-testid="thread-card-${threadId}"]`)
   if ((await plate.count()) > 0) {
     return true
   }
-  const margin = page.locator(COMMENTS)
+  const margin = page.locator('aside[aria-label="Document margin threads"]')
   const marginText =
     (await margin.count()) > 0 ? await margin.innerText() : '(the margin is not drawn)'
   log.say(`  could not open ${threadId}; the margin read: ${marginText.replaceAll('\n', ' | ')}`)

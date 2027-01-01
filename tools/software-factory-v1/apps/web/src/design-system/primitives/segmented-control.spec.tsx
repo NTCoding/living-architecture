@@ -4,22 +4,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { SegmentedControl } from './index'
 
 describe('SegmentedControl', () => {
-  it('calls onValueChange with the value of the segment the person presses', async () => {
+  it('calls onValueChange with the value of the segment the reader presses', async () => {
     const user = userEvent.setup()
     const onSegmentChange = vi.fn()
     render(
       <SegmentedControl
         ariaLabel="Grouping"
         options={[
-          { value: 'a', label: 'Board' },
-          { value: 'b', label: 'List' },
+          { value: 'a', label: '5 GROUPED' },
+          { value: 'b', label: '10 STAGES' },
         ]}
         value="a"
         onValueChange={onSegmentChange}
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: 'List' }))
+    await user.click(screen.getByRole('button', { name: '10 STAGES' }))
 
     expect(onSegmentChange).toHaveBeenCalledWith('b')
   })

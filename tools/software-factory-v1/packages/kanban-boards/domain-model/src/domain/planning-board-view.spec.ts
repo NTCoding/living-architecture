@@ -33,11 +33,11 @@ describe('PlanningBoardView', () => {
       ['PRD', 'prd'],
       ['Architecture', 'architecture'],
       ['Delivery', 'dogfooding', 'delivery-planning'],
-      ['Tickets', 'task-creation'],
+      ['Tasks', 'task-creation'],
     ])
   })
 
-  it('has 1 column for each stage with work in the stage-by-stage grouping', () => {
+  it('has 1 column for each stage in the stage-by-stage grouping', () => {
     const { columns } = PlanningBoardView.fromEpics(
       EPIC_IN_EACH_STAGE,
       'stage-by-stage',
@@ -46,13 +46,14 @@ describe('PlanningBoardView', () => {
     expect(
       columns.map((column) => [column.label, ...column.cards.map((card) => card.slug)]),
     ).toStrictEqual([
-      ['1. Problem definition', 'problem-definition'],
-      ['2. Solution exploration', 'solution-exploration'],
-      ['3. PRD', 'prd'],
-      ['4. Architecture', 'architecture'],
-      ['5. Dogfooding', 'dogfooding'],
-      ['6. Delivery planning', 'delivery-planning'],
-      ['7. Ticket creation', 'task-creation'],
+      ['01 Problem', 'problem-definition'],
+      ['02 Exploration', 'solution-exploration'],
+      ['03 PRD', 'prd'],
+      ['04 Architecture', 'architecture'],
+      ['05 Dogfooding', 'dogfooding'],
+      ['06 Delivery Plan', 'delivery-planning'],
+      ['07 Task Creation', 'task-creation'],
+      ['08 Planning Complete', 'planning-complete'],
     ])
   })
 

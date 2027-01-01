@@ -1,9 +1,4 @@
-import {
-  PLANNING_REQUESTS,
-  PLANNING_STAGES,
-  type PlanningRequest,
-  type PlanningStage,
-} from '@software-factory/planning-published-language'
+import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import { z } from 'zod'
 
 /** @riviere-role published-language-enumeration */
@@ -20,14 +15,12 @@ export interface AllEpicsCard {
   readonly summary: string
   readonly column: AllEpicsColumn
   readonly stage: PlanningStage
-  /** What the current stage needs from the person, if anything. */
-  readonly request?: PlanningRequest | undefined
   readonly openThreadCount: number
   readonly mergedTicketCount: number
   readonly totalTicketCount: number
   readonly activeRunCount: number
-  /** The tickets that can't go on without the person. */
-  readonly waitingTicketCount: number
+  readonly hasAnomaly: boolean
+  readonly anomalyLabel?: string | undefined
   readonly updatedAt: string
 }
 
@@ -47,12 +40,12 @@ const allEpicsCardSchema = z.object({
   summary: z.string(),
   column: z.enum(ALL_EPICS_COLUMNS),
   stage: z.enum(PLANNING_STAGES),
-  request: z.enum(PLANNING_REQUESTS).optional(),
   openThreadCount: z.number().int().nonnegative(),
   mergedTicketCount: z.number().int().nonnegative(),
   totalTicketCount: z.number().int().nonnegative(),
   activeRunCount: z.number().int().nonnegative(),
-  waitingTicketCount: z.number().int().nonnegative(),
+  hasAnomaly: z.boolean(),
+  anomalyLabel: z.string().optional(),
   updatedAt: z.string().min(1),
 })
 

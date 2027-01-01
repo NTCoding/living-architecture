@@ -6,23 +6,23 @@ import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 
 describe('DesignSystemWorkbenchPage', () => {
-  it('opens the dialog when the person presses Open a dialog', async () => {
+  it('opens the modal when the reader presses Open Modal Primitive', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/__design-system']} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Open a dialog' }))
+    await user.click(await screen.findByRole('button', { name: 'Open Modal Primitive' }))
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  it('closes the modal when the person presses Close', async () => {
+  it('closes the modal when the reader presses Close modal', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/__design-system']} />)
-    await user.click(await screen.findByRole('button', { name: 'Open a dialog' }))
+    await user.click(await screen.findByRole('button', { name: 'Open Modal Primitive' }))
 
-    await user.click(await screen.findByText('Close'))
+    await user.click(await screen.findByRole('button', { name: 'Close modal' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -31,9 +31,9 @@ describe('DesignSystemWorkbenchPage', () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/__design-system']} />)
-    await user.click(await screen.findByRole('button', { name: 'Open a dialog' }))
+    await user.click(await screen.findByRole('button', { name: 'Open Modal Primitive' }))
 
-    await user.click(await screen.findByText('Close'))
+    await user.click(await screen.findByRole('button', { name: 'Close modal' }))
 
     expect(screen.getAllByRole('button', { name: /^Planning/ })[0]).toBeInTheDocument()
   })

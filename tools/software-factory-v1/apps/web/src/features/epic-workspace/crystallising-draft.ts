@@ -1,11 +1,12 @@
-import {
-  PLANNING_DOCUMENT_NAMES,
-  type PlanningDocumentSnapshot,
-  type PlanningPreparation,
-  type PlanningStageRailRow,
+import type {
+  PlanningDocumentSnapshot,
+  PlanningPreparation,
+  PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
 import { resolveAgentPreparing } from './agent-preparing'
 import { readDocumentHeadings } from './document-outline'
+import { planningDocumentLabel } from './planning-document-labels'
+import { phaseLabel } from './stage-phase-label'
 
 interface CrystallisingDraftInput {
   readonly row: PlanningStageRailRow | undefined
@@ -17,9 +18,14 @@ const SECTION_TITLE_LEVELS: readonly number[] = [2, 3]
 
 type DocumentPreparation = Exclude<PlanningPreparation, 'github-issues'>
 
+const PREPARING_SUB_LABELS: Readonly<Record<DocumentPreparation, string>> = {
+  questionnaire: 'Composing your questions',
+  'first-draft': 'Composing the first draft',
+}
+
 const PREPARING_MESSAGES: Readonly<Record<DocumentPreparation, string>> = {
-  questionnaire: 'The agent is writing your questions',
-  'first-draft': 'The agent is writing the draft',
+  questionnaire: 'The agent is composing your questions.',
+  'first-draft': 'The agent is writing the draft.',
 }
 
 const WAITING_WORK: Readonly<Record<DocumentPreparation, string>> = {
@@ -42,6 +48,8 @@ function asHeading(documentLabel: string): string {
 /** @riviere-role ui-state-hook */
 export interface CrystallisingDraft {
   readonly heading: string
+  readonly subLabel: string
+  readonly signalLabel: string
   readonly sectionTitles: readonly string[]
   readonly message: string
   /** Shown in place of the message while no agent is connected. */
@@ -60,12 +68,14 @@ export function resolveCrystallisingDraft(
   if (preparing.preparation === 'github-issues') {
     return undefined
   }
+  const signalLabel = phaseLabel(preparing)
   return {
-    heading: asHeading(PLANNING_DOCUMENT_NAMES[documentType]),
-    sectionTitles:
-      preparing.preparation === 'questionnaire'
-        ? []
-        : sectionTitlesOf(input.activeDocument?.markdown),
+    heading: input.activeDocument?.title ?? asHeading(planningDocumentLabel(documentType)),
+    subLabel: PREPARING_SUB_LABELS[preparing.preparation],
+    // The capsule over the card names the stage's phase in the same word the strip and the rail
+    // use, so the three of them cannot say the agent is drafting while the stage says preparing.
+    signalLabel,
+    sectionTitles: sectionTitlesOf(input.activeDocument?.markdown),
     message: PREPARING_MESSAGES[preparing.preparation],
     waitingWork: WAITING_WORK[preparing.preparation],
   }

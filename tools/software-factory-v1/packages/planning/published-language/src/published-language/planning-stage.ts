@@ -16,21 +16,6 @@ export const PLANNING_STAGES = [
 /** @riviere-role published-language-enumeration-type */
 export type PlanningStage = (typeof PLANNING_STAGES)[number]
 
-/**
- * What a person calls each stage.
- * @riviere-role published-language-enumeration
- */
-export const PLANNING_STAGE_NAMES: Readonly<Record<PlanningStage, string>> = {
-  'problem-definition': 'Problem definition',
-  'solution-exploration': 'Solution exploration',
-  prd: 'PRD',
-  architecture: 'Architecture',
-  dogfooding: 'Dogfooding',
-  'delivery-planning': 'Delivery planning',
-  'task-creation': 'Ticket creation',
-  'planning-complete': 'Planning complete',
-}
-
 /** @riviere-role published-language-enumeration */
 export const PLANNING_STAGE_RAIL_STATES = ['complete', 'current', 'locked'] as const
 

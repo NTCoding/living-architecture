@@ -7,13 +7,13 @@ import { FactoryApp } from '../../shell/app'
 
 class MissingQuestionnaireCardError extends Error {
   constructor() {
-    super('Expected the questionnaire to be in a document sheet.')
+    super('Expected the questionnaire to sit in the Option 3 Deep Navy Crown sheet.')
     this.name = 'MissingQuestionnaireCardError'
   }
 }
 
 function requireQuestionnaireCard(heading: HTMLElement | null): HTMLElement {
-  const card = heading?.closest('.cad-sheet')
+  const card = heading?.closest('.cad-read-crown-sheet')
   if (!(card instanceof HTMLElement)) {
     throw new MissingQuestionnaireCardError()
   }
@@ -36,7 +36,7 @@ async function sendEveryAnswer(user: UserEvent, card: HTMLElement): Promise<void
 }
 
 describe('FactoryApp stage questionnaire card', () => {
-  it('offers Send the answers inside the sheet of the stage', async () => {
+  it('offers Send the answers inside the Deep Navy Crown sheet', async () => {
     const card = await openQuestionnaireCard()
 
     expect(card).toContainElement(screen.getByRole('button', { name: 'Send the answers' }))
@@ -48,29 +48,31 @@ describe('FactoryApp stage questionnaire card', () => {
     expect(within(card).getAllByRole('textbox')).toHaveLength(3)
   })
 
-  it('counts the answers that the person has written', async () => {
+  it('counts the questions in a paragraph rather than a heading', async () => {
     const card = await openQuestionnaireCard()
 
-    expect(within(card).getByText('0 of 3 answered')).toBeInTheDocument()
+    expect(within(card).getByText(/^\d+ questions · \d+ answered$/u).tagName).toBe('P')
   })
 
-  it('asks for a review once the person sent every answer', async () => {
+  it('moves the stage to REVIEW once the reader sent every answer', async () => {
     const user = userEvent.setup()
     const card = await openQuestionnaireCard()
 
     await sendEveryAnswer(user, card)
 
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
-    expect(screen.getAllByText('Ready for your review')).not.toHaveLength(0)
+    expect(
+      await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · REVIEW'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('REVIEW')).toBeInTheDocument()
   })
 
-  it('offers no Send the answers button once the person sent every answer', async () => {
+  it('offers no Send the answers button once the reader sent every answer', async () => {
     const user = userEvent.setup()
     const card = await openQuestionnaireCard()
 
     await sendEveryAnswer(user, card)
 
-    await screen.findByRole('button', { name: 'Approve' })
+    await screen.findByText('STAGE 1 OF 8 · PROBLEM DEFINITION · REVIEW')
     expect(screen.queryByRole('button', { name: 'Send the answers' })).not.toBeInTheDocument()
   })
 })

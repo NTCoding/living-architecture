@@ -5,6 +5,9 @@ import type { FactoryRuntimeReport } from '../../runtime/factory-client'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { subscribedFactoryClient } from '../../shell/__fixtures__/subscribed-factory-client'
 import { FactoryApp } from '../../shell/app'
+import { absentAgentIn } from './absent-agent'
+
+const NOW = Date.parse('2026-12-31T14:00:00.000Z')
 
 function openStageThatWaitsForTheAgent(
   report: Omit<FactoryRuntimeReport, 'environment' | 'readOnly'>,
@@ -25,9 +28,9 @@ describe('a stage that waits for the agent', () => {
     openStageThatWaitsForTheAgent({ agentMode: 'connected', agentLastSeenAt: null })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No agent is connectedThe agent writes your questions next. Start your agent in this repository and write to it: “Connect to the factory”. It then begins by itself.',
+      'No agent is connectedThe agent writes your questions next. Start your agent in this repository and tell it to connect to the factory. It begins by itself.',
     )
-    expect(screen.queryByText('The agent is writing your questions')).not.toBeInTheDocument()
+    expect(screen.queryByText('The agent is composing your questions.')).not.toBeInTheDocument()
   })
 
   it('shows when the agent was last here once it has been away for long', async () => {
@@ -62,7 +65,7 @@ describe('a stage that waits for the agent', () => {
     await vi.advanceTimersByTimeAsync(12_000)
     vi.useRealTimers()
 
-    expect(await screen.findByText('The agent is writing your questions')).toBeInTheDocument()
+    expect(await screen.findByText('The agent is composing your questions.')).toBeInTheDocument()
   })
 
   it('shows the work of an agent that looked for work a moment ago', async () => {
@@ -71,7 +74,60 @@ describe('a stage that waits for the agent', () => {
       agentLastSeenAt: new Date().toISOString(),
     })
 
-    expect(await screen.findByText('The agent is writing your questions')).toBeInTheDocument()
+    expect(await screen.findByText('The agent is composing your questions.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('absentAgentIn', () => {
+  it('counts pi as present, because the run starts it for each job', () => {
+    expect(
+      absentAgentIn(
+        {
+          report: {
+            environment: 'sandbox',
+            readOnly: false,
+            agentMode: 'pi',
+            agentLastSeenAt: null,
+          },
+          readAt: NOW,
+        },
+        'prd',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('counts an agent as present for half an hour after it took a job', () => {
+    expect(
+      absentAgentIn(
+        {
+          report: {
+            environment: 'repository',
+            readOnly: false,
+            agentMode: 'connected',
+            agentLastSeenAt: '2026-12-31T13:30:00.000Z',
+          },
+          readAt: NOW,
+        },
+        'prd',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('counts an agent as present for an hour in the architecture stage', () => {
+    expect(
+      absentAgentIn(
+        {
+          report: {
+            environment: 'repository',
+            readOnly: false,
+            agentMode: 'connected',
+            agentLastSeenAt: '2026-12-31T13:00:00.000Z',
+          },
+          readAt: NOW,
+        },
+        'architecture',
+      ),
+    ).toBeUndefined()
   })
 })

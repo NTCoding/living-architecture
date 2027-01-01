@@ -7,31 +7,31 @@ import type {
 } from '@software-factory/planning-published-language'
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { useFactoryRuntime } from '../../runtime/factory-context'
-import { absentAgentIn } from '../../runtime/absent-agent'
 import { useRuntimeReport } from '../../runtime/use-runtime-report'
 import type {
   FactoryEpicWorkspaceData,
   FactoryMilestoneTicketsData,
 } from '../../runtime/factory-client'
 import { CommentThreadsMargin } from './comment-threads-margin'
+import { absentAgentIn } from './absent-agent'
 import { resolveCrystallisingDraft } from './crystallising-draft'
 import { resolveAnsweredProposals } from './answered-proposals'
 import { EpicCompletionSummary } from './epic-completion-summary'
-import { CollapsibleStageRail } from './collapsible-stage-rail'
+import { EpicStageRail } from './epic-stage-rail'
 import { StageGateBar } from './stage-gate-bar'
-import { rowForGateBar } from './stage-phase-label'
 import { StageQuestionnaire } from './stage-questionnaire'
 import { StageWaitingForAgent } from './stage-waiting-for-agent'
 import { renderActiveDocumentColumn } from './render-active-document-column'
 import type { DocumentSaveState } from './planning-doc-editor'
 import { resolveQuestionnaireView } from './questionnaire-view'
 import { IssueCreationNotice } from './issue-creation-notice'
-import { hasTickets, MilestoneTicketsPanel } from './milestone-tickets-panel'
+import { MilestoneTicketsPanel } from './milestone-tickets-panel'
+import { PlanOnGitHubOption } from './plan-on-github-option'
 import { marginFitsRow } from './margin-seat'
 import { arePlateMeasurementsEqual, revealInWorkspaceSeat } from './passage-alignment'
 import { resolveDocumentDiscussion } from './document-discussion'
 import { resolveDocumentSyncState } from './document-sync-state'
-import { ClosedCommentsTab } from './closed-comments-tab'
+import { PanelEdgeTab } from './panel-edge-tab'
 import { RefusedActionNotice } from './refused-action-notice'
 import type { SavePlanningDraft } from './use-planning-draft'
 import { useRefusableAction } from './use-refusable-action'
@@ -85,6 +85,7 @@ export function EpicStageDocsPanel({
 }: Readonly<EpicStageDocsPanelProps>): ReactElement {
   const { client } = useFactoryRuntime()
   const runtimeReading = useRuntimeReport()
+  const [railOpen, setRailOpen] = useState(true)
   const [threadsOpen, setThreadsOpen] = useState(true)
   const [showResolved, setShowResolved] = useState(false)
   const [draftAnchor, setDraftAnchor] = useState<TextPassageAnchor | undefined>(undefined)
@@ -95,9 +96,6 @@ export function EpicStageDocsPanel({
   const rowWidth = useElementWidth(rowElement)
   const epicSlug = workspace.epic.slug
   const shipped = workspace.epic.archiveState === 'shipped'
-  const isLastStage = selectedRailRow?.ordinal === workspace.stageRail.length
-  const agentIsAbsent = absentAgentIn(runtimeReading, selectedRailRow?.stage) !== undefined
-  const gateRow = isLastStage ? undefined : rowForGateBar(selectedRailRow, agentIsAbsent)
   const moves = useStageMoves({
     epicSlug,
     row: selectedRailRow,
@@ -126,11 +124,14 @@ export function EpicStageDocsPanel({
     hasUnnotifiedEdits,
     workspace,
     selectedRailRow,
-    agentIsAbsent,
   })
+  const stageLabel =
+    selectedRailRow === undefined
+      ? activeDocType.toUpperCase()
+      : `Stage ${String(selectedRailRow.ordinal).padStart(2, '0')} · ${selectedRailRow.label}`
+
   useEffect(() => {
     setHasUnnotifiedEdits(false)
-    setDraftAnchor(undefined)
   }, [epicSlug, activeDocType])
 
   useEffect(() => {
@@ -201,20 +202,16 @@ export function EpicStageDocsPanel({
   }
 
   function renderStageBody(): ReactElement {
-    if (isLastStage) {
+    if (selectedRailRow?.ordinal === workspace.stageRail.length) {
       return (
         <EpicCompletionSummary
           epicSlug={epicSlug}
-          openStageCount={
-            workspace.stageRail.filter((row) => row.state !== 'complete' && row !== selectedRailRow)
-              .length
-          }
-          tickets={milestones}
           shipped={shipped}
           busy={busy}
           onShip={() => {
             void moves.ship()
           }}
+          planOnGitHub={<PlanOnGitHubOption epicSlug={epicSlug} />}
         />
       )
     }
@@ -227,11 +224,7 @@ export function EpicStageDocsPanel({
             threads={workspace.threads}
             absentAgent={absentAgentIn(runtimeReading, selectedRailRow.stage)}
           />
-          <MilestoneTicketsPanel
-            data={milestones}
-            loading={milestonesLoading}
-            canImplement={selectedRailRow.state === 'complete'}
-          />
+          <MilestoneTicketsPanel data={milestones} loading={milestonesLoading} />
         </>
       )
     }
@@ -257,15 +250,14 @@ export function EpicStageDocsPanel({
       )
     }
     return renderActiveDocumentColumn(activeDocument, {
+      stageLabel,
       syncState,
       inlineThreads: discussion.passageThreads,
       agentEdits: workspace.agentEdits,
       selectedThreadId,
-      draftAnchor,
-      stageLabel: selectedRailRow?.label ?? workspace.epic.title,
-      epicTitle: workspace.epic.title,
       saveState,
       conflictMessage,
+      expanded: !threadsOpen,
       onNotifyAgent: handleNotifyAgent,
       onPassageTopsChange: handlePassageTopsChange,
       onRevisionShown: moves.onRevisionShown,
@@ -295,27 +287,23 @@ export function EpicStageDocsPanel({
 
   async function markThreadRead(threadId: string): Promise<void> {
     try {
-      await client.markCommentThreadRead({ epicSlug, threadId })
-      await reloadWorkspace()
+      await runBusyAction(async () => {
+        await client.markCommentThreadRead({ epicSlug, threadId })
+      })
     } catch (error) {
       console.info('The comment stays unread.', threadId, error)
     }
   }
 
-  function renderCommentMargin(): ReactElement | null {
-    const documentIsShown =
-      selectedRailRow?.documentType !== undefined &&
-      activeDocument !== undefined &&
-      questionnaire === undefined &&
-      crystallisingDraft === undefined
-    if (!documentIsShown) {
-      return null
+  function renderCommentMargin(): ReactElement {
+    if (selectedRailRow?.documentType === undefined) {
+      return <div aria-hidden="true" className="cad-comment-margin-column" />
     }
     if (!threadsOpen) {
       return (
-        <ClosedCommentsTab
-          openCommentCount={openCommentCount}
-          onOpen={() => {
+        <PanelEdgeTab
+          panelLabel="Comments"
+          onClick={() => {
             setThreadsOpen(true)
           }}
         />
@@ -364,55 +352,58 @@ export function EpicStageDocsPanel({
   }
 
   return (
-    <div ref={setRowElement} data-workspace-row="" className="cad-workspace-row">
-      <CollapsibleStageRail
-        rows={workspace.stageRail}
-        threads={workspace.threads}
-        agentIsAbsent={agentIsAbsent}
-        selectedStage={selectedRailRow?.stage}
-        onSelectStage={onSelectStage}
-      />
+    <div
+      ref={setRowElement}
+      data-workspace-row=""
+      data-margin-open={threadsOpen ? 'true' : 'false'}
+      className="cad-workspace-row grid gap-3"
+    >
+      <div className="col-start-1 self-start">
+        {railOpen ? (
+          <EpicStageRail
+            rows={workspace.stageRail}
+            threads={workspace.threads}
+            selectedStage={selectedRailRow?.stage}
+            onSelectStage={onSelectStage}
+            onCollapse={() => {
+              setRailOpen(false)
+            }}
+          />
+        ) : (
+          <PanelEdgeTab
+            panelLabel="Stages"
+            onClick={() => {
+              setRailOpen(true)
+            }}
+          />
+        )}
+      </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {gateRow === undefined ? null : (
+      <div className="col-start-3 flex min-w-0 flex-col gap-2">
+        {selectedRailRow === undefined ? null : (
           <div className="cad-gate-bar-seat">
             <StageGateBar
-              row={gateRow}
+              row={selectedRailRow}
+              stageCount={workspace.stageRail.length}
               openCommentCount={openCommentCount}
               busy={busy}
               saveState={saveState}
+              errorMessage={moves.refusal}
               shipped={shipped}
-              onShowComments={
-                threadsOpen
-                  ? undefined
-                  : () => {
-                      setThreadsOpen(true)
-                    }
-              }
-              agentIsAbsent={agentIsAbsent}
-              hasResult={
-                gateRow.stage === TICKET_CREATION_STAGE
-                  ? hasTickets(milestones)
-                  : activeDocument !== undefined
-              }
               onApprove={() => {
                 void moves.approve()
               }}
               onReturn={() => {
-                void moves.returnTo(gateRow.stage)
+                void moves.returnTo(selectedRailRow.stage)
               }}
             />
           </div>
         )}
-        <RefusedActionNotice
-          title={isLastStage ? 'The epic is not marked as shipped' : 'The stage did not change'}
-          refusal={moves.refusal}
-        />
-        <RefusedActionNotice title="Your change was not applied" refusal={actionRefusal} />
+        <RefusedActionNotice refusal={actionRefusal} />
         {renderStageBody()}
       </div>
 
-      {renderCommentMargin()}
+      <div className="col-start-4">{renderCommentMargin()}</div>
     </div>
   )
 }

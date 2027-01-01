@@ -47,21 +47,21 @@ afterAll(async () => {
 })
 
 describe('All epics board', () => {
-  it('shows the epic “Software Factory UX” on the board “All epics”', async () => {
+  it('shows the epic “Software Factory UX” on the board “All Epics”', async () => {
     await open('/')
 
-    expect(await waitForText('Software Factory UX')).toContain('All epics')
+    expect(await waitForText('Software Factory UX')).toContain('All Epics')
   })
 })
 
 describe('Planning board', () => {
-  it('shows one column per stage after a click on “All stages”', async () => {
+  it('shows one column per stage after a click on “ALL STAGES”', async () => {
     await open('/planning')
-    await waitForText('Every epic that is being planned')
+    await waitForText('Planning Board')
 
-    await page.getByRole('button', { name: 'All stages' }).click()
+    await page.getByRole('button', { name: /ALL STAGES/i }).click()
 
-    expect(await waitForText('3. PRD')).toContain('1. Problem definition')
+    expect(await waitForText('03 PRD')).toContain('01 Problem')
   })
 })
 
@@ -69,25 +69,27 @@ describe('In progress board', () => {
   it('groups the runs in progress by their status', async () => {
     await open('/in-progress')
 
-    expect(await waitForText('Your review')).toContain('Implementing')
+    expect(await waitForText('Human Review')).toContain('Implementing')
   })
 
   it('opens the details of the run that is clicked in the list of runs', async () => {
     await open('/in-progress')
-    await page.getByRole('button', { name: 'List' }).click()
+    await page.getByRole('button', { name: /^LIST$/i }).click()
 
-    await page.getByRole('button', { name: '#409', exact: true }).click()
+    await page.getByTestId('list-run-409').click()
 
-    expect(await waitForText('What the agents did')).toContain('#409')
+    expect(await waitForText('Step Duration Timeline')).toContain('#409')
   })
 })
 
 describe('Run details', () => {
-  it('shows how many tokens the agents used', async () => {
+  it('shows the token total on the “Spans & Tokens” tab', async () => {
     await open('/in-progress/issue-409-1')
-    await waitForText('What the agents did')
+    await waitForText('Step Duration Timeline')
 
-    expect(await waitForText('tokens in total')).toContain('74,300 tokens in total')
+    await page.getByRole('tab', { name: /Spans & Tokens/i }).click()
+
+    expect(await waitForText('Total Tokens:')).toContain('Total Tokens:')
   })
 })
 
@@ -103,15 +105,15 @@ describe('Inbox', () => {
   it('shows the items that wait on the person', async () => {
     await open('/inbox')
 
-    expect(await waitForText('Questions for you')).toContain('Ready for your review')
+    expect(await waitForText('URGENCY')).toContain('Items Waiting on You')
   })
 })
 
 describe('Design system workbench', () => {
-  it('shows the parts that every page is made of', async () => {
+  it('shows the title “Living CAD”', async () => {
     await open('/__design-system')
 
-    expect(await waitForText('Design system')).toContain('Column with a card')
+    expect(await waitForText('Living CAD')).toContain('Living CAD')
   })
 })
 
@@ -120,7 +122,7 @@ describe('Every screen', () => {
     expect(await textViolationsOnEveryScreen('below-minimum-contrast')).toBe('')
   })
 
-  it('shows no text smaller than 13px', async () => {
+  it('shows no text smaller than 10.5px', async () => {
     expect(await textViolationsOnEveryScreen('below-minimum-size')).toBe('')
   })
 

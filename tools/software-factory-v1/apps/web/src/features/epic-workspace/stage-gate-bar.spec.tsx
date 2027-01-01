@@ -1,4 +1,5 @@
 import type {
+  PlanningDocumentType,
   PlanningStagePhase,
   PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
@@ -7,172 +8,287 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { StageGateBar, type StageGateBarProps } from './stage-gate-bar'
 
-const DRAFTING: PlanningStagePhase = { status: 'drafting' }
-const WAITS_FOR_YOUR_ANSWERS: PlanningStagePhase = {
+interface RailRowOverrides {
+  readonly stage?: PlanningStageRailRow['stage']
+  readonly ordinal?: number
+  readonly label?: string
+  readonly phase?: PlanningStagePhase | undefined
+  readonly noPhase?: boolean
+  readonly state?: PlanningStageRailRow['state']
+  readonly documentType?: PlanningDocumentType
+  readonly producesNoDocument?: boolean
+}
+
+function railRow(overrides: RailRowOverrides): PlanningStageRailRow {
+  return {
+    stage: overrides.stage ?? 'architecture',
+    ordinal: overrides.ordinal ?? 4,
+    label: overrides.label ?? 'Architecture',
+    agentWork: 'Designs the components and records the confirmations.',
+    state: overrides.state ?? 'current',
+    documentType:
+      overrides.producesNoDocument === true
+        ? undefined
+        : (overrides.documentType ?? 'architecture'),
+    phase: overrides.noPhase === true ? undefined : (overrides.phase ?? DRAFTING),
+  }
+}
+
+interface RenderGateBarOptions {
+  readonly stageCount?: number
+  readonly openCommentCount?: number
+  readonly busy?: boolean
+  readonly saveState?: StageGateBarProps['saveState']
+  readonly errorMessage?: string | undefined
+  readonly shipped?: boolean
+  readonly onApprove?: () => void
+  readonly onReturn?: () => void
+}
+
+function renderGateBar(
+  row: PlanningStageRailRow,
+  {
+    stageCount = 8,
+    openCommentCount = 0,
+    busy = false,
+    saveState = 'saved',
+    errorMessage = undefined,
+    shipped = false,
+    onApprove = vi.fn(),
+    onReturn = vi.fn(),
+  }: RenderGateBarOptions = {},
+): void {
+  render(
+    <StageGateBar
+      row={row}
+      stageCount={stageCount}
+      openCommentCount={openCommentCount}
+      busy={busy}
+      saveState={saveState}
+      errorMessage={errorMessage}
+      shipped={shipped}
+      onApprove={onApprove}
+      onReturn={onReturn}
+    />,
+  )
+}
+
+const PREPARING_QUESTIONNAIRE: PlanningStagePhase = {
   status: 'preparing',
   preparation: 'questionnaire',
   waitingOn: 'you',
 }
-const AGENT_READS_ANSWERS: PlanningStagePhase = {
+
+const PREPARING_ANSWERS: PlanningStagePhase = {
   status: 'preparing',
   preparation: 'questionnaire',
   waitingOn: 'agent',
 }
-const AGENT_WRITES_DRAFT: PlanningStagePhase = {
+
+const PREPARING_FIRST_DRAFT: PlanningStagePhase = {
   status: 'preparing',
   preparation: 'first-draft',
   waitingOn: 'agent',
 }
 
-function railRow(overrides: Partial<PlanningStageRailRow> = {}): PlanningStageRailRow {
-  return {
-    stage: 'architecture',
-    ordinal: 4,
-    label: 'Architecture',
-    agentWork: 'Designs the components and records the confirmations.',
-    state: 'current',
-    documentType: 'architecture',
-    phase: DRAFTING,
-    ...overrides,
-  }
-}
+const DRAFTING: PlanningStagePhase = { status: 'drafting' }
 
-const TICKET_CREATION_ROW = railRow({
-  stage: 'task-creation',
-  ordinal: 7,
-  label: 'Ticket creation',
-  documentType: undefined,
-})
+const PREPARING_ROWS = [
+  { moment: 'waits for your answers', row: railRow({ phase: PREPARING_QUESTIONNAIRE }) },
+  {
+    moment: 'waits for the agent to read your answers',
+    row: railRow({ phase: PREPARING_ANSWERS }),
+  },
+  { moment: 'waits for the first draft', row: railRow({ phase: PREPARING_FIRST_DRAFT }) },
+] as const
 
-function renderGateBar(
-  row: PlanningStageRailRow,
-  overrides: Partial<Omit<StageGateBarProps, 'row'>> = {},
-): void {
-  render(
-    <StageGateBar
-      row={row}
-      openCommentCount={0}
-      busy={false}
-      saveState="saved"
-      shipped={false}
-      agentIsAbsent={false}
-      hasResult={false}
-      onShowComments={undefined}
-      onApprove={vi.fn()}
-      onReturn={vi.fn()}
-      {...overrides}
-    />,
-  )
-}
+const ROWS_OF_EVERY_PHASE = [
+  {
+    moment: 'waits for your answers',
+    row: railRow({ phase: PREPARING_QUESTIONNAIRE, state: 'locked' }),
+  },
+  {
+    moment: 'waits for the agent to read your answers',
+    row: railRow({ phase: PREPARING_ANSWERS, state: 'locked' }),
+  },
+  {
+    moment: 'waits for the first draft',
+    row: railRow({ phase: PREPARING_FIRST_DRAFT, state: 'locked' }),
+  },
+  { moment: 'is drafting', row: railRow({ phase: DRAFTING }) },
+  { moment: 'has no phase', row: railRow({ noPhase: true, state: 'locked' }) },
+] as const
 
 describe('StageGateBar', () => {
-  it.each([
-    {
-      moment: 'the draft is ready',
-      row: railRow(),
-      status: 'Ready for your review',
-      nextStep: 'Read the architecture, then approve it.',
-    },
-    {
-      moment: 'the tickets are ready',
-      row: TICKET_CREATION_ROW,
-      status: 'Ready for your review',
-      nextStep: 'Check the tickets, then approve them.',
-    },
-    {
-      moment: 'the agent has questions',
-      row: railRow({ phase: WAITS_FOR_YOUR_ANSWERS }),
-      status: 'Questions for you',
-      nextStep: 'Answer them, and the agent writes the draft.',
-    },
-    {
-      moment: 'the agent reads your answers',
-      row: railRow({ phase: AGENT_READS_ANSWERS }),
-      status: 'Agent writes questions',
-      nextStep: 'You don’t have to do anything now.',
-    },
-    {
-      moment: 'the agent writes the draft',
-      row: railRow({ phase: AGENT_WRITES_DRAFT }),
-      status: 'Agent writes the draft',
-      nextStep: 'You don’t have to do anything now.',
-    },
-    {
-      moment: 'the document is approved',
-      row: railRow({ state: 'complete', phase: undefined }),
-      status: 'Approved',
-      nextStep: 'You can still read and change it.',
-    },
-    {
-      moment: 'the tickets are approved',
-      row: { ...TICKET_CREATION_ROW, state: 'complete' as const, phase: undefined },
-      status: 'Approved',
-      nextStep: 'Every ticket is on GitHub.',
-    },
-    {
-      moment: 'the stage is locked',
-      row: railRow({ state: 'locked', phase: undefined }),
-      status: 'Not started',
-      nextStep: 'It starts when you approve the stages before it.',
-    },
-  ])('shows the status and the next step when $moment', ({ row, status, nextStep }) => {
+  it('reads the number, the name, the phase of the stage', () => {
+    renderGateBar(railRow({ phase: DRAFTING }))
+
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · REVIEW')).toBeInTheDocument()
+  })
+
+  it('names the file of the document the stage writes', () => {
+    renderGateBar(railRow({ phase: DRAFTING }))
+
+    expect(screen.getByText('architecture.md')).toBeInTheDocument()
+  })
+
+  it('offers APPROVE during the drafting phase', () => {
+    renderGateBar(railRow({ phase: DRAFTING }))
+
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toBeEnabled()
+  })
+
+  it('counts the stages it is given', () => {
+    renderGateBar(railRow({ phase: PREPARING_QUESTIONNAIRE }), { stageCount: 3 })
+
+    expect(screen.getByText('STAGE 4 OF 3 · ARCHITECTURE · QUESTIONS')).toBeInTheDocument()
+  })
+
+  it('names no phase on a stage that has none', () => {
+    renderGateBar(railRow({ noPhase: true, producesNoDocument: true }))
+
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
+  })
+
+  it('names no phase on a stage that writes no document', () => {
+    renderGateBar(
+      railRow({
+        stage: 'task-creation',
+        ordinal: 7,
+        label: 'Task creation',
+        phase: DRAFTING,
+        producesNoDocument: true,
+      }),
+    )
+
+    expect(screen.getByText('STAGE 7 OF 8 · TASK CREATION')).toBeInTheDocument()
+    expect(screen.queryByText(/REVIEW/u)).not.toBeInTheDocument()
+  })
+
+  it('names no file on a stage that writes no document', () => {
+    renderGateBar(railRow({ phase: DRAFTING, producesNoDocument: true }))
+
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE')).toBeInTheDocument()
+    expect(screen.queryByText(/\.md$/)).not.toBeInTheDocument()
+  })
+
+  it.each(ROWS_OF_EVERY_PHASE)('draws the stage in amber ink while it $moment', ({ row }) => {
     renderGateBar(row)
 
-    expect(screen.getByText(status)).toBeInTheDocument()
-    expect(screen.getByText(nextStep)).toBeInTheDocument()
+    expect(screen.getByText(/^STAGE 4 OF 8 · ARCHITECTURE/)).toHaveClass(
+      'text-[var(--cad-amber-ink)]',
+    )
   })
 
-  it('asks for the earlier approvals on a locked stage that has a document already', () => {
-    renderGateBar(railRow({ state: 'locked', phase: undefined }), { hasResult: true })
+  it.each(ROWS_OF_EVERY_PHASE)(
+    'does not claim the agent is working while the stage $moment',
+    ({ row }) => {
+      renderGateBar(row)
 
-    expect(screen.getByText('Not approved yet')).toBeInTheDocument()
-    expect(screen.getByText('Approve the stages before it first.')).toBeInTheDocument()
+      expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
+      expect(screen.queryByText(/working/iu)).not.toBeInTheDocument()
+    },
+  )
+
+  it('reads PREPARING while the agent reads your answers', () => {
+    renderGateBar(railRow({ phase: PREPARING_ANSWERS }))
+
+    expect(screen.getByText('STAGE 4 OF 8 · ARCHITECTURE · PREPARING')).toBeInTheDocument()
+    expect(screen.queryByText(/DRAFTING/u)).not.toBeInTheDocument()
   })
 
-  it('calls onApprove once when the person presses Approve', async () => {
+  it('calls onApprove once when the reader presses APPROVE', async () => {
     const user = userEvent.setup()
-    const onApprove = vi.fn()
-    renderGateBar(railRow({ documentType: 'delivery' }), { onApprove })
+    const approvals = vi.fn()
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'delivery' }), { onApprove: approvals })
 
-    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    await user.click(screen.getByRole('button', { name: 'APPROVE' }))
 
-    expect(onApprove).toHaveBeenCalledTimes(1)
+    expect(approvals).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    { moment: 'waits for your answers', phase: WAITS_FOR_YOUR_ANSWERS },
-    { moment: 'waits for the agent to read your answers', phase: AGENT_READS_ANSWERS },
-    { moment: 'waits for the first draft', phase: AGENT_WRITES_DRAFT },
-  ])('offers no Approve button while the stage $moment', ({ phase }) => {
-    renderGateBar(railRow({ phase }))
+  it.each(PREPARING_ROWS)('offers no APPROVE button while the stage $moment', ({ row }) => {
+    renderGateBar(row)
 
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'APPROVE' })).not.toBeInTheDocument()
+  })
+
+  it('disables APPROVE while a comment is open', () => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { openCommentCount: 2 })
+
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toBeDisabled()
   })
 
   it('does not call onApprove while a comment is open', async () => {
     const user = userEvent.setup()
-    const onApprove = vi.fn()
-    renderGateBar(railRow(), { openCommentCount: 2, onApprove })
+    const approvals = vi.fn()
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), {
+      openCommentCount: 2,
+      onApprove: approvals,
+    })
 
-    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    await user.click(screen.getByRole('button', { name: 'APPROVE' }))
 
-    expect(onApprove).not.toHaveBeenCalled()
+    expect(approvals).not.toHaveBeenCalled()
   })
 
   it.each([
     {
       openCommentCount: 1,
-      reason: 'There is 1 open comment. Resolve it before you approve.',
+      reason: '1 open comment must be resolved before this draft can be approved.',
     },
     {
       openCommentCount: 2,
-      reason: 'There are 2 open comments. Resolve them before you approve.',
+      reason: '2 open comments must be resolved before this draft can be approved.',
     },
-  ])('explains the disabled Approve button with “$reason”', ({ openCommentCount, reason }) => {
-    renderGateBar(railRow(), { openCommentCount })
+  ])('explains the disabled APPROVE button with “$reason”', ({ openCommentCount, reason }) => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { openCommentCount })
 
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
-    expect(screen.getByText(reason)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toHaveAttribute('title', reason)
+  })
+
+  it('disables APPROVE while a stage transition is running', () => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { busy: true })
+
+    const approve = screen.getByRole('button', { name: 'APPROVE' })
+    expect(approve).toBeDisabled()
+    expect(approve).toHaveAttribute('title', 'A stage transition is already running.')
+  })
+
+  it('shows why a stage transition failed', () => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), {
+      errorMessage: 'The PRD approval checks failed.',
+    })
+
+    expect(screen.getByText('The PRD approval checks failed.')).toBeInTheDocument()
+  })
+
+  it('shows no failure while no stage transition has failed', () => {
+    renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }))
+
+    expect(screen.getByRole('button', { name: 'APPROVE' })).toBeInTheDocument()
+    expect(screen.queryByText(/failed/)).not.toBeInTheDocument()
+  })
+
+  it('calls onReturn once the reader confirms the return to a finished stage', async () => {
+    const user = userEvent.setup()
+    const onReturn = vi.fn()
+    renderGateBar(railRow({ state: 'complete' }), { onReturn })
+
+    await user.click(screen.getByRole('button', { name: 'Return to this stage' }))
+    await user.click(screen.getByRole('button', { name: 'Return' }))
+
+    expect(onReturn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { moment: 'the current stage', row: railRow({ state: 'current' }), shipped: false },
+    { moment: 'a locked stage', row: railRow({ state: 'locked' }), shipped: false },
+    { moment: 'a shipped epic', row: railRow({ state: 'complete' }), shipped: true },
+  ])('offers no return on $moment', ({ row, shipped }) => {
+    renderGateBar(row, { shipped })
+
+    expect(screen.queryByRole('button', { name: 'Return to this stage' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -180,66 +296,18 @@ describe('StageGateBar', () => {
     { saveState: 'saving', reason: 'Your edits are still being saved.' },
     {
       saveState: 'conflict',
-      reason: 'This document changed while you were editing it. Load the latest version first.',
+      reason:
+        'Your edits are not saved, because somebody else changed this document. Reload the latest version first.',
     },
   ] as const)(
-    'explains why Approve is disabled while the edits are $saveState',
+    'explains why APPROVE is disabled while the edits are $saveState',
     ({ saveState, reason }) => {
-      renderGateBar(railRow(), { saveState })
+      renderGateBar(railRow({}), { saveState })
 
-      expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
-      expect(screen.getByText(reason)).toBeInTheDocument()
+      const approve = screen.getByRole('button', { name: 'APPROVE' })
+
+      expect(approve).toBeDisabled()
+      expect(approve).toHaveAttribute('title', reason)
     },
   )
-
-  it('disables Approve while another action of the stage runs', () => {
-    renderGateBar(railRow(), { busy: true })
-
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
-  })
-
-  it('opens the closed comments when the person presses Show the comments', async () => {
-    const user = userEvent.setup()
-    const onShowComments = vi.fn()
-    renderGateBar(railRow(), { openCommentCount: 2, onShowComments })
-
-    await user.click(screen.getByRole('button', { name: 'Show the comments' }))
-
-    expect(onShowComments).toHaveBeenCalledTimes(1)
-  })
-
-  it.each([
-    {
-      moment: 'the comments are beside the document',
-      openCommentCount: 2,
-      onShowComments: undefined,
-    },
-    { moment: 'no comment is open', openCommentCount: 0, onShowComments: vi.fn() },
-  ])('offers no Show the comments button when $moment', ({ openCommentCount, onShowComments }) => {
-    renderGateBar(railRow(), { openCommentCount, onShowComments })
-
-    expect(screen.queryByRole('button', { name: 'Show the comments' })).not.toBeInTheDocument()
-  })
-
-  it('calls onReturn once the person confirms that a complete stage opens again', async () => {
-    const user = userEvent.setup()
-    const onReturn = vi.fn()
-    renderGateBar(railRow({ state: 'complete' }), { onReturn })
-
-    await user.click(screen.getByRole('button', { name: 'Reopen this stage' }))
-    expect(onReturn).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Reopen' }))
-
-    expect(onReturn).toHaveBeenCalledTimes(1)
-  })
-
-  it.each([
-    { moment: 'the current stage', row: railRow(), shipped: false },
-    { moment: 'a locked stage', row: railRow({ state: 'locked' }), shipped: false },
-    { moment: 'a shipped epic', row: railRow({ state: 'complete' }), shipped: true },
-  ])('offers no Reopen this stage button on $moment', ({ row, shipped }) => {
-    renderGateBar(row, { shipped })
-
-    expect(screen.queryByRole('button', { name: 'Reopen this stage' })).not.toBeInTheDocument()
-  })
 })

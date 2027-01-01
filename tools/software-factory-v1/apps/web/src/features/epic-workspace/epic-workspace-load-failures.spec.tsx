@@ -17,7 +17,7 @@ class UnreadableWorkspaceError extends Error {
 }
 
 describe('EpicWorkspacePage when the factory cannot answer', () => {
-  it('shows that an epic is not found only when the factory answers that it is not there', async () => {
+  it('says an epic is not found only when the factory answers that it is not there', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     vi.spyOn(client, 'getEpicWorkspace').mockRejectedValue(
       new FactoryHttpError(404, 'epic-not-found', 'The factory holds no epic software-factory-ux.'),
@@ -42,7 +42,7 @@ describe('EpicWorkspacePage when the factory cannot answer', () => {
     expect(alert).toHaveTextContent('The factory is still starting.')
   }, 20_000)
 
-  it('shows the epic when the person tries again once the factory answers again', async () => {
+  it('shows the epic when the reader presses Retry once the factory answers again', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const readWorkspace = vi
@@ -52,7 +52,7 @@ describe('EpicWorkspacePage when the factory cannot answer', () => {
     await screen.findByRole('alert', {}, { timeout: 15_000 })
     readWorkspace.mockRestore()
 
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByRole('heading', { name: EPIC_TITLE })).toBeInTheDocument()
   }, 20_000)

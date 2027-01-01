@@ -193,14 +193,14 @@ describe('MastraSqliteTelemetryStorageClient', () => {
             name: 'planner',
             durationSeconds: 180,
             tokensUsed: 1450,
-            detail: '2 times',
+            detail: '2 agent runs',
           },
           {
             spanId: 'agent:reviewer',
             name: 'reviewer',
             durationSeconds: 60,
             tokensUsed: 0,
-            detail: 'Once',
+            detail: '1 agent run',
           },
         ],
       })

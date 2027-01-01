@@ -1,9 +1,4 @@
-import {
-  PLANNING_REQUESTS,
-  PLANNING_STAGES,
-  type PlanningRequest,
-  type PlanningStage,
-} from '@software-factory/planning-published-language'
+import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import { z } from 'zod'
 
 /** @riviere-role published-language-enumeration */
@@ -31,8 +26,6 @@ export interface PlanningBoardCard {
   readonly title: string
   readonly summary: string
   readonly stage: PlanningStage
-  /** What the stage needs from the person, if anything. */
-  readonly request?: PlanningRequest | undefined
   readonly openThreadCount: number
   readonly unreadAgentEditCount: number
   readonly updatedAt: string
@@ -58,7 +51,6 @@ const planningBoardCardSchema = z.object({
   title: z.string().min(1),
   summary: z.string(),
   stage: z.enum(PLANNING_STAGES),
-  request: z.enum(PLANNING_REQUESTS).optional(),
   openThreadCount: z.number().int().nonnegative(),
   unreadAgentEditCount: z.number().int().nonnegative(),
   updatedAt: z.string().min(1),

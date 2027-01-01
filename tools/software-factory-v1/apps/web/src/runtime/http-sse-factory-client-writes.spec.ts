@@ -254,7 +254,7 @@ describe('HttpSseFactoryClient.sendPlanningStageAnswers', () => {
         stage: 'problem-definition',
         answers: [{ questionId: 'q-who', answer: 'A maintainer.' }],
       }),
-    ).rejects.toThrow('The factory gave no reason (error 502).')
+    ).rejects.toThrow('The factory answered 502 without a failure it could read.')
   })
 })
 

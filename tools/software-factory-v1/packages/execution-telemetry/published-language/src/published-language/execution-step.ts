@@ -17,7 +17,6 @@ export const EXECUTION_STEP_STATUSES = [
   'running',
   'anomaly',
   'suspended',
-  'failed',
   'pending',
 ] as const
 

@@ -2,137 +2,94 @@
 
 Authoritative guide for UI work inside `tools/software-factory-v1/apps/web`.
 
-## Core identity
+## Core Identity
 
-- **Palette**: a deep navy bar at the top (`#091526` and `#12233B`) above a light canvas (`#F3F7FC`). The surfaces on the canvas are white.
-- **3 layers**: a column lies on the canvas. The white surface with the words lies on that column. There's no fourth layer.
-- **Typography**: `Space Grotesk` for titles and `Inter` for everything else. `IBM Plex Mono` is only for code. The fonts are bundled through `@fontsource/*`.
-- **Corner radius**: `5px` everywhere (`--cad-radius`).
-- **Nothing is there for decoration**: every element on a page tells the person something. Leave out what doesn't.
-- **Motion means that something is happening**: the `WorkingIndicator` moves while an agent works. That makes it obvious that the page is busy rather than stuck. A new comment moves once when it arrives.
+- **Palette**: Deep Navy command chrome (`#091526` / `#12233B`) + luminous drafting canvas (`#F3F7FC`) + frosted white glass panels (`blur(20px)`).
+- **Drafting Grid**: Dual-scale `21px` minor / `84px` major architectural grid below a `22px` X-axis coordinate ruler.
+- **Typography**: `Space Grotesk` (headings & brand), `Inter` (UI controls & prose capped at `680px`), `IBM Plex Mono` (codes, timings, metadata, coordinates). Bundled locally via `@fontsource/*`.
+- **Corner Radius**: Uniform `5px` technical corners everywhere (`--cad-radius: 5px`).
+- **Motion means something is happening**: nothing on the page moves for decoration. A working indicator pulses while the agent works. That makes it obvious that the page is busy rather than stuck. Nothing else on the page moves. An active state that's not a job running uses concentric static SVG rings and solid colour paths.
 
-## Text
+## Anti-Drift Guardrails
 
-### The type scale
+ESLint enforces hard anti-drift rules across `src/features/**`:
 
-These are the only text sizes. Nothing on a page is smaller than `13px`.
+1. Raw colour literals are forbidden. That covers hex values, `rgb()` and `hsl()`. It also covers `rgba()` and `hsla()`.
+2. CSS animations (`@keyframes`, `animation:`, Tailwind `animate-*`) are forbidden, so that all motion lives in `src/design-system/tokens/tokens.css` and the primitives that use it, like `WorkingIndicator`.
+3. Arbitrary `rounded-[...]` Tailwind overrides are forbidden.
+4. Text below `4.5:1` against the surface behind it is forbidden. `--cad-ink-3` and `--cad-blue` aren't text colours. No text is set below `10.5px`.
+5. Text on the page background is forbidden. Every word is on a surface, never on the drafting canvas between surfaces.
 
-| Class | Size | Use |
-| --- | --- | --- |
-| `text-title` | `24px` | The title of the page |
-| `text-section` | `20px` | The title of a document or a window |
-| `text-heading` | `17px` | The title of a panel |
-| `text-subheading` | `15px` | A question, or the title of a card |
-| `text-body` | `14px` | Sentences and buttons |
-| `text-small` | `13px` | A date, a count, a hint or a status |
+Use closed-variant primitives from `src/design-system/primitives/` or CSS variables from `src/design-system/tokens/tokens.css`.
 
-The guard in `src/design-system/tokens/type-scale-guard.spec.ts` fails when a file uses its own size or writes text in capitals.
+### Text Lives On A Surface
 
-### The words
+No text is ever written straight onto the page background. Words sit in a surface, always: a frosted `GlassPanel`, a `CadCard`, a paper surface, or a row that paints its own background or full border. Text in the gaps between cards is text on the drafting canvas. That breaks the liquid concept, because nothing in the room floats unsupported.
 
-- A page uses plain words. It never shows an internal identifier, such as the one of a step.
-- A number always has a label next to it.
-- Labels are written in normal case, never in capitals.
-- A paragraph has 2 sentences at most. Prose is never wider than `680px`.
-
-### Text lives on a surface
-
-Text is never written straight onto the canvas. It belongs on one of these surfaces:
-
-- a `Panel`
-- a `CadCard`
-- the white head of a `Page`
-- a column that paints its own background
-
-The guard in `src/shell/text-on-surface.spec.tsx` checks every page of the app. It fails when a word is on the canvas without a surface behind it.
+The guard in `src/shell/text-on-surface.spec.tsx` checks every page of the app. It fails when a word is on the page background without a surface behind it.
 
 ```tsx
-// Good: the page draws its title on the white head.
-<Page title="Planning" description="Every epic that is being planned, by stage.">
+// Good: the heading and its controls sit on a frosted panel.
+<GlassPanel padding="sm">
+  <h1 className="font-head text-[20px] font-bold text-[var(--cad-ink)]">Planning Board</h1>
+</GlassPanel>
 
-// Bad: the heading is written directly on the canvas.
-<h1 className="font-head text-title font-bold text-[var(--cad-ink)]">Planning</h1>
+// Bad: the heading is written directly on the drafting canvas.
+<h1 className="font-head text-[20px] font-bold text-[var(--cad-ink)]">Planning Board</h1>
 ```
 
-### Text contrast
+### Text Contrast
 
-Every piece of text must reach at least `4.5:1` against the surface directly behind it. The canvas is the hardest surface to clear, so measure against `--cad-paper` (`#F3F7FC`).
+Every piece of text must reach at least `4.5:1` against the surface directly behind it. The canvas is the hardest surface to clear, so measure against `--cad-paper` (`#F3F7FC`). That number is the one that has to pass.
 
 | Token | Use for text | Ratio on `--cad-paper` |
 | --- | --- | --- |
-| `--cad-ink` | Every sentence somebody has to read to understand what they're looking at | `16.87:1` |
-| `--cad-ink-2` | Short extra information, such as a date or a count | `6.97:1` |
-| `--cad-blue-ink` | Links and the selected item | `6.34:1` |
-| `--cad-teal-ink` | The status of finished work | `5.09:1` |
-| `--cad-amber-ink` | The status of work that waits for the person | `4.67:1` |
-| `--cad-crimson-ink` | The status of a failure | `5.84:1` |
+| `--cad-ink` | Every sentence somebody has to read to understand what they are looking at | `16.87:1` |
+| `--cad-ink-2` | Compact metadata only: a timestamp, a count, a filename, a status word | `6.97:1` |
+| `--cad-blue-ink` | Blue text: links, active tabs, ordinals, selection labels | `6.34:1` |
+| `--cad-teal-ink` | Teal text: completed and resolved status words | `5.09:1` |
+| `--cad-amber-ink` | Amber text: waiting and blocked status words | `4.67:1` |
+| `--cad-crimson-ink` | Crimson text: failure and anomaly status words | `5.84:1` |
 
-A status is a word on a tint of its own hue, so nobody mistakes it for loose text. Amber needs the darker `--cad-amber-ink-deep` on its tint.
+Not text colours:
 
-These tokens aren't text colours:
+- `--cad-ink-3` is `3.12:1` on paper. Use it for lines and disabled glyphs, never for a label.
+- `--cad-blue` is `4.49:1` on paper. It stays on lines and filled shapes, such as a border or a dot. Anywhere blue is the colour of a character, use `--cad-blue-ink`.
+- `--cad-teal`, `--cad-amber` and `--cad-crimson` are `2.96:1` to `4.37:1` on paper. They stay on lines and filled shapes too. Text uses the `-ink` shade of the same hue so a status keeps its colour meaning.
 
-- `--cad-ink-3` is `3.12:1` on paper. Use it for lines and disabled icons, never for a label.
-- `--cad-blue` is `4.49:1` on paper. Use `--cad-blue-ink` for text.
-- `--cad-teal`, `--cad-amber` and `--cad-crimson` are `2.96:1` to `4.37:1` on paper. Use them for lines and filled shapes. Text uses the `-ink` shade of the same hue.
+A sentence is never set in a lighter grey to make it quieter. If it has to recede, reduce its weight or set it in `font-mono` at a smaller size. Keep its colour at `--cad-ink`.
 
-A sentence is never set in a lighter grey to make it quieter. If nobody needs to read it, delete it.
+Nothing is set below `10.5px`. That floor covers every piece of text on the page, even a badge count or a table header.
 
-## Rules that ESLint enforces
+## Closed Primitives Catalogue
 
-These rules apply to everything in `src/features/**`:
+| Primitive | Purpose | Variants / Key Props |
+| --- | --- | --- |
+| `CommandBar` | Top navy header bar | Runtime pill plus agent pill (`AGENT: pi`, `AGENT: last seen 23:14:07`, `AGENT: not seen yet`), `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
+| `CoordinateRuler` | Full-width `22px` drafting ruler | Axis markers and context label |
+| `LayerRail` | Collapsible left navigation rail | Active items, disabled items carrying their own note, future placeholders (`SOON`), collapse `‹` control |
+| `GlassPanel` | Frosted translucent container | `default` / `elevated` surface intensity |
+| `CadCard` | Blueprint card with corner `+` crosshairs | Optional `code`, `statusLabel`, `tone`, optional `onClick` |
+| `FlowNodeStrip` | Static 6-node SVG workflow visualizer | `completed`, `active`, `anomaly`, `pending` node states |
+| `SegmentedControl` | Compact mono toggle group | `items`, `value`, `onValueChange` |
+| `Button` | Action button | `secondary`, `primary`, `ghost`, `danger`, `sm` / `md` |
+| `StatusSignal` | Crisp monospace status badge | `neutral`, `cobalt`, `teal`, `amber`, `crimson` |
+| `DataTable` | Monospace header + structured rows | Section title, summary badge, row cells |
+| `Modal` | Accessible Radix Dialog modal | Title, description, open/close state, `narrow` for a decision or `wide` for reading a whole document |
+| `EmptyState` | Calm placeholder when lists are empty | Title, description, optional action |
+| `ErrorNotice` | Explicit offline / conflict notice | `warning` / `error` severity, action callback |
+| `MarkdownText` | Markdown that a person reads and can't edit, like an agent's plan | `markdown`; HTML inside the text stays text |
+| `WorkingIndicator` | Agent working signal: label plus one moving figure; `cube` is the default so call sites never set a variant | `variant`: `orbit`, `conveyor`, `plotter`, `cube`, `scan`, `gear-train` |
 
-1. Raw colours are forbidden. That covers hex values, `rgb()` and `hsl()`.
-2. Animations (`@keyframes`, `animation:`, `animate-*`) are forbidden. All motion lives in `src/design-system/tokens/tokens.css`.
-3. Corners with their own size (`rounded-[…]`) are forbidden.
+Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`. The design review chose the cube as the `WorkingIndicator` variant. It found the plotter and the scan worth keeping, while the other 3 variants need work.
 
-Use the primitives from `src/design-system/primitives/` or the CSS variables from `src/design-system/tokens/tokens.css`.
+The `WorkingIndicator` variants cycle in 1 to 1.8 seconds. That speed is deliberate: the panel has to read as busy from a metre away. Every variant also has a still frame under `prefers-reduced-motion: reduce`, so a reduced-motion user still sees that a job is running.
 
-## The primitives
+A finished state is a confirmation page, never a bare sentence in a card. The page has these parts:
 
-Look at every primitive at `/__design-system` after `pnpm nx serve @software-factory/web`.
+1. A success mark.
+2. The confirmation at display size.
+3. A line that tells the person they're finished.
+4. The options that remain.
 
-### The frame of a page
-
-| Primitive | Purpose |
-| --- | --- |
-| `CommandBar` | The bar at the top. It shows the state of the factory and its agent beside the inbox |
-| `MainMenu` | The menu on the left, which the person can hide |
-| `Page` | The white head with the title and the actions. The work comes under it |
-| `Panel` | The white surface for the words of a page |
-
-### Things to read
-
-| Primitive | Purpose |
-| --- | --- |
-| `BoardColumn` | A column of a board. An empty column explains when something comes there |
-| `CadCard` | A single ticket or epic on a board. The whole card opens it |
-| `DataTable`, `PlainTable` | Rows with the same kinds of values |
-| `DetailList` | Single values in a row. Each value has its label above it |
-| `DocumentSheet` | The sheet that a planning stage works on |
-| `CrystallisingSheet` | The place of a document while the agent works on it |
-| `MarkdownText` | Markdown that the person reads and can't edit. HTML inside it stays text |
-| `InlineCode` | A title from GitHub. The code between its backticks is drawn as code |
-| `StatusSignal` | A status in one to four words |
-| `ProgressBar` | How much of something is done. The count is next to it |
-| `WorkingIndicator` | An agent is working. It stands still under `prefers-reduced-motion: reduce` |
-
-### Things to use
-
-| Primitive | Purpose |
-| --- | --- |
-| `Button`, `ButtonLink` | The actions of a page, which has at most one `primary` button |
-| `SegmentedControl` | A choice between two or three views |
-| `FormField` | The label and the hint around `TextInput`, `TextArea` or `SelectInput` |
-| `Modal`, `ModalActions` | A window for one decision (`narrow`) or for reading a whole document (`wide`) |
-| `AgentSyncControl` | Sends the person's edits of a document to the agent |
-
-### When there's nothing to show
-
-| Primitive | Purpose |
-| --- | --- |
-| `LoadingState` | The page is reading something |
-| `EmptyState` | There's nothing yet. It explains what comes here and when |
-| `ErrorNotice` | Explains what failed and what the person can do about it |
-| `RetryNotice` | Something couldn't be read. It has a button to read it again |
-
-A finished state is a confirmation page, never a bare sentence in a card. The pattern and its copy rules live in [SP-004: The Confirmation Page](../../../../../docs/conventions/standard-patterns.md).
+The pattern and its copy rules live in [SP-004: The Confirmation Page](../../../../../docs/conventions/standard-patterns.md); follow that rather than inventing a second one.

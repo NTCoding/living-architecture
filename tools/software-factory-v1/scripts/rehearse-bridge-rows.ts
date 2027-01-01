@@ -20,7 +20,7 @@ import { answerFileNamedIn, epicWorkspaceAt, firstLineOf } from './rehearse-work
 const LAUNCH_PAUSE_MS = 1200
 const BRIDGE_PRINT_TIME_BUDGET_MS = 30_000
 const QUIET_LISTEN_TIME_BUDGET_MS = 5000
-const AGENT_WAS_SEEN = /^Planning agent (?:connected|not seen since \d{2}:\d{2})$/u
+const LAST_SEEN = /last seen (\d{2}:\d{2}:\d{2})/u
 const PROBLEM_DEFINITION_OPENING =
   'You are the planning agent for one epic, and the epic has reached problem-definition.'
 const OPENING_INSTRUCTION = 'Write the 4 questions this stage opens on, for this epic.'
@@ -110,10 +110,10 @@ async function createTheEpicThroughThePage(
   page: Page,
   run: RehearsalRun,
 ): Promise<CreatedEpicDirectory> {
-  await page.getByRole('button', { name: 'New epic' }).click()
+  await page.getByRole('button', { name: '+ New Epic' }).click()
   await page.locator('#new-epic-title').fill(EPIC_TITLE)
   await page.locator('#new-epic-summary').fill(EPIC_SUMMARY)
-  await page.getByRole('button', { name: 'Create the epic' }).click()
+  await page.getByRole('button', { name: 'Create Epic' }).click()
   await page.waitForURL(/\/epics\/[^/?]+/u, { timeout: 30_000 })
   await sleep(LAUNCH_PAUSE_MS)
   const createdPath = new URL(page.url()).pathname
@@ -130,12 +130,12 @@ async function createTheEpicThroughThePage(
   ) {
     run.rows.pass(
       'C2',
-      `clicking "New epic", filling the two fields and pressing "Create the epic" opened ${createdPath}, whose workspace names "${EPIC_TITLE}", and the folder ${path.join('planning', epicSlug)} holds marker.yml`,
+      `clicking "+ New Epic", filling the two fields and pressing "Create Epic" opened ${createdPath}, whose workspace names "${EPIC_TITLE}", and the folder ${path.join('planning', epicSlug)} holds marker.yml`,
     )
   } else {
     run.rows.fail(
       'C2',
-      `after "Create the epic" the page was at ${createdPath}, the workspace title was ${JSON.stringify(createdWorkspace.epic.title)}, marker.yml present: ${String(markerHeld)}`,
+      `after Create Epic the page was at ${createdPath}, the workspace title was ${JSON.stringify(createdWorkspace.epic.title)}, marker.yml present: ${String(markerHeld)}`,
     )
   }
   return { epicSlug, epicDirectory }
@@ -223,11 +223,11 @@ async function proveTheAgentPill(
   run.log.say('\n=== B7: the agent pill ===')
   await reloadPage(page)
   const pillAfterLook = await agentPillOf(page)
-  const agentWasSeen = pillAfterLook !== undefined && AGENT_WAS_SEEN.test(pillAfterLook)
-  if (pillBefore === 'Planning agent not connected' && agentWasSeen) {
+  const lastSeen = pillAfterLook === undefined ? undefined : LAST_SEEN.exec(pillAfterLook)
+  if (pillBefore === 'AGENT: not seen yet' && lastSeen !== null && lastSeen !== undefined) {
     run.rows.pass(
       'B7',
-      `before any agent looked the top of the page said "${pillBefore}", and after one looked it said "${pillAfterLook}"`,
+      `before any bridge looked the pill read "AGENT: not seen yet", and after one looked it read "AGENT: last seen ${String(lastSeen[1])}"`,
     )
     return
   }

@@ -20,7 +20,7 @@ describe('RehearsalRows', () => {
   it('keeps a row that is recorded twice in the place of its first recording', () => {
     const rows = new RehearsalRows()
     rows.fail('A3', 'the run left the port listening')
-    rows.pass('B7', 'the page said that the agent is connected')
+    rows.pass('B7', 'the pill read last seen')
 
     rows.pass('A3', 'SIGINT ended the run')
 

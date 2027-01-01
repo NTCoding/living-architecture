@@ -59,7 +59,7 @@ function buildStandardDocs(
   return PLANNING_DOCUMENT_TYPES.map((docType) => {
     const markdown =
       overrides[docType] ??
-      `# ${DOC_TITLES[docType]}: ${title}\n\n${summary}\n\n## Scope\n\nThis is an example. The document of a real epic has its full text here.`
+      `# ${DOC_TITLES[docType]}: ${title}\n\n${summary}\n\n## Scope\n\nStructured living documentation for \`${epicSlug}\`.`
     return buildDoc(epicSlug, docType, markdown, status, updatedAt)
   })
 }
@@ -68,33 +68,33 @@ const SOFTWARE_FACTORY_PRD = `# PRD: Software Factory UX
 
 ## 1. Overview
 
-The maintainer plans an epic, follows the agents and reviews their work in one place.
+The Software Factory unifies collaborative planning documents, GitHub milestone delivery, and read-only Mastra execution telemetry in a single desktop workspace.
 
 ## 2. Product Decision
 
-Every document of an epic is in one workspace, and the comments are beside the words that they are about.
+The Living Architecture Software Factory adopts **Living CAD — Navy Command Frame & X-Axis Ruler**: static precision drafting chrome paired with refractive frosted glass panels and connected flow-node topology.
 
-The tickets of this epic are grouped by milestone.`
+The milestone tickets for this epic are grouped at stage 8, Planning complete.`
 
 const SOFTWARE_FACTORY_DELIVERY = `# Delivery Plan: Software Factory UX
 
-### M1: Every epic is on a board
+### M1: Flow-First Shell & Boards
 
-#### D1.1: Show the menu and the top bar on every page (#501)
+#### D1.1: Living CAD shell, navy command bar, X-axis ruler, collapsible rails (#501)
 
 - Issue: #501
 
-#### D1.2: Show every epic on a board, by stage (#502)
+#### D1.2: All Epics + 5/10-stage Planning Board backed by marker.yml (#502)
 
 - Issue: #502
 
-### M2: A person can review a document and follow a ticket
+### M2: Collaborative PRD Editor & Mastra View
 
-#### D2.1: Comment on a passage of a document (#503)
+#### D2.1: Hybrid Markdown canvas + inline agent thread margin (#503)
 
 - Issue: #503
 
-#### D2.2: Show how long each step of a ticket took (#504)
+#### D2.2: Read-only Mastra timing ruler + progressive-disclosure span drawer (#504)
 
 - Issue: #504`
 
@@ -165,7 +165,8 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       slug: 'software-factory-ux',
       code: 'EP-15',
       title: 'Software Factory UX',
-      summary: 'Plan an epic, comment on its documents and follow the agents in one place.',
+      summary:
+        'Collaborative PRD workspace, inline agent threads, and Mastra execution visibility.',
       stage: 'prd',
       archiveState: 'active',
       githubMilestone: 'software-factory-ux',
@@ -264,7 +265,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
     ...buildStandardDocs(
       'software-factory-ux',
       'Software Factory UX',
-      'Plan an epic, comment on its documents and follow the agents in one place.',
+      'Collaborative PRD workspace, inline agent threads, and Mastra execution visibility.',
       'draft',
       '2026-11-28T10:15:00.000Z',
       {
@@ -346,8 +347,8 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       epicSlug: 'software-factory-ux',
       docType: 'prd',
       anchor: {
-        quote: 'the comments are beside the words that they are about',
-        prefix: 'and ',
+        quote: 'refractive frosted glass panels and connected flow-node topology',
+        prefix: 'paired with ',
         suffix: '.',
         headingPath: '2. Product Decision',
       },
@@ -357,13 +358,13 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
         {
           id: 'm-01',
           author: 'human',
-          body: 'I want to see a comment without losing my place in the text.',
+          body: 'Navy Command Frame + X-Axis Ruler over the Living CAD glass is the exact direction.',
           createdAt: '2026-11-28T10:05:00.000Z',
         },
         {
           id: 'm-02',
           author: 'agent',
-          body: 'The comment stays level with its passage while you scroll.',
+          body: 'Finalised all core screens in this spec so technical architecture can start cleanly.',
           createdAt: '2026-11-28T10:12:00.000Z',
         },
       ],
@@ -375,10 +376,10 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       epicSlug: 'software-factory-ux',
       docType: 'prd',
       anchor: {
-        quote: 'a badge in the side menu',
+        quote: 'amber pulsing badge in the left rail',
         prefix: 'Show an ',
-        suffix: ' when something waits.',
-        headingPath: '1. Overview',
+        suffix: ' when runs stall.',
+        headingPath: '1. Overview > Signal Rules',
       },
       anchorState: 'detached',
       status: 'open',
@@ -386,7 +387,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
         {
           id: 'm-03',
           author: 'human',
-          body: 'Put the inbox at the top right, so I see it on every page.',
+          body: 'Remove all continuous animations and move inbox into the top-right tray.',
           createdAt: '2026-11-28T09:30:00.000Z',
         },
       ],
@@ -401,7 +402,8 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       epicSlug: 'software-factory-ux',
       docType: 'prd',
       kind: 'applied',
-      summary: 'Added what happens to a comment when its passage changes.',
+      summary:
+        'Locked in zero continuous animations, uniform 5px technical corners, top-right icon-only Inbox, and in-rail collapse controls for both rails.',
       createdAt: '2026-11-28T10:13:00.000Z',
       acknowledged: false,
     },

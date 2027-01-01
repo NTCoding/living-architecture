@@ -1,7 +1,9 @@
 import type { PlanningDocumentSnapshot } from '@software-factory/planning-published-language'
 import { render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
-import { PlanningDocEditor, type PlanningDocEditorProps } from '../planning-doc-editor'
+import { PlanningDocEditor } from '../planning-doc-editor'
+
+const STAGE_LABEL = 'Stage 01 · Problem definition'
 
 function ignorePassageTops(): void {
   return undefined
@@ -15,22 +17,18 @@ function WorkspaceScrollSeat({ children }: Readonly<{ children: ReactNode }>): R
   return <div data-workspace-scroll="">{children}</div>
 }
 
-export function renderPlanningDocEditor(
-  document: PlanningDocumentSnapshot,
-  overrides: Partial<PlanningDocEditorProps> = {},
-): void {
+export function renderPlanningDocEditor(document: PlanningDocumentSnapshot): void {
   render(
     <PlanningDocEditor
       document={document}
+      stageLabel={STAGE_LABEL}
       syncState="synced"
       inlineThreads={[]}
       agentEdits={[]}
       selectedThreadId={undefined}
-      draftAnchor={undefined}
-      stageLabel="Problem definition"
-      epicTitle="Another epic"
       saveState="saved"
       conflictMessage={undefined}
+      expanded={false}
       onNotifyAgent={ignorePassageTops}
       onPassageTopsChange={ignorePassageTops}
       onRevisionShown={ignorePassageTops}
@@ -40,7 +38,6 @@ export function renderPlanningDocEditor(
       onStartCommentThread={ignoreSelection}
       onSelectThread={ignoreSelection}
       onAcknowledgeEdit={async () => undefined}
-      {...overrides}
     />,
     { wrapper: WorkspaceScrollSeat },
   )

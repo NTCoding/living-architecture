@@ -6,7 +6,6 @@ export {
   type ExecutionRunStatus,
   type ExecutionRunSummary,
 } from './published-language/execution-run'
-export { ExecutionRunReading } from './published-language/execution-run-reading'
 export {
   EXECUTION_STEP_NAMES,
   EXECUTION_STEP_STATUSES,

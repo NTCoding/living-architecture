@@ -16,7 +16,7 @@ const errorResponseSchema = z.object({
  */
 export class FactoryUnreachableError extends Error {
   constructor(reason: string) {
-    super('The factory has stopped. Start it again in the terminal.', { cause: reason })
+    super(`The factory could not be reached: ${reason}`)
     this.name = 'FactoryUnreachableError'
   }
 }
@@ -61,11 +61,7 @@ export function unwrap<T>(parsed: Parsed<T>, path: string): T {
   if (parsed.success) {
     return parsed.data
   }
-  throw new FactoryHttpError(
-    500,
-    'invalid-response',
-    `This page can’t read the answer of the factory (${path}: ${parsed.issues.join('; ')}).`,
-  )
+  throw new FactoryHttpError(500, 'invalid-response', `${path}: ${parsed.issues.join('; ')}`)
 }
 
 async function jsonOrUndefined(response: Response): Promise<unknown> {
@@ -87,7 +83,7 @@ export async function readFailure(response: Response): Promise<FactoryHttpError>
     return new FactoryHttpError(
       response.status,
       UNREADABLE_FAILURE_CODE,
-      `The factory gave no reason (error ${String(response.status)}).`,
+      `The factory answered ${String(response.status)} without a failure it could read.`,
     )
   }
   return new FactoryHttpError(response.status, parsed.data.error.code, parsed.data.error.message)

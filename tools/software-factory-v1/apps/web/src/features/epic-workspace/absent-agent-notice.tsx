@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react'
 import { ErrorNotice } from '../../design-system/primitives'
-import { stepsToConnectAnAgent, type AbsentAgent } from '../../runtime/absent-agent'
+import type { AbsentAgent } from './absent-agent'
+
+const HOW_TO_CONNECT =
+  'Start your agent in this repository and tell it to connect to the factory. It begins by itself.'
 
 function titleOf(absentAgent: AbsentAgent): string {
   switch (absentAgent.kind) {
@@ -31,7 +34,7 @@ export function AbsentAgentNotice({
     <ErrorNotice
       severity="warning"
       title={titleOf(absentAgent)}
-      message={`${waitingWork} ${stepsToConnectAnAgent()} It then begins by itself.`}
+      message={`${waitingWork} ${HOW_TO_CONNECT}`}
     />
   )
 }

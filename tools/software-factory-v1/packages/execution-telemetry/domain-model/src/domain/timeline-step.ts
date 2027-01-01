@@ -11,11 +11,10 @@ export class TimelineStep {
     if (!budget.isExceeded(timing.durationSeconds)) {
       return new TimelineStep(timing)
     }
-    const hasStopped = timing.status === 'suspended' || timing.status === 'failed'
     return new TimelineStep({
       ...timing,
       isAnomaly: true,
-      status: hasStopped ? timing.status : 'anomaly',
+      status: timing.status === 'suspended' ? 'suspended' : 'anomaly',
     })
   }
 

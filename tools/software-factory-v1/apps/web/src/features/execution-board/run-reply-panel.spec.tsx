@@ -35,8 +35,8 @@ describe('RunReplyPanel', () => {
 
   it.each([
     { kind: 'responses' as const, heading: 'Do you approve these responses?' },
-    { kind: 'question' as const, heading: 'The agents have a question for you' },
-    { kind: 'stopped' as const, heading: 'The agents stopped before they were done' },
+    { kind: 'question' as const, heading: 'The factory has a question' },
+    { kind: 'stopped' as const, heading: 'The factory stopped before it was done' },
   ])('heads a wait for $kind with "$heading"', async ({ kind, heading }) => {
     openRunThatWaits({ ...PLAN, kind })
 
@@ -54,46 +54,25 @@ describe('RunReplyPanel', () => {
     await user.click(await screen.findByRole('button', { name: button }))
 
     expect(replyToRun).toHaveBeenCalledWith({ seen: SEEN, reply })
-    expect(await screen.findByText('The agents continue with your reply')).toBeInTheDocument()
+    expect(await screen.findByText('The factory works with your reply')).toBeInTheDocument()
   })
 
-  it('sends the changes that the person asks for', async () => {
+  it.each([
+    { button: 'Request changes', kind: 'change' as const, label: 'What has to change?' },
+    { button: 'Answer', kind: 'answer' as const, label: 'Your answer' },
+  ])('sends the written text after a click on $button', async ({ button, kind, label }) => {
     const user = userEvent.setup()
-    const client = openRunThatWaits(PLAN)
+    const client = openRunThatWaits({ ...PLAN, replies: [kind] })
     const replyToRun = vi.spyOn(client, 'replyToRun').mockResolvedValue()
 
-    await user.click(await screen.findByRole('button', { name: 'Request changes' }))
-    await user.type(screen.getByLabelText('What has to change?'), 'Use SHA-256.')
+    await user.click(await screen.findByRole('button', { name: button }))
+    await user.type(screen.getByLabelText(label), 'Use SHA-256.')
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(replyToRun).toHaveBeenCalledWith({
       seen: SEEN,
-      reply: { kind: 'change', text: 'Use SHA-256.' },
+      reply: { kind, text: 'Use SHA-256.' },
     })
-  })
-
-  it('has the field for the answer to a question open from the start', async () => {
-    const user = userEvent.setup()
-    const client = openRunThatWaits({ ...PLAN, kind: 'question', replies: ['answer'] })
-    const replyToRun = vi.spyOn(client, 'replyToRun').mockResolvedValue()
-
-    await user.type(await screen.findByLabelText('Your answer'), 'Use SHA-256.')
-    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Send' }))
-
-    expect(replyToRun).toHaveBeenCalledWith({
-      seen: SEEN,
-      reply: { kind: 'answer', text: 'Use SHA-256.' },
-    })
-  })
-
-  it('offers the answer beside other replies as a button', async () => {
-    const user = userEvent.setup()
-    openRunThatWaits({ ...PLAN, kind: 'question', replies: ['answer', 'continue'] })
-
-    await user.click(await screen.findByRole('button', { name: 'Answer' }))
-
-    expect(screen.getByLabelText('Your answer')).toBeVisible()
   })
 
   it('sends nothing while the text is empty', async () => {
@@ -122,7 +101,7 @@ describe('RunReplyPanel', () => {
     await user.click(await screen.findByRole('button', { name: 'Approve' }))
 
     expect(await screen.findByText('Your reply was not sent')).toBeInTheDocument()
-    expect(screen.getByText(/This demo can’t implement tickets/)).toBeInTheDocument()
+    expect(screen.getByText(/The demo in the browser builds nothing/)).toBeInTheDocument()
   })
 
   it('keeps the written text when the factory refuses it', async () => {
