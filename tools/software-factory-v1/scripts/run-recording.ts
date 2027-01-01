@@ -24,6 +24,7 @@ export const RUN_DATABASE_SCHEMA = `
     errorPreview text,
     attributes blob,
     input blob,
+    output blob,
     createdAt text not null
   );
   create table mastra_messages (

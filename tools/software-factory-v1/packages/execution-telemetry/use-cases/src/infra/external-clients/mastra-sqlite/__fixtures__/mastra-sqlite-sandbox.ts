@@ -52,6 +52,8 @@ export interface SpanSeed {
   readonly threadId?: string | null | undefined
   /** What Mastra writes about the work that the span got, as JSON. */
   readonly input?: string | undefined
+  /** What Mastra writes about the result of the span, as JSON. */
+  readonly output?: string | undefined
 }
 
 export interface RunSeed {
@@ -119,8 +121,8 @@ export class SandboxDatabase {
     database
       .prepare(
         `insert into mastra_ai_spans
-           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, attributes, input, createdAt)
-         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, jsonb(?), jsonb(?), ?)`,
+           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, attributes, input, output, createdAt)
+         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, jsonb(?), jsonb(?), jsonb(?), ?)`,
       )
       .run(
         span.spanId,
@@ -133,6 +135,7 @@ export class SandboxDatabase {
         span.threadId ?? null,
         span.attributes ?? null,
         span.input ?? null,
+        span.output ?? null,
         span.startedAt,
       )
   }

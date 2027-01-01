@@ -134,14 +134,17 @@ describe('statusOfTicket', () => {
     })
 
     it('has the activity of the run once every reviewer decided', () => {
-      const activity = { doing: 'Writing the verdicts' }
+      const activity = { doing: 'Waiting for the checks on GitHub' }
       const run = runWith({
         steps: [stepAt('ai-review')],
         verdicts: [{ reviewer: 'arch', status: 'passed' }],
         activity,
       })
 
-      expect(statusOfTicket(run).rightNow).toStrictEqual(activity)
+      expect(statusOfTicket(run)).toMatchObject({
+        heading: 'The AI reviewers are done',
+        rightNow: activity,
+      })
     })
   })
 

@@ -41,7 +41,15 @@ export function listed(words: readonly string[]): string {
   return new Intl.ListFormat('en-GB').format(words)
 }
 
-function reviewHeading({ label }: StepTiming, before: StepTiming | undefined): string {
+/** The round goes on after the last reviewer, for example with the checks on GitHub. */
+function reviewHeading(
+  { label }: StepTiming,
+  before: StepTiming | undefined,
+  verdicts: readonly ReviewerVerdict[],
+): string {
+  if (verdicts.length > 0 && stillReading(verdicts).length === 0) {
+    return 'The AI reviewers are done'
+  }
   return before?.step === 'fix'
     ? `${label}: the reviewers are checking the fixes`
     : 'AI reviewers are reading the code'
@@ -53,7 +61,7 @@ function fixHeading(before: StepTiming | undefined): string {
     : 'The implementer agent is fixing the findings'
 }
 
-function workingHeading(steps: readonly StepTiming[]): string {
+function workingHeading({ steps, verdicts }: ExecutionRunSummary): string {
   const newest = steps.at(-1)
   switch (newest?.step) {
     case undefined:
@@ -65,7 +73,7 @@ function workingHeading(steps: readonly StepTiming[]): string {
     case 'implement':
       return 'The implementer agent is writing the code'
     case 'ai-review':
-      return reviewHeading(newest, steps.at(-2))
+      return reviewHeading(newest, steps.at(-2), verdicts)
     case 'fix':
       return fixHeading(steps.at(-2))
     case 'github-checks':
@@ -79,9 +87,13 @@ function sentenceAbout(count: number, one: string, more: string): string {
   return count === 1 ? `1 ${one}` : `${String(count)} ${more}`
 }
 
+function stillReading(verdicts: readonly ReviewerVerdict[]): readonly ReviewerVerdict[] {
+  return verdicts.filter(({ status }) => status === 'waiting' || status === 'pending')
+}
+
 /** Who still reads, and what the others decided. */
 function reviewersNow(verdicts: readonly ReviewerVerdict[]): string | undefined {
-  const reading = verdicts.filter(({ status }) => status === 'waiting' || status === 'pending')
+  const reading = stillReading(verdicts)
   const approved = verdicts.filter(({ status }) => status === 'passed').length
   const objected = verdicts.filter(({ status }) => status === 'findings').length
   if (reading.length === 0) {
@@ -148,7 +160,7 @@ function workingStatus(run: ExecutionRunSummary): TicketStatus {
     return { heading: 'The implementer agent is starting', yourPart: REVIEW_LATER }
   }
   return {
-    heading: workingHeading(run.steps),
+    heading: workingHeading(run),
     rightNow: activityOf(run),
     yourPart: nextPartOf(run),
   }

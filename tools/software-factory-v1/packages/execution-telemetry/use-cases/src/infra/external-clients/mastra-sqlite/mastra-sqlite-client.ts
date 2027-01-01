@@ -80,8 +80,25 @@ const WORKFLOW_RUN_STATE_SQL = `
   where snapshot.workflow_name = ? and snapshot.run_id = ?
 `
 
+/** The snapshot gets the outputs of parallel steps once all of them ended. A span has its own. */
 const STEP_OUTPUTS_SQL = `
-  select step.key as stepName, step.value -> '$.output' as output
+  with step_spans as materialized (
+    select name, startedAt, json(output) as output
+    from mastra_ai_spans
+    where spanType = 'workflow_step' and runId = ?
+  )
+  select
+    step.key as stepName,
+    coalesce(
+      step.value -> '$.output',
+      (
+        select step_spans.output
+        from step_spans
+        where step_spans.name = 'workflow step: ''' || step.key || ''''
+        order by step_spans.startedAt desc
+        limit 1
+      )
+    ) as output
   from mastra_workflow_snapshot snapshot, json_each(snapshot.snapshot, '$.context') step
   where snapshot.workflow_name = ?
     and snapshot.run_id = ?
@@ -214,6 +231,7 @@ export class MastraSqliteClient {
     stepNames: readonly string[],
   ): readonly MastraStepOutputRecord[] {
     const rows = this.query('read the steps of a run', STEP_OUTPUTS_SQL, [
+      run.runId,
       run.workflowName,
       run.runId,
       JSON.stringify(stepNames),

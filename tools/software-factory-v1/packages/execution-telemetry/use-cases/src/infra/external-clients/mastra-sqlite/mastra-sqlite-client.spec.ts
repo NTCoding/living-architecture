@@ -231,6 +231,36 @@ describe('MastraSqliteClient', () => {
     ])
   })
 
+  it('lists the output of a step that ended before the snapshot has it', () => {
+    const sandbox = new SandboxDatabase()
+    const running = { status: 'running' }
+    sandbox.seed(
+      [{ ...RUN, snapshot: { context: { review: running, scan: running } } }],
+      [
+        {
+          ...stepSpan(RUN.runId, 's1', 'review', RUN.createdAt, RUN.updatedAt),
+          output: '{"findings":[]}',
+        },
+        {
+          ...stepSpan(RUN.runId, 's2', 'scan', RUN.createdAt, RUN.updatedAt),
+          output: '{"findings":[]}',
+        },
+        stepSpan(RUN.runId, 's3', 'scan', RUN.updatedAt, null),
+      ],
+      [],
+    )
+
+    const steps = sandbox.client.listStepOutputs(
+      { workflowName: 'start-implementation', runId: RUN.runId },
+      ['review', 'scan'],
+    )
+
+    expect(steps).toStrictEqual([
+      { stepName: 'review', output: { findings: [] } },
+      { stepName: 'scan', output: null },
+    ])
+  })
+
   it('lists only the workflow steps of the given run', () => {
     const sandbox = new SandboxDatabase()
     sandbox.seed(
