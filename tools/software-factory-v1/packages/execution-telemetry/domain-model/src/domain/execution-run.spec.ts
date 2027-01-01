@@ -246,10 +246,11 @@ describe('ExecutionRun', () => {
       })
     })
 
-    it('contains the wait, the settings, the folder, the checks and the pull request', () => {
+    it('contains everything that was recorded about the run as a whole', () => {
       const recorded = {
         waitsFor: { kind: 'question', replies: ['answer'], number: 501, runId: 'issue-501-35' },
         settings: { model: 'a/b', observerModel: 'c/d', thinking: 'low' },
+        planNeedsApproval: true,
         worktree: '/repo/.factory/worktrees/issue-501-35',
         githubChecks: {
           status: 'failed',

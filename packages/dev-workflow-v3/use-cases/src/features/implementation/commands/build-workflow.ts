@@ -111,6 +111,8 @@ const runStateSchema = z.object({
   worktreePath: z.string().default(''),
   branch: z.string().default(''),
   planMarkdown: z.string().default(''),
+  planSummary: z.string().default(''),
+  planUrl: z.string().default(''),
   planItems: z.array(z.object({ name: z.string(), description: z.string() })).default([]),
   scopeChanges: z.array(z.string()).default([]),
   approvedScopeChanges: z.array(z.string()).default([]),
@@ -515,6 +517,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
           ...settledWith(state, heard),
           planItems: plan.items,
           planMarkdown: plan.markdown,
+          planSummary: plan.summary,
           scopeChanges: plan.scopeChanges,
         }
       },
@@ -523,11 +526,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       id: 'publish-plan',
       ...OVER_THE_RUN,
       retries: RETRIES_AT_A_REMOTE_CALL,
-      run: async ({ data }) => {
-        const state = runStateSchema.parse(data)
-        await publishPlan(input, state)
-        return state
-      },
+      run: async ({ data }) => await publishPlan(input, runStateSchema.parse(data)),
     },
     {
       id: 'wait-for-plan-approval',
@@ -677,12 +676,14 @@ function planInputOf(state: RunState, revision: DraftPlanInput['revision']): Dra
 
 type Payload = Readonly<Record<string, unknown>>
 
-function planRequestOf(
-  state: Pick<RunState, 'planMarkdown' | 'scopeChanges'>,
-  isChanged: boolean,
-): PersonRequest {
-  const { planMarkdown: plan, scopeChanges } = state
-  return PersonRequest.fromPlan({ plan, scopeChanges, isChanged })
+function planRequestOf(state: RunState, isChanged: boolean): PersonRequest {
+  return PersonRequest.fromPlan({
+    plan: state.planMarkdown,
+    summary: state.planSummary,
+    url: state.planUrl,
+    scopeChanges: state.scopeChanges,
+    isChanged,
+  })
 }
 
 /** Carries on with an approved plan, or writes the plan again and asks again. */
@@ -707,22 +708,23 @@ async function decideOnPlan(
   if (plan.kind === 'waiting') {
     return await behaviour.suspend(waitAgain(plan.request, heard, { plan: shown }))
   }
-  const revised = {
+  const revised = await publishPlan(input, {
     ...state,
     planMarkdown: plan.markdown,
+    planSummary: plan.summary,
     scopeChanges: [...plan.scopeChanges],
-  }
-  await publishPlan(input, revised)
+  })
   return await behaviour.suspend(planRequestOf(revised, true).after(request, {}).toJSON())
 }
 
-async function publishPlan(input: BuildWorkflowInput, state: RunState): Promise<void> {
-  await input.publishPlan({
+async function publishPlan(input: BuildWorkflowInput, state: RunState): Promise<RunState> {
+  const { url } = await input.publishPlan({
     issueNumber: state.issueNumber,
     plan: state.planMarkdown,
     scopeChanges: state.scopeChanges,
     waitsForApproval: state.planApproval,
   })
+  return { ...state, planUrl: url }
 }
 
 function reviewSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition[] {
@@ -1555,6 +1557,7 @@ async function hear(
     worktreePath,
     subject,
     conversation: conversation.toJSON(),
+    plan: request.plan(),
     words,
     canDecide: request.isDecidedByWords(),
   })

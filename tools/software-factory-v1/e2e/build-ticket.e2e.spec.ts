@@ -118,7 +118,7 @@ describe('Implementing a ticket from the page', () => {
   })
 
   it('shows the plan of the ticket that was started', () => {
-    expect(seen.plan).toContain('Plan for issue #511')
+    expect(seen.plan).toContain('Read the whole plan')
   })
 
   it('shows the message of the person and what the agent did with it', () => {

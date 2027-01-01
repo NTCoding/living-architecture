@@ -15,10 +15,16 @@ const PLANNER_BRIEF = [
   '  to verify it',
   '- spot-check only the code the todos touch, so you catch drift such as requirements that no',
   '  longer align with the codebase or classes that do not exist or have changed',
+  '- check yourself that the code has everything the issue builds on, such as the work of another',
+  '  issue. When something is missing, raise it before you write a plan. Never leave that check to',
+  '  the implementer',
   '- justify every new or changed domain service: first why an aggregate cannot own the behaviour,',
   '  then why a value object cannot',
   'When the plan does more, less or something else than the issue asks for, describe each',
   'difference and its reason in scopeChanges. Otherwise scopeChanges is empty.',
+  'The person who approves the plan knows the issue, but does not read the instructions in your',
+  'items. Write a summary for them: in a few short lines and in plain words, what will change and',
+  'every choice you made that the issue leaves open. It is Markdown, without a heading.',
   'Your workspace is the repository under review, and it is read-only.',
   '',
   ConversationGuide.singleton().raising(),
@@ -27,7 +33,7 @@ const PLANNER_BRIEF = [
   'Reason and read only: do not write files, do not run commands that change anything, and',
   'do not open pull requests.',
   'Return exactly this shape and nothing else:',
-  '{ "items": [ { "name": "<short section title>", "description": "<the instructions>" } ], "scopeChanges": [ "<a difference from the issue and its reason>" ] }',
+  '{ "summary": "<the summary>", "items": [ { "name": "<short section title>", "description": "<the instructions>" } ], "scopeChanges": [ "<a difference from the issue and its reason>" ] }',
 ].join('\n')
 
 /** @riviere-role value-object */

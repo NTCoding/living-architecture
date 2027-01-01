@@ -67,10 +67,9 @@ export function waitForPlan(issueNumber: number): StandInWait {
         title: 'The plan is ready',
         raisedBy: 'planner',
         context: [
-          `## Plan for issue #${String(issueNumber)}`,
-          '1. Add the behaviour to the domain model, with its tests.',
-          '2. Use it from the command.',
-          '3. Update the documentation.',
+          'The command gets the new behaviour. Everything that it does today stays the same.',
+          'The issue leaves open where the rule goes. I put it in the domain model, so the other commands can use it later.',
+          `[Read the whole plan](https://github.com/NTCoding/living-architecture/issues/${String(issueNumber)})`,
         ].join('\n\n'),
         request: 'Can I implement this plan?',
         needs: 'Approve it, or tell me what to change.',

@@ -35,7 +35,14 @@ const stop = {
 const question = PersonRequest.fromQuestions([raised('The unit'), raised('The port')])
 const stopped = PersonRequest.fromStop(stop)
 const stoppedForChecks = PersonRequest.fromStop({ ...stop, raisedBy: 'factory', canSkip: true })
-const plan = PersonRequest.fromPlan({ plan: '### 1. Do it', scopeChanges: [], isChanged: false })
+const drafted = {
+  plan: '### 1. Do it',
+  summary: 'The list gets a unit.',
+  url: 'https://github.test/issues/600#issuecomment-1',
+  scopeChanges: [],
+  isChanged: false,
+}
+const plan = PersonRequest.fromPlan(drafted)
 const responses = PersonRequest.fromResponses([
   proposedResponse({ scopeChange: 'Also renames the port.' }),
 ])
@@ -163,9 +170,15 @@ describe('PersonRequest', () => {
     expect(next.version()).toBe(plan.version())
   })
 
+  it('shows the summary of the plan with a link to the whole plan', () => {
+    expect(plan.conversations()[0]?.toJSON().context).toBe(
+      'The list gets a unit.\n\n[Read the whole plan](https://github.test/issues/600#issuecomment-1)',
+    )
+  })
+
   it('shows what the plan does beyond the issue', () => {
     const changed = PersonRequest.fromPlan({
-      plan: '### 1. Do it',
+      ...drafted,
       scopeChanges: ['Renames the port.'],
       isChanged: true,
     })

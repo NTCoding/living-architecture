@@ -54,7 +54,11 @@ export function recordedWorld() {
   const world = {
     commentOnIssue: async (request) => {
       written.push(`issue: ${request.body}`)
-      return { commentId: 7000, createdAt: '2026-10-18T10:00:00Z' }
+      return {
+        commentId: 7000,
+        createdAt: '2026-10-18T10:00:00Z',
+        url: 'https://github.test/issues/455#issuecomment-7000',
+      }
     },
     commentOnPullRequest: async (request) => {
       written.push(`pull request: ${request.body}`)

@@ -7,6 +7,7 @@ const work = {
   ...agentWork,
   subject: 'issue-455',
   conversation: { ...raised('Which port?'), raisedBy: 'planner' },
+  plan: null,
   words: 'What is the difference?',
   canDecide: true,
 }
@@ -34,6 +35,14 @@ describe('AnswerPerson', () => {
     expect(asked[0]?.prompt).toMatch(
       /^<conversation>\n## Which port\?\n[^]*<person>\nWhat is the difference\?\n<\/person>/,
     )
+  })
+
+  it('shows the agent the plan that the conversation is about', async () => {
+    const { runAgent, asked } = agentThatAnswers({ understood: 'question', answer: 'The cache.' })
+
+    await new AnswerPerson(runAgent).execute({ ...work, plan: '### 1. Do it' })
+
+    expect(asked[0]?.prompt).toContain('<plan>\n### 1. Do it\n</plan>')
   })
 
   it('knows when the person decided', async () => {

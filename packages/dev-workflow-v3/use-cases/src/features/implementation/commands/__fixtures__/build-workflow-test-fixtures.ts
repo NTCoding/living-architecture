@@ -61,7 +61,11 @@ export type World = Pick<
   readonly commentOnIssue: (request: {
     readonly issueNumber: number
     readonly body: string
-  }) => Promise<{ readonly commentId: number; readonly createdAt: string }>
+  }) => Promise<{
+    readonly commentId: number
+    readonly createdAt: string
+    readonly url: string
+  }>
   readonly commentOnPullRequest: (request: {
     readonly pullRequestNumber: number
     readonly body: string
@@ -213,7 +217,11 @@ function world(overrides: Partial<World>): World {
     readConversation: async () => conversation(),
     readChecks: async () => githubChecks({ main: 'passed' }),
     runFailedChecksAgain: async () => undefined,
-    commentOnIssue: async () => ({ commentId: 7000, createdAt: '2026-10-18T10:00:00Z' }),
+    commentOnIssue: async () => ({
+      commentId: 7000,
+      createdAt: '2026-10-18T10:00:00Z',
+      url: 'https://github.test/issues/455#issuecomment-7000',
+    }),
     commentOnPullRequest: async () => ({ commentId: 7001 }),
     replyToReviewComment: async () => undefined,
     resolveReviewThread: async () => undefined,

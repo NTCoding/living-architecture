@@ -29,6 +29,7 @@ async function factoryWithPlans(...names: readonly string[]) {
       request.agentId === 'planner' && !isTalk(request)
         ? generated({
             items: [{ name: String(left.shift()), description: 'Do it.' }],
+            summary: 'The guard changes.',
             scopeChanges: [],
           })
         : helpfulModel(request),

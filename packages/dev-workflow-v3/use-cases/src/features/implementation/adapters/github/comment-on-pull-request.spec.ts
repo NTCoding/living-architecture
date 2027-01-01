@@ -6,7 +6,12 @@ const comment = { pullRequestNumber: 549, body: 'Ready for a person.' }
 
 function createdComment() {
   return fakeCommands([
-    { stdout: '{"id":991,"created_at":"2026-10-18T10:00:00Z"}', stderr: '', exitCode: 0 },
+    {
+      stdout:
+        '{"id":991,"created_at":"2026-10-18T10:00:00Z","html_url":"https://github.test/comments/991"}',
+      stderr: '',
+      exitCode: 0,
+    },
   ])
 }
 

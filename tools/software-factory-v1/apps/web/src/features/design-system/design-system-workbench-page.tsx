@@ -151,7 +151,7 @@ export function DesignSystemWorkbenchPage(): ReactElement {
       <GlassPanel padding="md">
         <MarkdownText
           markdown={
-            '## Plan for issue #511\n\n1. Add the behaviour to the domain model.\n2. Use it from the **command**.'
+            'The **command** gets the new behaviour. The issue leaves open where the rule goes, and I put it in the domain model.\n\n[Read the whole plan](https://github.com/NTCoding/living-architecture/issues/511)'
           }
         />
       </GlassPanel>

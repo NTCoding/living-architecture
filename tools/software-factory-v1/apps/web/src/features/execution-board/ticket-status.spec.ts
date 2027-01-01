@@ -64,6 +64,19 @@ describe('statusOfTicket', () => {
       expect(statusOfTicket(runWith({ steps })).heading).toBe(heading)
     })
 
+    it.each([
+      { planNeedsApproval: true, step: 'plan', yourPart: /approve the plan/ },
+      { planNeedsApproval: false, step: 'plan', yourPart: /review the pull request/ },
+      { planNeedsApproval: true, step: 'implement', yourPart: /review the pull request/ },
+    ] as const)(
+      'has $yourPart as the part of the person at $step when planNeedsApproval is $planNeedsApproval',
+      ({ planNeedsApproval, step, yourPart }) => {
+        const run = runWith({ planNeedsApproval, steps: [stepAt('setup'), stepAt(step)] })
+
+        expect(statusOfTicket(run).yourPart).toMatch(yourPart)
+      },
+    )
+
     it('has the command that the agent runs', () => {
       const activity = { doing: 'Running the tests', subject: 'pnpm nx test riviere-cli' }
 

@@ -4,18 +4,23 @@ import { commentOnIssueWithGithub } from './comment-on-issue'
 
 describe('commentOnIssueWithGithub', () => {
   const created = {
-    stdout: '{"id":991,"created_at":"2026-10-18T10:00:00Z"}',
+    stdout:
+      '{"id":991,"created_at":"2026-10-18T10:00:00Z","html_url":"https://github.test/comments/991"}',
     stderr: '',
     exitCode: 0,
   }
 
-  it('returns the id of the comment and when it was created', async () => {
+  it('returns the comment that was created', async () => {
     const posted = await commentOnIssueWithGithub({
       runCommand: fakeCommands([created]),
       workingDirectory: '/repo',
     })({ issueNumber: 500, body: '## Plan' })
 
-    expect(posted).toStrictEqual({ commentId: 991, createdAt: '2026-10-18T10:00:00Z' })
+    expect(posted).toStrictEqual({
+      commentId: 991,
+      createdAt: '2026-10-18T10:00:00Z',
+      url: 'https://github.test/comments/991',
+    })
   })
 
   it('posts the comment on the issue', async () => {

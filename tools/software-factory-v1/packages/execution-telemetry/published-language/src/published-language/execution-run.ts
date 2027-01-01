@@ -68,6 +68,8 @@ export interface ExecutionRunSummary {
   /** Only a failed run has it. */
   readonly failureReason?: string | undefined
   readonly settings?: RunSettings | undefined
+  /** Whether a person approves the plan before the agents write code. */
+  readonly planNeedsApproval?: boolean | undefined
   readonly steps: readonly StepTiming[]
   readonly verdicts: readonly ReviewerVerdict[]
   /** Missing until the run has a pull request that GitHub checks. */
@@ -118,6 +120,7 @@ const executionRunSummarySchema = z.object({
   activity: z.object({ doing: z.string().min(1), subject: z.string().optional() }).optional(),
   worktree: z.string().min(1).optional(),
   failureReason: z.string().optional(),
+  planNeedsApproval: z.boolean().optional(),
   settings: z
     .object({
       model: z.string().min(1),

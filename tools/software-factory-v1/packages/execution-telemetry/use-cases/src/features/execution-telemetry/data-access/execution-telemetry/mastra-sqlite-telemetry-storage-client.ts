@@ -62,6 +62,8 @@ const settingsSchema = z.object({
   thinking: z.enum(THINKING_LEVELS),
 })
 
+const planApprovalSchema = z.object({ planApproval: z.boolean() })
+
 /** The run that builds a ticket together with the later runs on its pull request. */
 interface WorkOnTicket {
   readonly laterRuns: readonly MastraWorkflowRunRecord[]
@@ -249,6 +251,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       waitsFor: this.conversations.waitOf(state, shownRun.runId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,
+      planNeedsApproval: planApprovalSchema.safeParse(state.input).data?.planApproval,
       pullRequest: work.pullRequest,
     }).toSummary()
   }

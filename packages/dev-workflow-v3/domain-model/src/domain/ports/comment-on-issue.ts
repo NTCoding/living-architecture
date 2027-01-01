@@ -8,4 +8,5 @@ export type CommentOnIssue = (request: {
 }) => Promise<{
   readonly commentId: number
   readonly createdAt: string
+  readonly url: string
 }>

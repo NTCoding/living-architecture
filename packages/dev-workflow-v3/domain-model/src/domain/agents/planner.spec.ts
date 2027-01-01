@@ -31,6 +31,16 @@ describe('Planner', () => {
     expect(brief).toContain('"items"')
   })
 
+  it('asks for a summary for the person who approves the plan', () => {
+    expect(Planner.singleton().brief()).toContain('Write a summary for them')
+  })
+
+  it('makes the planner check what the issue builds on', () => {
+    expect(Planner.singleton().brief()).toContain(
+      'check yourself that the code has everything the issue builds on',
+    )
+  })
+
   it('asks for every difference from the issue', () => {
     expect(Planner.singleton().brief()).toContain('"scopeChanges"')
   })

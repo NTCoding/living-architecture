@@ -6,7 +6,13 @@ import { createGithubConversationComment } from './conversation-comment'
 const request = { workingDirectory: '/repo', number: 600, body: '@octocat please look.' }
 
 function createdComment() {
-  return fakeCommands([answered({ id: 4364662115, created_at: '2026-01-01T10:00:00Z' })])
+  return fakeCommands([
+    answered({
+      id: 4364662115,
+      created_at: '2026-01-01T10:00:00Z',
+      html_url: 'https://github.test/comments/4364662115',
+    }),
+  ])
 }
 
 describe('createGithubConversationComment', () => {
@@ -14,6 +20,7 @@ describe('createGithubConversationComment', () => {
     expect(await createGithubConversationComment(createdComment(), request)).toStrictEqual({
       commentId: 4364662115,
       createdAt: '2026-01-01T10:00:00Z',
+      url: 'https://github.test/comments/4364662115',
     })
   })
 

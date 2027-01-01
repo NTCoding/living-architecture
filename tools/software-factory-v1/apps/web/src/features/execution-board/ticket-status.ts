@@ -20,7 +20,8 @@ export interface TicketStatus {
   readonly yourPart?: string | undefined
 }
 
-const YOUR_PART_LATER = 'Nothing yet. You review the pull request when the AI review is done.'
+const REVIEW_LATER = 'Nothing yet. You review the pull request when the AI review is done.'
+const APPROVE_PLAN_LATER = 'Nothing yet. You approve the plan when it is written.'
 
 const AGENT_BY_REVIEWER: Readonly<Record<ReviewerName, string>> = {
   arch: 'architecture-review',
@@ -142,6 +143,12 @@ function stoppedStatus(run: ExecutionRunSummary, wait: RunWait): TicketStatus {
   }
 }
 
+/** What the person does next while the agents still work. */
+function nextPartOf({ steps, planNeedsApproval }: ExecutionRunSummary): string {
+  const hasPlan = steps.some(({ step }) => step !== 'setup' && step !== 'plan')
+  return planNeedsApproval === true && !hasPlan ? APPROVE_PLAN_LATER : REVIEW_LATER
+}
+
 /** @riviere-role ui-state-hook */
 export function statusOfTicket(run: ExecutionRunSummary): TicketStatus {
   if (run.issueClosed === true) {
@@ -149,12 +156,12 @@ export function statusOfTicket(run: ExecutionRunSummary): TicketStatus {
   }
   switch (run.status) {
     case 'queued':
-      return { heading: 'The agents are starting', yourPart: YOUR_PART_LATER }
+      return { heading: 'The agents are starting', yourPart: nextPartOf(run) }
     case 'running':
       return {
         heading: workingHeading(run.steps),
         rightNow: activityOf(run),
-        yourPart: YOUR_PART_LATER,
+        yourPart: nextPartOf(run),
       }
     case 'suspended':
       return run.waitsFor === undefined

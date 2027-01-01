@@ -21,6 +21,8 @@ export interface AnswerPersonInput {
   /** The issue or the pull request that the agent remembers its work under. */
   readonly subject: string
   readonly conversation: unknown
+  /** The plan that the conversation is about, or null when nobody wrote one yet. */
+  readonly plan: string | null
   readonly words: string
   /** Whether the words of the person can settle the conversation. */
   readonly canDecide: boolean
@@ -90,6 +92,7 @@ function answerPrompt(conversation: AgentConversation, input: AnswerPersonInput)
     conversation.text(null),
     '</conversation>',
     '',
+    ...(input.plan === null ? [] : ['<plan>', input.plan, '</plan>', '']),
     'The person replies:',
     '<person>',
     input.words,

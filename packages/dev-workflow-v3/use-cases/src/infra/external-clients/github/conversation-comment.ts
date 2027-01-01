@@ -5,12 +5,14 @@ import { ghOutput } from './github'
 const CREATED_COMMENT_SCHEMA = z.object({
   id: z.number().int().positive(),
   created_at: z.string().trim().min(1),
+  html_url: z.string().url(),
 })
 
 /** @riviere-role external-client-model */
 export interface GithubConversationComment {
   readonly commentId: number
   readonly createdAt: string
+  readonly url: string
 }
 
 /**
@@ -34,5 +36,5 @@ export async function createGithubConversationComment(
     ],
   })
   const created = CREATED_COMMENT_SCHEMA.parse(JSON.parse(output))
-  return { commentId: created.id, createdAt: created.created_at }
+  return { commentId: created.id, createdAt: created.created_at, url: created.html_url }
 }

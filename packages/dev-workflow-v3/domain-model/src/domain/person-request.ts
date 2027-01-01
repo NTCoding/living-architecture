@@ -118,11 +118,15 @@ export class PersonRequest {
 
   static fromPlan(drafted: {
     readonly plan: string
+    /** What the person has to know to approve it, in a few lines. */
+    readonly summary: string
+    /** Where the person can read the whole plan. */
+    readonly url: string
     readonly scopeChanges: readonly string[]
     /** Whether the person already saw another version of the plan. */
     readonly isChanged: boolean
   }): PersonRequest {
-    const { plan, scopeChanges, isChanged } = drafted
+    const { plan, summary, url, scopeChanges, isChanged } = drafted
     return PersonRequest.parse({
       kind: 'plan',
       plan,
@@ -133,13 +137,14 @@ export class PersonRequest {
           raisedBy: 'planner',
           title: isChanged ? 'The changed plan is ready' : 'The plan is ready',
           context: [
-            plan,
+            summary,
             ...(scopeChanges.length === 0
               ? []
               : [
                   '### Differs from the issue',
                   scopeChanges.map((change) => `- ${change}`).join('\n'),
                 ]),
+            `[Read the whole plan](${url})`,
           ].join('\n\n'),
           request: 'Can I implement this plan?',
           needs: 'Approve it, or tell me what to change.',

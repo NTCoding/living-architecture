@@ -7,7 +7,11 @@ describe('CommentOnIssue', () => {
     const comments: string[] = []
     const command = new CommentOnIssue(async (request) => {
       comments.push(`${request.issueNumber}: ${request.body}`)
-      return { commentId: 991, createdAt: '2026-10-18T10:00:00Z' }
+      return {
+        commentId: 991,
+        createdAt: '2026-10-18T10:00:00Z',
+        url: 'https://github.test/comments/991',
+      }
     })
 
     const result = await command.execute({ issueNumber: 548, body: '## Plan' })

@@ -24,6 +24,7 @@ describe('DraftPlan', () => {
       outcome: {
         kind: 'drafted',
         items: plan.items,
+        summary: plan.summary,
         markdown: '### 1. do the thing\n\nChange the thing, then run its checks.',
         scopeChanges: [],
       },

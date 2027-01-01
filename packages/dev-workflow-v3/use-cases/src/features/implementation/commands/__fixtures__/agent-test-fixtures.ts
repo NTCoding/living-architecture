@@ -38,6 +38,7 @@ export function understoodAs(understood: 'question' | 'decision', answer: string
 }
 
 export const plan = {
+  summary: 'The thing changes.',
   items: [{ name: 'do the thing', description: 'Change the thing, then run its checks.' }],
   scopeChanges: [],
 }

@@ -7,6 +7,7 @@ import {
 import type { RunAgentInput, RunAgentResult, WaitingForPerson } from './run-agent'
 
 const PLAN_SCHEMA = z.object({
+  summary: z.string().trim().min(1),
   items: z.array(z.object({ name: z.string().min(1), description: z.string().min(1) })).min(1),
   scopeChanges: z.array(z.string().min(1)),
 })
@@ -35,6 +36,8 @@ export interface DraftPlanResult {
         readonly kind: 'drafted'
         readonly items: readonly { readonly name: string; readonly description: string }[]
         readonly markdown: string
+        /** The plan for the person who approves it, in a few lines. */
+        readonly summary: string
         readonly scopeChanges: readonly string[]
       }
     | WaitingForPerson
@@ -63,12 +66,13 @@ export class DraftPlan {
       timeBudgetMs: TIME_BUDGET_MS,
     })
     if (outcome.kind === 'waiting') return { outcome }
-    const { items, scopeChanges } = outcome.answer
+    const { items, scopeChanges, summary } = outcome.answer
     return {
       outcome: {
         kind: 'drafted',
         items,
         markdown: ImplementationPlan.from(items).markdown(),
+        summary,
         scopeChanges,
       },
     }
@@ -83,6 +87,7 @@ function planPrompt(input: DraftPlanInput): string {
     '',
     ...revisionPrompt(input.revision),
     'Your response:',
+    '- summary: what the person who approves the plan has to know, in a few short lines.',
     '- items: one per todo, in order. Each item has name, a short section title for the todo, and description, the instructions for that todo including the packages, files or checks it touches and how to verify it.',
     '- scopeChanges: one entry per difference between the plan and the issue, with its reason. Otherwise empty.',
   ].join('\n')

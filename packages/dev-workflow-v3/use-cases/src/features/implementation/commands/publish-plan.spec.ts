@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { PublishPlan } from './publish-plan'
 
+const PLAN_URL = 'https://github.test/issues/455#issuecomment-7000'
+
 const plan = {
   issueNumber: 455,
   plan: '### 1. do the thing',
@@ -12,7 +14,7 @@ async function commentFor(overrides: Partial<Parameters<PublishPlan['execute']>[
   const bodies: string[] = []
   await new PublishPlan(async ({ body }) => {
     bodies.push(body)
-    return { commentId: 7000, createdAt: '2026-10-18T10:00:00Z' }
+    return { commentId: 7000, createdAt: '2026-10-18T10:00:00Z', url: PLAN_URL }
   }).execute({ ...plan, ...overrides })
   return bodies[0]
 }
@@ -24,13 +26,17 @@ describe('PublishPlan', () => {
     )
   })
 
-  it('returns when the comment was written', async () => {
+  it('returns where the plan is and when it was written', async () => {
     const publishPlan = new PublishPlan(async () => ({
       commentId: 7000,
       createdAt: '2026-10-18T10:00:00Z',
+      url: PLAN_URL,
     }))
 
-    expect(await publishPlan.execute(plan)).toStrictEqual({ createdAt: '2026-10-18T10:00:00Z' })
+    expect(await publishPlan.execute(plan)).toStrictEqual({
+      createdAt: '2026-10-18T10:00:00Z',
+      url: PLAN_URL,
+    })
   })
 
   it('shows what differs from the issue', async () => {

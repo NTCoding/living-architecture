@@ -129,6 +129,24 @@ describe('MastraSqliteTelemetryStorageClient', () => {
 
       expect(summary?.settings).toStrictEqual(settings)
     })
+
+    it.each([
+      { planApproval: true, planNeedsApproval: true },
+      { planApproval: false, planNeedsApproval: false },
+      { planApproval: undefined, planNeedsApproval: undefined },
+    ])(
+      'has planNeedsApproval $planNeedsApproval when the run started with $planApproval',
+      async ({ planApproval, planNeedsApproval }) => {
+        const input = { issueNumber: 501, planApproval }
+        const storage = storageWith({
+          runs: [{ ...RUN, snapshot: { status: 'running', context: { input } } }],
+        })
+
+        const [summary] = await storage.listRunSummaries()
+
+        expect(summary?.planNeedsApproval).toBe(planNeedsApproval)
+      },
+    )
   })
 
   describe('listRunSummaries when a run opened a pull request', () => {

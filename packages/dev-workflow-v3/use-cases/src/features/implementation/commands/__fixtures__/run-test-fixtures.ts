@@ -9,6 +9,8 @@ const conversation = { ...raised('Which port?'), raisedBy: 'implementer' }
 
 export const planRequest = PersonRequest.fromPlan({
   plan: '### 1. Do it',
+  summary: 'It gets done.',
+  url: 'https://github.test/issues/600#issuecomment-1',
   scopeChanges: [],
   isChanged: false,
 }).toJSON()

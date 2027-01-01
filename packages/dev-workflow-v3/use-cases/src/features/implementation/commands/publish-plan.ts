@@ -11,6 +11,8 @@ export interface PublishPlanInput {
 /** @riviere-role command-use-case-result */
 export interface PublishPlanResult {
   readonly createdAt: string
+  /** Where a person can read the plan. */
+  readonly url: string
 }
 
 /**
@@ -22,11 +24,11 @@ export class PublishPlan {
   constructor(private readonly commentOnIssue: CommentOnIssue) {}
 
   async execute(input: PublishPlanInput): Promise<PublishPlanResult> {
-    const { createdAt } = await this.commentOnIssue({
+    const { createdAt, url } = await this.commentOnIssue({
       issueNumber: input.issueNumber,
       body: planComment(input),
     })
-    return { createdAt }
+    return { createdAt, url }
   }
 }
 
