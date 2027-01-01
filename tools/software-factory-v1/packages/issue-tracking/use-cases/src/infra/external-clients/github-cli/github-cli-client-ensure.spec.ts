@@ -55,7 +55,7 @@ function clientReading(stdout: string): GitHubCliClient {
 }
 
 describe('GitHubCliClient.requireWriteAccess', () => {
-  it('accepts the person of the stand-in and creates nothing', async () => {
+  it('creates nothing when it checks the permission of a person who may write', async () => {
     const { client, created } = recorded(StandInGh.fromRecords(EMPTY))
 
     await client.requireWriteAccess()

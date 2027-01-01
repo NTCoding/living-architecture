@@ -25,7 +25,7 @@ describe('resolveGitPrdMarkdownFileName', () => {
 })
 
 describe('listGitPrdLegacyDirectoryNames', () => {
-  it('returns active and archived', () => {
+  it('lists the 2 directories that held epics before every epic had its own', () => {
     expect(listGitPrdLegacyDirectoryNames()).toStrictEqual(['active', 'archived'])
   })
 })
