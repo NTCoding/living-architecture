@@ -2,6 +2,9 @@ const STILL_RUNNING_EVERY_MS = 5 * 60 * 1000
 
 const WIDTH_OF_A_STEP_NAME = 28
 
+/** A step that has nothing to do, such as a reviewer in a cycle without a review, ends at once. */
+const SHORTEST_WORK_MS = 500
+
 /** What the steps of a run looked like at one moment. */
 type ProgressView = {
   readonly at: number
@@ -21,13 +24,17 @@ type StepView = {
 
 /**
  * Lists the steps that ended or stopped to wait since the last look and the steps that have run
- * for another five minutes.
+ * for another five minutes. A step that had nothing to do isn't listed.
  *
  * @riviere-role cli-output-formatter
  */
 export function formatProgress(before: ProgressView, now: ProgressView): readonly string[] {
-  return now.groups.flatMap(({ title, steps }) => {
-    const known = before.groups.find((group) => group.title === title)?.steps ?? []
+  return now.groups.flatMap((group) => {
+    const { title } = group
+    const steps = group.steps.filter(hasWorked)
+    const known = (
+      before.groups.find((candidate) => candidate.title === title)?.steps ?? []
+    ).filter(hasWorked)
     const lines = steps.flatMap((step) => {
       const earlier = known.find((candidate) => candidate.id === step.id)
       return step.status === 'running'
@@ -38,6 +45,11 @@ export function formatProgress(before: ProgressView, now: ProgressView): readonl
     const heading = known.length === 0 && steps.length > 0 ? [`  ${title}`] : []
     return [...heading, ...lines.map((line) => `    ${line}`)]
   })
+}
+
+function hasWorked(step: StepView): boolean {
+  if (step.status !== 'success' || step.endedAt === null) return true
+  return elapsed(step, step.endedAt) >= SHORTEST_WORK_MS
 }
 
 function changed(step: StepView, earlier: StepView | undefined, now: number): readonly string[] {

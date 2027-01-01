@@ -31,6 +31,20 @@ describe('formatProgress', () => {
     expect(formatProgress(progress([planned]), progress([planned]))).toStrictEqual([])
   })
 
+  it('leaves out a step that had nothing to do', () => {
+    const withoutWork = { ...planned, endedAt: 3 }
+
+    expect(formatProgress(nothing, progress([withoutWork]))).toStrictEqual([])
+  })
+
+  it('shows a step that failed at once', () => {
+    const failed = { ...planned, status: 'failed', endedAt: 3 }
+
+    expect(formatProgress(nothing, progress([failed]))).toStrictEqual([
+      '  ✗ draft-plan                   0s',
+    ])
+  })
+
   it('shows a step again when it ran again', () => {
     const again = { ...planned, startedAt: 20_000, endedAt: 21_000 }
 
@@ -94,6 +108,17 @@ describe('formatProgress', () => {
       const now = progress([reviewed, { ...planned, id: 'bug-scanner' }], 0, 'Review cycle 1')
 
       expect(formatProgress(before, now)).toStrictEqual(['    ✓ bug-scanner                  12s'])
+    })
+
+    it('shows the title with the first step that had work to do', () => {
+      const withoutWork = { ...planned, id: 'bug-scanner', endedAt: 3 }
+      const before = progress([withoutWork], 0, 'Review cycle 1')
+      const now = progress([withoutWork, reviewed], 0, 'Review cycle 1')
+
+      expect(formatProgress(before, now)).toStrictEqual([
+        '  Review cycle 1',
+        '    ✓ code-review                  12s',
+      ])
     })
 
     it('shows nothing before its first step', () => {
