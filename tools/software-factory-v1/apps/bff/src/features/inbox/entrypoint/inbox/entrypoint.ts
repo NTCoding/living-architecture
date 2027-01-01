@@ -6,7 +6,7 @@ import {
 import { AttentionFeedLoader, GetInbox } from '@software-factory/inbox-use-cases'
 import type { GitHubCliIssueTrackerLoader } from '@software-factory/issue-tracking-use-cases'
 import type {
-  EpicWorkspaceLoader,
+  ListAgentEdits,
   ListCommentThreads,
   ListEpics,
 } from '@software-factory/planning-use-cases'
@@ -17,7 +17,7 @@ import { okResponse, unexpectedErrorResponse } from '../../../../infra/http/http
 export interface InboxEntrypointInput {
   readonly listEpics: ListEpics
   readonly listCommentThreads: ListCommentThreads
-  readonly epicWorkspaceLoader: EpicWorkspaceLoader
+  readonly listAgentEdits: ListAgentEdits
   readonly telemetry: RecordedRunLoader
   readonly issueTracker: GitHubCliIssueTrackerLoader
 }
@@ -42,15 +42,8 @@ export function createInboxEntrypoint(
       listExecutionRuns: async () => (await listExecutionRuns.execute({})).runs,
       listOpenThreads: async () =>
         (await input.listCommentThreads.execute({ status: 'open' })).threads,
-      listUnreadAgentEdits: async () => {
-        const epics = await input.listEpics.execute({})
-        const workspaces = await Promise.all(
-          epics.epics.map((epic) => input.epicWorkspaceLoader.load(epic.slug)),
-        )
-        return workspaces.flatMap((workspace) =>
-          workspace.agentEdits.filter((notice) => !notice.acknowledged),
-        )
-      },
+      listUnreadAgentEdits: async () =>
+        (await input.listAgentEdits.execute({ acknowledged: false })).agentEdits,
       listOpenChangeRequests: async (ticketNumbers) =>
         (await input.issueTracker.loadChangeRequestsForTickets(ticketNumbers)).changeRequests,
     }),

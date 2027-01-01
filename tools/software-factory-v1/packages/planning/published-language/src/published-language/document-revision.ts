@@ -15,7 +15,17 @@ const SHA256_INIT = [
   0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ] as const
 
+const WORD_BYTES = 4
+const BLOCK_BYTES = 64
+const HASH_OFFSETS = offsetsBetween(0, 8)
+const READ_OFFSETS = offsetsBetween(0, 16)
+const MIXED_OFFSETS = offsetsBetween(16, 64)
+
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/
+
+function offsetsBetween(firstWord: number, endWord: number): readonly number[] {
+  return Array.from({ length: endWord - firstWord }, (_, word) => (firstWord + word) * WORD_BYTES)
+}
 
 function rotr(value: number, bits: number): number {
   return (value >>> bits) | (value << (32 - bits))
@@ -34,79 +44,67 @@ function padSha256Bytes(bytes: Uint8Array): DataView {
   return view
 }
 
-function buildMessageSchedule(view: DataView, offset: number): DataView {
-  const schedule = new DataView(new ArrayBuffer(64 * 4))
-  for (const idx of Array.from({ length: 16 }, (_, i) => i)) {
-    schedule.setUint32(idx * 4, view.getUint32(offset + idx * 4, false), false)
+function fillMessageSchedule(schedule: DataView, view: DataView, blockOffset: number): void {
+  for (const offset of READ_OFFSETS) {
+    schedule.setUint32(offset, view.getUint32(blockOffset + offset))
   }
-  for (const idx of Array.from({ length: 48 }, (_, i) => i + 16)) {
-    const w15 = schedule.getUint32((idx - 15) * 4, false)
-    const w2 = schedule.getUint32((idx - 2) * 4, false)
-    const w16 = schedule.getUint32((idx - 16) * 4, false)
-    const w7 = schedule.getUint32((idx - 7) * 4, false)
+  for (const offset of MIXED_OFFSETS) {
+    const w15 = schedule.getUint32(offset - 15 * WORD_BYTES)
+    const w2 = schedule.getUint32(offset - 2 * WORD_BYTES)
+    const w16 = schedule.getUint32(offset - 16 * WORD_BYTES)
+    const w7 = schedule.getUint32(offset - 7 * WORD_BYTES)
     const s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3)
     const s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10)
-    schedule.setUint32(idx * 4, (w16 + s0 + w7 + s1) >>> 0, false)
+    schedule.setUint32(offset, w16 + s0 + w7 + s1)
   }
-  return schedule
 }
 
-function compressBlock(hash: DataView, schedule: DataView): void {
-  const work = new DataView(new ArrayBuffer(32))
-  for (const idx of Array.from({ length: 8 }, (_, i) => i)) {
-    work.setUint32(idx * 4, hash.getUint32(idx * 4, false), false)
+function compressBlock(hash: DataView, work: DataView, schedule: DataView): void {
+  for (const offset of HASH_OFFSETS) {
+    work.setUint32(offset, hash.getUint32(offset))
   }
-  for (const [idx, kWord] of SHA256_K.entries()) {
-    const w0 = work.getUint32(0, false)
-    const w1 = work.getUint32(4, false)
-    const w2 = work.getUint32(8, false)
-    const w3 = work.getUint32(12, false)
-    const w4 = work.getUint32(16, false)
-    const w5 = work.getUint32(20, false)
-    const w6 = work.getUint32(24, false)
-    const w7 = work.getUint32(28, false)
+  SHA256_K.forEach((kWord, round) => {
+    const w0 = work.getUint32(0)
+    const w1 = work.getUint32(4)
+    const w2 = work.getUint32(8)
+    const w3 = work.getUint32(12)
+    const w4 = work.getUint32(16)
+    const w5 = work.getUint32(20)
+    const w6 = work.getUint32(24)
+    const w7 = work.getUint32(28)
     const s1 = rotr(w4, 6) ^ rotr(w4, 11) ^ rotr(w4, 25)
     const ch = (w4 & w5) ^ (~w4 & w6)
-    const temp1 = (w7 + s1 + ch + kWord + schedule.getUint32(idx * 4, false)) >>> 0
+    const temp1 = w7 + s1 + ch + kWord + schedule.getUint32(round * WORD_BYTES)
     const s0 = rotr(w0, 2) ^ rotr(w0, 13) ^ rotr(w0, 22)
     const maj = (w0 & w1) ^ (w0 & w2) ^ (w1 & w2)
-    const temp2 = (s0 + maj) >>> 0
-    work.setUint32(28, w6, false)
-    work.setUint32(24, w5, false)
-    work.setUint32(20, w4, false)
-    work.setUint32(16, (w3 + temp1) >>> 0, false)
-    work.setUint32(12, w2, false)
-    work.setUint32(8, w1, false)
-    work.setUint32(4, w0, false)
-    work.setUint32(0, (temp1 + temp2) >>> 0, false)
-  }
-  for (const idx of Array.from({ length: 8 }, (_, i) => i)) {
-    hash.setUint32(
-      idx * 4,
-      (hash.getUint32(idx * 4, false) + work.getUint32(idx * 4, false)) >>> 0,
-      false,
-    )
+    work.setUint32(28, w6)
+    work.setUint32(24, w5)
+    work.setUint32(20, w4)
+    work.setUint32(16, w3 + temp1)
+    work.setUint32(12, w2)
+    work.setUint32(8, w1)
+    work.setUint32(4, w0)
+    work.setUint32(0, temp1 + s0 + maj)
+  })
+  for (const offset of HASH_OFFSETS) {
+    hash.setUint32(offset, hash.getUint32(offset) + work.getUint32(offset))
   }
 }
 
+/** Every page reads the revision of every document, so the blocks share their buffers. */
 function computeSha256Hex(content: string): string {
-  const bytes = new TextEncoder().encode(content)
-  const view = padSha256Bytes(bytes)
+  const view = padSha256Bytes(new TextEncoder().encode(content))
   const hash = new DataView(new ArrayBuffer(32))
-  for (const [idx, initWord] of SHA256_INIT.entries()) {
-    hash.setUint32(idx * 4, initWord, false)
-  }
-  const blockCount = view.byteLength / 64
-  for (const blockIndex of Array.from({ length: blockCount }, (_, i) => i)) {
-    const schedule = buildMessageSchedule(view, blockIndex * 64)
-    compressBlock(hash, schedule)
-  }
-  return Array.from({ length: 8 }, (_, idx) =>
-    hash
-      .getUint32(idx * 4, false)
-      .toString(16)
-      .padStart(8, '0'),
-  ).join('')
+  const work = new DataView(new ArrayBuffer(32))
+  const schedule = new DataView(new ArrayBuffer(BLOCK_BYTES * WORD_BYTES))
+  SHA256_INIT.forEach((initWord, word) => hash.setUint32(word * WORD_BYTES, initWord))
+  Array.from({ length: view.byteLength / BLOCK_BYTES }, (_, block) => block * BLOCK_BYTES).forEach(
+    (blockOffset) => {
+      fillMessageSchedule(schedule, view, blockOffset)
+      compressBlock(hash, work, schedule)
+    },
+  )
+  return HASH_OFFSETS.map((offset) => hash.getUint32(offset).toString(16).padStart(8, '0')).join('')
 }
 
 /** @riviere-role value-object */

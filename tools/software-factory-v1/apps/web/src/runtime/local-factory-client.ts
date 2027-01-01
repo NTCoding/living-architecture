@@ -48,6 +48,7 @@ import type {
 } from '@software-factory/planning-published-language'
 import {
   AcknowledgeAgentEdit,
+  AgentEditListLoader,
   CommentThreadListLoader,
   CreateCommentThread,
   CreateEpic,
@@ -57,6 +58,7 @@ import {
   GetEpicDeliveryPlan,
   GetEpicWorkspace,
   type KeyValueStorage,
+  ListAgentEdits,
   ListCommentThreads,
   ListEpics,
   LocalStoragePlanningStorageClient,
@@ -191,10 +193,12 @@ export class LocalFactoryClient implements FactoryClient {
         (await new ListExecutionRuns(this.executionTelemetryLoader).execute({})).runs,
       listOpenThreads: async () =>
         (await new ListCommentThreads(this.threadListLoader).execute({ status: 'open' })).threads,
-      listUnreadAgentEdits: async () => {
-        const records = await this.planningStorage.listEpicRecords()
-        return records.flatMap((record) => record.agentEdits.filter((edit) => !edit.acknowledged))
-      },
+      listUnreadAgentEdits: async () =>
+        (
+          await new ListAgentEdits(new AgentEditListLoader(this.planningStorage)).execute({
+            acknowledged: false,
+          })
+        ).agentEdits,
       listOpenChangeRequests: async () =>
         (await this.issueTracker.loadOpenChangeRequests()).changeRequests,
     })

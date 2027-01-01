@@ -85,6 +85,7 @@ export { EpicNotFoundError } from './features/planning/data-access/planning/epic
 export { EpicRepository } from './features/planning/data-access/planning/epic-repository'
 export { EpicRevisionConflictError } from './features/planning/data-access/planning/epic-revision-conflict-error'
 export { PlanningDocumentMissingError } from './features/planning/data-access/planning/planning-document-missing-error'
+export { AgentEditListLoader } from './features/planning/data-access/planning/agent-edit-list-loader'
 export { CommentThreadListLoader } from './features/planning/data-access/planning/comment-thread-list-loader'
 export { EpicListLoader } from './features/planning/data-access/planning/epic-list-loader'
 export { EpicWorkspaceLoader } from './features/planning/data-access/planning/epic-workspace-loader'
@@ -104,6 +105,11 @@ export {
   type EpicDeliveryPlanQueryModel,
   type GetEpicDeliveryPlanInput,
 } from './features/planning/queries/get-epic-delivery-plan'
+export {
+  ListAgentEdits,
+  type AgentEditListQueryModel,
+  type ListAgentEditsInput,
+} from './features/planning/queries/list-agent-edits'
 export {
   ListCommentThreads,
   type CommentThreadListQueryModel,

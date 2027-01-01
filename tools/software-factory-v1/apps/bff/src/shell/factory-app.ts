@@ -6,6 +6,7 @@ import {
 } from '@software-factory/issue-tracking-use-cases'
 import {
   AcknowledgeAgentEdit,
+  AgentEditListLoader,
   CommentThreadListLoader,
   CompleteAgentRequest,
   CreateCommentThread,
@@ -16,6 +17,7 @@ import {
   GetAgentLastSeen,
   GetEpicDeliveryPlan,
   GetEpicWorkspace,
+  ListAgentEdits,
   ListCommentThreads,
   ListEpics,
   ListPendingAgentWork,
@@ -165,7 +167,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     createInboxEntrypoint({
       listEpics,
       listCommentThreads: new ListCommentThreads(threadListLoader),
-      epicWorkspaceLoader,
+      listAgentEdits: new ListAgentEdits(new AgentEditListLoader(storage)),
       telemetry,
       issueTracker,
     }),
