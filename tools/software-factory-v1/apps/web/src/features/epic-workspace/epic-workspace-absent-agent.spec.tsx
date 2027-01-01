@@ -76,23 +76,45 @@ describe('a stage that waits for the agent', () => {
 describe('absentAgentIn', () => {
   it('counts pi as present, because the run starts it for each job', () => {
     expect(
-      absentAgentIn({
-        report: { environment: 'sandbox', agentMode: 'pi', agentLastSeenAt: null },
-        readAt: NOW,
-      }),
+      absentAgentIn(
+        {
+          report: { environment: 'sandbox', agentMode: 'pi', agentLastSeenAt: null },
+          readAt: NOW,
+        },
+        'prd',
+      ),
     ).toBeUndefined()
   })
 
   it('counts an agent as present for half an hour after it took a job', () => {
     expect(
-      absentAgentIn({
-        report: {
-          environment: 'repository',
-          agentMode: 'connected',
-          agentLastSeenAt: '2026-12-31T13:30:00.000Z',
+      absentAgentIn(
+        {
+          report: {
+            environment: 'repository',
+            agentMode: 'connected',
+            agentLastSeenAt: '2026-12-31T13:30:00.000Z',
+          },
+          readAt: NOW,
         },
-        readAt: NOW,
-      }),
+        'prd',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('counts an agent as present for an hour in the architecture stage', () => {
+    expect(
+      absentAgentIn(
+        {
+          report: {
+            environment: 'repository',
+            agentMode: 'connected',
+            agentLastSeenAt: '2026-12-31T13:00:00.000Z',
+          },
+          readAt: NOW,
+        },
+        'architecture',
+      ),
     ).toBeUndefined()
   })
 })

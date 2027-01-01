@@ -56,6 +56,12 @@ describe('CrystallisingSheet', () => {
     )
   })
 
+  it('shows the detail about the wait', () => {
+    render(<CrystallisingSheet {...SHEET} detail="The agent was last here at 23:44." />)
+
+    expect(screen.getByText('The agent was last here at 23:44.')).toBeInTheDocument()
+  })
+
   it('announces the waiting message politely to assistive technology', () => {
     render(<CrystallisingSheet {...SHEET} />)
 

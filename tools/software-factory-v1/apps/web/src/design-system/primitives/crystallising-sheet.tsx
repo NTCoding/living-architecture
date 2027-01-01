@@ -26,6 +26,8 @@ export interface CrystallisingSheetProps {
   readonly signalLabel: string
   readonly sectionTitles: readonly string[]
   readonly message: string
+  /** What helps the person to judge how long the wait is. */
+  readonly detail?: string | undefined
   readonly busy: boolean
 }
 
@@ -36,6 +38,7 @@ export function CrystallisingSheet({
   signalLabel,
   sectionTitles,
   message,
+  detail,
   busy,
 }: Readonly<CrystallisingSheetProps>): ReactElement {
   return (
@@ -65,6 +68,9 @@ export function CrystallisingSheet({
               </div>
             </div>
           </div>
+          {detail === undefined ? null : (
+            <p className="m-0 mt-4 text-[13px] text-[var(--cad-navy-ink)]">{detail}</p>
+          )}
         </div>
       </header>
 

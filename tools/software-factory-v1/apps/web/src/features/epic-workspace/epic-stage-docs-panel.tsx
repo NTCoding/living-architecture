@@ -6,7 +6,6 @@ import type {
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
-import { CrystallisingSheet } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { useRuntimeReport } from '../../runtime/use-runtime-report'
 import type {
@@ -15,13 +14,13 @@ import type {
 } from '../../runtime/factory-client'
 import { CommentThreadsMargin } from './comment-threads-margin'
 import { absentAgentIn } from './absent-agent'
-import { AbsentAgentNotice } from './absent-agent-notice'
 import { resolveCrystallisingDraft } from './crystallising-draft'
 import { resolveAnsweredProposals } from './answered-proposals'
 import { EpicCompletionSummary } from './epic-completion-summary'
 import { EpicStageRail } from './epic-stage-rail'
 import { StageGateBar } from './stage-gate-bar'
 import { StageQuestionnaire } from './stage-questionnaire'
+import { StageWaitingForAgent } from './stage-waiting-for-agent'
 import { renderActiveDocumentColumn } from './render-active-document-column'
 import type { DocumentSaveState } from './planning-doc-editor'
 import { resolveQuestionnaireView } from './questionnaire-view'
@@ -85,7 +84,7 @@ export function EpicStageDocsPanel({
   onEpicMoved,
 }: Readonly<EpicStageDocsPanelProps>): ReactElement {
   const { client } = useFactoryRuntime()
-  const absentAgent = absentAgentIn(useRuntimeReport())
+  const runtimeReading = useRuntimeReport()
   const [railOpen, setRailOpen] = useState(true)
   const [threadsOpen, setThreadsOpen] = useState(true)
   const [showResolved, setShowResolved] = useState(false)
@@ -223,7 +222,7 @@ export function EpicStageDocsPanel({
             row={selectedRailRow}
             data={milestones}
             threads={workspace.threads}
-            absentAgent={absentAgent}
+            absentAgent={absentAgentIn(runtimeReading, selectedRailRow.stage)}
           />
           <MilestoneTicketsPanel data={milestones} loading={milestonesLoading} />
         </>
@@ -240,20 +239,13 @@ export function EpicStageDocsPanel({
         />
       )
     }
-    if (crystallisingDraft !== undefined && absentAgent !== undefined) {
+    if (crystallisingDraft !== undefined && selectedRailRow !== undefined) {
       return (
-        <AbsentAgentNotice absentAgent={absentAgent} waitingWork={crystallisingDraft.waitingWork} />
-      )
-    }
-    if (crystallisingDraft !== undefined) {
-      return (
-        <CrystallisingSheet
-          heading={crystallisingDraft.heading}
-          subLabel={crystallisingDraft.subLabel}
-          signalLabel={crystallisingDraft.signalLabel}
-          sectionTitles={crystallisingDraft.sectionTitles}
-          message={crystallisingDraft.message}
-          busy
+        <StageWaitingForAgent
+          draft={crystallisingDraft}
+          stage={selectedRailRow.stage}
+          answersSent={workspace.questions.some(({ stage }) => stage === selectedRailRow.stage)}
+          runtimeReading={runtimeReading}
         />
       )
     }
