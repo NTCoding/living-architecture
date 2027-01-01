@@ -29,13 +29,31 @@ describe('parseMastraMessageText', () => {
     expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('first\n\nsecond')
   })
 
-  it('shows the type of a v2 message part that has no text', () => {
+  it('reads what the model thought and why it failed', () => {
     const content = JSON.stringify({
       format: 2,
-      parts: [{ type: 'reasoning', reasoning: 'Thinking' }],
+      parts: [
+        { type: 'reasoning', reasoning: 'The list needs a header.' },
+        { type: 'error', error: { name: 'AI_APICallError', message: 'The key expired.' } },
+      ],
     })
 
-    expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('[reasoning]')
+    expect(parseMastraMessageText({ ...MESSAGE, content })).toBe(
+      'The list needs a header.\n\nThe key expired.',
+    )
+  })
+
+  it('leaves out the parts of a v2 message that have no words', () => {
+    const content = JSON.stringify({
+      format: 2,
+      parts: [
+        { type: 'step-start' },
+        { type: 'reasoning', reasoning: '' },
+        { type: 'tool-invocation', toolInvocation: { toolName: 'read_file' } },
+      ],
+    })
+
+    expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('')
   })
 
   it.each(['not json', '{"format":2,"parts":"not-an-array"}'])(

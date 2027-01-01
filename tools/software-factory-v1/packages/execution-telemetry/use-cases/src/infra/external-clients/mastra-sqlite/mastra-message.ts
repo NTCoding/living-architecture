@@ -24,7 +24,13 @@ const messageRowSchema = z.object({
 })
 
 const messagePartsSchema = z.object({
-  parts: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+  parts: z.array(
+    z.object({
+      text: z.string().optional(),
+      reasoning: z.string().optional(),
+      error: z.object({ message: z.string() }).optional(),
+    }),
+  ),
 })
 
 /** @riviere-role external-client-service */
@@ -32,7 +38,11 @@ export function parseMastraMessages(rows: readonly unknown[]): readonly MastraMe
   return parseMastraRows(messageRowSchema, 'mastra_messages', rows)
 }
 
-/** @riviere-role external-client-service */
+/**
+ * What was written, what the model thought and why it failed. A tool call has no words of its own,
+ * so a message with nothing but tool calls is empty.
+ * @riviere-role external-client-service
+ */
 export function parseMastraMessageText(record: MastraMessageRecord): string {
   if (record.contentType !== 'v2') {
     return record.content
@@ -41,7 +51,7 @@ export function parseMastraMessageText(record: MastraMessageRecord): string {
   if (parsed === null) {
     return record.content
   }
-  return parsed.parts.map(renderMessagePart).join('\n\n')
+  return parsed.parts.flatMap(wordsOfPart).join('\n\n')
 }
 
 type MessageParts = z.infer<typeof messagePartsSchema>
@@ -68,9 +78,8 @@ function decodeJson(content: string): unknown {
   }
 }
 
-function renderMessagePart(part: MessagePart): string {
-  if (part.text === undefined) {
-    return `[${part.type}]`
-  }
-  return part.text
+function wordsOfPart({ text, reasoning, error }: MessagePart): readonly string[] {
+  return [text, reasoning, error?.message].filter(
+    (words): words is string => words !== undefined && words.trim() !== '',
+  )
 }

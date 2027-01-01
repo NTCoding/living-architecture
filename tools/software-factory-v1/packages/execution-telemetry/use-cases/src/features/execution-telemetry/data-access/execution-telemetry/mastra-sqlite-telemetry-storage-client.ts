@@ -147,6 +147,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     return { runId, totalCalls: calls.length, calls }
   }
 
+  /** What the agents wrote. The instructions that the factory sent them are not their words. */
   async getRunTranscripts(runId: string): Promise<RunTranscripts | null> {
     const window = this.windowOf(runId)
     if (window === null) {
@@ -156,7 +157,9 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       runId,
       messages: this.client
         .listMessagesInWindow(window)
-        .map((message) => toTranscriptMessage(message, window.threadPrefixes)),
+        .filter(({ role }) => role === 'assistant')
+        .map((message) => toTranscriptMessage(message, window.threadPrefixes))
+        .filter(({ content }) => content !== ''),
     }
   }
 

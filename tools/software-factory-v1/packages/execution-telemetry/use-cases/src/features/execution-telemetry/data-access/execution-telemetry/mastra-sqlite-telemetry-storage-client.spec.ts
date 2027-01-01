@@ -28,9 +28,9 @@ const RUN_SPAN = workflowRunSpan('issue-501-35', RUN.createdAt, RUN.updatedAt)
 const PLANNER_MESSAGE: MessageSeed = {
   id: 'm1',
   threadId: 'issue-501-planner',
-  role: 'user',
+  role: 'assistant',
   type: 'v2',
-  content: JSON.stringify({ format: 2, parts: [{ type: 'text', text: 'Plan issue 501.' }] }),
+  content: JSON.stringify({ format: 2, parts: [{ type: 'text', text: 'The plan is ready.' }] }),
   createdAt: '2026-10-26T19:01:00.000Z',
 }
 
@@ -359,7 +359,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
   })
 
   describe('getRunTranscripts', () => {
-    it('returns the messages that an agent of the ticket exchanged during the run', async () => {
+    it('returns what an agent of the ticket wrote during the run', async () => {
       const storage = storageWith({
         runs: [RUN],
         spans: [
@@ -378,11 +378,33 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         messages: [
           {
             agentId: 'planner',
-            role: 'user',
-            content: 'Plan issue 501.',
+            role: 'assistant',
+            content: 'The plan is ready.',
             createdAt: '2026-10-26T19:01:00.000Z',
           },
         ],
+      })
+    })
+
+    it.each([
+      { from: 'the instructions of the factory', message: { role: 'user' as const } },
+      {
+        from: 'a message with nothing but tool calls',
+        message: { content: JSON.stringify({ format: 2, parts: [{ type: 'tool-invocation' }] }) },
+      },
+    ])('leaves out $from', async ({ message }) => {
+      const storage = storageWith({
+        runs: [RUN],
+        spans: [
+          RUN_SPAN,
+          agentSpan('a1', 'planner', '2026-10-26T19:01:00.000Z', null, 'issue-501-planner'),
+        ],
+        messages: [{ ...PLANNER_MESSAGE, ...message }],
+      })
+
+      expect(await storage.getRunTranscripts('issue-501-35')).toStrictEqual({
+        runId: 'issue-501-35',
+        messages: [],
       })
     })
 
