@@ -30,6 +30,15 @@ export class CommittedWork {
     return this.facts.clean && (this.facts.hasCommit || !this.facts.claimsChange)
   }
 
+  /** The lines that point an agent at work from before it started, or no lines without such work. */
+  reminder(): readonly string[] {
+    if (this.facts.clean && !this.facts.hasCommit) return []
+    return [
+      'The workspace already has work from an earlier try at this. Look at it with git status and git log first. Carry on from it and do not start again.',
+      '',
+    ]
+  }
+
   report(): string {
     return [
       this.facts.clean

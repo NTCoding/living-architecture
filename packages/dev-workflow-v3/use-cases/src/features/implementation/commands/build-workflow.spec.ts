@@ -348,6 +348,30 @@ describe('the approval of the plan', () => {
     expect(again).toStrictEqual(suspended('wait-for-plan-approval', { kind: 'plan' }))
   })
 
+  it('shows the planner the newest plan and every request after its own question', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun(
+      {
+        generate: async (request) => {
+          prompts.push(request.prompt)
+          if (prompts.length === 3) return stoppedBecause('suspended', { question: 'Which port?' })
+          return prompts.length === 2
+            ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
+            : await helpfulModel(request)
+        },
+      },
+      { approvals: true },
+    )
+    await run.resume({ resumeData: { kind: 'change', changes: 'Do less.' } })
+    await run.resume({ resumeData: { kind: 'change', changes: 'Use a port.' } })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(prompts[3]).toMatch(
+      /<plan>\n### 1\. the smaller thing[^]*Do less\.[^]*Use a port\.[^]*Answer: The existing one\./,
+    )
+  })
+
   it('records the approved scope changes in the pull request', async () => {
     const bodies: string[] = []
     const { run } = await startedRun(
@@ -407,6 +431,41 @@ describe('the question of a planner in a run without approvals', () => {
   })
 })
 
+describe('the question of an implementer', () => {
+  const askingOnce = (prompts: string[], question: string | null): Partial<World> => ({
+    generate: async (request) => {
+      if (request.agentId === 'planner') {
+        return generated({ ...plan, needsInput: question !== null, question })
+      }
+      if (request.agentId !== 'implementer') return await helpfulModel(request)
+      prompts.push(request.prompt)
+      return prompts.length === 1
+        ? stoppedBecause('suspended', { question: 'Which port?' })
+        : generated(finishedWork)
+    },
+  })
+
+  it('does not make it forget what the person answered to the planner', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun(askingOnce(prompts, 'Bytes or lines?'))
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Bytes.' } })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(prompts[1]).toMatch(/Answer: Bytes\.[^]*The existing one\./)
+  })
+
+  it('does not repeat the plan that the person approved', async () => {
+    const prompts: string[] = []
+    const { run } = await startedRun(askingOnce(prompts, null), { approvals: true })
+    await run.resume({ resumeData: { kind: 'approve' } })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(prompts[1]?.split('### 1. do the thing')).toHaveLength(2)
+  })
+})
+
 describe('an agent that stops before its work is done', () => {
   it.each([
     ['draft-plan', 'planner'],
@@ -452,6 +511,47 @@ describe('an agent that stops before its work is done', () => {
     await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
     expect(prompts[1]).toContain('Question: Which port?\nAnswer: The existing one.')
+  })
+
+  it.each(['planner', 'implementer'])(
+    'gives every earlier answer to the %s when it asks again',
+    async (agentId) => {
+      const prompts: string[] = []
+      const { run } = await startedRun({
+        generate: async (request) => {
+          if (request.agentId !== agentId) return await helpfulModel(request)
+          prompts.push(request.prompt)
+          return prompts.length < 3
+            ? stoppedBecause('suspended', { question: `Question ${String(prompts.length)}?` })
+            : await helpfulModel(request)
+        },
+      })
+      await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })
+
+      await run.resume({ resumeData: { kind: 'answer', answer: 'The second answer.' } })
+
+      expect(prompts[2]).toMatch(/Question 1\?\nAnswer: The first answer\.[^]*The second answer\./)
+    },
+  )
+
+  it('gives every answer of the person to the reviewers', async () => {
+    const reviews: string[] = []
+    const implementations: string[] = []
+    const { run } = await startedRun({
+      generate: async (request) => {
+        if (isReviewer(request.agentId)) reviews.push(request.prompt)
+        if (request.agentId !== 'implementer') return await helpfulModel(request)
+        implementations.push(request.prompt)
+        return implementations.length < 3
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : generated(finishedWork)
+      },
+    })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The second answer.' } })
+
+    expect(reviews[0]).toMatch(/The first answer\.[^]*The second answer\./)
   })
 
   it('gives the answer of the person to the reviewers as a decision', async () => {

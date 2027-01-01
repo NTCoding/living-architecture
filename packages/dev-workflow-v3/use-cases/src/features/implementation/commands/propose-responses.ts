@@ -3,6 +3,7 @@ import {
   FeedbackResponses,
   Implementer,
   PersonRequest,
+  PersonWords,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { RunAgentInput, RunAgentResult, WaitingForPerson } from './run-agent'
 import type { CollectedFeedbackItem } from './collect-feedback'
@@ -28,7 +29,10 @@ export interface ProposeResponsesInput {
   readonly worktreePath: string
   readonly subject: string
   readonly items: readonly CollectedFeedbackItem[]
-  /** The responses that the person wants to change and everything they said about them. */
+  /**
+   * The newest responses and everything that the person said, or null when the implementer starts.
+   * There are no responses when it asked or stopped before it planned them.
+   */
   readonly revision: {
     readonly responses: readonly unknown[]
     readonly words: readonly string[]
@@ -81,7 +85,7 @@ export class ProposeResponses {
         return proposal === undefined ? [] : [{ item, proposal }]
       })
       if (planned.length === input.items.length)
-        return proposedFor(planned, input.revision !== null)
+        return proposedFor(planned, (input.revision?.words ?? []).length > 0)
       const missing = input.items.filter((item) => !proposals.has(item.commentId))
       const ids = missing.map((item) => String(item.commentId)).join(', ')
       progress.roundsLeft -= 1
@@ -149,15 +153,17 @@ function itemPrompt(item: CollectedFeedbackItem): string {
 function revisionPrompt(revision: ProposeResponsesInput['revision']): readonly string[] {
   if (revision === null) return []
   return [
-    'You already planned these responses. The person sees them with these numbers:',
-    '<responses>',
-    FeedbackResponses.parse(revision.responses).text(),
-    '</responses>',
-    '',
-    'The person did not approve them yet. This is everything they said about them, oldest first:',
-    ...revision.words.map((words) => `<person>\n${words}\n</person>`),
-    '',
-    'Plan every response again. The words of the person decide the items they mention.',
+    ...(revision.responses.length === 0
+      ? ['You started before, but you did not plan the responses.', '']
+      : [
+          'You already planned these responses. The person sees them with these numbers, but did not approve them yet:',
+          '<responses>',
+          FeedbackResponses.parse(revision.responses).text(),
+          '</responses>',
+          '',
+        ]),
+    ...PersonWords.from(revision.words).reminder(),
+    'Plan every response. The words of the person decide the items they mention.',
     '',
   ]
 }

@@ -1,3 +1,4 @@
+import { PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
 import type {
   AgentGenerationInput,
   AgentGenerationResult,
@@ -75,12 +76,7 @@ export function agentThatAnswers(...answers: readonly unknown[]) {
 export const waitingForAnswer = {
   outcome: {
     kind: 'waiting',
-    request: {
-      kind: 'question',
-      question: 'Which port?',
-      text: 'Which port?',
-      replies: ['answer'],
-    },
+    request: PersonRequest.parse({ kind: 'question', question: 'Which port?' }).toJSON(),
   },
 } as const
 

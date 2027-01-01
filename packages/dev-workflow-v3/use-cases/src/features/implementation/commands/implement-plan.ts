@@ -3,6 +3,7 @@ import {
   CommittedWork,
   Implementer,
   PersonRequest,
+  PersonWords,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { RunAgentInput, RunAgentResult, WaitingForPerson } from './run-agent'
 
@@ -20,6 +21,8 @@ export interface PersonAnswer {
   readonly question: string | null
   /** Null when the person only told the run to carry on. */
   readonly words: string | null
+  /** What the person said before, oldest first. */
+  readonly earlierWords: readonly string[]
 }
 
 /** @riviere-role command-use-case-input */
@@ -73,7 +76,13 @@ export class ImplementPlan {
 
   async execute(input: ImplementPlanInput): Promise<ImplementPlanResult> {
     const deadline = Date.now() + TIME_BUDGET_MS
-    const progress = { prompt: implementationPrompt(input), roundsLeft: ROUNDS }
+    const before = CommittedWork.parse(
+      await this.checkWorkCommitted({ worktreePath: input.worktreePath, from: null }),
+    )
+    const progress = {
+      prompt: implementationPrompt(input, before.reminder()),
+      roundsLeft: ROUNDS,
+    }
     for (;;) {
       const { outcome: round } = await this.runAgent({
         agentId: 'implementer',
@@ -142,7 +151,7 @@ function nudgePrompt(work: CommittedWork): string {
   ].join('\n')
 }
 
-function implementationPrompt(input: ImplementPlanInput): string {
+function implementationPrompt(input: ImplementPlanInput, workBefore: readonly string[]): string {
   return [
     `Implement issue ${String(input.issueNumber)} in this workspace.`,
     '',
@@ -153,20 +162,20 @@ function implementationPrompt(input: ImplementPlanInput): string {
     '- outcome: "complete" when the plan is done, or "blocked" when it is not.',
     '- blockedReason: when outcome is "blocked", explain as clearly as you can why the work is not complete. Otherwise null.',
     '- allWorkCommitted: true when you have committed your work.',
+    '',
+    ...workBefore,
     ...answerPrompt(input.answer),
   ].join('\n')
 }
 
 function answerPrompt(answer: PersonAnswer | null): readonly string[] {
   if (answer === null) return []
+  const earlier = PersonWords.from(answer.earlierWords).reminder()
   if (answer.words === null) {
-    return [
-      '',
-      'You stopped before you finished. Your work is still in the workspace. Carry on from it.',
-    ]
+    return [...earlier, 'You stopped before you finished. Carry on.']
   }
   return [
-    '',
+    ...earlier,
     ...(answer.question === null ? [] : ['<question>', answer.question, '</question>', '']),
     '<answer>',
     answer.words,

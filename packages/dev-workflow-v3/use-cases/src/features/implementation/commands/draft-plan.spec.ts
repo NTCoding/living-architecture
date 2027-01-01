@@ -63,6 +63,14 @@ describe('DraftPlan', () => {
     )
   })
 
+  it('reminds the planner that it did not finish a plan', async () => {
+    const { runAgent, asked } = agentThatAnswers(plan)
+
+    await new DraftPlan(runAgent).execute({ ...work, revision: { plan: null, words: [] } })
+
+    expect(asked[0]?.prompt).toContain('You started before, but you did not finish a plan.')
+  })
+
   it('waits when the planner waits', async () => {
     expect(await new DraftPlan(agentThatWaits).execute(work)).toStrictEqual(waitingForAnswer)
   })

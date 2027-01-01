@@ -16,6 +16,8 @@ const committed = async () => committedWork
 
 const dirty = async () => dirtyWork
 
+const untouched = async () => ({ ...dirtyWork, clean: true, status: '' })
+
 describe('ImplementPlan', () => {
   it('returns the commit of the implementer', async () => {
     const { runAgent } = agentThatAnswers(finishedWork)
@@ -48,21 +50,52 @@ describe('ImplementPlan', () => {
   it.each([
     [
       'with its question',
-      { question: 'Which port?', words: 'The existing one.' },
+      { question: 'Which port?', words: 'The existing one.', earlierWords: [] },
       '<question>\nWhich port?\n</question>\n\n<answer>\nThe existing one.\n</answer>',
     ],
     [
       'without a question',
-      { question: null, words: 'The existing one.' },
-      'your work.\n\n<answer>\nThe existing one.\n</answer>',
+      { question: null, words: 'The existing one.', earlierWords: [] },
+      'do not start again.\n\n<answer>\nThe existing one.\n</answer>',
     ],
-    ['to carry on', { question: null, words: null }, 'Carry on from it.'],
+    [
+      'to carry on',
+      { question: null, words: null, earlierWords: [] },
+      'You stopped before you finished. Carry on.',
+    ],
   ])('passes on the reply of the person %s', async (_how, answer, expected) => {
     const { runAgent, asked } = agentThatAnswers(finishedWork)
 
     await new ImplementPlan(runAgent, committed).execute({ ...work, answer })
 
     expect(asked[0]?.prompt).toContain(expected)
+  })
+
+  it('reminds the implementer of everything that the person said before', async () => {
+    const { runAgent, asked } = agentThatAnswers(finishedWork)
+
+    await new ImplementPlan(runAgent, committed).execute({
+      ...work,
+      answer: { question: null, words: null, earlierWords: ['Use the port.'] },
+    })
+
+    expect(asked[0]?.prompt).toContain('<person>\nUse the port.\n</person>')
+  })
+
+  it('points the implementer at work from an earlier try', async () => {
+    const { runAgent, asked } = agentThatAnswers(finishedWork)
+
+    await new ImplementPlan(runAgent, dirty).execute(work)
+
+    expect(asked[0]?.prompt).toContain('work from an earlier try')
+  })
+
+  it('does not point the implementer at work in an untouched worktree', async () => {
+    const { runAgent, asked } = agentThatAnswers(finishedWork)
+
+    await new ImplementPlan(runAgent, untouched).execute(work)
+
+    expect(asked[0]?.prompt).not.toContain('work from an earlier try')
   })
 
   it('waits when the implementer waits', async () => {

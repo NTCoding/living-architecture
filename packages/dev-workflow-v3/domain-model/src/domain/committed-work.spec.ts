@@ -15,6 +15,22 @@ describe('CommittedWork', () => {
     expect(CommittedWork.parse(facts).isFinished()).toBe(finished)
   })
 
+  it.each([
+    ['with a commit', { clean: true, hasCommit: true, status: '' }],
+    ['with changes', { clean: false, hasCommit: false, status: ' M a.ts' }],
+  ])('points an agent at the work in a worktree %s', (_label, facts) => {
+    expect(CommittedWork.parse(facts).reminder()).toStrictEqual([
+      expect.stringContaining('Carry on from it and do not start again.'),
+      '',
+    ])
+  })
+
+  it('does not point an agent at an untouched worktree', () => {
+    const untouched = CommittedWork.parse({ clean: true, hasCommit: false, status: '' })
+
+    expect(untouched.reminder()).toStrictEqual([])
+  })
+
   it('reports finished work', () => {
     expect(CommittedWork.parse({ clean: true, hasCommit: true, status: '' }).report()).toBe(
       'The worktree is clean.\nThe branch has your commit.',

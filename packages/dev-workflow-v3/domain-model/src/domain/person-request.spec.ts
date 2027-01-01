@@ -8,7 +8,8 @@ const change = PersonReply.parse({ kind: 'change', changes: 'Split the second it
 const answer = PersonReply.parse({ kind: 'answer', answer: 'Bytes.' })
 const carryOn = PersonReply.parse({ kind: 'continue' })
 
-const question = PersonRequest.parse({ kind: 'question', question: 'Which port?' })
+const writtenQuestion = { kind: 'question', question: 'Which port?' }
+const question = PersonRequest.parse(writtenQuestion)
 const stopped = PersonRequest.parse({ kind: 'stopped', reason: 'The time ran out.' })
 const writtenPlan = {
   kind: 'plan',
@@ -115,6 +116,26 @@ describe('PersonRequest', () => {
     expect(PersonRequest.parse(plan.toJSON()).toJSON()).toStrictEqual(plan.toJSON())
   })
 
+  it('reads a question from before the factory remembered the unfinished work', () => {
+    expect(question.earlierWords()).toStrictEqual([])
+  })
+
+  it('has the same version when it is read again', () => {
+    expect(PersonRequest.parse(plan.toJSON()).version()).toBe(plan.version())
+  })
+
+  it('is written down with its version', () => {
+    expect(plan.toJSON()['version']).toMatch(/^[0-9a-f]{8}$/)
+  })
+
+  it.each([
+    ['another plan', { ...writtenPlan, plan: '### 1. Do less' }],
+    ['the same plan after the person said something', { ...writtenPlan, earlierWords: ['No.'] }],
+    ['a question', { kind: 'question', question: 'Which port?' }],
+  ])('has another version for %s', (_label, written) => {
+    expect(PersonRequest.parse(written).version()).not.toBe(plan.version())
+  })
+
   it.each([
     ['a question', question, 'Which port?'],
     ['a stopped agent', stopped, 'The time ran out.'],
@@ -153,7 +174,11 @@ describe('PersonRequest', () => {
   it.each([
     ['responses', responses, ['Rename it too.']],
     ['a plan', PersonRequest.parse({ ...writtenPlan, earlierWords: ['Split it.'] }), ['Split it.']],
-    ['a question', question, []],
+    [
+      'a question',
+      PersonRequest.parse({ ...writtenQuestion, earlierWords: ['Use the port.'] }),
+      ['Use the port.'],
+    ],
   ])('keeps what the person said before about %s', (_label, request, words) => {
     expect(request.earlierWords()).toStrictEqual(words)
   })
@@ -166,6 +191,14 @@ describe('PersonRequest', () => {
     ],
     ['responses', responses, ['Also renames the port.']],
     ['a question', question, []],
+    [
+      'a question about responses that nobody can approve yet',
+      PersonRequest.parse({
+        ...writtenQuestion,
+        responses: [proposedResponse({ scopeChange: 'Also renames the port.' })],
+      }),
+      [],
+    ],
   ])('returns the scope changes in %s', (_label, request, changes) => {
     expect(request.scopeChanges()).toStrictEqual(changes)
   })
@@ -187,8 +220,27 @@ describe('PersonRequest', () => {
     expect(question.settledByApproval()).toStrictEqual([])
   })
 
-  it('has no plan when the run waits for an answer', () => {
-    expect(question.plan()).toBeNull()
+  it.each([
+    ['before there is a plan', question],
+    ['about the responses to feedback', responses],
+  ])('has no plan %s', (_label, request) => {
+    expect(request.plan()).toBeNull()
+  })
+
+  it('has no responses while the run waits for a decision on the plan', () => {
+    expect(plan.responses().all()).toStrictEqual([])
+  })
+
+  it('remembers the plan that the question of the planner is about', () => {
+    expect(PersonRequest.parse({ ...writtenQuestion, plan: '### 1. Do it' }).plan()).toBe(
+      '### 1. Do it',
+    )
+  })
+
+  it('remembers the responses that the question of the implementer is about', () => {
+    const asked = PersonRequest.parse({ ...writtenQuestion, responses: [proposedResponse()] })
+
+    expect(asked.responses().toJSON()).toStrictEqual([proposedResponse()])
   })
 
   it('tells what the run waits for', () => {

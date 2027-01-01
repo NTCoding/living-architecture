@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { ImplementationPlan, Planner } from '@living-architecture/dev-workflow-v3-domain-model'
+import {
+  ImplementationPlan,
+  PersonWords,
+  Planner,
+} from '@living-architecture/dev-workflow-v3-domain-model'
 import type { RunAgentInput, RunAgentResult, WaitingForPerson } from './run-agent'
 
 const PLAN_SCHEMA = z.object({
@@ -19,8 +23,11 @@ export interface DraftPlanInput {
   readonly issueNumber: number
   readonly issueTitle: string
   readonly issueBody: string
-  /** The plan that the person wants to change and everything they said about it. */
-  readonly revision: { readonly plan: string; readonly words: readonly string[] } | null
+  /**
+   * The newest plan and everything that the person said, or null when the planner starts. The plan
+   * is null when the planner asked or stopped before it had one.
+   */
+  readonly revision: { readonly plan: string | null; readonly words: readonly string[] } | null
 }
 
 /** @riviere-role command-use-case-result */
@@ -92,15 +99,17 @@ function planPrompt(input: DraftPlanInput): string {
 function revisionPrompt(revision: DraftPlanInput['revision']): readonly string[] {
   if (revision === null) return []
   return [
-    'You already wrote this plan:',
-    '<plan>',
-    revision.plan,
-    '</plan>',
-    '',
-    'The person did not approve it yet. This is everything they said about it, oldest first:',
-    ...revision.words.map((words) => `<person>\n${words}\n</person>`),
-    '',
-    'Write the whole plan again. Follow the words of the person.',
+    ...(revision.plan === null
+      ? ['You started before, but you did not finish a plan.', '']
+      : [
+          'You already wrote this plan. The person did not approve it yet:',
+          '<plan>',
+          revision.plan,
+          '</plan>',
+          '',
+        ]),
+    ...PersonWords.from(revision.words).reminder(),
+    'Write the whole plan. Follow the words of the person.',
     '',
   ]
 }

@@ -4,6 +4,7 @@ import {
   FeedbackResponses,
   Implementer,
   PersonRequest,
+  PersonWords,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { CollectedFeedbackItem } from './collect-feedback'
 import type { PersonAnswer } from './implement-plan'
@@ -65,7 +66,10 @@ export class AddressFeedback {
 
   async execute(input: AddressFeedbackInput): Promise<AddressFeedbackResult> {
     const deadline = Date.now() + TIME_BUDGET_MS
-    const progress = { prompt: feedbackPrompt(input), roundsLeft: ROUNDS }
+    const before = CommittedWork.parse(
+      await this.checkWorkCommitted({ worktreePath: input.worktreePath, from: input.baseSha }),
+    )
+    const progress = { prompt: feedbackPrompt(input, before.reminder()), roundsLeft: ROUNDS }
     for (;;) {
       const { outcome: round } = await this.runAgent({
         agentId: 'implementer',
@@ -126,7 +130,7 @@ function missingReport(missing: readonly number[]): string {
     : `These findings have no response: ${missing.join(', ')}.`
 }
 
-function feedbackPrompt(input: AddressFeedbackInput): string {
+function feedbackPrompt(input: AddressFeedbackInput, workBefore: readonly string[]): string {
   return [
     'Here is the feedback on the pull request.',
     '',
@@ -135,6 +139,7 @@ function feedbackPrompt(input: AddressFeedbackInput): string {
     'Return one response for every item passed in. The workflow will not accept the',
     'step until the number of responses matches the number of items.',
     '',
+    ...workBefore,
     ...answerPrompt(input.answer),
     'Feedback:',
     ...input.items.map((item) => itemPrompt(item)),
@@ -170,13 +175,12 @@ function approvedPrompt(input: AddressFeedbackInput): readonly string[] {
 
 function answerPrompt(answer: PersonAnswer | null): readonly string[] {
   if (answer === null) return []
+  const earlier = PersonWords.from(answer.earlierWords).reminder()
   if (answer.words === null) {
-    return [
-      'You stopped before you finished. Your work is still in the workspace. Carry on from it.',
-      '',
-    ]
+    return [...earlier, 'You stopped before you finished. Carry on.', '']
   }
   return [
+    ...earlier,
     ...(answer.question === null ? [] : [`You asked: ${answer.question}`]),
     `The person answered: ${answer.words}`,
     '',

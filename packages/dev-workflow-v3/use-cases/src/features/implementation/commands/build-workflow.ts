@@ -431,12 +431,13 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
         const state = runStateSchema.parse(behaviour.data)
         const heard = heardFrom(behaviour)
         if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-        const revision =
-          heard.kind === 'nothing'
-            ? null
-            : { plan: 'You did not finish a plan yet.', words: wordsOf(heard) }
-        const { outcome: plan } = await input.draftPlan(planInputOf(state, revision))
-        if (plan.kind === 'waiting') return await behaviour.suspend(plan.request)
+        const words = wordsOf(heard)
+        const { outcome: plan } = await input.draftPlan(
+          planInputOf(state, heard.kind === 'nothing' ? null : { plan: null, words }),
+        )
+        if (plan.kind === 'waiting') {
+          return await behaviour.suspend(remembering(plan.request, { words }))
+        }
         return {
           ...state,
           planItems: plan.items,
@@ -489,17 +490,18 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
           worktreePath: state.worktreePath,
           issueNumber: state.issueNumber,
           plan: state.planMarkdown,
-          answer: heard.kind === 'reply' ? answerOf(heard) : clarificationOf(state),
+          answer:
+            heard.kind === 'reply' ? answerOf(heard, clarifiedIn(state)) : clarificationOf(state),
         })
+        const words = wordsOf(heard)
         if (implementation.kind === 'waiting') {
-          return await behaviour.suspend(implementation.request)
+          return await behaviour.suspend(remembering(implementation.request, { words }))
         }
         return {
           ...state,
           commitSha: implementation.commitSha,
           changedFiles: implementation.changedFiles,
-          decisions:
-            heard.kind === 'reply' ? [...state.decisions, ...wordsOf(heard)] : state.decisions,
+          decisions: [...state.decisions, ...words],
         }
       },
     },
@@ -663,11 +665,12 @@ async function decideOnPlan(
       decisions: [...state.decisions, ...wordsOf(heard)],
     }
   }
-  const words = [...request.earlierWords(), ...wordsOf(heard)]
-  const { outcome: plan } = await input.draftPlan(
-    planInputOf(state, { plan: request.plan() ?? state.planMarkdown, words }),
-  )
-  if (plan.kind === 'waiting') return await behaviour.suspend(plan.request)
+  const words = wordsOf(heard)
+  const shown = request.plan()
+  const { outcome: plan } = await input.draftPlan(planInputOf(state, { plan: shown, words }))
+  if (plan.kind === 'waiting') {
+    return await behaviour.suspend(remembering(plan.request, { plan: shown, words }))
+  }
   const revised = {
     ...state,
     planMarkdown: plan.markdown,
@@ -767,7 +770,7 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       const state = reviewStateSchema.parse(behaviour.data)
       const heard = heardFrom(behaviour)
       if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-      const words = heard.kind === 'reply' ? wordsOf(heard) : []
+      const words = wordsOf(heard)
       if (words.length > 0) {
         return {
           ...state,
@@ -823,9 +826,13 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
         const heard = heardFrom(behaviour)
         if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
         if (!state.approvals || itemsToPlan(state).length === 0) return state
-        const revision = heard.kind === 'nothing' ? null : { responses: [], words: wordsOf(heard) }
-        const { outcome: planned } = await input.proposeResponses(proposalInputOf(state, revision))
-        if (planned.kind === 'waiting') return await behaviour.suspend(planned.request)
+        const words = wordsOf(heard)
+        const { outcome: planned } = await input.proposeResponses(
+          proposalInputOf(state, heard.kind === 'nothing' ? null : { responses: [], words }),
+        )
+        if (planned.kind === 'waiting') {
+          return await behaviour.suspend(remembering(planned.request, { words }))
+        }
         return { ...state, responses: planned.responses }
       },
     },
@@ -884,14 +891,16 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
           items: state.findings,
           approvedResponses: state.approvals ? fixesOf(state) : null,
           baseSha: state.commitSha,
-          answer: heard.kind === 'reply' ? answerOf(heard) : null,
+          answer: heard.kind === 'reply' ? answerOf(heard, []) : null,
         })
-        if (feedback.kind === 'waiting') return await behaviour.suspend(feedback.request)
+        const words = wordsOf(heard)
+        if (feedback.kind === 'waiting') {
+          return await behaviour.suspend(remembering(feedback.request, { words }))
+        }
         return {
           ...state,
           resolutions: feedback.resolutions,
-          decisions:
-            heard.kind === 'reply' ? [...state.decisions, ...wordsOf(heard)] : state.decisions,
+          decisions: [...state.decisions, ...words],
         }
       },
     },
@@ -1019,12 +1028,14 @@ async function decideOnResponses(
   if (heard.reply.kind() === 'approve') {
     return { ...state, responses: request.responses().toJSON() }
   }
-  const words = [...request.earlierWords(), ...wordsOf(heard)]
+  const words = wordsOf(heard)
   const shown = request.responses().toJSON()
   const { outcome: planned } = await input.proposeResponses(
-    proposalInputOf(state, { responses: shown.length === 0 ? state.responses : shown, words }),
+    proposalInputOf(state, { responses: shown, words }),
   )
-  if (planned.kind === 'waiting') return await behaviour.suspend(planned.request)
+  if (planned.kind === 'waiting') {
+    return await behaviour.suspend(remembering(planned.request, { responses: shown, words }))
+  }
   return await behaviour.suspend(responsesRequestOf(planned.responses, words))
 }
 
@@ -1316,21 +1327,50 @@ function heardFrom(behaviour: StepBehaviour): Heard {
   return { kind: 'reply', request, reply }
 }
 
-/** The words of the person together with the question that they answer. */
-function wordsOf({ request, reply }: Reply): readonly string[] {
+/**
+ * Everything that the person said to this step, oldest first. An answer has the question with it.
+ */
+function wordsOf(heard: Heard): readonly string[] {
+  if (heard.kind !== 'reply') return []
+  const { request, reply } = heard
   const words = reply.words()
-  if (words === null) return []
+  if (words === null) return request.earlierWords()
   const question = request.question()
-  return [question === null ? words : `Question: ${question}\nAnswer: ${words}`]
+  return [
+    ...request.earlierWords(),
+    question === null ? words : `Question: ${question}\nAnswer: ${words}`,
+  ]
 }
 
-function answerOf({ request, reply }: Reply): PersonAnswer {
-  return { question: request.question(), words: reply.words() }
+/** What an agent asks, with the work and the words that its next prompt needs again. */
+function remembering(
+  request: Payload,
+  unfinished: {
+    readonly plan?: string | null
+    readonly responses?: readonly unknown[]
+    readonly words: readonly string[]
+  },
+): Payload {
+  const { words, ...work } = unfinished
+  return PersonRequest.parse({ ...request, ...work, earlierWords: words }).toJSON()
+}
+
+function answerOf({ request, reply }: Reply, saidBefore: readonly string[]): PersonAnswer {
+  return {
+    question: request.question(),
+    words: reply.words(),
+    earlierWords: [...saidBefore, ...request.earlierWords()],
+  }
+}
+
+/** What the person already answered to the planner. An approved plan has its answers in it. */
+function clarifiedIn(state: RunState): readonly string[] {
+  return state.approvals ? [] : state.decisions
 }
 
 function clarificationOf(state: RunState): PersonAnswer | null {
   if (state.clarification === '') return null
-  return { question: state.planQuestion, words: state.clarification }
+  return { question: state.planQuestion, words: state.clarification, earlierWords: [] }
 }
 
 function reviewIsComplete(state: ReviewState): boolean {

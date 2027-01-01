@@ -49,7 +49,10 @@ describe('AddressFeedback', () => {
       return committedWork
     }).execute(work)
 
-    expect(compared).toStrictEqual([{ worktreePath: '/worktrees/issue-455', from: 'aaa111' }])
+    expect(compared.at(-1)).toStrictEqual({
+      worktreePath: '/worktrees/issue-455',
+      from: 'aaa111',
+    })
   })
 
   it.each([
@@ -96,13 +99,29 @@ describe('AddressFeedback', () => {
 
   it.each([
     [
-      { question: 'Which port?', words: 'The existing one.' },
+      { question: 'Which port?', words: 'The existing one.', earlierWords: [] },
       'You asked: Which port?\nThe person answered: The existing one.',
     ],
-    [{ question: null, words: 'The existing one.' }, '\nThe person answered: The existing one.'],
-    [{ question: null, words: null }, 'Carry on from it.'],
+    [
+      { question: null, words: 'The existing one.', earlierWords: [] },
+      '\nThe person answered: The existing one.',
+    ],
+    [
+      { question: null, words: null, earlierWords: [] },
+      'You stopped before you finished. Carry on.',
+    ],
   ])('passes on the reply %j', async (answer, expected) => {
     expect((await askedWith({ answer }))?.prompt).toContain(expected)
+  })
+
+  it('reminds the implementer of everything that the person said before', async () => {
+    const answer = { question: null, words: null, earlierWords: ['Use the port.'] }
+
+    expect((await askedWith({ answer }))?.prompt).toContain('<person>\nUse the port.\n</person>')
+  })
+
+  it('points the implementer at work from an earlier try', async () => {
+    expect((await askedWith({}))?.prompt).toContain('work from an earlier try')
   })
 
   it('waits when the implementer waits', async () => {

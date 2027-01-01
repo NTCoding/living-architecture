@@ -121,6 +121,25 @@ describe('the feedback in a run without approvals', () => {
     },
   )
 
+  it('goes to the implementer with every earlier answer when it asks again', async () => {
+    const prompts: string[] = []
+    const { run } = await startedReview({
+      readConversation: threadOfPerson,
+      generate: async (request) => {
+        if (!request.prompt.startsWith('Here is the feedback')) return await helpfulModel(request)
+        prompts.push(request.prompt)
+        return prompts.length < 3
+          ? stoppedBecause('suspended', { question: 'Which port?' })
+          : resolutionsFor(request.prompt)
+      },
+    })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The second answer.' } })
+
+    expect(prompts[2]).toMatch(/The first answer\.[^]*The second answer\./)
+  })
+
   it('keeps the review waiting when the reply of the person does not fit', async () => {
     const { run } = await startedReview({
       readConversation: threadOfPerson,
@@ -286,6 +305,30 @@ describe('the approval of the responses to feedback', () => {
     expect(again).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
   })
 
+  it('shows the implementer the newest responses and every request after its own question', async () => {
+    const plans: string[] = []
+    const { run } = await startedReview(
+      {
+        ...waitingFeedback,
+        generate: async (request) => {
+          if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
+          plans.push(request.prompt)
+          if (plans.length === 3) return stoppedBecause('suspended', { question: 'Which port?' })
+          return proposalsFor(request.prompt, plans.length === 2 ? 'discuss' : 'fix')
+        },
+      },
+      { approvals: true },
+    )
+    await run.resume({ resumeData: { kind: 'change', changes: 'Ask me about 1.' } })
+    await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
+
+    await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
+
+    expect(plans[3]).toMatch(
+      /### Needs your decision[^]*Ask me about 1\.[^]*Use another port\.[^]*The existing one\./,
+    )
+  })
+
   it('tells the reviewers of the next cycle what the person approved', async () => {
     const { run } = await startedReview(waitingFeedback, { approvals: true })
 
@@ -355,6 +398,28 @@ describe('the approval of the responses to feedback', () => {
       await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
       expect(plans[1]).toContain('Question: Which port?\nAnswer: The existing one.')
+    })
+
+    it('gives it every earlier answer when it asks again', async () => {
+      const plans: string[] = []
+      const { run } = await startedReview(
+        {
+          ...waitingFeedback,
+          generate: async (request) => {
+            if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
+            plans.push(request.prompt)
+            return plans.length < 3
+              ? stoppedBecause('suspended', { question: 'Which port?' })
+              : proposalsFor(request.prompt)
+          },
+        },
+        { approvals: true },
+      )
+      await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })
+
+      await run.resume({ resumeData: { kind: 'answer', answer: 'The second answer.' } })
+
+      expect(plans[2]).toMatch(/The first answer\.[^]*The second answer\./)
     })
 
     it('keeps waiting when the reply does not fit', async () => {
