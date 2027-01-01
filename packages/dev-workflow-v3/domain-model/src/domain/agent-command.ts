@@ -35,6 +35,13 @@ const GIT_FLAGS_THAT_CONFIGURE = /^(?:-c|--config-env|--git-dir|--work-tree|--ex
 /** A cluster like -anm. The letters after m, F, C or c are the value of that flag. */
 const COMMIT_WITHOUT_HOOKS = /^-[^-mFCc]*n/
 
+/** The flags of `git branch` that list branches. Any other flag changes a branch. */
+const BRANCH_FLAGS_THAT_LIST =
+  /^(?:-[alrv]+|--(?:all|contains|format|list|merged|no-contains|no-merged|remotes|show-current|sort|verbose)(?:=.*)?)$/
+
+/** With one of these flags, a name after it is what to look for and not a new branch. */
+const BRANCH_FLAGS_THAT_TAKE_A_NAME = /^(?:-l|--(?:contains|list|merged|no-contains|no-merged))$/
+
 const STASH_COMMANDS_THAT_READ: readonly string[] = ['list', 'show']
 
 /** Every group of the GitHub CLI, with the commands in it that an agent may use. */
@@ -271,10 +278,20 @@ function refusalOfProgramThatWrites(program: ShellProgram): string | null {
   const flag = program.arguments().find((word) => writes?.test(word) === true)
   if (flag !== undefined) return `Refused: you may only read, and ${name} ${flag} writes.`
   const call = gitCallsOf(program).find(
-    ({ subcommand }) => !GIT_COMMANDS_THAT_READ.includes(subcommand),
+    (git) => !GIT_COMMANDS_THAT_READ.includes(git.subcommand) && !listsBranches(git),
   )
   if (name !== 'git' || call === undefined) return null
-  return `Refused: you may only read, and git ${call.subcommand} may write.`
+  return `Refused: you may only read, and git ${call.subcommand} may write. Use git log, git show, git diff, git grep or git branch --all.`
+}
+
+function listsBranches(call: GitCall): boolean {
+  if (call.subcommand !== 'branch') return false
+  const names = call.arguments.filter((word) => !word.startsWith('-'))
+  const flags = call.arguments.filter((word) => word.startsWith('-'))
+  return (
+    flags.every((flag) => BRANCH_FLAGS_THAT_LIST.test(flag)) &&
+    (names.length === 0 || flags.some((flag) => BRANCH_FLAGS_THAT_TAKE_A_NAME.test(flag)))
+  )
 }
 
 function gitCallsOf(program: ShellProgram): readonly GitCall[] {

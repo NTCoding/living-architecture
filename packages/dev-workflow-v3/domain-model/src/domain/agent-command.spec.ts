@@ -158,6 +158,9 @@ describe('AgentCommand', () => {
     'for file in a b; do cat $file; done',
     'bash -c "ls src"',
     'find . -name order.ts',
+    'git log --oneline -5 && git branch -a | head -20',
+    'git branch --all --contains 4d83240f6',
+    'git branch',
   ])('lets a reading agent run "%s"', (command) => {
     expect(refusalWhenReading(command)).toBeNull()
   })
@@ -167,10 +170,20 @@ describe('AgentCommand', () => {
     ['find . -name x -delete', 'Refused: you may only read, and find -delete writes.'],
     ['git diff --output=x', 'Refused: you may only read, and git --output=x writes.'],
     [`sed -i '' s/a/b/ x`, 'Refused: you may only read, and sed -i writes.'],
-    ['git commit -m x', 'Refused: you may only read, and git commit may write.'],
-    ['git checkout main', 'Refused: you may only read, and git checkout may write.'],
   ])('refuses "%s" for a reading agent', (command, refusal) => {
     expect(refusalWhenReading(command)).toBe(refusal)
+  })
+
+  it.each([
+    ['git commit -m x', 'commit'],
+    ['git checkout main', 'checkout'],
+    ['git branch new-branch', 'branch'],
+    ['git branch -v new-branch', 'branch'],
+    ['git branch -D old-branch', 'branch'],
+  ])('refuses "%s" for a reading agent and says what it can use', (command, subcommand) => {
+    expect(refusalWhenReading(command)).toBe(
+      `Refused: you may only read, and git ${subcommand} may write. Use git log, git show, git diff, git grep or git branch --all.`,
+    )
   })
 
   it.each(['rm -rf src', 'node -e "x"', 'bash -c "touch x"', 'pnpm install'])(
