@@ -52,7 +52,7 @@ function renderConversations(run: ExecutionRunSummary): {
 
 async function openConversation(user: UserEvent, title = '3 old files have no stage') {
   await user.click(screen.getByRole('button', { name: /^Agent conversations/ }))
-  await user.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }))
+  await user.click(screen.getByRole('button', { name: (name) => name.startsWith(title) }))
 }
 
 describe('AgentConversations', () => {

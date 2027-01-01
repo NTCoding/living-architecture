@@ -26,7 +26,7 @@ async function pageWith(text: string): Promise<string> {
 }
 
 async function openConversation(title: string): Promise<void> {
-  const conversation = page.getByRole('button', { name: new RegExp(`^${title}`, 'u') })
+  const conversation = page.getByRole('button', { name: title })
   if (!(await conversation.isVisible())) {
     await page.getByRole('button', { name: /^Agent conversations/u }).click()
   }

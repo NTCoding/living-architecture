@@ -116,7 +116,9 @@ describe('InboxPage', () => {
   ])('opens $page when the reader presses an item', async ({ item, page }) => {
     openInbox({ unreadCount: 1, items: [item] })
 
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(item.title) }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: (name) => name.includes(item.title) }),
+    )
 
     expect(screen.getByLabelText('Opened page')).toHaveTextContent(page)
   })
