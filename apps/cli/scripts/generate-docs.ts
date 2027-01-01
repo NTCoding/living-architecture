@@ -10,6 +10,11 @@ import type { Command, Argument } from 'commander'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createProgram } from '../src/shell/cli'
+import {
+  formatExampleOutput,
+  formatExamples,
+  parseExampleOutput,
+} from '../src/infra/cli/presentation/help-examples'
 
 interface OptionInfo {
   flags: string
@@ -156,12 +161,6 @@ function readHelpText(cmd: Command): string {
   }
 }
 
-function parseExampleOutput(helpText: string): readonly string[] {
-  const lines = helpText.trimEnd().split('\n')
-  const heading = lines.indexOf('Example output:')
-  return heading === -1 ? [] : lines.slice(heading + 1).map((line) => line.replace(/^ {2}/, ''))
-}
-
 function extractCommandInfo(cmd: Command, parentName: string): CommandInfo {
   const fullName = parentName ? `${parentName} ${cmd.name()}` : cmd.name()
   const helpText = readHelpText(cmd)
@@ -189,27 +188,6 @@ function collectCommands(cmd: Command, parentName: string): readonly CommandInfo
 
 function formatOption(opt: OptionInfo): string {
   return `| \`${opt.flags}\` | ${opt.description} |`
-}
-
-function formatExamples(examples: readonly string[]): readonly string[] {
-  if (examples.length === 0) {
-    return []
-  }
-
-  const lines = ['**Examples:**', '```bash']
-  for (const example of examples) {
-    lines.push(example.replace(/^\$\s*/, '').replace(/^#\s*/, '# '))
-  }
-  lines.push('```', '')
-  return lines
-}
-
-function formatExampleOutput(exampleOutput: readonly string[]): readonly string[] {
-  if (exampleOutput.length === 0) {
-    return []
-  }
-
-  return ['```text', ...exampleOutput, '```', '']
 }
 
 function generateCommandMarkdown(cmd: CommandInfo): string {
