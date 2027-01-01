@@ -25,11 +25,14 @@ export class GetExecutionBoard {
       this.loader.loadExecutionBoard(input.epicSlug),
       this.ticketsToBuildLoader.load(input.epicSlug),
     ])
+    const issueTrackerUnavailableReason =
+      ticketSources.issueTrackerUnavailableReason ?? sources.issueTrackerUnavailableReason
     const ticketsToBuild = TicketsToBuild.fromSources({ ...ticketSources, runs: sources.runs })
     return {
       board: ExecutionBoardView.fromSources({
         ...sources,
         ticketsToBuild: ticketsToBuild.toSnapshot(),
+        issueTrackerUnavailableReason,
       }).toSnapshot(),
     }
   }

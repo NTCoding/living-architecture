@@ -13,6 +13,7 @@ export interface AttentionFeedSnapshot {
   readonly threads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly changeRequests: readonly ChangeRequest[]
+  readonly issueTrackerUnavailableReason?: string | undefined
 }
 
 /** @riviere-role query-model-value */

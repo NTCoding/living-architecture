@@ -9,6 +9,8 @@ import { ATTENTION_DEEP_LINK_SCREENS, type AttentionItem } from './attention-ite
 export interface InboxSnapshot {
   readonly unreadCount: number
   readonly items: readonly AttentionItem[]
+  /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
+  readonly issueTrackerUnavailableReason?: string | undefined
 }
 
 const attentionDeepLinkSchema = z.object({
@@ -104,6 +106,7 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
 const inboxSnapshotSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
   items: z.array(attentionItemSchema),
+  issueTrackerUnavailableReason: z.string().min(1).optional(),
 })
 
 /** @riviere-role published-language-parser */

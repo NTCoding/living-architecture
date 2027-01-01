@@ -68,4 +68,17 @@ describe('ShippedArchiveView', () => {
 
     expect(archive.toSnapshot().epics.map((epic) => epic.slug)).toStrictEqual(['phase-12'])
   })
+
+  it('keeps the reason why the tracker gave no answer when it is limited', () => {
+    const archive = ShippedArchiveView.fromSources({
+      epics: [SHIPPED_EPIC],
+      tickets: [],
+      changeRequests: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }).limitedTo(1)
+
+    expect(archive.toSnapshot().issueTrackerUnavailableReason).toBe(
+      'Issue tracker is unavailable: no network',
+    )
+  })
 })

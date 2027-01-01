@@ -1,3 +1,4 @@
+import { IssueTrackerUnavailableError } from '@software-factory/issue-tracking-published-language'
 import type { TicketsToBuildSourceSnapshot } from '../../queries/tickets-to-build-source-snapshot'
 import type { TicketsToBuildSources } from '../../queries/tickets-to-build-sources'
 
@@ -7,6 +8,22 @@ export class TicketsToBuildLoader {
 
   /** Loads the tickets of one epic, or the tickets of every epic and the tickets outside epics. */
   async load(epicSlug?: string): Promise<TicketsToBuildSourceSnapshot> {
+    try {
+      return await this.loadFromIssueTracker(epicSlug)
+    } catch (error) {
+      if (error instanceof IssueTrackerUnavailableError) {
+        return {
+          deliveryPlans: [],
+          openTickets: [],
+          changeRequests: [],
+          issueTrackerUnavailableReason: error.message,
+        }
+      }
+      throw error
+    }
+  }
+
+  private async loadFromIssueTracker(epicSlug?: string): Promise<TicketsToBuildSourceSnapshot> {
     const [epics, allOpenTickets] = await Promise.all([
       this.sources.listEpicSummaries(),
       this.sources.listOpenTickets(),

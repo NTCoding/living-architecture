@@ -72,4 +72,19 @@ describe('EpicsBoardPage', () => {
 
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
   })
+
+  it('shows the epics with a notice when GitHub gives no answer', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const board = await client.getAllEpicsBoard()
+    vi.spyOn(client, 'getAllEpicsBoard').mockResolvedValue({
+      ...board,
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
+    expect(screen.getByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(screen.queryByText(/ merged$/)).not.toBeInTheDocument()
+  })
 })

@@ -64,4 +64,16 @@ describe('ExecutionBoardView', () => {
       'run-410',
     ])
   })
+
+  it('contains the reason why the tracker gave no answer', () => {
+    const board = ExecutionBoardView.fromSources({
+      runs: [],
+      tickets: [],
+      changeRequests: [],
+      ticketsToBuild: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }).toSnapshot()
+
+    expect(board.issueTrackerUnavailableReason).toBe('Issue tracker is unavailable: no network')
+  })
 })

@@ -47,35 +47,49 @@ function renderArchiveContent(
       />
     )
   }
+  const unavailableReason = archive.issueTrackerUnavailableReason
   return (
-    <DataTable
-      headerLeft="COMPLETED INITIATIVES"
-      headerRight="ARCHIVED PRDS"
-      rows={archive.epics.map((entry) => ({
-        key: entry.slug,
-        primary: (
-          <span>
-            <span className="mr-2 font-mono text-[11px] text-[var(--cad-ink-2)]">{entry.code}</span>
-            <strong className="text-[var(--cad-ink)]">{entry.title}</strong>
-            {entry.totalTicketCount === 0 ? null : (
-              <span className="ml-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
-                {`${String(entry.mergedTicketCount)}/${String(entry.totalTicketCount)} tickets merged`}
+    <>
+      {unavailableReason === undefined ? null : (
+        <div className="mb-3">
+          <ErrorNotice
+            severity="warning"
+            title="GitHub gives no answer"
+            message={`The numbers of merged tickets are missing. ${unavailableReason}`}
+          />
+        </div>
+      )}
+      <DataTable
+        headerLeft="COMPLETED INITIATIVES"
+        headerRight="ARCHIVED PRDS"
+        rows={archive.epics.map((entry) => ({
+          key: entry.slug,
+          primary: (
+            <span>
+              <span className="mr-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
+                {entry.code}
               </span>
-            )}
-          </span>
-        ),
-        secondary: <StatusSignal tone="teal" label="SHIPPED · PRD.md" />,
-        onClick: () => {
-          onSelect(entry.slug)
-        },
-      }))}
-    />
+              <strong className="text-[var(--cad-ink)]">{entry.title}</strong>
+              {entry.totalTicketCount === 0 || unavailableReason !== undefined ? null : (
+                <span className="ml-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
+                  {`${String(entry.mergedTicketCount)}/${String(entry.totalTicketCount)} tickets merged`}
+                </span>
+              )}
+            </span>
+          ),
+          secondary: <StatusSignal tone="teal" label="SHIPPED · PRD.md" />,
+          onClick: () => {
+            onSelect(entry.slug)
+          },
+        }))}
+      />
+    </>
   )
 }
 
 /** @riviere-role ui-page */
 export function ShippedArchivePage(): ReactElement {
-  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
   const navigate = useNavigate()
   const [archive, setArchive] = useState<ShippedArchive | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
@@ -97,13 +111,13 @@ export function ShippedArchivePage(): ReactElement {
           setErrorMessage(
             error instanceof Error ? error.message : 'Unable to load shipped archive.',
           )
-          markServerOffline()
+          reportFailedRead(error)
         }
       })
     return () => {
       tracker.cancelled = true
     }
-  }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick])
+  }, [client, reportFailedRead, markServerOnline, refreshTick, reloadTick])
 
   return (
     <section aria-label="Shipped Epics">

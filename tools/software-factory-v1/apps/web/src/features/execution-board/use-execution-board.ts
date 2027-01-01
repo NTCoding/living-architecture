@@ -23,7 +23,7 @@ export interface LoadedExecutionBoard {
 
 /** @riviere-role ui-state-hook */
 export function useExecutionBoard(epicSlug: string | undefined): LoadedExecutionBoard {
-  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
   const [board, setBoard] = useState<ExecutionBoard | undefined>(undefined)
   const [allRuns, setAllRuns] = useState<readonly ExecutionRunSummary[]>([])
   const [epicSlugs, setEpicSlugs] = useState<readonly string[]>([])
@@ -60,7 +60,7 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
           setErrorMessage(error instanceof Error ? error.message : 'Failed to load active runs.')
-          markServerOffline()
+          reportFailedRead(error)
         }
       })
       .finally(() => {
@@ -74,7 +74,7 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
   }, [
     client,
     epicSlug,
-    markServerOffline,
+    reportFailedRead,
     markServerOnline,
     refreshTick,
     reloadTick,

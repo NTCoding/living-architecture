@@ -14,4 +14,5 @@ export interface TicketsToBuildSourceSnapshot {
   }[]
   readonly openTickets: readonly TrackedTicket[]
   readonly changeRequests: readonly ChangeRequest[]
+  readonly issueTrackerUnavailableReason?: string | undefined
 }

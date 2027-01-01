@@ -19,6 +19,7 @@ export class AllEpicsBoardView {
     readonly runs: readonly ExecutionRunSummary[]
     readonly tickets: readonly TrackedTicket[]
     readonly changeRequests: readonly ChangeRequest[]
+    readonly issueTrackerUnavailableReason?: string | undefined
   }): AllEpicsBoardView {
     const finishedTickets = FinishedTickets.fromTracker(input.tickets, input.changeRequests)
     const cards = input.epics
@@ -34,6 +35,9 @@ export class AllEpicsBoardView {
       planning: cards.filter((card) => card.column === 'planning'),
       backlog: cards.filter((card) => card.column === 'backlog'),
       inProgress: cards.filter((card) => card.column === 'in-progress'),
+      ...(input.issueTrackerUnavailableReason === undefined
+        ? {}
+        : { issueTrackerUnavailableReason: input.issueTrackerUnavailableReason }),
     })
   }
 

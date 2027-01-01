@@ -31,6 +31,7 @@ export class ExecutionBoardView {
     readonly tickets: readonly TrackedTicket[]
     readonly changeRequests: readonly ChangeRequest[]
     readonly ticketsToBuild: readonly TicketToBuild[]
+    readonly issueTrackerUnavailableReason?: string | undefined
   }): ExecutionBoardView {
     const finishedTickets = FinishedTickets.fromTracker(input.tickets, input.changeRequests)
     const runsOfUnfinishedTickets = input.runs.filter(
@@ -43,6 +44,9 @@ export class ExecutionBoardView {
         label: COLUMN_LABELS[column],
         runs: runsOfUnfinishedTickets.filter((run) => run.boardColumn === column),
       })),
+      ...(input.issueTrackerUnavailableReason === undefined
+        ? {}
+        : { issueTrackerUnavailableReason: input.issueTrackerUnavailableReason }),
     })
   }
 

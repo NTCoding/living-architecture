@@ -1,5 +1,8 @@
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import {
+  IssueTrackerUnavailableError,
+  type TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import type { EpicSummary } from '@software-factory/planning-published-language'
 import { describe, expect, it, vi } from 'vitest'
 import type { BoardSources } from '../../queries/board-sources'
@@ -92,6 +95,37 @@ describe('BoardSourceLoader', () => {
       await loader.loadAllEpicsBoard(['factory-ux'])
 
       expect(listTicketsByNumbers.mock.calls).toStrictEqual([[[501]]])
+    })
+
+    it('loads the epics with the reason when the tracker is unavailable', async () => {
+      const unavailable = new IssueTrackerUnavailableError('no network')
+      const reportUnresolvedIssueNumbers = vi.fn()
+      const loader = createLoader({
+        listEpicSummaries: async () => [EPIC],
+        listTicketsByNumbers: vi.fn().mockRejectedValue(unavailable),
+        resolveTicketsIndividually: true,
+        reportUnresolvedIssueNumbers,
+        listChangeRequestsForTickets: vi.fn().mockRejectedValue(unavailable),
+      })
+
+      const snapshot = await loader.loadAllEpicsBoard()
+
+      expect(snapshot.epics).toStrictEqual([EPIC])
+      expect(snapshot.issueTrackerUnavailableReason).toBe(
+        'Issue tracker is unavailable: no network',
+      )
+      expect(reportUnresolvedIssueNumbers).not.toHaveBeenCalled()
+    })
+
+    it('fails when the change requests fail for another reason', async () => {
+      const loader = createLoader({
+        listEpicSummaries: async () => [EPIC],
+        listChangeRequestsForTickets: vi
+          .fn()
+          .mockRejectedValue(new IssueResolutionError('Unexpected answer')),
+      })
+
+      await expect(loader.loadAllEpicsBoard()).rejects.toThrow('Unexpected answer')
     })
 
     it('requests no tickets when no epic has an issue number', async () => {

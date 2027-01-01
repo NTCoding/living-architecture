@@ -105,4 +105,14 @@ describe('parseInboxSnapshot', () => {
       issues: expect.arrayContaining([expect.stringContaining('unreadCount')]),
     })
   })
+
+  it('keeps the reason why GitHub gave no answer', () => {
+    const inbox = {
+      unreadCount: 0,
+      items: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }
+
+    expect(parseInboxSnapshot(inbox)).toStrictEqual({ success: true, data: inbox })
+  })
 })

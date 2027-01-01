@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
@@ -94,5 +94,25 @@ describe('ExecutionBoardPage', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByRole('region', { name: 'AI Review' })).toBeInTheDocument()
+  })
+
+  it('shows the runs with a notice when GitHub gives no answer', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const board = await client.getExecutionBoard()
+    vi.spyOn(client, 'getExecutionBoard').mockResolvedValueOnce({
+      ...board,
+      ticketsToBuild: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
+
+    expect(await screen.findByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'AI Review' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => {
+      expect(screen.queryByText('GitHub gives no answer')).not.toBeInTheDocument()
+    })
   })
 })

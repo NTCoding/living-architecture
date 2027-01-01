@@ -141,7 +141,7 @@ function renderPlanningContent(
 
 /** @riviere-role ui-page */
 export function PlanningBoardPage(): ReactElement {
-  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
   const navigate = useNavigate()
   const [grouping, setGrouping] = useState<PlanningBoardGrouping>('5-grouped')
   const [board, setBoard] = useState<PlanningBoard | null>(null)
@@ -162,13 +162,13 @@ export function PlanningBoardPage(): ReactElement {
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
           setErrorMessage(error instanceof Error ? error.message : 'Unable to load planning board.')
-          markServerOffline()
+          reportFailedRead(error)
         }
       })
     return () => {
       tracker.cancelled = true
     }
-  }, [client, grouping, markServerOffline, markServerOnline, refreshTick, reloadTick])
+  }, [client, grouping, reportFailedRead, markServerOnline, refreshTick, reloadTick])
 
   const gridClass =
     grouping === '5-grouped'

@@ -5,12 +5,18 @@ import { z } from 'zod'
 import {
   MISSING_ISSUE_LINE,
   createBoardEntrypointInput,
+  failingListEpics,
   issueTracker,
 } from './__fixtures__/board-entrypoint-input'
 import { createAllEpicsBoardEntrypoint } from './entrypoint'
 
 const allEpicsBoardResponseSchema = z.object({
   inProgress: z.array(z.object({ slug: z.string(), activeRunCount: z.number() })),
+})
+
+const unavailableBoardResponseSchema = z.object({
+  inProgress: z.array(z.object({ slug: z.string() })),
+  issueTrackerUnavailableReason: z.string(),
 })
 
 afterEach(() => {
@@ -51,13 +57,25 @@ describe('createAllEpicsBoardEntrypoint', () => {
     expect(reported).toStrictEqual([MISSING_ISSUE_LINE])
   })
 
-  it('answers with 503 when the issue tracker is unavailable', async () => {
+  it('serves the epics with the reason when the issue tracker is unavailable', async () => {
     vi.spyOn(issueTracker, 'loadChangeRequestsForTickets').mockRejectedValueOnce(
       new IssueTrackerUnavailableError('GitHub rate limit exceeded'),
     )
     const input = createBoardEntrypointInput({ issueTracker })
     const app = new Hono().get('/board', createAllEpicsBoardEntrypoint(input))
 
-    expect((await app.request('/board')).status).toBe(503)
+    const response = await app.request('/board')
+
+    expect(unavailableBoardResponseSchema.parse(await response.json())).toStrictEqual({
+      inProgress: [{ slug: 'riviere-extraction-workflows-v1' }],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: GitHub rate limit exceeded',
+    })
+  })
+
+  it('answers with 500 when the epics cannot be read', async () => {
+    const input = createBoardEntrypointInput({ listEpics: failingListEpics() })
+    const app = new Hono().get('/board', createAllEpicsBoardEntrypoint(input))
+
+    expect((await app.request('/board')).status).toBe(500)
   })
 })

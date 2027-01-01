@@ -138,7 +138,7 @@ describe('GitHubCliClient.listIssuesByMilestone', () => {
     const client = new GitHubCliClient(runner)
 
     await expect(client.listIssuesByMilestone('software-factory-ux')).rejects.toThrow(
-      "'gh issue list --milestone software-factory-ux --state all --limit 500 --json number,title,state,url,labels,assignees,milestone,updatedAt' exited with 4: gh: Not logged in to any GitHub hosts.",
+      "'gh issue list' exited with 4: gh: Not logged in to any GitHub hosts. Check that 'gh' is installed",
     )
   })
 
@@ -271,7 +271,7 @@ describe('GitHubCliClient.listPullRequests', () => {
     const client = new GitHubCliClient(runner)
 
     await expect(client.listPullRequests('open')).rejects.toThrow(
-      "'gh pr list --state open --limit 500 --json number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt' did not return JSON.",
+      "'gh pr list' did not return JSON.",
     )
   })
 })
@@ -353,7 +353,7 @@ describe('GitHubCliClient.createIssue', () => {
     await expect(client.listIssuesByMilestone('software-factory-ux')).resolves.toHaveLength(1)
   })
 
-  it('throws an error with the command that failed', async () => {
+  it('throws an error with the command that failed but without its options', async () => {
     const { runner } = createRecordingRunner([{ exitCode: 1, stdout: '', stderr: 'boom' }])
     const client = new GitHubCliClient(runner)
 
@@ -364,7 +364,7 @@ describe('GitHubCliClient.createIssue', () => {
         milestoneTitle: 'software-factory-ux',
         labels: ['factory'],
       }),
-    ).rejects.toThrow("'gh issue create --title D1.1: Build the store")
+    ).rejects.toThrow("'gh issue create' exited with")
   })
 
   it('throws GitHubCliUnavailableError when gh printed no URL of an issue', async () => {

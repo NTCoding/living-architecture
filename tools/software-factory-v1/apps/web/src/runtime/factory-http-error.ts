@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 const CONFLICT_STATUS = 409
 const NOT_FOUND_STATUS = 404
+const UNREADABLE_FAILURE_CODE = 'request-failed'
 
 const errorResponseSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
@@ -30,6 +31,15 @@ export class FactoryHttpError extends Error {
     super(message)
     this.name = 'FactoryHttpError'
   }
+}
+
+/**
+ * @riviere-role ui-client
+ * Tells whether the factory itself wrote the failure. A proxy in front of a factory that is down
+ * answers too, but its answer contains no failure that the page can read.
+ */
+export function isFailureFromFactory(error: unknown): boolean {
+  return error instanceof FactoryHttpError && error.code !== UNREADABLE_FAILURE_CODE
 }
 
 type Parsed<T> =
@@ -72,7 +82,7 @@ export async function readFailure(response: Response): Promise<FactoryHttpError>
   if (!parsed.success) {
     return new FactoryHttpError(
       response.status,
-      'request-failed',
+      UNREADABLE_FAILURE_CODE,
       `The factory answered ${String(response.status)} without a failure it could read.`,
     )
   }

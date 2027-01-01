@@ -131,4 +131,15 @@ describe('DirectorInbox', () => {
       'cr-review:599',
     )
   })
+
+  it('keeps the reason why the tracker gave no answer when the read items are removed', () => {
+    const inbox = DirectorInbox.fromSignals({
+      ...NO_SIGNALS,
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }).withoutReadItems()
+
+    expect(inbox.toSnapshot().issueTrackerUnavailableReason).toBe(
+      'Issue tracker is unavailable: no network',
+    )
+  })
 })

@@ -117,14 +117,8 @@ function epicWorkspaceItemOf(
 
 /** @riviere-role ui-shell */
 export function FactoryShell(): ReactElement {
-  const {
-    client,
-    refreshTick,
-    serverOffline,
-    notifyMutation,
-    markServerOffline,
-    markServerOnline,
-  } = useFactoryRuntime()
+  const { client, refreshTick, serverOffline, notifyMutation, reportFailedRead, markServerOnline } =
+    useFactoryRuntime()
   const navigate = useNavigate()
   const location = useLocation()
   const lastOpenedEpic = useMemo(() => lastOpenedEpicMemoryIn(resolveBrowserStorage()), [])
@@ -162,9 +156,9 @@ export function FactoryShell(): ReactElement {
         })
         setEpics(boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })))
         markServerOnline()
-      } catch {
+      } catch (error) {
         if (!tracker.cancelled) {
-          markServerOffline()
+          reportFailedRead(error)
         }
       }
     }
@@ -172,7 +166,7 @@ export function FactoryShell(): ReactElement {
     return () => {
       tracker.cancelled = true
     }
-  }, [client, markServerOffline, markServerOnline, refreshTick])
+  }, [client, reportFailedRead, markServerOnline, refreshTick])
 
   const openedEpicSlug = epicSlugInPath(location.pathname)
 

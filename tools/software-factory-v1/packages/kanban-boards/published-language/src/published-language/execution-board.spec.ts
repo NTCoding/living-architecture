@@ -55,4 +55,14 @@ describe('parseExecutionBoard', () => {
 
     expect(parsed.success).toBe(false)
   })
+
+  it('keeps the reason why GitHub gave no answer', () => {
+    const board = {
+      ticketsToBuild: [],
+      columns: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }
+
+    expect(parseExecutionBoard(board)).toStrictEqual({ success: true, data: board })
+  })
 })

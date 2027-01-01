@@ -1,4 +1,7 @@
-import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
+import {
+  IssueTrackerUnavailableError,
+  type ChangeRequest,
+} from '@software-factory/issue-tracking-published-language'
 import type { EpicSummary } from '@software-factory/planning-published-language'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttentionFeedSources } from '../../queries/attention-feed-snapshot'
@@ -26,6 +29,13 @@ const CHANGE_REQUEST: ChangeRequest = {
   url: 'https://github.com/NTCoding/living-architecture/pull/599',
   linkedTicketNumbers: [401],
   updatedAt: '2026-11-29T09:00:00.000Z',
+}
+
+class UnexpectedAnswerError extends Error {
+  constructor() {
+    super('Unexpected answer')
+    this.name = 'UnexpectedAnswerError'
+  }
 }
 
 function createLoader(sources: Partial<AttentionFeedSources>): AttentionFeedLoader {
@@ -77,5 +87,32 @@ describe('AttentionFeedLoader', () => {
     await loader.load()
 
     expect(listOpenChangeRequests).not.toHaveBeenCalled()
+  })
+
+  it('loads the other signals with the reason when the tracker is unavailable', async () => {
+    const loader = createLoader({
+      listEpicSummaries: async () => [EPIC],
+      listOpenChangeRequests: vi
+        .fn()
+        .mockRejectedValue(new IssueTrackerUnavailableError('no network')),
+    })
+
+    expect(await loader.load()).toStrictEqual({
+      epics: [EPIC],
+      runs: [],
+      threads: [],
+      agentEdits: [],
+      changeRequests: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    })
+  })
+
+  it('fails when the change requests fail for another reason', async () => {
+    const loader = createLoader({
+      listEpicSummaries: async () => [EPIC],
+      listOpenChangeRequests: vi.fn().mockRejectedValue(new UnexpectedAnswerError()),
+    })
+
+    await expect(loader.load()).rejects.toThrow('Unexpected answer')
   })
 })

@@ -59,4 +59,19 @@ describe('ShippedArchivePage', () => {
 
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
   })
+
+  it('lists the epics with a notice when GitHub gives no answer', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const archive = await client.getShippedArchive()
+    vi.spyOn(client, 'getShippedArchive').mockResolvedValue({
+      ...archive,
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/shipped']} />)
+
+    expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
+    expect(screen.getByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(screen.queryByText(/tickets merged/)).not.toBeInTheDocument()
+  })
 })

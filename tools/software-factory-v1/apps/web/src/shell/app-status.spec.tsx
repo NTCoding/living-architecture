@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { FactoryRuntimeReport } from '../runtime/factory-client'
 import { createMemoryStorage } from '../runtime/__fixtures__/memory-storage'
+import { FactoryHttpError } from '../runtime/factory-http-error'
 import { LocalFactoryClient } from '../runtime/local-factory-client'
 import { heldEventStream } from './__fixtures__/held-event-stream'
 import { subscribedFactoryClient } from './__fixtures__/subscribed-factory-client'
@@ -171,5 +172,20 @@ describe('FactoryApp status', () => {
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
     expect(await screen.findByText('SERVER OFFLINE')).toBeInTheDocument()
+  })
+
+  it.each([
+    { failure: 'written by the factory', code: 'internal-error', shown: 0 },
+    { failure: 'without a readable reason', code: 'request-failed', shown: 1 },
+  ])('shows SERVER OFFLINE $shown times after a failure $failure', async ({ code, shown }) => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockRejectedValue(
+      new FactoryHttpError(500, code, 'The epics are unreadable'),
+    )
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText('All Epics board failed to load')).toBeInTheDocument()
+    expect(screen.queryAllByText('SERVER OFFLINE')).toHaveLength(shown)
   })
 })

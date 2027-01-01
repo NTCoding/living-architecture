@@ -15,8 +15,7 @@ import {
 import type { PlanningBoardGrouping } from '@software-factory/kanban-boards-published-language'
 import type { GetEpicDeliveryPlan, ListEpics } from '@software-factory/planning-use-cases'
 import type { Context } from 'hono'
-import { okResponse } from '../../../../infra/http/http-responses'
-import { boardsFailureResponse } from './boards-failure-response'
+import { okResponse, unexpectedErrorResponse } from '../../../../infra/http/http-responses'
 
 /** @riviere-role command-use-case-input */
 export interface BoardsEntrypointInput {
@@ -71,7 +70,7 @@ export function createAllEpicsBoardEntrypoint(
       const result = await getAllEpicsBoard.execute({})
       return okResponse(context, result.board)
     } catch (error) {
-      return boardsFailureResponse(context, error)
+      return unexpectedErrorResponse(context, error)
     }
   }
 }
@@ -95,7 +94,7 @@ export function createPlanningBoardEntrypoint(
       })
       return okResponse(context, result.board)
     } catch (error) {
-      return boardsFailureResponse(context, error)
+      return unexpectedErrorResponse(context, error)
     }
   }
 }
@@ -143,7 +142,7 @@ export function createExecutionBoardEntrypoint({
       const result = await getExecutionBoard.execute(epicSlug === undefined ? {} : { epicSlug })
       return okResponse(context, result.board)
     } catch (error) {
-      return boardsFailureResponse(context, error)
+      return unexpectedErrorResponse(context, error)
     }
   }
 }
@@ -169,7 +168,7 @@ export function createShippedArchiveEntrypoint(
       const result = await getShippedArchive.execute({})
       return okResponse(context, result.archive)
     } catch (error) {
-      return boardsFailureResponse(context, error)
+      return unexpectedErrorResponse(context, error)
     }
   }
 }

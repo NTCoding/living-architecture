@@ -74,4 +74,18 @@ describe('InboxPage', () => {
 
     expect(await screen.findByText(/#411 has a question for you/i)).toBeInTheDocument()
   })
+
+  it('shows the items with a notice when GitHub gives no answer', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const inbox = await client.getInbox()
+    vi.spyOn(client, 'getInbox').mockResolvedValue({
+      ...inbox,
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/inbox']} />)
+
+    expect(await screen.findByText(/#411 has a question for you/i)).toBeInTheDocument()
+    expect(screen.getByText('GitHub gives no answer')).toBeInTheDocument()
+  })
 })

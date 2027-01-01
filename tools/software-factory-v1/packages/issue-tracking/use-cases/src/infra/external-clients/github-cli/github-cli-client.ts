@@ -315,7 +315,7 @@ function jsonFrom(args: readonly string[], stdout: string): unknown {
     return JSON.parse(stdout)
   } catch {
     throw new GitHubCliUnavailableError(
-      `'gh ${args.join(' ')}' did not return JSON. Check that 'gh' is installed and authenticated.`,
+      `'${commandOf(args)}' did not return JSON. Check that 'gh' is installed and authenticated.`,
     )
   }
 }
@@ -349,12 +349,18 @@ function issueNumberFromCreatedIssueUrl(args: readonly string[], stdout: string)
   return Number.parseInt(String(matched[1]), 10)
 }
 
+/** The command without its options, because an option can contain the whole text of an issue. */
+function commandOf(args: readonly string[]): string {
+  const firstOption = args.findIndex((argument) => argument.startsWith('--'))
+  return ['gh', ...(firstOption === -1 ? args : args.slice(0, firstOption))].join(' ')
+}
+
 function describeMissingCreatedIssue(args: readonly string[], stdout: string): string {
   const detail = stdout.trim() === '' ? 'no output' : stdout.trim()
-  return `'gh ${args.join(' ')}' did not print the URL of the issue it created: ${detail}. Check that 'gh' is installed and authenticated.`
+  return `'${commandOf(args)}' did not print the URL of the issue it created: ${detail}. Check that 'gh' is installed and authenticated.`
 }
 
 function describeFailure(args: readonly string[], output: GitHubCommandOutput): string {
-  const detail = output.stderr.trim() === '' ? 'no output' : output.stderr.trim()
-  return `'gh ${args.join(' ')}' exited with ${String(output.exitCode)}: ${detail}. Check that 'gh' is installed and authenticated.`
+  const detail = output.stderr.trim() === '' ? 'no output' : output.stderr.trim().replace(/\.$/, '')
+  return `'${commandOf(args)}' exited with ${String(output.exitCode)}: ${detail}. Check that 'gh' is installed and authenticated.`
 }

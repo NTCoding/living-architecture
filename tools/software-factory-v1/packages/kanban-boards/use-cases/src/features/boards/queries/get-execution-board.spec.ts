@@ -1,7 +1,10 @@
 import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import {
+  IssueTrackerUnavailableError,
+  type TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import type { ExecutionBoard } from '@software-factory/kanban-boards-published-language'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BoardSourceLoader } from '../data-access/boards/board-source-loader'
 import { TicketsToBuildLoader } from '../data-access/boards/tickets-to-build-loader'
 import { GetExecutionBoard } from './get-execution-board'
@@ -32,7 +35,12 @@ function openTicket(number: number): TrackedTicket {
   }
 }
 
-function createQuery(): GetExecutionBoard {
+function createQuery(
+  listOpenTickets = async (): Promise<readonly TrackedTicket[]> => [
+    openTicket(409),
+    openTicket(601),
+  ],
+): GetExecutionBoard {
   return new GetExecutionBoard(
     new BoardSourceLoader({
       listEpicSummaries: async () => [],
@@ -57,7 +65,7 @@ function createQuery(): GetExecutionBoard {
     new TicketsToBuildLoader({
       listEpicSummaries: async () => [],
       listDeliverables: async () => [],
-      listOpenTickets: async () => [openTicket(409), openTicket(601)],
+      listOpenTickets,
       listChangeRequestsForTickets: async () => [],
     }),
   )
@@ -84,5 +92,14 @@ describe('GetExecutionBoard', () => {
     const { board } = await createQuery().execute({ epicSlug: 'software-factory-ux' })
 
     expect(runIdsOf(board)).toStrictEqual(['run-412'])
+  })
+
+  it('returns the runs with the reason when the open tickets are unavailable', async () => {
+    const { board } = await createQuery(
+      vi.fn().mockRejectedValue(new IssueTrackerUnavailableError('no network')),
+    ).execute({})
+
+    expect(runIdsOf(board)).toStrictEqual(['run-409', 'run-412'])
+    expect(board.issueTrackerUnavailableReason).toBe('Issue tracker is unavailable: no network')
   })
 })

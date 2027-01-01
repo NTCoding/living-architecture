@@ -86,6 +86,19 @@ describe('GitHubCliClient.ensureMilestone', () => {
     ])
   })
 
+  it('throws an error with the path of the request that GitHub refused', async () => {
+    const client = new GitHubCliClient({
+      runGhCommand: async (args) =>
+        args.includes('POST')
+          ? { exitCode: 1, stdout: '', stderr: 'gh: Forbidden (HTTP 403)' }
+          : { exitCode: 0, stdout: '', stderr: '' },
+    })
+
+    await expect(client.ensureMilestone('role-cache')).rejects.toThrow(
+      "'gh api -X POST repos/{owner}/{repo}/milestones -f title=role-cache' exited with 1",
+    )
+  })
+
   it('keeps the milestone the repository already has', async () => {
     const { client, created } = recorded(StandInGh.fromRecords(FOUNDATION))
 

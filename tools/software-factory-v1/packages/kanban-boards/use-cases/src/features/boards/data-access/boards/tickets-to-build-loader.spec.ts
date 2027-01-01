@@ -1,4 +1,7 @@
-import type { TrackedTicket } from '@software-factory/issue-tracking-published-language'
+import {
+  IssueTrackerUnavailableError,
+  type TrackedTicket,
+} from '@software-factory/issue-tracking-published-language'
 import type { EpicSummary } from '@software-factory/planning-published-language'
 import { describe, expect, it, vi } from 'vitest'
 import type { TicketsToBuildSources } from '../../queries/tickets-to-build-sources'
@@ -16,6 +19,13 @@ const EPIC: EpicSummary = {
   activeDocType: 'prd',
   githubIssueNumbers: [501],
   updatedAt: '2026-11-30T09:51:14.287Z',
+}
+
+class UnexpectedAnswerError extends Error {
+  constructor() {
+    super('Unexpected answer')
+    this.name = 'UnexpectedAnswerError'
+  }
 }
 
 function openTicket(number: number): TrackedTicket {
@@ -95,5 +105,26 @@ describe('TicketsToBuildLoader', () => {
 
     expect(openTickets.map((ticket) => ticket.number)).toStrictEqual([501, 502])
     expect(listChangeRequestsForTickets).toHaveBeenCalledWith([501, 502])
+  })
+
+  it('loads no tickets but the reason when the tracker is unavailable', async () => {
+    const loader = createLoader({
+      listOpenTickets: vi.fn().mockRejectedValue(new IssueTrackerUnavailableError('no network')),
+    })
+
+    expect(await loader.load()).toStrictEqual({
+      deliveryPlans: [],
+      openTickets: [],
+      changeRequests: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    })
+  })
+
+  it('fails when the tickets fail for another reason', async () => {
+    const loader = createLoader({
+      listOpenTickets: vi.fn().mockRejectedValue(new UnexpectedAnswerError()),
+    })
+
+    await expect(loader.load()).rejects.toThrow('Unexpected answer')
   })
 })

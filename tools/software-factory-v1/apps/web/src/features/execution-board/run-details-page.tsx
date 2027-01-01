@@ -229,7 +229,7 @@ function RunDetailsHeader({
 /** @riviere-role ui-page */
 export function RunDetailsPage(): ReactElement {
   const { runId } = useParams<{ runId: string }>()
-  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
   const navigate = useNavigate()
   const [run, setRun] = useState<ExecutionRunSummary | undefined>(undefined)
   const [settings, setSettings] = useState<RunSettings | undefined>(undefined)
@@ -262,7 +262,7 @@ export function RunDetailsPage(): ReactElement {
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
           setErrorMessage(error instanceof Error ? error.message : 'Unable to load run details.')
-          markServerOffline()
+          reportFailedRead(error)
         }
       })
       .finally(() => {
@@ -275,7 +275,7 @@ export function RunDetailsPage(): ReactElement {
     }
   }, [
     client,
-    markServerOffline,
+    reportFailedRead,
     markServerOnline,
     navigate,
     refreshTick,

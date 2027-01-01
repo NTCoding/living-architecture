@@ -251,6 +251,20 @@ function BoardLoadStatus({
       />
     )
   }
+  if (loaded.board?.issueTrackerUnavailableReason !== undefined) {
+    return (
+      <ErrorNotice
+        severity="warning"
+        title="GitHub gives no answer"
+        message={`Your open tickets are missing, and a finished ticket can still be here. ${loaded.board.issueTrackerUnavailableReason}`}
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={loaded.retry}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
   if (!empty) {
     return null
   }

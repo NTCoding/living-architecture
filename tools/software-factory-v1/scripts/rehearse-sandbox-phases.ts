@@ -207,8 +207,7 @@ async function proveTheRuns(page: Page, run: RehearsalRun): Promise<void> {
     run.rows.fail('F1', `the board read: ${runText.replaceAll('\n', ' | ')}`)
   }
 
-  const firstCard = page.locator('button.cad-card-interactive').first()
-  await firstCard.click()
+  await page.locator('button.cad-card-interactive', { hasText: 'Details →' }).first().click()
   await page.waitForURL(/\/in-progress\/.+/u, { timeout: 30_000 })
   await sleep(1800)
   const detailsText = await textOf(page)

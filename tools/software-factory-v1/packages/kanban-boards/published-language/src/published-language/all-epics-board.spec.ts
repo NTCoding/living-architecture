@@ -38,4 +38,15 @@ describe('parseAllEpicsBoard', () => {
 
     expect(parsed.success).toBe(false)
   })
+
+  it('keeps the reason why GitHub gave no answer', () => {
+    const board = {
+      planning: [],
+      backlog: [],
+      inProgress: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }
+
+    expect(parseAllEpicsBoard(board)).toStrictEqual({ success: true, data: board })
+  })
 })

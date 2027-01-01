@@ -76,13 +76,18 @@ function resolveCardStatusTone(card: AllEpicsCard): SignalTone {
   return 'cobalt'
 }
 
-function renderCard(card: AllEpicsCard, onOpen: () => void): ReactElement {
+function footerLeftOf(card: AllEpicsCard, ticketsKnown: boolean): string {
+  if (card.column === 'planning') {
+    return `${String(card.openThreadCount)} open threads`
+  }
+  return ticketsKnown
+    ? `${String(card.mergedTicketCount)}/${String(card.totalTicketCount)} merged`
+    : `${String(card.totalTicketCount)} tickets`
+}
+
+function renderCard(card: AllEpicsCard, ticketsKnown: boolean, onOpen: () => void): ReactElement {
   const statusLabel = resolveCardStatusLabel(card)
   const statusTone = resolveCardStatusTone(card)
-  const footerLeft =
-    card.column === 'planning'
-      ? `${String(card.openThreadCount)} open threads`
-      : `${String(card.mergedTicketCount)}/${String(card.totalTicketCount)} merged`
   const updatedDate = card.updatedAt.slice(0, 10)
   const footerRight =
     card.column === 'in-progress' ? (
@@ -102,7 +107,7 @@ function renderCard(card: AllEpicsCard, onOpen: () => void): ReactElement {
       footerLeft={
         <StatusSignal
           tone={card.column === 'planning' && card.openThreadCount > 0 ? 'cobalt' : 'teal'}
-          label={footerLeft}
+          label={footerLeftOf(card, ticketsKnown)}
         />
       }
       footerRight={footerRight}
@@ -118,12 +123,14 @@ function BoardColumn({
   accentClass,
   cards,
   emptyMessage,
+  ticketsKnown,
   onSelectCard,
 }: Readonly<{
   readonly title: string
   readonly accentClass: string
   readonly cards: readonly AllEpicsCard[]
   readonly emptyMessage: string
+  readonly ticketsKnown: boolean
   readonly onSelectCard: (card: AllEpicsCard) => void
 }>): ReactElement {
   return (
@@ -137,7 +144,7 @@ function BoardColumn({
       {cards.length === 0 ? (
         <EmptyState title="No epics" description={emptyMessage} />
       ) : (
-        cards.map((card) => renderCard(card, () => onSelectCard(card)))
+        cards.map((card) => renderCard(card, ticketsKnown, () => onSelectCard(card)))
       )}
     </GlassPanel>
   )
@@ -169,36 +176,52 @@ function renderBoardBody(
       </GlassPanel>
     )
   }
+  const unavailableReason = board.issueTrackerUnavailableReason
+  const ticketsKnown = unavailableReason === undefined
   return (
-    <div className="grid grid-cols-3 gap-3">
-      <BoardColumn
-        title="01 · Planning"
-        accentClass="border-b-[var(--cad-navy)]"
-        cards={board.planning}
-        emptyMessage="Start a new epic from planning."
-        onSelectCard={onSelectCard}
-      />
-      <BoardColumn
-        title="02 · Backlog"
-        accentClass="border-b-[var(--cad-blue)]"
-        cards={board.backlog}
-        emptyMessage="Epics with completed specs appear here."
-        onSelectCard={onSelectCard}
-      />
-      <BoardColumn
-        title="03 · In Progress"
-        accentClass="border-b-[var(--cad-teal)]"
-        cards={board.inProgress}
-        emptyMessage="No active Mastra execution runs."
-        onSelectCard={onSelectCard}
-      />
-    </div>
+    <>
+      {ticketsKnown ? null : (
+        <div className="mb-3">
+          <ErrorNotice
+            severity="warning"
+            title="GitHub gives no answer"
+            message={`The merged tickets are missing, and an epic with an open pull request can be in the backlog. ${unavailableReason}`}
+          />
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-3">
+        <BoardColumn
+          title="01 · Planning"
+          accentClass="border-b-[var(--cad-navy)]"
+          cards={board.planning}
+          emptyMessage="Start a new epic from planning."
+          ticketsKnown={ticketsKnown}
+          onSelectCard={onSelectCard}
+        />
+        <BoardColumn
+          title="02 · Backlog"
+          accentClass="border-b-[var(--cad-blue)]"
+          cards={board.backlog}
+          emptyMessage="Epics with completed specs appear here."
+          ticketsKnown={ticketsKnown}
+          onSelectCard={onSelectCard}
+        />
+        <BoardColumn
+          title="03 · In Progress"
+          accentClass="border-b-[var(--cad-teal)]"
+          cards={board.inProgress}
+          emptyMessage="No active Mastra execution runs."
+          ticketsKnown={ticketsKnown}
+          onSelectCard={onSelectCard}
+        />
+      </div>
+    </>
   )
 }
 
 /** @riviere-role ui-page */
 export function EpicsBoardPage(): ReactElement {
-  const { client, refreshTick, notifyMutation, markServerOffline, markServerOnline } =
+  const { client, refreshTick, notifyMutation, reportFailedRead, markServerOnline } =
     useFactoryRuntime()
   const navigate = useNavigate()
   const [board, setBoard] = useState<AllEpicsBoard | null>(null)
@@ -224,13 +247,13 @@ export function EpicsBoardPage(): ReactElement {
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
           setLoadError(error instanceof Error ? error.message : 'Unable to load epics board.')
-          markServerOffline()
+          reportFailedRead(error)
         }
       })
     return () => {
       tracker.cancelled = true
     }
-  }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick])
+  }, [client, reportFailedRead, markServerOnline, refreshTick, reloadTick])
 
   async function handleCreateEpic(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()

@@ -9,4 +9,5 @@ export interface ShippedArchiveSourceSnapshot {
   readonly epics: readonly EpicSummary[]
   readonly tickets: readonly TrackedTicket[]
   readonly changeRequests: readonly ChangeRequest[]
+  readonly issueTrackerUnavailableReason?: string | undefined
 }

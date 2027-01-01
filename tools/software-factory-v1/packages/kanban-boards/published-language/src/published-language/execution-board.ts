@@ -18,9 +18,12 @@ export interface ExecutionBoardColumnGroup {
 export interface ExecutionBoard {
   readonly ticketsToBuild: readonly TicketToBuild[]
   readonly columns: readonly ExecutionBoardColumnGroup[]
+  /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
+  readonly issueTrackerUnavailableReason?: string | undefined
 }
 
 const executionBoardSchema = z.object({
+  issueTrackerUnavailableReason: z.string().min(1).optional(),
   ticketsToBuild: z.array(
     z.object({
       issueNumber: z.number().int().positive(),
@@ -71,7 +74,7 @@ export function parseExecutionBoard(
     }),
   }))
   if (runIssues.length === 0) {
-    return { success: true, data: { ticketsToBuild: parsed.data.ticketsToBuild, columns } }
+    return { success: true, data: { ...parsed.data, columns } }
   }
   return { success: false, issues: runIssues }
 }

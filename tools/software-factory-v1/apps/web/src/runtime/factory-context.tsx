@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { FactoryClient } from './factory-client'
+import { isFailureFromFactory } from './factory-http-error'
 
 /** @riviere-role ui-client */
 export interface FactoryRuntimeContextValue {
@@ -17,7 +18,8 @@ export interface FactoryRuntimeContextValue {
   readonly refreshTick: number
   readonly serverOffline: boolean
   readonly notifyMutation: () => void
-  readonly markServerOffline: () => void
+  /** Shows the server as offline, unless the server itself answered that the read failed. */
+  readonly reportFailedRead: (error: unknown) => void
   readonly markServerOnline: () => void
 }
 
@@ -47,6 +49,15 @@ export function FactoryClientProvider({
     setServerOffline(true)
   }, [])
 
+  const reportFailedRead = useCallback(
+    (error: unknown) => {
+      if (!isFailureFromFactory(error)) {
+        markServerOffline()
+      }
+    },
+    [markServerOffline],
+  )
+
   const markServerOnline = useCallback(() => {
     setServerOffline(false)
   }, [])
@@ -75,10 +86,10 @@ export function FactoryClientProvider({
       refreshTick,
       serverOffline,
       notifyMutation,
-      markServerOffline,
+      reportFailedRead,
       markServerOnline,
     }),
-    [client, markServerOffline, markServerOnline, notifyMutation, refreshTick, serverOffline],
+    [client, markServerOnline, notifyMutation, refreshTick, reportFailedRead, serverOffline],
   )
 
   return <FactoryRuntimeContext.Provider value={value}>{children}</FactoryRuntimeContext.Provider>

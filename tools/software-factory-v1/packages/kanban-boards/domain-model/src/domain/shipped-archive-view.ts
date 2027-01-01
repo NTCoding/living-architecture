@@ -16,6 +16,7 @@ export class ShippedArchiveView {
     readonly epics: readonly EpicSummary[]
     readonly tickets: readonly TrackedTicket[]
     readonly changeRequests: readonly ChangeRequest[]
+    readonly issueTrackerUnavailableReason?: string | undefined
   }): ShippedArchiveView {
     const finishedTickets = FinishedTickets.fromTracker(input.tickets, input.changeRequests)
     return new ShippedArchiveView({
@@ -30,11 +31,17 @@ export class ShippedArchiveView {
           totalTicketCount: epic.githubIssueNumbers.length,
           updatedAt: epic.updatedAt,
         })),
+      ...(input.issueTrackerUnavailableReason === undefined
+        ? {}
+        : { issueTrackerUnavailableReason: input.issueTrackerUnavailableReason }),
     })
   }
 
   limitedTo(epicCount: number): ShippedArchiveView {
-    return new ShippedArchiveView({ epics: this.snapshot.epics.slice(0, epicCount) })
+    return new ShippedArchiveView({
+      ...this.snapshot,
+      epics: this.snapshot.epics.slice(0, epicCount),
+    })
   }
 
   toSnapshot(): ShippedArchive {

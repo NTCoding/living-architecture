@@ -14,9 +14,12 @@ export interface ShippedEpicEntry {
 /** @riviere-role published-language-schema */
 export interface ShippedArchive {
   readonly epics: readonly ShippedEpicEntry[]
+  /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
+  readonly issueTrackerUnavailableReason?: string | undefined
 }
 
 const shippedArchiveSchema = z.object({
+  issueTrackerUnavailableReason: z.string().min(1).optional(),
   epics: z.array(
     z.object({
       slug: z.string().min(1),

@@ -29,6 +29,8 @@ export interface AllEpicsBoard {
   readonly planning: readonly AllEpicsCard[]
   readonly backlog: readonly AllEpicsCard[]
   readonly inProgress: readonly AllEpicsCard[]
+  /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
+  readonly issueTrackerUnavailableReason?: string | undefined
 }
 
 const allEpicsCardSchema = z.object({
@@ -51,6 +53,7 @@ const allEpicsBoardSchema = z.object({
   planning: z.array(allEpicsCardSchema),
   backlog: z.array(allEpicsCardSchema),
   inProgress: z.array(allEpicsCardSchema),
+  issueTrackerUnavailableReason: z.string().min(1).optional(),
 })
 
 /** @riviere-role published-language-parser */

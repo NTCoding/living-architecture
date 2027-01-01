@@ -1,6 +1,7 @@
-import type {
-  ChangeRequest,
-  TrackedTicket,
+import {
+  IssueTrackerUnavailableError,
+  type ChangeRequest,
+  type TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
 import { UnresolvedIssue } from '@software-factory/kanban-boards-domain-model'
 import type { AllEpicsBoardSourceSnapshot } from '../../queries/all-epics-board-source-snapshot'
@@ -9,9 +10,18 @@ import type { ExecutionBoardSourceSnapshot } from '../../queries/execution-board
 import type { PlanningBoardSourceSnapshot } from '../../queries/planning-board-source-snapshot'
 import type { ShippedArchiveSourceSnapshot } from '../../queries/shipped-archive-source-snapshot'
 
-interface TrackerAnswers {
+interface TicketsAnswer {
   readonly tickets: readonly TrackedTicket[]
+  readonly unresolvedNumbers: readonly number[]
+}
+
+interface ChangeRequestsAnswer {
   readonly changeRequests: readonly ChangeRequest[]
+  readonly issueTrackerUnavailableReason?: string | undefined
+}
+
+interface TrackerAnswers extends ChangeRequestsAnswer {
+  readonly tickets: readonly TrackedTicket[]
 }
 
 /** @riviere-role query-model-loader */
@@ -70,26 +80,48 @@ export class BoardSourceLoader {
     if (issueNumbers.length === 0) {
       return { tickets: [], changeRequests: [] }
     }
-    const [tickets, changeRequests] = await Promise.all([
+    const [{ tickets, unresolvedNumbers }, changeRequestsAnswer] = await Promise.all([
       this.resolveTickets(issueNumbers),
-      this.sources.listChangeRequestsForTickets(issueNumbers),
+      this.loadChangeRequests(issueNumbers),
     ])
-    return { tickets, changeRequests }
+    if (changeRequestsAnswer.issueTrackerUnavailableReason === undefined) {
+      await this.reportMissingIssues(unresolvedNumbers)
+    }
+    return { tickets, ...changeRequestsAnswer }
   }
 
-  private async resolveTickets(issueNumbers: readonly number[]): Promise<readonly TrackedTicket[]> {
+  private async loadChangeRequests(issueNumbers: readonly number[]): Promise<ChangeRequestsAnswer> {
+    try {
+      return { changeRequests: await this.sources.listChangeRequestsForTickets(issueNumbers) }
+    } catch (error) {
+      if (error instanceof IssueTrackerUnavailableError) {
+        return { changeRequests: [], issueTrackerUnavailableReason: error.message }
+      }
+      throw error
+    }
+  }
+
+  private async resolveTickets(issueNumbers: readonly number[]): Promise<TicketsAnswer> {
     if (this.sources.resolveTicketsIndividually !== true) {
-      return this.sources.listTicketsByNumbers(issueNumbers)
+      return {
+        tickets: await this.sources.listTicketsByNumbers(issueNumbers),
+        unresolvedNumbers: [],
+      }
     }
     const resolutions = await Promise.allSettled(
       issueNumbers.map((issueNumber) => this.sources.listTicketsByNumbers([issueNumber])),
     )
-    const resolvedTickets = resolutions.flatMap((resolution) =>
-      resolution.status === 'fulfilled' ? resolution.value : [],
-    )
-    const unresolvedNumbers = issueNumbers.filter(
-      (_issueNumber, position) => resolutions.at(position)?.status === 'rejected',
-    )
+    return {
+      tickets: resolutions.flatMap((resolution) =>
+        resolution.status === 'fulfilled' ? resolution.value : [],
+      ),
+      unresolvedNumbers: issueNumbers.filter(
+        (_issueNumber, position) => resolutions.at(position)?.status === 'rejected',
+      ),
+    }
+  }
+
+  private async reportMissingIssues(unresolvedNumbers: readonly number[]): Promise<void> {
     if (unresolvedNumbers.length > 0 && this.sources.reportUnresolvedIssueNumbers !== undefined) {
       const epics = await this.sources.listEpicSummaries()
       this.sources.reportUnresolvedIssueNumbers(
@@ -98,6 +130,5 @@ export class BoardSourceLoader {
         ),
       )
     }
-    return resolvedTickets
   }
 }

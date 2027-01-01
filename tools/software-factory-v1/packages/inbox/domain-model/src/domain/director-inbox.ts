@@ -12,7 +12,10 @@ import { DirectorInboxItem } from './director-inbox-item'
 export class DirectorInbox {
   declare private readonly brand: 'DirectorInbox'
 
-  private constructor(private readonly items: readonly DirectorInboxItem[]) {}
+  private constructor(
+    private readonly items: readonly DirectorInboxItem[],
+    private readonly issueTrackerUnavailableReason: string | undefined,
+  ) {}
 
   static fromSignals(input: {
     readonly epics: readonly EpicSummary[]
@@ -20,6 +23,7 @@ export class DirectorInbox {
     readonly threads: readonly CommentThreadSnapshot[]
     readonly agentEdits: readonly AgentEditNoticeSnapshot[]
     readonly changeRequests: readonly ChangeRequest[]
+    readonly issueTrackerUnavailableReason?: string | undefined
   }): DirectorInbox {
     return new DirectorInbox(
       [
@@ -35,17 +39,24 @@ export class DirectorInbox {
       ]
         .filter((item) => item !== undefined)
         .toSorted((left, right) => left.compareTo(right)),
+      input.issueTrackerUnavailableReason,
     )
   }
 
   withoutReadItems(): DirectorInbox {
-    return new DirectorInbox(this.items.filter((item) => item.isUnread()))
+    return new DirectorInbox(
+      this.items.filter((item) => item.isUnread()),
+      this.issueTrackerUnavailableReason,
+    )
   }
 
   toSnapshot(): InboxSnapshot {
     return {
       unreadCount: this.items.filter((item) => item.isUnread()).length,
       items: this.items.map((item) => item.toSnapshot()),
+      ...(this.issueTrackerUnavailableReason === undefined
+        ? {}
+        : { issueTrackerUnavailableReason: this.issueTrackerUnavailableReason }),
     }
   }
 }

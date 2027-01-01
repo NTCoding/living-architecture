@@ -137,7 +137,7 @@ function renderInboxContent(
 
 /** @riviere-role ui-page */
 export function InboxPage(): ReactElement {
-  const { client, refreshTick, markServerOffline, markServerOnline } = useFactoryRuntime()
+  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
   const navigate = useNavigate()
   const [inbox, setInbox] = useState<InboxSnapshot | null>(null)
   const [kindFilter, setKindFilter] = useState<InboxKindFilter>(ALL_KINDS_FILTER)
@@ -158,13 +158,13 @@ export function InboxPage(): ReactElement {
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
           setErrorMessage(error instanceof Error ? error.message : 'Unable to load director inbox.')
-          markServerOffline()
+          reportFailedRead(error)
         }
       })
     return () => {
       tracker.cancelled = true
     }
-  }, [client, markServerOffline, markServerOnline, refreshTick, reloadTick])
+  }, [client, reportFailedRead, markServerOnline, refreshTick, reloadTick])
 
   const kindCounts = countByKind(inbox?.items ?? [])
   const kindOptions = ATTENTION_ITEM_KINDS.filter((kind) => kindCounts.has(kind)).map((kind) => ({
@@ -211,6 +211,16 @@ export function InboxPage(): ReactElement {
           </div>
         </GlassPanel>
       </div>
+
+      {inbox?.issueTrackerUnavailableReason === undefined ? null : (
+        <div className="mb-3">
+          <ErrorNotice
+            severity="warning"
+            title="GitHub gives no answer"
+            message={`Pull requests that are ready for your review are missing. ${inbox.issueTrackerUnavailableReason}`}
+          />
+        </div>
+      )}
 
       {renderInboxContent(
         inbox,

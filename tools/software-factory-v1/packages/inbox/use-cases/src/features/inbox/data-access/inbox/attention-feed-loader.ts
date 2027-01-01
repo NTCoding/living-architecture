@@ -1,8 +1,16 @@
-import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
+import {
+  IssueTrackerUnavailableError,
+  type ChangeRequest,
+} from '@software-factory/issue-tracking-published-language'
 import type {
   AttentionFeedSnapshot,
   AttentionFeedSources,
 } from '../../queries/attention-feed-snapshot'
+
+interface ChangeRequestsAnswer {
+  readonly changeRequests: readonly ChangeRequest[]
+  readonly issueTrackerUnavailableReason?: string | undefined
+}
 
 /** @riviere-role query-model-loader */
 export class AttentionFeedLoader {
@@ -16,22 +24,26 @@ export class AttentionFeedLoader {
       this.sources.listUnreadAgentEdits(),
     ])
     const issueNumbers = Array.from(new Set(epics.flatMap((epic) => epic.githubIssueNumbers)))
-    const changeRequests = await this.loadChangeRequests(issueNumbers)
     return {
       epics,
       runs,
       threads,
       agentEdits,
-      changeRequests,
+      ...(await this.loadChangeRequests(issueNumbers)),
     }
   }
 
-  private async loadChangeRequests(
-    issueNumbers: readonly number[],
-  ): Promise<readonly ChangeRequest[]> {
+  private async loadChangeRequests(issueNumbers: readonly number[]): Promise<ChangeRequestsAnswer> {
     if (issueNumbers.length === 0) {
-      return []
+      return { changeRequests: [] }
     }
-    return this.sources.listOpenChangeRequests(issueNumbers)
+    try {
+      return { changeRequests: await this.sources.listOpenChangeRequests(issueNumbers) }
+    } catch (error) {
+      if (error instanceof IssueTrackerUnavailableError) {
+        return { changeRequests: [], issueTrackerUnavailableReason: error.message }
+      }
+      throw error
+    }
   }
 }

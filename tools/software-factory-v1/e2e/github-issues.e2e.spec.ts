@@ -46,7 +46,7 @@ beforeAll(async () => {
   seen.withoutAgent = await notice.innerText()
   factory.startStandInAgent()
   await notice.waitFor({ state: 'detached' })
-  await page.getByText('Report the cache hits').first().waitFor()
+  await page.getByText('#554').first().waitFor()
   seen.withAgent = await page.locator('main').innerText()
   await page.getByRole('button', { name: 'APPROVE' }).click()
   await page.getByRole('button', { name: 'Mark as shipped' }).click()

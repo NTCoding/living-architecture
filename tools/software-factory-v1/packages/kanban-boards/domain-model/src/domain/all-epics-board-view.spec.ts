@@ -79,4 +79,16 @@ describe('AllEpicsBoardView', () => {
 
     expect(board.backlog.map((card) => card.mergedTicketCount)).toStrictEqual([1])
   })
+
+  it('contains the reason why the tracker gave no answer', () => {
+    const board = AllEpicsBoardView.fromSources({
+      epics: [],
+      runs: [],
+      tickets: [],
+      changeRequests: [],
+      issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
+    }).toSnapshot()
+
+    expect(board.issueTrackerUnavailableReason).toBe('Issue tracker is unavailable: no network')
+  })
 })

@@ -11,4 +11,5 @@ export interface AllEpicsBoardSourceSnapshot {
   readonly runs: readonly ExecutionRunSummary[]
   readonly tickets: readonly TrackedTicket[]
   readonly changeRequests: readonly ChangeRequest[]
+  readonly issueTrackerUnavailableReason?: string | undefined
 }

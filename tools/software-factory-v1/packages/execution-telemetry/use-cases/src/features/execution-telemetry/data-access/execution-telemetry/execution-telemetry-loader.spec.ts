@@ -30,6 +30,13 @@ const TICKET: TelemetryAttributionTicket = {
   state: 'closed',
 }
 
+class UnreadableTicketError extends Error {
+  constructor() {
+    super('The ticket is unreadable')
+    this.name = 'UnreadableTicketError'
+  }
+}
+
 describe('ExecutionTelemetryLoader', () => {
   it('returns the recorded runs when there are no attribution sources', async () => {
     const loader = new ExecutionTelemetryLoader({ listRunSummaries: async () => [RUN] })
@@ -68,5 +75,19 @@ describe('ExecutionTelemetryLoader', () => {
     await loader.loadRunSummaries()
 
     expect(listTicketsByNumbers).not.toHaveBeenCalled()
+  })
+
+  it('returns a run without a title when its ticket is unreadable', async () => {
+    const loader = new ExecutionTelemetryLoader({
+      listRunSummaries: async () => [RUN],
+      attribution: {
+        listEpics: async () => [EPIC],
+        listTicketsByNumbers: vi.fn().mockRejectedValue(new UnreadableTicketError()),
+      },
+    })
+
+    expect((await loader.loadRunSummaries()).runs).toStrictEqual([
+      { ...RUN, epicSlug: 'software-factory-ux' },
+    ])
   })
 })
