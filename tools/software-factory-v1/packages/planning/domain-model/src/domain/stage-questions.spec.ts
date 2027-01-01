@@ -23,7 +23,7 @@ const ANSWERS_WITH_AN_UNKNOWN_QUESTION = {
 } as const
 
 describe('StageQuestions', () => {
-  it('names the stage it was read for', () => {
+  it('has the stage of the questions it was read from', () => {
     expect(buildStageQuestions().stage).toBe('problem-definition')
   })
 
@@ -67,7 +67,7 @@ describe('StageQuestions.sendAnswers', () => {
     )
   })
 
-  it('stores no answer of a round that names a question it does not have', () => {
+  it('stores no answer when one of the answers is to a question it does not have', () => {
     const questions = buildStageQuestions()
 
     expect(() => questions.sendAnswers(ANSWERS_WITH_AN_UNKNOWN_QUESTION)).toThrow(
@@ -120,7 +120,7 @@ describe('StageQuestions.parsePublishedRound', () => {
     { id: 'q-follow-up', round: 2, question: 'And then?' },
   ]
 
-  it('accepts an opening round of four questions followed by a second round', () => {
+  it('has the questions of an opening round of four and of a second round', () => {
     const published = StageQuestions.parsePublishedRound({
       epicSlug: 'software-factory-ux',
       stage: 'problem-definition',
@@ -142,7 +142,7 @@ describe('StageQuestions.parsePublishedRound', () => {
     expect(published.toSnapshot().updatedAt).toBe('2026-11-28T10:00:00.000Z')
   })
 
-  it('refuses an opening round of three questions', () => {
+  it('throws QuestionRoundSizeError for an opening round of three questions', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',
@@ -153,7 +153,7 @@ describe('StageQuestions.parsePublishedRound', () => {
     ).toThrow(QuestionRoundSizeError)
   })
 
-  it('says how many questions an opening round of five holds and how many it needs', () => {
+  it('throws an error with the size of the round and the size it needs', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',
@@ -164,7 +164,53 @@ describe('StageQuestions.parsePublishedRound', () => {
     ).toThrow("A stage opens on 4 questions, and round 1 of 'problem-definition' holds 5.")
   })
 
-  it('refuses a second round that is published without the opening round', () => {
+  it('keeps the rounds that were asked before the published round', () => {
+    const published = StageQuestions.parsePublishedRound({
+      epicSlug: 'software-factory-ux',
+      stage: 'problem-definition',
+      questions: [{ id: 'q-follow-up', round: 2, question: 'And then?' }],
+      alreadyAsked: StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: openingRound('q'),
+        nowIso: '2026-11-28T09:00:00.000Z',
+      }),
+      nowIso: '2026-11-28T10:00:00.000Z',
+    })
+
+    expect(published.toSnapshot().questions.map((question) => question.id)).toStrictEqual([
+      'q-1',
+      'q-2',
+      'q-3',
+      'q-4',
+      'q-follow-up',
+    ])
+  })
+
+  it('replaces an earlier version of the published round', () => {
+    const published = StageQuestions.parsePublishedRound({
+      epicSlug: 'software-factory-ux',
+      stage: 'problem-definition',
+      questions: [{ id: 'q-better-follow-up', round: 2, question: 'And after that?' }],
+      alreadyAsked: StageQuestions.parsePublishedRound({
+        epicSlug: 'software-factory-ux',
+        stage: 'problem-definition',
+        questions: OPENING_ROUND_WITH_A_FOLLOW_UP,
+        nowIso: '2026-11-28T09:00:00.000Z',
+      }),
+      nowIso: '2026-11-28T10:00:00.000Z',
+    })
+
+    expect(published.toSnapshot().questions.map((question) => question.id)).toStrictEqual([
+      'q-1',
+      'q-2',
+      'q-3',
+      'q-4',
+      'q-better-follow-up',
+    ])
+  })
+
+  it('throws QuestionRoundSizeError for a second round of a stage that never asked an opening round', () => {
     expect(() =>
       StageQuestions.parsePublishedRound({
         epicSlug: 'software-factory-ux',

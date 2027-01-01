@@ -30,7 +30,7 @@ export class QuestionRoundSizeError extends Error {
 
 const OPENING_ROUND_QUESTION_COUNT = 4
 
-function openingRoundOf(questions: readonly PlanningQuestion[]): number {
+function earliestRoundOf(questions: readonly PlanningQuestion[]): number {
   return Math.min(...questions.map((question) => question.round))
 }
 
@@ -48,7 +48,8 @@ export class StageQuestions {
    * The questions a stage publishes. The interview opens on the four questions the agent writes
    * before it has read an answer, so a round of any other size is refused here rather than asked of
    * the person: a stage that opens on three questions has no way to tell the agent afterwards that
-   * one was never asked. A later round is left to the answers it follows up on.
+   * one was never asked. A later round is left to the answers it follows up on. The rounds that were
+   * asked before it stay, so the agent only publishes the questions of its new round.
    *
    * The agent writes a round from the answers it read a while ago. An answer the person sent since
    * then is kept, so publishing a round never takes an answer back.
@@ -60,8 +61,15 @@ export class StageQuestions {
     readonly alreadyAsked?: StageQuestions | undefined
     readonly nowIso: string
   }): StageQuestions {
-    const openingRound = openingRoundOf(input.questions)
-    const openingQuestions = input.questions.filter((question) => question.round === openingRound)
+    const firstPublishedRound = earliestRoundOf(input.questions)
+    const questions = [
+      ...(input.alreadyAsked?.askedBefore(firstPublishedRound) ?? []),
+      ...input.questions.map(
+        (question) => input.alreadyAsked?.answeredVersionOf(question) ?? question,
+      ),
+    ]
+    const openingRound = earliestRoundOf(questions)
+    const openingQuestions = questions.filter((question) => question.round === openingRound)
     if (openingQuestions.length !== OPENING_ROUND_QUESTION_COUNT) {
       throw new QuestionRoundSizeError(
         input.stage,
@@ -74,9 +82,7 @@ export class StageQuestions {
       epicSlug: input.epicSlug,
       stage: input.stage,
       updatedAt: input.nowIso,
-      questions: input.questions.map(
-        (question) => input.alreadyAsked?.answeredVersionOf(question) ?? question,
-      ),
+      questions,
     })
   }
 
@@ -107,6 +113,10 @@ export class StageQuestions {
 
   toSnapshot(): PlanningStageQuestions {
     return this.snapshot
+  }
+
+  private askedBefore(round: number): readonly PlanningQuestion[] {
+    return this.snapshot.questions.filter((question) => question.round < round)
   }
 
   private answeredVersionOf(question: PlanningQuestion): PlanningQuestion | undefined {

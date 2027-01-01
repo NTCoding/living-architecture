@@ -1,6 +1,6 @@
 import type { ExecFileException } from 'node:child_process'
 import { execFile } from 'node:child_process'
-import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 
 const DEFAULT_MAXIMUM_OUTPUT_BYTES = 10 * 1024 * 1024
 const DEFAULT_TIMEOUT_MILLISECONDS = 30_000

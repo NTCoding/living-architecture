@@ -42,7 +42,7 @@ afterEach(() => {
   fixtures.splice(0).forEach(removeFactoryFixture)
 })
 
-describe('createFactoryApp stage approval', () => {
+describe('POST /api/epics/:slug/stage with the action approve-draft', () => {
   it('refuses to approve a stage while a comment thread is open', async () => {
     const { running } = await fixture()
 

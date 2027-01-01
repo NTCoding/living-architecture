@@ -14,14 +14,16 @@ function planOf({ running }: FactoryFixture, epicSlug = EPIC, method = 'GET') {
   return running.app.request(`/api/epics/${epicSlug}/plan-on-github`, { method })
 }
 
-describe('createFactoryApp plan on GitHub routes', () => {
-  it('reports a plan that is not on GitHub', async () => {
+describe('GET /api/epics/:slug/plan-on-github', () => {
+  it('returns the status missing for a plan that is not on GitHub', async () => {
     const response = await planOf(await openFactoryFixture())
 
     expect(response.status).toBe(200)
     expect(await parseJsonBody(planSchema, response)).toStrictEqual({ status: 'missing' })
   })
+})
 
+describe('POST /api/epics/:slug/plan-on-github', () => {
   it('puts the plan of an epic in a pull request', async () => {
     const fixture = await openFactoryFixture()
 
@@ -33,13 +35,13 @@ describe('createFactoryApp plan on GitHub routes', () => {
     })
   })
 
-  it('answers the plan of an unknown epic with 404', async () => {
+  it('returns 404 for an unknown epic', async () => {
     const response = await planOf(await openFactoryFixture(), 'no-such-epic', 'POST')
 
     expect(response.status).toBe(404)
   })
 
-  it('opens no pull request in read only mode', async () => {
+  it('returns the error read-only in read only mode', async () => {
     const response = await planOf(await openFactoryFixture(true), EPIC, 'POST')
 
     expect((await parseJsonBody(errorSchema, response)).error.code).toBe('read-only')

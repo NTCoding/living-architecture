@@ -153,7 +153,49 @@ describe('Epic.sendStageAnswers', () => {
 })
 
 describe('Epic.publishStageQuestions', () => {
-  it('keeps the answers sent after the agent read the questions', () => {
+  it('replaces the questions of the stage when a new opening round is published', () => {
+    const epic = epicWithAPublishedOpeningRound()
+
+    epic.publishStageQuestions({
+      stage: 'prd',
+      questions: OPENING_ROUND.map((question) => ({ ...question, id: `new-${question.id}` })),
+      nowIso: '2026-11-28T12:00:00.000Z',
+    })
+
+    expect(epic.toQuestionSnapshots()[1]?.questions.map((question) => question.id)).toStrictEqual([
+      'new-q-who',
+      'new-q-why',
+      'new-q-where',
+      'new-q-when',
+    ])
+  })
+
+  it('leaves the questions of the other stages unchanged', () => {
+    const epic = epicWithAPublishedOpeningRound()
+
+    expect(epic.toQuestionSnapshots()[0]).toStrictEqual(PROBLEM_DEFINITION_QUESTIONS)
+  })
+
+  it('keeps the answers to the opening round when the agent publishes a follow-up round', () => {
+    const epic = epicWithAPublishedOpeningRound()
+    answerTheOpeningRound(epic, 'An answer.')
+
+    const published = epic.publishStageQuestions({
+      stage: 'prd',
+      questions: [FOLLOW_UP_QUESTION],
+      nowIso: '2026-11-28T12:00:00.000Z',
+    })
+
+    expect(published.questions.map((question) => question.answer)).toStrictEqual([
+      'An answer.',
+      'An answer.',
+      'An answer.',
+      'An answer.',
+      undefined,
+    ])
+  })
+
+  it('keeps the answers sent after the agent read the questions that it publishes again', () => {
     const epic = epicWithAPublishedOpeningRound()
     answerTheOpeningRound(epic, 'First answer.')
     const readByAgent = epic

@@ -11,14 +11,14 @@ import { GitHubCliUnavailableError } from '../../../../infra/external-clients/gi
 import type {
   GitHubIssueRecord,
   GitHubIssueState,
+} from '../../../../infra/external-clients/github-cli/github-issue'
+import type {
   GitHubPullRequestRecord,
   GitHubPullRequestState,
   GitHubReviewDecision,
-} from '../../../../infra/external-clients/github-cli/github-cli-model'
-import type {
-  ChangeRequestsSnapshot,
-  TrackedTicketsSnapshot,
-} from '../../queries/issue-tracker-snapshot'
+} from '../../../../infra/external-clients/github-cli/github-pull-request'
+import type { ChangeRequestsSnapshot } from '../../queries/change-requests-snapshot'
+import type { TrackedTicketsSnapshot } from '../../queries/tracked-tickets-snapshot'
 
 const TICKET_STATE_BY_GITHUB_ISSUE_STATE: Readonly<Record<GitHubIssueState, TicketState>> = {
   OPEN: 'open',

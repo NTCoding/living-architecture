@@ -11,7 +11,7 @@ function newEpic(): Epic {
   })
 }
 
-describe('Epic agent edits', () => {
+describe('Epic.recordAgentEdit', () => {
   it('links a proposal of the agent to the comment thread it was made in', () => {
     const epic = newEpic()
     const thread = epic.addCommentThread({
@@ -64,6 +64,29 @@ describe('Epic agent edits', () => {
     expect(edit.acknowledged).toBe(false)
   })
 
+  it('throws PlanningDocumentNotFoundError for an edit of a document it does not have', () => {
+    const epic = Epic.rehydrate({
+      epic: newEpic().toSnapshot(),
+      documents: [],
+      threads: [],
+      agentEdits: [],
+      questions: [],
+      agentRequests: [],
+      loadedRevision: 'rev-1',
+    })
+
+    expect(() =>
+      epic.recordAgentEdit({
+        docType: 'prd',
+        kind: 'applied',
+        summary: 'Edit',
+        nowIso: '2026-11-30T09:11:00.000Z',
+      }),
+    ).toThrow(PlanningDocumentNotFoundError)
+  })
+})
+
+describe('Epic.acknowledgeAgentEdit', () => {
   it('marks only the agent edit it is asked for as acknowledged', () => {
     const epic = newEpic()
     const edit = epic.recordAgentEdit({
@@ -89,34 +112,15 @@ describe('Epic agent edits', () => {
     ])
   })
 
-  it('throws AgentEditNoticeNotFoundError when it acknowledges an edit it does not have', () => {
+  it('throws AgentEditNoticeNotFoundError for an edit it does not have', () => {
     expect(() => newEpic().acknowledgeAgentEdit({ noticeId: 'missing' })).toThrow(
       AgentEditNoticeNotFoundError,
     )
   })
+})
 
-  it('throws PlanningDocumentNotFoundError for an edit of a document it does not have', () => {
-    const epic = Epic.rehydrate({
-      epic: newEpic().toSnapshot(),
-      documents: [],
-      threads: [],
-      agentEdits: [],
-      questions: [],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
-
-    expect(() =>
-      epic.recordAgentEdit({
-        docType: 'prd',
-        kind: 'applied',
-        summary: 'Edit',
-        nowIso: '2026-11-30T09:11:00.000Z',
-      }),
-    ).toThrow(PlanningDocumentNotFoundError)
-  })
-
-  it('has the same agent edits after it is rehydrated', () => {
+describe('Epic.rehydrate', () => {
+  it('has the agent edits of the snapshots', () => {
     const epic = newEpic()
     epic.recordAgentEdit({
       docType: 'prd',

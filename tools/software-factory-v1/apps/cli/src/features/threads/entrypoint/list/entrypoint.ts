@@ -1,7 +1,7 @@
 import type { ListCommentThreads } from '@software-factory/planning-use-cases'
 import { Command } from 'commander'
 import { FactoryPlanUsageError } from '../../../../infra/cli/presentation/factory-plan-errors'
-import { formatThreadLines } from '../../../../infra/cli/presentation/planning-output'
+import { formatThreadLines } from '../../../../infra/cli/presentation/comment-thread-output'
 import { parseThreadStatusOption } from './thread-status-option'
 
 interface ThreadsListOptions {

@@ -13,5 +13,4 @@ export { PlanOnGitHubLoader } from './features/issue-tracking/data-access/plan-o
 export {
   PlanPullRequestStorage,
   PlanWithoutDocumentsError,
-  type PlanToStore,
 } from './features/issue-tracking/data-access/plan-on-github/plan-pull-request-storage'

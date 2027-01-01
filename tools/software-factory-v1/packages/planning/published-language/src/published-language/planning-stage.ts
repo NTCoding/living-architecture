@@ -54,6 +54,14 @@ export type PlanningStagePhase =
     }
   | { readonly status: 'drafting' }
 
+/**
+ * What the agent writes for the document of a stage: the questions the stage opens on, the questions
+ * that follow from the answers and the draft.
+ *
+ * @riviere-role published-language-union
+ */
+export type PlanningStageMove = 'opening round' | 'follow-up round' | 'draft'
+
 /** @riviere-role published-language-data-structure */
 export interface PlanningStageDefinition {
   readonly stage: PlanningStage

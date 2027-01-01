@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubCliClient } from './github-cli-client'
 import { GitHubCliUnavailableError } from './github-cli-error'
-import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 
 const ISSUE_LIST_JSON = JSON.stringify([
   {
@@ -61,7 +61,7 @@ function completed(stdout: string): GitHubCommandOutput {
   return { exitCode: 0, stdout, stderr: '' }
 }
 
-describe('GitHubCliClient', () => {
+describe('GitHubCliClient.listIssuesByMilestone', () => {
   it('lists the issues of a milestone with the fields the tracker needs', async () => {
     const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
     const client = new GitHubCliClient(runner)
@@ -86,13 +86,88 @@ describe('GitHubCliClient', () => {
     ])
   })
 
+  it('runs gh once for 2 calls within 30 seconds', async () => {
+    const clock = { milliseconds: 1_000 }
+    const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
+    const client = new GitHubCliClient(runner, { now: () => clock.milliseconds })
+
+    await client.listIssuesByMilestone('software-factory-ux')
+    clock.milliseconds = 30_999
+    await client.listIssuesByMilestone('software-factory-ux')
+
+    expect(calls).toHaveLength(1)
+  })
+
+  it('runs gh again after 30 seconds', async () => {
+    const clock = { milliseconds: 1_000 }
+    const { runner, calls } = createRecordingRunner([
+      completed(ISSUE_LIST_JSON),
+      completed(ISSUE_LIST_JSON),
+    ])
+    const client = new GitHubCliClient(runner, { now: () => clock.milliseconds })
+
+    await client.listIssuesByMilestone('software-factory-ux')
+    clock.milliseconds = 31_000
+    await client.listIssuesByMilestone('software-factory-ux')
+
+    expect(calls).toHaveLength(2)
+  })
+
+  it('runs gh again after the number of milliseconds it is given', async () => {
+    const clock = { milliseconds: 1_000 }
+    const { runner, calls } = createRecordingRunner([
+      completed(ISSUE_LIST_JSON),
+      completed(ISSUE_LIST_JSON),
+    ])
+    const client = new GitHubCliClient(runner, {
+      cacheTtlMilliseconds: 5_000,
+      now: () => clock.milliseconds,
+    })
+
+    await client.listIssuesByMilestone('software-factory-ux')
+    clock.milliseconds = 6_000
+    await client.listIssuesByMilestone('software-factory-ux')
+
+    expect(calls).toHaveLength(2)
+  })
+
+  it('throws an error with the exit code of gh and the words gh printed', async () => {
+    const { runner } = createRecordingRunner([
+      { exitCode: 4, stdout: '', stderr: 'gh: Not logged in to any GitHub hosts.\n' },
+    ])
+    const client = new GitHubCliClient(runner)
+
+    await expect(client.listIssuesByMilestone('software-factory-ux')).rejects.toThrow(
+      "'gh issue list --milestone software-factory-ux --state all --limit 500 --json number,title,state,url,labels,assignees,milestone,updatedAt' exited with 4: gh: Not logged in to any GitHub hosts.",
+    )
+  })
+
+  it('throws GitHubCliUnavailableError when GitHub returns issues in an unknown shape', async () => {
+    const { runner } = createRecordingRunner([completed(JSON.stringify([{ number: '501' }]))])
+    const client = new GitHubCliClient(runner)
+
+    const failure = await client.listIssuesByMilestone('software-factory-ux').then(
+      (): null => null,
+      (thrown: unknown): unknown => thrown,
+    )
+
+    expect(failure).toBeInstanceOf(GitHubCliUnavailableError)
+    expect(String(failure)).toContain(
+      "'gh issue list' returned a shape this app does not understand",
+    )
+  })
+})
+
+describe('GitHubCliClient.listOpenIssues', () => {
   it('lists the open issues of the whole repository', async () => {
     const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
 
     expect(await new GitHubCliClient(runner).listOpenIssues()).toHaveLength(1)
     expect(calls[0]?.slice(0, 4)).toStrictEqual(['issue', 'list', '--state', 'open'])
   })
+})
 
+describe('GitHubCliClient.assignIssueToMe', () => {
   it('assigns an issue to the person that gh is signed in as', async () => {
     const { runner, calls } = createRecordingRunner([completed('')])
 
@@ -101,7 +176,7 @@ describe('GitHubCliClient', () => {
     expect(calls).toStrictEqual([['issue', 'edit', '503', '--add-assignee', '@me']])
   })
 
-  it('reads the issues again after it assigned one', async () => {
+  it('drops the cached reads, so the next list shows the assignee', async () => {
     const { runner, calls } = createRecordingRunner([
       completed(ISSUE_LIST_JSON),
       completed(''),
@@ -115,7 +190,9 @@ describe('GitHubCliClient', () => {
 
     expect(calls).toHaveLength(3)
   })
+})
 
+describe('GitHubCliClient.getIssue', () => {
   it('reads one issue by number', async () => {
     const { runner, calls } = createRecordingRunner([completed(ISSUE_JSON)])
     const client = new GitHubCliClient(runner)
@@ -135,6 +212,15 @@ describe('GitHubCliClient', () => {
     ])
   })
 
+  it('throws an error with the exit code of gh when gh printed nothing', async () => {
+    const { runner } = createRecordingRunner([{ exitCode: 127, stdout: '', stderr: '' }])
+    const client = new GitHubCliClient(runner)
+
+    await expect(client.getIssue(503)).rejects.toThrow('exited with 127: no output')
+  })
+})
+
+describe('GitHubCliClient.listPullRequests', () => {
   it('lists pull requests for the requested state', async () => {
     const { runner, calls } = createRecordingRunner([
       completed(PULL_REQUEST_LIST_JSON),
@@ -151,52 +237,7 @@ describe('GitHubCliClient', () => {
     ])
   })
 
-  it('answers from the cache while the 30 second window is open', async () => {
-    const clock = { milliseconds: 1_000 }
-    const { runner, calls } = createRecordingRunner([completed(ISSUE_LIST_JSON)])
-    const client = new GitHubCliClient(runner, { now: () => clock.milliseconds })
-
-    await client.listIssuesByMilestone('software-factory-ux')
-    clock.milliseconds = 30_999
-    await client.listIssuesByMilestone('software-factory-ux')
-
-    expect(calls).toHaveLength(1)
-  })
-
-  it('runs gh again once the cache window has passed', async () => {
-    const clock = { milliseconds: 1_000 }
-    const { runner, calls } = createRecordingRunner([
-      completed(ISSUE_LIST_JSON),
-      completed(ISSUE_LIST_JSON),
-    ])
-    const client = new GitHubCliClient(runner, { now: () => clock.milliseconds })
-
-    await client.listIssuesByMilestone('software-factory-ux')
-    clock.milliseconds = 31_000
-    await client.listIssuesByMilestone('software-factory-ux')
-
-    expect(calls).toHaveLength(2)
-  })
-
-  it('honours a cache window other than the default', async () => {
-    const clock = { milliseconds: 1_000 }
-    const { runner, calls } = createRecordingRunner([
-      completed(ISSUE_LIST_JSON),
-      completed(ISSUE_LIST_JSON),
-    ])
-    const client = new GitHubCliClient(runner, {
-      cacheTtlMilliseconds: 5_000,
-      now: () => clock.milliseconds,
-    })
-
-    await client.listIssuesByMilestone('software-factory-ux')
-    clock.milliseconds = 6_000
-    await client.listIssuesByMilestone('software-factory-ux')
-
-    expect(calls).toHaveLength(2)
-  })
-
-  it('runs gh once for callers that arrive while the answer is on its way', async () => {
+  it('runs gh once for 3 calls at the same moment', async () => {
     const { runner, calls } = createRecordingRunner([completed(PULL_REQUEST_LIST_JSON)])
     const client = new GitHubCliClient(runner)
 
@@ -211,7 +252,7 @@ describe('GitHubCliClient', () => {
     expect(third).toStrictEqual(first)
   })
 
-  it('reads again for the next caller once the shared read has failed', async () => {
+  it('runs gh again after a call that failed', async () => {
     const { runner, calls } = createRecordingRunner([
       { exitCode: 1, stdout: '', stderr: 'gh: rate limited' },
       completed(PULL_REQUEST_LIST_JSON),
@@ -225,7 +266,18 @@ describe('GitHubCliClient', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('runs gh again after a manual refresh', async () => {
+  it('throws an error with the command whose output is not JSON', async () => {
+    const { runner } = createRecordingRunner([completed('not json')])
+    const client = new GitHubCliClient(runner)
+
+    await expect(client.listPullRequests('open')).rejects.toThrow(
+      "'gh pr list --state open --limit 500 --json number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt' did not return JSON.",
+    )
+  })
+})
+
+describe('GitHubCliClient.refresh', () => {
+  it('drops the cached reads, so the next call runs gh again', async () => {
     const { runner, calls } = createRecordingRunner([
       completed(ISSUE_LIST_JSON),
       completed(ISSUE_LIST_JSON),
@@ -238,50 +290,10 @@ describe('GitHubCliClient', () => {
 
     expect(calls).toHaveLength(2)
   })
+})
 
-  it('reports a non-zero exit as unavailable, with the words gh printed', async () => {
-    const { runner } = createRecordingRunner([
-      { exitCode: 4, stdout: '', stderr: 'gh: Not logged in to any GitHub hosts.\n' },
-    ])
-    const client = new GitHubCliClient(runner)
-
-    await expect(client.listIssuesByMilestone('software-factory-ux')).rejects.toThrow(
-      "'gh issue list --milestone software-factory-ux --state all --limit 500 --json number,title,state,url,labels,assignees,milestone,updatedAt' exited with 4: gh: Not logged in to any GitHub hosts.",
-    )
-  })
-
-  it('reports a failed command that printed nothing on its error stream', async () => {
-    const { runner } = createRecordingRunner([{ exitCode: 127, stdout: '', stderr: '' }])
-    const client = new GitHubCliClient(runner)
-
-    await expect(client.getIssue(503)).rejects.toThrow('exited with 127: no output')
-  })
-
-  it('reports output that is not JSON as unavailable', async () => {
-    const { runner } = createRecordingRunner([completed('not json')])
-    const client = new GitHubCliClient(runner)
-
-    await expect(client.listPullRequests('open')).rejects.toThrow(
-      "'gh pr list --state open --limit 500 --json number,title,state,isDraft,url,reviewDecision,closingIssuesReferences,updatedAt' did not return JSON.",
-    )
-  })
-
-  it('reports a shape the app does not understand as unavailable', async () => {
-    const { runner } = createRecordingRunner([completed(JSON.stringify([{ number: '501' }]))])
-    const client = new GitHubCliClient(runner)
-
-    const failure = await client.listIssuesByMilestone('software-factory-ux').then(
-      (): null => null,
-      (thrown: unknown): unknown => thrown,
-    )
-
-    expect(failure).toBeInstanceOf(GitHubCliUnavailableError)
-    expect(String(failure)).toContain(
-      "'gh issue list' returned a shape this app does not understand",
-    )
-  })
-
-  it('creates an issue then reads back the record from its printed URL', async () => {
+describe('GitHubCliClient.createIssue', () => {
+  it('returns the issue whose URL gh printed', async () => {
     const { runner, calls } = createRecordingRunner([
       completed('https://github.com/NTCoding/living-architecture/issues/503\n'),
       completed(ISSUE_JSON),
@@ -319,10 +331,9 @@ describe('GitHubCliClient', () => {
         'number,title,state,url,labels,assignees,milestone,updatedAt',
       ],
     ])
-    expect(calls).toHaveLength(2)
   })
 
-  it('drops the cached reads so the new issue is visible straight away', async () => {
+  it('drops the cached reads, so the next list has the new issue', async () => {
     const { runner } = createRecordingRunner([
       completed(ISSUE_LIST_JSON),
       completed('https://github.com/NTCoding/living-architecture/issues/503'),
@@ -342,7 +353,7 @@ describe('GitHubCliClient', () => {
     await expect(client.listIssuesByMilestone('software-factory-ux')).resolves.toHaveLength(1)
   })
 
-  it('reports a failed create as unavailable', async () => {
+  it('throws an error with the command that failed', async () => {
     const { runner } = createRecordingRunner([{ exitCode: 1, stdout: '', stderr: 'boom' }])
     const client = new GitHubCliClient(runner)
 
@@ -356,7 +367,7 @@ describe('GitHubCliClient', () => {
     ).rejects.toThrow("'gh issue create --title D1.1: Build the store")
   })
 
-  it('reports a create whose output holds no issue URL as unavailable', async () => {
+  it('throws GitHubCliUnavailableError when gh printed no URL of an issue', async () => {
     const { runner } = createRecordingRunner([completed('opened an issue\n')])
     const client = new GitHubCliClient(runner)
 
@@ -378,7 +389,7 @@ describe('GitHubCliClient', () => {
     )
   })
 
-  it('reports an empty create output as unavailable', async () => {
+  it('throws an error when gh printed nothing', async () => {
     const { runner } = createRecordingRunner([completed('')])
     const client = new GitHubCliClient(runner)
 

@@ -1,3 +1,4 @@
+import { existsSync, rmSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { openFactoryPage } from './support/factory-page'
 import { SCREENS } from './support/factory-screens'
@@ -12,6 +13,14 @@ const VIEWPORTS = [
   { label: '1440x900', width: 1440, height: 900 },
   { label: '1280x800', width: 1280, height: 800 },
 ]
+
+const SCREENSHOTS = VIEWPORTS.flatMap((viewport) =>
+  SCREENS.map((screen) => ({
+    screen,
+    viewport,
+    file: screenshotPath(screen.name, viewport.label),
+  })),
+)
 
 const { page, pageErrors, open, waitForText, close } = await openFactoryPage('boards', 4849)
 
@@ -37,14 +46,16 @@ afterAll(async () => {
   await close()
 })
 
-describe('Factory web app', () => {
-  it('shows every epic on the all epics board', async () => {
+describe('All epics board', () => {
+  it('shows the epic “Software Factory UX” on the board “All Epics”', async () => {
     await open('/')
 
     expect(await waitForText('Software Factory UX')).toContain('All Epics')
   })
+})
 
-  it('shows one column per stage on the planning board after a click on “ALL STAGES”', async () => {
+describe('Planning board', () => {
+  it('shows one column per stage after a click on “ALL STAGES”', async () => {
     await open('/planning')
     await waitForText('Planning Board')
 
@@ -52,7 +63,9 @@ describe('Factory web app', () => {
 
     expect(await waitForText('03 PRD')).toContain('01 Problem')
   })
+})
 
+describe('In progress board', () => {
   it('groups the runs in progress by their status', async () => {
     await open('/in-progress')
 
@@ -67,8 +80,10 @@ describe('Factory web app', () => {
 
     expect(await waitForText('Step Duration Timeline')).toContain('#409')
   })
+})
 
-  it('shows the token total on the “Spans & Tokens” tab of a run', async () => {
+describe('Run details', () => {
+  it('shows the token total on the “Spans & Tokens” tab', async () => {
     await open('/in-progress/issue-409-1')
     await waitForText('Step Duration Timeline')
 
@@ -76,45 +91,57 @@ describe('Factory web app', () => {
 
     expect(await waitForText('Total Tokens:')).toContain('Total Tokens:')
   })
+})
 
-  it('shows the shipped epics in the archive', async () => {
+describe('Shipped archive', () => {
+  it('shows the shipped epics', async () => {
     await open('/shipped')
 
     expect(await waitForText('Phase 12')).toContain('Shipped')
   })
+})
 
-  it('shows the items waiting on the person in the inbox', async () => {
+describe('Inbox', () => {
+  it('shows the items that wait on the person', async () => {
     await open('/inbox')
 
     expect(await waitForText('URGENCY')).toContain('Items Waiting on You')
   })
+})
 
-  it('shows the design system workbench', async () => {
+describe('Design system workbench', () => {
+  it('shows the title “Living CAD”', async () => {
     await open('/__design-system')
 
     expect(await waitForText('Living CAD')).toContain('Living CAD')
   })
+})
 
-  it('gives the text of every screen a contrast of at least 4.5:1', async () => {
+describe('Every screen', () => {
+  it('gives all text a contrast of at least 4.5:1', async () => {
     expect(await textViolationsOnEveryScreen('below-minimum-contrast')).toBe('')
   })
 
-  it('shows no text smaller than 10.5px on any screen', async () => {
+  it('shows no text smaller than 10.5px', async () => {
     expect(await textViolationsOnEveryScreen('below-minimum-size')).toBe('')
   })
 
-  it('captures a screenshot of every screen at both viewports', async () => {
-    for (const viewport of VIEWPORTS) {
+  it('writes a screenshot file of every screen at both viewports', async () => {
+    SCREENSHOTS.forEach(({ file }) => {
+      rmSync(file, { force: true })
+    })
+
+    for (const { screen, viewport, file } of SCREENSHOTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      for (const screen of SCREENS) {
-        await open(screen.path)
-        await waitForText(screen.ready)
-        await page.waitForTimeout(300)
-        await page.screenshot({ path: screenshotPath(screen.name, viewport.label), fullPage: true })
-      }
+      await open(screen.path)
+      await waitForText(screen.ready)
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: file, fullPage: true })
     }
 
-    expect(VIEWPORTS).toHaveLength(2)
+    expect(SCREENSHOTS.map(({ file }) => file).filter((file) => !existsSync(file))).toStrictEqual(
+      [],
+    )
   })
 
   it('reports no console or page errors', () => {

@@ -14,8 +14,8 @@ const epicSchema = z.object({ slug: z.string(), stage: z.string() })
 
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
-describe('createFactoryApp epic routes', () => {
-  it('serves the workspace of an epic', async () => {
+describe('GET /api/epics/:slug', () => {
+  it('returns the epic with its threads and agent edits', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}`)
@@ -27,7 +27,7 @@ describe('createFactoryApp epic routes', () => {
     expect(workspace.agentEdits.map((notice) => notice.id)).toStrictEqual(['E-01'])
   })
 
-  it('answers an unknown epic with 404', async () => {
+  it('returns 404 for an unknown epic', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics/no-such-epic')
@@ -35,8 +35,10 @@ describe('createFactoryApp epic routes', () => {
     expect(response.status).toBe(404)
     expect((await parseJsonBody(errorSchema, response)).error.code).toBe('not-found')
   })
+})
 
-  it('answers a new epic with a slug made from its title', async () => {
+describe('POST /api/epics', () => {
+  it('creates an epic with a slug made from its title', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics', {
@@ -48,7 +50,7 @@ describe('createFactoryApp epic routes', () => {
     expect((await parseJsonBody(epicSchema, response)).slug).toBe('new-epic')
   })
 
-  it('answers a duplicate epic with 409', async () => {
+  it('returns 409 for a slug that another epic already has', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics', {
@@ -59,7 +61,7 @@ describe('createFactoryApp epic routes', () => {
     expect(response.status).toBe(409)
   })
 
-  it('answers a malformed create epic body with 400', async () => {
+  it('returns 400 for an epic without a title', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics', {
@@ -71,15 +73,17 @@ describe('createFactoryApp epic routes', () => {
     expect((await parseJsonBody(errorSchema, response)).error.code).toBe('invalid-body')
   })
 
-  it('answers a create epic without a JSON body with 400', async () => {
+  it('returns 400 for a request without a JSON body', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics', { method: 'POST' })
 
     expect(response.status).toBe(400)
   })
+})
 
-  it('answers the shipping of an epic that is still being planned with 409', async () => {
+describe('POST /api/epics/:slug/stage', () => {
+  it('returns 409 when an epic that is still being planned is shipped', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics/eclair-filters/stage', {
@@ -90,7 +94,7 @@ describe('createFactoryApp epic routes', () => {
     expect(response.status).toBe(409)
   })
 
-  it('answers an unknown epic stage change with 404', async () => {
+  it('returns 404 for an unknown epic', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request('/api/epics/no-such-epic/stage', {
@@ -101,7 +105,7 @@ describe('createFactoryApp epic routes', () => {
     expect(response.status).toBe(404)
   })
 
-  it('answers a stage change with an unknown action with 400', async () => {
+  it('returns 400 for an unknown action', async () => {
     const { running } = await openFactoryFixture()
 
     const response = await running.app.request(`/api/epics/${EPIC}/stage`, {

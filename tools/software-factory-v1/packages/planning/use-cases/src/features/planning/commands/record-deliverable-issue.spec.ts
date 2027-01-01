@@ -8,6 +8,12 @@ import {
 } from '../../../index'
 
 const NOW = '2026-12-31T10:00:00.000Z'
+const ISSUE_OF_THE_STORE = {
+  epicSlug: 'role-cache',
+  deliverableCode: 'D1.1',
+  issueNumber: 501,
+  nowIso: NOW,
+}
 
 async function epicsWithDeliveryPlan(): Promise<EpicRepository> {
   const epics = new EpicRepository(new InMemoryPlanningStorageClient())
@@ -43,25 +49,36 @@ async function epicsWithDeliveryPlan(): Promise<EpicRepository> {
 }
 
 describe('RecordDeliverableIssue', () => {
-  it('saves the issue number in the delivery plan and on the epic', async () => {
+  it('saves the issue number beside its deliverable in the delivery plan', async () => {
     const epics = await epicsWithDeliveryPlan()
 
-    const { epic } = await new RecordDeliverableIssue(epics).execute({
-      epicSlug: 'role-cache',
-      deliverableCode: 'D1.1',
-      issueNumber: 501,
-      githubMilestone: 'role-cache',
-      nowIso: NOW,
-    })
+    await new RecordDeliverableIssue(epics).execute(ISSUE_OF_THE_STORE)
 
-    const reloaded = await epics.loadBySlug('role-cache')
-    expect(epic.githubIssueNumbers).toStrictEqual([501])
-    expect(
-      reloaded.toDocumentSnapshots().find((document) => document.docType === 'delivery')?.markdown,
-    ).toContain('#### D1.1: Build the store (#501)')
+    const documents = (await epics.loadBySlug('role-cache')).toDocumentSnapshots()
+    expect(documents.find((document) => document.docType === 'delivery')?.markdown).toContain(
+      '#### D1.1: Build the store (#501)',
+    )
   })
 
-  it('refuses an epic that does not exist', async () => {
+  it('saves the issue number on the epic', async () => {
+    const epics = await epicsWithDeliveryPlan()
+
+    await new RecordDeliverableIssue(epics).execute(ISSUE_OF_THE_STORE)
+
+    expect((await epics.loadBySlug('role-cache')).toSnapshot().githubIssueNumbers).toStrictEqual([
+      501,
+    ])
+  })
+
+  it('returns the epic with the issue number', async () => {
+    const epics = await epicsWithDeliveryPlan()
+
+    const { epic } = await new RecordDeliverableIssue(epics).execute(ISSUE_OF_THE_STORE)
+
+    expect(epic.githubIssueNumbers).toStrictEqual([501])
+  })
+
+  it('throws EpicNotFoundError for an epic that does not exist', async () => {
     const epics = new EpicRepository(new InMemoryPlanningStorageClient())
 
     await expect(
@@ -69,7 +86,6 @@ describe('RecordDeliverableIssue', () => {
         epicSlug: 'nobody-planned-this',
         deliverableCode: 'D1.1',
         issueNumber: 501,
-        githubMilestone: 'nobody-planned-this',
         nowIso: NOW,
       }),
     ).rejects.toThrow(EpicNotFoundError)

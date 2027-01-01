@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GitHubCliClient } from './github-cli-client'
-import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 
 const INTERVAL_MILLISECONDS = 60_000
 
@@ -55,8 +55,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('GitHubCliClient pull request cache warming', () => {
-  it('populates the pull request cache on start so listPullRequests hits cache', async () => {
+describe('GitHubCliClient.startPullRequestCacheWarming', () => {
+  it('fills the cache with the pull requests when the warming starts', async () => {
     const { runner, calls } = createRecordingRunner([completed(FIRST_PULL_REQUESTS_JSON)])
     const client = new GitHubCliClient(runner, { cacheTtlMilliseconds: 120_000 })
 
@@ -72,7 +72,7 @@ describe('GitHubCliClient pull request cache warming', () => {
     client.stopPullRequestCacheWarming()
   })
 
-  it('refreshes the cache on every interval even when cache TTL is still active', async () => {
+  it('refreshes the cache on every interval before the cached pull requests expire', async () => {
     vi.useFakeTimers()
     const { runner, calls } = createRecordingRunner([
       completed(FIRST_PULL_REQUESTS_JSON),
@@ -90,7 +90,7 @@ describe('GitHubCliClient pull request cache warming', () => {
     client.stopPullRequestCacheWarming()
   })
 
-  it('ignores duplicate starts after initial timer setup', async () => {
+  it('refreshes once for each interval when the warming is started twice', async () => {
     vi.useFakeTimers()
     const { runner, calls } = createRecordingRunner([
       completed(FIRST_PULL_REQUESTS_JSON),
@@ -106,7 +106,7 @@ describe('GitHubCliClient pull request cache warming', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('halts interval refreshes once stopPullRequestCacheWarming is called', async () => {
+  it('refreshes no more once the warming is stopped', async () => {
     vi.useFakeTimers()
     const { runner, calls } = createRecordingRunner([
       completed(FIRST_PULL_REQUESTS_JSON),
@@ -123,9 +123,24 @@ describe('GitHubCliClient pull request cache warming', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('forwards refresh failures to reportFailure without cancelling future ticks', async () => {
+  it('reports a refresh that fails', async () => {
     vi.useFakeTimers()
     const reported: unknown[] = []
+    const { runner } = createRecordingRunner([{ exitCode: 1, stdout: '', stderr: 'offline' }])
+    const client = new GitHubCliClient(runner)
+
+    client.startPullRequestCacheWarming({
+      intervalMilliseconds: INTERVAL_MILLISECONDS,
+      reportFailure: (error) => reported.push(error),
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    client.stopPullRequestCacheWarming()
+
+    expect(reported.map(String)).toStrictEqual([expect.stringContaining('offline')])
+  })
+
+  it('refreshes again after a refresh that failed', async () => {
+    vi.useFakeTimers()
     const { runner } = createRecordingRunner([
       { exitCode: 1, stdout: '', stderr: 'offline' },
       completed(UPDATED_PULL_REQUESTS_JSON),
@@ -134,16 +149,15 @@ describe('GitHubCliClient pull request cache warming', () => {
 
     client.startPullRequestCacheWarming({
       intervalMilliseconds: INTERVAL_MILLISECONDS,
-      reportFailure: (error) => reported.push(error),
+      reportFailure: () => undefined,
     })
     await vi.advanceTimersByTimeAsync(INTERVAL_MILLISECONDS)
-
-    expect(reported).toHaveLength(1)
-    expect((await client.listPullRequests('all'))[0]?.state).toBe('MERGED')
     client.stopPullRequestCacheWarming()
+
+    expect((await client.listPullRequests('all'))[0]?.state).toBe('MERGED')
   })
 
-  it('reports failed refreshes on stderr when started with default options', async () => {
+  it('prints a refresh that fails on stderr when no reportFailure is given', async () => {
     const reportFailureSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { runner } = createRecordingRunner([{ exitCode: 1, stdout: '', stderr: 'offline' }])
     const client = new GitHubCliClient(runner)

@@ -5,7 +5,7 @@ import type {
   PlanningDocumentType,
 } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { Epic, PlanningDocument } from '../index'
+import { Epic, InvalidStageTransitionError, PlanningDocument } from '../index'
 
 const NOW = '2026-12-31T10:00:00.000Z'
 
@@ -48,8 +48,8 @@ function epicAtDogfooding(input: {
   })
 }
 
-describe('Epic returning to an earlier stage', () => {
-  it('goes back to the stage', () => {
+describe('Epic.returnToStage', () => {
+  it('moves the epic back to the stage', () => {
     const epic = epicAtDogfooding({})
 
     epic.returnToStage({ stage: 'prd', nowIso: NOW })
@@ -57,7 +57,7 @@ describe('Epic returning to an earlier stage', () => {
     expect(epic.toSnapshot().stage).toBe('prd')
   })
 
-  it('takes back the approval of the stage and of every stage after it', () => {
+  it('makes the approved documents of the stage and of every later stage drafts again', () => {
     const epic = epicAtDogfooding({})
 
     epic.returnToStage({ stage: 'prd', nowIso: NOW })
@@ -72,7 +72,7 @@ describe('Epic returning to an earlier stage', () => {
     ])
   })
 
-  it('stops waiting for the work of the stage it left', () => {
+  it('removes the requests for the stage work of the stage it left', () => {
     const epic = epicAtDogfooding({
       agentRequests: [
         { job: 'stage-moved', stage: 'dogfooding' },
@@ -91,17 +91,17 @@ describe('Epic returning to an earlier stage', () => {
   })
 
   it.each(['dogfooding', 'delivery-planning'] as const)(
-    'refuses %s, because only an approval moves an epic forward',
+    'throws InvalidStageTransitionError for the stage %s, which is not an earlier one',
     (stage) => {
       expect(() => epicAtDogfooding({}).returnToStage({ stage, nowIso: NOW })).toThrow(
-        'can only return to an earlier stage',
+        InvalidStageTransitionError,
       )
     },
   )
 
-  it('refuses to plan a shipped epic again', () => {
+  it('throws InvalidStageTransitionError for a shipped epic', () => {
     expect(() =>
       epicAtDogfooding({ archiveState: 'shipped' }).returnToStage({ stage: 'prd', nowIso: NOW }),
-    ).toThrow('Cannot return a shipped epic to a planning stage.')
+    ).toThrow(new InvalidStageTransitionError('Cannot return a shipped epic to a planning stage.'))
   })
 })

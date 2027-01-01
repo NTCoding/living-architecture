@@ -48,7 +48,6 @@ export interface RehearsalAgentOptions {
 /**
  * The answer one look is answered with: the questions a round asks, the draft a stage produces, the
  * GitHub issue of a deliverable, or the replies to the comments the prompt quotes.
- * @riviere-role external-client-model
  */
 export type ScriptedAnswer =
   | {
@@ -96,7 +95,6 @@ export class PromptNotAnsweredFor extends Error {
 
 /**
  * One look of the scripted agent: the command it ran, what it printed and how long it took.
- * @riviere-role external-client-model
  */
 export interface AgentCommandRun {
   readonly exitCode: number | null
@@ -133,7 +131,6 @@ export function agentOptionsIn(
 /**
  * The answer a prompt is answered with. Every move a stage makes asks for one of five things, and each
  * of them is written in the shape the bridge that printed the prompt reads back.
- * @riviere-role external-client-service
  */
 export function scriptedAnswerFor(prompt: string, answerFile: string): ScriptedAnswer {
   if (prompt.includes(ISSUE_MARKER)) {

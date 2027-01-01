@@ -20,7 +20,7 @@ async function completeTheRequest(
   })
 }
 
-describe('createFactoryApp agent request completion route', () => {
+describe('POST /api/epics/:slug/agent-requests/complete', () => {
   it('answers with no requests once the only request is completed', async () => {
     const fixture = await openFactoryFixture()
     await notifyTheAgent(fixture)

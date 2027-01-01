@@ -31,7 +31,6 @@ export async function openRehearsalBrowser(): Promise<RehearsalBrowser> {
 
 /**
  * What the stage bar says the page is at: which stage of the eight, and its label.
- * @riviere-role external-client-model
  */
 export interface StageLabel {
   readonly ordinal: number
@@ -55,7 +54,6 @@ const STAGE_BAR = /STAGE (\d+) OF (\d+) · ([A-Z ]+)/u
 /**
  * The stage the page says it is at, read from the stage bar rather than from the epic, so a row about
  * the bar is proven by the bar.
- * @riviere-role external-client-service
  */
 export function stageLabelText(text: string): StageLabel | undefined {
   const matched = STAGE_BAR.exec(text)
@@ -100,7 +98,6 @@ export async function textOf(page: Page): Promise<string> {
 
 /**
  * What the agent pill in the page header says, or nothing when the header draws no pill.
- * @riviere-role external-client-service
  */
 export async function agentPillOf(page: Page): Promise<string | undefined> {
   const pill = page.locator('header [aria-label^="AGENT"]').first()
@@ -113,7 +110,6 @@ export async function agentPillOf(page: Page): Promise<string | undefined> {
 /**
  * Opens one comment thread's plate in the margin, saying what the margin read when it could not be
  * opened, because a plate that is not drawn is the row's evidence.
- * @riviere-role external-client-service
  */
 export async function openThreadPlate(
   page: Page,

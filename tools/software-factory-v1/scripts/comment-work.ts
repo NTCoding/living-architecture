@@ -1,6 +1,9 @@
-import { PassageNotReplaceableError } from '@software-factory/planning-domain-model'
+import {
+  AgentRequest,
+  CommentThreadResolvedError,
+  PassageNotReplaceableError,
+} from '@software-factory/planning-domain-model'
 import type {
-  AgentRequestJob,
   AgentRequestSnapshot,
   CommentMessageSnapshot,
   CommentThreadSnapshot,
@@ -12,30 +15,6 @@ import type {
   EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
 import { rulesLines } from './planning-prompt-lines'
-
-/**
- * The loop that serves each request job. A stage's own move is served by the stage loop, from the
- * stage that waits, because the request was raised by the move the stage is in rather than by
- * anything the person wrote. A request the person raised to get the agent's attention — a comment
- * they wrote, or the sync control they pressed after editing a document — is served here, from the
- * comments those requests are about. Every job is named, so a job the factory adds does not compile
- * until somebody says which loop serves it.
- */
-const LOOP_SERVING_JOB: Readonly<Record<AgentRequestJob, 'the stage loop' | 'the comment loop'>> = {
-  'stage-moved': 'the stage loop',
-  'answers-sent': 'the stage loop',
-  'comment-raised': 'the comment loop',
-  'agent-notified': 'the comment loop',
-}
-
-/**
- * Whether a request is the person asking for their comments to be answered, and so work for the
- * comment loop. It says nothing about whether the epic has a comment that waits.
- * @riviere-role main
- */
-export function servedByCommentLoop(job: AgentRequestJob): boolean {
-  return LOOP_SERVING_JOB[job] === 'the comment loop'
-}
 
 /** @riviere-role main */
 export interface CommentWorkUnderWork {
@@ -93,17 +72,6 @@ export class CommentRepliesAreEmpty extends Error {
 }
 
 /**
- * A reply to a thread the person has already resolved, so the thread takes no answer.
- * @riviere-role cli-error
- */
-export class CommentThreadIsNotOpen extends Error {
-  constructor(threadId: string) {
-    super(`Thread ${threadId} is resolved, so it takes no reply and nothing was written.`)
-    this.name = 'CommentThreadIsNotOpen'
-  }
-}
-
-/**
  * A reply to an id the prompt never showed, so the agent is answering something the person did not
  * ask it about.
  * @riviere-role cli-error
@@ -123,8 +91,8 @@ export class CommentThreadNotInPrompt extends Error {
 export function isCommentReplyRefusal(error: unknown): error is Error {
   return [
     CommentRepliesAreEmpty,
-    CommentThreadIsNotOpen,
     CommentThreadNotInPrompt,
+    CommentThreadResolvedError,
     PassageNotReplaceableError,
     UnreadableCommentReplies,
   ].some((refusal) => error instanceof refusal)
@@ -158,8 +126,8 @@ export function pendingCommentWorkOf(input: {
   readonly epicSlug: string
   readonly workspace: EpicWorkspaceQueryModel
 }): CommentWorkPending | undefined {
-  const requests = input.workspace.agentRequests.filter((request) =>
-    servedByCommentLoop(request.job),
+  const requests = input.workspace.agentRequests.filter(
+    (request) => !AgentRequest.fromSnapshot(request).asksForStageWork(),
   )
   if (requests.length === 0 || openThreadsOf(input.workspace.threads).length === 0) {
     return undefined
@@ -249,18 +217,14 @@ function repliesCheckedAgainstPrompt(
   replies: readonly CommentReply[],
 ): readonly CommentReply[] {
   for (const reply of replies) {
-    requireOpenThreadInPrompt(pending, reply.threadId)
+    requireThreadInPrompt(pending, reply.threadId)
   }
   return replies
 }
 
-function requireOpenThreadInPrompt(pending: CommentWorkPending, threadId: string): void {
-  const thread = pending.threads.find((candidate) => candidate.id === threadId)
-  if (thread === undefined) {
+function requireThreadInPrompt(pending: CommentWorkPending, threadId: string): void {
+  if (!pending.threads.some((candidate) => candidate.id === threadId)) {
     throw new CommentThreadNotInPrompt(threadId)
-  }
-  if (thread.status !== 'open') {
-    throw new CommentThreadIsNotOpen(threadId)
   }
 }
 

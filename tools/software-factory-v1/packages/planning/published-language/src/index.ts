@@ -72,6 +72,7 @@ export {
   type PlanningPreparation,
   type PlanningStage,
   type PlanningStageDefinition,
+  type PlanningStageMove,
   type PlanningStagePhase,
   type PlanningStageRailRow,
   type PlanningStageRailState,

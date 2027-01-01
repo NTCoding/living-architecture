@@ -135,7 +135,7 @@ describe('runAgentConnect comment rounds', () => {
     const { pass } = await replyToTheResolvedThread()
 
     expect(pass).toStrictEqual({
-      lines: ['Thread th-settled is resolved, so it takes no reply and nothing was written.'],
+      lines: ["Comment thread 'th-settled' is resolved, so the agent can't answer it any more."],
       exitCode: 1,
     })
   })

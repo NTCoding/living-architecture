@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { Epic, InvalidStageTransitionError, PlanningDocument } from '../index'
 
 const NOW = '2026-12-31T10:00:00.000Z'
+const ISSUES_REQUEST: AgentRequestSnapshot = { job: 'stage-moved', stage: 'task-creation' }
 const TWO_DELIVERABLES = [
   '# Delivery Plan',
   '',
@@ -46,36 +47,69 @@ function epicAt(stage: PlanningStage, agentRequests: readonly AgentRequestSnapsh
 }
 
 function recordIssue(epic: Epic, deliverableCode: string, issueNumber: number): void {
-  epic.recordDeliverableIssue({
-    deliverableCode,
-    issueNumber,
-    githubMilestone: 'role-cache',
-    nowIso: NOW,
-  })
+  epic.recordDeliverableIssue({ deliverableCode, issueNumber, nowIso: NOW })
 }
 
-describe('Epic task creation', () => {
-  it('writes the issue number beside its deliverable and keeps the plan approved', () => {
+describe('Epic.recordDeliverableIssue', () => {
+  it('writes the issue number beside its deliverable', () => {
     const epic = epicAt('task-creation')
 
     recordIssue(epic, 'D1.1', 501)
 
-    const [delivery] = epic.toDocumentSnapshots()
-    expect(delivery?.markdown).toContain('#### D1.1: Build the store (#501)')
-    expect(delivery?.status).toBe('approved')
+    expect(epic.toDocumentSnapshots()[0]?.markdown).toContain('#### D1.1: Build the store (#501)')
   })
 
-  it('remembers the GitHub milestone and every issue number', () => {
+  it('keeps the delivery plan approved after it writes an issue number', () => {
+    const epic = epicAt('task-creation')
+
+    recordIssue(epic, 'D1.1', 501)
+
+    expect(epic.toDocumentSnapshots()[0]?.status).toBe('approved')
+  })
+
+  it('records its own slug as the GitHub milestone', () => {
+    const epic = epicAt('task-creation')
+
+    recordIssue(epic, 'D1.1', 501)
+
+    expect(epic.toSnapshot().githubMilestone).toBe('role-cache')
+  })
+
+  it('remembers every issue number', () => {
     const epic = epicAt('task-creation')
 
     recordIssue(epic, 'D1.1', 501)
     recordIssue(epic, 'D1.2', 502)
 
-    expect(epic.toSnapshot().githubMilestone).toBe('role-cache')
     expect(epic.toSnapshot().githubIssueNumbers).toStrictEqual([501, 502])
   })
 
-  it('names the deliverables without an issue when the stage is approved too early', () => {
+  it('completes the request for the stage when it records the last issue', () => {
+    const epic = epicAt('task-creation', [ISSUES_REQUEST])
+
+    recordIssue(epic, 'D1.1', 501)
+    recordIssue(epic, 'D1.2', 502)
+
+    expect(epic.toAgentRequestSnapshots()).toStrictEqual([])
+  })
+
+  it('keeps the request for the stage while a deliverable has no issue', () => {
+    const epic = epicAt('task-creation', [ISSUES_REQUEST])
+
+    recordIssue(epic, 'D1.1', 501)
+
+    expect(epic.toAgentRequestSnapshots()).toStrictEqual([ISSUES_REQUEST])
+  })
+
+  it('throws InvalidStageTransitionError for an issue number at another stage', () => {
+    expect(() => recordIssue(epicAt('delivery-planning'), 'D1.1', 501)).toThrow(
+      InvalidStageTransitionError,
+    )
+  })
+})
+
+describe('Epic.approveDraft at task creation', () => {
+  it('throws an error with the codes of the deliverables that have no issue', () => {
     const epic = epicAt('task-creation')
     recordIssue(epic, 'D1.1', 501)
 
@@ -84,39 +118,22 @@ describe('Epic task creation', () => {
     )
   })
 
-  it('can be approved once every deliverable has its issue', () => {
+  it('moves the epic to planning-complete once every deliverable has its issue', () => {
     const epic = epicAt('task-creation')
     recordIssue(epic, 'D1.1', 501)
     recordIssue(epic, 'D1.2', 502)
 
     expect(epic.approveDraft({ nowIso: NOW })).toBe('planning-complete')
   })
+})
 
-  it('ends the request for the stage with the last issue', () => {
-    const epic = epicAt('task-creation', [{ job: 'stage-moved', stage: 'task-creation' }])
-
-    recordIssue(epic, 'D1.1', 501)
-    const afterTheFirst = epic.toAgentRequestSnapshots()
-    recordIssue(epic, 'D1.2', 502)
-
-    expect(afterTheFirst).toHaveLength(1)
-    expect(epic.toAgentRequestSnapshots()).toStrictEqual([])
-  })
-
-  it('takes no issue number at another stage', () => {
-    expect(() => recordIssue(epicAt('delivery-planning'), 'D1.1', 501)).toThrow(
-      InvalidStageTransitionError,
-    )
-  })
-
-  it('asks the agent for the issues of the stage', () => {
+describe('Epic.requestStageWork at task creation', () => {
+  it('asks the agent for the issues when a deliverable has no issue', () => {
     const epic = epicAt('task-creation')
 
     epic.requestStageWork()
 
-    expect(epic.toAgentRequestSnapshots()).toStrictEqual([
-      { job: 'stage-moved', stage: 'task-creation' },
-    ])
+    expect(epic.toAgentRequestSnapshots()).toStrictEqual([ISSUES_REQUEST])
   })
 
   it('asks the agent for nothing when every deliverable already has its issue', () => {

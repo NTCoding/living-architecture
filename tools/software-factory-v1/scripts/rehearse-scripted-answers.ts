@@ -8,18 +8,15 @@ const THREAD_HEADING = /^### (T-\d+), on the ([\w-]+) document, quoted under /gm
 /**
  * The count of questions one round asks: four for the round a stage opens on, two for the round that
  * follows. A round of any other size is not a round the factory asks for.
- * @riviere-role external-client-model
  */
 export type ScriptedQuestionCount = 4 | 2
 
-/** @riviere-role external-client-model */
 export interface ScriptedQuestion {
   readonly id: string
   readonly question: string
   readonly why: string
 }
 
-/** @riviere-role external-client-model */
 export interface ScriptedThreadReply {
   readonly threadId: string
   readonly body: string
@@ -28,7 +25,6 @@ export interface ScriptedThreadReply {
 /**
  * The replies to the threads a comment prompt quotes, said as the one member the bridge reads from the
  * answer file.
- * @riviere-role external-client-model
  */
 export interface ScriptedCommentAnswers {
   readonly replies: readonly ScriptedThreadReply[]
@@ -37,7 +33,6 @@ export interface ScriptedCommentAnswers {
 /**
  * The stage a prompt is asking about, which is the stage named in its opening line. A prompt that does
  * not open that way is not a stage prompt, and its answer cannot be scripted.
- * @riviere-role external-client-service
  */
 export function stageOf(prompt: string): string | undefined {
   const matched = STAGE_OPENING.exec(prompt)
@@ -47,7 +42,6 @@ export function stageOf(prompt: string): string | undefined {
 /**
  * The questions one round asks, answered in the shape the bridge writes into the answer file. They are
  * about the stage the prompt named, so a scripted round reads as an answer to that stage's question.
- * @riviere-role external-client-service
  */
 export function questionsFor(
   stage: string,
@@ -69,7 +63,6 @@ export function questionsFor(
 /**
  * The draft each stage is answered with. They live here rather than in the agent so the rehearsal can
  * hand in the same answer itself where a row runs the command from somewhere else.
- * @riviere-role external-client-service
  */
 export const DRAFTS_BY_STAGE: Readonly<Record<string, string>> = {
   'problem-definition': [
@@ -196,7 +189,6 @@ export class IssuePromptWithoutDeliverable extends Error {
 
 /**
  * The GitHub issue for the deliverable a prompt asks about, with every section an issue has.
- * @riviere-role external-client-service
  */
 export function issueFor(prompt: string): string {
   const [ruled, deliverable] = prompt.split('The deliverable this issue is for,')
@@ -226,7 +218,6 @@ export function issueFor(prompt: string): string {
  * The replies to every comment thread a prompt quotes, answered as the bridge writes them into the
  * answer file. A prompt that quotes no thread is answered with no replies, which is what the bridge
  * refuses.
- * @riviere-role external-client-service
  */
 export function commentRepliesFor(prompt: string): ScriptedCommentAnswers {
   return {

@@ -1,19 +1,16 @@
 import { GitHubCliUnavailableError } from './github-cli-error'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 import {
   parseGitHubIssueBodyRecords,
   parseGitHubIssueRecord,
   parseGitHubIssueRecords,
-  parseGitHubLabelRecords,
-  parseGitHubPullRequestRecords,
-  type GitHubCommandOutput,
-  type GitHubCommandRunner,
   type GitHubIssueCreateRequest,
   type GitHubIssueEnsureRequest,
   type GitHubIssueRecord,
-  type GitHubLabelCreateRequest,
-  type GitHubParseResult,
-  type GitHubPullRequestRecord,
-} from './github-cli-model'
+} from './github-issue'
+import { parseGitHubLabelRecords, type GitHubLabelCreateRequest } from './github-label'
+import type { GitHubParseResult } from './github-parse-result'
+import { parseGitHubPullRequestRecords, type GitHubPullRequestRecord } from './github-pull-request'
 
 const DEFAULT_CACHE_TTL_MILLISECONDS = 30_000
 const DEFAULT_CACHE_WARMING_INTERVAL_MILLISECONDS = 60_000

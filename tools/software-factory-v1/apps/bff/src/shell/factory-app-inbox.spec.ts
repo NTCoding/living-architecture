@@ -4,7 +4,7 @@ import { openFactoryFixture, parseJsonBody } from './__fixtures__/factory-fixtur
 
 const inboxSchema = z.object({ items: z.array(z.unknown()) })
 
-describe('createFactoryApp inbox route', () => {
+describe('GET /api/inbox', () => {
   it('serves the items that wait on the director', async () => {
     const { running } = await openFactoryFixture()
 

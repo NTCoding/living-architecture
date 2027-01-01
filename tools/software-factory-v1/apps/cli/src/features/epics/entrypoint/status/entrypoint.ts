@@ -1,6 +1,6 @@
 import type { ListEpics } from '@software-factory/planning-use-cases'
 import { Command } from 'commander'
-import { formatEpicStatusLines } from '../../../../infra/cli/presentation/planning-output'
+import { formatEpicStatusLines } from '../../../../infra/cli/presentation/epic-output'
 
 /** @riviere-role cli-entrypoint-dependencies */
 export interface CreateEpicsStatusCommandEntrypointDependencies {

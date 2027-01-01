@@ -5,12 +5,10 @@ import {
   COMMENT_RAISED,
   openThread,
   pendingWith,
-  resolvedThread,
 } from './__fixtures__/pending-comment-work'
 import { EPIC_SLUG } from './agent-connect-fixtures'
 import {
   CommentRepliesAreEmpty,
-  CommentThreadIsNotOpen,
   CommentThreadNotInPrompt,
   UnreadableCommentReplies,
   writeCommentReplies,
@@ -19,13 +17,6 @@ import {
 } from './comment-work'
 
 const NOW_ISO = '2026-12-05T09:30:00.000Z'
-
-const REPLIES_TO_AN_OPEN_THREAD_AND_A_RESOLVED_ONE = {
-  replies: [
-    { threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.' },
-    { threadId: 'th-settled', body: 'Settled already.' },
-  ],
-}
 
 const REPLY_TO_ANOTHER_THREAD = {
   replies: [{ threadId: 'th-elsewhere', body: 'About something else.' }],
@@ -138,24 +129,6 @@ describe('writeCommentReplies', () => {
         nowIso: NOW_ISO,
       },
     ])
-  })
-
-  it('throws CommentThreadIsNotOpen for a reply to a resolved thread', async () => {
-    const { error } = await refusalOf(
-      REPLIES_TO_AN_OPEN_THREAD_AND_A_RESOLVED_ONE,
-      pendingWith([openThread('th-wrong'), resolvedThread('th-settled')]),
-    )
-
-    expect(error).toStrictEqual(new CommentThreadIsNotOpen('th-settled'))
-  })
-
-  it('writes no reply at all when one of them answers a resolved thread', async () => {
-    const { rounds } = await refusalOf(
-      REPLIES_TO_AN_OPEN_THREAD_AND_A_RESOLVED_ONE,
-      pendingWith([openThread('th-wrong'), resolvedThread('th-settled')]),
-    )
-
-    expect(rounds).toStrictEqual([])
   })
 
   it('throws CommentThreadNotInPrompt for a reply to a thread the prompt never showed', async () => {

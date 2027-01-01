@@ -8,7 +8,7 @@ const workspaceSchema = z.object({
   agentRequests: z.array(z.object({ job: z.string(), stage: z.string() })),
 })
 
-describe('createFactoryApp notify agent route', () => {
+describe('POST /api/epics/:slug/notify-agent', () => {
   it('shows the request in the workspace once the person notified the agent', async () => {
     const { running } = await openFactoryFixture()
 

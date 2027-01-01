@@ -41,12 +41,12 @@ function stubWorkspace(stageRail: readonly unknown[]): void {
   )
 }
 
-describe('HttpSseFactoryClient workspace stage rail', () => {
+describe('HttpSseFactoryClient.getEpicWorkspace', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('reads the stage rail of an epic workspace', async () => {
+  it('returns the stage rail of the epic', async () => {
     stubWorkspace([STAGE_RAIL_ROW])
 
     const workspace = await new HttpSseFactoryClient().getEpicWorkspace('epic-a')
@@ -57,10 +57,17 @@ describe('HttpSseFactoryClient workspace stage rail', () => {
       preparation: 'questionnaire',
       waitingOn: 'you',
     })
+  })
+
+  it('returns the requests that wait for the agent', async () => {
+    stubWorkspace([STAGE_RAIL_ROW])
+
+    const workspace = await new HttpSseFactoryClient().getEpicWorkspace('epic-a')
+
     expect(workspace.agentRequests).toStrictEqual([{ job: 'agent-notified', stage: 'prd' }])
   })
 
-  it('fails with a factory http error when a stage rail row breaks the contract', async () => {
+  it('throws FactoryHttpError when a stage rail row has an unknown stage', async () => {
     stubWorkspace([{ stage: 'not-a-stage' }])
 
     await expect(new HttpSseFactoryClient().getEpicWorkspace('epic-a')).rejects.toBeInstanceOf(

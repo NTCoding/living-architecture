@@ -38,7 +38,7 @@ async function postCommentsAtTheSameMoment({
   )
 }
 
-describe('createFactoryApp comments posted at the same moment', () => {
+describe('POST /api/epics/:slug/threads at the same moment', () => {
   it('answers each comment with 200 or 409', async () => {
     const fixture = await openFactoryFixture()
 

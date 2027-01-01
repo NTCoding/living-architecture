@@ -1,5 +1,6 @@
 import {
   CommentThreadNotFoundError,
+  CommentThreadResolvedError,
   InvalidStageTransitionError,
 } from '@software-factory/planning-domain-model'
 import { EpicNotFoundError, EpicRevisionConflictError } from '@software-factory/planning-use-cases'
@@ -37,7 +38,7 @@ export function threadFailureResponse(context: Context, error: unknown): Respons
   if (error instanceof CommentThreadNotFoundError) {
     return notFoundResponse(context, error.message)
   }
-  if (error instanceof InvalidStageTransitionError) {
+  if (error instanceof CommentThreadResolvedError || error instanceof InvalidStageTransitionError) {
     return conflictResponse(context, error.message)
   }
   if (error instanceof EpicRevisionConflictError) {

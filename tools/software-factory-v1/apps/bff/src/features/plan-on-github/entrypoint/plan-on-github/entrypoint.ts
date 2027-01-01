@@ -19,11 +19,7 @@ import {
 export interface PlanOnGitHubEntrypointInput {
   readonly getEpicWorkspace: GetEpicWorkspace
   readonly getPlanOnGitHub: GetPlanOnGitHub
-  readonly storePlan: (plan: {
-    readonly epicSlug: string
-    readonly epicCode: string
-    readonly epicTitle: string
-  }) => Promise<void>
+  readonly storePlan: (epicSlug: string) => Promise<void>
   readonly readOnly: boolean
 }
 
@@ -60,8 +56,8 @@ export function createStorePlanEntrypoint(
       return slug.response
     }
     try {
-      const { epic } = await input.getEpicWorkspace.execute({ epicSlug: slug.value })
-      await input.storePlan({ epicSlug: epic.slug, epicCode: epic.code, epicTitle: epic.title })
+      await input.getEpicWorkspace.execute({ epicSlug: slug.value })
+      await input.storePlan(slug.value)
       return okResponse(context, {})
     } catch (error) {
       if (error instanceof EpicNotFoundError) {

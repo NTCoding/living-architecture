@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { CommentThreadNotFoundError, Epic, PlanningDocumentNotFoundError } from '../index'
+import {
+  CommentThreadNotFoundError,
+  CommentThreadResolvedError,
+  Epic,
+  PlanningDocumentNotFoundError,
+} from '../index'
 
 const ANCHOR = {
   quote: 'collaborative review',
@@ -58,6 +63,13 @@ function commentOnThePrd(epic: Epic) {
   })
 }
 
+function resolvedCommentOnThePrd(epic: Epic) {
+  return epic.resolveCommentThread({
+    threadId: commentOnThePrd(epic).id,
+    nowIso: '2026-11-28T10:03:00.000Z',
+  })
+}
+
 function commentOnTheArchitecture(epic: Epic) {
   return epic.addCommentThread({
     docType: 'architecture',
@@ -70,7 +82,7 @@ function commentOnTheArchitecture(epic: Epic) {
   })
 }
 
-describe('Epic comment threads', () => {
+describe('Epic.writeDocument', () => {
   it('detaches a comment on a document when a rewrite removes the words it quotes', () => {
     const epic = newEpic()
     writePrd(epic, 'Enable collaborative review inside workspace.')
@@ -91,8 +103,10 @@ describe('Epic comment threads', () => {
 
     expect(rewrite.detachedThreadIds).toStrictEqual([])
   })
+})
 
-  it('has the same comment threads after it is rehydrated', () => {
+describe('Epic.rehydrate', () => {
+  it('has the comment threads of the snapshots', () => {
     const epic = newEpic()
     commentOnThePrd(epic)
     commentOnTheArchitecture(epic)
@@ -110,37 +124,15 @@ describe('Epic comment threads', () => {
     expect(rehydrated.toThreadSnapshots()).toHaveLength(2)
     expect(rehydrated.toThreadSnapshots()).toStrictEqual(epic.toThreadSnapshots())
   })
+})
 
+describe('Epic.addCommentThread', () => {
   it('throws PlanningDocumentNotFoundError for a comment on a document it does not have', () => {
     expect(() => commentOnThePrd(epicWithoutDocuments())).toThrow(PlanningDocumentNotFoundError)
   })
+})
 
-  it('throws CommentThreadNotFoundError for a reply to a thread it does not have', () => {
-    expect(() =>
-      newEpic().replyToCommentThread({
-        threadId: 'missing',
-        author: 'human',
-        body: 'Hi',
-        nowIso: '2026-11-28T10:01:00.000Z',
-      }),
-    ).toThrow(CommentThreadNotFoundError)
-  })
-
-  it('throws CommentThreadNotFoundError when it resolves a thread it does not have', () => {
-    expect(() =>
-      newEpic().resolveCommentThread({
-        threadId: 'missing',
-        nowIso: '2026-11-28T10:01:00.000Z',
-      }),
-    ).toThrow(CommentThreadNotFoundError)
-  })
-
-  it('throws CommentThreadNotFoundError when it reopens a thread it does not have', () => {
-    expect(() =>
-      newEpic().reopenCommentThread({ threadId: 'missing', nowIso: '2026-11-28T10:01:00.000Z' }),
-    ).toThrow(CommentThreadNotFoundError)
-  })
-
+describe('Epic.replyToCommentThread', () => {
   it('adds a reply after the messages of the thread it answers', () => {
     const epic = newEpic()
     const thread = commentOnThePrd(epic)
@@ -159,7 +151,51 @@ describe('Epic comment threads', () => {
     ])
   })
 
-  it('marks an open thread resolved when it resolves the thread', () => {
+  it('adds the reply of a person to a resolved thread', () => {
+    const epic = newEpic()
+    const thread = resolvedCommentOnThePrd(epic)
+
+    const replied = epic.replyToCommentThread({
+      threadId: thread.id,
+      author: 'human',
+      body: 'One more thing.',
+      nowIso: '2026-11-28T10:04:00.000Z',
+    })
+
+    expect(replied.messages.map((message) => message.body)).toStrictEqual([
+      'Confirm scope.',
+      'One more thing.',
+    ])
+  })
+
+  it('throws CommentThreadResolvedError when the agent replies to a resolved thread', () => {
+    const epic = newEpic()
+    const thread = resolvedCommentOnThePrd(epic)
+
+    expect(() =>
+      epic.replyToCommentThread({
+        threadId: thread.id,
+        author: 'agent',
+        body: 'Answer',
+        nowIso: '2026-11-28T10:04:00.000Z',
+      }),
+    ).toThrow(CommentThreadResolvedError)
+  })
+
+  it('throws CommentThreadNotFoundError for a reply to a thread it does not have', () => {
+    expect(() =>
+      newEpic().replyToCommentThread({
+        threadId: 'missing',
+        author: 'human',
+        body: 'Hi',
+        nowIso: '2026-11-28T10:01:00.000Z',
+      }),
+    ).toThrow(CommentThreadNotFoundError)
+  })
+})
+
+describe('Epic.resolveCommentThread', () => {
+  it('marks an open thread as resolved', () => {
     const epic = newEpic()
     const thread = commentOnThePrd(epic)
 
@@ -171,10 +207,20 @@ describe('Epic comment threads', () => {
     expect(resolved.status).toBe('resolved')
   })
 
-  it('marks a resolved thread open when it reopens the thread', () => {
+  it('throws CommentThreadNotFoundError for a thread it does not have', () => {
+    expect(() =>
+      newEpic().resolveCommentThread({
+        threadId: 'missing',
+        nowIso: '2026-11-28T10:01:00.000Z',
+      }),
+    ).toThrow(CommentThreadNotFoundError)
+  })
+})
+
+describe('Epic.reopenCommentThread', () => {
+  it('marks a resolved thread as open', () => {
     const epic = newEpic()
-    const thread = commentOnThePrd(epic)
-    epic.resolveCommentThread({ threadId: thread.id, nowIso: '2026-11-28T10:03:00.000Z' })
+    const thread = resolvedCommentOnThePrd(epic)
 
     const reopened = epic.reopenCommentThread({
       threadId: thread.id,
@@ -182,5 +228,11 @@ describe('Epic comment threads', () => {
     })
 
     expect(reopened.status).toBe('open')
+  })
+
+  it('throws CommentThreadNotFoundError for a thread it does not have', () => {
+    expect(() =>
+      newEpic().reopenCommentThread({ threadId: 'missing', nowIso: '2026-11-28T10:01:00.000Z' }),
+    ).toThrow(CommentThreadNotFoundError)
   })
 })

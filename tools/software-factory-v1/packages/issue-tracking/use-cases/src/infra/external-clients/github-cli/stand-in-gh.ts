@@ -1,11 +1,11 @@
-import type {
-  GitHubCommandOutput,
-  GitHubCommandRunner,
-  GitHubIssueBodyRecord,
-  GitHubIssueRecord,
-  GitHubPullRequestRecord,
-} from './github-cli-model'
-import { StandInGhBranches, type StandInGhBranch } from './stand-in-gh-branches'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
+import type { GitHubIssueBodyRecord, GitHubIssueRecord } from './github-issue'
+import type { GitHubPullRequestRecord } from './github-pull-request'
+import {
+  readStandInGhCommit,
+  StandInGhBranches,
+  type StandInGhBranch,
+} from './stand-in-gh-branches'
 
 const REPOSITORY = 'living-architecture/living-architecture'
 const REPOSITORY_URL = `https://github.com/${REPOSITORY}`
@@ -212,8 +212,9 @@ export class StandInGh implements GitHubCommandRunner {
   }
 
   private async commitFiles(input: string | undefined): Promise<GitHubCommandOutput> {
+    const commit = await readStandInGhCommit(input)
     const records = this.store.read()
-    const committed = await new StandInGhBranches(records.branches).withCommit(input)
+    const committed = new StandInGhBranches(records.branches).withCommit(commit)
     if (committed === undefined) {
       return failed('Expected branch to point to another commit.')
     }

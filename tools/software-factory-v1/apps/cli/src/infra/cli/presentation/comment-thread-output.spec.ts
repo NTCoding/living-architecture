@@ -1,6 +1,6 @@
 import type { CommentThreadSnapshot } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
-import { formatEpicStatusLines, formatThreadLines } from './planning-output'
+import { formatThreadLines } from './comment-thread-output'
 
 const THREAD_WITHOUT_MESSAGES: CommentThreadSnapshot = {
   id: 'thread-1',
@@ -19,13 +19,7 @@ describe('formatThreadLines', () => {
     expect(formatThreadLines([])).toBe('No comment threads found.')
   })
 
-  it('says “no messages” about a thread that has none', () => {
+  it('shows “no messages” for a thread without messages', () => {
     expect(formatThreadLines([THREAD_WITHOUT_MESSAGES])).toContain('no messages')
-  })
-})
-
-describe('formatEpicStatusLines', () => {
-  it('returns “No epics found.” for an empty list', () => {
-    expect(formatEpicStatusLines([])).toBe('No epics found.')
   })
 })

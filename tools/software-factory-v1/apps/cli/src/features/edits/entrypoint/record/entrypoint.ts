@@ -1,7 +1,7 @@
 import type { RecordAgentEdit } from '@software-factory/planning-use-cases'
 import { Command } from 'commander'
 import { FactoryPlanUsageError } from '../../../../infra/cli/presentation/factory-plan-errors'
-import { formatRecordedEditLine } from '../../../../infra/cli/presentation/planning-output'
+import { formatRecordedEditLine } from '../../../../infra/cli/presentation/agent-edit-output'
 import { parseEditRecordOptions } from './edit-record-options'
 
 interface EditRecordOptions {

@@ -30,7 +30,7 @@ describe('mergeStandInPlan', () => {
     await github.commitFiles({
       branch,
       expectedHead: await github.createBranch(branch),
-      headline: 'docs(planning): put the plan of EP-7 on main',
+      headline: 'docs(planning): put the plan of invoice-export on main',
       written: [{ path: `${DIRECTORY}/prd.md`, contents: new TextEncoder().encode('# Plan\n') }],
       removed: [],
     })

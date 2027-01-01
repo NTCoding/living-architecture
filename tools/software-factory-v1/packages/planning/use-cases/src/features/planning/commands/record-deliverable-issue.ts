@@ -6,7 +6,6 @@ export interface RecordDeliverableIssueInput {
   readonly epicSlug: string
   readonly deliverableCode: string
   readonly issueNumber: number
-  readonly githubMilestone: string
   readonly nowIso: string
 }
 

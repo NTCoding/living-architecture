@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubCliClient } from './github-cli-client'
-import type { GitHubCommandOutput, GitHubCommandRunner } from './github-cli-model'
+import type { GitHubCommandOutput, GitHubCommandRunner } from './github-command'
 import { StandInGh, type StandInGhRecords } from './stand-in-gh'
 
 const EMPTY: StandInGhRecords = {
@@ -23,6 +23,10 @@ const STORE_ISSUE = {
   milestoneTitle: 'role-cache',
   labels: ['prd:role-cache'],
 }
+const UNKNOWN_SHAPE = {
+  name: 'GitHubCliUnavailableError',
+  message: expect.stringContaining('returned a shape this app does not understand'),
+}
 const LABEL = { name: 'prd:role-cache', description: 'Tasks for role-cache', color: '5319e7' }
 
 function recorded(gh: GitHubCommandRunner): {
@@ -44,7 +48,13 @@ function recorded(gh: GitHubCommandRunner): {
   }
 }
 
-describe('GitHubCliClient milestones, labels and issues of an epic', () => {
+function clientReading(stdout: string): GitHubCliClient {
+  return new GitHubCliClient({
+    runGhCommand: async () => ({ exitCode: 0, stdout, stderr: '' }),
+  })
+}
+
+describe('GitHubCliClient.ensureMilestone', () => {
   it('creates a milestone the repository does not have', async () => {
     const { client, created } = recorded(StandInGh.fromRecords(EMPTY))
 
@@ -62,7 +72,9 @@ describe('GitHubCliClient milestones, labels and issues of an epic', () => {
 
     expect(created()).toStrictEqual([])
   })
+})
 
+describe('GitHubCliClient.closeMilestone', () => {
   it('closes the milestone by its number', async () => {
     const { client, created } = recorded(
       StandInGh.fromRecords({ ...EMPTY, milestones: ['eclair-filters', 'role-cache'] }),
@@ -82,7 +94,9 @@ describe('GitHubCliClient milestones, labels and issues of an epic', () => {
 
     expect(created()).toStrictEqual([])
   })
+})
 
+describe('GitHubCliClient.ensureLabel', () => {
   it('creates a label the repository does not have', async () => {
     const { client, created } = recorded(StandInGh.fromRecords(EMPTY))
 
@@ -111,6 +125,14 @@ describe('GitHubCliClient milestones, labels and issues of an epic', () => {
     expect(created()).toStrictEqual([])
   })
 
+  it('throws GitHubCliUnavailableError when GitHub returns labels in an unknown shape', async () => {
+    await expect(clientReading('[{"label":"x"}]').ensureLabel(LABEL)).rejects.toMatchObject(
+      UNKNOWN_SHAPE,
+    )
+  })
+})
+
+describe('GitHubCliClient.ensureIssue', () => {
   it('opens the issue with its milestone and label', async () => {
     const { client } = recorded(StandInGh.fromRecords(FOUNDATION))
 
@@ -146,16 +168,9 @@ describe('GitHubCliClient milestones, labels and issues of an epic', () => {
     expect(created()).toStrictEqual([])
   })
 
-  it.each([
-    { what: 'issues', answer: '[{"number":"one"}]', act: 'issue' },
-    { what: 'labels', answer: '[{"label":"x"}]', act: 'label' },
-  ] as const)('refuses $what in a shape it does not understand', async ({ answer, act }) => {
-    const client = new GitHubCliClient({
-      runGhCommand: async () => ({ exitCode: 0, stdout: answer, stderr: '' }),
-    })
-
+  it('throws GitHubCliUnavailableError when GitHub returns issues in an unknown shape', async () => {
     await expect(
-      act === 'issue' ? client.ensureIssue(STORE_ISSUE) : client.ensureLabel(LABEL),
-    ).rejects.toThrow('returned a shape this app does not understand')
+      clientReading('[{"number":"one"}]').ensureIssue(STORE_ISSUE),
+    ).rejects.toMatchObject(UNKNOWN_SHAPE)
   })
 })

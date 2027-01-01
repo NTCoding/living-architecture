@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Epic, PlanningDocumentNotFoundError } from '../index'
 
-describe('Epic documents', () => {
-  it('throws PlanningDocumentNotFoundError when it writes a document it does not have', () => {
+describe('Epic.writeDocument', () => {
+  it('throws PlanningDocumentNotFoundError for a document it does not have', () => {
     const epic = Epic.rehydrate({
       epic: {
         slug: 'software-factory-ux',

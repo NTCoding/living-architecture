@@ -34,7 +34,7 @@ afterAll(async () => {
   await close()
 })
 
-describe('Planning journeys', () => {
+describe('Approval of a stage', () => {
   it('disables APPROVE while a comment on the draft of a new epic is open', async () => {
     await draftTheProblemDefinitionOfANewEpic('Find the epic that waits on me')
 
@@ -51,7 +51,9 @@ describe('Planning journeys', () => {
     await nextStage.first().waitFor()
     expect(await nextStage.count()).toBe(1)
   })
+})
 
+describe('Comments on a document', () => {
   it('shows a comment on the selected words in the margin', async () => {
     const plate = await commentOnTheSecondParagraph('Which reader is this for?')
 
@@ -102,7 +104,9 @@ describe('Planning journeys', () => {
 
     expect(await reply.count()).toBe(1)
   })
+})
 
+describe('Every planning page', () => {
   it('reports no console or page errors', () => {
     expect(pageErrors).toStrictEqual([])
   })

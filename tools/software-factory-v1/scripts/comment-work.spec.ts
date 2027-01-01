@@ -1,4 +1,3 @@
-import { AGENT_REQUEST_JOBS } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
 import {
   AGENT_NOTIFIED,
@@ -13,12 +12,7 @@ import {
   workspaceOf,
 } from './__fixtures__/pending-comment-work'
 import { commentThreadOf, EPIC_SLUG } from './agent-connect-fixtures'
-import {
-  commentWorkPromptOf,
-  pendingCommentWorkOf,
-  servedByCommentLoop,
-  type CommentWorkPending,
-} from './comment-work'
+import { commentWorkPromptOf, pendingCommentWorkOf, type CommentWorkPending } from './comment-work'
 
 function promptOf(pending: CommentWorkPending): string {
   return commentWorkPromptOf(pending, {
@@ -26,15 +20,6 @@ function promptOf(pending: CommentWorkPending): string {
     commentRules: '# Replying to comments\n',
   })
 }
-
-describe('servedByCommentLoop', () => {
-  it('returns true only for the jobs comment-raised, agent-notified', () => {
-    expect(AGENT_REQUEST_JOBS.filter(servedByCommentLoop)).toStrictEqual([
-      'comment-raised',
-      'agent-notified',
-    ])
-  })
-})
 
 describe('pendingCommentWorkOf', () => {
   it('returns the open thread of an epic with the comment-raised request', () => {

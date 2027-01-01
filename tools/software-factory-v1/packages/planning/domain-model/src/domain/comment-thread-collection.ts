@@ -12,6 +12,14 @@ export class CommentThreadNotFoundError extends Error {
   }
 }
 
+/** @riviere-role domain-error */
+export class CommentThreadResolvedError extends Error {
+  constructor(threadId: string) {
+    super(`Comment thread '${threadId}' is resolved, so the agent can't answer it any more.`)
+    this.name = 'CommentThreadResolvedError'
+  }
+}
+
 /**
  * @riviere-role value-object
  * The comment threads of one epic, with at most one thread for each id.
@@ -41,6 +49,14 @@ export class CommentThreadCollection {
       throw new CommentThreadNotFoundError(threadId)
     }
     return found
+  }
+
+  openWithId(threadId: string): CommentThread {
+    const thread = this.withId(threadId)
+    if (!thread.isOpen()) {
+      throw new CommentThreadResolvedError(threadId)
+    }
+    return thread
   }
 
   add(thread: CommentThread): CommentThreadCollection {

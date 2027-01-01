@@ -20,6 +20,7 @@ import { AgentRequestCollection } from './agent-request-collection'
 import { CommentThread } from './comment-thread'
 import { CommentThreadCollection } from './comment-thread-collection'
 import { DeliveryPlan } from './delivery-plan'
+import { EpicGitHubMilestone } from './epic-github-milestone'
 import {
   DocumentNotDraftableError,
   PlanningDocument,
@@ -211,6 +212,7 @@ export class Epic {
     return created.toSnapshot()
   }
 
+  /** Adds a reply to a thread. A person can still write in a resolved thread, but the agent can't. */
   replyToCommentThread(input: {
     readonly threadId: string
     readonly author: PlanningAuthorRole
@@ -218,7 +220,10 @@ export class Epic {
     readonly messageId?: string
     readonly nowIso: string
   }): CommentThreadSnapshot {
-    const current = this.threads.withId(input.threadId)
+    const current =
+      input.author === 'agent'
+        ? this.threads.openWithId(input.threadId)
+        : this.threads.withId(input.threadId)
     const currentSnapshot = current.toSnapshot()
     const updated = current.reply({
       messageId:
@@ -284,7 +289,7 @@ export class Epic {
     readonly replacement: string
     readonly nowIso: string
   }): AgentEditNoticeSnapshot {
-    const { docType } = this.threads.withId(input.threadId).toSnapshot()
+    const { docType } = this.threads.openWithId(input.threadId).toSnapshot()
     const document = this.requireDocument(docType)
     this.writeDocument({
       docType,
@@ -358,7 +363,6 @@ export class Epic {
   recordDeliverableIssue(input: {
     readonly deliverableCode: string
     readonly issueNumber: number
-    readonly githubMilestone: string
     readonly nowIso: string
   }): void {
     const { stage } = this.snapshot
@@ -376,7 +380,7 @@ export class Epic {
     })
     this.snapshot = {
       ...this.snapshot,
-      githubMilestone: input.githubMilestone,
+      githubMilestone: EpicGitHubMilestone.fromEpic(this.snapshot).title,
       githubIssueNumbers: [...this.snapshot.githubIssueNumbers, input.issueNumber],
     }
     if (this.progress().phase()?.status === 'drafting') {

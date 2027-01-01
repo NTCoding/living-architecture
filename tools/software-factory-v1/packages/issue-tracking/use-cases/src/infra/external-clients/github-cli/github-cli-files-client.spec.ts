@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubCliFilesClient } from './github-cli-files-client'
-import type { GitHubCommandOutput } from './github-cli-model'
+import type { GitHubCommandOutput } from './github-command'
 
 interface RunCommand {
   readonly args: readonly string[]

@@ -6,17 +6,13 @@ import {
   ListEpics,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import type { PlanningStageMove } from '@software-factory/planning-published-language'
 import { commentWorkPromptOf, pendingCommentWorkOf, type CommentWorkPending } from './comment-work'
 import { issuePrompt } from './issue-prompt'
 import { pendingIssueWorkOf, type IssueWorkPending } from './issue-work'
 import { planningPathsOf } from './planning-paths'
 import { commentRulesOf, sharedRulesOf, STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
-import {
-  pendingStageWorkOf,
-  stageWorkPromptOf,
-  type StageMove,
-  type StageWorkPending,
-} from './stage-work'
+import { pendingStageWorkOf, stageWorkPromptOf, type StageWorkPending } from './stage-work'
 
 const JSON_ANSWER_FILE = '.agent-answer.json'
 const MARKDOWN_ANSWER_FILE = '.agent-answer.md'
@@ -52,7 +48,7 @@ function answerFileOf(work: AgentWork): AgentAnswerFile {
   }
 }
 
-function stageAnswerFileOf(move: StageMove): AgentAnswerFile {
+function stageAnswerFileOf(move: PlanningStageMove): AgentAnswerFile {
   switch (move) {
     case 'opening round':
     case 'follow-up round':

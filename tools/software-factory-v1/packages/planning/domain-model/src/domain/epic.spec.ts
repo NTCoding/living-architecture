@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Epic, PlanningDocument } from '../index'
+import { Epic, InvalidStageTransitionError, PlanningDocument } from '../index'
 
 function must<T>(value: T | undefined, label: string): T {
   if (value === undefined) {
@@ -8,8 +8,82 @@ function must<T>(value: T | undefined, label: string): T {
   return value
 }
 
-describe('Epic', () => {
-  it('initializes six draft documents on creation', () => {
+function epicWithCompletePlanning(): Epic {
+  return Epic.rehydrate({
+    epic: {
+      slug: 'connection-detection',
+      code: 'EP-12',
+      title: 'Connection Detection',
+      summary: 'Done.',
+      stage: 'planning-complete',
+      archiveState: 'active',
+      githubIssueNumbers: [10],
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    },
+    documents: [],
+    threads: [],
+    agentEdits: [],
+    questions: [],
+    agentRequests: [],
+    loadedRevision: 'rev-1',
+  })
+}
+
+function epicWithAnOpenComment(): Epic {
+  return Epic.rehydrate({
+    epic: {
+      slug: 'software-factory-ux',
+      code: 'EP-15',
+      title: 'Software Factory UX',
+      summary: 'Collaborative workspace.',
+      stage: 'problem-definition',
+      archiveState: 'active',
+      githubIssueNumbers: [],
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    },
+    documents: [
+      PlanningDocument.fromMarkdown({
+        epicSlug: 'software-factory-ux',
+        docType: 'problem-definition',
+        markdown: '# Problem Definition\n\nsix epics\n',
+        status: 'draft',
+        updatedAt: '2026-11-28T09:00:00.000Z',
+      }).toSnapshot(),
+    ],
+    threads: [
+      {
+        id: 'T-01',
+        epicSlug: 'software-factory-ux',
+        docType: 'problem-definition',
+        anchor: {
+          quote: 'six epics',
+          prefix: '',
+          suffix: '',
+          headingPath: '## Problem',
+        },
+        anchorState: 'attached',
+        status: 'open',
+        messages: [
+          {
+            id: 'm-1',
+            author: 'human',
+            body: 'Say which epics.',
+            createdAt: '2026-11-28T09:00:00.000Z',
+          },
+        ],
+        createdAt: '2026-11-28T09:00:00.000Z',
+        updatedAt: '2026-11-28T09:00:00.000Z',
+      },
+    ],
+    agentEdits: [],
+    questions: [],
+    agentRequests: [],
+    loadedRevision: 'rev-1',
+  })
+}
+
+describe('Epic.createNew', () => {
+  it('creates the six planning documents', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',
       code: 'EP-15',
@@ -18,132 +92,80 @@ describe('Epic', () => {
       nowIso: '2026-11-28T10:00:00.000Z',
     })
 
-    expect(epic.toDocumentSnapshots()).toHaveLength(6)
+    expect(epic.toDocumentSnapshots().map((document) => document.docType)).toStrictEqual([
+      'problem-definition',
+      'solution-exploration',
+      'prd',
+      'architecture',
+      'dogfooding',
+      'delivery',
+    ])
   })
+})
 
-  it('refuses shipping before reaching planning-complete', () => {
-    const epic = Epic.createNew({
-      slug: 'software-factory-ux',
-      code: 'EP-15',
-      title: 'Software Factory UX',
-      summary: 'Collaborative workspace.',
-      nowIso: '2026-11-28T10:00:00.000Z',
-    })
-
-    expect(() => epic.ship('2026-11-28T10:01:00.000Z')).toThrow('Cannot ship epic')
+describe('Epic.expectedRevision', () => {
+  it('returns the revision that the epic was loaded with', () => {
+    expect(epicWithCompletePlanning().expectedRevision()).toBe('rev-1')
   })
+})
 
-  it('refuses approveDraft once already at planning-complete', () => {
-    const epic = Epic.rehydrate({
-      epic: {
-        slug: 'connection-detection',
-        code: 'EP-12',
-        title: 'Connection Detection',
-        summary: 'Done.',
-        stage: 'planning-complete',
-        archiveState: 'active',
-        githubIssueNumbers: [10],
-        updatedAt: '2026-11-28T10:00:00.000Z',
-      },
-      documents: [],
-      threads: [],
-      agentEdits: [],
-      questions: [],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
-
-    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' })).toThrow(
-      'already at final stage',
-    )
-  })
-
-  it('ships a completed epic, which nobody can approve again', () => {
-    const epic = Epic.rehydrate({
-      epic: {
-        slug: 'connection-detection',
-        code: 'EP-12',
-        title: 'Connection Detection',
-        summary: 'Done.',
-        stage: 'planning-complete',
-        archiveState: 'active',
-        githubIssueNumbers: [10],
-        updatedAt: '2026-11-28T10:00:00.000Z',
-      },
-      documents: [],
-      threads: [],
-      agentEdits: [],
-      questions: [],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
-    })
+describe('Epic.ship', () => {
+  it('archives an epic with a complete plan as shipped', () => {
+    const epic = epicWithCompletePlanning()
 
     epic.ship('2026-11-28T10:02:00.000Z')
+
     expect(epic.toSnapshot().archiveState).toBe('shipped')
-    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:03:00.000Z' })).toThrow(
-      'Cannot advance a shipped epic',
-    )
   })
 
-  it('refuses to approve a stage while a comment thread is open', () => {
-    const epic = Epic.rehydrate({
-      epic: {
-        slug: 'software-factory-ux',
-        code: 'EP-15',
-        title: 'Software Factory UX',
-        summary: 'Collaborative workspace.',
-        stage: 'problem-definition',
-        archiveState: 'active',
-        githubIssueNumbers: [],
-        updatedAt: '2026-11-28T10:00:00.000Z',
-      },
-      documents: [
-        PlanningDocument.fromMarkdown({
-          epicSlug: 'software-factory-ux',
-          docType: 'problem-definition',
-          markdown: '# Problem Definition\n\nsix epics\n',
-          status: 'draft',
-          updatedAt: '2026-11-28T09:00:00.000Z',
-        }).toSnapshot(),
-      ],
-      threads: [
-        {
-          id: 'T-01',
-          epicSlug: 'software-factory-ux',
-          docType: 'problem-definition',
-          anchor: {
-            quote: 'six epics',
-            prefix: '',
-            suffix: '',
-            headingPath: '## Problem',
-          },
-          anchorState: 'attached',
-          status: 'open',
-          messages: [
-            {
-              id: 'm-1',
-              author: 'human',
-              body: 'Say which epics.',
-              createdAt: '2026-11-28T09:00:00.000Z',
-            },
-          ],
-          createdAt: '2026-11-28T09:00:00.000Z',
-          updatedAt: '2026-11-28T09:00:00.000Z',
-        },
-      ],
-      agentEdits: [],
-      questions: [],
-      agentRequests: [],
-      loadedRevision: 'rev-1',
+  it('throws InvalidStageTransitionError before the epic is at planning-complete', () => {
+    const epic = Epic.createNew({
+      slug: 'software-factory-ux',
+      code: 'EP-15',
+      title: 'Software Factory UX',
+      summary: 'Collaborative workspace.',
+      nowIso: '2026-11-28T10:00:00.000Z',
     })
 
-    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' })).toThrow(
-      "Cannot approve stage 'problem-definition' while 1 comment thread(s) are open.",
+    expect(() => epic.ship('2026-11-28T10:01:00.000Z')).toThrow(
+      new InvalidStageTransitionError(
+        "Cannot ship epic 'software-factory-ux' while in stage 'problem-definition'.",
+      ),
     )
-    expect(epic.toSnapshot().stage).toBe('problem-definition')
+  })
+})
+
+describe('Epic.approveDraft', () => {
+  it('throws InvalidStageTransitionError when the epic is at planning-complete', () => {
+    expect(() =>
+      epicWithCompletePlanning().approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' }),
+    ).toThrow(
+      new InvalidStageTransitionError("Epic is already at final stage 'planning-complete'."),
+    )
   })
 
-  it('tracks pending document revisions across sequential writes', () => {
+  it('throws InvalidStageTransitionError when the epic is shipped', () => {
+    const epic = epicWithCompletePlanning()
+    epic.ship('2026-11-28T10:02:00.000Z')
+
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:03:00.000Z' })).toThrow(
+      new InvalidStageTransitionError('Cannot advance a shipped epic.'),
+    )
+  })
+
+  it('throws InvalidStageTransitionError while a comment thread is open', () => {
+    const epic = epicWithAnOpenComment()
+
+    expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' })).toThrow(
+      new InvalidStageTransitionError(
+        "Cannot approve stage 'problem-definition' while 1 comment thread(s) are open.",
+      ),
+    )
+  })
+})
+
+describe('Epic.pendingDocumentRevisions', () => {
+  it('has the revision from before the first of two writes', () => {
     const epic = Epic.createNew({
       slug: 'software-factory-ux',
       code: 'EP-15',
