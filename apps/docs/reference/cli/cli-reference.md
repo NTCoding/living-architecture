@@ -488,7 +488,7 @@ Commands for analyzing and querying graphs.
 
 ### `entry-points`
 
-List entry points (APIs, UIs, EventHandlers with no incoming links)
+Prints the number of entry points, then a row per entry point with its type, name and domain.
 
 ```bash
 riviere query entry-points [options]

@@ -1,8 +1,8 @@
 import { Command } from 'commander'
-import { formatSuccess } from '../../../../infra/cli/presentation/output'
-import { formatQueryGraphLoadFailure } from '../../../../infra/cli/presentation/query-graph-load-failure-output'
 import { getDefaultGraphPathDescription } from '../../../../infra/cli/presentation/graph-path-option'
+import { writeTextOutput } from '../../../../infra/cli/presentation/write-text-output'
 import type { ListEntryPoints } from '@living-architecture/riviere-builder-use-cases/features/query/queries/list-entry-points'
+import { formatEntryPoints } from './format-entry-points'
 
 interface EntryPointsOptions {
   graph?: string
@@ -13,8 +13,8 @@ interface EntryPointsOptions {
 export interface CreateEntryPointsCommandEntrypointDependencies {
   readonly listEntryPoints: ListEntryPoints
   readonly getDefaultGraphPathDescription: typeof getDefaultGraphPathDescription
-  readonly formatQueryGraphLoadFailure: typeof formatQueryGraphLoadFailure
-  readonly formatSuccess: typeof formatSuccess
+  readonly formatEntryPoints: typeof formatEntryPoints
+  readonly writeTextOutput: typeof writeTextOutput
 }
 
 /** @riviere-role cli-entrypoint */
@@ -23,27 +23,30 @@ export function createEntryPointsCommand(
 ): Command {
   const { listEntryPoints } = dependencies
   return new Command('entry-points')
-    .description('List entry points (APIs, UIs, EventHandlers with no incoming links)')
+    .description(
+      'Prints the number of entry points, then a row per entry point with its type, name and domain.',
+    )
     .addHelpText(
       'after',
       `
+Prints the number of entry points, then a row per entry point with its type, name and domain.
+
 Examples:
   $ riviere query entry-points
   $ riviere query entry-points --json
+
+Example output:
+  3 entry points
+
+  UI      Place Order Form         ui
+  API     POST /orders/:id/cancel  orders
+  Custom  Update Tracking Cron     shipping
 `,
     )
     .option('--graph <path>', dependencies.getDefaultGraphPathDescription())
     .option('--json', 'Output result as JSON')
     .action(async (options: EntryPointsOptions) => {
       const result = listEntryPoints.execute({ graphPathOption: options.graph })
-
-      if ('kind' in result) {
-        console.log(JSON.stringify(dependencies.formatQueryGraphLoadFailure(result)))
-        return
-      }
-
-      if (options.json) {
-        console.log(JSON.stringify(dependencies.formatSuccess(result)))
-      }
+      dependencies.writeTextOutput(dependencies.formatEntryPoints(result, options))
     })
 }
