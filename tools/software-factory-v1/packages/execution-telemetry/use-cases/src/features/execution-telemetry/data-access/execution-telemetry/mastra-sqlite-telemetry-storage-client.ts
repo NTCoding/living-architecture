@@ -230,6 +230,9 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
         ...work.laterRuns.flatMap((later) => this.timesOf(later, work)),
       ],
       reviews: this.newestReviewsOf([run, ...work.laterRuns]),
+      githubChecks: [run, ...work.laterRuns]
+        .map((each) => this.recordings.githubChecksOf(each))
+        .findLast((checks) => checks !== undefined),
       waitsFor: waitOf(state, shownRun.runId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,

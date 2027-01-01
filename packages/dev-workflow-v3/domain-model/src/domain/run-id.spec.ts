@@ -41,11 +41,14 @@ describe('RunId', () => {
     expect(RunId.parse('issue-600-3').ofReviewCycle(2)).toBe('issue-600-3-review-2')
   })
 
-  it('lists the ids of the review cycles up to the limit', () => {
+  it('lists the ids of every review cycle that a run can have', () => {
     expect(RunId.parse('issue-600').reviewCycles()).toStrictEqual([
       'issue-600-review-1',
       'issue-600-review-2',
       'issue-600-review-3',
+      'issue-600-review-4',
+      'issue-600-review-5',
+      'issue-600-review-6',
     ])
   })
 })

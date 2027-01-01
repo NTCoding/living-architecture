@@ -5,6 +5,7 @@ import {
   PersonReply,
   PersonRequest,
   PullRequestDraft,
+  ReviewCycleLimit,
   Reviewer,
   Reviewers,
   RunId,
@@ -31,6 +32,7 @@ import type {
   PublishReviewFindingsInput,
   PublishReviewFindingsResult,
 } from './publish-review-findings'
+import type { PublishFailedChecksInput, PublishFailedChecksResult } from './publish-failed-checks'
 import type { PublishPlanInput, PublishPlanResult } from './publish-plan'
 import type { ReadPullRequestDiffInput, ReadPullRequestDiffResult } from './read-pull-request-diff'
 import type {
@@ -41,6 +43,7 @@ import type { ReportReviewInput, ReportReviewResult } from './report-review'
 import type { ReviewChangeInput, ReviewChangeResult } from './review-change'
 import type { StartReviewInput, StartReviewResult } from './start-review'
 import type { WaitForCodeRabbitInput, WaitForCodeRabbitResult } from './wait-for-code-rabbit'
+import type { WaitForGithubChecksInput, WaitForGithubChecksResult } from './wait-for-github-checks'
 
 const reviewedFindingSchema = z.object({
   file: z.string().nullable(),
@@ -127,6 +130,8 @@ const reviewStateSchema = z.object({
   thinking: thinkingSchema,
   reviewers: z.array(z.string()),
   approvals: z.boolean().default(true),
+  /** Whether the cycles review the change too, or only handle the checks on GitHub. */
+  cyclesReview: z.boolean().default(true),
   worktreesDirectory: z.string().default(''),
   linkedIssues: z.array(linkedIssueSchema).default([]),
   decisions: z.array(z.string()).default([]),
@@ -161,6 +166,14 @@ const reviewStateSchema = z.object({
     .default('not-reviewed'),
   /** Why CodeRabbit didn't review, in its own words, or null when it gave no reason. */
   coderabbitReason: z.string().nullable().default(null),
+  /** The commit whose checks on GitHub passed, or that a person accepted without them. */
+  checkedSha: z.string().default(''),
+  /** The commit whose failed checks the agents already worked on. */
+  failedSha: z.string().default(''),
+  /** Null until GitHub has finished the checks of a commit. */
+  githubChecks: z.enum(['passed', 'left-out']).nullable().default(null),
+  /** The checks that failed on the commit that GitHub checked last. */
+  failedChecks: z.array(z.object({ name: z.string(), url: z.string() })).default([]),
   limitReached: z.boolean().default(false),
   openThreads: z.array(z.string()).default([]),
   changesRequestedBy: z.array(z.string()).default([]),
@@ -293,6 +306,17 @@ export interface BuildWorkflowInput {
     request: PublishReviewFindingsInput,
   ) => Promise<PublishReviewFindingsResult>
   readonly waitForCodeRabbit: (request: WaitForCodeRabbitInput) => Promise<WaitForCodeRabbitResult>
+  readonly waitForGithubChecks: (
+    request: WaitForGithubChecksInput,
+  ) => Promise<WaitForGithubChecksResult>
+  readonly publishFailedChecks: (
+    request: PublishFailedChecksInput,
+  ) => Promise<PublishFailedChecksResult>
+  /** Brings the worktree to the commits that a person pushed to the branch. */
+  readonly pullBranch: (request: {
+    readonly worktreePath: string
+    readonly branch: string
+  }) => Promise<void>
   readonly collectFeedback: (request: CollectFeedbackInput) => Promise<CollectFeedbackResult>
   readonly resolveReviewThread: (request: { readonly threadId: string }) => Promise<void>
   readonly recordRunOutcome: (outcome: {
@@ -336,7 +360,12 @@ export class BuildWorkflow {
       loopUntil: null,
       onFailure: null,
       onOutcome: null,
-      steps: [...reviewSteps(input), codeRabbitStep(input), ...feedbackSteps(input)],
+      steps: [
+        ...reviewSteps(input),
+        codeRabbitStep(input),
+        githubChecksStep(input),
+        ...feedbackSteps(input),
+      ],
     })
     const onFailure = async (failure: {
       readonly workflowId: string
@@ -358,10 +387,15 @@ export class BuildWorkflow {
     })
     const addressPullRequestFeedback = await input.adaptWorkflow({
       plan: workflow.addressPullRequestFeedback(),
-      loopUntil: null,
+      loopUntil: (state) => reviewIsComplete(reviewStateSchema.parse(state)),
       onFailure,
       onOutcome,
-      steps: [openBranchStep(input), ...feedbackSteps(input), reportFeedbackStep(input)],
+      steps: [
+        openBranchStep(input),
+        ...feedbackSteps(input),
+        reviewCycleStep({ cyclesReview: false }),
+        reportFeedbackStep(input),
+      ],
     })
     return {
       startImplementation: startImplementation.built,
@@ -385,6 +419,31 @@ async function sayTheRunFailed(
     issueNumber: runStateSchema.parse(startedWith).issueNumber,
     body: `[dev-workflow-v3] The run ${failure.runId} stopped. The page of the run in the Software Factory shows the reason.\n\nNothing was merged. Fix the cause. Then start again on the same issue. A new start is a new attempt on a new branch. The work of this attempt stays in its own worktree.`,
   })
+}
+
+/** One more cycle, as a run of its own. */
+function reviewCycleStep(scope: Pick<ReviewState, 'cyclesReview'>): WorkflowStepDefinition {
+  return {
+    id: 'review-cycle',
+    ...OVER_THE_REVIEW,
+    ...WAITING_FOR_A_PERSON,
+    run: async ({ data, resumeData, suspend, workflow }) => {
+      const state = { ...reviewStateSchema.parse(data), ...scope }
+      const runId = RunId.parse(state.runId).ofReviewCycle(state.cycleNumber)
+      const cycle =
+        resumeData === undefined
+          ? await workflow('review-cycle').start({ runId, input: state })
+          : await workflow('review-cycle').resume({ runId, resumeData })
+      switch (cycle.kind) {
+        case 'finished':
+          return reviewStateSchema.parse(cycle.result)
+        case 'suspended':
+          return await suspend(cycle.payload)
+        case 'stopped':
+          throw new ReviewCycleFailed(state.cycleNumber, cycle.reason)
+      }
+    },
+  }
 }
 
 function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition[] {
@@ -580,27 +639,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
         })
       },
     },
-    {
-      id: 'review-cycle',
-      ...OVER_THE_REVIEW,
-      ...WAITING_FOR_A_PERSON,
-      run: async ({ data, resumeData, suspend, workflow }) => {
-        const state = reviewStateSchema.parse(data)
-        const runId = RunId.parse(state.runId).ofReviewCycle(state.cycleNumber)
-        const cycle =
-          resumeData === undefined
-            ? await workflow('review-cycle').start({ runId, input: state })
-            : await workflow('review-cycle').resume({ runId, resumeData })
-        switch (cycle.kind) {
-          case 'finished':
-            return reviewStateSchema.parse(cycle.result)
-          case 'suspended':
-            return await suspend(cycle.payload)
-          case 'stopped':
-            throw new ReviewCycleFailed(state.cycleNumber, cycle.reason)
-        }
-      },
-    },
+    reviewCycleStep({ cyclesReview: true }),
     {
       id: 'mark-ready-for-human',
       ...OVER_THE_REVIEW,
@@ -704,7 +743,9 @@ function reviewSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition
       outputSchema: reviewStateSchema,
       ...ROUTINE,
       run: async ({ data }) => {
-        const state = reviewedState(reviewOutcomesSchema.parse(data))
+        const outcomes = reviewOutcomesSchema.parse(data)
+        const state = reviewedState(outcomes)
+        if (isOnlyAboutChecks(state)) return outcomes['architecture-review'].state
         const closed = await input.closeReviewCycle({
           cycleNumber: state.cycleNumber,
           statuses: state.reviewerStatuses,
@@ -771,6 +812,7 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       const state = reviewStateSchema.parse(behaviour.data)
       const heard = heardFrom(behaviour)
       if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
+      if (isOnlyAboutChecks(state)) return state
       const words = wordsOf(heard)
       if (words.length > 0) {
         return {
@@ -802,6 +844,140 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
   }
 }
 
+/** Nobody has to look at the pull request before its checks on GitHub have passed. */
+function githubChecksStep(input: BuildWorkflowInput): WorkflowStepDefinition {
+  return {
+    id: 'wait-for-github-checks',
+    ...OVER_THE_REVIEW,
+    ...WAITING_FOR_A_PERSON,
+    retries: RETRIES_AT_A_REMOTE_CALL,
+    run: async (behaviour) => {
+      const asked = reviewStateSchema.parse(behaviour.data)
+      const heard = heardFrom(behaviour)
+      if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
+      const person = heard.kind === 'reply' ? await commitsOfPerson(input, asked) : null
+      if (person !== null && !person.clean) {
+        return await behaviour.suspend(
+          PersonRequest.parse({ kind: 'stopped', reason: uncommittedWork(asked, person) }).toJSON(),
+        )
+      }
+      const state = { ...asked, ...person?.newest }
+      const words = wordsOf(heard)
+      if (words.length > 0) {
+        return {
+          ...state,
+          checkedSha: state.commitSha,
+          githubChecks: 'left-out',
+          decisions: [...state.decisions, ...words],
+        }
+      }
+      const agentsTried = state.failedSha === state.commitSha
+      const checks = await input.waitForGithubChecks({
+        pullRequestNumber: state.pullRequestNumber,
+        commitSha: state.commitSha,
+        runAgain: agentsTried || heard.kind === 'reply',
+      })
+      if (checks.status === 'passed') {
+        return { ...state, checkedSha: state.commitSha, githubChecks: 'passed', failedChecks: [] }
+      }
+      const isLastCycle = state.cycleNumber >= ReviewCycleLimit.singleton().lastCycle()
+      if (checks.status === 'failed' && !agentsTried && !isLastCycle) {
+        return await withFailedChecks(input, state, checks.failed)
+      }
+      return await behaviour.suspend(
+        PersonRequest.parse({
+          kind: 'stopped',
+          reason: unsettledChecks(state, { ...checks, status: checks.status }),
+        }).toJSON(),
+      )
+    },
+  }
+}
+
+/** The review state with the failed checks as feedback for the agents. */
+async function withFailedChecks(
+  input: BuildWorkflowInput,
+  state: ReviewState,
+  failed: WaitForGithubChecksResult['failed'],
+): Promise<ReviewState> {
+  const published = await input.publishFailedChecks({
+    pullRequestNumber: state.pullRequestNumber,
+    commitSha: state.commitSha,
+    cycleNumber: state.cycleNumber,
+    failed,
+  })
+  return {
+    ...state,
+    approved: false,
+    failedSha: state.commitSha,
+    githubChecks: null,
+    failedChecks: [...failed],
+    findings: [
+      ...state.findings,
+      {
+        ...published,
+        reviewer: 'GitHub checks',
+        source: 'bot',
+        file: null,
+        line: null,
+        rule: null,
+        threadId: null,
+        url: '',
+        inThread: false,
+        agreed: null,
+      },
+    ],
+  }
+}
+
+/** Brings the commits that a person made while the run waited to GitHub. */
+async function commitsOfPerson(input: BuildWorkflowInput, state: ReviewState) {
+  const { worktreePath, branch } = state
+  await input.pullBranch({ worktreePath, branch })
+  const { clean, status, hasCommit, sha, changedFiles } = await input.checkWorkCommitted({
+    worktreePath,
+    from: state.commitSha,
+  })
+  if (!clean || !hasCommit) return { clean, status, newest: {} }
+  await input.pushBranch({ worktreePath, branch })
+  return { clean, status, newest: { commitSha: sha, changedFiles: [...changedFiles] } }
+}
+
+function uncommittedWork(state: ReviewState, work: { readonly status: string }): string {
+  return `The folder ${state.worktreePath} has changes without a commit: ${work.status}. Commit them or undo them, and continue.`
+}
+
+/** Why a person has to look at the checks, and what each reply does. */
+function unsettledChecks(
+  state: ReviewState,
+  checks: WaitForGithubChecksResult & {
+    readonly status: Exclude<WaitForGithubChecksResult['status'], 'passed'>
+  },
+): string {
+  const place = `on GitHub or in the folder ${state.worktreePath}`
+  const goOn = 'Answer with any words to go on without the checks.'
+  switch (checks.status) {
+    case 'conflicts':
+      return `The pull request ${state.pullRequestUrl} has conflicts, so GitHub doesn't run its checks. Solve the conflicts ${place}. Commit there and continue. ${goOn}`
+    case 'none':
+      return `GitHub didn't start any check for the commit ${state.commitSha} of ${state.pullRequestUrl}. Continue to look again. ${goOn}`
+    case 'running':
+      return `These checks of ${state.pullRequestUrl} still run after an hour: ${checks.running.join(', ')}. Continue to wait for them again. ${goOn}`
+    case 'failed':
+      return [
+        `These checks of ${state.pullRequestUrl} still fail after the agents worked on them:`,
+        ...checks.failed.map(({ name, url }) => `- [${name}](${url})`),
+        '',
+        `Fix them ${place} and commit there, or change nothing. Continue to run them again. ${goOn}`,
+      ].join('\n')
+  }
+}
+
+/** Whether the cycle only handles the checks of GitHub. */
+function isOnlyAboutChecks(state: ReviewState): boolean {
+  return !state.cyclesReview || ReviewCycleLimit.singleton().isPassed(state.cycleNumber)
+}
+
 function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition[] {
   return [
     {
@@ -810,6 +986,7 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       retries: RETRIES_AT_A_REMOTE_CALL,
       run: async ({ data }) => {
         const state = reviewStateSchema.parse(data)
+        if (isOnlyAboutChecks(state)) return state
         const { items } = await input.collectFeedback({
           pullRequestNumber: state.pullRequestNumber,
           known: state.findings,
@@ -921,14 +1098,14 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
         if (committed.hasCommit) {
           await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
         }
-        return {
+        const pushed = {
           ...state,
           reviewedSha: state.commitSha,
           commitSha: committed.sha,
-          changedFiles: committed.changedFiles,
+          changedFiles: [...committed.changedFiles],
           feedbackCycleNumber: state.cycleNumber,
-          cycleNumber: state.cycleNumber + (reviewIsComplete(state) ? 0 : 1),
         }
+        return { ...pushed, cycleNumber: state.cycleNumber + (reviewIsComplete(pushed) ? 0 : 1) }
       },
     },
     {
@@ -1261,7 +1438,7 @@ function reviewStep(input: BuildWorkflowInput, reviewer: ReviewerName): Workflow
       const unchanged = { state, verdicts: [], findings: [], unfinished: null }
       const previous = state.reviewerStatuses[reviewer]
       const chosen = Reviewers.parse(state.reviewers).includes(Reviewer.fromName(reviewer))
-      if (!chosen || previous === 'APPROVED') return unchanged
+      if (!chosen || previous === 'APPROVED' || isOnlyAboutChecks(state)) return unchanged
       const reviewedBefore = state.reviewedSha !== '' && previous !== DID_NOT_FINISH
       const range = {
         worktreePath: state.worktreePath,
@@ -1374,8 +1551,10 @@ function clarificationOf(state: RunState): PersonAnswer | null {
   return { question: state.planQuestion, words: state.clarification, earlierWords: [] }
 }
 
+/** The review ends with a commit whose checks on GitHub are settled. */
 function reviewIsComplete(state: ReviewState): boolean {
-  return state.approved || state.limitReached
+  const reviewed = !state.cyclesReview || state.approved || state.limitReached
+  return reviewed && state.checkedSha === state.commitSha
 }
 
 /** @riviere-role domain-error */

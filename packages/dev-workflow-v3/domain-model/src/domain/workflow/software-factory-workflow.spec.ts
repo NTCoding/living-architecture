@@ -54,6 +54,7 @@ describe('SoftwareFactoryWorkflow', () => {
       'collect-verdicts',
       'publish-review-findings',
       'wait-for-coderabbit',
+      'wait-for-github-checks',
       ...FEEDBACK_STEPS,
     ])
   })
@@ -75,8 +76,13 @@ describe('SoftwareFactoryWorkflow', () => {
     expect(stepIdsOf(workflow.addressPullRequestFeedback())).toStrictEqual([
       'open-pull-request-branch',
       ...FEEDBACK_STEPS,
+      'review-cycle',
       'report-feedback',
     ])
+  })
+
+  it('loops over the review cycle until the addressed feedback passes its checks', () => {
+    expect(workflow.addressPullRequestFeedback().loopedStep()?.id()).toBe('review-cycle')
   })
 
   it('takes the reviews in one turn, each only when it is chosen', () => {

@@ -12,6 +12,7 @@ const review = {
   unfinishedReviews: [],
   coderabbitStatus: 'reviewed',
   coderabbitReason: null,
+  githubChecks: 'passed',
   openThreads: [],
   changesRequestedBy: [],
 } as const
@@ -45,6 +46,17 @@ describe('ReportReview', () => {
     [false, 'The review cycle limit was reached.'],
   ])('shows how the cycles ended when approved is %s', async (approved, expected) => {
     expect(await reportFor({ approved })).toContain(`Review cycles run: 2\n${expected}`)
+  })
+
+  it('leaves out the cycles that only handled the checks of GitHub', async () => {
+    expect(await reportFor({ cycleNumber: 5 })).toContain('Review cycles run: 3\n')
+  })
+
+  it.each([
+    ['passed', 'All checks on GitHub passed.'],
+    ['left-out', 'Not all checks on GitHub passed. A person decided to go on without them.'],
+  ] as const)('shows that the checks on GitHub are %s', async (githubChecks, expected) => {
+    expect(await reportFor({ githubChecks })).toContain(expected)
   })
 
   it.each([

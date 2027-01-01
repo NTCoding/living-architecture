@@ -1,5 +1,7 @@
 import type {
   ExecutionRunSummary,
+  GithubChecks,
+  GithubChecksStatus,
   ReviewerVerdict,
   ReviewerVerdictStatus,
   StepTiming,
@@ -46,6 +48,15 @@ function resolveVerdictTone(verdict: ReviewerVerdict): SignalTone {
     return 'amber'
   }
   return 'neutral'
+}
+
+const CHECKS_SIGNALS: Readonly<
+  Record<GithubChecksStatus, { readonly mark: string; readonly tone: SignalTone }>
+> = {
+  waiting: { mark: '…', tone: 'amber' },
+  passed: { mark: '✓', tone: 'teal' },
+  failed: { mark: '!', tone: 'crimson' },
+  'left-out': { mark: '·', tone: 'neutral' },
 }
 
 function RunGanttTimeline({
@@ -127,6 +138,32 @@ function RunVerdictsStrip({
         ))}
       </ul>
     </div>
+  )
+}
+
+function GithubChecksStrip({ checks }: Readonly<{ readonly checks: GithubChecks }>): ReactElement {
+  const { mark, tone } = CHECKS_SIGNALS[checks.status]
+  return (
+    <section
+      aria-label="Checks on GitHub"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--cad-line-soft)] pt-3"
+    >
+      <StatusSignal label={`GITHUB CHECKS ${mark}`} tone={tone} />
+      {checks.status === 'left-out' ? (
+        <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">(not all passed)</span>
+      ) : null}
+      {checks.failed.map(({ name, url }) => (
+        <a
+          key={name}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="font-mono text-[10.5px] text-[var(--cad-blue-ink)] no-underline hover:underline"
+        >
+          {name} ↗
+        </a>
+      ))}
+    </section>
   )
 }
 
@@ -281,6 +318,7 @@ export function RunDetailsPage(): ReactElement {
             />
           )}
           <RunVerdictsStrip verdicts={run.verdicts} />
+          {run.githubChecks === undefined ? null : <GithubChecksStrip checks={run.githubChecks} />}
         </div>
       </GlassPanel>
 

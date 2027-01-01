@@ -6,6 +6,7 @@ import {
   type ExecutionRunSummary,
   type ExecutionStepName,
   type ExecutionStepStatus,
+  type GithubChecks,
   type ReviewerVerdict,
   type RunSettings,
   type RunWait,
@@ -40,6 +41,7 @@ interface RunRecording {
   /** In the order in which they started. */
   readonly recordedSteps: readonly RecordedWorkflowStep[]
   readonly reviews: readonly RecordedReview[]
+  readonly githubChecks?: GithubChecks | undefined
   readonly waitsFor?: RunWait | undefined
   readonly failureReason?: string | undefined
   readonly settings?: RunSettings | undefined
@@ -101,7 +103,7 @@ export class ExecutionRun {
 
   toSummary(): ExecutionRunSummary {
     const steps = this.steps()
-    const { runId, issueNumber, updatedAt, settings, pullRequest } = this.recording
+    const { runId, issueNumber, updatedAt, settings, pullRequest, githubChecks } = this.recording
     const waitsFor = this.waitsFor()
     const failureReason = this.failureReason()
     return {
@@ -119,6 +121,7 @@ export class ExecutionRun {
       ...(settings === undefined ? {} : { settings }),
       steps,
       verdicts: this.verdicts(),
+      ...(githubChecks === undefined ? {} : { githubChecks }),
       updatedAt,
     }
   }
@@ -171,8 +174,9 @@ export class ExecutionRun {
     recorded: readonly RecordedWorkflowStep[],
   ): ExecutionStepStatus {
     const isLatest = this.recording.recordedSteps.at(-1)?.isPartOf(executionStep) === true
-    if (isLatest && this.status() === 'suspended') {
-      return 'suspended'
+    const status = this.status()
+    if (isLatest && (status === 'suspended' || status === 'failed')) {
+      return status
     }
     return recorded.every((step) => step.hasEnded()) ? 'completed' : 'running'
   }

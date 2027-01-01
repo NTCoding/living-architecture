@@ -221,6 +221,7 @@ async function review(
       endedAt: new Date(),
       results: EVERYBODY_APPROVES,
       codeRabbitStatus: 'reviewed',
+      githubChecks: 'passed',
     })
   })
   options.print(`Every reviewer approved pull request ${String(pullRequestNumber)}.`)

@@ -24,9 +24,10 @@ The run has these steps:
 4. The implementer writes the code and commits the work.
 5. The run pushes the branch and opens a pull request.
 6. The reviewers review the pull request. CodeRabbit reviews the same commit.
-7. The implementer proposes a response to every piece of feedback. You approve the responses or describe what has to change.
-8. The implementer makes the approved changes. The run pushes them and replies to the feedback. Then it resolves the threads.
-9. Steps 6 to 8 repeat until every reviewer approves. There are at most 3 review cycles.
+7. The run waits for the checks on GitHub. A failed check is feedback too.
+8. The implementer proposes a response to every piece of feedback. You approve the responses or describe what has to change.
+9. The implementer makes the approved changes. The run pushes them and replies to the feedback. Then it resolves the threads.
+10. Steps 6 to 9 repeat until every reviewer approves and every check on GitHub passes. There are at most 3 review cycles.
 
 | Option | Effect |
 | --- | --- |
@@ -66,6 +67,25 @@ CodeRabbit sometimes skips a pull request because of its rate limit or the size 
 
 The run waits for you if CodeRabbit is still silent after 30 minutes. `resume` without a reply waits for another 30 minutes. `resume --answer "Go on without it."` continues without the review.
 
+### What a run does with the checks on GitHub
+
+The run waits until every check of the newest commit has finished. This takes an hour at most.
+
+If a check fails, the run lists it in a comment on the pull request. The implementer gets the end of its log and fixes the cause. Then the run waits for the checks of the new commit.
+
+If the implementer didn't change anything, the run starts the failed checks again once. The cause can be a service that was down for a moment.
+
+After the last review cycle the implementer gets up to 3 more cycles for the checks alone. Nobody reviews the change again in these cycles.
+
+The run waits for you in these cases:
+
+- A check still fails after the implementer worked on it.
+- A check is still running after an hour.
+- GitHub didn't start any check in the first 5 minutes.
+- The pull request has conflicts with the default branch. GitHub doesn't run its checks then.
+
+You can fix the cause yourself. Commit it on the branch on GitHub or in the worktree of the run. `resume` without a reply takes your commits and looks at the checks again. `resume --answer "Go on without them."` continues without the checks. The report at the end then shows that not all checks passed.
+
 ## When a run waits for you
 
 A run can wait for these things:
@@ -75,6 +95,7 @@ A run can wait for these things:
 - an answer to the question of an agent
 - a decision about an agent that stopped before its work was done
 - a decision about CodeRabbit when it's silent
+- a decision about the checks on GitHub when the implementer can't fix them
 
 You can reply in the terminal. Type `approve` or describe what has to change. Press Enter to leave the run waiting. You also see a desktop notification on macOS.
 
@@ -89,7 +110,7 @@ pnpm factory resume 600 --answer "Use the existing port."
 pnpm factory resume 600
 ```
 
-`status` lists the runs that wait. `chat` shows what the run waits for. Then you can reply in the terminal. `resume` without a reply only continues an agent that stopped or a run whose process is gone.
+`status` lists the runs that wait. `chat` shows what the run waits for. Then you can reply in the terminal. `resume` without a reply only continues a run that stopped or a run whose process is gone.
 
 Use the number of the issue for a run that builds an issue. Use the number of the pull request for a run that reviews a pull request or addresses the feedback on it.
 
@@ -135,7 +156,7 @@ pnpm factory address-feedback 612 --model <model> --observer-model <model> --thi
 
 - `list-review-threads` lists the unresolved threads. It doesn't change anything.
 - `review-pull-request` runs the reviewers once. It posts the findings on the pull request. `task-check` only runs when an issue is linked.
-- `address-feedback` proposes a response to all the open feedback. You approve the responses before anything is posted. `--no-approvals` skips the approval.
+- `address-feedback` proposes a response to all the open feedback. You approve the responses before anything is posted. `--no-approvals` skips the approval. Then it waits for the checks on GitHub. The implementer fixes the ones that fail.
 
 `address-feedback` works in its own worktree at the newest commit of the branch on GitHub. You can have the same branch checked out. The command shows a notice if your checkout has changes that aren't on GitHub. It never forces a push. If somebody pushed to the branch in the meantime, the run fails with an explanation.
 
@@ -149,6 +170,7 @@ pnpm factory address-feedback 612 --model <model> --observer-model <model> --thi
 
 - the findings of the reviewers
 - the unresolved threads of CodeRabbit
+- the checks that failed on GitHub
 - the unresolved threads of people
 - the text of a review that requests changes
 

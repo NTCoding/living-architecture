@@ -69,7 +69,7 @@ function resolveStepTone(step: StepTiming): SignalTone {
   if (step.status === 'suspended') {
     return 'amber'
   }
-  if (step.isAnomaly) {
+  if (step.isAnomaly || step.status === 'failed') {
     return 'crimson'
   }
   if (step.status === 'running') {

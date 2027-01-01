@@ -169,6 +169,7 @@ function seedReview(database: DatabaseSync, run: ExecutionRunSummary, runId: str
         ]),
     ),
     codeRabbitStatus: codeRabbit?.status === 'waiting' ? undefined : 'reviewed',
+    githubChecks: run.githubChecks?.status === 'passed' ? 'passed' : undefined,
   })
 }
 

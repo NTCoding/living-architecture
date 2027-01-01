@@ -178,6 +178,38 @@ describe('RunDetailsPage', () => {
     expect(await screen.findByTestId('run-details-511')).toBeInTheDocument()
   })
 
+  it.each([
+    ['waiting', 'GITHUB CHECKS …'],
+    ['passed', 'GITHUB CHECKS ✓'],
+    ['failed', 'GITHUB CHECKS !'],
+    ['left-out', '(not all passed)'],
+  ] as const)('shows that the checks on GitHub are %s', async (status, text) => {
+    const client = clientWithRun({ githubChecks: { status, failed: [] } })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+
+    const checks = await screen.findByRole('region', { name: 'Checks on GitHub' })
+    expect(within(checks).getByText(text)).toBeInTheDocument()
+  })
+
+  it('links to the page of a check that failed', async () => {
+    const url = 'https://github.test/checks/main'
+    const client = clientWithRun({
+      githubChecks: { status: 'failed', failed: [{ name: 'main', url }] },
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+
+    expect(await screen.findByRole('link', { name: 'main ↗' })).toHaveAttribute('href', url)
+  })
+
+  it('leaves the checks on GitHub out until the run looked at them', async () => {
+    render(<FactoryApp client={clientWithRun({})} initialEntries={['/in-progress/issue-511']} />)
+
+    await screen.findByTestId('run-details-511')
+    expect(screen.queryByRole('region', { name: 'Checks on GitHub' })).toBeNull()
+  })
+
   it('leaves the reviewers line out while no reviewer has looked at the run', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 

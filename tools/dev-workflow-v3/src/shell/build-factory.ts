@@ -19,6 +19,7 @@ import { OpenPullRequestBranch } from '@living-architecture/dev-workflow-v3-use-
 import { OpenPullRequestForReview } from '@living-architecture/dev-workflow-v3-use-cases/commands/open-pull-request-for-review'
 import { PrepareBranch } from '@living-architecture/dev-workflow-v3-use-cases/commands/prepare-branch'
 import { ProposeResponses } from '@living-architecture/dev-workflow-v3-use-cases/commands/propose-responses'
+import { PublishFailedChecks } from '@living-architecture/dev-workflow-v3-use-cases/commands/publish-failed-checks'
 import { PublishPlan } from '@living-architecture/dev-workflow-v3-use-cases/commands/publish-plan'
 import { PublishReviewFindings } from '@living-architecture/dev-workflow-v3-use-cases/commands/publish-review-findings'
 import { PushBranch } from '@living-architecture/dev-workflow-v3-use-cases/commands/push-branch'
@@ -29,6 +30,7 @@ import { ReviewChange } from '@living-architecture/dev-workflow-v3-use-cases/com
 import { RunAgent } from '@living-architecture/dev-workflow-v3-use-cases/commands/run-agent'
 import { StartReview } from '@living-architecture/dev-workflow-v3-use-cases/commands/start-review'
 import { WaitForCodeRabbit } from '@living-architecture/dev-workflow-v3-use-cases/commands/wait-for-code-rabbit'
+import { WaitForGithubChecks } from '@living-architecture/dev-workflow-v3-use-cases/commands/wait-for-github-checks'
 import { checkWorkCommittedWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/check-work-committed'
 import { installDependenciesWithPnpm } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/install-dependencies'
 import { prepareWorktreeWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/prepare-worktree'
@@ -49,6 +51,7 @@ import {
   findGitMergeBase,
   readGitChangedFiles,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/diff'
+import { pullGitBranch } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/pull'
 import { requireGitCommitOnRemote } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/push'
 import { takeGitFiles } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/take-files'
 import {
@@ -56,6 +59,11 @@ import {
   addGitPullRequestWorktree,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
 import { readGitWorktreeState } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree-state'
+import {
+  readGithubCheckLog,
+  readGithubPullRequestChecks,
+  rerunGithubFailedJobs,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/check'
 import { readGithubCommitStatuses } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/commit-status'
 import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
 import {
@@ -136,6 +144,9 @@ export async function buildFactory(workingDirectory: string) {
   }
   const resolveReviewThread = async ({ threadId }: { readonly threadId: string }) =>
     await resolveGithubReviewThread(runCommand, { workingDirectory, threadId })
+
+  const wait = async (seconds: number): Promise<void> =>
+    await new Promise((resolve) => setTimeout(resolve, seconds * SECONDS))
 
   const built = await new BuildWorkflow().execute({
     loadIssue: async (issueNumber) =>
@@ -238,8 +249,24 @@ export async function buildFactory(workingDirectory: string) {
             pullRequestNumber,
             body: '[dev-workflow-v3] @coderabbitai review',
           }),
-        wait: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * SECONDS)),
+        wait,
       }).execute(request),
+    waitForGithubChecks: async (request) =>
+      await new WaitForGithubChecks({
+        readChecks: async (commit) =>
+          await readGithubPullRequestChecks(runCommand, { workingDirectory, ...commit }),
+        runFailedChecksAgain: async (urls) =>
+          await rerunGithubFailedJobs(runCommand, { workingDirectory, urls }),
+        wait,
+      }).execute(request),
+    publishFailedChecks: async (request) =>
+      await new PublishFailedChecks({
+        readLog: async (failure) =>
+          await readGithubCheckLog(runCommand, { workingDirectory, ...failure }),
+        commentOnPullRequest,
+        readConversation,
+      }).execute(request),
+    pullBranch: async (request) => await pullGitBranch(runCommand, request),
     collectFeedback: async (request) =>
       await new CollectFeedback(readConversation).execute(request),
     resolveReviewThread,

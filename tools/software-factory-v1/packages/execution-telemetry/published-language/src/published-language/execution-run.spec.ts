@@ -47,6 +47,28 @@ describe('parseExecutionRunSummary', () => {
     expect(parsed.success).toBe(true)
   })
 
+  it('accepts a run with the checks that failed on GitHub', () => {
+    const githubChecks = {
+      status: 'failed',
+      failed: [{ name: 'main', url: 'https://github.test/checks/main' }],
+    } as const
+
+    expect(
+      parseExecutionRunSummary({
+        runId: 'run-409',
+        issueNumber: 409,
+        status: 'running',
+        boardColumn: 'ai-review',
+        totalDurationSeconds: 2622,
+        hasAnomaly: false,
+        steps: [],
+        verdicts: [],
+        githubChecks,
+        updatedAt: '2026-11-28T11:30:00.000Z',
+      }),
+    ).toMatchObject({ success: true, data: { githubChecks } })
+  })
+
   it('accepts a suspended run with what it waits for', () => {
     const waitsFor = {
       kind: 'plan',

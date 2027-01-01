@@ -21,6 +21,7 @@ export const finishedState = {
   reviewerStatuses: { 'code-review': 'APPROVED' },
   limitReached: false,
   coderabbitStatus: 'reviewed' as const,
+  githubChecks: 'passed' as const,
   openThreads: [],
   changesRequestedBy: [],
 }

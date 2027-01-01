@@ -31,7 +31,8 @@ import { usePlanningDraft, type SavePlanningDraft } from './use-planning-draft'
 
 type TipTapEditor = NonNullable<ReturnType<typeof useEditor>>
 
-const CHIP_GAP_BELOW_SELECTION = 4
+/** Keeps the button out of the selected line, or the third click of a triple click lands on it. */
+const CHIP_GAP_BELOW_SELECTION = 6
 const CHIP_SELECTOR = '[data-passage-comment-chip]'
 
 /** @riviere-role ui-component */

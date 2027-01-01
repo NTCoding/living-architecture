@@ -143,6 +143,7 @@ describe('buildGanttSegments', () => {
       durationSeconds: 60,
       tone: 'amber',
     },
+    { situation: 'failed step', status: 'failed', durationSeconds: 60, tone: 'crimson' },
     { situation: 'pending step', status: 'pending', durationSeconds: 0, tone: 'neutral' },
   ] as const)('gives a $situation the tone $tone', ({ status, durationSeconds, tone }) => {
     const segments = buildGanttSegments([

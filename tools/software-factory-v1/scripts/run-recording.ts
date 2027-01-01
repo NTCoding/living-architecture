@@ -174,6 +174,8 @@ export function recordReviewCycle(
     readonly results: ReviewerResults
     /** Undefined while CodeRabbit still reviews. */
     readonly codeRabbitStatus: string | undefined
+    /** Undefined while GitHub still checks the pull request, or before that. */
+    readonly githubChecks?: 'passed' | undefined
   },
 ): void {
   const { startedAt, endedAt } = cycle
@@ -200,6 +202,16 @@ export function recordReviewCycle(
           ? {}
           : { output: { coderabbitStatus: cycle.codeRabbitStatus } }),
       },
+      ...(cycle.githubChecks === undefined
+        ? []
+        : [
+            {
+              name: 'wait-for-github-checks',
+              startedAt,
+              endedAt,
+              output: { githubChecks: cycle.githubChecks, failedChecks: [] },
+            },
+          ]),
     ],
   })
 }

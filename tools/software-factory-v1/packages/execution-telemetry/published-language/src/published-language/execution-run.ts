@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { EXECUTION_STEP_NAMES, EXECUTION_STEP_STATUSES, type StepTiming } from './execution-step'
+import { GITHUB_CHECKS_STATUSES, type GithubChecks } from './github-checks'
 import { REVIEWER_NAMES, REVIEWER_VERDICT_STATUSES, type ReviewerVerdict } from './reviewer-verdict'
 import { THINKING_LEVELS, type RunSettings } from './run-settings'
 import { RUN_REPLY_KINDS, RUN_WAIT_KINDS, type RunWait } from './run-wait'
@@ -50,6 +51,8 @@ export interface ExecutionRunSummary {
   readonly settings?: RunSettings | undefined
   readonly steps: readonly StepTiming[]
   readonly verdicts: readonly ReviewerVerdict[]
+  /** Missing until the run has a pull request that GitHub checks. */
+  readonly githubChecks?: GithubChecks | undefined
   readonly updatedAt: string
 }
 
@@ -101,6 +104,12 @@ const executionRunSummarySchema = z.object({
       detail: z.string().optional(),
     }),
   ),
+  githubChecks: z
+    .object({
+      status: z.enum(GITHUB_CHECKS_STATUSES),
+      failed: z.array(z.object({ name: z.string().min(1), url: z.string() })),
+    })
+    .optional(),
   updatedAt: z.string().min(1),
 })
 

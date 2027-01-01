@@ -73,7 +73,7 @@ export class RunId {
 
   /** The ids of every review cycle this run can have. */
   reviewCycles(): readonly string[] {
-    return Array.from({ length: ReviewCycleLimit.singleton().maximum }, (_, index) =>
+    return Array.from({ length: ReviewCycleLimit.singleton().lastCycle() }, (_, index) =>
       this.ofReviewCycle(index + 1),
     )
   }

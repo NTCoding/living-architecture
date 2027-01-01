@@ -10,6 +10,7 @@ const finished: Finished = {
   reviewerStatuses: { 'code-review': 'APPROVED', 'bug-scanner': 'OPEN_FEEDBACK' },
   limitReached: false,
   coderabbitStatus: 'reviewed',
+  githubChecks: 'passed',
   openThreads: [],
   changesRequestedBy: [],
 }
@@ -99,6 +100,23 @@ describe('formatFollowedRun', () => {
       ['skipped', 'The report on GitHub shows its reason'],
     ] as const)('explains a CodeRabbit status of %s', (coderabbitStatus, explanation) => {
       expect(shown({ ...finished, coderabbitStatus }).text).toContain(explanation)
+    })
+
+    it.each(['start-implementation', 'address-pull-request-feedback'] as const)(
+      'says after %s that the checks on GitHub passed',
+      (workflow) => {
+        expect(shown(finished, workflow).text).toContain('All checks on GitHub passed.')
+      },
+    )
+
+    it('admits that the person went on without the checks', () => {
+      expect(shown({ ...finished, githubChecks: 'left-out' }).text).toContain(
+        'Not all checks on GitHub passed. You decided to go on without them.',
+      )
+    })
+
+    it('leaves the checks out when nobody waited for them', () => {
+      expect(shown({ ...finished, githubChecks: null }).text).not.toContain('checks on GitHub')
     })
 
     it('leaves CodeRabbit out when it reviewed', () => {

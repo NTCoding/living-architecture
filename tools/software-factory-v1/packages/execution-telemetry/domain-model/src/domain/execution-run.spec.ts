@@ -147,6 +147,18 @@ describe('ExecutionRun', () => {
       expect(run.steps().map((step) => step.status)).toStrictEqual(['running'])
     })
 
+    it('fails the step in which the run failed', () => {
+      const run = runWith({
+        status: 'failed',
+        recordedSteps: [endedStep('load-issue'), endedStep('implement')],
+      })
+
+      expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
+        'setup: completed',
+        'implement: failed',
+      ])
+    })
+
     it('suspends only the newest execution step of a suspended run', () => {
       const run = runWith({
         status: 'suspended',
@@ -183,6 +195,15 @@ describe('ExecutionRun', () => {
   })
 
   describe('toSummary', () => {
+    it('contains the checks on GitHub once the run looked at them', () => {
+      const githubChecks = {
+        status: 'failed',
+        failed: [{ name: 'main', url: 'https://github.test/checks/main' }],
+      } as const
+
+      expect(runWith({ githubChecks }).toSummary().githubChecks).toStrictEqual(githubChecks)
+    })
+
     it('contains the total duration of all execution steps', () => {
       const run = runWith({
         status: 'completed',

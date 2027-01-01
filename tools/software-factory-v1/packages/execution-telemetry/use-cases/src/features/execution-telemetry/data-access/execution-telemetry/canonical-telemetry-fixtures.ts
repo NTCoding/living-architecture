@@ -238,6 +238,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         { reviewer: 'task-check', status: 'passed' },
         { reviewer: 'coderabbit', status: 'passed' },
       ],
+      githubChecks: { status: 'passed', failed: [] },
       updatedAt: '2026-11-28T10:50:00.000Z',
     },
     {

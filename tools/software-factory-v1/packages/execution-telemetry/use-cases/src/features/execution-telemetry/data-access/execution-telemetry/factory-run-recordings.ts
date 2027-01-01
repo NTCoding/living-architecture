@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { RecordedReview } from '@software-factory/execution-telemetry-domain-model'
+import type { GithubChecks } from '@software-factory/execution-telemetry-published-language'
 import type { MastraSqliteClient } from '../../../../infra/external-clients/mastra-sqlite/mastra-sqlite-client'
 import type {
   MastraWorkflowRunRecord,
@@ -13,6 +14,7 @@ const FEEDBACK_WORKFLOW = 'address-pull-request-feedback'
 
 const PULL_REQUEST_STEP = 'open-pull-request'
 const VERDICTS_STEP = 'collect-verdicts'
+const GITHUB_CHECKS_STEP = 'wait-for-github-checks'
 const REVIEWER_STEPS = [
   'architecture-review',
   'code-review',
@@ -33,6 +35,11 @@ const verdictsSchema = z.object({ reviewerStatuses: z.record(z.string(), z.strin
 const unfinishedReviewSchema = z.object({ unfinished: z.object({ reason: z.string().min(1) }) })
 
 const codeRabbitSchema = z.object({ coderabbitStatus: z.string().min(1) })
+
+const githubChecksSchema = z.object({
+  githubChecks: z.enum(['passed', 'left-out']).nullable(),
+  failedChecks: z.array(z.object({ name: z.string().min(1), url: z.string() })),
+})
 
 /** @riviere-role data-access-model */
 export type OpenedPullRequest = z.infer<typeof pullRequestSchema>
@@ -83,8 +90,11 @@ export class FactoryRunRecordings {
     return pullRequestSchema.safeParse(opened?.output).data
   }
 
-  /** The reviewers of the newest review in the run. */
+  /** The reviewers of the newest review in the run. A run that addresses feedback has none. */
   reviewsOf(run: MastraWorkflowRunRecord): readonly RecordedReview[] {
+    if (run.workflowName === FEEDBACK_WORKFLOW) {
+      return []
+    }
     const review = run.workflowName === REVIEW_WORKFLOW ? run : this.reviewCyclesOf(run).at(0)
     if (review === undefined) {
       return []
@@ -102,6 +112,20 @@ export class FactoryRunRecordings {
           reasonItStopped: unfinishedReviewSchema.safeParse(output).data?.unfinished.reason,
         }),
       )
+  }
+
+  /** What the run saw of the checks on GitHub, or undefined when it didn't look yet. */
+  githubChecksOf(run: MastraWorkflowRunRecord): GithubChecks | undefined {
+    const [cycle] = this.reviewCyclesOf(run)
+    const [step] =
+      cycle === undefined ? [] : this.client.listStepOutputs(cycle, [GITHUB_CHECKS_STEP])
+    if (step === undefined) {
+      return undefined
+    }
+    const seen = githubChecksSchema.safeParse(step.output).data
+    return seen === undefined
+      ? { status: 'waiting', failed: [] }
+      : { status: seen.githubChecks ?? 'failed', failed: seen.failedChecks }
   }
 
   private reviewCyclesOf(run: MastraWorkflowRunRecord): readonly MastraWorkflowRunRecord[] {

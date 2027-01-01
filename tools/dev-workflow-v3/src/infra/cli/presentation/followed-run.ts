@@ -14,6 +14,8 @@ type FinishedView = {
   readonly reviewerStatuses: Readonly<Record<string, string>>
   readonly limitReached: boolean
   readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'skipped' | 'not-reviewed'
+  /** Null when nobody waited for the checks on GitHub. */
+  readonly githubChecks: 'passed' | 'left-out' | null
   readonly openThreads: readonly string[]
   readonly changesRequestedBy: readonly string[]
 }
@@ -81,6 +83,7 @@ function outcomeOf(run: FollowedRunView, finished: FinishedView): readonly strin
         ...(finished.limitReached
           ? ['The review cycle limit was reached before every reviewer approved.']
           : []),
+        ...checksOf(finished),
         ...codeRabbitOf(finished),
       ]
     case 'review-pull-request':
@@ -88,7 +91,18 @@ function outcomeOf(run: FollowedRunView, finished: FinishedView): readonly strin
         ([reviewer, status]) => `${reviewer}: ${status}`,
       )
     case 'address-pull-request-feedback':
-      return ['All the open feedback has a response.']
+      return ['All the open feedback has a response.', ...checksOf(finished)]
+  }
+}
+
+function checksOf(finished: FinishedView): readonly string[] {
+  switch (finished.githubChecks) {
+    case null:
+      return []
+    case 'passed':
+      return ['All checks on GitHub passed.']
+    case 'left-out':
+      return ['Not all checks on GitHub passed. You decided to go on without them.']
   }
 }
 

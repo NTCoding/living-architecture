@@ -60,7 +60,7 @@ describe('FollowRun', () => {
 
     expect(around.start).toHaveBeenCalledWith(
       expect.objectContaining({
-        reviewCycleRunIds: ['issue-600-review-1', 'issue-600-review-2', 'issue-600-review-3'],
+        reviewCycleRunIds: [1, 2, 3, 4, 5, 6].map((cycle) => `issue-600-review-${String(cycle)}`),
       }),
       expect.anything(),
     )

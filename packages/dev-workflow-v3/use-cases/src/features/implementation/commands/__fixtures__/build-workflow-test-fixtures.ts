@@ -11,6 +11,7 @@ import { DraftPlan } from '../draft-plan'
 import { DraftPullRequest } from '../draft-pull-request'
 import { ImplementPlan } from '../implement-plan'
 import { ProposeResponses } from '../propose-responses'
+import { PublishFailedChecks } from '../publish-failed-checks'
 import { PublishPlan } from '../publish-plan'
 import { PublishReviewFindings } from '../publish-review-findings'
 import { RecordApprovedResponses } from '../record-approved-responses'
@@ -20,6 +21,7 @@ import { RunAgent } from '../run-agent'
 import type { AgentGenerationInput, AgentGenerationResult } from '../run-agent'
 import { StartReview } from '../start-review'
 import { WaitForCodeRabbit } from '../wait-for-code-rabbit'
+import { WaitForGithubChecks } from '../wait-for-github-checks'
 import {
   committedWork,
   finishedWork,
@@ -42,6 +44,7 @@ export type World = Pick<
   | 'readRepoGuidance'
   | 'checkWorkCommitted'
   | 'pushBranch'
+  | 'pullBranch'
   | 'requireCommitOnGithub'
   | 'openPullRequest'
   | 'findMergeBase'
@@ -66,6 +69,8 @@ export type World = Pick<
     readonly commentId: number
     readonly body: string
   }) => Promise<void>
+  readonly readChecks: (commit: { readonly commitSha: string }) => Promise<unknown>
+  readonly runFailedChecksAgain: (urls: readonly string[]) => Promise<void>
   readonly readPullRequestBody: () => Promise<string>
   readonly replacePullRequestBody: (request: {
     readonly pullRequestNumber: number
@@ -160,6 +165,21 @@ export const openedPullRequest = {
   linkedIssues: [{ number: 455, title: 'Add a review cycle', body: 'The problem.' }],
 }
 
+/** The checks of a pull request by their names. */
+export function githubChecks(
+  states: Readonly<Record<string, 'running' | 'passed' | 'failed'>>,
+  hasConflicts = false,
+) {
+  return {
+    hasConflicts,
+    checks: Object.entries(states).map(([name, state]) => ({
+      name,
+      state,
+      url: `https://github.test/checks/${name}`,
+    })),
+  }
+}
+
 function world(overrides: Partial<World>): World {
   return {
     loadIssue: async () => ({ title: 'Add a review cycle', body: 'The problem.' }),
@@ -176,11 +196,14 @@ function world(overrides: Partial<World>): World {
     publishReviewFinding: async ({ comment }) => ({ commentId: comment.line }),
     checkWorkCommitted: async () => committedWork,
     pushBranch: async () => undefined,
+    pullBranch: async () => undefined,
     requireCommitOnGithub: async () => undefined,
     openPullRequest: async () => ({ number: 549, url: 'https://github.test/pull/549' }),
     findMergeBase: async () => 'the-merge-base',
     readPullRequestDiff: async () => ({ change: { kind: 'whole', diff: 'diff --git a/x b/x' } }),
     readConversation: async () => conversation(),
+    readChecks: async () => githubChecks({ main: 'passed' }),
+    runFailedChecksAgain: async () => undefined,
     commentOnIssue: async () => ({ commentId: 7000, createdAt: '2026-10-18T10:00:00Z' }),
     commentOnPullRequest: async () => ({ commentId: 7001 }),
     replyToReviewComment: async () => undefined,
@@ -239,6 +262,18 @@ function inputFor(around: World): BuildWorkflowInput {
         askForReview: async (pullRequestNumber) =>
           await commentOnPullRequest({ pullRequestNumber, body: 'Please review.' }),
         wait: async () => undefined,
+      }).execute(request),
+    waitForGithubChecks: async (request) =>
+      await new WaitForGithubChecks({
+        readChecks: around.readChecks,
+        runFailedChecksAgain: around.runFailedChecksAgain,
+        wait: async () => undefined,
+      }).execute(request),
+    publishFailedChecks: async (request) =>
+      await new PublishFailedChecks({
+        readLog: async ({ check }) => `The reason why ${check.name} failed.`,
+        commentOnPullRequest,
+        readConversation: around.readConversation,
       }).execute(request),
     collectFeedback: async (request) =>
       await new CollectFeedback(around.readConversation).execute(request),

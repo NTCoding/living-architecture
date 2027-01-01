@@ -1,12 +1,17 @@
 import { Editor } from '@tiptap/react'
+import { onTestFinished } from 'vitest'
 import { planningEditorExtensions } from '../planning-editor-extensions'
 import { loadPlanningMarkdown } from '../planning-markdown'
 
 export function openEditor(markdown: string): Editor {
-  return new Editor({
+  const editor = new Editor({
     extensions: planningEditorExtensions(),
     content: loadPlanningMarkdown(markdown).content,
   })
+  onTestFinished(() => {
+    editor.destroy()
+  })
+  return editor
 }
 
 export function writeAfter(markdown: string, edit: (editor: Editor) => void): string {

@@ -20,13 +20,26 @@ Every working copy of this repository has its own factory state in `<workingDire
 | Workflow | Command that starts it |
 | --- | --- |
 | `start-implementation` | `pnpm factory start-implementation` |
-| `review-cycle` | None. `start-implementation` runs it once per review cycle. |
+| `review-cycle` | None. `start-implementation` and `address-pull-request-feedback` run it once per cycle. |
 | `review-pull-request` | `pnpm factory review-pull-request` |
 | `address-pull-request-feedback` | `pnpm factory address-feedback` |
 
 The last 2 workflows reuse the steps of the review cycle.
 
 The id of a run is `issue-<number>` or `pull-request-<number>`. A second attempt ends with `-2`. A review cycle adds `-review-<cycle>` to the id of the run it belongs to.
+
+## The checks on GitHub
+
+The step `wait-for-github-checks` waits for the checks of the newest commit. The loop over the review cycle only ends when they passed or when a person went on without them.
+
+A failed check becomes feedback for the implementer, like a review comment. `PublishFailedChecks` lists the failed checks in one comment on the pull request. `CheckFailure` takes the part of the log that the implementer needs.
+
+Some cycles only handle the checks. The reviewers and CodeRabbit don't review in such a cycle:
+
+- the cycles after the third one
+- every cycle of `address-pull-request-feedback`
+
+`ReviewCycleLimit` contains both limits.
 
 ## Waiting for a person
 
@@ -68,6 +81,7 @@ The column `snapshot` is binary JSON. Read it with `json(snapshot)`.
 | `suspendedPaths` | The key is the id of the step that waits. |
 | `context.<step>.suspendPayload` | What the run waits for. `kind` is `plan`, `responses`, `question` or `stopped`. `text` is Markdown. `replies` lists the replies that fit. `version` changes when the request changes. |
 | `context.open-pull-request.output` | `pullRequestNumber` and `pullRequestUrl` as soon as the pull request is open |
+| `context.wait-for-github-checks.output` in a `review-cycle` | `githubChecks` is `passed`, `left-out` or `null`. `failedChecks` contains a link to every failed check. |
 | `result` | `pullRequestNumber` and `pullRequestUrl` of a run that finished |
 
 The text can contain comments that strangers wrote on GitHub. Never render it as raw HTML.

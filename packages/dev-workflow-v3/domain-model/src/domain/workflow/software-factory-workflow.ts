@@ -58,7 +58,12 @@ export class SoftwareFactoryWorkflow {
       }),
       WorkflowPlan.parse({
         id: 'review-cycle',
-        steps: [...REVIEWS, { id: 'wait-for-coderabbit' }, ...FEEDBACK],
+        steps: [
+          ...REVIEWS,
+          { id: 'wait-for-coderabbit' },
+          { id: 'wait-for-github-checks' },
+          ...FEEDBACK,
+        ],
       }),
       WorkflowPlan.parse({
         id: 'review-pull-request',
@@ -66,7 +71,12 @@ export class SoftwareFactoryWorkflow {
       }),
       WorkflowPlan.parse({
         id: 'address-pull-request-feedback',
-        steps: [{ id: 'open-pull-request-branch' }, ...FEEDBACK, { id: 'report-feedback' }],
+        steps: [
+          { id: 'open-pull-request-branch' },
+          ...FEEDBACK,
+          { id: 'review-cycle', looped: true },
+          { id: 'report-feedback' },
+        ],
       }),
     )
   }

@@ -11,7 +11,8 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { generated } from './__fixtures__/agent-test-fixtures'
+import type { World } from './__fixtures__/build-workflow-test-fixtures'
+import { committedWork, generated } from './__fixtures__/agent-test-fixtures'
 import {
   conversation,
   reviewThread,
@@ -130,10 +131,17 @@ describe('the review of a pull request without a run', () => {
 })
 
 describe('the feedback on a pull request without a run', () => {
+  const withOneNewCommit: World['checkWorkCommitted'] = async ({ from }) => ({
+    ...committedWork,
+    hasCommit: from !== 'bbb222',
+    sha: 'bbb222',
+  })
+
   it('is addressed before the thread is resolved', async () => {
     const { written, world } = recordedWorld()
     await startedOnPullRequest('address-pull-request-feedback', {
       ...world,
+      checkWorkCommitted: withOneNewCommit,
       readConversation: async () => conversation({ threads: [reviewThread()] }),
     })
 
@@ -160,6 +168,7 @@ describe('the feedback on a pull request without a run', () => {
       'address-pull-request-feedback',
       {
         ...world,
+        checkWorkCommitted: withOneNewCommit,
         readConversation: async () =>
           conversation({
             threads: [

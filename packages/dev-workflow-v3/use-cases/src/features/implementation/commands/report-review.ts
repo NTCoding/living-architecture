@@ -1,3 +1,4 @@
+import { ReviewCycleLimit } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
 
 /** @riviere-role command-use-case-input */
@@ -14,6 +15,8 @@ export interface ReportReviewInput {
   readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'skipped' | 'not-reviewed'
   /** Why CodeRabbit didn't review, in its own words, or null when it gave no reason. */
   readonly coderabbitReason: string | null
+  /** Null when nobody waited for the checks on GitHub. */
+  readonly githubChecks: 'passed' | 'left-out' | null
   readonly openThreads: readonly string[]
   readonly changesRequestedBy: readonly string[]
 }
@@ -51,8 +54,11 @@ function readyComment(input: ReportReviewInput): readonly string[] {
   return [
     '[dev-workflow-v3] The software factory has finished with this pull request.',
     '',
-    `Review cycles run: ${String(input.cycleNumber)}`,
+    `Review cycles run: ${String(Math.min(input.cycleNumber, ReviewCycleLimit.singleton().maximum))}`,
     input.approved ? 'The reviewers approved the change.' : 'The review cycle limit was reached.',
+    input.githubChecks === 'passed'
+      ? 'All checks on GitHub passed.'
+      : 'Not all checks on GitHub passed. A person decided to go on without them.',
     '',
     ...verdicts(input),
     `- coderabbit: ${coderabbitVerdict(input.coderabbitStatus)}`,
