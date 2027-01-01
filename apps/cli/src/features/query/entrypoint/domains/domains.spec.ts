@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createProgram } from '../../../../shell/cli'
 import { CliErrorCode } from '../../../../infra/cli/presentation/error-codes'
+import { parseExampleOutput } from '../../../../infra/cli/presentation/help-examples'
 import type { TestContext } from '../../../../__fixtures__/command-test-fixtures'
 import {
   assertDefined,
@@ -321,9 +322,7 @@ describe('riviere query domains', () => {
       domainsCommand.configureOutput({ writeOut: (chunk: string) => helpParts.push(chunk) })
       domainsCommand.outputHelp()
 
-      const helpLines = helpParts.join('').trimEnd().split('\n')
-      const heading = assertDefined(helpLines.indexOf('Example output:'))
-      const exampleLines = helpLines.slice(heading + 1).map((line) => line.replace(/^ {2}/, ''))
+      const exampleLines = parseExampleOutput(helpParts.join(''))
 
       expect(exampleLines.join('\n')).toBe(ctx.consoleOutput.join('\n'))
     })

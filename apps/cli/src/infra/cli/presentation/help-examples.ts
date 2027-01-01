@@ -14,12 +14,13 @@ export function formatExamples(examples: readonly string[]): readonly string[] {
     return []
   }
 
-  const lines = ['**Examples:**', '```bash']
-  for (const example of examples) {
-    lines.push(example.replace(/^\$\s*/, '').replace(/^#\s*/, '# '))
-  }
-  lines.push('```', '')
-  return lines
+  return [
+    '**Examples:**',
+    '```bash',
+    ...examples.map((example) => example.replace(/^\$\s*/, '').replace(/^#\s*/, '# ')),
+    '```',
+    '',
+  ]
 }
 
 /** @riviere-role cli-output-formatter */
