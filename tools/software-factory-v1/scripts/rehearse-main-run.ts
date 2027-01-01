@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import type { Page } from 'playwright'
 import { addressOn, REHEARSAL_PORTS } from './rehearse-addresses'
 import { proveBridgeAndCreation } from './rehearse-bridge-rows'
@@ -95,8 +96,7 @@ async function proveReleaseAndEmptyBoard(
   await factory.answers('/api/boards/all-epics')
   run.log.say(addressLine)
 
-  const buildLines = factory
-    .announced()
+  const buildLines = stripVTControlCharacters(factory.announced())
     .split('\n')
     .filter((line) => line.includes(BUILD_LINE))
   const html = await httpText(`${addressOn('main')}/`)
