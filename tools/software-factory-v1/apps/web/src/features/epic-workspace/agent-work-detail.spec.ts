@@ -6,7 +6,7 @@ const LAST_SEEN = new Date(2026, 11, 31, 23, 44, 9)
 
 function readingWith(agentLastSeenAt: string | null): RuntimeReportReading {
   return {
-    report: { environment: 'repository', agentMode: 'connected', agentLastSeenAt },
+    report: { environment: 'repository', readOnly: false, agentMode: 'connected', agentLastSeenAt },
     readAt: LAST_SEEN.getTime() + 60_000,
   }
 }

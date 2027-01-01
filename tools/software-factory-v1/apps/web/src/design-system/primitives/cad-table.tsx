@@ -29,14 +29,17 @@ export function DataTable({
       </div>
       <div>
         {rows.map((row) => {
-          const secondarySlot = row.secondary === undefined ? null : <span>{row.secondary}</span>
+          const secondarySlot =
+            row.secondary === undefined ? null : (
+              <span className="max-w-[50%] shrink-0">{row.secondary}</span>
+            )
           if (row.onClick === undefined) {
             return (
               <div
                 key={row.key}
-                className="flex items-center justify-between border-b border-[var(--cad-line-soft)] px-3.5 py-2.5 text-[12.5px] last:border-b-0"
+                className="flex items-center justify-between gap-3 border-b border-[var(--cad-line-soft)] px-3.5 py-2.5 text-[12.5px] last:border-b-0"
               >
-                <span>{row.primary}</span>
+                <span className="min-w-0">{row.primary}</span>
                 {secondarySlot}
               </div>
             )
@@ -46,9 +49,9 @@ export function DataTable({
               key={row.key}
               type="button"
               onClick={row.onClick}
-              className="flex w-full cursor-pointer items-center justify-between border-b border-[var(--cad-line-soft)] px-3.5 py-2.5 text-left text-[12.5px] last:border-b-0 hover:bg-[var(--cad-glass)]"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 border-b border-[var(--cad-line-soft)] px-3.5 py-2.5 text-left text-[12.5px] last:border-b-0 hover:bg-[var(--cad-glass)]"
             >
-              <span>{row.primary}</span>
+              <span className="min-w-0">{row.primary}</span>
               {secondarySlot}
             </button>
           )

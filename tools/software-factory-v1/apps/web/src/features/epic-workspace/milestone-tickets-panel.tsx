@@ -121,8 +121,8 @@ function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[
       key: `${group.code}-${item.code}`,
       primary: (
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10.5px] font-semibold text-[var(--cad-blue-ink)]">
+          <div className="flex items-baseline gap-2">
+            <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[var(--cad-blue-ink)]">
               {item.code}
             </span>
             {item.ticket === undefined ? (
@@ -169,12 +169,12 @@ function buildUnassignedRows(tickets: readonly TrackedTicket[]): readonly DataTa
   return tickets.map((ticket) => ({
     key: `ticket-${String(ticket.number)}`,
     primary: (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-baseline gap-2">
         <a
           href={ticket.url}
           target="_blank"
           rel="noreferrer"
-          className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
+          className="shrink-0 font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
         >
           #{String(ticket.number)}
         </a>

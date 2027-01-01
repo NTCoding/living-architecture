@@ -46,7 +46,9 @@ export function questionnaireHeadline(input: {
   if (input.needsAnotherRound) {
     return moreAnswersSentence(input.round.questions.length)
   }
-  return `${String(input.round.questions.length)} questions · ${String(input.answeredCount)} answered`
+  const questionCount = input.round.questions.length
+  const noun = questionCount === 1 ? 'question' : 'questions'
+  return `${String(questionCount)} ${noun} · ${String(input.answeredCount)} answered`
 }
 
 /** @riviere-role ui-state-hook */

@@ -21,6 +21,20 @@ describe('questionnaireHeadline', () => {
     ).toBe('2 questions · 2 answered')
   })
 
+  it('counts a single question as 1 question', () => {
+    expect(
+      questionnaireHeadline({
+        round: {
+          ordinal: 1,
+          answeredAt: undefined,
+          questions: [{ id: 'q-a', round: 1, question: 'Which design do you want?' }],
+        },
+        answeredCount: 0,
+        needsAnotherRound: false,
+      }),
+    ).toBe('1 question · 0 answered')
+  })
+
   it('says how many more answers the agent needs before it writes the draft', () => {
     expect(
       questionnaireHeadline({

@@ -9,11 +9,16 @@ import { absentAgentIn } from './absent-agent'
 
 const NOW = Date.parse('2026-12-31T14:00:00.000Z')
 
-function openStageThatWaitsForTheAgent(report: Omit<FactoryRuntimeReport, 'environment'>): void {
+function openStageThatWaitsForTheAgent(
+  report: Omit<FactoryRuntimeReport, 'environment' | 'readOnly'>,
+): void {
   const client = subscribedFactoryClient(
     new LocalFactoryClient({ storage: createMemoryStorage() }),
     () => () => undefined,
-    { runtimeMode: 'bff', runtimeReport: { environment: 'repository', ...report } },
+    {
+      runtimeMode: 'bff',
+      runtimeReport: { environment: 'repository', readOnly: false, ...report },
+    },
   )
   render(<FactoryApp client={client} initialEntries={['/epics/eclair-filters']} />)
 }
@@ -47,6 +52,7 @@ describe('a stage that waits for the agent', () => {
       {
         getRuntimeReport: async (): Promise<FactoryRuntimeReport> => ({
           environment: 'repository',
+          readOnly: false,
           agentMode: 'connected',
           agentLastSeenAt:
             (lastSeenTimes.length > 1 ? lastSeenTimes.shift() : lastSeenTimes.at(0)) ?? null,
@@ -78,7 +84,12 @@ describe('absentAgentIn', () => {
     expect(
       absentAgentIn(
         {
-          report: { environment: 'sandbox', agentMode: 'pi', agentLastSeenAt: null },
+          report: {
+            environment: 'sandbox',
+            readOnly: false,
+            agentMode: 'pi',
+            agentLastSeenAt: null,
+          },
           readAt: NOW,
         },
         'prd',
@@ -92,6 +103,7 @@ describe('absentAgentIn', () => {
         {
           report: {
             environment: 'repository',
+            readOnly: false,
             agentMode: 'connected',
             agentLastSeenAt: '2026-12-31T13:30:00.000Z',
           },
@@ -108,6 +120,7 @@ describe('absentAgentIn', () => {
         {
           report: {
             environment: 'repository',
+            readOnly: false,
             agentMode: 'connected',
             agentLastSeenAt: '2026-12-31T13:00:00.000Z',
           },

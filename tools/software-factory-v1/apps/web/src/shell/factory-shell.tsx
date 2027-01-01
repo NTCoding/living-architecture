@@ -28,7 +28,7 @@ const EPIC_WORKSPACE_ITEM_ID = 'epic-workspace'
 function resolveStatusPill(
   serverOffline: boolean,
   runtimeMode: 'local' | 'bff',
-  runtimeEnvironment: 'sandbox' | 'repository',
+  runtimeReport: FactoryRuntimeReport | undefined,
 ): CommandBarStatusPill | undefined {
   if (serverOffline) {
     return {
@@ -45,7 +45,14 @@ function resolveStatusPill(
       tone: 'amber',
     }
   }
-  if (runtimeEnvironment === 'sandbox') {
+  if (runtimeReport?.readOnly === true) {
+    return {
+      label: runtimeReport.environment === 'sandbox' ? 'SANDBOX · READ ONLY' : 'READ ONLY',
+      tooltip: 'The factory was started with --read-only, so it refuses every change.',
+      tone: 'amber',
+    }
+  }
+  if (runtimeReport?.environment === 'sandbox') {
     return {
       label: 'SANDBOX',
       tooltip: 'Using disposable test data in .test-sandbox. Edits will not touch your repository.',
@@ -249,11 +256,7 @@ export function FactoryShell(): ReactElement {
   return (
     <div className="grid h-screen grid-rows-[48px_22px_minmax(0,1fr)] overflow-hidden">
       <CommandBar
-        statusPill={resolveStatusPill(
-          serverOffline,
-          client.runtimeMode,
-          runtimeReport === undefined ? 'repository' : runtimeReport.environment,
-        )}
+        statusPill={resolveStatusPill(serverOffline, client.runtimeMode, runtimeReport)}
         agentPill={resolveAgentPill(runtimeReport)}
         inboxUnreadCount={counts?.inboxUnreadCount ?? 0}
         inboxActive={location.pathname === '/inbox'}

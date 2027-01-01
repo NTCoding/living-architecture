@@ -18,6 +18,7 @@ import {
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useRuntimeReport } from '../../runtime/use-runtime-report'
 
 const PLANNING_NODE_LABELS = [
   { key: 'problem-definition', label: 'PROB' },
@@ -223,6 +224,7 @@ function renderBoardBody(
 export function EpicsBoardPage(): ReactElement {
   const { client, refreshTick, notifyMutation, reportFailedRead, markServerOnline } =
     useFactoryRuntime()
+  const readOnly = useRuntimeReport()?.report.readOnly ?? false
   const navigate = useNavigate()
   const [board, setBoard] = useState<AllEpicsBoard | null>(null)
   const [loadError, setLoadError] = useState<string | undefined>(undefined)
@@ -295,6 +297,10 @@ export function EpicsBoardPage(): ReactElement {
             <div className="flex items-center gap-2">
               <Button
                 variant="primary"
+                disabled={readOnly}
+                title={
+                  readOnly ? 'The factory is read-only, so it refuses every change.' : undefined
+                }
                 onClick={() => {
                   setFormError(null)
                   setModalOpen(true)

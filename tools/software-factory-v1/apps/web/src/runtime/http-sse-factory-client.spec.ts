@@ -155,6 +155,7 @@ describe('HttpSseFactoryClient.getRuntimeReport', () => {
 
     expect(await client.getRuntimeReport()).toStrictEqual({
       environment: 'sandbox',
+      readOnly: false,
       agentMode: 'connected',
       agentLastSeenAt: '2026-12-05T23:14:07.000Z',
     })
@@ -174,6 +175,7 @@ describe('HttpSseFactoryClient.getRuntimeReport', () => {
 
     expect(await client.getRuntimeReport()).toStrictEqual({
       environment: 'repository',
+      readOnly: false,
       agentMode: 'pi',
       agentLastSeenAt: null,
     })
@@ -193,7 +195,12 @@ describe('HttpSseFactoryClient.getRuntimeReport', () => {
     const client = new HttpSseFactoryClient()
 
     stubFetch(() =>
-      jsonResponse({ environment: 'sandbox', agentMode: 'pi', agentLastSeenAt: 'yesterday' }),
+      jsonResponse({
+        environment: 'sandbox',
+        readOnly: false,
+        agentMode: 'pi',
+        agentLastSeenAt: 'yesterday',
+      }),
     )
 
     await expect(client.getRuntimeReport()).rejects.toThrow(FactoryHttpError)

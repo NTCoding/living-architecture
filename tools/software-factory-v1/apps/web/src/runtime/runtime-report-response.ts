@@ -4,6 +4,7 @@ import { FactoryHttpError } from './factory-http-error'
 
 const runtimeReportSchema = z.object({
   environment: z.enum(['sandbox', 'repository']),
+  readOnly: z.boolean(),
   agentMode: z.enum(['connected', 'pi']),
   agentLastSeenAt: z.iso.datetime().nullable(),
 })
@@ -16,6 +17,7 @@ export function parseRuntimeReportResponse(raw: unknown): FactoryRuntimeReport {
   }
   return {
     environment: parsed.data.environment,
+    readOnly: parsed.data.readOnly,
     agentMode: parsed.data.agentMode,
     agentLastSeenAt: parsed.data.agentLastSeenAt,
   }

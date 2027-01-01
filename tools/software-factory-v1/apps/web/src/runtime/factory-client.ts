@@ -103,6 +103,7 @@ export interface FactoryCreateThreadPayload {
 /** @riviere-role ui-client */
 export interface FactoryRuntimeReport {
   readonly environment: 'sandbox' | 'repository'
+  readonly readOnly: boolean
   readonly agentMode: 'connected' | 'pi'
   readonly agentLastSeenAt: string | null
 }

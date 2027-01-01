@@ -17,6 +17,7 @@ class TestNetworkError extends Error {
 
 const SANDBOX_REPORT: FactoryRuntimeReport = {
   environment: 'sandbox',
+  readOnly: false,
   agentMode: 'connected',
   agentLastSeenAt: null,
 }
@@ -41,6 +42,24 @@ describe('FactoryApp status', () => {
 
     expect(await screen.findByText('SANDBOX')).toBeInTheDocument()
   })
+
+  it.each([
+    { environment: 'repository', label: 'READ ONLY' },
+    { environment: 'sandbox', label: 'SANDBOX · READ ONLY' },
+  ] as const)(
+    'reads $label when the factory refuses every change to a $environment',
+    async ({ environment, label }) => {
+      const client = subscribedFactoryClient(
+        new LocalFactoryClient({ storage: createMemoryStorage() }),
+        () => () => undefined,
+        { runtimeMode: 'bff', runtimeReport: { ...SANDBOX_REPORT, environment, readOnly: true } },
+      )
+
+      render(<FactoryApp client={client} initialEntries={['/']} />)
+
+      expect(await screen.findByText(label)).toBeInTheDocument()
+    },
+  )
 
   it('reads SERVER OFFLINE once the event stream drops', async () => {
     const events = heldEventStream()
@@ -88,6 +107,7 @@ describe('FactoryApp status', () => {
       runtimeMode: 'bff',
       runtimeReport: {
         environment: 'repository',
+        readOnly: false,
         agentMode: 'connected',
         agentLastSeenAt: null,
       },
@@ -107,6 +127,7 @@ describe('FactoryApp status', () => {
         runtimeMode: 'bff',
         runtimeReport: {
           environment: 'repository',
+          readOnly: false,
           agentMode: 'pi',
           agentLastSeenAt: null,
         },
@@ -126,6 +147,7 @@ describe('FactoryApp status', () => {
         runtimeMode: 'bff',
         runtimeReport: {
           environment: 'repository',
+          readOnly: false,
           agentMode: 'connected',
           agentLastSeenAt: null,
         },
@@ -145,6 +167,7 @@ describe('FactoryApp status', () => {
         runtimeMode: 'bff',
         runtimeReport: {
           environment: 'repository',
+          readOnly: false,
           agentMode: 'connected',
           agentLastSeenAt: '2026-12-05T23:14:07.000Z',
         },

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
+import { subscribedFactoryClient } from '../../shell/__fixtures__/subscribed-factory-client'
 import { FactoryApp } from '../../shell/app'
 
 class TestLoadError extends Error {
@@ -44,6 +45,28 @@ describe('EpicsBoardPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create Epic' }))
 
     expect(await screen.findByRole('heading', { name: 'Telemetry Inspector' })).toBeInTheDocument()
+  })
+
+  it('disables + New Epic when the factory is read-only', async () => {
+    const client = subscribedFactoryClient(
+      new LocalFactoryClient({ storage: createMemoryStorage() }),
+      () => () => undefined,
+      {
+        runtimeMode: 'bff',
+        runtimeReport: {
+          environment: 'repository',
+          readOnly: true,
+          agentMode: 'connected',
+          agentLastSeenAt: null,
+        },
+      },
+    )
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '+ New Epic' })).toBeDisabled()
+    })
   })
 
   it('says the board failed to load when the factory does not answer', async () => {
