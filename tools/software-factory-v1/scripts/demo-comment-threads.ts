@@ -3,376 +3,234 @@ import type {
   CommentThreadSnapshot,
   PlanningAuthorRole,
   TextPassageAnchor,
-  ThreadAnchorState,
-  ThreadStatus,
 } from '@software-factory/planning-published-language'
-
-export const DEMO_EPIC_SLUG = 'software-factory-ux'
+import { DEMO_EPIC_PRD, DEMO_EPIC_SLUG } from './demo-epic'
 
 const THREAD_SEED_START = '2026-11-28T09:00:00.000Z'
 
-const UNBROKEN_TOKEN = `${'9f2c1a7b5e4d3068'.repeat(12)}9f2c1a7b`
+/** A word of 200 characters, so the browser tests can check that it wraps inside the comment. */
+const UNBROKEN_WORD = `${'9f2c1a7b5e4d3068'.repeat(12)}9f2c1a7b`
 
-const WORD_RUN_SOURCE =
-  'The margin holds a discussion beside the document it is about, so the page the reader is reading never moves while somebody writes.'
-
-const HUMAN_BODIES: readonly string[] = [
-  'Navy Command Frame plus the X-Axis ruler is the direction. Keep it.',
-  'The cards must never grow the page while I am typing in them.',
-  'Twenty five threads is a normal afternoon here, so the sample needs twenty five.',
-  'A long unbroken token such as a hash must wrap inside the plate, not run off it.',
-  'Resolved threads belong out of the way but one click from being back.',
-  'This thread should keep its own height and leave the document column alone.',
-  'Reply stays the primary action and resolve stays quiet.',
-  'Alt+Enter sends, Enter is a newline. That part feels right.',
-]
-
-const AGENT_BODIES: readonly string[] = [
-  'Recorded. The margin scrolls inside its own seat and the page keeps its height.',
-  'Wrapped the plate body so a long word breaks instead of pushing the plate wider.',
-  'Added the four line clamp with a more control, and the whole message opens in place.',
-  'Collapsed resolved threads behind a hide and show control in the margin header.',
-  'Seeded the demo epic with twenty five threads so the margin is measured against real weight.',
-  'Replied, and left the passage anchor untouched so the plate stays level with its passage.',
-  'Confirmed the composer holds twenty lines and the document scroll height does not change.',
-  'Kept every applied edit on the epic so the workspace shows the full discussion history.',
-]
-
-type LongBodyKind = 'none' | 'word-run' | 'unbroken-token'
-
-interface DemoThreadPlan {
-  readonly id: string
+interface DemoConversation {
   readonly quote: string
-  readonly prefix: string
-  readonly suffix: string
-  readonly headingPath: string
-  readonly anchorState: ThreadAnchorState
-  readonly status: ThreadStatus
-  readonly messageCount: number
-  readonly carriesLongBody: LongBodyKind
+  /** The passage that the quote comes from is gone. */
+  readonly passageGone?: true
+  readonly resolved?: true
+  /** The maintainer writes the first message, and the two of them take turns after it. */
+  readonly messages: readonly [string, ...string[]]
 }
 
-const THREAD_PLANS: readonly DemoThreadPlan[] = [
+const CONVERSATIONS: readonly DemoConversation[] = [
   {
-    id: 'T-01',
-    quote: 'refractive frosted glass panels',
-    prefix: 'paired with ',
-    suffix: ' and connected',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 2,
-    carriesLongBody: 'none',
+    quote: "A stage can't be approved while a comment is open",
+    messages: [
+      'Does this also count for a comment that is only a note to myself?',
+      'Yes. Resolve the note first. It stays in the list of resolved comments, so you can read it later.',
+    ],
   },
   {
-    id: 'T-02',
-    quote: 'amber pulsing badge in the left rail',
-    prefix: 'Show an ',
-    suffix: ' when runs stall.',
-    headingPath: '1. Overview > Signal Rules',
-    anchorState: 'detached',
-    status: 'open',
-    messageCount: 1,
-    carriesLongBody: 'none',
+    quote: 'a badge in the side menu',
+    passageGone: true,
+    messages: [
+      'Where does this go when the menu is hidden? I would put the number in the top bar.',
+    ],
   },
   {
-    id: 'T-03',
-    quote: 'collaborative planning documents',
-    prefix: 'The Software Factory unifies ',
-    suffix: ', GitHub milestone delivery',
-    headingPath: '1. Overview',
-    anchorState: 'attached',
-    status: 'resolved',
-    messageCount: 3,
-    carriesLongBody: 'none',
+    quote: 'from one place',
+    resolved: true,
+    messages: [
+      'Does this include the review of the pull request?',
+      'No. The review stays on GitHub. The section about the tickets says so now.',
+      'Good.',
+    ],
   },
   {
-    id: 'T-04',
-    quote: 'GitHub milestone delivery',
-    prefix: 'planning documents, ',
-    suffix: ', and read-only',
-    headingPath: '1. Overview',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 4,
-    carriesLongBody: 'word-run',
+    quote: 'The agent asks questions first',
+    messages: [
+      'What happens when I have no answer to one of them?',
+      'You can leave it empty. The agent then writes down what it assumed, and it puts that assumption at the top of the draft, so you see it before anything else. An assumption is easier to correct than an empty document. When more than half of the questions stay empty, the agent asks a second round with simpler questions. It never asks a third round, because a draft that you can comment on is quicker for both of you than another list of questions. The same rule holds for every stage, from the problem definition to the delivery plan.',
+      'Fine. Keep the second round short.',
+      'It has three questions at most.',
+    ],
   },
   {
-    id: 'T-05',
-    quote: 'read-only Mastra execution telemetry',
-    prefix: 'delivery, and ',
-    suffix: ' in a single desktop workspace',
-    headingPath: '1. Overview',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 5,
-    carriesLongBody: 'none',
+    quote: 'several epics move at the same time',
+    messages: [
+      'I had four last month. Please design for that.',
+      'Do you want the number in this text, or only in the way that we test it?',
+      'Only in the test.',
+    ],
   },
   {
-    id: 'T-06',
-    quote: 'in a single desktop workspace',
-    prefix: 'telemetry ',
-    suffix: '.',
-    headingPath: '1. Overview',
-    anchorState: 'attached',
-    status: 'resolved',
-    messageCount: 6,
-    carriesLongBody: 'none',
+    quote: 'from the problem to the tickets on GitHub',
+    resolved: true,
+    messages: ['Who writes the tickets?', 'The agent does, when you approve the stage before it.'],
   },
   {
-    id: 'T-07',
-    quote: 'The Living Architecture Software Factory adopts',
-    prefix: '',
-    suffix: ' Living CAD',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 7,
-    carriesLongBody: 'unbroken-token',
+    quote: 'marked as slow',
+    messages: [
+      'Slow compared to what?',
+      'Compared to the same step of the last ten tickets.',
+      `This commit was marked, and it was fine: ${UNBROKEN_WORD}`,
+    ],
   },
   {
-    id: 'T-08',
-    quote: 'Living CAD — Navy Command Frame & X-Axis Ruler',
-    prefix: 'adopts ',
-    suffix: ': static precision',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 8,
-    carriesLongBody: 'none',
+    quote: 'opens the place where the maintainer can act',
+    messages: [
+      'One click, please. Not a page that has another link on it.',
+      'Yes. The item opens the comment, the question or the ticket itself.',
+    ],
   },
   {
-    id: 'T-09',
-    quote: 'static precision drafting chrome',
-    prefix: ': ',
-    suffix: ' paired with',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'resolved',
-    messageCount: 9,
-    carriesLongBody: 'none',
+    quote: 'The maintainer of this repository is the only user',
+    resolved: true,
+    messages: ['Correct. No accounts and no roles.', 'Noted. I removed the part about roles.'],
   },
   {
-    id: 'T-10',
-    quote: 'connected flow-node topology',
-    prefix: 'glass panels and ',
-    suffix: '.',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 10,
-    carriesLongBody: 'none',
+    quote: 'The factory never merges it',
+    messages: [
+      'Not even when every check is green?',
+      'Not even then. You are the only one who merges.',
+      'Can the factory tell me that the checks are green?',
+      'It links to the pull request. GitHub shows the checks there.',
+      'That is enough for now.',
+    ],
   },
   {
-    id: 'T-11',
-    quote: 'The milestone tickets for this epic are grouped at stage 8, Planning complete.',
-    prefix: '',
-    suffix: '',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 11,
-    carriesLongBody: 'none',
+    quote: 'the comment keeps the words that it was about',
+    messages: [
+      'How do I see that the passage changed?',
+      'The comment says “Passage changed” and still shows the old words.',
+    ],
   },
   {
-    id: 'T-12',
-    quote: 'stationary conveyor ribbon across the epic header',
-    prefix: 'A ',
-    suffix: ' while a run is live.',
-    headingPath: '1. Overview > Signal Rules',
-    anchorState: 'detached',
-    status: 'resolved',
-    messageCount: 12,
-    carriesLongBody: 'none',
+    quote: 'a moving line across the top of the page',
+    passageGone: true,
+    resolved: true,
+    messages: ['Remove this. Nothing should move while I read.', 'Removed.'],
   },
   {
-    id: 'T-13',
-    quote: 'Product Decision',
-    prefix: '## 2. ',
-    suffix: '',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 1,
-    carriesLongBody: 'none',
+    quote: 'Who it is for',
+    messages: ['This section is the one that I want to keep short.'],
   },
   {
-    id: 'T-14',
-    quote: 'Overview',
-    prefix: '## 1. ',
-    suffix: '',
-    headingPath: '1. Overview',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 2,
-    carriesLongBody: 'none',
+    quote: 'The inbox',
+    messages: [
+      'Do I get an item for every reply?',
+      'Yes, one for each comment. It goes away when you open the comment.',
+      'Good, but not for my own replies.',
+    ],
   },
   {
-    id: 'T-15',
-    quote: 'inbox tray icon in the top-right corner',
-    prefix: 'An ',
-    suffix: ' with no label.',
-    headingPath: '1. Overview > Signal Rules',
-    anchorState: 'detached',
-    status: 'resolved',
-    messageCount: 3,
-    carriesLongBody: 'none',
+    quote: 'They plan in the morning',
+    resolved: true,
+    messages: ['Most days, yes.', 'I left it in as an example.'],
   },
   {
-    id: 'T-16',
-    quote: 'paired with',
-    prefix: 'chrome ',
-    suffix: ' refractive frosted glass panels',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 4,
-    carriesLongBody: 'word-run',
+    quote: 'The stages after it then need a new approval',
+    messages: [
+      'All of them, or only the ones that use what changed?',
+      'All of them. The agent can’t know which sentence a later document depends on.',
+    ],
   },
   {
-    id: 'T-17',
-    quote: 'continuous scanning animation on the run detail card',
-    prefix: 'Drop the ',
-    suffix: '.',
-    headingPath: '2. Product Decision',
-    anchorState: 'detached',
-    status: 'open',
-    messageCount: 5,
-    carriesLongBody: 'none',
+    quote: 'because nobody sees it',
+    messages: ['This is the real reason for the epic. Can it move to the first sentence?'],
   },
   {
-    id: 'T-18',
-    quote: 'green status pill under every milestone',
-    prefix: 'A ',
-    suffix: ' repeated the stage colour.',
-    headingPath: '2. Product Decision',
-    anchorState: 'detached',
-    status: 'resolved',
-    messageCount: 6,
-    carriesLongBody: 'none',
+    quote: 'Resolved comments are hidden',
+    resolved: true,
+    messages: ['How do I get one back?', 'With one click above the comments. I added it.'],
   },
   {
-    id: 'T-19',
-    quote: 'The Software Factory unifies',
-    prefix: '',
-    suffix: ' collaborative planning documents',
-    headingPath: '1. Overview',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 7,
-    carriesLongBody: 'none',
+    quote: 'they read every document before they approve it',
+    messages: [
+      'Then the documents have to be short.',
+      'I keep each one under three pages.',
+      'Two would be better.',
+    ],
   },
   {
-    id: 'T-20',
-    quote: 'inline status drawer on the right rail',
-    prefix: 'Remove the ',
-    suffix: ' when comments open.',
-    headingPath: '1. Overview',
-    anchorState: 'detached',
-    status: 'open',
-    messageCount: 8,
-    carriesLongBody: 'none',
+    quote: 'a second list of documents on the right',
+    passageGone: true,
+    messages: ['We already have the stages on the left. Do we need this?'],
   },
   {
-    id: 'T-21',
-    quote: 'side panel listing every document in the epic',
-    prefix: 'The ',
-    suffix: ' duplicated the rail.',
-    headingPath: '1. Overview',
-    anchorState: 'detached',
-    status: 'resolved',
-    messageCount: 9,
-    carriesLongBody: 'none',
+    quote: 'the ticket stops and the question goes to the inbox',
+    resolved: true,
+    messages: ['And after my answer?', 'The agents continue where they stopped.'],
   },
   {
-    id: 'T-22',
-    quote: 'manual YAML refresh button in the header',
-    prefix: 'Replace the ',
-    suffix: ' with live SSE.',
-    headingPath: '2. Product Decision',
-    anchorState: 'detached',
-    status: 'open',
-    messageCount: 10,
-    carriesLongBody: 'none',
+    quote: 'Several people who plan the same epic at the same time',
+    messages: [
+      'Agreed. What happens when I have the same document open twice?',
+      'The second one tells you that the text changed, and it keeps what you typed.',
+      'That works.',
+    ],
   },
   {
-    id: 'T-23',
-    quote: 'Living CAD — Navy Command Frame & X-Axis Ruler',
-    prefix: 'adopts ',
-    suffix: ': static precision',
-    headingPath: '2. Product Decision',
-    anchorState: 'attached',
-    status: 'open',
-    messageCount: 11,
-    carriesLongBody: 'none',
+    quote: 'opens the place where the maintainer can act',
+    messages: ['Does this work for a pull request too? It is on GitHub.'],
   },
   {
-    id: 'T-24',
-    quote: 'nested tabs inside the document header',
-    prefix: 'The ',
-    suffix: ' hid the gate bar.',
-    headingPath: '1. Overview',
-    anchorState: 'detached',
-    status: 'resolved',
-    messageCount: 12,
-    carriesLongBody: 'none',
+    quote: 'A view for a phone',
+    resolved: true,
+    messages: ['Later, maybe.', 'I wrote it down as an idea for later.'],
   },
   {
-    id: 'T-25',
-    quote: 'polling interval banner above the editor',
-    prefix: 'Remove the ',
-    suffix: ' once SSE connects.',
-    headingPath: '2. Product Decision',
-    anchorState: 'detached',
-    status: 'open',
-    messageCount: 6,
-    carriesLongBody: 'none',
+    quote: 'without opening a terminal',
+    messages: [
+      'The agent itself still starts in a terminal.',
+      'You start it once in the morning. Do you want to say that here?',
+      'Yes, add one sentence.',
+    ],
   },
 ]
 
-function buildWordRun(wordCount: number): string {
-  const words = WORD_RUN_SOURCE.trim().split(/\s+/)
-  return Array.from({ length: wordCount }, (_, index) => words[index % words.length]).join(' ')
-}
+const ANCHOR_CONTEXT_LENGTH = 24
+const MARKDOWN_LINE_START = /^(?:#+|-) /
 
-function buildMessageBody(plan: DemoThreadPlan, messageIndex: number): string {
-  if (plan.carriesLongBody === 'word-run' && messageIndex === 1) {
-    return buildWordRun(400)
+function anchorFor(conversation: DemoConversation): TextPassageAnchor {
+  const { quote } = conversation
+  const lines = DEMO_EPIC_PRD.split('\n')
+  const lineIndex = lines.findIndex((line) => line.includes(quote))
+  const headingPath =
+    lines
+      .slice(0, lineIndex + 1)
+      .findLast((line) => line.startsWith('#'))
+      ?.replace(MARKDOWN_LINE_START, '') ?? 'Planning an epic'
+  if (conversation.passageGone === true) {
+    return { quote, prefix: 'There is ', suffix: ' for this.', headingPath }
   }
-  if (plan.carriesLongBody === 'unbroken-token' && messageIndex === 2) {
-    return `The extraction run reported ${UNBROKEN_TOKEN} for the unchanged packages.`
+  const [before = '', after = ''] = String(lines[lineIndex])
+    .replace(MARKDOWN_LINE_START, '')
+    .split(quote)
+  return {
+    quote,
+    prefix: before.slice(-ANCHOR_CONTEXT_LENGTH),
+    suffix: after.slice(0, ANCHOR_CONTEXT_LENGTH),
+    headingPath,
   }
-  const humanLine = String(HUMAN_BODIES[messageIndex % HUMAN_BODIES.length])
-  const agentLine = String(AGENT_BODIES[messageIndex % AGENT_BODIES.length])
-  return messageIndex % 2 === 0 ? humanLine : agentLine
 }
 
 function timestampAt(minutesAfterStart: number): string {
   return new Date(Date.parse(THREAD_SEED_START) + minutesAfterStart * 60000).toISOString()
 }
 
-function buildMessages(
-  plan: DemoThreadPlan,
+function messagesOf(
+  conversation: DemoConversation,
+  threadId: string,
   threadIndex: number,
 ): readonly CommentMessageSnapshot[] {
-  return Array.from({ length: plan.messageCount }, (_, messageIndex) => {
+  return conversation.messages.map((body, messageIndex) => {
     const author: PlanningAuthorRole = messageIndex % 2 === 0 ? 'human' : 'agent'
     return {
-      id: `${plan.id.toLowerCase()}-m${String(messageIndex + 1).padStart(2, '0')}`,
+      id: `${threadId.toLowerCase()}-m${String(messageIndex + 1).padStart(2, '0')}`,
       author,
-      body: buildMessageBody(plan, messageIndex),
+      body,
       createdAt: timestampAt(threadIndex * 7 + messageIndex * 3),
     }
   })
-}
-
-function buildAnchor(plan: DemoThreadPlan): TextPassageAnchor {
-  return {
-    quote: plan.quote,
-    prefix: plan.prefix,
-    suffix: plan.suffix,
-    headingPath: plan.headingPath,
-  }
 }
 
 const UNREAD_THREAD_STEP = 5
@@ -381,30 +239,27 @@ function readMarkFor(
   messages: readonly CommentMessageSnapshot[],
   threadIndex: number,
 ): string | undefined {
-  if (threadIndex % UNREAD_THREAD_STEP === 0 && messages.length > 1) {
-    return messages[0]?.id
-  }
-  return messages[messages.length - 1]?.id
+  const newestRead = threadIndex % UNREAD_THREAD_STEP === 0 ? messages.at(0) : messages.at(-1)
+  return newestRead?.id
 }
 
-function buildThread(plan: DemoThreadPlan, threadIndex: number): CommentThreadSnapshot {
-  const messages = buildMessages(plan, threadIndex)
-  const lastMessage = messages[messages.length - 1]
-  const readMark = readMarkFor(messages, threadIndex)
+function threadOf(conversation: DemoConversation, threadIndex: number): CommentThreadSnapshot {
+  const id = `T-${String(threadIndex + 1).padStart(2, '0')}`
+  const messages = messagesOf(conversation, id, threadIndex)
+  const startedAt = timestampAt(threadIndex * 7)
   return {
-    id: plan.id,
+    id,
     epicSlug: DEMO_EPIC_SLUG,
     docType: 'prd',
-    anchor: buildAnchor(plan),
-    anchorState: plan.anchorState,
-    status: plan.status,
-    ...(readMark === undefined ? {} : { lastReadMessageId: readMark }),
+    anchor: anchorFor(conversation),
+    anchorState: conversation.passageGone === true ? 'detached' : 'attached',
+    status: conversation.resolved === true ? 'resolved' : 'open',
+    lastReadMessageId: readMarkFor(messages, threadIndex),
     messages,
-    createdAt: messages[0]?.createdAt ?? timestampAt(0),
-    updatedAt: lastMessage?.createdAt ?? timestampAt(0),
+    createdAt: startedAt,
+    updatedAt: messages.at(-1)?.createdAt ?? startedAt,
   }
 }
 
-export const DEMO_EPIC_COMMENT_THREADS: readonly CommentThreadSnapshot[] = THREAD_PLANS.map(
-  (plan, threadIndex) => buildThread(plan, threadIndex),
-)
+export const DEMO_EPIC_COMMENT_THREADS: readonly CommentThreadSnapshot[] =
+  CONVERSATIONS.map(threadOf)

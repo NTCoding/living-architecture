@@ -18,13 +18,13 @@ const STEP_LABELS: Readonly<Record<ExecutionStepName, string>> = {
   setup: 'Setup',
   plan: 'Plan',
   implement: 'Implement',
-  'create-pr': 'PR',
-  'ai-review': 'AI Review',
-  'human-review': 'Human',
+  'create-pr': 'Pull request',
+  'ai-review': 'AI review',
+  'human-review': 'Your review',
 }
 
 const STOPPED_TEXT =
-  'The process that worked on this run is gone. Continue, and the run carries on with the step it was in.'
+  'The agents stopped in the middle of this ticket. Choose “Continue”, and they go on with the step that they were in.'
 
 interface RunRecording {
   readonly runId: string
@@ -125,7 +125,7 @@ export class ExecutionRun {
 
   private failureReason(): string | undefined {
     return this.status() === 'failed'
-      ? (this.recording.failureReason ?? 'The run failed without a reason.')
+      ? (this.recording.failureReason ?? 'The agents stopped and left no reason.')
       : undefined
   }
 
@@ -171,8 +171,9 @@ export class ExecutionRun {
     recorded: readonly RecordedWorkflowStep[],
   ): ExecutionStepStatus {
     const isLatest = this.recording.recordedSteps.at(-1)?.isPartOf(executionStep) === true
-    if (isLatest && this.status() === 'suspended') {
-      return 'suspended'
+    const status = this.status()
+    if (isLatest && (status === 'suspended' || status === 'failed')) {
+      return status
     }
     return recorded.every((step) => step.hasEnded()) ? 'completed' : 'running'
   }

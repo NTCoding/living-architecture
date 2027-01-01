@@ -80,13 +80,11 @@ function plannedPlaces(
   const openNumbers = new Set(sources.openTickets.map((ticket) => ticket.number))
   const merged = FinishedTickets.fromTracker([], sources.changeRequests)
   return sources.deliveryPlans.flatMap((plan) => {
-    const unfinishedCodes = plan.deliverables
-      .filter(
-        ({ issueNumber }) =>
-          issueNumber === undefined ||
-          (openNumbers.has(issueNumber) && !merged.includes(issueNumber)),
-      )
-      .map((deliverable) => deliverable.code)
+    const unfinished = plan.deliverables.filter(
+      ({ issueNumber }) =>
+        issueNumber === undefined ||
+        (openNumbers.has(issueNumber) && !merged.includes(issueNumber)),
+    )
     const deliverables = plan.deliverables.flatMap(({ code, issueNumber, dependsOn }) =>
       issueNumber === undefined
         ? []
@@ -95,7 +93,13 @@ function plannedPlaces(
               issueNumber,
               epicSlug: plan.epicSlug,
               deliverableCode: code,
-              waitsFor: dependsOn.filter((earlier) => unfinishedCodes.includes(earlier)),
+              waitsFor: unfinished
+                .filter((earlier) => dependsOn.includes(earlier.code))
+                .map((earlier) =>
+                  earlier.issueNumber === undefined
+                    ? earlier.code
+                    : `#${String(earlier.issueNumber)}`,
+                ),
             },
           ],
     )
@@ -132,7 +136,7 @@ function toTicketToBuild(
           changeRequest.state === 'open' &&
           changeRequest.linkedTicketNumbers.includes(ticket.number),
       )
-      .map((changeRequest) => `PR #${String(changeRequest.number)}`),
+      .map((changeRequest) => `pull request #${String(changeRequest.number)}`),
   ]
   return {
     issueNumber: ticket.number,

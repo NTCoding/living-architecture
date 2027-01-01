@@ -24,20 +24,19 @@ describe('QuestionnairePanel', () => {
   it('puts the first question straight under the header', () => {
     renderPanel(ROUND_OF_SHORT_QUESTIONS)
 
-    const header = screen.getByText('2 questions · 0 answered').closest('header')
+    const header = screen.getByRole('heading', { name: 'Solution exploration' }).closest('header')
 
     expect(header?.nextElementSibling?.querySelector('section')).toContainElement(
-      screen.getByRole('heading', { name: 'Which of these three is closest?' }),
+      screen.getByRole('heading', { name: '1. Which of these three is closest?' }),
     )
   })
 
   it('shows a question longer than one line in full', () => {
     renderPanel(OPENING_ROUND_WITH_WRAPPING_QUESTIONS)
 
-    for (const question of WRAPPING_QUESTIONS) {
-      const label = screen.getByText(question)
+    for (const [index, question] of WRAPPING_QUESTIONS.entries()) {
+      const label = screen.getByText(`${String(index + 1)}. ${question}`)
       expect(label).toBeVisible()
-      expect(label.textContent).toBe(question)
       expect(label).not.toHaveClass('truncate')
     }
   })
@@ -59,7 +58,7 @@ describe('QuestionnairePanel', () => {
   it('counts no answers before the reader types one', () => {
     renderPanel(CURRENT_ROUND)
 
-    expect(screen.getByText('2 questions · 0 answered')).toBeVisible()
+    expect(screen.getByText('0 of 2 answered')).toBeVisible()
   })
 
   it('offers an answer box for every question of the round', () => {
@@ -69,25 +68,11 @@ describe('QuestionnairePanel', () => {
     expect(screen.getByRole('textbox', { name: 'Why does it matter?' })).toBeVisible()
   })
 
-  it('separates the questions with the space-y-7 gap', () => {
-    const { container } = renderPanel(CURRENT_ROUND)
-
-    expect(container.querySelectorAll('.space-y-7 > section')).toHaveLength(2)
-  })
-
-  it('sets an answer box mt-2 below its question', () => {
-    renderPanel(CURRENT_ROUND)
-
-    expect(screen.getByRole('textbox', { name: 'Who has the problem?' }).parentElement).toHaveClass(
-      'cad-read-crown-answer',
-      'mt-2',
-    )
-  })
-
-  it('counts an answer that was already sent', () => {
+  it('shows a single open question without a number and without a count', () => {
     renderPanel(HALF_ANSWERED_ROUND)
 
-    expect(screen.getByText('2 questions · 1 answered')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Why does it matter?' })).toBeVisible()
+    expect(screen.queryByText(/answered/)).not.toBeInTheDocument()
   })
 
   it('offers an answer box only for a question that is still unanswered', () => {
@@ -97,10 +82,10 @@ describe('QuestionnairePanel', () => {
     expect(screen.queryByRole('textbox', { name: 'Who has the problem?' })).not.toBeInTheDocument()
   })
 
-  it('heads a follow-up round with “Two more answers and I can write the draft.”', () => {
+  it('explains under the title why the agent asks again', () => {
     renderPanel(FOLLOW_UP_ROUND)
 
-    expect(screen.getByText('Two more answers and I can write the draft.')).toBeVisible()
+    expect(screen.getByText('Your answers led to 2 more questions.')).toBeVisible()
   })
 
   it('offers an answer box for every follow-up question', () => {
@@ -128,21 +113,22 @@ describe('QuestionnairePanel', () => {
     expect(screen.queryByRole('button', { name: /sent/u })).not.toBeInTheDocument()
   })
 
-  it('counts a box as answered as soon as it holds text', async () => {
+  it('counts a question as answered as soon as its box has text', async () => {
     const user = userEvent.setup()
     renderPanel(CURRENT_ROUND)
 
     await user.type(screen.getByRole('textbox', { name: 'Who has the problem?' }), 'A maintainer.')
 
-    expect(screen.getByText('2 questions · 1 answered')).toBeVisible()
+    expect(screen.getByText('1 of 2 answered')).toBeVisible()
   })
 
   it('starts an answer box at four lines', () => {
     renderPanel(CURRENT_ROUND)
 
-    const box = screen.getByRole('textbox', { name: 'Who has the problem?' })
-    expect(box).toHaveAttribute('rows', '4')
-    expect(box).toHaveClass('min-h-[104px]')
+    expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toHaveAttribute(
+      'rows',
+      '4',
+    )
   })
 
   it('grows an answer box to eight lines for an answer of 400 characters', async () => {
@@ -188,7 +174,7 @@ describe('QuestionnairePanel', () => {
     const { onSendAnswers } = renderPanel(HALF_ANSWERED_ROUND)
 
     await user.type(screen.getByRole('textbox', { name: 'Why does it matter?' }), 'It costs a day.')
-    await user.click(screen.getByRole('button', { name: 'Send the answers' }))
+    await user.click(screen.getByRole('button', { name: 'Send the answer' }))
 
     await waitFor(() => {
       expect(onSendAnswers).toHaveBeenCalledWith([
@@ -207,24 +193,5 @@ describe('QuestionnairePanel', () => {
     renderPanel(CURRENT_ROUND, true)
 
     expect(screen.getByRole('textbox', { name: 'Who has the problem?' })).toBeDisabled()
-  })
-
-  it('offers no answer box once every round is sent', () => {
-    renderPanel({ ...FOLLOW_UP_ROUND, currentRound: undefined })
-
-    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
-  })
-
-  it('offers no Send the answers button once every round is sent', () => {
-    renderPanel({ ...FOLLOW_UP_ROUND, currentRound: undefined })
-
-    expect(screen.queryByRole('button', { name: 'Send the answers' })).not.toBeInTheDocument()
-  })
-
-  it('asks for no more answers once every round is sent', () => {
-    const { container } = renderPanel({ ...FOLLOW_UP_ROUND, currentRound: undefined })
-
-    expect(screen.getByRole('heading', { name: 'Problem definition' })).toBeVisible()
-    expect(container.textContent).not.toMatch(/round|more answers/iu)
   })
 })

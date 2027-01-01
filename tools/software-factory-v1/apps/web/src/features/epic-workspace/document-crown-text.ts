@@ -27,7 +27,10 @@ function stripLegacyNotice(lines: readonly string[]): {
   const line = lines[nextNonEmpty]
   if (line !== undefined && LEGACY_GENERATED_NOTICE_PATTERN.test(line.trim())) {
     return {
-      bodyMarkdown: lines.slice(nextNonEmpty + 1).join('\n').trimStart(),
+      bodyMarkdown: lines
+        .slice(nextNonEmpty + 1)
+        .join('\n')
+        .trimStart(),
       hadGeneratedNotice: true,
     }
   }

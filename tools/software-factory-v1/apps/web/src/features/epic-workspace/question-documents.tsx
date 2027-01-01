@@ -15,10 +15,8 @@ export interface QuestionDocumentsProps {
 export function QuestionDocuments({ documents }: Readonly<QuestionDocumentsProps>): ReactElement {
   const [opened, setOpened] = useState<PlanningQuestionDocument | undefined>(undefined)
   return (
-    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-      <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-        Read before you answer:
-      </span>
+    <div className="flex flex-wrap items-center gap-2 text-body text-[var(--cad-ink)]">
+      <span>Read this first:</span>
       {documents.map((document) => (
         <Button
           key={document.title}

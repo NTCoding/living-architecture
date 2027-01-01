@@ -7,7 +7,7 @@ function lastSeenDetail(reading: RuntimeReportReading | undefined): string | und
   const lastSeenAt = reading?.report.agentLastSeenAt
   return lastSeenAt === undefined || lastSeenAt === null
     ? undefined
-    : `The agent was last here at ${new Date(lastSeenAt).toTimeString().slice(0, 5)} and comes back when it's done.`
+    : `Last activity at ${new Date(lastSeenAt).toTimeString().slice(0, 5)}.`
 }
 
 /**

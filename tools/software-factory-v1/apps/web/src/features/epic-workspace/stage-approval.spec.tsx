@@ -1,6 +1,6 @@
 import type { PlanningDocumentSnapshot } from '@software-factory/planning-published-language'
 import type { KeyValueStorage } from '@software-factory/planning-use-cases'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
@@ -41,7 +41,7 @@ async function openPrdReadyForApproval(): Promise<LocalFactoryClient> {
   const client = new LocalFactoryClient({ storage: createMemoryStorage() })
   await resolveEveryThread(client)
   render(<FactoryApp client={client} initialEntries={[`/epics/${EPIC_SLUG}?doc=prd`]} />)
-  await screen.findByRole('button', { name: 'APPROVE' })
+  await screen.findByRole('button', { name: 'Approve' })
   return client
 }
 
@@ -50,11 +50,11 @@ describe('approving a stage from the page', () => {
     const user = userEvent.setup()
     const client = await openPrdReadyForApproval()
 
-    await user.click(screen.getByRole('button', { name: 'APPROVE' }))
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
 
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'APPROVE' })).not.toBeInTheDocument()
-    })
+    expect(
+      await screen.findByRole('heading', { name: /^Technical Architecture:/ }),
+    ).toBeInTheDocument()
     expect((await readPrd(client)).status).toBe('approved')
   })
 
@@ -69,7 +69,7 @@ describe('approving a stage from the page', () => {
       expectedRevision: shown.revision,
     })
 
-    await user.click(screen.getByRole('button', { name: 'APPROVE' }))
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
 
     expect(
       await screen.findByText(

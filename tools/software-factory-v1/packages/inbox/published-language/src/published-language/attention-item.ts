@@ -9,6 +9,7 @@ export const ATTENTION_ITEM_KINDS = [
   'execution-failed',
   'execution-anomaly',
   'prd-agent-reply',
+  'stage-questions-ready',
   'stage-approval-ready',
   'change-request-ready-for-review',
 ] as const
@@ -44,6 +45,7 @@ export interface ExecutionSuspendedAttentionItem {
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
   readonly epicSlug?: string | undefined
+  readonly epicTitle?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly runId: string
@@ -59,6 +61,7 @@ export interface ExecutionFailedAttentionItem {
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
   readonly epicSlug?: string | undefined
+  readonly epicTitle?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly runId: string
@@ -69,11 +72,12 @@ export interface ExecutionFailedAttentionItem {
 export interface ExecutionAnomalyAttentionItem {
   readonly id: string
   readonly kind: 'execution-anomaly'
-  readonly urgencyRank: 2
+  readonly urgencyRank: 4
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
   readonly epicSlug?: string | undefined
+  readonly epicTitle?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly runId: string
@@ -85,11 +89,12 @@ export interface ExecutionAnomalyAttentionItem {
 export interface PrdAgentReplyAttentionItem {
   readonly id: string
   readonly kind: 'prd-agent-reply'
-  readonly urgencyRank: 2
+  readonly urgencyRank: 3
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
   readonly epicSlug: string
+  readonly epicTitle?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly docType: PlanningDocumentType
@@ -98,14 +103,30 @@ export interface PrdAgentReplyAttentionItem {
 }
 
 /** @riviere-role published-language-data-structure */
-export interface StageApprovalReadyAttentionItem {
+export interface StageQuestionsReadyAttentionItem {
   readonly id: string
-  readonly kind: 'stage-approval-ready'
-  readonly urgencyRank: 3
+  readonly kind: 'stage-questions-ready'
+  readonly urgencyRank: 2
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
   readonly epicSlug: string
+  readonly epicTitle?: string | undefined
+  readonly timestamp: string
+  readonly unread: boolean
+  readonly stage: PlanningStage
+}
+
+/** @riviere-role published-language-data-structure */
+export interface StageApprovalReadyAttentionItem {
+  readonly id: string
+  readonly kind: 'stage-approval-ready'
+  readonly urgencyRank: 2
+  readonly title: string
+  readonly subtitle: string
+  readonly deepLink: AttentionDeepLink
+  readonly epicSlug: string
+  readonly epicTitle?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly stage: PlanningStage
@@ -115,11 +136,12 @@ export interface StageApprovalReadyAttentionItem {
 export interface ChangeRequestReadyAttentionItem {
   readonly id: string
   readonly kind: 'change-request-ready-for-review'
-  readonly urgencyRank: 4
+  readonly urgencyRank: 2
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
-  readonly epicSlug: string
+  readonly epicSlug?: string | undefined
+  readonly epicTitle?: string | undefined
   readonly timestamp: string
   readonly unread: boolean
   readonly prNumber: number
@@ -132,5 +154,6 @@ export type AttentionItem =
   | ExecutionFailedAttentionItem
   | ExecutionAnomalyAttentionItem
   | PrdAgentReplyAttentionItem
+  | StageQuestionsReadyAttentionItem
   | StageApprovalReadyAttentionItem
   | ChangeRequestReadyAttentionItem

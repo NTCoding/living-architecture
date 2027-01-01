@@ -10,12 +10,17 @@ import type {
 } from '@software-factory/execution-telemetry-published-language'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
 import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
+import {
+  DocumentRevision,
+  type PlanningDocumentSnapshot,
+} from '@software-factory/planning-published-language'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
 import {
   agentPresenceFilePathOf,
   GitFilesystemPlanningStorageClient,
 } from '@software-factory/planning-use-cases/node'
-import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
+import { DEMO_EPIC_COMMENT_THREADS } from './demo-comment-threads'
+import { DEMO_EPIC_PRD, DEMO_EPIC_SLUG } from './demo-epic'
 import {
   RUN_DATABASE_SCHEMA,
   recordReviewCycle,
@@ -84,6 +89,18 @@ export const SANDBOX_FACTORY_DIRECTORY = SANDBOX_PATHS.factoryDirectory
 export const SANDBOX_DATABASE_PATH = SANDBOX_PATHS.telemetryDatabasePath
 export const SANDBOX_ISSUES_PATH = SANDBOX_PATHS.issuesFilePath
 
+/** The made-up epic has a PRD as long as a real one, so its comments have something to quote. */
+function withDemoPrd(document: PlanningDocumentSnapshot): PlanningDocumentSnapshot {
+  if (document.epicSlug !== DEMO_EPIC_SLUG || document.docType !== 'prd') {
+    return document
+  }
+  return {
+    ...document,
+    markdown: DEMO_EPIC_PRD,
+    revision: DocumentRevision.fromContent(DEMO_EPIC_PRD).toString(),
+  }
+}
+
 async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> {
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
   const seed = createCanonicalPlanningFixtures()
@@ -92,7 +109,9 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
     await storage.saveEpicRecord(
       {
         epic,
-        documents: seed.documents.filter((document) => document.epicSlug === epic.slug),
+        documents: seed.documents
+          .filter((document) => document.epicSlug === epic.slug)
+          .map(withDemoPrd),
         threads: epic.slug === DEMO_EPIC_SLUG ? DEMO_EPIC_COMMENT_THREADS : canonicalThreads,
         agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
         questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),

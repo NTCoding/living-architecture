@@ -1,18 +1,17 @@
 import type { PlanOnGitHub } from '@software-factory/issue-tracking-published-language'
 import type { ReactElement } from 'react'
-import { Button, ErrorNotice } from '../../design-system/primitives'
-import { usePlanOnGitHub } from './use-plan-on-github'
-
-const TEXT_CLASSES = 'text-[13px] leading-[1.5] text-[var(--cad-ink)]'
+import { Button, ButtonLink, ErrorNotice, WorkingIndicator } from '../../design-system/primitives'
+import { NextStepRow } from './next-step-row'
+import type { PlanOnGitHubState } from './use-plan-on-github'
 
 function sentenceFor(plan: PlanOnGitHub): ReactElement {
   switch (plan.status) {
     case 'missing':
-      return <>Put the plan on GitHub, so that the agents that build the tickets can read it.</>
+      return <>The agents that implement the tickets can only read the plan on GitHub.</>
     case 'outdated':
       return <>GitHub has an older plan. Put your latest version there too.</>
     case 'on-main':
-      return <>The plan is on the main branch, where the agents that build the tickets read it.</>
+      return <>The plan is on the main branch, where the agents read it.</>
     case 'in-pull-request':
       return (
         <>
@@ -21,11 +20,11 @@ function sentenceFor(plan: PlanOnGitHub): ReactElement {
             href={plan.pullRequest.url}
             target="_blank"
             rel="noreferrer"
-            className="text-[var(--cad-blue-ink)] underline"
+            className="font-medium text-[var(--cad-blue-ink)] underline"
           >
             pull request #{String(plan.pullRequest.number)}
           </a>{' '}
-          with the plan, so that the agents that build the tickets can read it.
+          with the plan, so that the agents can read it.
           {plan.hasNewerChanges ? ' It doesn’t have your latest changes yet.' : null}
         </>
       )
@@ -44,37 +43,64 @@ function buttonLabelFor(plan: PlanOnGitHub): string | undefined {
   }
 }
 
+function PlanAction({
+  plan,
+  busy,
+  putOnGitHub,
+}: Readonly<
+  Pick<PlanOnGitHubState, 'busy' | 'putOnGitHub'> & { readonly plan: PlanOnGitHub }
+>): ReactElement | null {
+  const label = buttonLabelFor(plan)
+  if (label !== undefined) {
+    return (
+      <Button
+        variant="primary"
+        disabled={busy}
+        onClick={() => {
+          void putOnGitHub()
+        }}
+      >
+        {busy ? 'Sending…' : label}
+      </Button>
+    )
+  }
+  return plan.status === 'in-pull-request' ? (
+    <ButtonLink href={plan.pullRequest.url} variant="primary">
+      Open the pull request
+    </ButtonLink>
+  ) : null
+}
+
 /** @riviere-role ui-component */
 export function PlanOnGitHubOption({
-  epicSlug,
-}: Readonly<{ readonly epicSlug: string }>): ReactElement {
-  const { plan, problem, busy, putOnGitHub } = usePlanOnGitHub(epicSlug)
-  const label = plan === undefined ? undefined : buttonLabelFor(plan)
+  plan,
+  problem,
+  busy,
+  putOnGitHub,
+}: Readonly<PlanOnGitHubState>): ReactElement {
   return (
     <>
+      {plan === undefined && problem === undefined ? (
+        <NextStepRow
+          title="Put the plan on GitHub"
+          text={<WorkingIndicator label="Checking whether the plan is on GitHub" />}
+        />
+      ) : null}
       {plan === undefined ? null : (
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={TEXT_CLASSES}>{sentenceFor(plan)}</span>
-          {label === undefined ? null : (
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => {
-                void putOnGitHub()
-              }}
-            >
-              {busy ? 'Sending…' : label}
-            </Button>
-          )}
-        </div>
+        <NextStepRow
+          title={plan.status === 'on-main' ? 'The plan is on GitHub' : 'Put the plan on GitHub'}
+          text={sentenceFor(plan)}
+          action={<PlanAction plan={plan} busy={busy} putOnGitHub={putOnGitHub} />}
+        />
       )}
       {problem === undefined ? null : (
-        <ErrorNotice
-          severity="warning"
-          title="The factory can’t reach the plan on GitHub"
-          message={problem}
-        />
+        <li className="border-t border-[var(--cad-line)] px-6 py-5">
+          <ErrorNotice
+            severity="warning"
+            title="The factory can’t reach the plan on GitHub"
+            message={problem}
+          />
+        </li>
       )}
     </>
   )

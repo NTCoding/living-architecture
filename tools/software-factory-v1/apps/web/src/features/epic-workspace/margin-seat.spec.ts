@@ -1,26 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { marginFitsRow } from './margin-seat'
 
-// The 210px stage rail, the row's 39px of gaps, the margin's 344px seat and a 400px prose measure.
-const THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN = 993
+// The stages (216px), the comments (320px), the gaps (40px) and a document of 480px.
+const NARROWEST_ROW_WITH_COMMENTS = 1056
 
 describe('marginFitsRow', () => {
-  it('keeps the margin in a row that has not been measured yet', () => {
+  it('keeps the comments in a row that has not been measured yet', () => {
     expect(marginFitsRow(undefined)).toBe(true)
   })
 
-  it.each([THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN, THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN + 1])(
-    'keeps the margin in a row of %ipx',
-    (rowWidth) => {
-      expect(marginFitsRow(rowWidth)).toBe(true)
-    },
-  )
-
-  it('drops the margin from a row one pixel too narrow for it', () => {
-    expect(marginFitsRow(THE_NARROWEST_ROW_THAT_KEEPS_THE_MARGIN - 1)).toBe(false)
+  it('keeps the comments in the narrowest row that has room for them', () => {
+    expect(marginFitsRow(NARROWEST_ROW_WITH_COMMENTS)).toBe(true)
   })
 
-  it('keeps the margin in the 1018px row a 1280 window gives the workspace', () => {
-    expect(marginFitsRow(1018)).toBe(true)
+  it('closes the comments in a row that is one pixel too narrow', () => {
+    expect(marginFitsRow(NARROWEST_ROW_WITH_COMMENTS - 1)).toBe(false)
   })
 })

@@ -47,13 +47,14 @@ const ROWS: readonly PlanningStageRailRow[] = [
   railRow('architecture', 4, 'Architecture', 'locked', undefined, 'architecture'),
   railRow('dogfooding', 5, 'Dogfooding', 'locked', undefined, 'dogfooding'),
   railRow('delivery-planning', 6, 'Delivery planning', 'locked', undefined, 'delivery'),
-  railRow('task-creation', 7, 'Task creation', 'locked', undefined),
+  railRow('task-creation', 7, 'Ticket creation', 'locked', undefined),
   railRow('planning-complete', 8, 'Planning complete', 'locked', undefined),
 ]
 
 function renderRail(
   rows: readonly PlanningStageRailRow[] = ROWS,
   selectedStage: PlanningStageRailRow['stage'] | undefined = 'prd',
+  agentIsAbsent = false,
 ): {
   readonly onSelectStage: ReturnType<typeof vi.fn>
   readonly onCollapse: ReturnType<typeof vi.fn>
@@ -64,6 +65,7 @@ function renderRail(
     <EpicStageRail
       rows={rows}
       threads={[]}
+      agentIsAbsent={agentIsAbsent}
       selectedStage={selectedStage}
       onSelectStage={onSelectStage}
       onCollapse={onCollapse}
@@ -76,7 +78,7 @@ describe('EpicStageRail', () => {
   it('lists the eight planning stages', () => {
     renderRail()
 
-    expect(screen.getByText('Stages (8)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Stages' })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(8)
   })
 
@@ -86,21 +88,21 @@ describe('EpicStageRail', () => {
     expect(screen.queryByText(/approval/i)).not.toBeInTheDocument()
   })
 
-  it('shows the phase of the current stage', () => {
+  it('shows whose turn it is on the current stage', () => {
     renderRail()
 
     expect(
-      within(screen.getByRole('button', { name: /PRD/ })).getByText('REVIEW'),
+      within(screen.getByRole('button', { name: /PRD/ })).getByText('Ready for your review'),
     ).toBeInTheDocument()
   })
 
-  it('marks the current stage as the current step', () => {
+  it('marks the stage that is open', () => {
     renderRail()
 
-    expect(screen.getByRole('button', { name: /PRD/ })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('button', { name: /PRD/ })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows QUESTIONS on the current stage while it waits for the answers of the reader', () => {
+  it('shows Questions for you on the current stage while it waits for the answers', () => {
     const preparingRow = railRow(
       'problem-definition',
       1,
@@ -113,34 +115,41 @@ describe('EpicStageRail', () => {
     renderRail([preparingRow, ...ROWS.slice(1)], 'problem-definition')
 
     expect(
-      within(screen.getByRole('button', { name: /Problem definition/ })).getByText('QUESTIONS'),
+      within(screen.getByRole('button', { name: /Problem definition/ })).getByText(
+        'Questions for you',
+      ),
     ).toBeInTheDocument()
   })
 
-  it('shows a dot instead of a phase on a stage that writes no document', () => {
-    const taskCreationRow = railRow('task-creation', 7, 'Task creation', 'current', {
-      status: 'drafting',
-    })
-
-    renderRail([...ROWS.slice(0, 6), taskCreationRow, ...ROWS.slice(7)], 'task-creation')
-
-    const current = screen.getByRole('button', { name: /Task creation/ })
-
-    expect(within(current).queryByText('REVIEW')).not.toBeInTheDocument()
-    expect(within(current).getByText('·')).toBeInTheDocument()
-  })
-
-  it('ticks the stages before the current one', () => {
+  it('shows the number of a stage until it is approved', () => {
     renderRail()
 
-    const completed = screen.getAllByRole('button', {
-      name: /Problem definition|Solution exploration/,
-    })
-
-    expect(completed.map((row) => within(row).getByText('✓'))).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /PRD/ })).toHaveTextContent('3')
+    expect(screen.getByRole('button', { name: /Architecture/ })).toHaveTextContent('4')
+    expect(screen.getByRole('button', { name: /Problem definition/ })).not.toHaveTextContent('1')
   })
 
-  it('counts the open threads of a stage beside it', () => {
+  it('shows no number and no status on the last stage', () => {
+    const lastRow = railRow('planning-complete', 8, 'Planning complete', 'current', undefined)
+    renderRail([...ROWS.slice(0, 7), lastRow], 'planning-complete')
+
+    expect(screen.getByRole('button', { name: 'Planning complete' })).toHaveTextContent(
+      /^Planning complete$/,
+    )
+  })
+
+  it('shows Waiting for an agent on a stage that an absent agent has to work on', () => {
+    const waitingRow = railRow('architecture', 4, 'Architecture', 'current', {
+      status: 'preparing',
+      preparation: 'first-draft',
+      waitingOn: 'agent',
+    })
+    renderRail([waitingRow], 'architecture', true)
+
+    expect(screen.getByText('Waiting for an agent')).toBeInTheDocument()
+  })
+
+  it('counts the open comments of a stage beside it', () => {
     render(
       <EpicStageRail
         rows={ROWS}
@@ -168,13 +177,16 @@ describe('EpicStageRail', () => {
             updatedAt: '2026-11-29T09:00:00.000Z',
           },
         ]}
+        agentIsAbsent={false}
         selectedStage={undefined}
         onSelectStage={vi.fn()}
         onCollapse={vi.fn()}
       />,
     )
 
-    expect(within(screen.getByRole('button', { name: /PRD/ })).getByText('1')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('button', { name: /PRD/ })).getByLabelText('1 open comment'),
+    ).toBeInTheDocument()
   })
 
   it('calls onSelectStage with the stage the reader presses', async () => {
@@ -186,11 +198,11 @@ describe('EpicStageRail', () => {
     expect(onSelectStage).toHaveBeenCalledWith('architecture')
   })
 
-  it('calls onCollapse when the reader presses Collapse stage rail', async () => {
+  it('calls onCollapse when the reader presses Hide the stages', async () => {
     const user = userEvent.setup()
     const { onCollapse } = renderRail()
 
-    await user.click(screen.getByRole('button', { name: 'Collapse stage rail' }))
+    await user.click(screen.getByRole('button', { name: 'Hide the stages' }))
 
     expect(onCollapse).toHaveBeenCalledTimes(1)
   })

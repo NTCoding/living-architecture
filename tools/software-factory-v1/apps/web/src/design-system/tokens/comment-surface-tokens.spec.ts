@@ -9,11 +9,13 @@ function missingTokens(...snippets: readonly string[]): readonly string[] {
 }
 
 describe('tokens.css comment surfaces', () => {
-  it('defines the halo of a callout plate', () => {
-    expect(TOKENS_CSS).toContain('.cad-callout-halo {')
+  it('draws a comment as a box with a border', () => {
+    expect(
+      missingTokens('.cad-comment-plate {', 'border: 1px solid var(--cad-line);'),
+    ).toStrictEqual([])
   })
 
-  it('defines the arrival animation of a callout plate', () => {
+  it('defines the arrival animation of a comment', () => {
     expect(TOKENS_CSS).toContain('@keyframes cad-callout-arrive')
   })
 
@@ -39,15 +41,11 @@ describe('tokens.css comment surfaces', () => {
     expect(TOKENS_CSS).toContain('max-height: 8lh;')
   })
 
-  it('seats the comment margin 24px beside the prose in a column of 320px', () => {
+  it('gives the comments a column of 320px that does not shrink', () => {
     expect(
       missingTokens(
         '--cad-margin-plate-w: 320px;',
-        '--cad-margin-gap: 24px;',
-        'calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));',
-        '.cad-comment-margin-column {',
-        'width: var(--cad-margin-seat);',
-        'padding-left: var(--cad-margin-gap);',
+        '.cad-comment-margin-column {\n  flex: none;\n  width: var(--cad-margin-plate-w);',
       ),
     ).toStrictEqual([])
   })

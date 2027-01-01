@@ -6,6 +6,9 @@ import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 import { proseEditorHost } from './__fixtures__/prose-editor-selection'
 
+const SEND_MY_EDITS = 'Send my edits to the agent'
+const AGENT_IS_READING = 'The agent is reading your edits'
+
 interface HeldWorkspaceLoad {
   readonly waiting: Promise<void>
   readonly release: () => void
@@ -40,31 +43,33 @@ function holdWorkspaceLoadsAfterNotify(client: LocalFactoryClient): HeldNotify {
 }
 
 async function editTheDraft(user: UserEvent): Promise<void> {
-  await screen.findByRole('button', { name: 'Agent synced' })
+  await screen.findByTestId('thread-card-T-01')
   proseEditorHost().focus()
   await user.keyboard('Edited ')
 }
 
 describe('FactoryApp document sync control', () => {
-  it('reads Agent synced while the agent has read every edit', async () => {
+  it('offers nothing to send while the agent has read every edit', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
-    expect(await screen.findByRole('button', { name: 'Agent synced' })).toBeDisabled()
+    await screen.findByTestId('thread-card-T-01')
+    expect(screen.queryByRole('button', { name: SEND_MY_EDITS })).not.toBeInTheDocument()
+    expect(screen.queryByText(AGENT_IS_READING)).not.toBeInTheDocument()
   })
 
-  it('reads Desynced once the reader edits the draft', async () => {
+  it('offers to send the edits once the person edits the draft', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
 
     await editTheDraft(user)
 
-    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: SEND_MY_EDITS })).toBeEnabled()
   })
 
-  it('still reads Desynced after the edit is saved', async () => {
+  it('still offers to send the edits after they are saved', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const writeDocument = vi.spyOn(client, 'writeDocument')
@@ -77,63 +82,63 @@ describe('FactoryApp document sync control', () => {
         expect.objectContaining({ epicSlug: 'software-factory-ux', docType: 'prd' }),
       )
     })
-    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: SEND_MY_EDITS })).toBeEnabled()
   })
 
-  it('asks the agent to read the stage when the reader presses the desynced control', async () => {
+  it('asks the agent to read the stage when the person sends the edits', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const notifyAgent = vi.spyOn(client, 'notifyAgent')
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
     await editTheDraft(user)
 
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
 
     await waitFor(() => {
       expect(notifyAgent).toHaveBeenCalledWith({ epicSlug: 'software-factory-ux', stage: 'prd' })
     })
   })
 
-  it('reads Agent notified once the workspace reports the request', async () => {
+  it('shows that the agent reads the edits once the workspace reports the request', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
     await editTheDraft(user)
 
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
 
-    expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
+    expect(await screen.findByText(AGENT_IS_READING)).toBeInTheDocument()
   })
 
-  it('reads Desynced until the workspace reports the request', async () => {
+  it('offers to send the edits until the workspace reports the request', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const heldNotify = holdWorkspaceLoadsAfterNotify(client)
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
     await editTheDraft(user)
 
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
 
     await waitFor(() => {
       expect(heldNotify.notifyCallCount()).toBe(1)
     })
-    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: SEND_MY_EDITS })).toBeEnabled()
   })
 
-  it('reads Agent notified after a slow workspace load reports the request', async () => {
+  it('shows that the agent reads the edits after a slow workspace load reports the request', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const heldNotify = holdWorkspaceLoadsAfterNotify(client)
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
     await editTheDraft(user)
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
     await waitFor(() => {
       expect(heldNotify.notifyCallCount()).toBe(1)
     })
 
     heldNotify.release()
 
-    expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
+    expect(await screen.findByText(AGENT_IS_READING)).toBeInTheDocument()
   })
 
   it('does not ask the agent again while the first request is still in flight', async () => {
@@ -142,31 +147,31 @@ describe('FactoryApp document sync control', () => {
     const heldNotify = holdWorkspaceLoadsAfterNotify(client)
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
     await editTheDraft(user)
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
     await waitFor(() => {
       expect(heldNotify.notifyCallCount()).toBe(1)
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
 
     expect(heldNotify.notifyCallCount()).toBe(1)
-    expect(await screen.findByRole('button', { name: 'Desynced · Notify agent' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: SEND_MY_EDITS })).toBeEnabled()
   })
 
-  it('reads Agent notified after the control was pressed twice', async () => {
+  it('shows that the agent reads the edits after they were sent twice', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const heldNotify = holdWorkspaceLoadsAfterNotify(client)
     render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
     await editTheDraft(user)
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
     await waitFor(() => {
       expect(heldNotify.notifyCallCount()).toBe(1)
     })
-    await user.click(await screen.findByRole('button', { name: 'Desynced · Notify agent' }))
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
 
     heldNotify.release()
 
-    expect(await screen.findByRole('button', { name: 'Agent notified' })).toBeDisabled()
+    expect(await screen.findByText(AGENT_IS_READING)).toBeInTheDocument()
   })
 })

@@ -1,13 +1,20 @@
-import type {
-  ExecutionRunStatus,
-  ExecutionRunSummary,
+import {
+  ExecutionRunReading,
+  type ExecutionRunStatus,
+  type ExecutionRunSummary,
 } from '@software-factory/execution-telemetry-published-language'
-import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
+import {
+  ChangeRequestReading,
+  type ChangeRequest,
+} from '@software-factory/issue-tracking-published-language'
 import type {
   AllEpicsCard,
   AllEpicsColumn,
 } from '@software-factory/kanban-boards-published-language'
-import type { EpicSummary } from '@software-factory/planning-published-language'
+import {
+  PlanningStagePhaseReading,
+  type EpicSummary,
+} from '@software-factory/planning-published-language'
 import type { FinishedTickets } from './finished-tickets'
 
 const RUN_PROGRESS: Readonly<Record<ExecutionRunStatus, 'waiting' | 'active' | 'ended'>> = {
@@ -60,7 +67,7 @@ export class AllEpicsCardView {
   }
 
   toSnapshot(): AllEpicsCard {
-    const anomalyRun = this.runs.find((run) => run.hasAnomaly || run.status === 'suspended')
+    const request = PlanningStagePhaseReading.fromPhase(this.epic.phase).requestToPerson()
     return {
       slug: this.epic.slug,
       code: this.epic.code,
@@ -68,16 +75,29 @@ export class AllEpicsCardView {
       summary: this.epic.summary,
       column: this.column(),
       stage: this.epic.stage,
+      ...(request === undefined ? {} : { request }),
       openThreadCount: this.epic.openThreadCount,
       mergedTicketCount: this.finishedTickets.countAmong(this.epic.githubIssueNumbers),
       totalTicketCount: this.epic.githubIssueNumbers.length,
       activeRunCount: this.runs.filter((run) => RUN_PROGRESS[run.status] === 'active').length,
-      hasAnomaly: anomalyRun !== undefined,
-      ...(anomalyRun?.anomalySummary === undefined
-        ? {}
-        : { anomalyLabel: anomalyRun.anomalySummary }),
+      waitingTicketCount: this.waitingTicketNumbers().size,
       updatedAt: this.epic.updatedAt,
     }
+  }
+
+  private waitingTicketNumbers(): ReadonlySet<number> {
+    const ownTickets = new Set(this.epic.githubIssueNumbers)
+    return new Set([
+      ...this.runs
+        .filter((run) => ExecutionRunReading.fromSummary(run).waitsForPerson())
+        .map((run) => run.issueNumber),
+      ...this.changeRequests
+        .filter((changeRequest) =>
+          ChangeRequestReading.fromChangeRequest(changeRequest).isReadyForReview(),
+        )
+        .flatMap((changeRequest) => changeRequest.linkedTicketNumbers)
+        .filter((ticketNumber) => ownTickets.has(ticketNumber)),
+    ])
   }
 
   private hasUnfinishedRun(): boolean {

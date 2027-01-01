@@ -29,7 +29,7 @@ function epicWithCompletePlanning(): Epic {
   })
 }
 
-function epicWithAnOpenComment(): Epic {
+function epicWithOpenComments(ids: readonly string[]): Epic {
   return Epic.rehydrate({
     epic: {
       slug: 'software-factory-ux',
@@ -50,31 +50,29 @@ function epicWithAnOpenComment(): Epic {
         updatedAt: '2026-11-28T09:00:00.000Z',
       }).toSnapshot(),
     ],
-    threads: [
-      {
-        id: 'T-01',
-        epicSlug: 'software-factory-ux',
-        docType: 'problem-definition',
-        anchor: {
-          quote: 'six epics',
-          prefix: '',
-          suffix: '',
-          headingPath: '## Problem',
-        },
-        anchorState: 'attached',
-        status: 'open',
-        messages: [
-          {
-            id: 'm-1',
-            author: 'human',
-            body: 'Say which epics.',
-            createdAt: '2026-11-28T09:00:00.000Z',
-          },
-        ],
-        createdAt: '2026-11-28T09:00:00.000Z',
-        updatedAt: '2026-11-28T09:00:00.000Z',
+    threads: ids.map((id) => ({
+      id,
+      epicSlug: 'software-factory-ux',
+      docType: 'problem-definition',
+      anchor: {
+        quote: 'six epics',
+        prefix: '',
+        suffix: '',
+        headingPath: '## Problem',
       },
-    ],
+      anchorState: 'attached',
+      status: 'open',
+      messages: [
+        {
+          id: 'm-1',
+          author: 'human',
+          body: 'Say which epics.',
+          createdAt: '2026-11-28T09:00:00.000Z',
+        },
+      ],
+      createdAt: '2026-11-28T09:00:00.000Z',
+      updatedAt: '2026-11-28T09:00:00.000Z',
+    })),
     agentEdits: [],
     questions: [],
     agentRequests: [],
@@ -153,13 +151,17 @@ describe('Epic.approveDraft', () => {
     )
   })
 
-  it('throws InvalidStageTransitionError while a comment thread is open', () => {
-    const epic = epicWithAnOpenComment()
+  it.each([
+    { ids: ['T-01'], reason: 'There is 1 open comment. Resolve it before you approve.' },
+    {
+      ids: ['T-01', 'T-02'],
+      reason: 'There are 2 open comments. Resolve them before you approve.',
+    },
+  ])('throws InvalidStageTransitionError while $ids are open', ({ ids, reason }) => {
+    const epic = epicWithOpenComments(ids)
 
     expect(() => epic.approveDraft({ nowIso: '2026-11-28T10:01:00.000Z' })).toThrow(
-      new InvalidStageTransitionError(
-        "Cannot approve stage 'problem-definition' while 1 comment thread(s) are open.",
-      ),
+      new InvalidStageTransitionError(reason),
     )
   })
 })

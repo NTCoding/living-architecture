@@ -74,7 +74,7 @@ describe('CommentThreadsMargin plate positions', () => {
     renderMargin({ threads: [], draftAnchor: PASSAGE })
     stubPlateHeights({ 'draft-thread': 120 })
 
-    await user.type(screen.getByLabelText('New comment body'), 'Tie the ruler to the flow node.')
+    await user.type(screen.getByLabelText('Your comment'), 'Tie the ruler to the flow node.')
 
     expect(plateWrapper('draft-thread')).toHaveStyle({ top: '14px' })
   })
@@ -117,7 +117,7 @@ describe('CommentThreadsMargin plate positions', () => {
 
     stubBox(plateFrame('T-01'), 200, 400)
     stubBox(plateWrapper('T-01'), 0, 400)
-    await user.click(screen.getByRole('button', { name: 'Show the whole message M-01' }))
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
 
     expect(plateWrapper('T-02')).toHaveStyle({ top: '614px' })
   })

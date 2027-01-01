@@ -13,6 +13,19 @@ export const PLANNING_DOCUMENT_TYPES = [
 /** @riviere-role published-language-enumeration-type */
 export type PlanningDocumentType = (typeof PLANNING_DOCUMENT_TYPES)[number]
 
+/**
+ * What a person calls each document, in the middle of a sentence.
+ * @riviere-role published-language-enumeration
+ */
+export const PLANNING_DOCUMENT_NAMES: Readonly<Record<PlanningDocumentType, string>> = {
+  'problem-definition': 'problem definition',
+  'solution-exploration': 'solution exploration',
+  prd: 'PRD',
+  architecture: 'architecture',
+  dogfooding: 'dogfooding plan',
+  delivery: 'delivery plan',
+}
+
 /** @riviere-role published-language-enumeration */
 export const DOCUMENT_STATUSES = ['draft', 'approved', 'missing'] as const
 

@@ -12,14 +12,14 @@ function readingWith(agentLastSeenAt: string | null): RuntimeReportReading {
 }
 
 describe('agentWorkDetail', () => {
-  it('returns when the agent was last here', () => {
+  it('returns the time of the last activity of the agent', () => {
     expect(
       agentWorkDetail({
         reading: readingWith(LAST_SEEN.toISOString()),
         stage: 'prd',
         answersSent: true,
       }),
-    ).toBe("The agent was last here at 23:44 and comes back when it's done.")
+    ).toBe('Last activity at 23:44.')
   })
 
   it('explains the long wait once the answers of the architecture stage are sent', () => {

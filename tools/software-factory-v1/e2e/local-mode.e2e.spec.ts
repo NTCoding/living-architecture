@@ -58,7 +58,7 @@ describe('Factory web app without a server', () => {
   })
 
   it('keeps an edit in the browser when the page reloads', async () => {
-    await open(`/epics/${EPIC}?doc=prd`, 'Stages (8)')
+    await open(`/epics/${EPIC}?doc=prd`, 'Planning complete')
     await page.locator('.ProseMirror p').first().click()
     await page.keyboard.type('Delta')
     await page.waitForFunction(() =>

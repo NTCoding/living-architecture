@@ -1,4 +1,5 @@
 import {
+  PLANNING_STAGE_NAMES,
   PLANNING_STAGES,
   PlanningQuestionRounds,
   type ArchiveState,
@@ -27,7 +28,7 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   'problem-definition': {
     stage: 'problem-definition',
     ordinal: 1,
-    label: 'Problem definition',
+    label: PLANNING_STAGE_NAMES['problem-definition'],
     agentWork:
       'Interviews you about who has the problem, what it is, where and when it happens, and why it matters, then writes the problem definition from your answers.',
     produces: 'problem-definition',
@@ -35,7 +36,7 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   'solution-exploration': {
     stage: 'solution-exploration',
     ordinal: 2,
-    label: 'Solution exploration',
+    label: PLANNING_STAGE_NAMES['solution-exploration'],
     agentWork:
       'Explores the options against the four product risks and writes the concept you select.',
     produces: 'solution-exploration',
@@ -43,14 +44,14 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   prd: {
     stage: 'prd',
     ordinal: 3,
-    label: 'PRD',
+    label: PLANNING_STAGE_NAMES.prd,
     agentWork: 'Writes the PRD from the two approved artefacts.',
     produces: 'prd',
   },
   architecture: {
     stage: 'architecture',
     ordinal: 4,
-    label: 'Architecture',
+    label: PLANNING_STAGE_NAMES.architecture,
     agentWork:
       'Checks feasibility, names the ownership and boundaries, designs the components and writes the confirmations.',
     produces: 'architecture',
@@ -58,7 +59,7 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   dogfooding: {
     stage: 'dogfooding',
     ordinal: 5,
-    label: 'Dogfooding',
+    label: PLANNING_STAGE_NAMES.dogfooding,
     agentWork:
       'Extracts what has to be dogfooded from the approved artefacts and writes the blockers.',
     produces: 'dogfooding',
@@ -66,7 +67,7 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   'delivery-planning': {
     stage: 'delivery-planning',
     ordinal: 6,
-    label: 'Delivery planning',
+    label: PLANNING_STAGE_NAMES['delivery-planning'],
     agentWork:
       'Breaks the work into milestones and deliverables, each with an outcome name and acceptance criteria.',
     produces: 'delivery',
@@ -74,14 +75,14 @@ const STAGE_DEFINITIONS: Readonly<Record<PlanningStage, PlanningStageDefinition>
   'task-creation': {
     stage: 'task-creation',
     ordinal: 7,
-    label: 'Task creation',
+    label: PLANNING_STAGE_NAMES['task-creation'],
     agentWork: 'Creates the GitHub milestone and one issue per deliverable.',
     produces: undefined,
   },
   'planning-complete': {
     stage: 'planning-complete',
     ordinal: 8,
-    label: 'Planning complete',
+    label: PLANNING_STAGE_NAMES['planning-complete'],
     agentWork: 'Nothing. Planning is finished and implementation runs per issue.',
     produces: undefined,
   },
@@ -252,7 +253,7 @@ export class PlanningProgress {
     const milestones = plan.milestones()
     if (milestones.every((milestone) => milestone.deliverables.length === 0)) {
       throw new InvalidStageTransitionError(
-        'Cannot approve a delivery plan without deliverables. Write each one under a milestone heading, for example "### M1: Foundation" and then "#### D1.1: Build the store".',
+        'Cannot approve a delivery plan without deliverables. Write each one under a milestone heading, for example "### M1: Foundation" and then "#### D1.1: Save an order".',
       )
     }
     const repeatedCode = plan.repeatedDeliverableCode()

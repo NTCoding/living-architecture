@@ -1,9 +1,14 @@
+import type {
+  ChangeRequest,
+  MilestoneTicketItem,
+} from '@software-factory/issue-tracking-published-language'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
-import { MilestoneTicketsPanel } from './milestone-tickets-panel'
+import { hasTickets, MilestoneTicketsPanel } from './milestone-tickets-panel'
 
-const DRAFT_PULL_REQUEST: FactoryMilestoneTicketsData['changeRequests'][number] = {
+const DRAFT_PULL_REQUEST: ChangeRequest = {
   number: 99,
   title: 'Draft PR',
   state: 'open',
@@ -14,7 +19,7 @@ const DRAFT_PULL_REQUEST: FactoryMilestoneTicketsData['changeRequests'][number] 
   updatedAt: '2026-11-01T00:00:00.000Z',
 }
 
-const TICKET_WITHOUT_MILESTONE: FactoryMilestoneTicketsData['unassignedTickets'][number] = {
+const OPEN_TICKET: FactoryMilestoneTicketsData['unassignedTickets'][number] = {
   number: 501,
   title: 'Orphan issue',
   state: 'open',
@@ -38,17 +43,49 @@ function ticketsData(
 }
 
 function renderPanel(availability: FactoryMilestoneTicketsData['availability']): void {
-  render(<MilestoneTicketsPanel data={ticketsData(availability)} loading={false} />)
+  render(
+    <MilestoneTicketsPanel data={ticketsData(availability)} loading={false} canImplement={false} />,
+  )
+}
+
+function milestoneWith(item: Partial<MilestoneTicketItem>): FactoryMilestoneTicketsData {
+  return {
+    ...ticketsData({ status: 'available' }),
+    milestones: [
+      {
+        code: 'M1',
+        title: 'Foundation',
+        mergedCount: 0,
+        totalCount: 1,
+        deliverables: [{ code: 'D1.1', title: 'List the domains', changeRequests: [], ...item }],
+      },
+    ],
+  }
+}
+
+function renderDeliverable(
+  item: Partial<MilestoneTicketItem>,
+  { canImplement }: { readonly canImplement: boolean } = { canImplement: true },
+): void {
+  render(
+    <MemoryRouter>
+      <MilestoneTicketsPanel
+        data={milestoneWith(item)}
+        loading={false}
+        canImplement={canImplement}
+      />
+    </MemoryRouter>,
+  )
 }
 
 describe('MilestoneTicketsPanel', () => {
-  it('says the milestones and issues are loading while they load', () => {
-    render(<MilestoneTicketsPanel data={undefined} loading />)
+  it('shows that the tickets are loading while they load', () => {
+    render(<MilestoneTicketsPanel data={undefined} loading canImplement={false} />)
 
-    expect(screen.getByText('LOADING GITHUB MILESTONES & ISSUES…')).toBeInTheDocument()
+    expect(screen.getByText('Loading the tickets')).toBeInTheDocument()
   })
 
-  it('says why GitHub is unavailable in an alert', () => {
+  it('shows in an alert why GitHub is unavailable', () => {
     renderPanel({ status: 'unavailable', reason: 'gh auth required' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('gh auth required')
@@ -58,6 +95,7 @@ describe('MilestoneTicketsPanel', () => {
     render(
       <MilestoneTicketsPanel
         loading={false}
+        canImplement={false}
         data={{
           ...ticketsData({ status: 'unavailable', reason: 'gh auth required' }),
           milestones: [
@@ -75,18 +113,19 @@ describe('MilestoneTicketsPanel', () => {
       />,
     )
 
-    expect(screen.getByText('Tickets: 1')).toBeInTheDocument()
-    expect(screen.queryByText('0/1 MERGED')).not.toBeInTheDocument()
+    expect(screen.getByText('M1: Foundation')).toBeInTheDocument()
+    expect(screen.queryByText(/merged/)).not.toBeInTheDocument()
   })
 
   it('lists a ticket that belongs to no milestone while GitHub is unavailable', () => {
     render(
       <MilestoneTicketsPanel
         loading={false}
+        canImplement={false}
         data={{
           ...ticketsData({ status: 'unavailable', reason: 'gh auth required' }),
           changeRequests: [DRAFT_PULL_REQUEST],
-          unassignedTickets: [TICKET_WITHOUT_MILESTONE],
+          unassignedTickets: [OPEN_TICKET],
         }}
       />,
     )
@@ -95,99 +134,84 @@ describe('MilestoneTicketsPanel', () => {
   })
 
   it('links the open ticket of a deliverable to its place on the board', () => {
-    render(
-      <MilestoneTicketsPanel
-        loading={false}
-        data={{
-          ...ticketsData({ status: 'available' }),
-          milestones: [
-            {
-              code: 'M1',
-              title: 'Foundations',
-              mergedCount: 0,
-              totalCount: 1,
-              deliverables: [
-                {
-                  code: 'D1.1',
-                  title: 'List the domains',
-                  ticketNumber: 501,
-                  ticket: TICKET_WITHOUT_MILESTONE,
-                  changeRequests: [],
-                },
-              ],
-            },
-          ],
-        }}
-      />,
-    )
+    renderDeliverable({ ticketNumber: 501, ticket: OPEN_TICKET })
 
-    expect(screen.getByRole('link', { name: 'Open issue #501 on the board' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Implement' })).toHaveAttribute(
+      'href',
+      '/in-progress?issue=501',
+    )
+  })
+
+  it('links to the progress of a ticket that has a pull request', () => {
+    renderDeliverable({
+      ticketNumber: 501,
+      ticket: OPEN_TICKET,
+      changeRequests: [DRAFT_PULL_REQUEST],
+    })
+
+    expect(screen.getByRole('link', { name: 'See the progress' })).toHaveAttribute(
       'href',
       '/in-progress?issue=501',
     )
   })
 
   it.each([
-    { state: 'open', label: 'PR #99 · CHANGES REQUESTED' },
-    { state: 'merged', label: 'PR #99 · MERGED' },
-    { state: 'closed', label: 'PR #99 · CLOSED' },
-  ] as const)('labels a pull request that is $state as "$label"', ({ state, label }) => {
-    render(
-      <MilestoneTicketsPanel
-        loading={false}
-        data={{
-          ...ticketsData({ status: 'available' }),
-          milestones: [
-            {
-              code: 'M1',
-              title: 'First milestone',
-              mergedCount: 0,
-              totalCount: 1,
-              deliverables: [
-                {
-                  code: 'D1.0',
-                  title: 'First deliverable',
-                  ticketNumber: 501,
-                  ticket: TICKET_WITHOUT_MILESTONE,
-                  changeRequests: [{ ...DRAFT_PULL_REQUEST, state }],
-                },
-              ],
-            },
-          ],
-        }}
-      />,
-    )
+    { moment: 'is closed', item: { ticket: { ...OPEN_TICKET, state: 'closed' as const } } },
+    { moment: 'does not exist yet', item: {} },
+  ])('offers no work on a ticket that $moment', ({ item }) => {
+    renderDeliverable(item)
 
-    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Implement|progress/ })).not.toBeInTheDocument()
   })
 
-  it('draws the tracker status on the same glass panel as its counts', () => {
+  it('offers no work until the person has approved the tickets', () => {
+    renderDeliverable({ ticketNumber: 501, ticket: OPEN_TICKET }, { canImplement: false })
+
+    expect(screen.getByRole('link', { name: '#501' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Implement' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { moment: 'nobody created', item: {}, text: 'Not created yet' },
+    { moment: 'GitHub does not return', item: { ticketNumber: 501 }, text: '#501' },
+  ])('shows “$text” for a ticket that $moment', ({ item, text }) => {
+    renderDeliverable(item)
+
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+
+  it.each<{ pullRequest: Partial<ChangeRequest>; label: string }>([
+    { pullRequest: { state: 'merged' }, label: 'Merged' },
+    { pullRequest: { state: 'closed' }, label: 'Closed' },
+    { pullRequest: { reviewDecision: 'approved' }, label: 'Ready for your review' },
+    { pullRequest: { reviewDecision: 'changes-requested' }, label: 'Changes requested' },
+    { pullRequest: { reviewDecision: 'review-required' }, label: 'Needs a review' },
+    { pullRequest: { reviewDecision: undefined }, label: 'Open' },
+  ])('labels a pull request $pullRequest as “$label”', ({ pullRequest, label }) => {
+    renderDeliverable({ changeRequests: [{ ...DRAFT_PULL_REQUEST, ...pullRequest }] })
+
+    expect(screen.getByRole('link', { name: '#99' }).parentElement).toHaveTextContent(label)
+  })
+
+  it('counts the merged tickets of a milestone', () => {
+    renderDeliverable({ ticketNumber: 501, ticket: OPEN_TICKET })
+
+    expect(screen.getByText('0 of 1 merged')).toBeInTheDocument()
+  })
+
+  it('explains where the tickets come from while there are none', () => {
     renderPanel({ status: 'available' })
 
-    const status = screen.getByText('GITHUB ISSUE TRACKER · CONNECTED')
-
-    expect(status.closest('.cad-glass-panel')).not.toBeNull()
-    expect(screen.getByText('0 milestones · 0 PRs').closest('.cad-glass-panel')).toBe(
-      status.closest('.cad-glass-panel'),
-    )
+    expect(screen.getByText('No tickets yet')).toBeInTheDocument()
   })
+})
 
-  it('separates the tracker status from its counts with a space in the text layer', () => {
-    renderPanel({ status: 'available' })
-
-    const status = screen.getByText('GITHUB ISSUE TRACKER · CONNECTED')
-
-    expect(status.parentElement?.textContent).toBe(
-      'GITHUB ISSUE TRACKER · CONNECTED 0 milestones · 0 PRs',
-    )
-  })
-
-  it('reads the degraded tracker status in one line with its counts', () => {
-    renderPanel({ status: 'unavailable', reason: 'gh auth required' })
-
-    const status = screen.getByText('GITHUB · DEGRADED')
-
-    expect(status.closest('.cad-glass-panel')).not.toBeNull()
-    expect(status.parentElement?.textContent).toBe('GITHUB · DEGRADED 0 milestones')
+describe('hasTickets', () => {
+  it.each([
+    { moment: 'nothing is loaded', data: undefined, expected: false },
+    { moment: 'no deliverable has a ticket', data: milestoneWith({}), expected: false },
+    { moment: 'a deliverable has one', data: milestoneWith({ ticketNumber: 501 }), expected: true },
+  ])('returns $expected when $moment', ({ data, expected }) => {
+    expect(hasTickets(data)).toBe(expected)
   })
 })

@@ -8,7 +8,7 @@ const { factory, page, pageErrors, open, close } = await openFactoryPage('plan-o
 const seen = { missing: '', inPullRequest: '', onMain: '', board: '' }
 
 async function summaryWith(text: string): Promise<string> {
-  const summary = page.getByRole('region', { name: 'Planning completion summary' })
+  const summary = page.getByRole('region', { name: 'Planning is complete' })
   await summary.getByText(text).waitFor()
   return summary.innerText()
 }
@@ -28,8 +28,8 @@ beforeAll(async () => {
   await open(`/epics/${EPIC}`)
   seen.onMain = await summaryWith('The plan is on the main branch')
   await capture('on-main')
-  await page.getByRole('link', { name: 'Build the tickets.' }).click()
-  await page.getByText('Queued').first().waitFor()
+  await page.getByRole('button', { name: 'Open the tickets' }).click()
+  await page.getByText('Not started').first().waitFor()
   seen.board = page.url()
 })
 

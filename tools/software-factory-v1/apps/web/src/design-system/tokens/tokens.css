@@ -19,15 +19,8 @@
   --cad-scroll-track: transparent;
   scrollbar-width: thin;
   scrollbar-color: var(--cad-scroll-thumb) var(--cad-scroll-track);
-  /* The document keeps one measure and the margin keeps one plate seat beside it. The seat is the
-     plate plus the air between that plate and the prose, so the air travels with the plate
-     instead of being given out by the grid gap. The plate is 320px at every window: the pair is the
-     pair, and a wider window gives its surplus to the two outer gutters rather than to either half
-     of it, so the comments never take the prose's measure away. */
   --cad-doc-measure: 680px;
-  --cad-margin-gap: 24px;
   --cad-margin-plate-w: 320px;
-  --cad-margin-seat: calc(var(--cad-margin-plate-w) + var(--cad-margin-gap));
   --cad-navy: #091526;
   --cad-navy-2: #12233b;
   --cad-navy-elevated: #12233b;
@@ -57,14 +50,25 @@
   --cad-teal-ink: #0f766e;
   --cad-amber-ink: #b45309;
   --cad-crimson-ink: #be123c;
-  --cad-glass: rgba(255, 255, 255, 0.78);
-  --cad-glass-hi: rgba(255, 255, 255, 0.93);
-  --cad-paper-card: rgba(255, 255, 255, 0.97);
-  --cad-line: rgba(11, 22, 38, 0.12);
-  --cad-line-soft: rgba(11, 22, 38, 0.07);
+  /* A status is a word on a tint of its own hue, so it reads as a status and never as loose text.
+     Each tint keeps the ink of the same hue above 4.5:1. */
+  --cad-blue-tint: #e5efff;
+  --cad-teal-tint: #dff4f0;
+  --cad-amber-tint: #fdf0d9;
+  --cad-crimson-tint: #fde7ec;
+  --cad-neutral-tint: #e8edf4;
+  /* The one action that a page wants next. */
+  --cad-action: #0050d2;
+  --cad-action-hover: #003f9e;
+  /* Three layers and no more: the canvas, a column on it, and the white surface that holds text. */
+  --cad-surface: #ffffff;
+  --cad-column: #e8eef6;
+  --cad-line: #d3dce8;
+  --cad-line-soft: #e6ecf4;
+  --cad-shadow: 0 1px 2px rgba(11, 22, 38, 0.06);
+  --cad-shadow-raised: 0 12px 32px -8px rgba(11, 22, 38, 0.22);
   --cad-radius: 5px;
   --cad-radius-inner: 3px;
-  --cad-blur: 20px;
   --cad-font-head: 'Space Grotesk', sans-serif;
   --cad-font-sans: 'Inter', sans-serif;
   --cad-font-mono: 'IBM Plex Mono', monospace;
@@ -87,6 +91,19 @@
   --font-sans: 'Inter', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --radius-cad: 5px;
+  /* The whole type scale. Nothing on a page is smaller than 13px. */
+  --text-title: 24px;
+  --text-title--line-height: 1.25;
+  --text-section: 20px;
+  --text-section--line-height: 1.3;
+  --text-heading: 17px;
+  --text-heading--line-height: 1.35;
+  --text-subheading: 15px;
+  --text-subheading--line-height: 1.4;
+  --text-body: 14px;
+  --text-body--line-height: 1.55;
+  --text-small: 13px;
+  --text-small--line-height: 1.45;
 }
 
 *,
@@ -102,121 +119,91 @@ body,
   margin: 0;
   padding: 0;
   font-family: var(--cad-font-sans);
-  font-size: 13px;
   color: var(--cad-ink);
   background: var(--cad-paper);
-  line-height: 1.48;
   -webkit-font-smoothing: antialiased;
 }
 
+body {
+  font-size: 14px;
+  line-height: 1.55;
+  /* No line of a text ends with one lonely word. */
+  text-wrap: pretty;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cad-blue);
+  outline-offset: 2px;
+}
+
 .cad-cmd-bar {
-  height: 48px;
-  background: var(--cad-navy);
-  color: var(--cad-navy-fg);
-  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--cad-navy-line);
-}
-
-.cad-ruler {
-  height: 22px;
-  background: rgba(236, 243, 252, 0.94);
-  border-bottom: 1px solid rgba(0, 102, 255, 0.16);
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 0 18px 2px 18px;
-  font-family: var(--cad-font-mono);
-  font-size: 10.5px;
-  color: var(--cad-ink-2);
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(0, 102, 255, 0.18) 0,
-    rgba(0, 102, 255, 0.18) 1px,
-    transparent 1px,
-    transparent 21px
-  );
+  gap: 16px;
+  padding: 0 20px 0 14px;
+  background: var(--cad-navy);
+  color: var(--cad-navy-fg);
 }
 
 .cad-stage {
   min-height: 0;
   overflow: hidden;
-  padding: 12px;
-  background:
-    linear-gradient(to right, rgba(0, 102, 255, 0.065) 1px, transparent 1px) 0 0 / 84px 84px,
-    linear-gradient(to bottom, rgba(0, 102, 255, 0.065) 1px, transparent 1px) 0 0 / 84px 84px,
-    linear-gradient(to right, rgba(0, 102, 255, 0.026) 1px, transparent 1px) 0 0 / 21px 21px,
-    linear-gradient(to bottom, rgba(0, 102, 255, 0.026) 1px, transparent 1px) 0 0 / 21px 21px,
-    radial-gradient(600px circle at 16% 14%, rgba(56, 189, 248, 0.22), transparent 58%),
-    radial-gradient(540px circle at 88% 84%, rgba(16, 185, 129, 0.19), transparent 56%),
-    var(--cad-paper);
+  background: var(--cad-paper);
 }
 
-.cad-glass-panel {
-  border-radius: var(--cad-radius);
-  background: var(--cad-glass);
-  backdrop-filter: blur(var(--cad-blur));
-  -webkit-backdrop-filter: blur(var(--cad-blur));
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 6px 24px rgba(11, 22, 38, 0.06);
-}
-
+.cad-panel,
 .cad-card {
-  position: relative;
-  background: var(--cad-glass-hi);
   border: 1px solid var(--cad-line);
   border-radius: var(--cad-radius);
-  box-shadow:
-    0 4px 14px rgba(9, 21, 38, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.cad-card::before,
-.cad-card::after {
-  content: '+';
-  position: absolute;
-  font-family: var(--cad-font-mono);
-  font-size: 9px;
-  color: rgba(0, 102, 255, 0.35);
-  line-height: 1;
-  pointer-events: none;
-}
-
-.cad-card::before {
-  top: 2px;
-  left: 3px;
-}
-
-.cad-card::after {
-  bottom: 2px;
-  right: 3px;
+  background: var(--cad-surface);
+  box-shadow: var(--cad-shadow);
 }
 
 .cad-card-interactive {
   cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .cad-card-interactive:hover {
   border-color: var(--cad-blue);
+  box-shadow: 0 4px 12px -2px rgba(0, 80, 210, 0.16);
+}
+
+/* How far something is. The element is the browser's own, so a screen reader reads the numbers. */
+.cad-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cad-neutral-tint);
+}
+
+.cad-progress::-webkit-progress-bar {
+  background: var(--cad-neutral-tint);
+}
+
+.cad-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--cad-progress-hue, var(--cad-blue));
+}
+
+.cad-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--cad-progress-hue, var(--cad-blue));
+}
+
+.cad-progress-done {
+  --cad-progress-hue: var(--cad-teal);
 }
 
 .cad-prose-measure {
-  max-width: 680px;
-}
-
-.cad-paper-surface {
-  overflow: hidden;
-  border-radius: var(--cad-radius);
-  border: 1px solid rgba(255, 255, 255, 0.98);
-  background: var(--cad-paper-card);
-  box-shadow: 0 6px 22px rgba(9, 21, 38, 0.07);
-}
-
-.cad-paper-bar {
-  border-bottom: 1px solid var(--cad-line-soft);
-  background: rgba(243, 247, 252, 0.92);
+  max-width: var(--cad-doc-measure);
 }
 
 .cad-inline-thread-highlight {
@@ -224,6 +211,11 @@ body,
   background: rgba(0, 102, 255, 0.08);
   padding: 1px 0;
   cursor: pointer;
+}
+
+.cad-inline-thread-highlight-resolved {
+  border-bottom-color: var(--cad-ink-3);
+  background: transparent;
 }
 
 .cad-inline-thread-highlight-active {
@@ -261,37 +253,37 @@ body,
 /* A written section heads itself with a ruled row. The rule is drawn on the heading rather than
    wrapped around it, so the heading stays one node in the document. */
 .cad-tiptap-editor .ProseMirror h2 {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.28;
   letter-spacing: -0.018em;
   border-bottom: 1px solid var(--cad-line-soft);
-  padding-bottom: 4px;
-  margin: 24px 0 10px;
+  padding-bottom: 6px;
+  margin: 32px 0 12px;
 }
 
 /* A delivery plan sets its deliverables one level under their milestone, so the fourth level
    heading is a heading on the page rather than prose that starts with hashes. */
 .cad-tiptap-editor .ProseMirror h3 {
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1.36;
-  margin: 16px 0 6px;
+  margin: 26px 0 8px;
 }
 
 .cad-tiptap-editor .ProseMirror h4 {
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.38;
-  margin: 14px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 22px 0 8px;
 }
 
 .cad-tiptap-editor .ProseMirror h5,
 .cad-tiptap-editor .ProseMirror h6 {
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
-  margin: 12px 0 4px;
+  margin: 18px 0 6px;
 }
 
 /* The paper already pads the top of the document, so its first heading adds no margin of its own. */
@@ -404,24 +396,35 @@ body,
   background-color: rgba(0, 102, 255, 0.08);
   border: 1px solid rgba(0, 102, 255, 0.14);
   color: var(--cad-ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .cad-tiptap-editor .ProseMirror pre {
   font-family: var(--cad-font-mono);
-  font-size: 12px;
+  font-size: 13px;
   padding: 12px;
   border-radius: var(--cad-radius);
   background: var(--cad-navy);
   color: var(--cad-navy-fg);
   overflow-x: auto;
-  margin-bottom: 12px;
+  margin: 8px 0 16px;
+}
+
+/* The box of a code block already has the colours, so the code in it takes them over. */
+.cad-tiptap-editor .ProseMirror pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
 }
 
 /* A plan, a question or a response that the factory wrote. */
 .cad-markdown {
   font-family: var(--cad-font-sans);
-  font-size: 13.5px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.65;
   color: var(--cad-ink);
   overflow-wrap: anywhere;
 }
@@ -436,14 +439,14 @@ body,
 
 .cad-markdown :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--cad-font-head);
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.35;
-  margin: 16px 0 6px;
+  margin: 20px 0 8px;
 }
 
 .cad-markdown :is(h1, h2) {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .cad-markdown :is(p, ul, ol, blockquote, pre, table) {
@@ -484,7 +487,21 @@ body,
 
 .cad-markdown code {
   font-family: var(--cad-font-mono);
-  font-size: 12px;
+  font-size: 0.92em;
+}
+
+/* Code inside a sentence gets a tint, so the words around it stay easy to read. */
+.cad-markdown :not(pre) > code,
+.cad-inline-code {
+  padding: 1px 5px;
+  border-radius: var(--cad-radius-inner);
+  background: var(--cad-neutral-tint);
+}
+
+.cad-inline-code {
+  font-family: var(--cad-font-mono);
+  font-size: 0.92em;
+  font-weight: 500;
 }
 
 .cad-markdown pre {
@@ -500,160 +517,6 @@ body,
   text-align: left;
   vertical-align: top;
   border: 1px solid var(--cad-line);
-}
-
-@keyframes cad-work-orbit {
-  0% {
-    transform: translate(-22px, 0px) scale(0.95);
-    opacity: 1;
-  }
-  25% {
-    transform: translate(0px, -9.5px) scale(0.58);
-    opacity: 0.4;
-  }
-  50% {
-    transform: translate(22px, 0px) scale(0.95);
-    opacity: 1;
-  }
-  75% {
-    transform: translate(0px, 9.5px) scale(1.35);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-22px, 0px) scale(0.95);
-    opacity: 1;
-  }
-}
-
-.cad-work-orbit-track {
-  fill: none;
-  stroke: var(--cad-blue);
-  stroke-opacity: 0.26;
-  stroke-width: 1.4;
-  stroke-dasharray: 2.6 2.6;
-}
-
-.cad-work-orbit-dot {
-  fill: var(--cad-blue);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cad-work-orbit 1.3s ease-in-out infinite;
-}
-
-.cad-work-orbit-dot:nth-of-type(1) {
-  transform: translate(-22px, 0px) scale(0.95);
-}
-
-.cad-work-orbit-dot:nth-of-type(2) {
-  transform: translate(0px, -9.5px) scale(0.58);
-  opacity: 0.4;
-  animation-delay: -0.433s;
-}
-
-.cad-work-orbit-dot:nth-of-type(3) {
-  transform: translate(22px, 0px) scale(0.95);
-  animation-delay: -0.867s;
-}
-
-@keyframes cad-work-conveyor-travel {
-  0% {
-    transform: translateX(-30px);
-    fill: var(--cad-navy);
-  }
-  42% {
-    fill: var(--cad-navy);
-  }
-  50% {
-    fill: var(--cad-amber);
-  }
-  58% {
-    fill: var(--cad-amber);
-  }
-  66% {
-    transform: translateX(6px);
-    fill: var(--cad-navy);
-  }
-  100% {
-    transform: translateX(30px);
-    fill: var(--cad-navy);
-  }
-}
-
-.cad-work-conveyor-rail {
-  stroke: var(--cad-ink-3);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-
-.cad-work-conveyor-part {
-  fill: var(--cad-navy);
-  animation: cad-work-conveyor-travel 1.5s linear infinite;
-}
-
-.cad-work-conveyor-part:nth-of-type(1) {
-  transform: translateX(-21px);
-}
-
-.cad-work-conveyor-part:nth-of-type(2) {
-  animation-delay: -0.5s;
-}
-
-.cad-work-conveyor-part:nth-of-type(3) {
-  transform: translateX(21px);
-  animation-delay: -1s;
-}
-
-.cad-work-conveyor-head {
-  stroke: var(--cad-cyan);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-
-.cad-work-conveyor-lamp {
-  fill: var(--cad-cyan);
-}
-
-@keyframes cad-work-plotter-draw {
-  0% {
-    stroke-dashoffset: 100;
-    opacity: 1;
-  }
-  68% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  86% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  96%,
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-}
-
-.cad-work-plotter-grid {
-  stroke: var(--cad-blue);
-  stroke-opacity: 0.2;
-  stroke-width: 1.1;
-}
-
-.cad-work-plotter-line {
-  fill: none;
-  stroke: var(--cad-blue);
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-  animation: cad-work-plotter-draw 1.6s ease-out infinite;
-}
-
-.cad-work-plotter-trace {
-  stroke: var(--cad-amber);
-  stroke-width: 2.2;
-  animation-delay: -0.55s;
 }
 
 @keyframes cad-work-cube-turn {
@@ -700,89 +563,7 @@ body,
   animation-delay: -1.066s;
 }
 
-@keyframes cad-work-scan-sweep {
-  0% {
-    left: 0%;
-    opacity: 0.5;
-  }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0.5;
-  }
-}
-
-.cad-work-scan {
-  position: relative;
-  width: 100%;
-  min-width: 160px;
-  height: 30px;
-  overflow: hidden;
-  border-radius: var(--cad-radius-inner);
-  background: linear-gradient(90deg, rgba(0, 102, 255, 0.05), rgba(0, 102, 255, 0.16));
-  box-shadow: inset 0 0 0 1px rgba(0, 102, 255, 0.2);
-}
-
-.cad-work-scan-head {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 3px;
-  background: var(--cad-blue);
-  box-shadow: 0 0 22px 8px rgba(0, 102, 255, 0.45);
-  animation: cad-work-scan-sweep 1.3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes cad-work-gear-clockwise {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes cad-work-gear-anticlockwise {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(-360deg);
-  }
-}
-
-.cad-work-gear-large,
-.cad-work-gear-small {
-  fill: none;
-  stroke: var(--cad-navy);
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.cad-work-gear-large {
-  stroke-dasharray: 4 3.6;
-  animation: cad-work-gear-clockwise 1.2s steps(9, end) infinite;
-}
-
-.cad-work-gear-small {
-  stroke-dasharray: 3.2 3.4;
-  animation: cad-work-gear-anticlockwise 1.2s steps(7, end) infinite;
-}
-
-.cad-work-gear-hub {
-  fill: var(--cad-blue);
-}
-
-/* Liquid glass crystallising sheet. The shared home of the crystallising motion, used by the
-   CrystallisingSheet primitive in the workspace. */
+/* The lines of a document that the agent is writing, used by the CrystallisingSheet primitive. */
 @keyframes cad-wait-caustic-wave {
   0% {
     transform: translateX(-110%) skewX(-18deg);
@@ -837,24 +618,6 @@ body,
   animation-delay: -0.7s;
 }
 
-.cad-wait-crystal-capsule {
-  border-radius: var(--cad-radius);
-  background-color: rgba(240, 247, 255, 0.86);
-  background-image: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(222, 238, 255, 0.74) 100%
-  );
-  backdrop-filter: blur(22px) saturate(190%);
-  -webkit-backdrop-filter: blur(22px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.98);
-  box-shadow:
-    0 24px 48px -12px rgba(9, 21, 38, 0.24),
-    0 8px 20px -6px rgba(0, 102, 255, 0.16),
-    0 0 0 1px rgba(0, 102, 255, 0.26),
-    inset 0 1.5px 0 rgba(255, 255, 255, 1);
-}
-
 .cad-wait-liquid-lens {
   width: 26px;
   height: 26px;
@@ -870,97 +633,28 @@ body,
   animation: cad-wait-liquid-lens 2.4s ease-in-out infinite;
 }
 
-.cad-wait-crystal-sheet[data-busy='false'] .cad-wait-crystal-line::after,
-.cad-wait-crystal-sheet[data-busy='false'] .cad-wait-liquid-lens {
-  animation: none;
-}
-
-/* CAD callout plate: the shared home of the double-rimmed acrylic plate, used by the comment
-   margin of the Epic Workspace. */
-.cad-callout-halo {
-  position: relative;
+/* A comment beside the passage it is about. */
+.cad-comment-plate {
+  border: 1px solid var(--cad-line);
   border-radius: var(--cad-radius);
-  padding: 4px;
-  background-color: rgba(226, 238, 254, 0.58);
-  background-image: linear-gradient(
-    140deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(210, 230, 255, 0.44) 100%
-  );
-  backdrop-filter: blur(18px) saturate(185%);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    -14px 14px 28px -8px rgba(9, 21, 38, 0.22),
-    0 24px 44px -12px rgba(9, 21, 38, 0.24),
-    0 4px 10px -2px rgba(9, 21, 38, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: var(--cad-surface);
+  box-shadow: var(--cad-shadow);
 }
 
-.cad-callout-halo-active {
-  border-color: rgba(0, 102, 255, 0.42);
-  box-shadow:
-    -18px 16px 34px -8px rgba(9, 21, 38, 0.28),
-    0 28px 50px -12px rgba(9, 21, 38, 0.28),
-    0 8px 18px -6px rgba(0, 102, 255, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+.cad-comment-plate-active {
+  border-color: var(--cad-blue);
+  box-shadow: 0 0 0 1px var(--cad-blue);
 }
 
-.cad-callout-halo-recessed {
-  background-color: rgba(235, 243, 253, 0.52);
-  box-shadow:
-    -8px 8px 18px -8px rgba(9, 21, 38, 0.15),
-    0 12px 22px -10px rgba(9, 21, 38, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-}
-
-.cad-callout-core {
-  border-radius: var(--cad-radius-inner);
-  background-color: rgba(247, 250, 255, 0.96);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(239, 246, 254, 0.92) 100%
-  );
-  border: 1px solid rgba(11, 22, 38, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1);
-}
-
-.cad-callout-datum-bar {
-  background-color: rgba(235, 243, 253, 0.92);
-  border-bottom: 1px dashed rgba(11, 22, 38, 0.16);
-}
-
-/* The workspace row is five tracks: the stage rail, the air left of the prose, the prose measure,
-   the comment margin's seat, and the air right of it. Both air tracks are flexible, so at a wide
-   window the surplus is given to the blank canvas on either side of the composition rather than to
-   the centre column, and the prose never grows past its measure. A window too narrow for the pair
-   gives the prose its share of the shortfall first, so the margin keeps the seat it was given and
-   never leaves the page. */
+/* The stages, the document and its comments. The document gets what the other two leave. */
 .cad-workspace-row {
-  --cad-margin-track: var(--cad-margin-seat);
-  grid-template-columns:
-    auto
-    minmax(0, 1fr)
-    minmax(0, var(--cad-doc-measure))
-    var(--cad-margin-track)
-    minmax(0, 1fr);
+  display: flex;
+  gap: 20px;
 }
 
-/* With the margin closed its seat goes back to the composition, and the one control that opens it
-   again keeps a track wide enough for itself: the seat is gone, the control is not. */
-.cad-workspace-row[data-margin-open='false'] {
-  --cad-margin-track: auto;
-}
-
-/* The margin's column: the plate the margin holds and the air between that plate and the prose.
-   The air is the column's own left padding, so the plate keeps it whatever the row's gaps are. A
-   step with no document reserves that same column empty, so the centre column keeps one width from
-   step to step. */
 .cad-comment-margin-column {
-  box-sizing: border-box;
-  width: var(--cad-margin-seat);
-  padding-left: var(--cad-margin-gap);
+  flex: none;
+  width: var(--cad-margin-plate-w);
 }
 
 /* A collapsed panel leaves a tab standing against the edge it opens from. The tab is set down the
@@ -977,27 +671,46 @@ body,
    paints the paper canvas under itself so the type that passes beneath never shows through. */
 .cad-gate-bar-seat {
   position: sticky;
-  top: -0.25rem;
-  z-index: 1;
-  background: var(--cad-paper);
-  padding-bottom: 6.5px;
+  top: 0;
+  z-index: 2;
+  margin-top: -12px;
+  padding: 12px 0;
+  /* The document fades out under the bar, so its cut edge doesn't look like a mistake. */
+  background: linear-gradient(var(--cad-paper) calc(100% - 12px), transparent);
+}
+
+/* The buttons stay in view while the text above them scrolls. The shadow shows that the text goes on
+   under them. A window that doesn't scroll has no timeline, so it has no shadow either. */
+@supports (animation-timeline: scroll()) {
+  .cad-floating-actions {
+    animation: cad-more-below linear both;
+    animation-timeline: scroll(nearest);
+  }
+}
+
+@keyframes cad-more-below {
+  0%,
+  90% {
+    box-shadow: 0 -8px 10px -10px var(--cad-ink-3);
+  }
+  100% {
+    box-shadow: none;
+  }
 }
 
 /* A refused change is told right under the gate bar, and it stays there while the seat scrolls, so
    a person far down a long document still sees that the change did not land. */
 .cad-notice-seat {
   position: sticky;
-  top: 2.25rem;
+  top: 80px;
   z-index: 1;
   background: var(--cad-paper);
 }
 
 /* The workspace scrolls once. The document and its margin ride in the shell's one scroll seat, so
-   a wheel at the end of the document must not hand the scroll on to anything behind it, and the
-   seat keeps its scrollbar's width whether or not the document is long enough to need one. */
+   a wheel at the end of the document must not hand the scroll on to anything behind it. */
 .cad-workspace-scroll {
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 /* The WebKit spelling of the same scrollbar, for the engines that do not read scrollbar-width and
@@ -1049,6 +762,14 @@ body,
   overflow: hidden;
 }
 
+.cad-comment-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+
 /* The reply box is a real multi-line box: it grows with the words up to eight lines, then it
    scrolls inside itself instead of growing the plate or pushing the page. */
 .cad-comment-composer {
@@ -1076,7 +797,6 @@ body,
   animation: cad-callout-arrive 200ms ease-out;
 }
 
-/* Option 3 — Deep Navy Crown & Daylight Paper + Agent Sync Control */
 @keyframes cad-sync-orbit {
   0% {
     transform: rotate(0deg);
@@ -1086,178 +806,27 @@ body,
   }
 }
 
-.cad-sync-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: var(--cad-radius);
-  padding: 4px 10px;
-  font-family: var(--cad-font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.2;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
-}
-
-.cad-sync-synced {
-  background-color: rgba(240, 250, 248, 0.94);
-  border: 1px solid rgba(13, 148, 136, 0.28);
-  color: var(--cad-teal-ink);
-}
-
-.cad-sync-desynced {
-  cursor: pointer;
-  background-color: rgba(255, 251, 238, 0.96);
-  border: 1px solid rgba(217, 119, 6, 0.56);
-  color: var(--cad-amber-ink-deep);
-  box-shadow:
-    0 0 0 3px rgba(217, 119, 6, 0.12),
-    0 6px 16px -6px rgba(217, 119, 6, 0.28);
-}
-
-.cad-sync-desynced:hover {
-  background-color: rgba(255, 248, 224, 0.98);
-  border-color: rgba(180, 83, 9, 0.78);
-  box-shadow:
-    0 0 0 3px rgba(217, 119, 6, 0.2),
-    0 8px 20px -6px rgba(217, 119, 6, 0.34);
-}
-
-.cad-sync-notified {
-  background-color: rgba(238, 246, 255, 0.96);
-  border: 1px solid rgba(0, 102, 255, 0.42);
-  color: var(--cad-blue-ink);
-  box-shadow:
-    0 0 0 3px rgba(0, 102, 255, 0.1),
-    0 6px 14px -6px rgba(0, 102, 255, 0.22);
-}
-
-.cad-sync-dark-synced {
-  background-color: rgba(15, 35, 58, 0.92);
-  border: 1px solid rgba(94, 234, 212, 0.36);
-  color: var(--cad-navy-teal-ink);
-}
-
-.cad-sync-dark-desynced {
-  cursor: pointer;
-  background-color: rgba(44, 30, 10, 0.92);
-  border: 1px solid rgba(252, 211, 77, 0.58);
-  color: var(--cad-navy-amber-ink);
-  box-shadow:
-    0 0 0 3px rgba(252, 211, 77, 0.16),
-    0 8px 18px -6px rgba(0, 0, 0, 0.4);
-}
-
-.cad-sync-dark-desynced:hover {
-  border-color: rgba(252, 211, 77, 0.88);
-  box-shadow:
-    0 0 0 3px rgba(252, 211, 77, 0.24),
-    0 10px 22px -6px rgba(0, 0, 0, 0.45);
-}
-
-.cad-sync-dark-notified {
-  background-color: rgba(14, 34, 66, 0.94);
-  border: 1px solid rgba(124, 192, 255, 0.52);
-  color: var(--cad-navy-blue-ink);
-  box-shadow: 0 0 0 3px rgba(124, 192, 255, 0.16);
-}
-
 .cad-sync-ring-active {
   transform-box: fill-box;
   transform-origin: center;
   animation: cad-sync-orbit 2.4s linear infinite;
 }
 
-.cad-read-textarea-reset {
-  width: 100%;
-  resize: none;
-  border: 0;
-  background: transparent;
-  outline: none;
-  font-family: var(--cad-font-sans);
-  color: var(--cad-ink);
-}
-
-.cad-read-crown-sheet {
+.cad-sheet {
   overflow: hidden;
+  border: 1px solid var(--cad-line);
   border-radius: var(--cad-radius);
-  background-color: #fcfdfe;
-  border: 1px solid rgba(11, 22, 38, 0.12);
-  box-shadow: 0 22px 46px -18px rgba(9, 21, 38, 0.18);
+  background: var(--cad-surface);
+  box-shadow: var(--cad-shadow);
 }
 
-.cad-read-crown-head {
-  position: relative;
-  background-color: #091526;
-  background-image:
-    radial-gradient(460px circle at 86% 18%, rgba(0, 102, 255, 0.34), transparent 62%),
-    radial-gradient(320px circle at 14% 110%, rgba(13, 148, 136, 0.24), transparent 60%),
-    linear-gradient(110deg, #091526 0%, #102440 60%, #0b1b33 100%);
-  border-bottom: 1px solid rgba(124, 192, 255, 0.32);
-}
-
-.cad-read-crown-q-shell {
-  border-radius: var(--cad-radius);
-  background-color: rgba(242, 247, 254, 0.85);
-  background-image: radial-gradient(
-    320px circle at 0% 0%,
-    rgba(0, 102, 255, 0.08),
-    transparent 64%
-  );
-  border: 1px solid rgba(11, 22, 38, 0.1);
-}
-
-.cad-read-crown-answer {
-  border-radius: var(--cad-radius-inner);
-  background-color: #ffffff;
-  border: 1px solid rgba(11, 22, 38, 0.12);
-  box-shadow: 0 4px 12px -6px rgba(9, 21, 38, 0.1);
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.cad-read-crown-answer:focus-within {
-  border-color: rgba(0, 102, 255, 0.56);
-  box-shadow:
-    0 0 0 3px rgba(0, 102, 255, 0.12),
-    0 12px 26px -10px rgba(0, 102, 255, 0.22);
-}
-
-.cad-type-o3-h1 {
-  font-family: var(--cad-font-head);
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.16;
-  letter-spacing: -0.03em;
-}
-.cad-type-o3-q {
-  font-family: var(--cad-font-head);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.42;
-}
-.cad-type-o3-answer {
-  font-family: var(--cad-font-sans);
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.7;
+.cad-sheet-head {
+  background: var(--cad-navy);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cad-work-orbit-dot,
-  .cad-work-conveyor-part,
-  .cad-work-plotter-line,
   .cad-work-cube-body,
   .cad-work-cube-face,
-  .cad-work-scan-head,
-  .cad-work-gear-large,
-  .cad-work-gear-small,
   .cad-wait-crystal-line::after,
   .cad-wait-liquid-lens,
   .cad-sync-ring-active,

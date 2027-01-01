@@ -29,13 +29,22 @@ describe('parseMastraMessageText', () => {
     expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('first\n\nsecond')
   })
 
-  it('shows the type of a v2 message part that has no text', () => {
+  it('leaves out the parts of a v2 message that have no text', () => {
     const content = JSON.stringify({
       format: 2,
-      parts: [{ type: 'reasoning', reasoning: 'Thinking' }],
+      parts: [
+        { type: 'reasoning', reasoning: 'Thinking' },
+        { type: 'text', text: 'The answer' },
+      ],
     })
 
-    expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('[reasoning]')
+    expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('The answer')
+  })
+
+  it('has an empty text for a v2 message that only calls a tool', () => {
+    const content = JSON.stringify({ format: 2, parts: [{ type: 'tool-invocation' }] })
+
+    expect(parseMastraMessageText({ ...MESSAGE, content })).toBe('')
   })
 
   it.each(['not json', '{"format":2,"parts":"not-an-array"}'])(

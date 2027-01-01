@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 
-const ANSWER_FIELDS = '.cad-read-crown-sheet textarea[aria-label]'
+const ANSWER_FIELDS = 'main textarea[aria-label]'
 const OPENING_QUESTIONS = 4
 const FOLLOW_UP_QUESTIONS = 2
 
@@ -16,10 +16,10 @@ async function answerEveryQuestion(page: Page, expectedCount: number): Promise<v
 }
 
 export async function createEpic(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: '+ New Epic' }).click()
+  await page.getByRole('button', { name: 'New epic' }).click()
   await page.locator('#new-epic-title').fill(title)
   await page.locator('#new-epic-summary').fill('One queue that shows what waits on me.')
-  await page.getByRole('button', { name: 'Create Epic' }).click()
+  await page.getByRole('button', { name: 'Create the epic' }).click()
 }
 
 export async function answerBothRounds(page: Page): Promise<void> {

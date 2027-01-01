@@ -16,10 +16,7 @@ export function ThreadUnreadChip({
     return null
   }
   return (
-    <span
-      data-testid={`thread-unread-${threadId}`}
-      className="flex shrink-0 items-center rounded-cad border border-[var(--cad-blue)] bg-[var(--cad-glass-hi)] px-1 py-px"
-    >
+    <span data-testid={`thread-unread-${threadId}`}>
       <StatusSignal tone="cobalt" label={`${String(unreadCount)} new`} />
     </span>
   )

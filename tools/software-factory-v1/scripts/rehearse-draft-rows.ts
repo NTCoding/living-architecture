@@ -2,19 +2,28 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from 'playwright'
 import { addressOn } from './rehearse-addresses'
-import { openPage, textOf } from './rehearse-browser'
+import {
+  closedCommentsTab,
+  COMMENTS,
+  openPage,
+  STAGE_LABELS,
+  STAGE_RAIL,
+  textOf,
+} from './rehearse-browser'
 import type { RehearsalRun } from './rehearse-context'
 import { EPIC_TITLE, STAGES } from './rehearse-plan'
 import { sleep, waitFor } from './rehearse-processes'
 
 const DRAFT_EDITOR = '.ProseMirror'
-const STAGE_RAIL = 'nav[aria-label="Epic planning stages"]'
 const ANSWER_WAIT_TIME_BUDGET_MS = 30_000
 const PAGE_SETTLE_MS = 600
 const PLATE_SETTLE_MS = 700
 const BOARD_SETTLE_MS = 1200
+const BOARD_COLUMNS = 'main section[aria-label]'
 const EDITED_SENTENCE = 'The row is read when the board loads.'
 const SYNC_SENTENCE = 'The queue reads the round beside the title.'
+const SEND_EDITS = 'Send my edits to the agent'
+const AGENT_READS = 'The agent is reading your edits'
 const CANNED_ACCEPTANCE_CRITERIA =
   'The queue names every active epic whose last round carries no answer.'
 
@@ -47,24 +56,27 @@ export async function extrasOfFirstStage(
     `typing into the draft wrote the sentence into ${path.join('planning', epicSlug, 'problem-definition.md')} through the page's own save, and the document stayed where it was`,
   )
 
-  run.log.say('  E14: the outline')
-  const outlineToggle = page.getByRole('button', { name: 'Outline' })
-  const outlineVisible = (await outlineToggle.count()) > 0
+  run.log.say('  E14: the contents')
+  const contentsButton = page.getByRole('button', { name: 'Contents', exact: true })
+  const outlineVisible = (await contentsButton.count()) > 0
+  if (outlineVisible) {
+    await contentsButton.click()
+  }
   const outlineHeadings = outlineVisible
-    ? await page.locator('nav[aria-label="Draft outline"] button').allInnerTexts()
+    ? await page.locator('nav[aria-label="Contents of the document"] button').allInnerTexts()
     : []
   const outlinesTheDocument =
     outlineHeadings.includes('The problem') && outlineHeadings.includes('What the queue changes')
   if (outlineVisible && outlinesTheDocument) {
     run.rows.pass(
       'E14',
-      `the draft header's Outline control opened a "Draft outline" list holding the document's own headings: ${outlineHeadings.join(' / ')}`,
+      `the "Contents" button of the document opened a list with its own headings: ${outlineHeadings.join(' / ')}`,
     )
     return
   }
   run.rows.fail(
     'E14',
-    `outline control present: ${String(outlineVisible)}, headings: ${outlineHeadings.join(' / ')}`,
+    `contents button present: ${String(outlineVisible)}, headings: ${outlineHeadings.join(' / ')}`,
   )
 }
 
@@ -83,11 +95,10 @@ export async function extrasOfSyncControl(
   await editor.click()
   await page.keyboard.press('Control+End')
   await page.keyboard.type(` ${SYNC_SENTENCE}`)
-  const desynced = page.locator('[data-agent-sync-state="desynced"]')
-  await desynced.waitFor({ state: 'visible', timeout: 20_000 })
-  const desyncedLabel = await desynced.getAttribute('aria-label')
-  await desynced.click()
-  const notified = page.locator('[data-agent-sync-state="notified"]')
+  const sendEdits = page.getByRole('button', { name: SEND_EDITS })
+  await sendEdits.waitFor({ state: 'visible', timeout: 20_000 })
+  await sendEdits.click()
+  const notified = page.getByText(AGENT_READS)
   await notified.waitFor({ state: 'visible', timeout: 20_000 })
   const requestsFile = path.join(run.paths.mainArtifacts, epicSlug, 'agent-requests.yml')
   await waitFor(
@@ -98,10 +109,9 @@ export async function extrasOfSyncControl(
     ANSWER_WAIT_TIME_BUDGET_MS,
     'agent-requests.yml to record agent-notified',
   )
-  const notifiedLabel = await notified.getAttribute('aria-label')
   run.rows.pass(
     'E11',
-    `editing the prd draft turned the sync control into "${String(desyncedLabel)}", pressing it turned it into "${String(notifiedLabel)}", and agent-requests.yml then held a request with job: agent-notified`,
+    `editing the prd draft showed the button "${SEND_EDITS}", pressing it changed it into "${AGENT_READS}", and agent-requests.yml then held a request with job: agent-notified`,
   )
 }
 
@@ -136,29 +146,29 @@ export async function extrasOfCollapses(page: Page, run: RehearsalRun): Promise<
 }
 
 async function proveTheMarginCollapses(page: Page, run: RehearsalRun): Promise<void> {
-  await page.getByRole('button', { name: 'Collapse threads panel' }).click()
+  await page.getByRole('button', { name: 'Hide the comments' }).click()
   await sleep(PAGE_SETTLE_MS)
-  const marginCollapsed = await textOf(page)
-  const commentsTab = page.getByRole('button', { name: 'Comments', exact: true })
+  const commentsGone = (await page.locator(COMMENTS).count()) === 0
+  const commentsTab = closedCommentsTab(page)
   const tabShown = (await commentsTab.count()) > 0
   await commentsTab.click()
   await sleep(PLATE_SETTLE_MS)
-  const marginReopened = await page.locator('aside[aria-label="Document margin threads"]').count()
-  if (tabShown && !marginCollapsed.includes('Document margin threads') && marginReopened === 1) {
+  const marginReopened = await page.locator(COMMENTS).count()
+  if (tabShown && commentsGone && marginReopened === 1) {
     run.rows.pass(
       'E12',
-      'collapsing the margin replaced it with a "Comments" edge tab, and pressing that tab brought the margin back',
+      'hiding the comments replaced them with a tab, and pressing that tab brought them back',
     )
     return
   }
   run.rows.fail(
     'E12',
-    `edge tab shown: ${String(tabShown)}, margin after reopen: ${String(marginReopened)}`,
+    `tab shown: ${String(tabShown)}, comments after reopen: ${String(marginReopened)}`,
   )
 }
 
 async function proveTheRailCollapses(page: Page, run: RehearsalRun): Promise<void> {
-  await page.getByRole('button', { name: 'Collapse stage rail' }).click()
+  await page.getByRole('button', { name: 'Hide the stages' }).click()
   await sleep(PAGE_SETTLE_MS)
   const stagesTab = page.getByRole('button', { name: 'Stages', exact: true })
   const stagesTabShown = (await stagesTab.count()) > 0
@@ -169,7 +179,7 @@ async function proveTheRailCollapses(page: Page, run: RehearsalRun): Promise<voi
   if (stagesTabShown && railGone && railBack) {
     run.rows.pass(
       'E13',
-      'collapsing the rail replaced it with a "Stages" edge tab, and pressing that tab brought the eight-stage rail back',
+      'hiding the stages replaced them with a "Stages" tab, and pressing that tab brought all eight back',
     )
     return
   }
@@ -181,7 +191,7 @@ async function proveTheRailCollapses(page: Page, run: RehearsalRun): Promise<voi
 
 /**
  * D1 and D2: the planning board puts the epic under the column its stage belongs to, and switching to
- * every stage draws all eight with the one the epic waits on described.
+ * every stage draws one column for each stage that has work.
  * @riviere-role main
  */
 export async function extrasOfPlanningBoard(
@@ -193,40 +203,34 @@ export async function extrasOfPlanningBoard(
   run.log.say('  D1 / D2: the Planning board')
   await openPage(page, addressOn('main'), '/planning')
   const planningText = await textOf(page)
-  const columns = await page
-    .locator('section[aria-label="Planning Board"] .cad-glass-panel')
-    .allInnerTexts()
+  const columns = await page.locator(BOARD_COLUMNS).allInnerTexts()
   const cardInColumn = columns.find((column) => column.includes(EPIC_TITLE))
   const columnName = cardInColumn === undefined ? undefined : cardInColumn.split('\n')[0]
-  await page.getByRole('button', { name: 'ALL STAGES' }).click()
+  await page.getByRole('button', { name: 'All stages' }).click()
   await sleep(BOARD_SETTLE_MS)
-  const headerCount = await page
-    .locator('section[aria-label="Planning Board"] [title^="Stage "]')
-    .count()
-  const describedHeader = page
-    .locator('section[aria-label="Planning Board"] [title^="Stage 1 of 8"]')
-    .first()
-  const descriptionHeld = (await describedHeader.count()) > 0
-  await describedHeader.hover()
-  const description = descriptionHeld ? await describedHeader.getAttribute('title') : undefined
-  if (columnName !== undefined && /discovery/iu.test(columnName) && descriptionHeld) {
+  const stageColumns = await page
+    .locator(BOARD_COLUMNS)
+    .evaluateAll((sections) => sections.map((section) => section.getAttribute('aria-label')))
+  // Nothing is left to do in the last stage, so the board has no column for it.
+  const expectedColumns = STAGE_LABELS.slice(0, -1).map(
+    (label, index) => `${String(index + 1)}. ${label}`,
+  )
+  const showsEveryStage = stageColumns.join() === expectedColumns.join()
+  if (columnName === 'Discovery' && showsEveryStage) {
     run.rows.pass(
       'D1',
       `the ${STAGES[ordinal - 1]} epic appeared under the "Discovery" column of the five grouped columns, beside it every other column with its own count`,
     )
     run.rows.pass(
       'D2',
-      `switching to ALL STAGES drew ${String(headerCount)} stage columns, and hovering the stage-1 header shows "${String(description)}"`,
+      `switching to "All stages" drew one column for each stage with work: ${stageColumns.join(' / ')}`,
     )
   } else {
     run.rows.fail(
       'D1',
       `the epic sat in ${String(columnName)}; the board read: ${planningText.replaceAll('\n', ' | ')}`,
     )
-    run.rows.fail(
-      'D2',
-      `stage headers: ${String(headerCount)}, description: ${String(description)}`,
-    )
+    run.rows.fail('D2', `the stage columns were: ${stageColumns.join(' / ')}`)
   }
   await openPage(page, addressOn('main'), `/epics/${epicSlug}`)
   await sleep(BOARD_SETTLE_MS)

@@ -114,7 +114,7 @@ export function seedAgentActivity(database: DatabaseSync, activity: AgentActivit
     database
       .prepare(INSERT_MESSAGE)
       .run(
-        `message-${String(index)}`,
+        `${activity.runId}-message-${String(index)}`,
         threadOf(message.agentId),
         message.content,
         message.role,

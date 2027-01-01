@@ -2,7 +2,7 @@ import type { PlanningStage } from '@software-factory/planning-published-languag
 import type { ReactElement } from 'react'
 import { CrystallisingSheet } from '../../design-system/primitives'
 import type { RuntimeReportReading } from '../../runtime/use-runtime-report'
-import { absentAgentIn } from './absent-agent'
+import { absentAgentIn } from '../../runtime/absent-agent'
 import { AbsentAgentNotice } from './absent-agent-notice'
 import { agentWorkDetail } from './agent-work-detail'
 import type { CrystallisingDraft } from './crystallising-draft'
@@ -33,12 +33,9 @@ export function StageWaitingForAgent({
   return (
     <CrystallisingSheet
       heading={draft.heading}
-      subLabel={draft.subLabel}
-      signalLabel={draft.signalLabel}
       sectionTitles={draft.sectionTitles}
       message={draft.message}
       detail={agentWorkDetail({ reading: runtimeReading, stage, answersSent })}
-      busy
     />
   )
 }

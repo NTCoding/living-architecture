@@ -11,14 +11,15 @@ import type { SavePlanningDraft } from './use-planning-draft'
 
 /** @riviere-role ui-component */
 export interface ActiveDocumentColumnProps {
-  readonly stageLabel: string
   readonly syncState: AgentSyncState
   readonly inlineThreads: readonly CommentThreadSnapshot[]
   readonly agentEdits: readonly AgentEditNoticeSnapshot[]
   readonly selectedThreadId: string | undefined
+  readonly draftAnchor: TextPassageAnchor | undefined
+  readonly stageLabel: string
+  readonly epicTitle: string
   readonly saveState: DocumentSaveState
   readonly conflictMessage: string | undefined
-  readonly expanded: boolean
   readonly onNotifyAgent: () => Promise<void> | void
   readonly onPassageTopsChange: (tops: Readonly<Record<string, number>>) => void
   readonly onRevisionShown: (revision: string) => void
@@ -38,8 +39,8 @@ export function renderActiveDocumentColumn(
   if (activeDocument === undefined) {
     return (
       <EmptyState
-        title="Document missing"
-        description="The agent writes this document when the step before it is approved."
+        title="This document does not exist yet"
+        description="The agent writes it when you approve the stages before it."
       />
     )
   }

@@ -16,7 +16,7 @@ function openRun(run: Partial<ExecutionRunSummary>): LocalFactoryClient {
 }
 
 describe('RunNextStep', () => {
-  it('shows why a run failed', async () => {
+  it('shows why the agents failed', async () => {
     openRun({ status: 'failed', failureReason: 'The model gave no answer.' })
 
     expect(await screen.findByText('The model gave no answer.')).toBeInTheDocument()
@@ -48,9 +48,9 @@ describe('RunNextStep', () => {
   })
 
   it.each([
-    { button: 'Address the comments', work: 'address-feedback', number: 552 },
-    { button: 'Review it again', work: 'review-pull-request', number: 552 },
-    { button: 'Build the ticket again', work: 'build-issue', number: 511 },
+    { button: 'Let the agents address the comments', work: 'address-feedback', number: 552 },
+    { button: 'Run the AI review again', work: 'review-pull-request', number: 552 },
+    { button: 'Implement the ticket again', work: 'build-issue', number: 511 },
   ])('starts $work after a click on "$button"', async ({ button, work, number }) => {
     const user = userEvent.setup()
     const client = openRun({ status: 'completed', ...WITH_PULL_REQUEST })
@@ -65,6 +65,35 @@ describe('RunNextStep', () => {
       settings: SETTINGS,
       approvals: true,
     })
+  })
+
+  it('offers the pull request while it waits for the review of the person', async () => {
+    openRun({ status: 'running', boardColumn: 'human-review', ...WITH_PULL_REQUEST })
+
+    expect(
+      await screen.findByRole('heading', { name: 'Pull request #552 is ready for your review' }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open the pull request' })).toHaveAttribute(
+      'href',
+      WITH_PULL_REQUEST.prUrl,
+    )
+  })
+
+  it('offers the open pull request of agents that failed', async () => {
+    openRun({ status: 'failed', prNumber: 552 })
+
+    expect(await screen.findByRole('heading', { name: 'Pull request #552 is open' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Open the pull request' })).not.toBeInTheDocument()
+  })
+
+  it('starts nothing when the person closes the window', async () => {
+    const user = userEvent.setup()
+    openRun({ status: 'failed' })
+
+    await user.click(await screen.findByRole('button', { name: 'Start again' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows what the person has to do after the start', async () => {
@@ -87,7 +116,7 @@ describe('RunNextStep', () => {
   ])('offers nothing for $situation', async ({ run }) => {
     openRun(run)
 
-    await screen.findByTestId('run-details-511')
-    expect(screen.queryByRole('button', { name: 'Address the comments' })).toBeNull()
+    await screen.findByRole('heading', { name: 'Store the file hashes' })
+    expect(screen.queryByRole('button', { name: 'Let the agents address the comments' })).toBeNull()
   })
 })

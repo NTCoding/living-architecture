@@ -84,11 +84,33 @@ describe('DirectorInbox', () => {
   it('orders the most urgent item first', () => {
     expect(itemIdsOf(DirectorInbox.fromSignals(SIGNALS))).toStrictEqual([
       'execution-suspended:run-411',
+      'cr-review:599',
+      'stage-approval:epic-a',
       'prd-reply:T-01',
       'agent-edit:E-01',
       'run-anomaly:run-409',
-      'stage-approval:epic-a',
-      'cr-review:599',
+    ])
+  })
+
+  it('has one item for a pull request that a run and GitHub both know', () => {
+    const inbox = DirectorInbox.fromSignals({
+      ...SIGNALS,
+      threads: [],
+      agentEdits: [],
+      runs: [
+        {
+          ...RUN,
+          status: 'completed',
+          boardColumn: 'human-review',
+          prNumber: 599,
+          prUrl: 'https://github.com/NTCoding/living-architecture/pull/599',
+        },
+      ],
+    })
+
+    expect(inbox.toSnapshot().items.map((item) => item.title)).toStrictEqual([
+      'The PRD is ready for your review',
+      'Ticket #411',
     ])
   })
 
@@ -111,6 +133,21 @@ describe('DirectorInbox', () => {
     })
 
     expect(itemIdsOf(inbox)).toStrictEqual(['stage-approval:alpha', 'stage-approval:zeta'])
+  })
+
+  it('tells the title of the epic that an item belongs to', () => {
+    const items = DirectorInbox.fromSignals(SIGNALS).toSnapshot().items
+
+    expect(new Set(items.map((item) => item.epicTitle))).toStrictEqual(new Set(['Epic A']))
+  })
+
+  it('has no title of an epic for an item without an epic', () => {
+    const inbox = DirectorInbox.fromSignals({
+      ...NO_SIGNALS,
+      runs: [{ ...RUN, epicSlug: undefined }],
+    })
+
+    expect(inbox.toSnapshot().items[0]?.epicTitle).toBeUndefined()
   })
 
   it('counts only the unread items', () => {

@@ -1,6 +1,6 @@
 # Software Factory v1
 
-The Software Factory is where maintainers plan their work. It's also where they track the work and start each build. You control all of it from one page. [`docs/workflow/task-workflow.md`](../../docs/workflow/task-workflow.md) explains how to work with it from start to finish. This document explains how to run it.
+The Software Factory is where maintainers plan and track their work. It also implements the tickets. You control all of it from one page. [`docs/workflow/task-workflow.md`](../../docs/workflow/task-workflow.md) explains how to work with it from start to finish. This document explains how to run it.
 
 ## Run the factory on the real plans
 
@@ -12,7 +12,7 @@ It prints the address of the page. The page shows these things:
 
 - the plans in `artifacts/planning/PRDs`
 - the issues and pull requests on GitHub
-- the runs that `pnpm factory` recorded
+- the work that `pnpm factory` recorded for each ticket
 
 Sign in with `gh auth login` before the first run.
 
@@ -22,7 +22,7 @@ Everything you plan is written to plain files in `artifacts/planning/PRDs`. You 
 
 - You approve the delivery plan, so the factory creates an issue for each deliverable.
 - You put a plan on GitHub, so the factory pushes a branch with a pull request.
-- You start a build, or you decide on something that a build waits for.
+- You start a ticket, or you decide on something that the agents of a ticket wait for.
 - You mark an epic as shipped, so the factory closes its milestone.
 
 ## The agent
@@ -44,7 +44,7 @@ The command waits until there's work. Then it prints a prompt with the rules for
 
 The rules and guidelines for each kind of work are in `planning-stages/`. The factory puts them in the prompt.
 
-The page shows when the agent last looked for work. It also tells you when work is waiting while no agent is connected.
+The page shows if the agent is connected. It also tells you when work is waiting while no agent is connected.
 
 `software-factory-v1` is an Agent Plugin. Its skills are in `skills/`, while the agents for the architecture stage are in `agents/`.
 
@@ -55,7 +55,7 @@ pnpm factory:sandbox:serve     # http://127.0.0.1:4848
 pnpm factory:sandbox:teardown  # deletes the sandbox and fails if anything is left behind
 ```
 
-The sandbox has its own epics and its own issues. A practice agent writes the documents. A practice build answers in the same way as a real one, but it doesn't use a model.
+The sandbox has its own epics and its own issues. A practice agent writes the documents. When you start a ticket, practice agents answer in the same way as real ones, but they don't use a model.
 
 To try your own agent on the sandbox, choose each part of the run yourself:
 
@@ -86,10 +86,10 @@ The server only accepts connections from this computer. These are all its option
 | Option | Effect |
 | --- | --- |
 | `--artifacts-dir` | The folder with the plans |
-| `--mastra-db` | The database that `pnpm factory` records its runs in |
+| `--mastra-db` | The database that `pnpm factory` records its work in |
 | `--issue-tracker` | `github`, or `fixture` for issues from a file |
 | `--issues-file` | The file with the issues for `fixture` |
-| `--factory-script` | The script that builds an issue |
+| `--factory-script` | The script that implements a ticket |
 | `--agent` | `connected` or `pi` |
 | `--port` | The port, `4848` by default |
 | `--web-dist` | The folder with the built page |
@@ -114,17 +114,17 @@ The factory replaces `dev-workflow-v2`, which is deleted.
 
 | Old command | Now |
 | --- | --- |
-| `start-planning` | "New Epic" on the page |
+| `start-planning` | "New epic" on the page |
 | `continue-planning` | The page of the epic |
 | `planning-status` | The planning board and the page of the epic |
-| `choose-next-task` | The board, which marks the issue to build next |
-| `start-implementation` | "Start" on an issue, or `pnpm factory start-implementation` |
-| `review-pull-request` | "Review it again" on the run, or `pnpm factory review-pull-request` |
-| `address-pull-request-feedback` | "Address the comments" on the run, or `pnpm factory address-feedback` |
+| `choose-next-task` | The page "In progress", which marks the ticket to implement next |
+| `start-implementation` | "Start" on a ticket, or `pnpm factory start-implementation` |
+| `review-pull-request` | "Run the AI review again" on the page of the ticket, or `pnpm factory review-pull-request` |
+| `address-pull-request-feedback` | "Let the agents address the comments" on the page of the ticket, or `pnpm factory address-feedback` |
 | `list-review-threads` | `pnpm factory list-review-threads` |
 | `optimize-factory` | The skill [`optimize-factory`](skills/optimize-factory/SKILL.md) |
 | `archive-prd.sh` | "Mark as shipped" on the page of the epic |
-| `create-task.sh` | The last planning stage, which creates an issue for each deliverable |
+| `create-task.sh` | The stage "Ticket creation", which creates an issue for each deliverable |
 
 ## What is in here
 
@@ -160,7 +160,7 @@ pnpm factory:sandbox:teardown  # always leave the tree clean
 | `comment-margin.e2e.spec.ts` | the comments next to a document | 4853 |
 | `epic-workspace.e2e.spec.ts` | the page of an epic | 4854 |
 | `github-issues.e2e.spec.ts` | the issues for the deliverables of an epic | 4855 |
-| `build-ticket.e2e.spec.ts` | a build, from its start to its pull request | 4856 |
+| `implement-ticket.e2e.spec.ts` | a ticket, from its start to its pull request | 4856 |
 | `plan-on-github.e2e.spec.ts` | a plan that goes to GitHub | 4857 |
 
 ### The rehearsal
@@ -197,4 +197,4 @@ Nothing in here imports from `@living-architecture/*`. Nothing outside this fold
 4. Copy the entries of the tool in `pnpm-workspace.yaml`.
 5. Keep `.riviere/` in the tool, because the role check uses it.
 6. Copy the `factory:*` scripts and `agent-connect` from the root `package.json`.
-7. Point `--factory-script` at the script that builds an issue, because that's still in `tools/dev-workflow-v3`.
+7. Point `--factory-script` at the script that implements a ticket, because that's still in `tools/dev-workflow-v3`.

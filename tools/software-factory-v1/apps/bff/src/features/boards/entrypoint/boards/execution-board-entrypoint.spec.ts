@@ -33,7 +33,7 @@ describe('createExecutionBoardEntrypoint', () => {
     },
   )
 
-  it('serves the tickets without a run with the deliverables they wait for', async () => {
+  it('serves the tickets without a run with the tickets they wait for', async () => {
     const app = new Hono().get(
       '/board',
       createExecutionBoardEntrypoint(createExecutionBoardEntrypointInput()),
@@ -42,7 +42,7 @@ describe('createExecutionBoardEntrypoint', () => {
     const response = await app.request('/board')
 
     const { ticketsToBuild } = executionBoardResponseSchema.parse(await response.json())
-    expect(ticketsToBuild).toStrictEqual([{ issueNumber: 406, waitsFor: ['D1.1'] }])
+    expect(ticketsToBuild).toStrictEqual([{ issueNumber: 406, waitsFor: ['#405'] }])
   })
 
   it('answers with 500 when the epics cannot be read', async () => {

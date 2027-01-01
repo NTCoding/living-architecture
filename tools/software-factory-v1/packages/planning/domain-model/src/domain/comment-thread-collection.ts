@@ -7,7 +7,7 @@ import { CommentThread } from './comment-thread'
 /** @riviere-role domain-error */
 export class CommentThreadNotFoundError extends Error {
   constructor(threadId: string) {
-    super(`Comment thread '${threadId}' was not found.`)
+    super(`Comment '${threadId}' was not found.`)
     this.name = 'CommentThreadNotFoundError'
   }
 }
@@ -15,7 +15,7 @@ export class CommentThreadNotFoundError extends Error {
 /** @riviere-role domain-error */
 export class CommentThreadResolvedError extends Error {
   constructor(threadId: string) {
-    super(`Comment thread '${threadId}' is resolved, so the agent can't answer it any more.`)
+    super(`Comment '${threadId}' is resolved, so the agent can't answer it any more.`)
     this.name = 'CommentThreadResolvedError'
   }
 }

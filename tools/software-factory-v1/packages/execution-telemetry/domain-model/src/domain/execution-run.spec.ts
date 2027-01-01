@@ -119,9 +119,9 @@ describe('ExecutionRun', () => {
         'setup: Setup',
         'plan: Plan',
         'implement: Implement',
-        'create-pr: PR',
-        'ai-review: AI Review',
-        'human-review: Human',
+        'create-pr: Pull request',
+        'ai-review: AI review',
+        'human-review: Your review',
       ])
     })
 
@@ -147,17 +147,20 @@ describe('ExecutionRun', () => {
       expect(run.steps().map((step) => step.status)).toStrictEqual(['running'])
     })
 
-    it('suspends only the newest execution step of a suspended run', () => {
-      const run = runWith({
-        status: 'suspended',
-        recordedSteps: [endedStep('load-issue'), endedStep('wait-for-plan-approval')],
-      })
+    it.each(['suspended', 'failed'] as const)(
+      'gives only the newest execution step of a %s run that status',
+      (status) => {
+        const run = runWith({
+          status,
+          recordedSteps: [endedStep('load-issue'), endedStep('wait-for-plan-approval')],
+        })
 
-      expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
-        'setup: completed',
-        'plan: suspended',
-      ])
-    })
+        expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
+          'setup: completed',
+          `plan: ${status}`,
+        ])
+      },
+    )
 
     it('leaves out a workflow step that belongs to no execution step', () => {
       expect(runWith({ recordedSteps: [endedStep('unknown-step')] }).steps()).toStrictEqual([])
@@ -220,7 +223,7 @@ describe('ExecutionRun', () => {
 
     it.each([
       { recording: { failureReason: 'No access.' }, reason: 'No access.' },
-      { recording: {}, reason: 'The run failed without a reason.' },
+      { recording: {}, reason: 'The agents stopped and left no reason.' },
     ] as const)('contains the failure reason "$reason"', ({ recording, reason }) => {
       expect(runWith({ status: 'failed', ...recording }).toSummary().failureReason).toBe(reason)
     })

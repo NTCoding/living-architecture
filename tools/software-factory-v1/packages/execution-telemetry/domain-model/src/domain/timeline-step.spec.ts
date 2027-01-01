@@ -29,14 +29,14 @@ describe('TimelineStep', () => {
     })
   })
 
-  it('leaves the status of a suspended step above the budget unchanged', () => {
-    const step = TimelineStep.fromTiming(
-      { ...TIMING, durationSeconds: 1800, status: 'suspended' },
-      BUDGET,
-    )
+  it.each(['suspended', 'failed'] as const)(
+    'leaves the status of a %s step above the budget unchanged',
+    (status) => {
+      const step = TimelineStep.fromTiming({ ...TIMING, durationSeconds: 1800, status }, BUDGET)
 
-    expect(step.toTiming().status).toBe('suspended')
-  })
+      expect(step.toTiming().status).toBe(status)
+    },
+  )
 
   it('is an anomaly when the recorded timing already is one', () => {
     expect(TimelineStep.fromTiming({ ...TIMING, isAnomaly: true }, BUDGET).isAnomaly()).toBe(true)

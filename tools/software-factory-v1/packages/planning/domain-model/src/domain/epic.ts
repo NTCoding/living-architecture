@@ -125,10 +125,12 @@ export class Epic {
     const progress = this.progress()
     const nextStage = progress.nextStageAfter(this.snapshot.archiveState)
     progress.requireDrafting()
-    const openThreadCount = this.threads.openCount()
-    if (openThreadCount > 0) {
+    const openCommentCount = this.threads.openCount()
+    if (openCommentCount > 0) {
       throw new InvalidStageTransitionError(
-        `Cannot approve stage '${this.snapshot.stage}' while ${String(openThreadCount)} comment thread(s) are open.`,
+        openCommentCount === 1
+          ? 'There is 1 open comment. Resolve it before you approve.'
+          : `There are ${String(openCommentCount)} open comments. Resolve them before you approve.`,
       )
     }
     const docType = progress.documentType()

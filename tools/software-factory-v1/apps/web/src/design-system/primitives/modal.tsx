@@ -14,8 +14,8 @@ export interface ModalProps {
 }
 
 const SIZE_CLASSES = {
-  narrow: 'max-w-[480px]',
-  wide: 'max-h-[88vh] max-w-[1040px] overflow-y-auto',
+  narrow: 'max-w-[540px]',
+  wide: 'max-w-[880px]',
 } as const
 
 /** @riviere-role ui-design-system-primitive */
@@ -30,26 +30,26 @@ export function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--cad-navy)]/45" />
         <Dialog.Content
-          className={`fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper-card)] p-5 shadow-xl focus:outline-none ${SIZE_CLASSES[size]}`}
+          className={`fixed top-1/2 left-1/2 z-50 max-h-[88vh] w-[calc(100%-48px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-cad bg-white p-6 shadow-[var(--cad-shadow-raised)] focus:outline-none ${SIZE_CLASSES[size]}`}
         >
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <Dialog.Title className="font-head text-[17px] font-bold text-[var(--cad-ink)]">
+          <div className="mb-5 flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <Dialog.Title className="font-head text-section font-bold text-[var(--cad-ink)]">
                 {title}
               </Dialog.Title>
               {description === undefined ? null : (
-                <Dialog.Description className="mt-1 text-[12.5px] text-[var(--cad-ink)]">
+                <Dialog.Description className="mt-1 text-pretty text-body text-[var(--cad-ink-2)]">
                   {description}
                 </Dialog.Description>
               )}
             </div>
             <Dialog.Close
-              aria-label="Close modal"
-              className="grid h-7 w-7 cursor-pointer place-items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] text-[var(--cad-ink-2)] hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
+              aria-label="Close"
+              className="-mt-1 -mr-1 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-cad text-[var(--cad-ink-2)] hover:bg-[var(--cad-neutral-tint)] hover:text-[var(--cad-ink)]"
             >
-              <X size={14} />
+              <X size={18} aria-hidden="true" />
             </Dialog.Close>
           </div>
           {children}

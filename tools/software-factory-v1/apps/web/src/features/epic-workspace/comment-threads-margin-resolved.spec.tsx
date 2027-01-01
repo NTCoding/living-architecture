@@ -12,12 +12,6 @@ import {
 import { openFullThread, revealThread } from './__fixtures__/workspace-dom-fixtures'
 
 describe('CommentThreadsMargin resolved threads', () => {
-  it('counts the 25 threads of the document in its header', () => {
-    renderMargin({ threads: discussionThreads() })
-
-    expect(screen.getByText('Threads (25)')).toBeInTheDocument()
-  })
-
   it('counts the 16 threads that are still open', () => {
     renderMargin({ threads: discussionThreads() })
 
@@ -27,31 +21,29 @@ describe('CommentThreadsMargin resolved threads', () => {
   it('shows only the open threads until the reader asks for the resolved ones', () => {
     renderMargin({ threads: discussionThreads() })
 
-    expect(screen.getAllByRole('button', { name: /^Focus thread/ })).toHaveLength(
-      OPEN_THREADS_IN_DISCUSSION,
-    )
-    expect(screen.queryByText('RESOLVED')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(OPEN_THREADS_IN_DISCUSSION)
+    expect(screen.queryByText('Resolved')).not.toBeInTheDocument()
   })
 
   it('shows the nine resolved threads when the reader presses Show resolved', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: discussionThreads() })
 
-    await user.click(screen.getByRole('button', { name: 'Show resolved (9)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 9 resolved' }))
 
     expect(screen.getAllByTestId(/^thread-card-/)).toHaveLength(DISCUSSION_THREAD_COUNT)
-    expect(screen.getAllByText('RESOLVED')).toHaveLength(RESOLVED_THREADS_IN_DISCUSSION)
+    expect(screen.getAllByText('Resolved')).toHaveLength(RESOLVED_THREADS_IN_DISCUSSION)
   })
 
   it('hides the nine resolved threads again when the reader presses Hide resolved', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: discussionThreads() })
-    await user.click(screen.getByRole('button', { name: 'Show resolved (9)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 9 resolved' }))
 
-    await user.click(screen.getByRole('button', { name: 'Hide resolved (9)' }))
+    await user.click(screen.getByRole('button', { name: 'Hide 9 resolved' }))
 
     expect(screen.getAllByTestId(/^thread-card-/)).toHaveLength(OPEN_THREADS_IN_DISCUSSION)
-    expect(screen.getByRole('button', { name: 'Show resolved (9)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Show 9 resolved' })).toHaveAttribute(
       'aria-pressed',
       'false',
     )
@@ -66,65 +58,42 @@ describe('CommentThreadsMargin resolved threads', () => {
       onShowResolvedChange,
     })
 
-    await user.click(screen.getByRole('button', { name: 'Show resolved (9)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 9 resolved' }))
 
     expect(onShowResolvedChange).toHaveBeenCalledWith(true)
   })
 
-  it('shows a resolved thread as a folded row with its id and the word RESOLVED', async () => {
+  it('shows a resolved comment as a closed plate with the word Resolved', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: [thread({ status: 'resolved' })] })
 
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 1 resolved' }))
 
     const plate = within(screen.getByTestId('thread-card-T-01'))
-    expect(plate.getByRole('button', { name: 'Show thread T-01' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-    expect(plate.getByText('T-01')).toBeInTheDocument()
-    expect(plate.getByText('RESOLVED')).toBeInTheDocument()
-  })
-
-  it('offers no Focus thread button on a resolved thread', async () => {
-    const user = userEvent.setup()
-    renderMargin({ threads: [thread({ status: 'resolved' })] })
-
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
-
-    expect(screen.getByTestId('thread-card-T-01')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Focus thread T-01' })).not.toBeInTheDocument()
-  })
-
-  it('recesses the plate of a resolved thread', async () => {
-    const user = userEvent.setup()
-    renderMargin({ threads: [thread({ status: 'resolved' })] })
-
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
-
-    expect(screen.getByTestId('thread-card-T-01')).toHaveClass('cad-callout-halo-recessed')
+    expect(plate.getByRole('button')).toHaveAttribute('aria-expanded', 'false')
+    expect(plate.getByText('Resolved')).toBeInTheDocument()
   })
 
   it('shows the messages of a resolved thread when the reader unfolds it', async () => {
     const user = userEvent.setup()
     renderMargin({ threads: [thread({ status: 'resolved' })] })
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 1 resolved' }))
 
     await revealThread(user, 'T-01')
 
     expect(
-      within(screen.getByTestId('thread-card-T-01')).getByText('2 messages'),
+      within(screen.getByTestId('thread-card-T-01')).getByText('Plainer wording below.'),
     ).toBeInTheDocument()
   })
 
   it('leaves a resolved thread resolved when the reader unfolds it', async () => {
     const user = userEvent.setup()
     const handlers = renderMargin({ threads: [thread({ status: 'resolved' })] })
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 1 resolved' }))
 
     await revealThread(user, 'T-01')
 
-    expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open again' })).toBeInTheDocument()
     expect(handlers.onReopenThread).not.toHaveBeenCalled()
   })
 
@@ -151,9 +120,9 @@ describe('CommentThreadsMargin resolved threads', () => {
     const user = userEvent.setup()
     const handlers = renderMargin({ threads: [thread({ status: 'resolved' })] })
 
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 1 resolved' }))
     await revealThread(user, 'T-01')
-    await user.click(screen.getByRole('button', { name: 'Reopen' }))
+    await user.click(screen.getByRole('button', { name: 'Open again' }))
 
     expect(handlers.onReopenThread).toHaveBeenCalledWith('T-01')
   })
@@ -162,10 +131,10 @@ describe('CommentThreadsMargin resolved threads', () => {
     const user = userEvent.setup()
     const handlers = renderMargin({ threads: [thread({ status: 'resolved' })] })
 
-    await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Show 1 resolved' }))
     await revealThread(user, 'T-01')
-    await user.click(screen.getByRole('button', { name: 'Open T-01 full size' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reopen' }))
+    await user.click(screen.getByRole('button', { name: 'Open in full size' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open again' }))
 
     expect(handlers.onReopenThread).toHaveBeenCalledWith('T-01')
   })

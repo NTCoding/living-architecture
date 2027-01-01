@@ -1,10 +1,10 @@
 import type { RunSettings } from '@software-factory/execution-telemetry-published-language'
 import type { TicketToBuild } from '@software-factory/kanban-boards-published-language'
 import { useState, type ReactElement } from 'react'
-import { GlassPanel, WorkingIndicator } from '../../design-system/primitives'
+import { LoadingState } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { StartRunDialog } from './start-run-dialog'
-import { runForTicket } from './ticket-to-build-card'
+import { runForTicket } from './ticket-to-start'
 
 /** @riviere-role ui-component */
 export interface SelectedTicketProps {
@@ -27,11 +27,7 @@ export function SelectedTicket({
   const [started, setStarted] = useState(false)
 
   if (started) {
-    return (
-      <GlassPanel elevated>
-        <WorkingIndicator label={`Issue #${String(ticket.issueNumber)} starts`} />
-      </GlassPanel>
-    )
+    return <LoadingState label={`Ticket #${String(ticket.issueNumber)} starts`} />
   }
   return (
     <StartRunDialog

@@ -6,7 +6,7 @@ import type {
 } from '../../runtime/factory-client'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { isEpicNotFoundError } from '../../runtime/epic-not-found'
-import type { EpicSwitcherItem } from './epic-workspace-header'
+import type { EpicSwitcherItem } from './epic-switcher'
 import type { DocumentSaveState } from './planning-doc-editor'
 import {
   describeEpicWorkspaceReadFailure,
@@ -14,7 +14,7 @@ import {
 } from './read-epic-workspace-with-retries'
 
 const SAVED_BY_SOMEBODY_ELSE =
-  'Somebody else saved this document while you were editing it. Copy your draft, then reload the latest version.'
+  'The agent or another tab saved this document while you were editing it. Copy your text, then load the latest version.'
 
 /** @riviere-role ui-state-hook */
 export interface UseEpicWorkspaceResult {

@@ -3,12 +3,12 @@ import {
   type ExecutionRunSummary,
   type RunSettings,
 } from '@software-factory/execution-telemetry-published-language'
-import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-language'
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { useFactoryReading } from '../../runtime/use-factory-reading'
 import { useReadWhileRunning } from '../../runtime/use-read-while-running'
+import { epicTitlesOn, type EpicTitles } from './epic-titles'
 import { newestRunSettings } from './run-status-signal'
 
 /** @riviere-role ui-state-hook */
@@ -16,24 +16,14 @@ export interface LoadedRunDetails {
   /** Undefined when the run log has no such run. */
   readonly run: ExecutionRunSummary | undefined
   readonly settings: RunSettings | undefined
-  readonly epicLabel: string | undefined
+  readonly epicTitles: EpicTitles
   /** True until the run is known, and while the page moves to the newest run of the issue. */
   readonly loading: boolean
   readonly errorMessage: string | undefined
   readonly retry: () => void
 }
 
-function resolveEpicLabel(
-  board: AllEpicsBoard | undefined,
-  epicSlug: string | undefined,
-): string | undefined {
-  if (board === undefined || epicSlug === undefined) {
-    return undefined
-  }
-  const cards = [...board.planning, ...board.backlog, ...board.inProgress]
-  const card = cards.find((candidate) => candidate.slug === epicSlug)
-  return card === undefined ? undefined : `${card.code} · ${card.title}`
-}
+const NO_TITLES: EpicTitles = new Map()
 
 /** The factory lists only the newest run of an issue, so the address of an earlier run leads to it. */
 function newestRunForSameIssue(
@@ -50,11 +40,11 @@ export function useRunDetails(runId: string | undefined): LoadedRunDetails {
   const navigate = useNavigate()
   const read = useCallback(async () => {
     const [runs, board] = await Promise.all([client.listExecutionRuns(), client.getAllEpicsBoard()])
-    return { runs, board }
+    return { runs, epicTitles: epicTitlesOn(board) }
   }, [client])
   const { value, loading, errorMessage, readAgain, retry } = useFactoryReading(
     read,
-    'Unable to load run details.',
+    'The ticket did not load.',
   )
   const runs = value?.runs ?? []
   const run = runs.find((candidate) => candidate.runId === runId)
@@ -70,7 +60,7 @@ export function useRunDetails(runId: string | undefined): LoadedRunDetails {
   return {
     run,
     settings: newestRunSettings(runs),
-    epicLabel: resolveEpicLabel(value?.board, run?.epicSlug),
+    epicTitles: value?.epicTitles ?? NO_TITLES,
     loading: loading || newerRunId !== undefined,
     errorMessage,
     retry,

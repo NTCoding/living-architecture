@@ -11,6 +11,7 @@ import {
 } from 'react'
 import type { FactoryClient } from './factory-client'
 import { isFailureFromFactory } from './factory-http-error'
+import { RuntimeReportProvider } from './use-runtime-report'
 
 /** @riviere-role ui-client */
 export interface FactoryRuntimeContextValue {
@@ -92,7 +93,13 @@ export function FactoryClientProvider({
     [client, markServerOnline, notifyMutation, refreshTick, reportFailedRead, serverOffline],
   )
 
-  return <FactoryRuntimeContext.Provider value={value}>{children}</FactoryRuntimeContext.Provider>
+  return (
+    <FactoryRuntimeContext.Provider value={value}>
+      <RuntimeReportProvider client={client} refreshTick={refreshTick}>
+        {children}
+      </RuntimeReportProvider>
+    </FactoryRuntimeContext.Provider>
+  )
 }
 
 /** @riviere-role ui-client */

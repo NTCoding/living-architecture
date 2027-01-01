@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
@@ -13,15 +13,17 @@ class UnavailableRunsError extends Error {
 }
 
 describe('ExecutionBoardPage', () => {
-  it('opens on a board with the columns Queued, Implementing, AI Review, Human Review', async () => {
+  it('opens on a board with the columns Not started, Implementing, AI review, Your review', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
 
-    await screen.findByRole('region', { name: 'AI Review' })
+    await screen.findByRole('region', { name: 'AI review' })
     expect(
       screen.getAllByRole('region').map((column) => column.getAttribute('aria-label')),
-    ).toStrictEqual(expect.arrayContaining(['Queued', 'Implementing', 'AI Review', 'Human Review']))
+    ).toStrictEqual(
+      expect.arrayContaining(['Not started', 'Implementing', 'AI review', 'Your review']),
+    )
   })
 
   it('reads no telemetry of a run while the board is open', async () => {
@@ -32,7 +34,7 @@ describe('ExecutionBoardPage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
 
-    await screen.findByRole('region', { name: 'AI Review' })
+    await screen.findByRole('region', { name: 'AI review' })
     expect([
       spansSpy.mock.calls.length,
       toolsSpy.mock.calls.length,
@@ -40,48 +42,34 @@ describe('ExecutionBoardPage', () => {
     ]).toStrictEqual([0, 0, 0])
   })
 
-  it('shows each run as a row with no time scale in the LIST view', async () => {
+  it('opens a ticket from the list', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByRole('region', { name: 'AI Review' })
+    await screen.findByRole('region', { name: 'AI review' })
 
-    await user.click(screen.getByRole('button', { name: 'LIST' }))
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    const started = screen.getByRole('region', { name: 'Tickets that you started' })
+    await user.click(within(started).getByRole('button', { name: /#409/ }))
 
-    expect(await screen.findByTestId('list-run-409')).toBeInTheDocument()
-    expect(screen.queryByTestId('time-scale-409')).toBeNull()
+    expect(await screen.findByRole('list', { name: 'Steps of the ticket' })).toBeVisible()
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: 'In progress' }),
+    ).toHaveAttribute('href', '/in-progress')
   })
 
-  it('opens Run Details when the reader presses a row of the LIST view', async () => {
+  it('keeps the tickets of the epic that the person chooses', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByRole('region', { name: 'AI Review' })
-
-    await user.click(screen.getByRole('button', { name: 'LIST' }))
-    await user.click(await screen.findByTestId('list-run-409'))
-
-    expect(await screen.findByTestId('run-details-409')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Back to In Progress/i })).toBeInTheDocument()
-  })
-
-  it('keeps the runs of the epic the reader filters by', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    await screen.findByRole('region', { name: 'AI Review' })
-    await user.selectOptions(
-      screen.getByLabelText('Filter by epic'),
-      'riviere-extraction-workflows-v1',
-    )
+    await screen.findByRole('region', { name: 'AI review' })
+    await user.selectOptions(screen.getByLabelText('Epic'), 'riviere-extraction-workflows-v1')
 
     expect(await screen.findByRole('button', { name: /#409/ })).toBeInTheDocument()
   })
 
-  it('shows the board when the reader presses Retry after a load error', async () => {
+  it('shows the board when the person presses Try again after a load error', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const originalList = client.listExecutionRuns.bind(client)
@@ -90,13 +78,13 @@ describe('ExecutionBoardPage', () => {
       .mockImplementation(originalList)
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-    expect(await screen.findByText('In Progress failed to load')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('The tickets did not load')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-    expect(await screen.findByRole('region', { name: 'AI Review' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'AI review' })).toBeInTheDocument()
   })
 
-  it('shows the runs with a notice when GitHub gives no answer', async () => {
+  it('shows the started tickets with a notice when GitHub does not answer', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const board = await client.getExecutionBoard()
@@ -108,11 +96,37 @@ describe('ExecutionBoardPage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
 
-    expect(await screen.findByText('GitHub gives no answer')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'AI Review' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('The factory can’t read GitHub')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'AI review' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => {
-      expect(screen.queryByText('GitHub gives no answer')).not.toBeInTheDocument()
+      expect(screen.queryByText('The factory can’t read GitHub')).not.toBeInTheDocument()
     })
+  })
+
+  it.each([
+    { address: '/in-progress', text: 'Tickets come here when the plan of an epic is complete.' },
+    {
+      address: '/in-progress?epic=eclair-filters',
+      text: 'This epic has no open tickets. Choose “All epics” to see the tickets of other epics.',
+    },
+  ])('explains at $address why it shows no tickets', async ({ address, text }) => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getExecutionBoard').mockResolvedValue({ ticketsToBuild: [], columns: [] })
+
+    render(<FactoryApp client={client} initialEntries={[address]} />)
+
+    expect(await screen.findByText(text)).toBeVisible()
+  })
+
+  it('shows the tickets of every epic again when the person chooses All epics', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/in-progress?epic=eclair-filters']} />)
+    await screen.findByText('No tickets')
+
+    await user.selectOptions(screen.getByLabelText('Epic'), 'All epics')
+
+    expect(await screen.findByRole('button', { name: /#409/ })).toBeVisible()
   })
 })

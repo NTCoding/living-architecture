@@ -12,7 +12,7 @@ const ALL_EPICS_CARD = {
   mergedTicketCount: 1,
   totalTicketCount: 2,
   activeRunCount: 0,
-  hasAnomaly: false,
+  waitingTicketCount: 1,
   updatedAt: '2026-11-29T09:00:00.000Z',
 }
 

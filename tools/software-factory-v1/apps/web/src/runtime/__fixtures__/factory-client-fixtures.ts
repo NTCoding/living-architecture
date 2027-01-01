@@ -83,7 +83,7 @@ export const ALL_EPICS_CARD = {
   mergedTicketCount: 0,
   totalTicketCount: 0,
   activeRunCount: 0,
-  hasAnomaly: false,
+  waitingTicketCount: 0,
   updatedAt: '2026-11-29T09:00:00.000Z',
 }
 

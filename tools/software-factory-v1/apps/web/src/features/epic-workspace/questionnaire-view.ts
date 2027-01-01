@@ -5,50 +5,27 @@ import {
   type PlanningStageQuestions,
   type PlanningStageRailRow,
 } from '@software-factory/planning-published-language'
+import { counted } from '../../design-system/primitives'
 
 /** @riviere-role ui-state-hook */
 export interface QuestionnaireView {
   readonly stage: PlanningStage
   readonly stageLabel: string
-  readonly currentRound: PlanningQuestionRound | undefined
+  readonly currentRound: PlanningQuestionRound
   readonly needsAnotherRound: boolean
-}
-
-const ANSWER_COUNT_WORDS = [
-  'One',
-  'Two',
-  'Three',
-  'Four',
-  'Five',
-  'Six',
-  'Seven',
-  'Eight',
-  'Nine',
-] as const
-
-function moreAnswersSentence(questionCount: number): string {
-  const countWord = ANSWER_COUNT_WORDS[questionCount - 1] ?? String(questionCount)
-  const answers = questionCount === 1 ? 'answer' : 'answers'
-  return `${countWord} more ${answers} and I can write the draft.`
 }
 
 /**
+ * Why the agent asks again. The status above the questions already explains the first ones.
  * @riviere-role ui-state-hook
- * The line under the title says what the round is for. The round a stage opens on is a count of what
- * is left to answer; a round the stage asked because it still owed one is the agent saying, in its
- * own voice, how many more answers it needs before it writes the draft.
  */
-export function questionnaireHeadline(input: {
-  readonly round: PlanningQuestionRound
-  readonly answeredCount: number
+export function questionnaireNote(input: {
+  readonly questionCount: number
   readonly needsAnotherRound: boolean
-}): string {
-  if (input.needsAnotherRound) {
-    return moreAnswersSentence(input.round.questions.length)
-  }
-  const questionCount = input.round.questions.length
-  const noun = questionCount === 1 ? 'question' : 'questions'
-  return `${String(questionCount)} ${noun} · ${String(input.answeredCount)} answered`
+}): string | undefined {
+  return input.needsAnotherRound
+    ? `Your answers led to ${counted(input.questionCount, 'more question')}.`
+    : undefined
 }
 
 /** @riviere-role ui-state-hook */
@@ -72,10 +49,14 @@ export function resolveQuestionnaireView(input: {
     return undefined
   }
   const rounds = PlanningQuestionRounds.fromStageQuestions(stageQuestions)
+  const currentRound = rounds.beingAsked()
+  if (currentRound === undefined) {
+    return undefined
+  }
   return {
     stage: stageQuestions.stage,
     stageLabel: row.label,
-    currentRound: rounds.beingAsked(),
+    currentRound,
     needsAnotherRound: rounds.needsAnotherRound(),
   }
 }

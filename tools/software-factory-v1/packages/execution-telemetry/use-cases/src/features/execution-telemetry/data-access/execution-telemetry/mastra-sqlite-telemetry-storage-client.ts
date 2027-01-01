@@ -152,7 +152,8 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       runId,
       messages: this.client
         .listMessagesInWindow(window)
-        .map((message) => toTranscriptMessage(message, window.threadPrefixes)),
+        .map((message) => toTranscriptMessage(message, window.threadPrefixes))
+        .filter((message) => message.content !== ''),
     }
   }
 
@@ -314,7 +315,7 @@ function toSpanAndTokenEntry(
       return total + ElapsedTime.fromTimestamps(span.startedAt, endedAt).inSeconds()
     }, 0),
     tokensUsed,
-    detail: agentSpans.length === 1 ? '1 agent run' : `${String(agentSpans.length)} agent runs`,
+    detail: agentSpans.length === 1 ? 'Once' : `${String(agentSpans.length)} times`,
   }
 }
 

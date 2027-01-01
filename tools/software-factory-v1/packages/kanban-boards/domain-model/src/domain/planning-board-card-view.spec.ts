@@ -37,4 +37,10 @@ describe('PlanningBoardCardView', () => {
       updatedAt: '2026-11-28T10:00:00.000Z',
     })
   })
+
+  it('contains what the stage needs from the person', () => {
+    const card = PlanningBoardCardView.fromEpic({ ...EPIC, phase: { status: 'drafting' } })
+
+    expect(card.toSnapshot().request).toBe('review')
+  })
 })

@@ -1,201 +1,145 @@
-import { Activity, Check, FileText, Kanban, LayoutList } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import { Activity, CircleCheck, FileText, Kanban, ListTodo } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   CommandBar,
-  type CommandBarStatusPill,
-  CoordinateRuler,
-  LayerRail,
-  type LayerRailDisabledNavItem,
-  type LayerRailNavItem,
+  MainMenu,
+  type CommandBarStatus,
+  type MainMenuItem,
 } from '../design-system/primitives'
+import { absentAgentIn, stepsToConnectAnAgent } from '../runtime/absent-agent'
 import type { FactoryRuntimeReport } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
-import { useRuntimeReport } from '../runtime/use-runtime-report'
+import { useRuntimeReport, type RuntimeReportReading } from '../runtime/use-runtime-report'
 import { resolveBrowserStorage } from '../runtime/local-factory-client'
-import { epicSlugInPath, epicToOpenIn, lastOpenedEpicMemoryIn } from './epic-rail'
+import { epicSlugInPath, lastOpenedEpicIn, lastOpenedEpicMemoryIn } from './last-opened-epic'
 import { useShellCounts } from './use-shell-counts'
 
-const EPIC_WORKSPACE_ITEM_ID = 'epic-workspace'
-
-function resolveStatusPill(
+function resolveFactoryStatus(
   serverOffline: boolean,
   runtimeMode: 'local' | 'bff',
   runtimeReport: FactoryRuntimeReport | undefined,
-): CommandBarStatusPill | undefined {
+): CommandBarStatus | undefined {
   if (serverOffline) {
     return {
-      label: 'SERVER OFFLINE',
-      tooltip: 'The local factory server stopped responding. Restart it and refresh.',
+      label: 'The factory has stopped',
+      tooltip: 'Start the factory in your terminal and reload this page.',
       tone: 'crimson',
     }
   }
   if (runtimeMode === 'local') {
     return {
-      label: 'DEMO DATA',
-      tooltip:
-        'Using browser demo data. Edits are stored locally in this browser, not in your repository.',
+      label: 'Examples only',
+      tooltip: 'These are examples. Your edits stay in this browser and never reach a repository.',
       tone: 'amber',
     }
   }
   if (runtimeReport?.readOnly === true) {
     return {
-      label: runtimeReport.environment === 'sandbox' ? 'SANDBOX · READ ONLY' : 'READ ONLY',
+      label: runtimeReport.environment === 'sandbox' ? 'Test data, read-only' : 'Read-only',
       tooltip: 'The factory was started with --read-only, so it refuses every change.',
       tone: 'amber',
     }
   }
   if (runtimeReport?.environment === 'sandbox') {
     return {
-      label: 'SANDBOX',
-      tooltip: 'Using disposable test data in .test-sandbox. Edits will not touch your repository.',
+      label: 'Test data',
+      tooltip: 'The factory was started with made-up epics. Nothing here touches your repository.',
       tone: 'amber',
     }
   }
   return undefined
 }
 
-function resolveAgentPill(
-  runtimeReport: FactoryRuntimeReport | undefined,
-): CommandBarStatusPill | undefined {
-  if (runtimeReport === undefined) {
+const PLANNING_AGENT_WORK =
+  'This agent writes your planning documents. Tickets are implemented without it.'
+
+function resolveAgentStatus(
+  reading: RuntimeReportReading | undefined,
+): CommandBarStatus | undefined {
+  if (reading === undefined) {
     return undefined
   }
-  if (runtimeReport.agentMode === 'pi') {
+  if (reading.report.agentMode === 'pi') {
     return {
-      label: 'AGENT: pi',
-      tooltip: 'This run started pi to answer each stage. Attach no agent of your own.',
+      label: 'Planning agent connected',
+      tooltip: 'The factory starts its own agent for every stage, so you connect none.',
       tone: 'teal',
     }
   }
-  if (runtimeReport.agentLastSeenAt === null) {
-    return {
-      label: 'AGENT: not seen yet',
-      tooltip:
-        'No agent has looked for work yet. Start your agent in this repository and tell it to connect to the factory.',
-      tone: 'amber',
-    }
-  }
-  return {
-    label: `AGENT: last seen ${seenTimeOf(runtimeReport.agentLastSeenAt)}`,
-    tooltip: 'The last time an agent looked for work. The bridge ends when it prints a prompt.',
-    tone: 'teal',
+  const absentAgent = absentAgentIn(reading, undefined)
+  switch (absentAgent?.kind) {
+    case 'never-seen':
+      return {
+        label: 'Planning agent not connected',
+        tooltip: `${PLANNING_AGENT_WORK} ${stepsToConnectAnAgent()}`,
+        tone: 'amber',
+      }
+    case 'gone-quiet':
+      return {
+        label: `Planning agent not seen since ${timeOf(absentAgent.lastSeenAt)}`,
+        tooltip: `${PLANNING_AGENT_WORK} ${stepsToConnectAnAgent()}`,
+        tone: 'amber',
+      }
+    case undefined:
+      return {
+        label: 'Planning agent connected',
+        tooltip: `${PLANNING_AGENT_WORK} It was last here at ${timeOf(String(reading.report.agentLastSeenAt))}.`,
+        tone: 'teal',
+      }
   }
 }
 
-function seenTimeOf(lastSeenAt: string): string {
-  return new Date(lastSeenAt).toTimeString().slice(0, 8)
+function timeOf(lastSeenAt: string): string {
+  return new Date(lastSeenAt).toTimeString().slice(0, 5)
 }
 
-function epicWorkspaceItemOf(
-  epicSlug: string | undefined,
-  loading: boolean,
-  active: boolean,
-  onOpenEpic: (epicSlug: string) => void,
-): LayerRailNavItem {
-  const label = 'Epic Workspace'
-  const icon = <FileText size={14} />
-  if (epicSlug === undefined) {
-    return {
-      id: EPIC_WORKSPACE_ITEM_ID,
-      label,
-      icon,
-      disabled: true,
-      disabledNote: loading ? '' : 'NO EPICS',
-    }
-  }
-  return {
-    id: EPIC_WORKSPACE_ITEM_ID,
-    label,
-    icon,
-    active,
-    onSelect: () => {
-      onOpenEpic(epicSlug)
-    },
-  }
+interface MenuPage {
+  readonly path: string
+  readonly label: string
+  readonly icon: ReactNode
 }
+
+const MENU_PAGES: readonly MenuPage[] = [
+  { path: '/', label: 'All epics', icon: <Kanban size={18} /> },
+  { path: '/planning', label: 'Planning', icon: <ListTodo size={18} /> },
+  { path: '/in-progress', label: 'In progress', icon: <Activity size={18} /> },
+  { path: '/shipped', label: 'Shipped', icon: <CircleCheck size={18} /> },
+]
 
 /** @riviere-role ui-shell */
 export function FactoryShell(): ReactElement {
   const { client, serverOffline, notifyMutation } = useFactoryRuntime()
   const navigate = useNavigate()
-  const location = useLocation()
-  const lastOpenedEpic = useMemo(() => lastOpenedEpicMemoryIn(resolveBrowserStorage()), [])
-  const [railCollapsed, setRailCollapsed] = useState(false)
+  const { pathname } = useLocation()
+  const lastOpenedEpicMemory = useMemo(() => lastOpenedEpicMemoryIn(resolveBrowserStorage()), [])
+  const [menuCollapsed, setMenuCollapsed] = useState(false)
   const counts = useShellCounts()
   const [lastOpenedSlug, setLastOpenedSlug] = useState<string | undefined>(() =>
-    lastOpenedEpic.read(),
+    lastOpenedEpicMemory.read(),
   )
-  const runtimeReport = useRuntimeReport()?.report
-
-  const openedEpicSlug = epicSlugInPath(location.pathname)
+  const runtimeReading = useRuntimeReport()
+  const openedEpicSlug = epicSlugInPath(pathname)
 
   useEffect(() => {
     if (openedEpicSlug === undefined) {
       return
     }
-    lastOpenedEpic.remember(openedEpicSlug)
+    lastOpenedEpicMemory.remember(openedEpicSlug)
     setLastOpenedSlug(openedEpicSlug)
-  }, [lastOpenedEpic, openedEpicSlug])
+  }, [lastOpenedEpicMemory, openedEpicSlug])
 
-  const epicToOpen = epicToOpenIn(counts?.epics ?? [], lastOpenedSlug)
-
-  const workItems: readonly LayerRailNavItem[] = [
-    {
-      id: 'all-epics',
-      label: 'All Epics',
-      icon: <Kanban size={14} />,
-      count: counts?.allEpicsCount,
-      active: location.pathname === '/',
+  const menuItems = MENU_PAGES.map(
+    ({ path, ...page }): MainMenuItem => ({
+      ...page,
+      id: path,
+      active: path === '/' ? pathname === path : pathname.startsWith(path),
       onSelect: () => {
-        void navigate('/')
+        void navigate(path)
       },
-    },
-    {
-      id: 'planning',
-      label: 'Planning',
-      icon: <LayoutList size={14} />,
-      count: counts?.planningCount,
-      active: location.pathname === '/planning',
-      onSelect: () => {
-        void navigate('/planning')
-      },
-    },
-    {
-      id: 'in-progress',
-      label: 'In Progress',
-      icon: <Activity size={14} />,
-      count: counts?.inProgressCount,
-      active: location.pathname.startsWith('/in-progress'),
-      onSelect: () => {
-        void navigate('/in-progress')
-      },
-    },
-    epicWorkspaceItemOf(
-      epicToOpen,
-      counts === undefined,
-      location.pathname.startsWith('/epics/'),
-      (epicSlug) => {
-        void navigate(`/epics/${encodeURIComponent(epicSlug)}`)
-      },
-    ),
-    {
-      id: 'shipped',
-      label: 'Shipped',
-      icon: <Check size={14} />,
-      count: counts?.shippedCount,
-      active: location.pathname === '/shipped',
-      onSelect: () => {
-        void navigate('/shipped')
-      },
-    },
-  ]
-
-  const futureItems: readonly LayerRailDisabledNavItem[] = [
-    { id: 'ideas', label: 'Ideas', disabled: true, disabledNote: 'SOON' },
-    { id: 'factory-map', label: 'Factory Map', disabled: true, disabledNote: 'SOON' },
-    { id: 'improvement', label: 'Improvement', disabled: true, disabledNote: 'SOON' },
-  ]
+    }),
+  )
+  const lastOpenedEpic = lastOpenedEpicIn(counts?.epics ?? [], lastOpenedSlug)
 
   const handleResetDemoData =
     client.runtimeMode === 'local' && client.resetDemoData !== undefined
@@ -207,31 +151,48 @@ export function FactoryShell(): ReactElement {
       : undefined
 
   return (
-    <div className="grid h-screen grid-rows-[48px_22px_minmax(0,1fr)] overflow-hidden">
+    <div className="grid h-screen grid-rows-[56px_minmax(0,1fr)] overflow-hidden">
       <CommandBar
-        statusPill={resolveStatusPill(serverOffline, client.runtimeMode, runtimeReport)}
-        agentPill={resolveAgentPill(runtimeReport)}
-        inboxUnreadCount={counts?.inboxUnreadCount ?? 0}
-        inboxActive={location.pathname === '/inbox'}
-        onToggleRail={() => {
-          setRailCollapsed((prev) => !prev)
+        factoryStatus={resolveFactoryStatus(
+          serverOffline,
+          client.runtimeMode,
+          runtimeReading?.report,
+        )}
+        agentStatus={serverOffline ? undefined : resolveAgentStatus(runtimeReading)}
+        inboxCount={counts?.inboxCount ?? 0}
+        inboxActive={pathname === '/inbox'}
+        onToggleMenu={() => {
+          setMenuCollapsed((collapsed) => !collapsed)
         }}
         onOpenInbox={() => {
           void navigate('/inbox')
         }}
         onResetDemoData={handleResetDemoData}
       />
-      <CoordinateRuler />
-      <div className="cad-stage">
-        <div className="flex h-full min-h-0 gap-3">
-          <LayerRail collapsed={railCollapsed} workItems={workItems} futureItems={futureItems} />
-          <main
-            data-workspace-scroll=""
-            className="cad-workspace-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto px-1.5 py-1"
-          >
-            <Outlet />
-          </main>
-        </div>
+      <div className="cad-stage flex">
+        <MainMenu
+          collapsed={menuCollapsed}
+          items={menuItems}
+          lastOpenedEpic={
+            lastOpenedEpic === undefined
+              ? undefined
+              : {
+                  id: lastOpenedEpic.slug,
+                  label: lastOpenedEpic.title,
+                  icon: <FileText size={18} />,
+                  active: openedEpicSlug === lastOpenedEpic.slug,
+                  onSelect: () => {
+                    void navigate(`/epics/${encodeURIComponent(lastOpenedEpic.slug)}`)
+                  },
+                }
+          }
+        />
+        <main
+          data-workspace-scroll=""
+          className="cad-workspace-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto"
+        >
+          <Outlet />
+        </main>
       </div>
     </div>
   )

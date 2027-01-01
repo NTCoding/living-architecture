@@ -110,7 +110,7 @@ describe('POST /api/runs', () => {
 
     expect(response.status).toBe(200)
     expect((await parseJsonBody(startedSchema, response)).notice).toContain(
-      "The run started, but issue #503 isn't assigned to you on GitHub.",
+      "The agents started, but ticket #503 isn't assigned to you on GitHub.",
     )
   })
 
@@ -132,7 +132,7 @@ describe('POST /api/runs', () => {
 
     expect(response.status).toBe(409)
     expect((await parseJsonBody(errorSchema, response)).error.message).toBe(
-      'This factory was started without a command that builds tickets.',
+      'This factory was started without the command that implements tickets.',
     )
   })
 

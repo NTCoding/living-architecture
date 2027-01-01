@@ -6,45 +6,37 @@ import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 import { clientWithRun } from './__fixtures__/client-with-run'
 
-class MissingStepBarError extends Error {
-  constructor(stepLabel: string) {
-    super(`Expected a gantt bar labelled '${stepLabel}' to exist`)
-    this.name = 'MissingStepBarError'
+class TelemetryError extends Error {
+  constructor() {
+    super('The telemetry is locked.')
+    this.name = 'TelemetryError'
   }
 }
 
-function stepBar(stepLabel: string): HTMLElement {
-  const bar = within(screen.getByRole('list', { name: 'Step timeline for issue #409' }))
-    .getAllByRole('listitem')
-    .find((candidate) => candidate.getAttribute('aria-label')?.startsWith(stepLabel) === true)
-  if (bar === undefined) {
-    throw new MissingStepBarError(stepLabel)
-  }
-  return bar
-}
-
-async function openRun409FromTheBoard(user: UserEvent, client: LocalFactoryClient): Promise<void> {
+async function openTicket409(user: UserEvent, client: LocalFactoryClient): Promise<void> {
   render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-  const column = await screen.findByRole('region', { name: 'AI Review' })
+  const column = await screen.findByRole('region', { name: 'AI review' })
   await user.click(within(column).getByRole('button', { name: /#409/ }))
-  await screen.findByTestId('run-details-409')
+  await screen.findByRole('list', { name: 'Steps of the ticket' })
 }
 
 describe('RunDetailsPage', () => {
-  it('opens when the reader presses the card of a run on the board', async () => {
+  it('shows the facts about the ticket with a label for each', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    await openRun409FromTheBoard(user, client)
+    await openTicket409(user, client)
 
-    expect(screen.getByTestId('run-details-409')).toBeInTheDocument()
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toStrictEqual(
+      expect.arrayContaining(['Ticket', 'Pull request', 'Epic', 'Time']),
+    )
   })
 
   it.each([
     { status: 'running', times: 'again', reads: 1 },
     { status: 'completed', times: 'no more', reads: 0 },
   ] as const)(
-    'reads a $status run $times when 10 seconds have passed',
+    'reads a $status ticket $times when 10 seconds have passed',
     async ({ status, reads }) => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       onTestFinished(() => {
@@ -52,7 +44,7 @@ describe('RunDetailsPage', () => {
       })
       const client = clientWithRun({ status })
       render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
-      await screen.findByRole('tab', { name: 'Tool Calls' })
+      await screen.findByRole('button', { name: 'Tools' })
       const runsSpy = vi.spyOn(client, 'listExecutionRuns')
 
       await act(() => vi.advanceTimersByTimeAsync(10_500))
@@ -61,13 +53,12 @@ describe('RunDetailsPage', () => {
     },
   )
 
-  it('reads the spans once when the reader opens the Spans & Tokens tab', async () => {
+  it('reads the work of the agents once when the page opens', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
-    await openRun409FromTheBoard(user, client)
 
-    await user.click(screen.getByRole('tab', { name: 'Spans & Tokens' }))
+    await openTicket409(user, client)
 
     await waitFor(() => {
       expect(spansSpy).toHaveBeenCalledTimes(1)
@@ -83,81 +74,57 @@ describe('RunDetailsPage', () => {
     const client = clientWithRun({ status: 'running' })
     const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
     render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
-    await user.click(await screen.findByRole('tab', { name: 'Spans & Tokens' }))
+    await user.click(await screen.findByRole('button', { name: 'Agents' }))
 
     await act(() => vi.advanceTimersByTimeAsync(10_500))
 
     expect(spansSpy).toHaveBeenCalledTimes(2)
   })
 
-  it('reads the tool calls once when the reader opens the Tool Calls tab', async () => {
+  it('reads the tool calls once when the person opens the tools', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const toolsSpy = vi.spyOn(client, 'getRunToolCalls')
-    await openRun409FromTheBoard(user, client)
+    await openTicket409(user, client)
 
-    await user.click(screen.getByRole('tab', { name: 'Tool Calls' }))
+    await user.click(screen.getByRole('button', { name: 'Tools' }))
 
     await waitFor(() => {
       expect(toolsSpy).toHaveBeenCalledTimes(1)
     })
   })
 
-  it('reads the transcripts once when the reader opens the Agent Transcripts tab', async () => {
+  it('reads the transcripts once when the person opens the conversation', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const transcriptsSpy = vi.spyOn(client, 'getRunTranscripts')
-    await openRun409FromTheBoard(user, client)
+    await openTicket409(user, client)
 
-    await user.click(screen.getByRole('tab', { name: 'Agent Transcripts' }))
+    await user.click(screen.getByRole('button', { name: 'Conversation' }))
 
     await waitFor(() => {
       expect(transcriptsSpy).toHaveBeenCalledTimes(1)
     })
   })
 
-  it('ticks the time scale of a 44 minute run every ten minutes', async () => {
+  it('shows how long each step took', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    await openRun409FromTheBoard(user, client)
+    await openTicket409(user, client)
 
-    const ruler = screen.getByTestId('time-scale-409')
-
-    expect(
-      within(ruler)
-        .getAllByText(/^\d\d[m|s]$/)
-        .map((tick) => tick.textContent),
-    ).toStrictEqual(['00m', '10m', '20m', '30m', '40m', '44m'])
+    const steps = within(screen.getByRole('list', { name: 'Steps of the ticket' }))
+    expect(steps.getAllByRole('listitem').at(0)).toHaveTextContent(/^Setup\d/)
   })
 
-  it('draws the bar of a longer step wider than the bar of a shorter one', async () => {
+  it('shows what each reviewer said', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
-    await openRun409FromTheBoard(user, client)
+    await openTicket409(user, client)
 
-    const setupBar = stepBar('Setup')
-    const reviewBar = stepBar('AI Review')
-    expect(Number(reviewBar.style.flexGrow)).toBeGreaterThan(Number(setupBar.style.flexGrow))
-  })
-
-  it('draws the bar of an anomalous step in crimson', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    await openRun409FromTheBoard(user, client)
-
-    expect(stepBar('AI Review').getAttribute('data-tone')).toBe('crimson')
-  })
-
-  it('draws the bar of a completed step in teal', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    await openRun409FromTheBoard(user, client)
-
-    expect(stepBar('Setup').getAttribute('data-tone')).toBe('teal')
+    const reviews = within(screen.getByRole('list', { name: 'Reviews of the pull request' }))
+    expect(reviews.getAllByRole('listitem').at(0)).toHaveTextContent(/^Architecture/)
   })
 
   it('opens the question of a suspended run from the address of its issue', async () => {
@@ -166,7 +133,7 @@ describe('RunDetailsPage', () => {
     render(<FactoryApp client={client} initialEntries={['/in-progress?issue=411']} />)
 
     expect(
-      await screen.findByRole('heading', { name: 'The factory has a question' }),
+      await screen.findByRole('heading', { name: 'The agents have a question for you' }),
     ).toBeInTheDocument()
   })
 
@@ -175,52 +142,49 @@ describe('RunDetailsPage', () => {
 
     render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
 
-    expect(await screen.findByTestId('run-details-511')).toBeInTheDocument()
-  })
-
-  it('leaves the reviewers line out while no reviewer has looked at the run', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('This run is queued')).toBeInTheDocument()
-    expect(screen.queryByText('Reviewers:')).toBeNull()
-  })
-
-  it('names a queued run after its ticket', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('Reject invalid workflows')).toBeInTheDocument()
-  })
-
-  it('names the epic of a queued run', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('EP-13 · Extraction Workflows V1')).toBeInTheDocument()
-  })
-
-  it('says a queued run has nothing to time yet', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('This run is queued')).toBeInTheDocument()
     expect(
-      screen.getByText(
-        'The workflow has not started this ticket yet, so there is nothing to time. The steps appear here once it runs.',
-      ),
+      await screen.findByRole('heading', { name: 'Store the file hashes' }),
     ).toBeInTheDocument()
   })
 
-  it('says the run is not found when the address names an unknown run', async () => {
+  it('shows the title, the epic and no steps of a ticket that is queued', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
+
+    expect(await screen.findByRole('heading', { name: 'Reject invalid workflows' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Extraction Workflows V1' })).toBeVisible()
+    expect(screen.getByText('The agents have not started yet')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Reviews' })).not.toBeInTheDocument()
+  })
+
+  it('uses the number of a ticket without a title', async () => {
+    const client = clientWithRun({ title: undefined, settings: undefined, status: 'running' })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+
+    expect(await screen.findByRole('heading', { name: 'Ticket #511' })).toBeVisible()
+    expect(screen.getByText('No steps recorded')).toBeVisible()
+  })
+
+  it('says that it has no record of a ticket that it does not know', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(<FactoryApp client={client} initialEntries={['/in-progress/missing-run']} />)
 
-    expect(await screen.findByText('Run not found')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ticket not found' })).toBeVisible()
+    expect(screen.getByText('The factory has no record of this ticket')).toBeVisible()
+  })
+
+  it.each([
+    { failure: new TelemetryError(), reason: 'The telemetry is locked.' },
+    { failure: 'no reason', reason: 'The factory gave no reason.' },
+  ])('shows “$reason” when the work of the agents does not load', async ({ failure, reason }) => {
+    const client = clientWithRun({ status: 'completed' })
+    vi.spyOn(client, 'getRunSpansAndTokens').mockRejectedValue(failure)
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`This did not load${reason}`)
   })
 })

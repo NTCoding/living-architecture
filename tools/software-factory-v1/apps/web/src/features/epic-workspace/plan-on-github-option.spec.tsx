@@ -28,7 +28,7 @@ async function openEpicWith(plan: PlanOnGitHub) {
   const readPlan = vi.spyOn(client, 'getPlanOnGitHub').mockResolvedValue(plan)
   const putPlan = vi.spyOn(client, 'putPlanOnGitHub').mockResolvedValue()
   render(<FactoryApp client={client} initialEntries={[`/epics/${EPIC}`]} />)
-  const summary = within(await screen.findByRole('region', { name: 'Planning completion summary' }))
+  const summary = within(await screen.findByRole('region', { name: 'Planning is complete' }))
   return { summary, readPlan, putPlan }
 }
 
@@ -67,13 +67,30 @@ describe('PlanOnGitHubOption', () => {
 
   it.each<{ plan: PlanOnGitHub; sentence: RegExp }>([
     { plan: { status: 'on-main' }, sentence: /The plan is on the main branch/ },
-    { plan: inPullRequest(false), sentence: /so that the agents that build the tickets/ },
+    { plan: inPullRequest(false), sentence: /with the plan, so that the agents can read it/ },
   ])('offers no pull request for a plan that is $plan.status', async ({ plan, sentence }) => {
     const { summary } = await openEpicWith(plan)
 
     await summary.findByText(sentence)
 
     expect(summary.queryByRole('button', { name: /pull request/ })).not.toBeInTheDocument()
+  })
+
+  it('links to the pull request that waits for the person', async () => {
+    const { summary } = await openEpicWith(inPullRequest(false))
+
+    expect(await summary.findByRole('link', { name: 'Open the pull request' })).toHaveAttribute(
+      'href',
+      'https://github.com/NTCoding/living-architecture/pull/610',
+    )
+  })
+
+  it('shows that the factory checks GitHub until it knows where the plan is', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getPlanOnGitHub').mockReturnValue(new Promise(() => undefined))
+    render(<FactoryApp client={client} initialEntries={[`/epics/${EPIC}`]} />)
+
+    expect(await screen.findByText('Checking whether the plan is on GitHub')).toBeInTheDocument()
   })
 
   it('shows why GitHub refused the plan', async () => {

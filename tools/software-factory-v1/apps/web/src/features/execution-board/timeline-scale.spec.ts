@@ -1,168 +1,92 @@
 import type { StepTiming } from '@software-factory/execution-telemetry-published-language'
 import { describe, expect, it } from 'vitest'
-import { buildGanttSegments, buildTimeScaleTicks, formatDuration } from './timeline-scale'
+import { startedRun } from './__fixtures__/started-run'
+import { formatDuration, stepBarsOf } from './timeline-scale'
 
-class MissingSegmentError extends Error {
-  constructor(stepName: string) {
-    super(`Expected a gantt segment for step '${stepName}'`)
-    this.name = 'MissingSegmentError'
-  }
+const SETUP: StepTiming = {
+  step: 'setup',
+  label: 'Setup',
+  durationSeconds: 60,
+  isAnomaly: false,
+  status: 'completed',
 }
-
-function buildStep(overrides: StepTiming): StepTiming {
-  return overrides
-}
-
-function mustSegment(
-  segments: ReturnType<typeof buildGanttSegments>,
-  stepName: StepTiming['step'],
-): ReturnType<typeof buildGanttSegments>[number] {
-  const segment = segments.find((candidate) => candidate.step.step === stepName)
-  if (segment === undefined) {
-    throw new MissingSegmentError(stepName)
-  }
-  return segment
+const AI_REVIEW: StepTiming = {
+  step: 'ai-review',
+  label: 'AI review',
+  durationSeconds: 180,
+  isAnomaly: false,
+  status: 'running',
 }
 
 describe('formatDuration', () => {
-  it('writes a duration under a minute in seconds', () => {
-    expect(formatDuration(0)).toBe('0s')
-    expect(formatDuration(45)).toBe('45s')
-  })
-
-  it('writes a duration from one minute on in minutes and two-digit seconds', () => {
-    expect(formatDuration(2622)).toBe('43m 42s')
-    expect(formatDuration(60)).toBe('1m 00s')
-  })
-})
-
-describe('buildTimeScaleTicks', () => {
-  it('ticks a run of 43m 42s every ten minutes from 00m to 44m', () => {
-    expect(buildTimeScaleTicks(2622)).toStrictEqual(['00m', '10m', '20m', '30m', '40m', '44m'])
-  })
-
-  it('ticks a run of two minutes every 30 seconds', () => {
-    expect(buildTimeScaleTicks(120)).toStrictEqual(['00s', '30s', '60s', '90s', '120s'])
-  })
-
-  it('does not repeat the total when the total lands on a tick', () => {
-    expect(buildTimeScaleTicks(600)).toStrictEqual(['00m', '02m', '04m', '06m', '08m', '10m'])
-    expect(buildTimeScaleTicks(3600)).toStrictEqual([
-      '00m',
-      '10m',
-      '20m',
-      '30m',
-      '40m',
-      '50m',
-      '60m',
-    ])
-  })
-
-  it('falls back to one tick when the run has no duration yet', () => {
-    expect(buildTimeScaleTicks(0)).toStrictEqual(['00m'])
+  it.each([
+    [0, '0s'],
+    [45.4, '45s'],
+    [60, '1m 0s'],
+    [2622, '43m 42s'],
+    [7_380, '2h 3m'],
+  ])('writes %d seconds as %s', (seconds, text) => {
+    expect(formatDuration(seconds)).toBe(text)
   })
 })
 
-function segmentsOfOnePendingStep() {
-  return buildGanttSegments([
-    buildStep({
-      step: 'setup',
-      label: 'Setup',
-      durationSeconds: 60,
-      isAnomaly: false,
-      status: 'completed',
-    }),
-    buildStep({
-      step: 'human-review',
-      label: 'Human',
-      durationSeconds: 0,
-      isAnomaly: false,
-      status: 'pending',
-    }),
-  ])
-}
+describe('stepBarsOf', () => {
+  it('starts each bar where the step before it ends', () => {
+    const bars = stepBarsOf(startedRun({ steps: [SETUP, AI_REVIEW] }))
 
-describe('buildGanttSegments', () => {
-  it('grows each bar in proportion to its duration', () => {
-    const segments = buildGanttSegments([
-      buildStep({
-        step: 'setup',
-        label: 'Setup',
-        durationSeconds: 60,
-        isAnomaly: false,
-        status: 'completed',
-      }),
-      buildStep({
-        step: 'ai-review',
-        label: 'AI Review',
-        durationSeconds: 1800,
-        isAnomaly: true,
-        status: 'anomaly',
-      }),
+    expect(
+      bars.map(({ startPercent, widthPercent }) => ({ startPercent, widthPercent })),
+    ).toStrictEqual([
+      { startPercent: 0, widthPercent: 25 },
+      { startPercent: 25, widthPercent: 75 },
     ])
-
-    expect(mustSegment(segments, 'setup').growFactor).toBeCloseTo(3.23, 2)
-    expect(mustSegment(segments, 'ai-review').growFactor).toBeCloseTo(96.77, 2)
   })
 
-  it('gives a pending step 6% of the width', () => {
-    expect(mustSegment(segmentsOfOnePendingStep(), 'human-review').growFactor).toBe(6)
-  })
+  it('draws no width while no step has taken any time', () => {
+    const [bar] = stepBarsOf(
+      startedRun({ steps: [{ ...SETUP, durationSeconds: 0, status: 'pending' }] }),
+    )
 
-  it('gives the measured steps the other 94% of the width', () => {
-    expect(mustSegment(segmentsOfOnePendingStep(), 'setup').growFactor).toBe(94)
-  })
-
-  it('shares the pending space between every step that has not started', () => {
-    const segments = buildGanttSegments([
-      buildStep({
-        step: 'plan',
-        label: 'Plan',
-        durationSeconds: 0,
-        isAnomaly: false,
-        status: 'pending',
-      }),
-      buildStep({
-        step: 'implement',
-        label: 'Implement',
-        durationSeconds: 0,
-        isAnomaly: false,
-        status: 'pending',
-      }),
-    ])
-
-    expect(segments.map((segment) => segment.growFactor)).toStrictEqual([3, 3])
+    expect(bar?.widthPercent).toBe(0)
   })
 
   it.each([
-    { situation: 'completed step', status: 'completed', durationSeconds: 60, tone: 'teal' },
-    { situation: 'running step', status: 'running', durationSeconds: 60, tone: 'cobalt' },
-    {
-      situation: 'step that waits for a person',
-      status: 'suspended',
-      durationSeconds: 60,
-      tone: 'amber',
-    },
-    { situation: 'pending step', status: 'pending', durationSeconds: 0, tone: 'neutral' },
-  ] as const)('gives a $situation the tone $tone', ({ status, durationSeconds, tone }) => {
-    const segments = buildGanttSegments([
-      buildStep({ step: 'setup', label: 'Setup', durationSeconds, isAnomaly: false, status }),
-    ])
+    { status: 'completed', tone: 'teal', note: undefined },
+    { status: 'running', tone: 'cobalt', note: 'Working' },
+    { status: 'suspended', tone: 'amber', note: 'Waiting for you' },
+    { status: 'anomaly', tone: 'amber', note: 'Slow' },
+    { status: 'failed', tone: 'crimson', note: 'Failed' },
+    { status: 'pending', tone: 'neutral', note: 'Not started' },
+  ] as const)('marks a $status step with $tone and "$note"', ({ status, tone, note }) => {
+    const [bar] = stepBarsOf(startedRun({ steps: [{ ...SETUP, status }] }))
 
-    expect(mustSegment(segments, 'setup').tone).toBe(tone)
+    expect(bar).toMatchObject({ tone, note })
   })
 
-  it('gives an anomalous step the tone crimson', () => {
-    const segments = buildGanttSegments([
-      buildStep({
-        step: 'create-pr',
-        label: 'PR',
-        durationSeconds: 60,
-        isAnomaly: true,
-        status: 'anomaly',
-      }),
-    ])
+  it.each(['running', 'anomaly', 'completed'] as const)(
+    'says that the $0 review of the person waits for them once the pull request is ready',
+    (status) => {
+      const [bar] = stepBarsOf(
+        startedRun({
+          steps: [{ ...SETUP, step: 'human-review', status }],
+          boardColumn: 'human-review',
+        }),
+      )
 
-    expect(mustSegment(segments, 'create-pr').tone).toBe('crimson')
+      expect(bar).toMatchObject({ tone: 'amber', note: 'Waiting for you' })
+    },
+  )
+
+  it('shows the review of the person as done once the work on the ticket ended', () => {
+    const [bar] = stepBarsOf(
+      startedRun({
+        steps: [{ ...SETUP, step: 'human-review', status: 'completed' }],
+        status: 'completed',
+        boardColumn: 'human-review',
+        issueClosed: true,
+      }),
+    )
+
+    expect(bar).toMatchObject({ tone: 'teal', note: undefined })
   })
 })

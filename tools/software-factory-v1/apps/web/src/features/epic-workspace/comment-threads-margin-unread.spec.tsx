@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { message, renderMargin, thread } from './__fixtures__/comment-thread-margin-fixtures'
+import { revealThread } from './__fixtures__/workspace-dom-fixtures'
 
 describe('CommentThreadsMargin unread badges', () => {
   it('shows the count of messages created after the read mark', () => {
@@ -37,7 +38,7 @@ describe('CommentThreadsMargin unread badges', () => {
     const user = userEvent.setup()
     const margin = renderMargin({ threads: [thread({ lastReadMessageId: 'M-01' })] })
 
-    await user.click(screen.getByRole('button', { name: 'Show thread T-01' }))
+    await revealThread(user, 'T-01')
 
     expect(margin.onMarkThreadRead).toHaveBeenCalledWith('T-01')
   })
@@ -48,7 +49,7 @@ describe('CommentThreadsMargin unread badges', () => {
     const margin = renderMargin({ threads: [unread] })
     expect(screen.getByTestId('thread-unread-T-01')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Show thread T-01' }))
+    await revealThread(user, 'T-01')
     margin.rerenderThreads([thread({ lastReadMessageId: 'M-02' })])
 
     expect(screen.queryByTestId('thread-unread-T-01')).not.toBeInTheDocument()

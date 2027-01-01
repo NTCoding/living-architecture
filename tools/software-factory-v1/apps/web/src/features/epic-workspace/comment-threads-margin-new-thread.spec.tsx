@@ -2,23 +2,14 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { PASSAGE, renderMargin, thread } from './__fixtures__/comment-thread-margin-fixtures'
+import { threadCard } from './__fixtures__/workspace-dom-fixtures'
 
 describe('CommentThreadsMargin new thread', () => {
-  it('names the section of the selected passage on the new thread', () => {
-    renderMargin({ threads: [], draftAnchor: PASSAGE })
-
-    expect(
-      within(screen.getByTestId('new-thread-card')).getByText(
-        'NEW THREAD · § PRD: Software Factory UX',
-      ),
-    ).toBeInTheDocument()
-  })
-
   it('quotes the selected passage on the new thread', () => {
     renderMargin({ threads: [], draftAnchor: PASSAGE })
 
     expect(
-      within(screen.getByTestId('new-thread-card')).getByText('“refractive frosted glass panels”'),
+      within(screen.getByTestId('new-thread-card')).getByText('refractive frosted glass panels'),
     ).toBeInTheDocument()
   })
 
@@ -26,7 +17,7 @@ describe('CommentThreadsMargin new thread', () => {
     const user = userEvent.setup()
     const handlers = renderMargin({ threads: [], draftAnchor: PASSAGE })
 
-    await user.type(screen.getByLabelText('New comment body'), 'Tie the ruler to the flow node.')
+    await user.type(screen.getByLabelText('Your comment'), 'Tie the ruler to the flow node.')
     await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 
     expect(handlers.onCreateThread).toHaveBeenCalledWith('Tie the ruler to the flow node.')
@@ -36,14 +27,14 @@ describe('CommentThreadsMargin new thread', () => {
     renderMargin({ threads: [thread({})], draftAnchor: PASSAGE })
 
     const draftPlate = within(screen.getByTestId('new-thread-card'))
-    expect(draftPlate.getByLabelText('New comment body')).toBeInTheDocument()
-    expect(draftPlate.queryByRole('button', { name: /^Show thread/ })).not.toBeInTheDocument()
+    expect(draftPlate.getByLabelText('Your comment')).toBeInTheDocument()
+    expect(draftPlate.queryByRole('button', { expanded: false })).not.toBeInTheDocument()
   })
 
   it('keeps the other threads folded while a new thread is open', () => {
     renderMargin({ threads: [thread({})], draftAnchor: PASSAGE })
 
-    expect(screen.getByRole('button', { name: 'Show thread T-01' })).toBeInTheDocument()
+    expect(threadCard('T-01').getByRole('button', { expanded: false })).toBeInTheDocument()
   })
 
   it('calls onCancelDraftThread when the reader presses Cancel', async () => {
@@ -68,7 +59,7 @@ describe('CommentThreadsMargin new thread', () => {
     const user = userEvent.setup()
     const busy = renderMargin({ threads: [], draftAnchor: PASSAGE, busy: true })
 
-    await user.type(screen.getByLabelText('New comment body'), 'Written while busy.')
+    await user.type(screen.getByLabelText('Your comment'), 'Written while busy.')
     await user.click(screen.getByRole('button', { name: 'Post the comment' }))
 
     expect(busy.onCreateThread).not.toHaveBeenCalled()

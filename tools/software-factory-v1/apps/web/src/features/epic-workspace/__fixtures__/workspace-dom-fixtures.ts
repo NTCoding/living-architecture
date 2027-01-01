@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within, type BoundFunctions, type queries } from '@testing-library/react'
 import type userEvent from '@testing-library/user-event'
 
 export class MissingWorkspaceElementError extends Error {
@@ -42,7 +42,7 @@ export function stubTruncatedMessages(): void {
 }
 
 export function marginSurface(): Element {
-  return screen.getByRole('complementary', { name: 'Document margin threads' })
+  return screen.getByRole('complementary', { name: 'Comments on the document' })
 }
 
 export function plateArea(): Element {
@@ -98,11 +98,15 @@ export function stubPlateHeights(heights: Readonly<Record<string, number>>): voi
 
 export type TestUser = ReturnType<typeof userEvent.setup>
 
+export function threadCard(threadId: string): BoundFunctions<typeof queries> {
+  return within(screen.getByTestId(`thread-card-${threadId}`))
+}
+
 export async function revealThread(user: TestUser, threadId: string): Promise<void> {
-  await user.click(screen.getByRole('button', { name: `Show thread ${threadId}` }))
+  await user.click(threadCard(threadId).getByRole('button', { expanded: false }))
 }
 
 export async function openFullThread(user: TestUser, threadId: string): Promise<void> {
   await revealThread(user, threadId)
-  await user.click(screen.getByRole('button', { name: `Open ${threadId} full size` }))
+  await user.click(threadCard(threadId).getByRole('button', { name: 'Open in full size' }))
 }

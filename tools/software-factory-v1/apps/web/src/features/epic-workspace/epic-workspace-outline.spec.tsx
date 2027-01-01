@@ -1,65 +1,57 @@
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
+import { proseEditorHost } from './__fixtures__/prose-editor-selection'
 
-class MissingOutlineEntryError extends Error {
-  constructor(label: string) {
-    super(`Expected ${label} to be present`)
-    this.name = 'MissingOutlineEntryError'
-  }
+const DELIVERY_PLAN = '/epics/software-factory-ux?stage=delivery-planning'
+
+async function openContentsOfDeliveryPlan(user: UserEvent): Promise<HTMLElement> {
+  const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+  render(<FactoryApp client={client} initialEntries={[DELIVERY_PLAN]} />)
+  await user.click(await screen.findByRole('button', { name: 'Contents' }))
+  return screen.getByRole('navigation', { name: 'Contents of the document' })
 }
 
-function draftOutline(): HTMLElement {
-  const outline = screen.queryByRole('navigation', { name: 'Draft outline' })
-  if (outline === null) {
-    throw new MissingOutlineEntryError('the draft outline')
-  }
-  return outline
+function headingsOfDocument(): readonly (string | null)[] {
+  return within(proseEditorHost())
+    .getAllByRole('heading')
+    .map((heading) => heading.textContent)
 }
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('FactoryApp epic workspace draft outline', () => {
-  it('lists the headings of the PRD in the crown', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+describe('FactoryApp epic workspace contents of a document', () => {
+  it('lists the headings of the delivery plan', async () => {
+    const contents = await openContentsOfDeliveryPlan(userEvent.setup())
 
-    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-
-    await screen.findByRole('navigation', { name: 'Draft outline' })
     expect(
-      within(draftOutline())
+      within(contents)
         .getAllByRole('button')
         .map((entry) => entry.textContent),
-    ).toStrictEqual(['1. Overview', '2. Product Decision'])
+    ).toStrictEqual(headingsOfDocument())
   })
 
-  it('scrolls the document once when the reader picks a heading', async () => {
+  it('scrolls the document once when the person picks a heading', async () => {
     const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const scrollTo = vi.spyOn(Element.prototype, 'scrollTo')
-    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
-    await screen.findByRole('navigation', { name: 'Draft outline' })
+    const contents = await openContentsOfDeliveryPlan(user)
 
-    await user.click(within(draftOutline()).getByRole('button', { name: '2. Product Decision' }))
+    await user.click(within(contents).getByRole('button', { name: /^M2: / }))
 
     expect(scrollTo).toHaveBeenCalledTimes(1)
   })
 
-  it('hides the outline when the reader presses the Outline control in the crown', async () => {
+  it('hides the contents when the person presses Contents again', async () => {
     const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const contents = await openContentsOfDeliveryPlan(user)
 
-    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await user.click(screen.getByRole('button', { name: 'Contents' }))
 
-    await screen.findByRole('navigation', { name: 'Draft outline' })
-    await user.click(screen.getByRole('button', { name: 'Outline' }))
-
-    expect(screen.queryByRole('navigation', { name: 'Draft outline' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Agent synced' })).toBeDisabled()
+    expect(contents).not.toBeInTheDocument()
   })
 })

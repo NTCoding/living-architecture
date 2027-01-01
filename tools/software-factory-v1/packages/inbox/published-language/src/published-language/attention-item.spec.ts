@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { ATTENTION_DEEP_LINK_SCREENS, ATTENTION_ITEM_KINDS } from './attention-item'
 
 describe('ATTENTION_ITEM_KINDS', () => {
-  it('lists the 6 kinds from suspended execution to change request', () => {
+  it('lists the 7 kinds from suspended execution to change request', () => {
     expect(ATTENTION_ITEM_KINDS).toStrictEqual([
       'execution-suspended',
       'execution-failed',
       'execution-anomaly',
       'prd-agent-reply',
+      'stage-questions-ready',
       'stage-approval-ready',
       'change-request-ready-for-review',
     ])

@@ -24,7 +24,7 @@ export interface TextContrastRules {
 
 export const LIVING_CAD_TEXT_CONTRAST_RULES: TextContrastRules = {
   minimumContrast: 4.5,
-  minimumFontSizePx: 10.5,
+  minimumFontSizePx: 13,
 }
 
 interface ColourChannels {

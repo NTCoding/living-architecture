@@ -7,7 +7,10 @@ import { useCallback } from 'react'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { useFactoryReading } from '../../runtime/use-factory-reading'
 import { useReadWhileRunning } from '../../runtime/use-read-while-running'
+import { epicTitlesOn, type EpicTitles } from './epic-titles'
 import { newestRunSettings } from './run-status-signal'
+
+const NO_TITLES: EpicTitles = new Map()
 
 /** @riviere-role ui-state-hook */
 export interface LoadedExecutionBoard {
@@ -16,6 +19,7 @@ export interface LoadedExecutionBoard {
   readonly allRuns: readonly ExecutionRunSummary[]
   /** The epics that the board can show on their own. */
   readonly epicSlugs: readonly string[]
+  readonly epicTitles: EpicTitles
   readonly settings: RunSettings | undefined
   readonly loading: boolean
   readonly errorMessage: string | undefined
@@ -35,11 +39,11 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
       ...[...epics.inProgress, ...epics.backlog].map((epic) => epic.slug),
       ...allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug])),
     ])
-    return { allRuns, board, epicSlugs: [...epicSlugs] }
+    return { allRuns, board, epicSlugs: [...epicSlugs], epicTitles: epicTitlesOn(epics) }
   }, [client, epicSlug])
   const { value, loading, errorMessage, readAgain, retry } = useFactoryReading(
     read,
-    'Failed to load active runs.',
+    'The tickets did not load.',
   )
   const allRuns = value?.allRuns ?? []
   useReadWhileRunning(
@@ -51,6 +55,7 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
     board: value?.board,
     allRuns,
     epicSlugs: value?.epicSlugs ?? [],
+    epicTitles: value?.epicTitles ?? NO_TITLES,
     settings: newestRunSettings(allRuns),
     loading,
     errorMessage,

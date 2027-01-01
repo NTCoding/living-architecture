@@ -14,7 +14,7 @@ const TOKENS_CSS = readFileSync(resolve('src/design-system/tokens/tokens.css'), 
 const EPIC_SLUG = 'software-factory-ux'
 const NARROW_ROW_WIDTH = 950
 const WIDE_ROW_WIDTH = 1193
-const THE_ROW_A_1280_WINDOW_GIVES_THE_WORKSPACE = 1018
+const THE_ROW_A_1280_WINDOW_GIVES_THE_WORKSPACE = 1008
 
 function missingTokens(...snippets: readonly string[]): readonly string[] {
   return snippets.filter((snippet) => !TOKENS_CSS.includes(snippet))
@@ -143,12 +143,6 @@ function rowSlotCount(): number {
   return row === null ? 0 : row.children.length
 }
 
-function trackOf(slot: Element): string | undefined {
-  return ['col-start-1', 'col-start-3', 'col-start-4'].find((track) =>
-    slot.classList.contains(track),
-  )
-}
-
 function headsTheDocumentColumn(seat: Element): boolean {
   return [...rowSlot(1).children].indexOf(seat) === 0
 }
@@ -161,8 +155,8 @@ function gateBarSeat(): Element {
   return seat
 }
 
-function marginOpenState(): string | null {
-  return document.querySelector('[data-workspace-row]')?.getAttribute('data-margin-open') ?? null
+function commentsAreOpen(): boolean {
+  return screen.queryByRole('complementary', { name: 'Comments on the document' }) !== null
 }
 
 beforeEach(() => {
@@ -175,26 +169,23 @@ afterEach(() => {
 })
 
 describe('EpicStageDocsPanel', () => {
-  it('places the stage rail, the document, the comments in grid columns 1, 3, 4', async () => {
+  it('places the stages, the document and the comments beside each other', async () => {
     renderPanel(await WORKSPACE)
 
-    const slots = Array.from({ length: rowSlotCount() }, (_unused, index) => rowSlot(index))
-    expect(document.querySelector('[data-workspace-row]')).toHaveClass('cad-workspace-row')
-    expect(slots.map(trackOf)).toStrictEqual(['col-start-1', 'col-start-3', 'col-start-4'])
+    expect(rowSlotCount()).toBe(3)
+    expect(rowSlot(0)).toContainElement(screen.getByRole('navigation', { name: 'Planning stages' }))
+    expect(rowSlot(1).querySelector('.ProseMirror')).not.toBeNull()
+    expect(rowSlot(2)).toBe(screen.getByRole('complementary', { name: 'Comments on the document' }))
   })
 
-  it('sizes the document column with the prose measure token', () => {
-    expect(
-      missingTokens('.cad-workspace-row {', 'minmax(0, var(--cad-doc-measure))'),
-    ).toStrictEqual([])
+  it('limits the lines of the prose to the measure of a document', () => {
+    expect(missingTokens('max-width: var(--cad-doc-measure);')).toStrictEqual([])
   })
 
-  it('sizes the comments column with the margin track token', () => {
+  it('sizes the comments column with its width token', () => {
     expect(
       missingTokens(
-        'var(--cad-margin-track)',
-        '--cad-margin-track: var(--cad-margin-seat);',
-        '--cad-margin-track: auto;',
+        '.cad-comment-margin-column {\n  flex: none;\n  width: var(--cad-margin-plate-w);',
       ),
     ).toStrictEqual([])
   })
@@ -205,22 +196,18 @@ describe('EpicStageDocsPanel', () => {
     expect(headsTheDocumentColumn(gateBarSeat())).toBe(true)
   })
 
-  it('offers APPROVE in the gate bar', async () => {
+  it('offers Approve in the gate bar', async () => {
     renderPanel(await WORKSPACE)
 
-    expect(gateBarSeat()).toContainElement(screen.getByRole('button', { name: 'APPROVE' }))
+    expect(gateBarSeat()).toContainElement(screen.getByRole('button', { name: 'Approve' }))
   })
 
   it('sticks the gate bar to the top of the page while the document scrolls', () => {
-    expect(
-      missingTokens('.cad-gate-bar-seat {', 'position: sticky;', 'top: -0.25rem;'),
-    ).toStrictEqual([])
+    expect(missingTokens('.cad-gate-bar-seat {\n  position: sticky;\n  top: 0;')).toStrictEqual([])
   })
 
   it('hides the prose that scrolls behind the gate bar with the paper canvas', () => {
-    expect(missingTokens('background: var(--cad-paper);', 'padding-bottom: 6.5px;')).toStrictEqual(
-      [],
-    )
+    expect(missingTokens('background: linear-gradient(var(--cad-paper)')).toStrictEqual([])
   })
 
   it('does not scroll the document column on its own', async () => {
@@ -240,55 +227,38 @@ describe('EpicStageDocsPanel', () => {
   })
 })
 
-describe('EpicStageDocsPanel responsive margin', () => {
-  it('shows the comments in the row that a window of 1280px gives the workspace', async () => {
+describe('EpicStageDocsPanel in a narrow window', () => {
+  it('shows the comments in a row that is wide enough', async () => {
     renderPanel(await WORKSPACE)
 
-    reportRowWidth(THE_ROW_A_1280_WINDOW_GIVES_THE_WORKSPACE)
-
-    expect({
-      margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
-      openState: marginOpenState(),
-      plates: document.querySelectorAll('[data-plate-id]').length,
-    }).toStrictEqual({ margin: true, openState: 'true', plates: 2 })
-  })
-
-  it('hides the comments when the row becomes too narrow for them', async () => {
-    renderPanel(await WORKSPACE)
     reportRowWidth(WIDE_ROW_WIDTH)
-    const openStateOfTheWideRow = marginOpenState()
 
-    reportRowWidth(NARROW_ROW_WIDTH)
-
-    expect({
-      openStateOfTheWideRow,
-      openStateOfTheNarrowRow: marginOpenState(),
-      margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
-    }).toStrictEqual({
-      openStateOfTheWideRow: 'true',
-      openStateOfTheNarrowRow: 'false',
-      margin: false,
-    })
+    expect(commentsAreOpen()).toBe(true)
+    expect(document.querySelectorAll('[data-plate-id]')).toHaveLength(2)
   })
 
-  it('offers the Comments button in a row that is too narrow for the comments', async () => {
-    renderPanel(await WORKSPACE)
+  it.each([THE_ROW_A_1280_WINDOW_GIVES_THE_WORKSPACE, NARROW_ROW_WIDTH])(
+    'closes the comments when the row becomes %ipx wide',
+    async (width) => {
+      renderPanel(await WORKSPACE)
+      reportRowWidth(WIDE_ROW_WIDTH)
 
-    reportRowWidth(NARROW_ROW_WIDTH)
+      reportRowWidth(width)
 
-    expect(screen.getByRole('button', { name: 'Comments' })).toBeInTheDocument()
-  })
+      expect(commentsAreOpen()).toBe(false)
+    },
+  )
 
-  it('shows the comments in a narrow row once the reader presses Comments', async () => {
-    const user = userEvent.setup()
-    renderPanel(await WORKSPACE)
-    reportRowWidth(NARROW_ROW_WIDTH)
+  it.each(['2 open comments', 'Show the comments'])(
+    'opens the comments in a narrow row when the person presses “%s”',
+    async (name) => {
+      const user = userEvent.setup()
+      renderPanel(await WORKSPACE)
+      reportRowWidth(NARROW_ROW_WIDTH)
 
-    await user.click(screen.getByRole('button', { name: 'Comments' }))
+      await user.click(screen.getByRole('button', { name }))
 
-    expect({
-      margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
-      openState: marginOpenState(),
-    }).toStrictEqual({ margin: true, openState: 'true' })
-  })
+      expect(commentsAreOpen()).toBe(true)
+    },
+  )
 })

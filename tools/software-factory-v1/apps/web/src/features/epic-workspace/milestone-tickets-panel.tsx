@@ -1,266 +1,221 @@
 import type {
   ChangeRequest,
   MilestoneTicketGroup,
-  ReviewDecision,
+  MilestoneTicketItem,
   TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
-import { Fragment, type ReactElement } from 'react'
+import { ExternalLink } from 'lucide-react'
+import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 import {
+  counted,
   DataTable,
-  type DataTableRow,
+  EmptyState,
   ErrorNotice,
-  GlassPanel,
+  LoadingState,
   StatusSignal,
+  type DataTableRow,
+  type StatusSignalProps,
 } from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
+
+const LINK_CLASSES = 'font-medium text-[var(--cad-blue-ink)] hover:underline'
+
+const DELIVERABLE_COLUMNS = [
+  { id: 'deliverable', label: 'Deliverable', width: '36%' },
+  { id: 'ticket', label: 'Ticket', width: '17%' },
+  { id: 'pullRequest', label: 'Pull request', width: '25%' },
+  { id: 'work', label: 'Work', width: '22%' },
+]
+
+const TICKET_COLUMNS = [
+  { id: 'title', label: 'Title' },
+  { id: 'ticket', label: 'Ticket' },
+]
 
 /** @riviere-role ui-component */
 export interface MilestoneTicketsPanelProps {
   readonly data: FactoryMilestoneTicketsData | undefined
   readonly loading: boolean
+  /** False until the person has approved the tickets, because nobody can start one before that. */
+  readonly canImplement: boolean
 }
 
-function resolveReviewTone(decision: ReviewDecision | undefined): SignalTone {
-  if (decision === 'approved') {
-    return 'teal'
-  }
-  if (decision === 'changes-requested') {
-    return 'crimson'
-  }
-  return 'amber'
-}
-
-function resolveTicketTone(ticket: TrackedTicket | undefined): SignalTone {
-  if (ticket?.state === 'closed') {
-    return 'teal'
-  }
-  if (ticket?.state === 'open') {
-    return 'cobalt'
-  }
-  return 'neutral'
-}
-
-function resolveTicketLabel(
-  ticket: TrackedTicket | undefined,
-  ticketNumber: number | undefined,
-): string {
-  if (ticket) {
-    return ticket.state.toUpperCase()
-  }
-  if (ticketNumber === undefined) {
-    return 'UNLINKED'
-  }
-  return 'PENDING'
-}
-
-function pullRequestTone(pullRequest: ChangeRequest): SignalTone {
+function pullRequestSignal(pullRequest: ChangeRequest): StatusSignalProps {
   switch (pullRequest.state) {
     case 'merged':
-      return 'teal'
+      return { label: 'Merged', tone: 'teal' }
     case 'closed':
-      return 'neutral'
+      return { label: 'Closed', tone: 'neutral' }
     case 'open':
-      return resolveReviewTone(pullRequest.reviewDecision)
+      return openPullRequestSignal(pullRequest)
   }
 }
 
-function pullRequestLabel(pullRequest: ChangeRequest): string {
-  if (pullRequest.state !== 'open' || pullRequest.reviewDecision === undefined) {
-    return pullRequest.state.toUpperCase()
+/** An approval by the AI reviewers means that the person is next. */
+function openPullRequestSignal(pullRequest: ChangeRequest): StatusSignalProps {
+  switch (pullRequest.reviewDecision) {
+    case 'approved':
+      return { label: 'Ready for your review', tone: 'amber' }
+    case 'changes-requested':
+      return { label: 'Changes requested', tone: 'crimson' }
+    case 'review-required':
+      return { label: 'Needs a review', tone: 'amber' }
+    case undefined:
+      return { label: 'Open', tone: 'cobalt' }
   }
-  return pullRequest.reviewDecision.replaceAll('-', ' ').toUpperCase()
 }
 
-function renderPullRequestBadges(changeRequests: readonly ChangeRequest[]): ReactElement {
-  if (changeRequests.length === 0) {
-    return <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">—</span>
-  }
+function GitHubReference({
+  number,
+  url,
+  signal,
+}: Readonly<{
+  readonly number: number
+  readonly url: string
+  readonly signal: StatusSignalProps
+}>): ReactElement {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {changeRequests.map((pr) => (
-        <a key={pr.number} href={pr.url} target="_blank" rel="noreferrer" className="no-underline">
-          <StatusSignal
-            label={`PR #${String(pr.number)} · ${pullRequestLabel(pr)}`}
-            tone={pullRequestTone(pr)}
-          />
-        </a>
-      ))}
-    </div>
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className={`inline-flex items-center gap-1 ${LINK_CLASSES}`}
+      >
+        #{number}
+        <ExternalLink size={14} aria-hidden="true" />
+      </a>
+      <StatusSignal {...signal} />
+    </span>
   )
 }
 
-function renderBoardLink(ticket: TrackedTicket): ReactElement {
+function TicketReference({ ticket }: Readonly<{ readonly ticket: TrackedTicket }>): ReactElement {
   return (
-    <a
-      href={`/in-progress?issue=${String(ticket.number)}`}
-      aria-label={`Open issue #${String(ticket.number)} on the board`}
-      className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
-    >
-      Board →
-    </a>
-  )
-}
-
-function renderMergedCount(group: MilestoneTicketGroup): ReactElement {
-  const finished = group.totalCount > 0 && group.mergedCount === group.totalCount
-  return (
-    <StatusSignal
-      label={`${String(group.mergedCount)}/${String(group.totalCount)} MERGED`}
-      tone={finished ? 'teal' : 'cobalt'}
+    <GitHubReference
+      number={ticket.number}
+      url={ticket.url}
+      signal={
+        ticket.state === 'closed'
+          ? { label: 'Closed', tone: 'teal' }
+          : { label: 'Open', tone: 'cobalt' }
+      }
     />
   )
 }
 
-function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[] {
-  return group.deliverables.map((item) => {
-    const ticketTone = resolveTicketTone(item.ticket)
-    const ticketLabel = resolveTicketLabel(item.ticket, item.ticketNumber)
-
-    return {
-      key: `${group.code}-${item.code}`,
-      primary: (
-        <div className="min-w-0">
-          <div className="flex items-baseline gap-2">
-            <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[var(--cad-blue-ink)]">
-              {item.code}
-            </span>
-            {item.ticket === undefined ? (
-              <span className="text-[12.5px] font-medium text-[var(--cad-ink)]">{item.title}</span>
-            ) : (
-              <a
-                href={item.ticket.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[12.5px] font-medium text-[var(--cad-ink)] no-underline hover:text-[var(--cad-blue-ink)] hover:underline"
-              >
-                {item.title}
-              </a>
-            )}
-          </div>
-        </div>
-      ),
-      secondary: (
-        <div className="flex flex-wrap items-center gap-2">
-          {item.ticket ? (
-            <a
-              href={item.ticket.url}
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
-            >
-              #{String(item.ticket.number)}
-            </a>
-          ) : (
-            <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-              {item.ticketNumber === undefined ? '—' : `#${String(item.ticketNumber)}`}
-            </span>
-          )}
-          <StatusSignal label={ticketLabel} tone={ticketTone} />
-          {renderPullRequestBadges(item.changeRequests)}
-          {item.ticket?.state === 'open' ? renderBoardLink(item.ticket) : null}
-        </div>
-      ),
-    }
-  })
+function ticketCell(item: MilestoneTicketItem): ReactElement {
+  if (item.ticket !== undefined) {
+    return <TicketReference ticket={item.ticket} />
+  }
+  return (
+    <span className="text-[var(--cad-ink-2)]">
+      {item.ticketNumber === undefined ? 'Not created yet' : `#${String(item.ticketNumber)}`}
+    </span>
+  )
 }
 
-function buildUnassignedRows(tickets: readonly TrackedTicket[]): readonly DataTableRow[] {
-  return tickets.map((ticket) => ({
-    key: `ticket-${String(ticket.number)}`,
-    primary: (
-      <div className="flex items-baseline gap-2">
-        <a
-          href={ticket.url}
-          target="_blank"
-          rel="noreferrer"
-          className="shrink-0 font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
-        >
-          #{String(ticket.number)}
-        </a>
-        <span className="text-[12.5px] text-[var(--cad-ink)]">{ticket.title}</span>
-      </div>
-    ),
-    secondary: (
-      <div className="flex items-center gap-2">
-        <StatusSignal
-          label={ticket.state.toUpperCase()}
-          tone={ticket.state === 'closed' ? 'teal' : 'cobalt'}
+function pullRequestCell(changeRequests: readonly ChangeRequest[]): ReactElement {
+  if (changeRequests.length === 0) {
+    return <span className="text-[var(--cad-ink-2)]">None yet</span>
+  }
+  return (
+    <span className="flex flex-col gap-1.5">
+      {changeRequests.map((pullRequest) => (
+        <GitHubReference
+          key={pullRequest.number}
+          number={pullRequest.number}
+          url={pullRequest.url}
+          signal={pullRequestSignal(pullRequest)}
         />
-        <span className="font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-          {ticket.milestoneTitle ?? 'Unassigned'}
-        </span>
-      </div>
-    ),
+      ))}
+    </span>
+  )
+}
+
+function workCell(item: MilestoneTicketItem): ReactElement {
+  if (item.ticket?.state !== 'open') {
+    return <span className="text-[var(--cad-ink-2)]">–</span>
+  }
+  return (
+    <Link
+      to={`/in-progress?issue=${String(item.ticket.number)}`}
+      className={`whitespace-nowrap ${LINK_CLASSES}`}
+    >
+      {item.changeRequests.length === 0 ? 'Implement' : 'See the progress'}
+    </Link>
+  )
+}
+
+function milestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[] {
+  return group.deliverables.map((item) => ({
+    key: `${group.code}-${item.code}`,
+    cells: {
+      deliverable: `${item.code}: ${item.title}`,
+      ticket: ticketCell(item),
+      pullRequest: pullRequestCell(item.changeRequests),
+      work: workCell(item),
+    },
   }))
+}
+
+/** @riviere-role ui-component */
+export function hasTickets(milestones: FactoryMilestoneTicketsData | undefined): boolean {
+  const deliverables = milestones?.milestones.flatMap((milestone) => milestone.deliverables) ?? []
+  return deliverables.some((deliverable) => deliverable.ticketNumber !== undefined)
 }
 
 /** @riviere-role ui-component */
 export function MilestoneTicketsPanel({
   data,
   loading,
-}: Readonly<MilestoneTicketsPanelProps>): ReactElement {
-  if (loading && data === undefined) {
-    return (
-      <GlassPanel elevated padding="md">
-        <div className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-          LOADING GITHUB MILESTONES & ISSUES…
-        </div>
-      </GlassPanel>
-    )
-  }
-
+  canImplement,
+}: Readonly<MilestoneTicketsPanelProps>): ReactElement | null {
   if (data === undefined) {
-    return <Fragment />
+    return loading ? <LoadingState label="Loading the tickets" /> : null
   }
-
-  const isTrackerAvailable = data.availability.status === 'available'
-  const unavailableReason =
-    data.availability.status === 'unavailable' ? data.availability.reason : undefined
-
+  const canReadTickets = data.availability.status !== 'unavailable'
   return (
-    <div id="milestone-tickets" className="space-y-3">
-      <GlassPanel elevated padding="md">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-          <StatusSignal
-            label={isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'}
-            tone={isTrackerAvailable ? 'teal' : 'amber'}
-          />{' '}
-          <span>
-            {String(data.milestones.length)} milestones
-            {isTrackerAvailable ? ` · ${String(data.changeRequests.length)} PRs` : null}
-          </span>
-        </div>
-      </GlassPanel>
-
-      {unavailableReason === undefined ? (
-        <Fragment />
-      ) : (
+    <div className="space-y-4">
+      {data.availability.status === 'unavailable' ? (
         <ErrorNotice
           severity="warning"
-          title="GitHub gives no answer"
-          message={unavailableReason}
+          title="The factory can’t read GitHub"
+          message={data.availability.reason}
         />
-      )}
-
+      ) : null}
+      {data.milestones.length === 0 && data.unassignedTickets.length === 0 ? (
+        <EmptyState
+          title="No tickets yet"
+          description="The tickets come from the milestones in the delivery plan."
+        />
+      ) : null}
       {data.milestones.map((group) => (
         <DataTable
           key={group.code}
-          headerLeft={`${group.code} · ${group.title}`}
-          headerRight={
-            isTrackerAvailable ? renderMergedCount(group) : `Tickets: ${String(group.totalCount)}`
+          title={`${group.code}: ${group.title}`}
+          note={
+            canReadTickets
+              ? `${String(group.mergedCount)} of ${String(group.totalCount)} merged`
+              : counted(group.totalCount, 'ticket')
           }
-          rows={buildMilestoneRows(group)}
+          columns={
+            canImplement
+              ? DELIVERABLE_COLUMNS
+              : DELIVERABLE_COLUMNS.filter((column) => column.id !== 'work')
+          }
+          rows={milestoneRows(group)}
         />
       ))}
-
-      {data.unassignedTickets.length === 0 ? (
-        <Fragment />
-      ) : (
+      {data.unassignedTickets.length === 0 ? null : (
         <DataTable
-          headerLeft="Tickets without a milestone"
-          headerRight={`${String(data.unassignedTickets.length)} issues`}
-          rows={buildUnassignedRows(data.unassignedTickets)}
+          title="Tickets without a milestone"
+          columns={TICKET_COLUMNS}
+          rows={data.unassignedTickets.map((ticket) => ({
+            key: `ticket-${String(ticket.number)}`,
+            cells: { title: ticket.title, ticket: <TicketReference ticket={ticket} /> },
+          }))}
         />
       )}
     </div>

@@ -8,11 +8,11 @@ export interface StatusSignalProps {
 }
 
 const TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
-  neutral: 'text-[var(--cad-ink-2)]',
-  cobalt: 'text-[var(--cad-blue-ink)]',
-  teal: 'text-[var(--cad-teal-ink)]',
-  amber: 'text-[var(--cad-amber-ink)]',
-  crimson: 'text-[var(--cad-crimson-ink)]',
+  neutral: 'bg-[var(--cad-neutral-tint)] text-[var(--cad-ink-2)]',
+  cobalt: 'bg-[var(--cad-blue-tint)] text-[var(--cad-blue-ink)]',
+  teal: 'bg-[var(--cad-teal-tint)] text-[var(--cad-teal-ink)]',
+  amber: 'bg-[var(--cad-amber-tint)] text-[var(--cad-amber-ink-deep)]',
+  crimson: 'bg-[var(--cad-crimson-tint)] text-[var(--cad-crimson-ink)]',
 }
 
 /** @riviere-role ui-design-system-primitive */
@@ -22,7 +22,8 @@ export function StatusSignal({
 }: Readonly<StatusSignalProps>): ReactElement {
   return (
     <span
-      className={`font-mono text-[10.5px] font-semibold tracking-tight whitespace-nowrap ${TONE_CLASSES[tone]}`}
+      data-tone={tone}
+      className={`inline-flex h-6 shrink-0 items-center rounded-cad px-2 text-small font-medium whitespace-nowrap ${TONE_CLASSES[tone]}`}
     >
       {label}
     </span>

@@ -3,136 +3,178 @@ import type {
   AttentionItemKind,
   InboxSnapshot,
 } from '@software-factory/inbox-published-language'
-import { ATTENTION_ITEM_KINDS } from '@software-factory/inbox-published-language'
+import { PLANNING_REQUEST_NAMES } from '@software-factory/planning-published-language'
+import { ChevronRight } from 'lucide-react'
 import { useCallback, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Button,
-  CadCard,
+  counted,
+  DateText,
   EmptyState,
-  ErrorNotice,
-  GlassPanel,
+  InlineCode,
+  LoadingState,
+  Page,
+  RetryNotice,
+  SelectInput,
+  StatusSignal,
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { useFactoryReading } from '../../runtime/use-factory-reading'
 
-const BADGE_LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
-  'execution-suspended': 'WAITING FOR YOU',
-  'execution-failed': 'FAILED RUN',
-  'execution-anomaly': 'ANOMALY',
-  'prd-agent-reply': 'AGENT REPLY / EDIT',
-  'stage-approval-ready': 'READY FOR SIGN-OFF',
-  'change-request-ready-for-review': 'READY FOR HUMAN REVIEW',
+const KINDS: Readonly<
+  Record<AttentionItemKind, { readonly label: string; readonly tone: SignalTone }>
+> = {
+  'execution-suspended': { label: 'Waiting for you', tone: 'amber' },
+  'execution-failed': { label: 'Failed', tone: 'crimson' },
+  'stage-questions-ready': { label: PLANNING_REQUEST_NAMES.questions, tone: 'amber' },
+  'stage-approval-ready': { label: PLANNING_REQUEST_NAMES.review, tone: 'amber' },
+  'change-request-ready-for-review': { label: 'Ready for your review', tone: 'amber' },
+  'prd-agent-reply': { label: 'From the agent', tone: 'cobalt' },
+  'execution-anomaly': { label: 'Slow step', tone: 'neutral' },
 }
 
-const TONE_BY_KIND: Readonly<Record<AttentionItemKind, SignalTone>> = {
-  'execution-suspended': 'amber',
-  'execution-failed': 'crimson',
-  'execution-anomaly': 'crimson',
-  'prd-agent-reply': 'cobalt',
-  'stage-approval-ready': 'amber',
-  'change-request-ready-for-review': 'teal',
+/** A document and a pull request can both be ready for a review, so the filter goes by label. */
+const LABELS = [...new Set(Object.values(KINDS).map((kind) => kind.label))]
+const EVERYTHING = ''
+
+function labelOf(item: AttentionItem): string {
+  return KINDS[item.kind].label
 }
 
-const ALL_KINDS_FILTER = 'all'
-
-type InboxKindFilter = AttentionItemKind | typeof ALL_KINDS_FILTER
-
-function resolveKindFilter(rawValue: string): InboxKindFilter {
-  const matched = ATTENTION_ITEM_KINDS.find((kind) => kind === rawValue)
-  return matched ?? ALL_KINDS_FILTER
-}
-
-function countByKind(items: readonly AttentionItem[]): ReadonlyMap<AttentionItemKind, number> {
-  const counts = new Map<AttentionItemKind, number>()
-  for (const item of items) {
-    counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1)
+function addressOf({ deepLink, epicSlug }: AttentionItem): string {
+  switch (deepLink.screen) {
+    case 'planning-workspace': {
+      const query = new URLSearchParams({
+        ...(deepLink.docType === undefined ? {} : { doc: deepLink.docType }),
+        ...(deepLink.threadId === undefined ? {} : { thread: deepLink.threadId }),
+      }).toString()
+      const address = `/epics/${String(deepLink.epicSlug ?? epicSlug)}`
+      return query === '' ? address : `${address}?${query}`
+    }
+    case 'execution':
+      return deepLink.issueNumber === undefined
+        ? '/in-progress'
+        : `/in-progress?issue=${String(deepLink.issueNumber)}`
+    case 'planning-board':
+      return '/planning'
   }
-  return counts
 }
 
-function buildDeepLinkUrl(item: AttentionItem): string {
-  const { deepLink } = item
-  if (deepLink.screen === 'planning-workspace') {
-    const slug = deepLink.epicSlug ?? item.epicSlug
-    const docParam = deepLink.docType === undefined ? '' : `doc=${deepLink.docType}`
-    const threadParam = deepLink.threadId === undefined ? '' : `thread=${deepLink.threadId}`
-    const query = [docParam, threadParam].filter((part) => part.length > 0).join('&')
-    return query.length === 0 ? `/epics/${slug}` : `/epics/${slug}?${query}`
-  }
-  if (deepLink.screen === 'execution') {
-    return deepLink.issueNumber === undefined
-      ? '/in-progress'
-      : `/in-progress?issue=${String(deepLink.issueNumber)}`
-  }
-  return '/planning'
-}
-
-function renderInboxContent(
-  inbox: InboxSnapshot | undefined,
-  errorMessage: string | undefined,
-  visibleItems: readonly AttentionItem[],
-  activeFilterLabel: string | undefined,
-  onRetry: () => void,
-  onSelect: (item: AttentionItem) => void,
-): ReactElement {
-  if (errorMessage !== undefined && inbox === undefined) {
-    return (
-      <ErrorNotice
-        title="Director inbox failed to load"
-        message={errorMessage}
-        action={
-          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      />
-    )
-  }
-  if (inbox === undefined) {
-    return (
-      <GlassPanel elevated padding="md">
-        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-          Loading director inbox…
+function InboxRow({
+  item,
+  onOpen,
+}: Readonly<{ readonly item: AttentionItem; readonly onOpen: () => void }>): ReactElement {
+  return (
+    <li className="border-b border-[var(--cad-line-soft)] last:border-b-0">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="grid w-full cursor-pointer grid-cols-[170px_minmax(0,1fr)_auto_auto] items-start gap-x-5 px-5 py-4 text-left hover:bg-[var(--cad-paper)]"
+      >
+        <span>
+          <StatusSignal label={KINDS[item.kind].label} tone={KINDS[item.kind].tone} />
         </span>
-      </GlassPanel>
-    )
-  }
+        <span className="min-w-0">
+          <span className="block text-subheading font-semibold text-[var(--cad-ink)]">
+            <InlineCode text={item.title} />
+          </span>
+          <span className="mt-0.5 line-clamp-2 text-body text-[var(--cad-ink-2)]">
+            {item.subtitle}
+          </span>
+          {item.epicTitle === undefined ? null : (
+            <span className="mt-1.5 block text-small text-[var(--cad-ink-2)]">
+              Epic: {item.epicTitle}
+            </span>
+          )}
+        </span>
+        <span className="pt-0.5 text-small text-[var(--cad-ink-2)]">
+          <DateText iso={item.timestamp} />
+        </span>
+        <ChevronRight
+          size={16}
+          aria-hidden="true"
+          className="mt-1 shrink-0 text-[var(--cad-ink-3)]"
+        />
+      </button>
+    </li>
+  )
+}
+
+function InboxItems({
+  inbox,
+  labelFilter,
+  onOpen,
+}: Readonly<{
+  readonly inbox: InboxSnapshot
+  readonly labelFilter: string
+  readonly onOpen: (item: AttentionItem) => void
+}>): ReactElement {
   if (inbox.items.length === 0) {
     return (
       <EmptyState
-        title="Inbox is clear"
-        description="No waiting or failed runs, anomalies, unread agent replies, or pending approvals require action."
+        title="Nothing waits for you"
+        description="Questions, documents to approve and finished pull requests come here."
       />
     )
   }
-  if (visibleItems.length === 0) {
+  const shownItems = inbox.items.filter(
+    (item) => labelFilter === EVERYTHING || labelOf(item) === labelFilter,
+  )
+  if (shownItems.length === 0) {
     return (
       <EmptyState
-        title="Nothing of this type"
-        description={`No item of type ${activeFilterLabel ?? 'this'} is waiting. Choose All to see the ${String(inbox.items.length)} items that are.`}
+        title="Nothing of this kind"
+        description={`Choose “Everything” to see the ${counted(inbox.items.length, 'other item')}.`}
       />
     )
   }
   return (
-    <div className="space-y-2">
-      {visibleItems.map((item) => (
-        <CadCard
+    <ul
+      aria-label="Items that wait for you"
+      className="cad-panel m-0 list-none overflow-hidden p-0"
+    >
+      {shownItems.map((item) => (
+        <InboxRow
           key={item.id}
-          code={`${item.epicSlug ?? 'no epic'} · URGENCY P${String(item.urgencyRank)}`}
-          statusLabel={BADGE_LABEL_BY_KIND[item.kind]}
-          statusTone={TONE_BY_KIND[item.kind]}
-          title={item.title}
-          summary={item.subtitle}
-          footerLeft={item.unread ? 'UNREAD' : 'REVIEW QUEUE'}
-          footerRight={item.timestamp.slice(0, 16)}
-          onClick={() => {
-            onSelect(item)
+          item={item}
+          onOpen={() => {
+            onOpen(item)
           }}
         />
       ))}
-    </div>
+    </ul>
+  )
+}
+
+function KindFilterSelect({
+  items,
+  value,
+  onChange,
+}: Readonly<{
+  readonly items: readonly AttentionItem[]
+  readonly value: string
+  readonly onChange: (value: string) => void
+}>): ReactElement {
+  const choices = LABELS.map((label) => ({
+    label,
+    count: items.filter((item) => labelOf(item) === label).length,
+  })).filter(({ label, count }) => count > 0 || label === value)
+  return (
+    <SelectInput
+      aria-label="Kind of item"
+      value={value}
+      onChange={(event) => {
+        onChange(event.target.value)
+      }}
+    >
+      <option value={EVERYTHING}>Everything ({items.length})</option>
+      {choices.map(({ label, count }) => (
+        <option key={label} value={label}>
+          {label} ({count})
+        </option>
+      ))}
+    </SelectInput>
   )
 }
 
@@ -140,74 +182,45 @@ function renderInboxContent(
 export function InboxPage(): ReactElement {
   const { client } = useFactoryRuntime()
   const navigate = useNavigate()
-  const [kindFilter, setKindFilter] = useState<InboxKindFilter>(ALL_KINDS_FILTER)
-
+  const [labelFilter, setLabelFilter] = useState(EVERYTHING)
   const read = useCallback(() => client.getInbox(), [client])
-  const {
-    value: inbox,
-    errorMessage,
-    retry,
-  } = useFactoryReading(read, 'Unable to load director inbox.')
-
-  const kindCounts = countByKind(inbox?.items ?? [])
-  const kindOptions = ATTENTION_ITEM_KINDS.filter((kind) => kindCounts.has(kind)).map((kind) => ({
-    kind,
-    label: BADGE_LABEL_BY_KIND[kind],
-    count: kindCounts.get(kind) ?? 0,
-  }))
-  const visibleItems =
-    inbox === undefined
-      ? []
-      : inbox.items.filter((item) => kindFilter === ALL_KINDS_FILTER || item.kind === kindFilter)
-  const activeFilterLabel =
-    kindFilter === ALL_KINDS_FILTER ? undefined : BADGE_LABEL_BY_KIND[kindFilter]
+  const { value: inbox, errorMessage, retry } = useFactoryReading(read, 'The inbox did not load.')
 
   return (
-    <section aria-label="Director Inbox">
-      <div className="mb-3.5">
-        <GlassPanel padding="sm">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-                Items Waiting on You
-              </h1>
-            </div>
-
-            <label className="flex items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)] uppercase">
-              Type
-              <select
-                aria-label="Filter by type"
-                value={kindFilter}
-                onChange={(event) => {
-                  setKindFilter(resolveKindFilter(event.target.value))
-                }}
-                className="h-[28px] cursor-pointer rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-2 font-mono text-[11px] text-[var(--cad-ink-2)] normal-case outline-none focus:border-[var(--cad-blue)]"
-              >
-                <option value={ALL_KINDS_FILTER}>All ({String(inbox?.items.length ?? 0)})</option>
-                {kindOptions.map((option) => (
-                  <option key={option.kind} value={option.kind}>
-                    {option.label} ({String(option.count)})
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </GlassPanel>
-      </div>
-
+    <Page
+      title="Inbox"
+      description="Everything that waits for you, with the most urgent first."
+      actions={
+        <KindFilterSelect
+          items={inbox?.items ?? []}
+          value={labelFilter}
+          onChange={setLabelFilter}
+        />
+      }
+    >
       {inbox?.issueTrackerUnavailableReason === undefined ? null : (
-        <div className="mb-3">
-          <ErrorNotice
-            severity="warning"
-            title="GitHub gives no answer"
-            message={`Pull requests that are ready for your review are missing. ${inbox.issueTrackerUnavailableReason}`}
-          />
-        </div>
+        <RetryNotice
+          severity="warning"
+          title="The factory can’t read GitHub"
+          message={`${inbox.issueTrackerUnavailableReason} Until then, a pull request that is ready for your review can be missing.`}
+          onRetry={retry}
+        />
       )}
-
-      {renderInboxContent(inbox, errorMessage, visibleItems, activeFilterLabel, retry, (item) => {
-        void navigate(buildDeepLinkUrl(item))
-      })}
-    </section>
+      {errorMessage !== undefined && inbox === undefined ? (
+        <RetryNotice title="The inbox did not load" message={errorMessage} onRetry={retry} />
+      ) : null}
+      {errorMessage === undefined && inbox === undefined ? (
+        <LoadingState label="Loading the inbox" />
+      ) : null}
+      {inbox === undefined ? null : (
+        <InboxItems
+          inbox={inbox}
+          labelFilter={labelFilter}
+          onOpen={(item) => {
+            void navigate(addressOf(item))
+          }}
+        />
+      )}
+    </Page>
   )
 }

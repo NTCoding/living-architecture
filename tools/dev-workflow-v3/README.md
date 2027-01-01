@@ -10,7 +10,7 @@ The factory reads the API key of the model provider from the `.env` file in the 
 
 On Linux you should also install bubblewrap (`bwrap`). The factory uses it to keep the agents inside their worktree. macOS already has what the factory needs.
 
-## Build an issue
+## Implement an issue
 
 ```bash
 pnpm factory start-implementation 600 --model <model> --observer-model <model> --thinking medium
@@ -91,7 +91,7 @@ pnpm factory resume 600
 
 `status` lists the runs that wait. `chat` shows what the run waits for. Then you can reply in the terminal. `resume` without a reply only continues an agent that stopped or a run whose process is gone.
 
-Use the number of the issue for a run that builds an issue. Use the number of the pull request for a run that reviews a pull request or addresses the feedback on it.
+Use the number of the issue for a run that implements an issue. Use the number of the pull request for a run that reviews a pull request or addresses the feedback on it.
 
 After `--changes` the agent writes the whole plan or all the responses again. Then the run waits for your decision again. The agent also sees everything that you asked for earlier.
 
