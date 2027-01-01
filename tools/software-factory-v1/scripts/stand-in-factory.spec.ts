@@ -29,6 +29,7 @@ async function standInFactory(): Promise<StandInFactoryUnderTest> {
   const telemetry = new MastraSqliteTelemetryStorageClient(
     new MastraSqliteClient(telemetryDatabasePath),
     () => true,
+    () => new Date().toISOString(),
   )
   return {
     printed,

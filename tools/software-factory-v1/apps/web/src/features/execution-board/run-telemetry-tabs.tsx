@@ -1,10 +1,12 @@
 import type {
+  ExecutionRunSummary,
   RunSpansAndTokens,
   RunToolCalls,
   RunTranscripts,
 } from '@software-factory/execution-telemetry-published-language'
-import { Fragment, useState, type ReactElement } from 'react'
+import { Fragment, useEffect, useState, type ReactElement } from 'react'
 import { ErrorNotice } from '../../design-system/primitives'
+import type { FactoryClient } from '../../runtime/factory-client'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { formatDuration } from './timeline-scale'
 
@@ -22,11 +24,23 @@ const EMPTY_CAPTIONS: Readonly<Record<TelemetryTabKind, string>> = {
   transcripts: 'No transcripts available for this run.',
 }
 
+const LOADING_CAPTIONS: Readonly<Record<TelemetryTabKind, string>> = {
+  spans: 'Loading spans and tokens…',
+  tools: 'Loading tool calls…',
+  transcripts: 'Loading agent transcripts…',
+}
+
+type TabContent =
+  | { readonly kind: 'spans'; readonly details: RunSpansAndTokens | null }
+  | { readonly kind: 'tools'; readonly details: RunToolCalls | null }
+  | { readonly kind: 'transcripts'; readonly details: RunTranscripts | null }
+
 const MONO_HINT = 'font-mono text-[11px] text-[var(--cad-ink-2)]'
 
 /** @riviere-role ui-component */
 export interface RunTelemetryTabsProps {
-  readonly runId: string
+  /** A new reading of the run also reads the open tab again, because its agents can still be working. */
+  readonly run: ExecutionRunSummary
 }
 
 function TabHint({ text }: Readonly<{ readonly text: string }>): ReactElement {
@@ -35,10 +49,7 @@ function TabHint({ text }: Readonly<{ readonly text: string }>): ReactElement {
 
 function SpansTabPanel({
   spans,
-}: Readonly<{ readonly spans: RunSpansAndTokens | null | undefined }>): ReactElement {
-  if (spans === undefined) {
-    return <TabHint text="Loading spans and tokens…" />
-  }
+}: Readonly<{ readonly spans: RunSpansAndTokens | null }>): ReactElement {
   if (spans === null) {
     return <TabHint text={EMPTY_CAPTIONS.spans} />
   }
@@ -67,10 +78,7 @@ function SpansTabPanel({
 
 function ToolCallsTabPanel({
   toolCalls,
-}: Readonly<{ readonly toolCalls: RunToolCalls | null | undefined }>): ReactElement {
-  if (toolCalls === undefined) {
-    return <TabHint text="Loading tool calls…" />
-  }
+}: Readonly<{ readonly toolCalls: RunToolCalls | null }>): ReactElement {
   if (toolCalls === null) {
     return <TabHint text={EMPTY_CAPTIONS.tools} />
   }
@@ -96,10 +104,7 @@ function ToolCallsTabPanel({
 
 function TranscriptsTabPanel({
   transcripts,
-}: Readonly<{ readonly transcripts: RunTranscripts | null | undefined }>): ReactElement {
-  if (transcripts === undefined) {
-    return <TabHint text="Loading agent transcripts…" />
-  }
+}: Readonly<{ readonly transcripts: RunTranscripts | null }>): ReactElement {
   if (transcripts === null || transcripts.messages.length === 0) {
     return <TabHint text={EMPTY_CAPTIONS.transcripts} />
   }
@@ -127,51 +132,67 @@ function TranscriptsTabPanel({
 
 function TelemetryPanelBody({
   kind,
-  spans,
-  toolCalls,
-  transcripts,
+  content,
 }: Readonly<{
   readonly kind: TelemetryTabKind
-  readonly spans: RunSpansAndTokens | null | undefined
-  readonly toolCalls: RunToolCalls | null | undefined
-  readonly transcripts: RunTranscripts | null | undefined
+  readonly content: TabContent | undefined
 }>): ReactElement {
-  if (kind === 'spans') {
-    return <SpansTabPanel spans={spans} />
+  if (content?.kind !== kind) {
+    return <TabHint text={LOADING_CAPTIONS[kind]} />
   }
-  if (kind === 'tools') {
-    return <ToolCallsTabPanel toolCalls={toolCalls} />
+  switch (content.kind) {
+    case 'spans':
+      return <SpansTabPanel spans={content.details} />
+    case 'tools':
+      return <ToolCallsTabPanel toolCalls={content.details} />
+    case 'transcripts':
+      return <TranscriptsTabPanel transcripts={content.details} />
   }
-  return <TranscriptsTabPanel transcripts={transcripts} />
+}
+
+async function readTab(
+  client: FactoryClient,
+  kind: TelemetryTabKind,
+  runId: string,
+): Promise<TabContent> {
+  switch (kind) {
+    case 'spans':
+      return { kind, details: await client.getRunSpansAndTokens(runId) }
+    case 'tools':
+      return { kind, details: await client.getRunToolCalls(runId) }
+    case 'transcripts':
+      return { kind, details: await client.getRunTranscripts(runId) }
+  }
 }
 
 /** @riviere-role ui-component */
-export function RunTelemetryTabs({ runId }: Readonly<RunTelemetryTabsProps>): ReactElement {
+export function RunTelemetryTabs({ run }: Readonly<RunTelemetryTabsProps>): ReactElement {
   const { client } = useFactoryRuntime()
   const [activeTab, setActiveTab] = useState<TelemetryTabKind | undefined>(undefined)
-  const [spans, setSpans] = useState<RunSpansAndTokens | null | undefined>(undefined)
-  const [toolCalls, setToolCalls] = useState<RunToolCalls | null | undefined>(undefined)
-  const [transcripts, setTranscripts] = useState<RunTranscripts | null | undefined>(undefined)
+  const [content, setContent] = useState<TabContent | undefined>(undefined)
   const [loadError, setLoadError] = useState<string | undefined>(undefined)
 
-  async function loadTab(kind: TelemetryTabKind): Promise<void> {
-    setLoadError(undefined)
-    try {
-      if (kind === 'spans' && spans === undefined) {
-        setSpans(await client.getRunSpansAndTokens(runId))
-        return
-      }
-      if (kind === 'tools' && toolCalls === undefined) {
-        setToolCalls(await client.getRunToolCalls(runId))
-        return
-      }
-      if (kind === 'transcripts' && transcripts === undefined) {
-        setTranscripts(await client.getRunTranscripts(runId))
-      }
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Unable to load telemetry details.')
+  useEffect(() => {
+    if (activeTab === undefined) {
+      return undefined
     }
-  }
+    const tracker = { cancelled: false }
+    void readTab(client, activeTab, run.runId)
+      .then((nextContent) => {
+        if (!tracker.cancelled) {
+          setContent(nextContent)
+          setLoadError(undefined)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!tracker.cancelled) {
+          setLoadError(error instanceof Error ? error.message : 'Unable to load telemetry details.')
+        }
+      })
+    return () => {
+      tracker.cancelled = true
+    }
+  }, [activeTab, client, run])
 
   return (
     <div className="space-y-3">
@@ -192,8 +213,8 @@ export function RunTelemetryTabs({ runId }: Readonly<RunTelemetryTabsProps>): Re
               role="tab"
               aria-selected={isSelected}
               onClick={() => {
+                setLoadError(undefined)
                 setActiveTab(tab.kind)
-                void loadTab(tab.kind)
               }}
               className={`cursor-pointer border-b-2 px-0.5 pt-1 pb-2 font-mono text-[11px] font-semibold uppercase ${activeClasses}`}
             >
@@ -215,12 +236,7 @@ export function RunTelemetryTabs({ runId }: Readonly<RunTelemetryTabsProps>): Re
         </p>
       ) : (
         <div role="tabpanel" className="rounded-cad border border-[var(--cad-line)] bg-white p-4">
-          <TelemetryPanelBody
-            kind={activeTab}
-            spans={spans}
-            toolCalls={toolCalls}
-            transcripts={transcripts}
-          />
+          <TelemetryPanelBody kind={activeTab} content={content} />
         </div>
       )}
     </div>

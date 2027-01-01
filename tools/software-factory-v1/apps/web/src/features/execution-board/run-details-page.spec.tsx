@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
@@ -40,6 +40,27 @@ describe('RunDetailsPage', () => {
     expect(screen.getByTestId('run-details-409')).toBeInTheDocument()
   })
 
+  it.each([
+    { status: 'running', times: 'again', reads: 1 },
+    { status: 'completed', times: 'no more', reads: 0 },
+  ] as const)(
+    'reads a $status run $times when 10 seconds have passed',
+    async ({ status, reads }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const client = clientWithRun({ status })
+      render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+      await screen.findByRole('tab', { name: 'Tool Calls' })
+      const runsSpy = vi.spyOn(client, 'listExecutionRuns')
+
+      await act(() => vi.advanceTimersByTimeAsync(10_500))
+
+      expect(runsSpy).toHaveBeenCalledTimes(reads)
+    },
+  )
+
   it('reads the spans once when the reader opens the Spans & Tokens tab', async () => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
@@ -51,6 +72,22 @@ describe('RunDetailsPage', () => {
     await waitFor(() => {
       expect(spansSpy).toHaveBeenCalledTimes(1)
     })
+  })
+
+  it('reads the open tab of a running run again when 10 seconds have passed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const client = clientWithRun({ status: 'running' })
+    const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
+    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+    await user.click(await screen.findByRole('tab', { name: 'Spans & Tokens' }))
+
+    await act(() => vi.advanceTimersByTimeAsync(10_500))
+
+    expect(spansSpy).toHaveBeenCalledTimes(2)
   })
 
   it('reads the tool calls once when the reader opens the Tool Calls tab', async () => {

@@ -41,6 +41,16 @@ export class RecordedWorkflowStep {
     )
   }
 
+  /**
+   * A step without an end was cut off when another step followed it, because its process stopped.
+   * Nobody recorded when that happened, so its time doesn't count.
+   */
+  followedByAnotherStep(): RecordedWorkflowStep {
+    return this.ended
+      ? this
+      : new RecordedWorkflowStep(this.workflowStepName, ElapsedTime.fromMilliseconds(0), true)
+  }
+
   isPartOf(executionStep: ExecutionStepName): boolean {
     return WORKFLOW_STEPS_BY_EXECUTION_STEP[executionStep].includes(this.workflowStepName)
   }

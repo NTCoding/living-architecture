@@ -5,6 +5,7 @@ import type {
 import type { ExecutionBoard } from '@software-factory/kanban-boards-published-language'
 import { useEffect, useState } from 'react'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useRunningTimeTick } from '../../runtime/use-running-time-tick'
 import { newestRunSettings } from './run-status-signal'
 
 /** @riviere-role ui-state-hook */
@@ -28,6 +29,7 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
   const [epicSlugs, setEpicSlugs] = useState<readonly string[]>([])
   const [loading, setLoading] = useState(true)
   const [reloadTick, setReloadTick] = useState(0)
+  const runningTimeTick = useRunningTimeTick(allRuns.some((run) => run.status === 'running'))
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
 
   useEffect(() => {
@@ -69,7 +71,15 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
     return () => {
       tracker.cancelled = true
     }
-  }, [client, epicSlug, markServerOffline, markServerOnline, refreshTick, reloadTick])
+  }, [
+    client,
+    epicSlug,
+    markServerOffline,
+    markServerOnline,
+    refreshTick,
+    reloadTick,
+    runningTimeTick,
+  ])
 
   return {
     board,

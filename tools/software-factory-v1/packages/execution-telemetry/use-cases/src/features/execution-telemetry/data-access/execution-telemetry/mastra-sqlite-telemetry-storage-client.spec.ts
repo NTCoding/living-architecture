@@ -21,6 +21,8 @@ const RUN = {
   updatedAt: '2026-10-26T19:30:00.000Z',
 } as const
 
+const NOW_ISO = '2026-10-26T20:00:00.000Z'
+
 const RUN_SPAN = workflowRunSpan('issue-501-35', RUN.createdAt, RUN.updatedAt)
 
 const PLANNER_MESSAGE: MessageSeed = {
@@ -39,7 +41,11 @@ function storageWith(recording: {
 }): MastraSqliteTelemetryStorageClient {
   const sandbox = new SandboxDatabase()
   sandbox.seed(recording.runs ?? [], recording.spans ?? [], recording.messages ?? [])
-  return new MastraSqliteTelemetryStorageClient(sandbox.client, () => true)
+  return new MastraSqliteTelemetryStorageClient(
+    sandbox.client,
+    () => true,
+    () => NOW_ISO,
+  )
 }
 
 describe('MastraSqliteTelemetryStorageClient', () => {
@@ -137,7 +143,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       'measures an open step as $durationSeconds seconds when the run ended at $runEndedAt',
       async ({ runEndedAt, durationSeconds }) => {
         const storage = storageWith({
-          runs: [RUN],
+          runs: [{ ...RUN, snapshot: { status: 'suspended' } }],
           spans: [
             workflowRunSpan('issue-501-35', RUN.createdAt, runEndedAt),
             stepSpan('issue-501-35', 's1', 'implement', RUN.createdAt, null),
@@ -151,6 +157,17 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         ])
       },
     )
+
+    it('measures the open step of a run that a process works on until now', async () => {
+      const storage = storageWith({
+        runs: [{ ...RUN, snapshot: { status: 'running' } }],
+        spans: [stepSpan('issue-501-35', 's1', 'implement', RUN.createdAt, null)],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.totalDurationSeconds).toBe(3600)
+    })
   })
 
   describe('getRunSpansAndTokens', () => {
@@ -206,15 +223,81 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       })
     })
 
-    it('measures an open agent run until the workflow run was last active', async () => {
+    it('leaves out the agents that built another ticket at the same time', async () => {
+      const at = '2026-10-26T19:01:00.000Z'
       const storage = storageWith({
         runs: [RUN],
+        spans: [
+          RUN_SPAN,
+          agentSpan('a1', 'planner', at, at),
+          agentSpan('a2', 'implementer', at, at, 'issue-5011-implementer'),
+        ],
+      })
+
+      const details = await storage.getRunSpansAndTokens('issue-501-35')
+
+      expect(details?.spans.map((span) => span.name)).toStrictEqual(['planner'])
+    })
+
+    it('contains the agents of a later run on the pull request of the ticket', async () => {
+      const reviewedAt = '2026-10-26T20:30:00.000Z'
+      const pullRequest = {
+        pullRequestNumber: 579,
+        pullRequestUrl: 'https://github.com/o/r/pull/579',
+      }
+      const storage = storageWith({
+        runs: [
+          {
+            ...RUN,
+            snapshot: {
+              status: 'success',
+              context: { 'open-pull-request': { status: 'success', output: pullRequest } },
+            },
+          },
+          {
+            ...RUN,
+            workflowName: 'review-pull-request',
+            runId: 'pull-request-579',
+            createdAt: reviewedAt,
+            updatedAt: '2026-10-26T20:40:00.000Z',
+            snapshot: { status: 'success' },
+          },
+        ],
+        spans: [
+          RUN_SPAN,
+          agentSpan('a1', 'bug-scanner', reviewedAt, reviewedAt, 'pull-request-579-bug-scanner'),
+        ],
+      })
+
+      const details = await storage.getRunSpansAndTokens('issue-501-35')
+
+      expect(details?.spans.map((span) => span.name)).toStrictEqual(['bug-scanner'])
+    })
+
+    it('measures an open agent run until the workflow run was last active', async () => {
+      const storage = storageWith({
+        runs: [{ ...RUN, snapshot: { status: 'suspended' } }],
         spans: [RUN_SPAN, agentSpan('a1', 'implementer', '2026-10-26T19:05:00.000Z', null)],
       })
 
       const details = await storage.getRunSpansAndTokens('issue-501-35')
 
       expect(details?.spans.map((span) => span.durationSeconds)).toStrictEqual([1500])
+    })
+
+    it('leaves out the time of an agent run that was cut off before its next run', async () => {
+      const storage = storageWith({
+        runs: [{ ...RUN, snapshot: { status: 'suspended' } }],
+        spans: [
+          RUN_SPAN,
+          agentSpan('a1', 'implementer', '2026-10-26T19:05:00.000Z', null),
+          agentSpan('a2', 'implementer', '2026-10-26T19:10:00.000Z', '2026-10-26T19:11:00.000Z'),
+        ],
+      })
+
+      const details = await storage.getRunSpansAndTokens('issue-501-35')
+
+      expect(details?.spans.map((span) => span.durationSeconds)).toStrictEqual([60])
     })
 
     it('returns null for a run that is not in the database', async () => {
@@ -260,7 +343,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
   })
 
   describe('getRunTranscripts', () => {
-    it('returns the messages of a thread that was active during the run', async () => {
+    it('returns the messages that an agent of the ticket exchanged during the run', async () => {
       const storage = storageWith({
         runs: [RUN],
         spans: [
@@ -270,6 +353,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         messages: [
           PLANNER_MESSAGE,
           { ...PLANNER_MESSAGE, id: 'm2', threadId: 'issue-777-planner' },
+          { ...PLANNER_MESSAGE, id: 'm3', createdAt: '2026-10-25T19:01:00.000Z' },
         ],
       })
 
@@ -277,7 +361,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         runId: 'issue-501-35',
         messages: [
           {
-            agentId: 'issue-501-planner',
+            agentId: 'planner',
             role: 'user',
             content: 'Plan issue 501.',
             createdAt: '2026-10-26T19:01:00.000Z',

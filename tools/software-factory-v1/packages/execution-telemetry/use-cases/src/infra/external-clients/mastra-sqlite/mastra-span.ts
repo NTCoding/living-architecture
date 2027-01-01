@@ -22,6 +22,8 @@ export interface MastraSpanRecord {
 export interface MastraSpanWindow {
   readonly from: string
   readonly to: string
+  /** Every agent works in a thread. Runs of other threads can happen at the same time. */
+  readonly threadPrefixes: readonly string[]
 }
 
 /** @riviere-role external-client-model */

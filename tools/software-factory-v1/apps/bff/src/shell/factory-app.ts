@@ -132,6 +132,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
     new MastraSqliteTelemetryStorageClient(
       new MastraSqliteClient(options.telemetryDatabasePath),
       (number) => runLocks?.isTaken(String(number)) ?? true,
+      () => new Date().toISOString(),
     ),
   )
   const watcher = new NodeFsWatcher({

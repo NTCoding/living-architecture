@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   removeSandboxes,
   SandboxDatabase,
+  workflowRunSpan,
   type RunSeed,
+  type SpanSeed,
 } from '../../../../infra/external-clients/mastra-sqlite/__fixtures__/mastra-sqlite-sandbox'
 import { MastraSqliteTelemetryStorageClient } from './mastra-sqlite-telemetry-storage-client'
 
@@ -14,15 +16,19 @@ const RUN = {
   updatedAt: '2026-10-26T19:30:00.000Z',
 } as const
 
+const NOW_ISO = '2026-10-26T23:00:00.000Z'
+
 function storageWith(recording: {
   readonly runs: readonly RunSeed[]
+  readonly spans?: readonly SpanSeed[]
   readonly isWorkedOn?: (number: number) => boolean
 }): MastraSqliteTelemetryStorageClient {
   const sandbox = new SandboxDatabase()
-  sandbox.seed(recording.runs, [], [])
+  sandbox.seed(recording.runs, recording.spans ?? [], [])
   return new MastraSqliteTelemetryStorageClient(
     sandbox.client,
     recording.isWorkedOn ?? (() => true),
+    () => NOW_ISO,
   )
 }
 
@@ -207,6 +213,24 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         status: 'suspended',
         waitsFor: { kind: 'question', number: 501, runId: 'issue-501-35' },
       })
+    })
+
+    it('counts only the times in which a later run worked', async () => {
+      const later = laterRun('address-pull-request-feedback', 2, 'running')
+      const storage = storageWith({
+        runs: [BUILT, later],
+        spans: [
+          workflowRunSpan(later.runId, '2026-10-26T22:00:00.000Z', '2026-10-26T22:01:00.000Z'),
+          {
+            ...workflowRunSpan(later.runId, '2026-10-26T22:58:00.000Z', null),
+            spanId: 'resumed',
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.steps).toMatchObject([{ step: 'ai-review', durationSeconds: 180 }])
     })
 
     it('can continue a later run on the pull request when its process is gone', async () => {

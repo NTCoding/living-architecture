@@ -20,6 +20,14 @@ import {
   type MastraWorkflowRunState,
 } from './mastra-workflow-run'
 
+const TABLES = ['mastra_workflow_snapshot', 'mastra_ai_spans', 'mastra_messages'] as const
+
+const PRESENT_TABLES_SQL = `
+  select name
+  from sqlite_master
+  where type = 'table' and name in (select value from json_each(?))
+`
+
 const SPAN_COLUMNS = `spanId, spanType, name, startedAt, endedAt, threadId`
 
 const WORKFLOW_RUNS_SQL = `
@@ -64,10 +72,10 @@ const STEP_OUTPUTS_SQL = `
     and step.key in (select value from json_each(?))
 `
 
-const WORKFLOW_STEPS_SQL = `
+const SPANS_OF_RUN_SQL = `
   select ${SPAN_COLUMNS}
   from mastra_ai_spans
-  where spanType = 'workflow_step' and runId = ?
+  where spanType = ? and runId = ?
   order by startedAt asc, spanId asc
 `
 
@@ -75,6 +83,7 @@ const SPANS_IN_WINDOW_SQL = `
   select ${SPAN_COLUMNS}
   from mastra_ai_spans
   where spanType = ? and startedAt >= ? and startedAt <= ?
+    and exists (select 1 from json_each(?) prefix where threadId glob prefix.value || '*')
   order by startedAt asc, spanId asc
 `
 
@@ -94,17 +103,19 @@ const AGENT_TOKENS_IN_WINDOW_SQL = `
   where agent.spanType = 'agent_run'
     and model.spanType = 'model_generation'
     and agent.startedAt >= ? and agent.startedAt <= ?
+    and exists (select 1 from json_each(?) prefix where agent.threadId glob prefix.value || '*')
   group by agent.name
 `
 
 const THREAD_IDS_IN_WINDOW_SQL = `
   select distinct threadId as threadId
   from mastra_ai_spans
-  where threadId is not null and startedAt >= ? and startedAt <= ?
+  where startedAt >= ? and startedAt <= ?
+    and exists (select 1 from json_each(?) prefix where threadId glob prefix.value || '*')
   order by threadId asc
 `
 
-const MESSAGES_FOR_THREADS_SQL = `
+const THREAD_MESSAGES_IN_WINDOW_SQL = `
   select
     id as messageId,
     thread_id as threadId,
@@ -113,7 +124,9 @@ const MESSAGES_FOR_THREADS_SQL = `
     content as content,
     createdAt as createdAt
   from mastra_messages
-  where thread_id in (__THREADS__) and role in ('system', 'user', 'assistant', 'tool')
+  where thread_id in (select value from json_each(?))
+    and createdAt >= ? and createdAt <= ?
+    and role in ('system', 'user', 'assistant', 'tool')
   order by createdAt asc, id asc
 `
 
@@ -127,6 +140,7 @@ type MastraWorkflowRunKey = Pick<MastraWorkflowRunRecord, 'workflowName' | 'runI
  */
 export class MastraSqliteClient {
   private database: DatabaseSync | null = null
+  private hasEveryTable = false
 
   constructor(private readonly databasePath: string) {}
 
@@ -158,8 +172,14 @@ export class MastraSqliteClient {
     return parseMastraStepOutputs(rows)
   }
 
-  listWorkflowSteps(runId: string): readonly MastraSpanRecord[] {
-    const rows = this.query('read workflow steps', WORKFLOW_STEPS_SQL, [runId])
+  listSpansOfRun(
+    spanType: Extract<MastraSpanType, 'workflow_run' | 'workflow_step'>,
+    runId: string,
+  ): readonly MastraSpanRecord[] {
+    const rows = this.query(`read the ${spanType} spans of a run`, SPANS_OF_RUN_SQL, [
+      spanType,
+      runId,
+    ])
     return parseMastraSpans(rows)
   }
 
@@ -169,35 +189,28 @@ export class MastraSqliteClient {
   ): readonly MastraSpanRecord[] {
     const rows = this.query(`read ${spanType} spans`, SPANS_IN_WINDOW_SQL, [
       spanType,
-      window.from,
-      window.to,
+      ...parametersOf(window),
     ])
     return parseMastraSpans(rows)
   }
 
   listAgentTokensInWindow(window: MastraSpanWindow): readonly MastraAgentTokensRecord[] {
-    const rows = this.query('read agent tokens', AGENT_TOKENS_IN_WINDOW_SQL, [
-      window.from,
-      window.to,
-    ])
+    const rows = this.query('read agent tokens', AGENT_TOKENS_IN_WINDOW_SQL, parametersOf(window))
     return parseMastraAgentTokens(rows)
   }
 
-  listThreadIdsInWindow(window: MastraSpanWindow): readonly string[] {
-    const rows = this.query('read transcript thread ids', THREAD_IDS_IN_WINDOW_SQL, [
+  /** An agent uses its thread again in a later run, so a thread can have older and newer messages. */
+  listMessagesInWindow(window: MastraSpanWindow): readonly MastraMessageRecord[] {
+    const threads = this.query(
+      'read transcript thread ids',
+      THREAD_IDS_IN_WINDOW_SQL,
+      parametersOf(window),
+    )
+    const rows = this.query('read transcript messages', THREAD_MESSAGES_IN_WINDOW_SQL, [
+      JSON.stringify(parseMastraThreadIds(threads)),
       window.from,
       window.to,
     ])
-    return parseMastraThreadIds(rows)
-  }
-
-  listMessagesForThreads(threadIds: readonly string[]): readonly MastraMessageRecord[] {
-    if (threadIds.length === 0) {
-      return []
-    }
-    const placeholders = threadIds.map(() => '?').join(', ')
-    const sql = MESSAGES_FOR_THREADS_SQL.replace('__THREADS__', placeholders)
-    const rows = this.query('read transcript messages', sql, [...threadIds])
     return parseMastraMessages(rows)
   }
 
@@ -207,6 +220,7 @@ export class MastraSqliteClient {
     }
     this.database.close()
     this.database = null
+    this.hasEveryTable = false
   }
 
   private query(
@@ -219,10 +233,19 @@ export class MastraSqliteClient {
       return []
     }
     try {
-      return database.prepare(sql).all(...parameters)
+      return this.isReady(database) ? database.prepare(sql).all(...parameters) : []
     } catch (error) {
       throw new MastraSqliteReadError(operation, String(error))
     }
+  }
+
+  /** Mastra creates its tables one by one during the very first run, which has nothing to read yet. */
+  private isReady(database: DatabaseSync): boolean {
+    if (!this.hasEveryTable) {
+      const present = database.prepare(PRESENT_TABLES_SQL).all(JSON.stringify(TABLES))
+      this.hasEveryTable = present.length === TABLES.length
+    }
+    return this.hasEveryTable
   }
 
   private openDatabase(): DatabaseSync | null {
@@ -239,4 +262,8 @@ export class MastraSqliteClient {
       throw new MastraSqliteReadError('open the database', String(error))
     }
   }
+}
+
+function parametersOf({ from, to, threadPrefixes }: MastraSpanWindow): readonly QueryParameter[] {
+  return [from, to, JSON.stringify(threadPrefixes)]
 }

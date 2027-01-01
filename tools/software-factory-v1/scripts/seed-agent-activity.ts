@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type {
-  RunSpansAndTokens,
-  RunToolCalls,
-  RunTranscripts,
+import {
+  RunId,
+  type RunSpansAndTokens,
+  type RunToolCalls,
+  type RunTranscripts,
 } from '@software-factory/execution-telemetry-published-language'
 
 const INSERT_SPAN = `
@@ -40,6 +41,7 @@ interface SeededSpan {
 }
 
 function spansOf(activity: AgentActivity): readonly SeededSpan[] {
+  const threadOf = threadsOf(activity)
   return [
     ...activity.spansAndTokens.spans.flatMap((span): readonly SeededSpan[] => [
       {
@@ -47,6 +49,7 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
         name: `agent run: '${span.name}'`,
         spanType: 'agent_run',
         durationMs: span.durationSeconds * 1000,
+        threadId: threadOf(span.name),
       },
       {
         spanId: `${span.spanId}-model`,
@@ -63,6 +66,7 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
         name: `tool: '${call.toolName}'`,
         spanType: 'tool_call',
         durationMs: call.durationMs,
+        threadId: threadOf('implementer'),
       }),
     ),
     ...activity.transcripts.messages.map(
@@ -71,10 +75,15 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
         name: 'memory',
         spanType: 'memory_operation',
         durationMs: 0,
-        threadId: message.agentId,
+        threadId: threadOf(message.agentId),
       }),
     ),
   ]
+}
+
+/** An agent keeps one thread for all the runs on an issue. */
+function threadsOf({ runId }: AgentActivity): (agent: string) => string {
+  return (agent) => `issue-${String(RunId.parse(runId).issueNumber())}-${agent}`
 }
 
 /**
@@ -84,6 +93,7 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
  */
 export function seedAgentActivity(database: DatabaseSync, activity: AgentActivity): void {
   const startedAt = activity.startedAt.toISOString()
+  const threadOf = threadsOf(activity)
   spansOf(activity).forEach((span) => {
     database
       .prepare(INSERT_SPAN)
@@ -105,10 +115,10 @@ export function seedAgentActivity(database: DatabaseSync, activity: AgentActivit
       .prepare(INSERT_MESSAGE)
       .run(
         `message-${String(index)}`,
-        message.agentId,
+        threadOf(message.agentId),
         message.content,
         message.role,
-        message.createdAt,
+        startedAt,
       )
   })
 }

@@ -196,7 +196,7 @@ export function agentSpan(
   agent: string,
   startedAt: string,
   endedAt: string | null,
-  threadId: string | null = null,
+  threadId = `issue-501-${agent}`,
 ): SpanSeed {
   return {
     spanId,
@@ -235,5 +235,6 @@ export function toolCallSpan(
     name: `tool: '${tool}'`,
     startedAt,
     endedAt,
+    threadId: 'issue-501-implementer',
   }
 }

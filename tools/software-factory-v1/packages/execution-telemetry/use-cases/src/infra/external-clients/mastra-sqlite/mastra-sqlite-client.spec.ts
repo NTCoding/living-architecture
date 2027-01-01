@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   agentSpan,
@@ -19,11 +20,24 @@ const RUN = {
   updatedAt: '2026-10-26T19:30:00.000Z',
 } as const
 
-const WINDOW = { from: RUN.createdAt, to: RUN.updatedAt } as const
+const WINDOW = {
+  from: RUN.createdAt,
+  to: RUN.updatedAt,
+  threadPrefixes: ['issue-501-'],
+} as const
 
 describe('MastraSqliteClient', () => {
   it('finds no workflow runs when the database file does not exist', () => {
     const sandbox = new SandboxDatabase()
+
+    expect(sandbox.client.listWorkflowRuns('start-implementation')).toStrictEqual([])
+  })
+
+  it('finds no workflow runs while Mastra still creates its tables', () => {
+    const sandbox = new SandboxDatabase()
+    const database = new DatabaseSync(sandbox.path)
+    database.exec('create table mastra_workflow_snapshot (run_id text)')
+    database.close()
 
     expect(sandbox.client.listWorkflowRuns('start-implementation')).toStrictEqual([])
   })
@@ -139,7 +153,7 @@ describe('MastraSqliteClient', () => {
       [],
     )
 
-    const steps = sandbox.client.listWorkflowSteps(RUN.runId)
+    const steps = sandbox.client.listSpansOfRun('workflow_step', RUN.runId)
 
     expect(steps.map((step) => step.spanId)).toStrictEqual(['s1'])
   })
@@ -166,18 +180,29 @@ describe('MastraSqliteClient', () => {
     ])
   })
 
-  it('lists a thread of 2 agent runs once', () => {
+  it('lists a message of a thread with 2 agent runs once', () => {
     const sandbox = new SandboxDatabase()
     sandbox.seed(
       [],
       [
-        agentSpan('a1', 'planner', RUN.createdAt, null, 'issue-501-planner'),
-        agentSpan('a2', 'planner', RUN.updatedAt, null, 'issue-501-planner'),
+        agentSpan('a1', 'planner', RUN.createdAt, null),
+        agentSpan('a2', 'planner', RUN.updatedAt, null),
       ],
-      [],
+      [
+        {
+          id: 'm1',
+          threadId: 'issue-501-planner',
+          role: 'user',
+          type: 'text',
+          content: 'Plan it.',
+          createdAt: RUN.createdAt,
+        },
+      ],
     )
 
-    expect(sandbox.client.listThreadIdsInWindow(WINDOW)).toStrictEqual(['issue-501-planner'])
+    const messages = sandbox.client.listMessagesInWindow(WINDOW)
+
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['m1'])
   })
 
   it('throws a parse error for a workflow run row without a run id', () => {

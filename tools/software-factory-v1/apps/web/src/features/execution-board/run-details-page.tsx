@@ -18,6 +18,7 @@ import {
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useRunningTimeTick } from '../../runtime/use-running-time-tick'
 import { RunNextStep } from './run-next-step'
 import { newestRunSettings, runStatusSignal } from './run-status-signal'
 import { RunTelemetryTabs } from './run-telemetry-tabs'
@@ -236,6 +237,7 @@ export function RunDetailsPage(): ReactElement {
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
   const [reloadTick, setReloadTick] = useState(0)
+  const runningTimeTick = useRunningTimeTick(run?.status === 'running')
 
   useEffect(() => {
     const tracker = { cancelled: false }
@@ -271,7 +273,16 @@ export function RunDetailsPage(): ReactElement {
     return () => {
       tracker.cancelled = true
     }
-  }, [client, markServerOffline, markServerOnline, navigate, refreshTick, reloadTick, runId])
+  }, [
+    client,
+    markServerOffline,
+    markServerOnline,
+    navigate,
+    refreshTick,
+    reloadTick,
+    runId,
+    runningTimeTick,
+  ])
 
   if (loading && run === undefined) {
     return (
@@ -357,7 +368,7 @@ export function RunDetailsPage(): ReactElement {
       </GlassPanel>
 
       <GlassPanel elevated padding="md">
-        <RunTelemetryTabs runId={run.runId} />
+        <RunTelemetryTabs run={run} />
       </GlassPanel>
     </div>
   )

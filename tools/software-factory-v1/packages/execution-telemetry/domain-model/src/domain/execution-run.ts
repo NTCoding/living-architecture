@@ -37,6 +37,7 @@ interface RunRecording {
     readonly number: number
     readonly hasProcess: boolean
   }
+  /** In the order in which they started. */
   readonly recordedSteps: readonly RecordedWorkflowStep[]
   readonly reviews: readonly RecordedReview[]
   readonly waitsFor?: RunWait | undefined
@@ -56,7 +57,10 @@ export class ExecutionRun {
   private constructor(private readonly recording: RunRecording) {}
 
   static fromRecording(recording: RunRecording): ExecutionRun {
-    return new ExecutionRun(recording)
+    const recordedSteps = recording.recordedSteps.map((step, position, steps) =>
+      position === steps.length - 1 ? step : step.followedByAnotherStep(),
+    )
+    return new ExecutionRun({ ...recording, recordedSteps })
   }
 
   status(): ExecutionRunStatus {

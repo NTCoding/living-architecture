@@ -21,6 +21,9 @@ function recordRunningRun(databasePath: string): void {
       spanId text, parentSpanId text, traceId text, runId text, spanType text, name text,
       startedAt text, endedAt text, threadId text, entityName text, attributes text
     );
+    create table mastra_messages (
+      id text, thread_id text, content text, role text, type text, createdAt text
+    );
     insert into mastra_workflow_snapshot values (
       'start-implementation', 'issue-503', '{"status":"running","context":{}}',
       '2026-11-29T10:00:00.000Z', '2026-11-29T10:05:00.000Z'

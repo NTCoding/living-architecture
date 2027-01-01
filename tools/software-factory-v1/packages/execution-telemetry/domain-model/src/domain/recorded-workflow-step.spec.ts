@@ -41,6 +41,18 @@ describe('RecordedWorkflowStep', () => {
     expect(step.durationSeconds()).toBe(300)
   })
 
+  it('was cut off when another step follows it and it has no end', () => {
+    const step = RecordedWorkflowStep.fromRecording({ ...RECORDING, endedAt: null })
+
+    expect(step.followedByAnotherStep().durationSeconds()).toBe(0)
+  })
+
+  it('keeps its time when another step follows it and it has an end', () => {
+    const step = RecordedWorkflowStep.fromRecording(RECORDING)
+
+    expect(step.followedByAnotherStep().durationSeconds()).toBe(180)
+  })
+
   it('has ended when an end was recorded', () => {
     expect(RecordedWorkflowStep.fromRecording(RECORDING).hasEnded()).toBe(true)
   })

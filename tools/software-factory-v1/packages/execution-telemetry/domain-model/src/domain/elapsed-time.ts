@@ -7,7 +7,10 @@ export class ElapsedTime {
   private constructor(private readonly milliseconds: number) {}
 
   static fromTimestamps(startedAt: string, endedAt: string): ElapsedTime {
-    const milliseconds = Date.parse(endedAt) - Date.parse(startedAt)
+    return ElapsedTime.fromMilliseconds(Date.parse(endedAt) - Date.parse(startedAt))
+  }
+
+  static fromMilliseconds(milliseconds: number): ElapsedTime {
     return new ElapsedTime(milliseconds > 0 ? milliseconds : 0)
   }
 
