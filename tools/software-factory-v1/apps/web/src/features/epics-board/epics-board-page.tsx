@@ -82,7 +82,7 @@ function footerLeftOf(card: AllEpicsCard, ticketsKnown: boolean): string {
   }
   return ticketsKnown
     ? `${String(card.mergedTicketCount)}/${String(card.totalTicketCount)} merged`
-    : `${String(card.totalTicketCount)} tickets`
+    : `Tickets: ${String(card.totalTicketCount)}`
 }
 
 function renderCard(card: AllEpicsCard, ticketsKnown: boolean, onOpen: () => void): ReactElement {

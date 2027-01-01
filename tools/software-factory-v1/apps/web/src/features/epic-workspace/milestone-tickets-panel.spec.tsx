@@ -54,6 +54,31 @@ describe('MilestoneTicketsPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('gh auth required')
   })
 
+  it('counts no merged tickets while GitHub is unavailable', () => {
+    render(
+      <MilestoneTicketsPanel
+        loading={false}
+        data={{
+          ...ticketsData({ status: 'unavailable', reason: 'gh auth required' }),
+          milestones: [
+            {
+              code: 'M1',
+              title: 'Foundation',
+              mergedCount: 0,
+              totalCount: 1,
+              deliverables: [
+                { code: 'D1.1', title: 'Store the facts', ticketNumber: 501, changeRequests: [] },
+              ],
+            },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByText('Tickets: 1')).toBeInTheDocument()
+    expect(screen.queryByText('0/1 MERGED')).not.toBeInTheDocument()
+  })
+
   it('lists a ticket that belongs to no milestone while GitHub is unavailable', () => {
     render(
       <MilestoneTicketsPanel
@@ -163,6 +188,6 @@ describe('MilestoneTicketsPanel', () => {
     const status = screen.getByText('GITHUB · DEGRADED')
 
     expect(status.closest('.cad-glass-panel')).not.toBeNull()
-    expect(status.parentElement?.textContent).toBe('GITHUB · DEGRADED 0 milestones · 0 PRs')
+    expect(status.parentElement?.textContent).toBe('GITHUB · DEGRADED 0 milestones')
   })
 })

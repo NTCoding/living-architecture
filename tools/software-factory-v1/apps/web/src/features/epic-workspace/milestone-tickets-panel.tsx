@@ -102,6 +102,16 @@ function renderBoardLink(ticket: TrackedTicket): ReactElement {
   )
 }
 
+function renderMergedCount(group: MilestoneTicketGroup): ReactElement {
+  const finished = group.totalCount > 0 && group.mergedCount === group.totalCount
+  return (
+    <StatusSignal
+      label={`${String(group.mergedCount)}/${String(group.totalCount)} MERGED`}
+      tone={finished ? 'teal' : 'cobalt'}
+    />
+  )
+}
+
 function buildMilestoneRows(group: MilestoneTicketGroup): readonly DataTableRow[] {
   return group.deliverables.map((item) => {
     const ticketTone = resolveTicketTone(item.ticket)
@@ -217,7 +227,8 @@ export function MilestoneTicketsPanel({
             tone={isTrackerAvailable ? 'teal' : 'amber'}
           />{' '}
           <span>
-            {String(data.milestones.length)} milestones · {String(data.changeRequests.length)} PRs
+            {String(data.milestones.length)} milestones
+            {isTrackerAvailable ? ` · ${String(data.changeRequests.length)} PRs` : null}
           </span>
         </div>
       </GlassPanel>
@@ -227,7 +238,7 @@ export function MilestoneTicketsPanel({
       ) : (
         <ErrorNotice
           severity="warning"
-          title="GitHub is not answering"
+          title="GitHub gives no answer"
           message={unavailableReason}
         />
       )}
@@ -237,12 +248,7 @@ export function MilestoneTicketsPanel({
           key={group.code}
           headerLeft={`${group.code} · ${group.title}`}
           headerRight={
-            <StatusSignal
-              label={`${String(group.mergedCount)}/${String(group.totalCount)} MERGED`}
-              tone={
-                group.totalCount > 0 && group.mergedCount === group.totalCount ? 'teal' : 'cobalt'
-              }
-            />
+            isTrackerAvailable ? renderMergedCount(group) : `Tickets: ${String(group.totalCount)}`
           }
           rows={buildMilestoneRows(group)}
         />
