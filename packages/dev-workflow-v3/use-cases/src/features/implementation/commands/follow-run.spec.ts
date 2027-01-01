@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AnotherCommandWorks,
   aroundARun,
+  disturbed,
   finishedRun,
   finishedState,
   followedRun,
@@ -92,6 +94,39 @@ describe('FollowRun', () => {
     )
 
     expect(events).toStrictEqual(['issue-600 resume', 'resumed'])
+  })
+
+  it('restarts a run whose process stopped', async () => {
+    const around = aroundARun()
+
+    await new FollowRun(around).execute(followedRun({ begin: { kind: 'restart' } }))
+
+    expect(around.restart).toHaveBeenCalledWith(expect.objectContaining({ runId: 'issue-600' }))
+  })
+
+  it.each([
+    ['start-implementation', 'issue-600', ['issue-600']],
+    ['address-pull-request-feedback', 'pull-request-612', ['issue-455']],
+    ['review-pull-request', 'pull-request-612', []],
+  ] as const)('works alone on the branch that %s changes', async (workflow, runId, expected) => {
+    const branches: string[] = []
+    const around = aroundARun({
+      workAloneOnBranch: async (subject, work) => {
+        branches.push(subject)
+        return await work()
+      },
+    })
+
+    await new FollowRun(around).execute(followedRun({ workflow, runId }))
+
+    expect(branches).toStrictEqual(expected)
+  })
+
+  it('starts nothing while another command changes the same branch', async () => {
+    const around = aroundARun({ workAloneOnBranch: disturbed })
+
+    await expect(new FollowRun(around).execute(followedRun())).rejects.toThrow(AnotherCommandWorks)
+    expect(around.announce).not.toHaveBeenCalled()
   })
 
   it('observes with the model of the run', async () => {

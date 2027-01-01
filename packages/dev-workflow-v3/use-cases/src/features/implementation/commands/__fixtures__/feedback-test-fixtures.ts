@@ -1,4 +1,5 @@
 import type { CollectedFeedbackItem } from '../collect-feedback'
+import { conversation } from './conversation-test-fixtures'
 
 export function feedbackItem(
   overrides: Partial<CollectedFeedbackItem> = {},
@@ -44,6 +45,7 @@ export function recordedPullRequest() {
   const written: string[] = []
   return {
     written,
+    readConversation: async () => conversation(),
     commentOnPullRequest: async (request: { readonly body: string }) => {
       written.push(`comment: ${request.body}`)
       return { commentId: 7001 }

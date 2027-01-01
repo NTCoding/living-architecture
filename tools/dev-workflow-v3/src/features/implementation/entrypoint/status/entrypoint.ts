@@ -13,7 +13,7 @@ export interface StatusEntrypointDependencies {
 /** @riviere-role cli-entrypoint */
 export function createStatusCommand(dependencies: StatusEntrypointDependencies): Command {
   return new Command('status')
-    .description('list the runs that wait for you and what they wait for')
+    .description('list the runs that wait for you or that stopped before they finished')
     .action(async () => {
       const waiting = await dependencies.listRuns.execute({ onlyWaiting: true })
       dependencies.writeTextOutput(dependencies.formatWaitingRuns(waiting))

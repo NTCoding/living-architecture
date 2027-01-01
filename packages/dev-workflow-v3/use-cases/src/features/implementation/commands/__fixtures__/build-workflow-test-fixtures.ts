@@ -210,6 +210,7 @@ function inputFor(around: World): BuildWorkflowInput {
     publishPlan: async (request) => await new PublishPlan(around.commentOnIssue).execute(request),
     recordApprovedResponses: async (request) =>
       await new RecordApprovedResponses({
+        readConversation: around.readConversation,
         replyToReviewComment,
         commentOnPullRequest,
         resolveReviewThread: around.resolveReviewThread,
@@ -217,14 +218,20 @@ function inputFor(around: World): BuildWorkflowInput {
         replaceBody: around.replacePullRequestBody,
       }).execute(request),
     answerFeedback: async (request) =>
-      await new AnswerFeedback(replyToReviewComment, commentOnPullRequest).execute(request),
+      await new AnswerFeedback(
+        replyToReviewComment,
+        commentOnPullRequest,
+        around.readConversation,
+      ).execute(request),
     startReview: async (request) => await new StartReview(commentOnPullRequest).execute(request),
     reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
     closeReviewCycle: async (request) => new CloseReviewCycle().execute(request),
     publishReviewFindings: async (request) =>
-      await new PublishReviewFindings(around.publishReviewFinding, commentOnPullRequest).execute(
-        request,
-      ),
+      await new PublishReviewFindings(
+        around.publishReviewFinding,
+        commentOnPullRequest,
+        around.readConversation,
+      ).execute(request),
     waitForCodeRabbit: async (request) =>
       await new WaitForCodeRabbit({
         readConversation: around.readConversation,
@@ -239,10 +246,10 @@ function inputFor(around: World): BuildWorkflowInput {
   }
 }
 
-export async function factoryIn(overrides: Partial<World> = {}) {
+export async function factoryIn(overrides: Partial<World> = {}, storage = new InMemoryStore()) {
   const built = await new BuildWorkflow().execute(inputFor(world(overrides)))
   return new Mastra({
-    storage: new InMemoryStore(),
+    storage,
     workflows: {
       'start-implementation': built.startImplementation,
       'review-cycle': built.reviewCycle,

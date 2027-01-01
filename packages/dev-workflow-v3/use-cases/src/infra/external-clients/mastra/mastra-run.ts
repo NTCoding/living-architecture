@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { Workflow } from '@mastra/core/workflows'
 import { z } from 'zod'
 
@@ -64,6 +65,70 @@ export async function resumeMastraRun(
 ): Promise<MastraRunOutcome> {
   const run = await workflow.createRun({ runId: request.runId })
   return outcomeOf(await run.resume({ resumeData: request.resumeData }))
+}
+
+/**
+ * Carries on with a run whose process stopped. The step that it was at runs again from its input.
+ *
+ * @riviere-role external-client-service
+ */
+export async function restartMastraRun(
+  workflow: Workflow,
+  request: { readonly runId: string },
+): Promise<MastraRunOutcome> {
+  const run = await workflow.createRun({ runId: request.runId })
+  return outcomeOf(await run.restart())
+}
+
+/**
+ * Starts the run of a nested workflow. When an earlier try at the step already started it, this
+ * carries on with that run instead.
+ *
+ * @riviere-role external-client-service
+ */
+export async function startNestedMastraRun(
+  workflow: Workflow,
+  request: { readonly runId: string; readonly input: unknown },
+): Promise<MastraRunOutcome> {
+  return (await carriedOn(workflow, request.runId)) ?? (await startMastraRun(workflow, request))
+}
+
+/**
+ * Resumes the run of a nested workflow. When an earlier try at the step already passed the same
+ * reply on, this carries on with the run instead of replying to whatever it waits for now.
+ *
+ * @riviere-role external-client-service
+ */
+export async function resumeNestedMastraRun(
+  workflow: Workflow,
+  request: {
+    readonly runId: string
+    readonly resumeData: unknown
+    /** What the run waited for when the reply was given. */
+    readonly answered: unknown
+  },
+): Promise<MastraRunOutcome> {
+  const rest = await carriedOn(workflow, request.runId)
+  const stillWaits =
+    rest?.kind === 'suspended' &&
+    isDeepStrictEqual(withoutMastraFacts(rest.payload), withoutMastraFacts(request.answered))
+  return rest === null || stillWaits ? await resumeMastraRun(workflow, request) : rest
+}
+
+/** Where a run that already started comes to rest, or null when it didn't start yet. */
+async function carriedOn(workflow: Workflow, runId: string): Promise<MastraRunOutcome | null> {
+  const saved = (await listMastraRuns(workflow)).find((run) => run.runId === runId)
+  if (saved === undefined || saved.status === 'pending') return null
+  return saved.status === 'suspended'
+    ? { kind: 'suspended', payload: saved.suspendPayload }
+    : await restartMastraRun(workflow, { runId })
+}
+
+/** Mastra adds its own facts to what a step said when it suspended. */
+function withoutMastraFacts(payload: unknown): unknown {
+  return Object.entries(z.record(z.unknown()).parse(payload)).filter(
+    ([name]) => name !== '__workflow_meta',
+  )
 }
 
 /** @riviere-role external-client-service */

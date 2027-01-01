@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PersonRequest, RunId } from '@living-architecture/dev-workflow-v3-domain-model'
+import { BranchName, PersonRequest, RunId } from '@living-architecture/dev-workflow-v3-domain-model'
 
 const FINISHED_RUN_SCHEMA = z.object({
   pullRequestNumber: z.number(),
@@ -37,6 +37,8 @@ export interface FollowRunInput {
   readonly begin:
     | { readonly kind: 'start'; readonly input: unknown }
     | { readonly kind: 'resume'; readonly reply: PersonReplyInput }
+    /** Carries on with a run whose process stopped. */
+    | { readonly kind: 'restart' }
 }
 
 /** @riviere-role command-use-case-result-value */
@@ -75,6 +77,13 @@ type FollowedRun = {
 type Collaborators = {
   readonly start: (run: FollowedRun, input: unknown) => Promise<RunRest>
   readonly resume: (run: FollowedRun, resumeData: unknown) => Promise<RunRest>
+  readonly restart: (run: FollowedRun) => Promise<RunRest>
+  readonly readHeadBranch: (pullRequestNumber: number) => Promise<string>
+  /** Rejects when another command already changes the branch of this issue or with this name. */
+  readonly workAloneOnBranch: <Result>(
+    subject: string,
+    work: () => Promise<Result>,
+  ) => Promise<Result>
   /** Announces that nothing refuses the command any more and that the run works from now on. */
   readonly announce: (runId: string, begin: FollowRunInput['begin']['kind']) => void
   readonly notifyPerson: (runId: string) => Promise<void>
@@ -96,6 +105,26 @@ export class FollowRun {
 
   async execute(input: FollowRunInput): Promise<FollowRunResult> {
     const id = RunId.parse(input.runId)
+    const subject = await this.branchSubject(input.workflow, id)
+    const work = async () => await this.follow(input, id)
+    return subject === null
+      ? await work()
+      : await this.collaborators.workAloneOnBranch(subject, work)
+  }
+
+  /** What the branch that the run changes is for, or null when the run changes no branch. */
+  private async branchSubject(workflow: FactoryWorkflow, id: RunId): Promise<string | null> {
+    switch (workflow) {
+      case 'start-implementation':
+        return id.subject()
+      case 'address-pull-request-feedback':
+        return BranchName.parse(await this.collaborators.readHeadBranch(id.number())).subject()
+      case 'review-pull-request':
+        return null
+    }
+  }
+
+  private async follow(input: FollowRunInput, id: RunId): Promise<FollowRunResult> {
     const run = {
       workflow: input.workflow,
       runId: id.value(),
@@ -118,6 +147,8 @@ export class FollowRun {
         return await this.collaborators.start(run, begin.input)
       case 'resume':
         return await this.collaborators.resume(run, begin.reply)
+      case 'restart':
+        return await this.collaborators.restart(run)
     }
   }
 

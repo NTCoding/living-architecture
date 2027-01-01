@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { AnswerFeedback } from './answer-feedback'
+import {
+  conversation,
+  reviewThread,
+  writtenComment,
+} from './__fixtures__/conversation-test-fixtures'
 import { feedbackItem, recordedPullRequest } from './__fixtures__/feedback-test-fixtures'
 
 const resolution = {
@@ -16,11 +21,22 @@ const answer = {
   planned: true,
 }
 
-async function writtenFor(overrides: Partial<Parameters<AnswerFeedback['execute']>[0]>) {
+function writtenReply(reference: string): unknown {
+  return writtenComment({
+    id: 502,
+    body: `[dev-workflow-v3] [cycle 2] Done as planned: Moved the rule.${reference}`,
+  })
+}
+
+async function writtenFor(
+  overrides: Partial<Parameters<AnswerFeedback['execute']>[0]>,
+  before = conversation(),
+) {
   const pullRequest = recordedPullRequest()
   await new AnswerFeedback(
     pullRequest.replyToReviewComment,
     pullRequest.commentOnPullRequest,
+    async () => before,
   ).execute({ ...answer, ...overrides })
   return pullRequest.written
 }
@@ -55,5 +71,24 @@ describe('AnswerFeedback', () => {
     expect(await writtenFor({ item: feedbackItem({ inThread: false, url }) })).toStrictEqual([
       `comment: [dev-workflow-v3] [cycle 2] Done as planned: Moved the rule.\n\nIn reply to: ${shown}`,
     ])
+  })
+
+  it.each([
+    [
+      'the thread',
+      { inThread: true },
+      conversation({
+        threads: [reviewThread({ comments: [writtenComment({ id: 501 }), writtenReply('')] })],
+      }),
+    ],
+    [
+      'the conversation',
+      { inThread: false, url: '' },
+      conversation({
+        comments: [writtenReply('\n\nIn reply to: A domain decision sits in the adapter.')],
+      }),
+    ],
+  ])('does not answer twice in %s', async (_place, item, before) => {
+    expect(await writtenFor({ item: feedbackItem(item) }, before)).toStrictEqual([])
   })
 })

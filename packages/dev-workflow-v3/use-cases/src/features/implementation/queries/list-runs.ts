@@ -3,7 +3,7 @@ import type { FactoryRuns } from './factory-runs'
 
 /** @riviere-role query-model-use-case-input */
 export interface ListRunsInput {
-  /** Whether to leave out the runs that don't wait for a person. */
+  /** Whether to leave out the runs that nobody has to continue. */
   readonly onlyWaiting: boolean
 }
 

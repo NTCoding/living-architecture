@@ -38,6 +38,14 @@ describe('BranchName', () => {
     )
   })
 
+  it.each([
+    ['issue-455-add-a-review-cycle', 'issue-455'],
+    ['issue-455-2-add-a-review-cycle', 'issue-455'],
+    ['feature/issue-455-review', 'feature/issue-455-review'],
+  ])('knows that %s is for %s', (branch, subject) => {
+    expect(BranchName.parse(branch).subject()).toBe(subject)
+  })
+
   it('rejects a blank branch name', () => {
     expect(() => BranchName.parse(' ')).toThrow('String must contain at least 1 character(s)')
   })

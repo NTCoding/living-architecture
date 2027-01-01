@@ -24,20 +24,46 @@ export interface ContinueRunInput {
   readonly number: string
   /** What the person already said, or null when they said nothing yet. */
   readonly reply: PersonReplyInput | null
+  /** What the person looked at before they replied, or null for what they don't know. */
+  readonly seen: { readonly runId: string | null; readonly version: string | null }
   /** Whether a stopped agent waits for words first or carries on when the person said nothing. */
   readonly askFirst: boolean
   readonly interactive: boolean
 }
 
 /** @riviere-role domain-error */
+class NeverRan extends Error {
+  constructor(number: number) {
+    super(`The factory never ran for ${String(number)}.`)
+    this.name = 'NeverRan'
+  }
+}
+
+/** @riviere-role domain-error */
 class NoRunWaits extends Error {
-  constructor(number: number, newest: SavedRun | null) {
+  constructor(number: number, newest: SavedRun) {
     super(
-      newest === null
-        ? `The factory never ran for ${String(number)}.`
-        : `Nothing waits for you on ${String(number)} because the status of the newest run ${newest.runId} is ${newest.status}.`,
+      `Nothing waits for you on ${String(number)} because the status of the newest run ${newest.runId} is ${newest.status}.`,
     )
     this.name = 'NoRunWaits'
+  }
+}
+
+/** @riviere-role domain-error */
+class ProcessIsGone extends Error {
+  constructor(number: number, run: SavedRun) {
+    super(
+      `The run ${run.runId} doesn't wait for a reply, because its process stopped before it finished. Continue it with pnpm factory resume ${String(number)}.`,
+    )
+    this.name = 'ProcessIsGone'
+  }
+}
+
+/** @riviere-role domain-error */
+class ReplyIsOutdated extends Error {
+  constructor(whatChanged: string) {
+    super(`${whatChanged} Look at it before you reply.`)
+    this.name = 'ReplyIsOutdated'
   }
 }
 
@@ -65,8 +91,29 @@ export class ContinueRun {
   }
 
   private async continue(number: number, input: ContinueRunInput): Promise<FollowRunResult> {
-    const run = waitingRun(number, await this.listRuns())
+    const run = newestRun(number, await this.listRuns())
+    if (input.seen.runId !== null && input.seen.runId !== run.runId) {
+      throw new ReplyIsOutdated(`The newest run for ${String(number)} is ${run.runId} now.`)
+    }
+    switch (run.status) {
+      case 'running':
+        return await this.restart(number, run, input)
+      case 'suspended':
+        return await this.passOn(number, run, input)
+      default:
+        throw new NoRunWaits(number, run)
+    }
+  }
+
+  private async passOn(
+    number: number,
+    run: SavedRun,
+    input: ContinueRunInput,
+  ): Promise<FollowRunResult> {
     const request = PersonRequest.parse(run.waitsFor)
+    if (input.seen.version !== null && input.seen.version !== request.version()) {
+      throw new ReplyIsOutdated(`The run ${run.runId} waits for something else now.`)
+    }
     const ask = input.interactive ? this.askPerson : null
     const carriesOn = !input.askFirst && (request.kind() === 'stopped' || ask === null)
     const said = input.reply ?? (carriesOn ? { kind: 'continue' as const } : null)
@@ -88,6 +135,25 @@ export class ContinueRun {
     return await this.resume(run, heard, input.interactive)
   }
 
+  /**
+   * No other command works on the number while this one does. So a run that still counts as running
+   * lost its process.
+   */
+  private async restart(
+    number: number,
+    run: SavedRun,
+    input: ContinueRunInput,
+  ): Promise<FollowRunResult> {
+    if (input.askFirst || input.reply !== null) throw new ProcessIsGone(number, run)
+    return await this.followRun({
+      workflow: run.workflow,
+      runId: run.runId,
+      observerModel: observerModelOf(run),
+      interactive: input.interactive,
+      begin: { kind: 'restart' },
+    })
+  }
+
   private async resume(
     run: SavedRun,
     reply: PersonReplyInput,
@@ -103,18 +169,12 @@ export class ContinueRun {
   }
 }
 
-function waitingRun(number: number, runs: readonly SavedRun[]): SavedRun {
-  const waiting = newestOf(
-    number,
-    runs.filter((run) => run.status === 'suspended'),
-  )
-  if (waiting === null) throw new NoRunWaits(number, newestOf(number, runs))
-  return waiting
-}
-
-function newestOf(number: number, runs: readonly SavedRun[]): SavedRun | null {
+/** Nobody continues an older attempt, because a newer one replaced it. */
+function newestRun(number: number, runs: readonly SavedRun[]): SavedRun {
   const newest = RunHistory.fromIds(runs.map((run) => run.runId)).newest(number)
-  return runs.find((run) => run.runId === newest?.value()) ?? null
+  const run = runs.find(({ runId }) => runId === newest?.value())
+  if (run === undefined) throw new NeverRan(number)
+  return run
 }
 
 /** Runs from before the observer had a model of its own observe with the model of the agents. */

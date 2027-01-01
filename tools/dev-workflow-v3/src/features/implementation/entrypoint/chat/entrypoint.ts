@@ -24,6 +24,7 @@ export function createChatCommand(dependencies: ChatEntrypointDependencies): Com
       const run = await dependencies.continueRun.execute({
         number,
         reply: null,
+        seen: { runId: null, version: null },
         askFirst: true,
         interactive: options.input,
       })

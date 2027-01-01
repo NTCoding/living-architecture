@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 const NON_ALPHANUMERIC = /[^a-z0-9]+/
 
+const BRANCH_OF_AN_ISSUE = /^(issue-[1-9]\d*)-/
+
 const BRANCH_SUFFIX_SCHEMA = z.string().trim().min(1)
 
 function toSlug(title: string): string {
@@ -33,5 +35,11 @@ export class BranchName {
 
   value(): string {
     return this.branchName
+  }
+
+  /** The issue that the factory made the branch for, or the whole name of any other branch. */
+  subject(): string {
+    const [, issue = this.branchName] = BRANCH_OF_AN_ISSUE.exec(this.branchName) ?? []
+    return issue
   }
 }

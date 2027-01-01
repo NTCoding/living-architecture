@@ -27,9 +27,24 @@ describe('resume', () => {
     expect(execute).toHaveBeenCalledWith({
       number: '600',
       reply,
+      seen: { runId: null, version: null },
       askFirst: false,
       interactive: true,
     })
+  })
+
+  it('passes on what the caller saw', async () => {
+    const { execute } = await resumed(
+      '--approve',
+      '--seen-run',
+      'issue-600-2',
+      '--seen-version',
+      '07b24d77',
+    )
+
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ seen: { runId: 'issue-600-2', version: '07b24d77' } }),
+    )
   })
 
   it('never asks in the terminal with --no-input', async () => {

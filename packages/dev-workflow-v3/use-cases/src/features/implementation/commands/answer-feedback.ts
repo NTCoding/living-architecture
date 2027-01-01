@@ -1,4 +1,7 @@
-import { CommentMarker } from '@living-architecture/dev-workflow-v3-domain-model'
+import {
+  CommentMarker,
+  PullRequestFeedback,
+} from '@living-architecture/dev-workflow-v3-domain-model'
 import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
 import type { ReplyToReviewComment } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/reply-to-review-comment'
 import type { FeedbackResolution } from './address-feedback'
@@ -27,7 +30,8 @@ export interface AnswerFeedbackResult {
 }
 
 /**
- * Tells the person who gave the feedback what was done about it.
+ * Tells the person who gave the feedback once what was done about it. An earlier try that lost its
+ * process can have told them already.
  *
  * @riviere-role command-use-case
  */
@@ -35,6 +39,7 @@ export class AnswerFeedback {
   constructor(
     private readonly replyToReviewComment: ReplyToReviewComment,
     private readonly commentOnPullRequest: CommentOnPullRequest,
+    private readonly readConversation: (pullRequestNumber: number) => Promise<unknown>,
   ) {}
 
   async execute(input: AnswerFeedbackInput): Promise<AnswerFeedbackResult> {
@@ -42,13 +47,19 @@ export class AnswerFeedback {
     const isDone = input.planned && resolution.outcome === 'addressed'
     const marker = CommentMarker.fromResponse(input.cycleNumber, isDone ? 'done' : 'answer')
     const reply = marker.before(resolution.response)
+    const before = PullRequestFeedback.parse(await this.readConversation(pullRequestNumber))
     if (item.inThread) {
-      await this.replyToReviewComment({ pullRequestNumber, commentId: item.commentId, body: reply })
+      const { commentId } = item
+      if (!before.hasPostedReply({ commentId, body: reply })) {
+        await this.replyToReviewComment({ pullRequestNumber, commentId, body: reply })
+      }
       return { body: reply }
     }
     const answered = item.url === '' ? item.headline : item.url
     const body = `${reply}\n\nIn reply to: ${answered}`
-    await this.commentOnPullRequest({ pullRequestNumber, body })
+    if (before.postedComment(body) === null) {
+      await this.commentOnPullRequest({ pullRequestNumber, body })
+    }
     return { body }
   }
 }

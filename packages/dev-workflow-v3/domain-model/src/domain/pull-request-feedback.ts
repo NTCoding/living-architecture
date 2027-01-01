@@ -107,6 +107,30 @@ export class PullRequestFeedback {
     return this.threads.find((thread) => thread.rootComment().id() === commentId) ?? null
   }
 
+  /** The finding that the factory already posted on a line, or null when it didn't. */
+  postedFinding(finding: {
+    readonly path: string
+    readonly line: number
+    readonly body: string
+  }): PullRequestComment | null {
+    const posted = this.openThreads().find(
+      (thread) =>
+        thread.file() === finding.path &&
+        thread.line() === finding.line &&
+        thread.rootComment().isFromFactoryWith(finding.body),
+    )
+    return posted?.rootComment() ?? null
+  }
+
+  /** The comment that the factory already posted in the conversation, or null when it didn't. */
+  postedComment(body: string): PullRequestComment | null {
+    return this.comments.find((comment) => comment.isFromFactoryWith(body)) ?? null
+  }
+
+  hasPostedReply(reply: { readonly commentId: number; readonly body: string }): boolean {
+    return this.threadStartedBy(reply.commentId)?.hasReplyOfFactory(reply.body) === true
+  }
+
   decisions(): readonly string[] {
     return this.threads.flatMap((thread) => thread.decision() ?? [])
   }

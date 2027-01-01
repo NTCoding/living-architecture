@@ -240,4 +240,56 @@ describe('PullRequestFeedback', () => {
       'src/order.ts:12 [octocat] Please rename this.\n  [main-agent] ❌ **Rejected**: No.',
     ])
   })
+
+  describe('with what the factory already posted', () => {
+    const body = '[dev-workflow-v3] [cycle 1] [code-review] The rule sits in the adapter.'
+    const finding = { path: 'src/order.ts', line: 12, body }
+    const posted = writtenComment({ body: `${body}\n` })
+
+    it('finds the finding on its line', () => {
+      const written = feedback({ threads: [reviewThread({ comments: [posted] })] })
+
+      expect(written.postedFinding(finding)?.id()).toBe(501)
+    })
+
+    it.each([
+      ['on another line', { line: 13, comments: [posted] }],
+      ['in another file', { path: 'src/item.ts', comments: [posted] }],
+      ['in a resolved thread', { isResolved: true, comments: [posted] }],
+      ['with other words', { comments: [writtenComment({ body: `${body} Move it.` })] }],
+      ['of a stranger', { comments: [writtenComment({ body, association: 'NONE' })] }],
+    ])('does not find the finding %s', (_label, thread) => {
+      expect(feedback({ threads: [reviewThread(thread)] }).postedFinding(finding)).toBeNull()
+    })
+
+    it('finds the comment in the conversation', () => {
+      expect(
+        feedback({ comments: [posted] })
+          .postedComment(body)
+          ?.id(),
+      ).toBe(501)
+    })
+
+    it('finds no comment that is not there', () => {
+      expect(feedback({}).postedComment(body)).toBeNull()
+    })
+
+    it('finds the reply in the thread', () => {
+      const reply = writtenComment({ id: 502, body })
+      const written = feedback({
+        threads: [reviewThread({ comments: [writtenComment(), reply] })],
+      })
+
+      expect(written.hasPostedReply({ commentId: 501, body })).toBe(true)
+    })
+
+    it.each([
+      ['the thread does not have it', 501],
+      ['the thread is not there', 999],
+    ])('finds no reply when %s', (_label, commentId) => {
+      const written = feedback({ threads: [reviewThread()] })
+
+      expect(written.hasPostedReply({ commentId, body })).toBe(false)
+    })
+  })
 })

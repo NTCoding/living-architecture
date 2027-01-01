@@ -4,7 +4,7 @@ import { createStatusCommand } from './entrypoint'
 import { formatWaitingRuns } from './format-waiting-runs'
 
 async function shown() {
-  const execute = vi.fn(async () => FactoryRuns.from([]))
+  const execute = vi.fn(async () => FactoryRuns.from([], () => false))
   const writeTextOutput = vi.fn()
   await createStatusCommand({
     listRuns: { execute },

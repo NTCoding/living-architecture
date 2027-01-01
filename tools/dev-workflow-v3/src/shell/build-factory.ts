@@ -198,6 +198,7 @@ export async function buildFactory(workingDirectory: string) {
     publishPlan: async (request) => await new PublishPlan(commentOnIssue).execute(request),
     recordApprovedResponses: async (request) =>
       await new RecordApprovedResponses({
+        readConversation,
         replyToReviewComment,
         commentOnPullRequest,
         resolveReviewThread,
@@ -207,7 +208,11 @@ export async function buildFactory(workingDirectory: string) {
           await replaceGithubPullRequestBody(runCommand, { workingDirectory, ...body }),
       }).execute(request),
     answerFeedback: async (request) =>
-      await new AnswerFeedback(replyToReviewComment, commentOnPullRequest).execute(request),
+      await new AnswerFeedback(
+        replyToReviewComment,
+        commentOnPullRequest,
+        readConversation,
+      ).execute(request),
     startReview: async (request) => await new StartReview(commentOnPullRequest).execute(request),
     reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
     readPullRequestDiff: async (request) =>
@@ -221,6 +226,7 @@ export async function buildFactory(workingDirectory: string) {
       await new PublishReviewFindings(
         publishReviewFindingWithGithub(github),
         commentOnPullRequest,
+        readConversation,
       ).execute(request),
     waitForCodeRabbit: async (request) =>
       await new WaitForCodeRabbit({
@@ -259,6 +265,8 @@ export async function buildFactory(workingDirectory: string) {
     }),
     runnable,
     locksDirectory: `${state}/locks`,
+    readHeadBranch: async (pullRequestNumber: number) =>
+      (await readDetails(pullRequestNumber)).headBranch,
     reviewCycle: built.reviewCycle,
     worktreesDirectory: `${state}/worktrees`,
     setObservationalMemoryModel: mastraStorage.setObservationalMemoryModel,
