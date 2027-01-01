@@ -528,6 +528,14 @@ riviere query domains
 riviere query domains --json
 ```
 
+```text
+3 domains
+
+orders    12 components
+payment    1 component
+shipping   0 components
+```
+
 ---
 
 ### `trace`
