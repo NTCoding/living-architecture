@@ -36,16 +36,16 @@ describe('FactoryApp', () => {
   })
 
   it.each([
-    { item: 'Planning', heading: 'Planning Board' },
-    { item: 'In Progress', heading: 'In Progress' },
-    { item: 'Shipped', heading: 'Shipped Epics' },
-    { item: 'Inbox', heading: 'Items Waiting on You' },
-  ])('opens “$heading” when the reader presses $item in the rail', async ({ item, heading }) => {
+    { item: /^Planning/, heading: 'Planning Board' },
+    { item: /^In Progress/, heading: 'In Progress' },
+    { item: /^Shipped/, heading: 'Shipped Epics' },
+    { item: /^Inbox/, heading: 'Items Waiting on You' },
+  ])('opens “$heading” when the reader presses its item in the rail', async ({ item, heading }) => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
-    await user.click(await screen.findByRole('button', { name: new RegExp(`^${item}`) }))
+    await user.click(await screen.findByRole('button', { name: item }))
 
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
   })

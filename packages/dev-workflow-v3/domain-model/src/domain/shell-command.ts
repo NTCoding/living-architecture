@@ -8,6 +8,8 @@ const SEPARATOR = /\$\(|[;|&()`\n]/
 const SPACE = /[^\S\n]+/
 const PLAIN = /[^\s'"\\;|&()`>$]+/
 const ANY_OTHER = /[\s\S]/
+/** The shell leaves it out, so it neither adds a word nor ends one. */
+const LINE_CONTINUATION = '\\\n'
 
 const TOKEN = new RegExp(
   [SINGLE_QUOTED, DOUBLE_QUOTED, ESCAPED, REDIRECTION, SEPARATOR, SPACE, PLAIN, ANY_OTHER]
@@ -66,6 +68,7 @@ function programsIn(text: string): readonly ShellProgram[] {
 }
 
 function readToken(reading: Reading, token: string): Reading {
+  if (token === LINE_CONTINUATION) return reading
   if (SEPARATORS.includes(token)) return endProgram(reading)
   if (/^\s+$/.test(token)) return endWord(reading)
   if (/^\d?>/.test(token)) {
@@ -113,6 +116,6 @@ function substitutedIn(token: string): readonly ShellProgram[] {
 function unquoted(token: string): string {
   if (token.startsWith("'")) return token.length > 1 ? token.slice(1, -1) : ''
   if (token.startsWith('"')) return token.slice(1, -1).replaceAll(/\\(["\\$`])/g, '$1')
-  if (token.startsWith('\\')) return token.slice(1).replace('\n', '')
+  if (token.startsWith('\\')) return token.slice(1)
   return token
 }

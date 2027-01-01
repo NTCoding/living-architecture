@@ -74,7 +74,8 @@ const MODEL_FOLLOW_UPS = {
   ],
 }
 
-const ASSISTANT_THAT_WRITES_MODEL_ANSWER = `process.stdin.resume().on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(MODEL_ANSWER))}))`
+const ASSISTANT_THAT_WRITES_ITS_ARGUMENT =
+  "process.stdin.resume().on('end', () => process.stdout.write(process.argv[1]))"
 
 function briefing(overrides: Partial<StageContext> = {}): StageContext {
   return {
@@ -375,7 +376,10 @@ describe('stageWritingFromEnvironment', () => {
 
   it('returns the opening questions that the assistant in the shell wrote', async () => {
     vi.stubEnv(CLI_VARIABLE, process.execPath)
-    vi.stubEnv(CLI_ARGS_VARIABLE, JSON.stringify(['-e', ASSISTANT_THAT_WRITES_MODEL_ANSWER]))
+    vi.stubEnv(
+      CLI_ARGS_VARIABLE,
+      JSON.stringify(['-e', ASSISTANT_THAT_WRITES_ITS_ARGUMENT, JSON.stringify(MODEL_ANSWER)]),
+    )
 
     const questions = await stageWritingFromEnvironment().openingQuestions(briefing())
 

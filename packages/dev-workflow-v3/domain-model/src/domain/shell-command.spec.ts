@@ -50,6 +50,13 @@ describe('ShellCommand', () => {
     ).toStrictEqual([['commit', '-m', 'feat: say "git push"', '-m', 'more; text', 'a b']])
   })
 
+  it.each([['git \\\n  push'], ['git pu\\\nsh'], ['git push \\\n']])(
+    'leaves out the continued line in %j',
+    (text) => {
+      expect(argumentsIn(text)).toStrictEqual([['push']])
+    },
+  )
+
   it('reads a text without a closing quote', () => {
     expect(argumentsIn(`echo it's`)).toStrictEqual([['its']])
   })
