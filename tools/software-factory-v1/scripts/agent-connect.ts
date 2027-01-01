@@ -46,6 +46,7 @@ import {
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
 } from './stage-draft-acceptance'
+import { UnreadableQuestionDocument } from './question-documents'
 import { STAGE_INSTRUCTIONS_DIRECTORY } from './stage-instructions'
 import { writeStageMove, type StageWorkCommands } from './stage-work'
 import type { StageWriting } from './stage-writing'
@@ -72,6 +73,7 @@ const WRITTEN_ANSWER_REFUSALS = [
   UnacceptableDeliverableIssue,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
+  UnreadableQuestionDocument,
   UnreadableStageQuestionAnswer,
 ]
 

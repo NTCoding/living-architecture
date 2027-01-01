@@ -75,7 +75,7 @@ Nothing is set below `10.5px`. That floor covers every piece of text on the page
 | `Button` | Action button | `secondary`, `primary`, `ghost`, `danger`, `sm` / `md` |
 | `StatusSignal` | Crisp monospace status badge | `neutral`, `cobalt`, `teal`, `amber`, `crimson` |
 | `DataTable` | Monospace header + structured rows | Section title, summary badge, row cells |
-| `Modal` | Accessible Radix Dialog modal | Title, description, open/close state |
+| `Modal` | Accessible Radix Dialog modal | Title, description, open/close state, `narrow` for a decision or `wide` for reading a whole document |
 | `EmptyState` | Calm placeholder when lists are empty | Title, description, optional action |
 | `ErrorNotice` | Explicit offline / conflict notice | `warning` / `error` severity, action callback |
 | `MarkdownText` | Markdown that a person reads and can't edit, like an agent's plan | `markdown`; HTML inside the text stays text |

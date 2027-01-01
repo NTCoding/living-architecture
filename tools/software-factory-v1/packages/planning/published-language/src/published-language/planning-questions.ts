@@ -1,11 +1,17 @@
 import { z } from 'zod'
 import { PLANNING_STAGES, type PlanningStage } from './planning-stage'
 
+const planningQuestionDocumentSchema = z.object({
+  title: z.string().min(1),
+  markdown: z.string().min(1),
+})
+
 const planningQuestionSchema = z.object({
   id: z.string().min(1),
   question: z.string().min(1),
   round: z.number().int().positive(),
   why: z.string().optional(),
+  documents: z.array(planningQuestionDocumentSchema).optional(),
   answer: z.string().min(1).optional(),
   answeredAt: z.string().min(1).optional(),
 })
@@ -17,12 +23,22 @@ const planningStageQuestionsSchema = z.object({
   updatedAt: z.string().min(1),
 })
 
+/**
+ * What the person reads before they can answer a question, such as the full text of an option.
+ * @riviere-role published-language-schema
+ */
+export interface PlanningQuestionDocument {
+  readonly title: string
+  readonly markdown: string
+}
+
 /** @riviere-role published-language-schema */
 export interface PlanningQuestion {
   readonly id: string
   readonly question: string
   readonly round: number
   readonly why?: string | undefined
+  readonly documents?: readonly PlanningQuestionDocument[] | undefined
   readonly answer?: string | undefined
   readonly answeredAt?: string | undefined
 }

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { DeliveryPlan } from '@software-factory/planning-domain-model'
 import type {
@@ -15,6 +15,8 @@ import type { StageDraftBriefing } from './stage-writing'
  */
 export interface RepositoryPaths {
   readonly pathExists: (repositoryPath: string) => boolean
+  /** Undefined when the path isn't a Markdown file inside the repository. */
+  readonly markdownAt: (repositoryPath: string) => string | undefined
 }
 
 /** @riviere-role main */
@@ -153,7 +155,17 @@ export class StageDraftIsTheAnswers extends Error {
 export function repositoryPathsUnder(repositoryRoot: string): RepositoryPaths {
   return {
     pathExists: (repositoryPath) => existsSync(path.resolve(repositoryRoot, repositoryPath)),
+    markdownAt: (repositoryPath) => markdownUnder(repositoryRoot, repositoryPath),
   }
+}
+
+function markdownUnder(repositoryRoot: string, repositoryPath: string): string | undefined {
+  const file = path.resolve(repositoryRoot, repositoryPath)
+  const isInside = file.startsWith(`${path.resolve(repositoryRoot)}${path.sep}`)
+  if (!isInside || path.extname(file) !== '.md' || !existsSync(file)) {
+    return undefined
+  }
+  return readFileSync(file, 'utf8')
 }
 
 /**

@@ -45,6 +45,25 @@ describe('parsePlanningStageQuestions', () => {
 })
 
 describe('parsePlanningQuestion', () => {
+  it('parses the documents that come with a question', () => {
+    const documents = [{ title: 'Option 1', markdown: '# One formatter' }]
+
+    const parsed = parsePlanningQuestion({ id: 'Q1', round: 2, question: 'Which one?', documents })
+
+    expect(parsed.success && parsed.data.documents).toStrictEqual(documents)
+  })
+
+  it('rejects a document without a text', () => {
+    const parsed = parsePlanningQuestion({
+      id: 'Q1',
+      round: 2,
+      question: 'Which one?',
+      documents: [{ title: 'Option 1', markdown: '' }],
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
   it('rejects a question with no text', () => {
     const parsed = parsePlanningQuestion({ id: 'Q1', round: 1, question: '' })
 

@@ -19,12 +19,13 @@ Your next work after the follow-up round is the draft. Everything you need from 
 - When an answer has more than one meaning, describe the meanings in a follow-up so that the person can pick one.
 - Never invent reasons, needs, risks or market findings. A question can suggest a possibility, but the document only contains what the person confirmed.
 - Never mention the stage, a section of the document or an id in a question. The only exception is a question that sends the person back to an earlier stage.
-- Never mention a file in a question unless the stage file tells you to.
+- Never mention the path of a file in a question. The person only works on the page, so add the file to the question as a document instead.
 
 ## How the page shows a question
 
 - `question` is shown as a heading in plain text. Write 1 to 3 sentences without any Markdown or line breaks, because the page doesn't render them there.
 - `why` is shown in small letters above the question. Write one short sentence about what the answer decides.
+- `documents` is shown as buttons below the question. Each button opens the text of one Markdown file. Use it when the person has to read more than 3 sentences before they can answer.
 - The person has a text box for each answer. When you offer options, describe each one in a short phrase so that the person can answer with that phrase.
 
 ## Guidelines

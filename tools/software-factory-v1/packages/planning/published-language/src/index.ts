@@ -61,6 +61,7 @@ export {
   parsePlanningStageQuestions,
   type PlanningQuestion,
   type PlanningQuestionAnswer,
+  type PlanningQuestionDocument,
   type PlanningStageQuestions,
 } from './published-language/planning-questions'
 export {

@@ -23,7 +23,10 @@ import type {
 const CLI_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI'
 const CLI_ARGS_VARIABLE = 'FACTORY_STAGE_QUESTION_CLI_ARGS'
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..')
-const REPOSITORY_PATHS: RepositoryPaths = { pathExists: () => true }
+const REPOSITORY_PATHS: RepositoryPaths = {
+  pathExists: () => true,
+  markdownAt: () => undefined,
+}
 const STAGES_WITH_A_STAGE_FILE: readonly PlanningStage[] = [
   'problem-definition',
   'solution-exploration',

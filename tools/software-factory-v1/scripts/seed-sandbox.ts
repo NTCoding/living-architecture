@@ -11,7 +11,10 @@ import type {
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
 import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
 import { createCanonicalPlanningFixtures } from '@software-factory/planning-use-cases'
-import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import {
+  agentPresenceFilePathOf,
+  GitFilesystemPlanningStorageClient,
+} from '@software-factory/planning-use-cases/node'
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
 import {
   RUN_DATABASE_SCHEMA,
@@ -218,6 +221,13 @@ export async function seedSandbox(): Promise<void> {
   await seedSandboxIn(SANDBOX_DIRECTORY)
 }
 
+/** No agent has looked at a new sandbox yet, even when one worked in the sandbox before it. */
+function forgetAgentOf(artifactsDirectory: string): void {
+  rmSync(agentPresenceFilePathOf({ workingDirectory: process.cwd(), artifactsDirectory }), {
+    force: true,
+  })
+}
+
 /**
  * Seeds a sandbox at one directory, holding the epics, the telemetry and the fixture issues the
  * factory reads, and hands back where each of them landed.
@@ -226,6 +236,7 @@ export async function seedSandbox(): Promise<void> {
 export async function seedSandboxIn(sandboxDirectory: string): Promise<SandboxPaths> {
   const paths = sandboxPathsIn(sandboxDirectory)
   rmSync(sandboxDirectory, { recursive: true, force: true })
+  forgetAgentOf(paths.artifactsDirectory)
   mkdirSync(paths.artifactsDirectory, { recursive: true })
   await seedPlanningArtifacts(paths.artifactsDirectory)
   seedTelemetry(paths)

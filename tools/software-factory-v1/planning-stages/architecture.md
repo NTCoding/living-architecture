@@ -79,7 +79,8 @@ Options that have the same components with the same responsibilities count as on
 
 ### The person's choice
 
-- The first follow-up describes the 3 options in one short phrase each. It recommends one with a reason. It also contains the path of the folder with the full designs.
+- The first follow-up describes the 3 options in one short phrase each. It recommends one with a reason.
+- That question comes with the 3 designs as its documents, so that the person can read them on the page. The title of a document is the heading of its option.
 - The document contains the design that the person chose, copied from its file. Keep the code stress test. Only change what the person's answer requires.
 - The other 2 options go under "Rejected options". List the components of each one, then describe the difference in 2 or 3 sentences. The person can still change their mind in a comment, so they have to be able to compare the options on the page.
 

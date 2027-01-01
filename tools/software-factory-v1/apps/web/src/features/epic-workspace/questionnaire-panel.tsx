@@ -5,6 +5,7 @@ import type {
 } from '@software-factory/planning-published-language'
 import { useState, type ReactElement } from 'react'
 import { Button } from '../../design-system/primitives'
+import { QuestionDocuments } from './question-documents'
 import { questionnaireHeadline, type QuestionnaireView } from './questionnaire-view'
 
 const MINIMUM_ANSWER_ROWS = 4
@@ -148,6 +149,9 @@ export function QuestionnairePanel({
                 <h3 className="cad-type-o3-q m-0 mt-2.5 text-[var(--cad-ink)]">
                   {question.question}
                 </h3>
+                {question.documents === undefined ? null : (
+                  <QuestionDocuments documents={question.documents} />
+                )}
                 <AnswerField
                   questionId={question.id}
                   label={question.question}

@@ -2,7 +2,10 @@ import { modelStageWriting, type StageAnswering } from './model-stage-writing'
 import type { StageDraftBriefing, StageWriting } from './stage-writing'
 import type { RepositoryPaths } from './stage-draft-acceptance'
 
-const REPOSITORY_PATHS: RepositoryPaths = { pathExists: () => true }
+const REPOSITORY_PATHS: RepositoryPaths = {
+  pathExists: () => true,
+  markdownAt: () => undefined,
+}
 
 /**
  * An answering that gives one of the two answers a stage takes, so a spec asking it for the other one

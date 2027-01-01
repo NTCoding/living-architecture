@@ -3,6 +3,7 @@ import {
   type PlanningQuestion,
 } from '@software-factory/planning-published-language'
 import { issuePrompt } from './issue-prompt'
+import { questionWithDocumentTexts } from './question-documents'
 import { acceptedStageDraft, type RepositoryPaths } from './stage-draft-acceptance'
 import {
   FOLLOW_UP_QUESTION_COUNT,
@@ -70,9 +71,15 @@ export function modelStageWriting(
 ): StageWriting {
   return {
     openingQuestions: async (briefing) =>
-      openingQuestionsOf(await answering.answerQuestions(stageQuestionPrompt(briefing))),
+      openingQuestionsOf(
+        await answering.answerQuestions(stageQuestionPrompt(briefing)),
+        repositoryPaths,
+      ),
     followUpQuestions: async (briefing) =>
-      followUpQuestionsOf(await answering.answerQuestions(stageFollowUpPrompt(briefing))),
+      followUpQuestionsOf(
+        await answering.answerQuestions(stageFollowUpPrompt(briefing)),
+        repositoryPaths,
+      ),
     stageDraft: async (briefing) =>
       acceptedStageDraft(
         briefing,
@@ -84,41 +91,55 @@ export function modelStageWriting(
   }
 }
 
-function openingQuestionsOf(answer: unknown): readonly PlanningQuestion[] {
-  const questions = readQuestions(answer, OPENING_ROUND)
+function openingQuestionsOf(
+  answer: unknown,
+  repositoryPaths: RepositoryPaths,
+): readonly PlanningQuestion[] {
+  const questions = readQuestions(answer, OPENING_ROUND, repositoryPaths)
   if (questions.length !== OPENING_QUESTION_COUNT) {
     throw new StageQuestionCountNotFour(questions.length)
   }
   return questions
 }
 
-function followUpQuestionsOf(answer: unknown): readonly PlanningQuestion[] {
-  const questions = readQuestions(answer, FOLLOW_UP_ROUND)
+function followUpQuestionsOf(
+  answer: unknown,
+  repositoryPaths: RepositoryPaths,
+): readonly PlanningQuestion[] {
+  const questions = readQuestions(answer, FOLLOW_UP_ROUND, repositoryPaths)
   if (questions.length !== FOLLOW_UP_QUESTION_COUNT) {
     throw new StageFollowUpCountNotTwo(questions.length)
   }
   return questions
 }
 
-function readQuestions(answer: unknown, round: number): readonly PlanningQuestion[] {
+function readQuestions(
+  answer: unknown,
+  round: number,
+  repositoryPaths: RepositoryPaths,
+): readonly PlanningQuestion[] {
   return questionsOfAnswer(answer).map((question, position) =>
-    questionOf(question, position, round),
+    questionOf(candidateOfRound(question, round, repositoryPaths), position),
   )
 }
 
-function questionOf(candidate: unknown, position: number, round: number): PlanningQuestion {
-  const parsed = parsePlanningQuestion(candidateOfRound(candidate, round))
+function questionOf(candidate: unknown, position: number): PlanningQuestion {
+  const parsed = parsePlanningQuestion(candidate)
   if (!parsed.success) {
     throw new UnreadableStageQuestionAnswer(position, parsed.issues)
   }
   return parsed.data
 }
 
-function candidateOfRound(candidate: unknown, round: number): unknown {
+function candidateOfRound(
+  candidate: unknown,
+  round: number,
+  repositoryPaths: RepositoryPaths,
+): unknown {
   if (!isRecord(candidate)) {
     return candidate
   }
-  return { ...candidate, round }
+  return { ...questionWithDocumentTexts(candidate, repositoryPaths), round }
 }
 
 function questionsOfAnswer(answer: unknown): readonly unknown[] {

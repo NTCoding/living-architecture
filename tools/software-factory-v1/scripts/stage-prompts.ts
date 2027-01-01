@@ -120,6 +120,7 @@ function questionAnswerLines(questionCount: number): readonly string[] {
     'Give each question a short kebab-case id of its own.',
     '',
     `Answer with JSON only, in the shape {"questions":[{"id":"...","question":"...","why":"..."}]}, with exactly ${String(questionCount)} questions.`,
+    'When the person has to read something before they can answer, add "documents":[{"title":"...","path":"..."}] to that question. Each path is a Markdown file in this repository. The page opens its text next to the question.',
   ]
 }
 

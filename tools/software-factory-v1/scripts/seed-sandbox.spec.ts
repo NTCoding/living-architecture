@@ -7,6 +7,7 @@ import {
   MastraSqliteClient,
   MastraSqliteTelemetryStorageClient,
 } from '@software-factory/execution-telemetry-use-cases/node'
+import { agentPresenceFilePathOf } from '@software-factory/planning-use-cases/node'
 import {
   MissingSandboxDirectoryValue,
   SANDBOX_DIRECTORY,
@@ -121,6 +122,20 @@ describe('seedSandboxIn', () => {
       'code-review',
       'implementer',
     ])
+  })
+
+  it('removes the record of the agent that worked in an earlier sandbox', async () => {
+    const sandboxDirectory = temporaryDirectory()
+    const presenceFilePath = agentPresenceFilePathOf({
+      workingDirectory: process.cwd(),
+      artifactsDirectory: sandboxPathsIn(sandboxDirectory).artifactsDirectory,
+    })
+    mkdirSync(path.dirname(presenceFilePath), { recursive: true })
+    writeFileSync(presenceFilePath, '{"lastSeenAt":"2026-12-01T09:00:00.000Z"}')
+
+    await seedSandboxIn(sandboxDirectory)
+
+    expect(existsSync(presenceFilePath)).toBe(false)
   })
 
   it('removes an epic that an earlier sandbox left in the directory', async () => {

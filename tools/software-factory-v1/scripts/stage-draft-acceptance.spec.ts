@@ -12,7 +12,10 @@ import {
 import type { StageDraftBriefing } from './stage-writing'
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..')
-const CITES_NOTHING: RepositoryPaths = { pathExists: () => false }
+const CITES_NOTHING: RepositoryPaths = {
+  pathExists: () => false,
+  markdownAt: () => undefined,
+}
 
 const STAGE_RULES = ['# problem-definition', '', '### W1 — Who', 'The people affected.'].join('\n')
 
@@ -86,6 +89,22 @@ describe('repositoryPathsUnder', () => {
   })
 })
 
+describe('repositoryPathsUnder.markdownAt', () => {
+  it('returns the text of a Markdown file in the repository', () => {
+    expect(repositoryPathsUnder(REPOSITORY_ROOT).markdownAt('AGENTS.md')).toContain(
+      '# living-architecture',
+    )
+  })
+
+  it.each([
+    { file: 'a file outside the repository', repositoryPath: '../elsewhere/AGENTS.md' },
+    { file: 'a file that is not Markdown', repositoryPath: 'package.json' },
+    { file: 'a file that does not exist', repositoryPath: 'nobody-wrote-this.md' },
+  ])('returns nothing for $file', ({ repositoryPath }) => {
+    expect(repositoryPathsUnder(REPOSITORY_ROOT).markdownAt(repositoryPath)).toBeUndefined()
+  })
+})
+
 describe('missingCitedPathIn', () => {
   it('returns a missing directory in backticks with the line that cites it', () => {
     const line = 'Deferred work is recorded at `project-memory/ideas/nobody-created-this/` today.'
@@ -119,6 +138,7 @@ describe('missingCitedPathIn', () => {
 
   it('returns undefined when the repository has the cited path', () => {
     const paths: RepositoryPaths = {
+      ...CITES_NOTHING,
       pathExists: (repositoryPath) => repositoryPath === 'docs/architecture/adr/',
     }
 

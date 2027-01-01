@@ -4,10 +4,46 @@ import {
   TWO_FOLLOW_UPS,
 } from './__fixtures__/problem-definition-briefing'
 import { StageFollowUpCountNotTwo, modelStageWriting } from './model-stage-writing'
+import { UnreadableQuestionDocument } from './question-documents'
 import { answeringQuestionsWith, REPOSITORY_PATHS } from './stage-draft-fixtures'
 import { stageFollowUpPrompt, StageWithoutRules } from './stage-prompts'
 
+const DESIGN = { title: 'Option 1', path: '.factory/component-designs/epic-a/option-1.md' }
+
+function followUpsWithDocuments(documents: readonly unknown[]): unknown {
+  const [first, second] = TWO_FOLLOW_UPS.questions
+  return { questions: [{ ...first, documents }, second] }
+}
+
 describe('modelStageWriting.followUpQuestions', () => {
+  it('adds the text of a document to its question', async () => {
+    const [question] = await modelStageWriting(
+      answeringQuestionsWith(followUpsWithDocuments([DESIGN])),
+      {
+        ...REPOSITORY_PATHS,
+        markdownAt: (path) => (path === DESIGN.path ? '# One formatter' : undefined),
+      },
+    ).followUpQuestions(problemDefinitionFollowUpBriefing())
+
+    expect(question?.documents).toStrictEqual([{ title: 'Option 1', markdown: '# One formatter' }])
+  })
+
+  it.each([
+    { document: 'without a readable file', value: DESIGN, markdown: undefined },
+    { document: 'with an empty file', value: DESIGN, markdown: ' ' },
+    { document: 'without a title', value: { path: DESIGN.path }, markdown: '# One formatter' },
+    { document: 'with an empty title', value: { ...DESIGN, title: '' }, markdown: '# One' },
+    { document: 'without a path', value: { title: 'Option 1' }, markdown: '# One formatter' },
+    { document: 'that is only a path', value: DESIGN.path, markdown: '# One formatter' },
+  ])('throws UnreadableQuestionDocument for a document $document', async ({ value, markdown }) => {
+    await expect(
+      modelStageWriting(answeringQuestionsWith(followUpsWithDocuments([value])), {
+        ...REPOSITORY_PATHS,
+        markdownAt: () => markdown,
+      }).followUpQuestions(problemDefinitionFollowUpBriefing()),
+    ).rejects.toThrow(UnreadableQuestionDocument)
+  })
+
   it('sends the model the follow-up prompt of the stage', async () => {
     const askedPrompts: string[] = []
 

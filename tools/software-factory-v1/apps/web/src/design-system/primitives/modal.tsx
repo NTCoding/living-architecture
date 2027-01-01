@@ -4,6 +4,8 @@ import type { ReactElement, ReactNode } from 'react'
 
 /** @riviere-role ui-design-system-primitive */
 export interface ModalProps {
+  /** A wide modal is for reading a whole document. */
+  readonly size?: 'narrow' | 'wide' | undefined
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly title: string
@@ -11,8 +13,14 @@ export interface ModalProps {
   readonly children: ReactNode
 }
 
+const SIZE_CLASSES = {
+  narrow: 'max-w-[480px]',
+  wide: 'max-h-[88vh] max-w-[1040px] overflow-y-auto',
+} as const
+
 /** @riviere-role ui-design-system-primitive */
 export function Modal({
+  size = 'narrow',
   open,
   onOpenChange,
   title,
@@ -23,7 +31,9 @@ export function Modal({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper-card)] p-5 shadow-xl focus:outline-none">
+        <Dialog.Content
+          className={`fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper-card)] p-5 shadow-xl focus:outline-none ${SIZE_CLASSES[size]}`}
+        >
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <Dialog.Title className="font-head text-[17px] font-bold text-[var(--cad-ink)]">

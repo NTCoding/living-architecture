@@ -42,6 +42,7 @@ function draftThatCitesAMissingRecord(): Promise<string> {
   ].join('\n')
   return writingWith(markdown, {
     pathExists: (repositoryPath) => repositoryPath !== CITED_RECORD_THAT_IS_MISSING,
+    markdownAt: () => undefined,
   }).stageDraft(problemDefinitionDraftBriefing())
 }
 
@@ -228,6 +229,7 @@ describe('modelStageWriting.stageDraft', () => {
 
     const draft = await modelStageWriting(answeringDocumentWith(citingDraft), {
       pathExists: (repositoryPath) => repositoryPath === citedRecord,
+      markdownAt: () => undefined,
     }).stageDraft(problemDefinitionDraftBriefing())
 
     expect(draft).toBe(citingDraft)
