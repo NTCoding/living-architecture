@@ -87,13 +87,26 @@ const SPANS_IN_WINDOW_SQL = `
   order by startedAt asc, spanId asc
 `
 
+/** Mastra writes the usage of a whole generation at its end. Until then only its steps have theirs. */
 const AGENT_TOKENS_IN_WINDOW_SQL = `
   select
     agent.name as agentRunName,
     coalesce(
       sum(
-        json_extract(model.attributes, '$.usage.inputTokens')
-        + json_extract(model.attributes, '$.usage.outputTokens')
+        coalesce(
+          json_extract(model.attributes, '$.usage.inputTokens')
+          + json_extract(model.attributes, '$.usage.outputTokens'),
+          (
+            select sum(
+              json_extract(step.attributes, '$.usage.inputTokens')
+              + json_extract(step.attributes, '$.usage.outputTokens')
+            )
+            from mastra_ai_spans step
+            where step.traceId = model.traceId
+              and step.parentSpanId = model.spanId
+              and step.spanType = 'model_step'
+          )
+        )
       ),
       0
     ) as tokensUsed

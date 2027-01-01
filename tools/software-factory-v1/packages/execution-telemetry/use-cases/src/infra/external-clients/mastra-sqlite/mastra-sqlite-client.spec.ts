@@ -180,6 +180,39 @@ describe('MastraSqliteClient', () => {
     ])
   })
 
+  it('counts the tokens of the finished steps while the agent is still working', () => {
+    const sandbox = new SandboxDatabase()
+    const step = (spanId: string, usage?: { inputTokens: number; outputTokens: number }) => ({
+      spanId,
+      parentSpanId: 'a1-model',
+      spanType: 'model_step',
+      name: 'step',
+      attributes: JSON.stringify({ usage }),
+      startedAt: RUN.createdAt,
+    })
+    sandbox.seed(
+      [],
+      [
+        agentSpan('a1', 'implementer', RUN.createdAt, null),
+        {
+          spanId: 'a1-model',
+          parentSpanId: 'a1',
+          spanType: 'model_generation',
+          name: "llm: 'model'",
+          startedAt: RUN.createdAt,
+        },
+        step('a1-step-1', { inputTokens: 100, outputTokens: 20 }),
+        step('a1-step-2', { inputTokens: 200, outputTokens: 30 }),
+        step('a1-step-3'),
+      ],
+      [],
+    )
+
+    expect(sandbox.client.listAgentTokensInWindow(WINDOW)).toStrictEqual([
+      { agentRunName: "agent run: 'implementer'", tokensUsed: 350 },
+    ])
+  })
+
   it('lists a message of a thread with 2 agent runs once', () => {
     const sandbox = new SandboxDatabase()
     sandbox.seed(
