@@ -74,7 +74,7 @@ Investigate every item in the code. Then choose one action for it:
 
 When a person wrote the item, treat it as direction and plan the fix. When you disagree with that person or the direction is unclear, choose "discuss". Never reject it before they answer.
 When the item has a reply that starts with "Confirmed with user:", a person approved that response earlier and wrote something after it. Plan that response again with the later words.
-When a fix does more than the linked issue asks for, describe the extra work and the reason for it in scopeChange. Otherwise scopeChange is null.
+When a fix does more than the linked issue asks for, describe the extra work and the reason for it in scopeChange, in at most 15 words. Otherwise scopeChange is null.
 
 The person reads all of it before they approve it. They know the issue, but not the code and not the words of the reviewers. Tell it the way you would tell a colleague, in plain words:
 - problem: what is wrong, in one sentence of at most 15 words. Do not repeat the place or the number of a rule.
