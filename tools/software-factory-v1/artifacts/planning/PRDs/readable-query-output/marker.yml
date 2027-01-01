@@ -1,0 +1,42 @@
+planningId: readable-query-output
+code: EP-14
+title: Readable query output
+summary: riviere query domains and riviere query entry-points print nothing unless you add --json. They should print something a person can read.
+stage: planning-complete
+archiveState: active
+updatedAt: 2027-01-01T01:04:04.166Z
+githubMilestone: readable-query-output
+githubIssueNumbers:
+  - 605
+  - 606
+documents:
+  problem-definition:
+    file: problem-definition.md
+    title: Problem Definition
+    status: approved
+    updatedAt: 2026-12-31T23:32:09.528Z
+  solution-exploration:
+    file: solution-exploration.md
+    title: Solution Exploration
+    status: approved
+    updatedAt: 2026-12-31T23:41:09.749Z
+  prd:
+    file: prd.md
+    title: Product Requirements Document
+    status: approved
+    updatedAt: 2027-01-01T00:40:52.339Z
+  architecture:
+    file: architecture.md
+    title: Technical Architecture
+    status: approved
+    updatedAt: 2027-01-01T00:41:01.011Z
+  dogfooding:
+    file: dogfooding.md
+    title: Dogfooding Plan
+    status: approved
+    updatedAt: 2027-01-01T00:41:09.447Z
+  delivery:
+    file: delivery.md
+    title: Delivery Plan
+    status: approved
+    updatedAt: 2027-01-01T01:02:35.351Z
