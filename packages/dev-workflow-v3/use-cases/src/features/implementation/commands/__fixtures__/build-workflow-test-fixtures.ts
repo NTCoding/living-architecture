@@ -3,6 +3,7 @@ import { InMemoryStore } from '@mastra/core/storage'
 import { adaptWorkflowToMastra } from '../../adapters/mastra/adapt-workflow'
 import { AddressFeedback } from '../address-feedback'
 import { AnswerFeedback } from '../answer-feedback'
+import { AnswerPerson } from '../answer-person'
 import { BuildWorkflow } from '../build-workflow'
 import type { BuildWorkflowInput } from '../build-workflow'
 import { CloseReviewCycle } from '../close-review-cycle'
@@ -28,6 +29,7 @@ import {
   generated,
   plan,
   pullRequestDraft,
+  understoodAs,
 } from './agent-test-fixtures'
 import { conversation, reviewedCommit } from './conversation-test-fixtures'
 
@@ -84,7 +86,8 @@ export const startInput = {
   thinking: 'low',
   reviewers: ['architecture-review', 'code-review', 'bug-scanner', 'task-check'],
   worktreesDirectory: '/worktrees',
-  approvals: false,
+  planApproval: false,
+  fixApproval: false,
 }
 
 export function reviewInput(overrides: Readonly<Record<string, unknown>> = {}) {
@@ -94,7 +97,7 @@ export function reviewInput(overrides: Readonly<Record<string, unknown>> = {}) {
     model: MODEL,
     thinking: 'low',
     reviewers: ['architecture-review', 'code-review', 'bug-scanner', 'task-check'],
-    approvals: false,
+    fixApproval: false,
     worktreesDirectory: '/worktrees',
     linkedIssues: [{ number: 455, title: 'Add a review cycle', body: 'The problem.' }],
     pullRequestNumber: 549,
@@ -132,8 +135,9 @@ export function resolutionsFor(prompt: string, outcome = 'addressed'): AgentGene
   })
 }
 
-/** A model that does everything it is asked to and approves every change. */
+/** A model that does everything it is asked to, and approves and understands everything. */
 export async function helpfulModel(request: AgentGenerationInput): Promise<AgentGenerationResult> {
+  if (isTalk(request)) return understoodAs('decision', 'I will do that.')
   switch (request.agentId) {
     case 'planner':
       return generated(plan)
@@ -144,6 +148,11 @@ export async function helpfulModel(request: AgentGenerationInput): Promise<Agent
     default:
       return generated({ status: 'APPROVED', findings: [] })
   }
+}
+
+/** Whether the agent talks with the person about what it raised, instead of working. */
+export function isTalk(request: Pick<AgentGenerationInput, 'prompt'>): boolean {
+  return request.prompt.startsWith('<conversation>')
 }
 
 function implementerAnswer(prompt: string): AgentGenerationResult {
@@ -222,6 +231,7 @@ function inputFor(around: World): BuildWorkflowInput {
   const { checkWorkCommitted, commentOnPullRequest, replyToReviewComment } = around
   return {
     ...around,
+    answerPerson: async (request) => await new AnswerPerson(runAgent).execute(request),
     draftPlan: async (request) => await new DraftPlan(runAgent).execute(request),
     implementPlan: async (request) =>
       await new ImplementPlan(runAgent, checkWorkCommitted).execute(request),
@@ -338,7 +348,7 @@ export async function startedOnPullRequest(
       model: MODEL,
       thinking: 'low',
       reviewers: ['architecture-review', 'code-review', 'bug-scanner', 'task-check'],
-      approvals: false,
+      fixApproval: false,
       worktreesDirectory: '/worktrees',
       pullRequestNumber: 549,
       ...input,

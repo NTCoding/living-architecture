@@ -38,7 +38,7 @@ describe('parseExecutionRunSummary', () => {
       status: 'running',
       boardColumn: 'ai-review',
       totalDurationSeconds: 2622,
-      hasAnomaly: true,
+      conversations: [],
       steps: [],
       verdicts: [],
       updatedAt: '2026-11-28T11:30:00.000Z',
@@ -60,7 +60,7 @@ describe('parseExecutionRunSummary', () => {
         status: 'running',
         boardColumn: 'ai-review',
         totalDurationSeconds: 2622,
-        hasAnomaly: false,
+        conversations: [],
         steps: [],
         verdicts: [],
         githubChecks,
@@ -72,8 +72,7 @@ describe('parseExecutionRunSummary', () => {
   it('accepts a suspended run with what it waits for', () => {
     const waitsFor = {
       kind: 'plan',
-      text: '# Plan',
-      replies: ['approve', 'change'],
+      replies: ['approve', 'answer'],
       number: 409,
       runId: 'issue-409-1',
       version: '07b24d77',
@@ -86,13 +85,46 @@ describe('parseExecutionRunSummary', () => {
       waitsFor,
       settings: { model: 'provider/model', observerModel: 'provider/observer', thinking: 'medium' },
       totalDurationSeconds: 60,
-      hasAnomaly: false,
+      conversations: [],
       steps: [],
       verdicts: [],
       updatedAt: '2026-11-28T11:30:00.000Z',
     })
 
     expect(parsed).toMatchObject({ success: true, data: { waitsFor } })
+  })
+
+  it('accepts a run with a conversation, an activity and a worktree', () => {
+    const conversation = {
+      kind: 'problem',
+      title: '3 old files have no stage',
+      raisedBy: 'implementer',
+      context: 'The 3 files were written before stages existed.',
+      request: 'Can I delete these 3 files?',
+      needs: 'I need a yes, or the files that I have to keep.',
+      messages: [{ from: 'person', text: 'Which files?', at: '2026-11-28T11:20:00.000Z' }],
+      resolved: false,
+      number: 1,
+    } as const
+    const details = {
+      conversations: [conversation],
+      activity: { doing: 'Running', subject: 'pnpm nx test' },
+      worktree: '.factory/worktrees/issue-409-1',
+    }
+
+    expect(
+      parseExecutionRunSummary({
+        runId: 'issue-409-1',
+        issueNumber: 409,
+        status: 'suspended',
+        boardColumn: 'implementing',
+        ...details,
+        totalDurationSeconds: 60,
+        steps: [],
+        verdicts: [],
+        updatedAt: '2026-11-28T11:30:00.000Z',
+      }),
+    ).toMatchObject({ success: true, data: details })
   })
 
   it('rejects a run summary with an empty run id', () => {

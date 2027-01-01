@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { helpfulModel, startedRun } from './__fixtures__/build-workflow-test-fixtures'
+import { helpfulModel, isTalk, startedRun } from './__fixtures__/build-workflow-test-fixtures'
 import {
   isReviewer,
   recordedWorld,
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { agentAsks, generated, plan, questionText } from './__fixtures__/agent-test-fixtures'
+import { agentRaises, generated, plan, understoodAs } from './__fixtures__/agent-test-fixtures'
 
 describe('the approval of the plan', () => {
   it('waits for a person after the plan is on the issue', async () => {
     const { written, world } = recordedWorld()
-    const { started } = await startedRun(world, { approvals: true })
+    const { started } = await startedRun(world, { planApproval: true })
 
     expect(started).toStrictEqual(
       suspended('wait-for-plan-approval', {
@@ -23,7 +23,7 @@ describe('the approval of the plan', () => {
   })
 
   it('waits by default', async () => {
-    const { started } = await startedRun({}, { approvals: undefined })
+    const { started } = await startedRun({}, { planApproval: undefined })
 
     expect(started.status).toBe('suspended')
   })
@@ -37,7 +37,7 @@ describe('the approval of the plan', () => {
           return await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { planApproval: true },
     )
 
     const finished = await run.resume({ resumeData: { kind: 'approve' } })
@@ -52,21 +52,24 @@ describe('the approval of the plan', () => {
       {
         ...world,
         generate: async (request) =>
-          request.prompt.includes('Leave the adapter alone.')
+          !isTalk(request) && request.prompt.includes('Leave the adapter alone.')
             ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
             : await helpfulModel(request),
       },
-      { approvals: true },
+      { planApproval: true },
     )
 
     const again = await run.resume({
-      resumeData: { kind: 'change', changes: 'Leave the adapter alone.' },
+      resumeData: { kind: 'answer', answer: 'Leave the adapter alone.' },
     })
 
     expect(again).toStrictEqual(
       suspended('wait-for-plan-approval', {
         plan: '### 1. the smaller thing\n\nDo it.',
-        earlierWords: ['Leave the adapter alone.'],
+        conversations: [
+          expect.objectContaining({ title: 'The plan is ready', resolved: true }),
+          expect.objectContaining({ title: 'The changed plan is ready', resolved: false }),
+        ],
       }),
     )
     expect(written.at(-1)).toContain('### 1. the smaller thing')
@@ -78,14 +81,14 @@ describe('the approval of the plan', () => {
       {
         generate: async (request) => {
           if (request.agentId === 'implementer') prompts.push(request.prompt)
-          return request.prompt.includes('Leave the adapter alone.')
+          return !isTalk(request) && request.prompt.includes('Leave the adapter alone.')
             ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
             : await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { planApproval: true },
     )
-    await run.resume({ resumeData: { kind: 'change', changes: 'Leave the adapter alone.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Leave the adapter alone.' } })
 
     await run.resume({ resumeData: { kind: 'approve' } })
 
@@ -101,19 +104,46 @@ describe('the approval of the plan', () => {
           return await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { planApproval: true },
     )
-    await run.resume({ resumeData: { kind: 'change', changes: 'Leave the adapter alone.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Leave the adapter alone.' } })
 
     await run.resume({ resumeData: { kind: 'approve' } })
 
     expect(reviews[0]).toMatch(
-      /<decision>\nA person said about the plan: Leave the adapter alone\.\n<\/decision>\n<decision>\nA person approved this plan:\n### 1\./,
+      /<decision>\nThis was said about the plan:\n[^]*Person: Leave the adapter alone\.\n[^]*<\/decision>\n<decision>\nA person approved this plan:\n### 1\./,
     )
   })
 
+  it('answers a question about the plan without writing it again', async () => {
+    const { written, world } = recordedWorld()
+    const { run } = await startedRun(
+      {
+        ...world,
+        generate: async (request) =>
+          isTalk(request)
+            ? understoodAs('question', 'It is the shared one.')
+            : await helpfulModel(request),
+      },
+      { planApproval: true },
+    )
+
+    const again = await run.resume({
+      resumeData: { kind: 'answer', answer: 'Which adapter is it?' },
+    })
+
+    expect(again).toStrictEqual(
+      suspended('wait-for-plan-approval', {
+        kind: 'plan',
+        replies: ['approve', 'answer'],
+        conversations: [expect.objectContaining({ title: 'The plan is ready', resolved: false })],
+      }),
+    )
+    expect(written).toHaveLength(1)
+  })
+
   it('keeps waiting when the reply does not fit', async () => {
-    const { run } = await startedRun({}, { approvals: true })
+    const { run } = await startedRun({}, { planApproval: true })
 
     const again = await run.resume({ resumeData: { kind: 'continue' } })
 
@@ -124,19 +154,23 @@ describe('the approval of the plan', () => {
     const { run } = await startedRun(
       {
         generate: async (request) =>
-          request.prompt.includes('Use the port.')
-            ? agentAsks('Which port?')
+          !isTalk(request) && request.prompt.includes('Use the port.')
+            ? agentRaises('Which port?')
             : await helpfulModel(request),
       },
-      { approvals: true },
+      { planApproval: true },
     )
 
-    const asked = await run.resume({ resumeData: { kind: 'change', changes: 'Use the port.' } })
+    const asked = await run.resume({ resumeData: { kind: 'answer', answer: 'Use the port.' } })
 
     expect(asked).toStrictEqual(
       suspended('wait-for-plan-approval', {
         kind: 'question',
-        question: questionText('Which port?'),
+        plan: '### 1. do the thing\n\nChange the thing, then run its checks.',
+        conversations: [
+          expect.objectContaining({ title: 'The plan is ready', resolved: true }),
+          expect.objectContaining({ title: 'Which port?', resolved: false }),
+        ],
       }),
     )
   })
@@ -146,18 +180,19 @@ describe('the approval of the plan', () => {
     const { run } = await startedRun(
       {
         generate: async (request) => {
+          if (isTalk(request)) return await helpfulModel(request)
           prompts.push(request.prompt)
-          return prompts.length === 2 ? agentAsks('Which port?') : await helpfulModel(request)
+          return prompts.length === 2 ? agentRaises('Which port?') : await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { planApproval: true },
     )
-    await run.resume({ resumeData: { kind: 'change', changes: 'Use the port.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Use the port.' } })
 
     const again = await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-    expect(prompts[2]).toContain(
-      `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
+    expect(prompts[2]).toMatch(
+      /Person: Use the port\.[^]*Which port\?[^]*Person: The existing one\./,
     )
     expect(again).toStrictEqual(suspended('wait-for-plan-approval', { kind: 'plan' }))
   })
@@ -167,22 +202,23 @@ describe('the approval of the plan', () => {
     const { run } = await startedRun(
       {
         generate: async (request) => {
+          if (isTalk(request)) return await helpfulModel(request)
           prompts.push(request.prompt)
-          if (prompts.length === 3) return agentAsks('Which port?')
+          if (prompts.length === 3) return agentRaises('Which port?')
           return prompts.length === 2
             ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
             : await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { planApproval: true },
     )
-    await run.resume({ resumeData: { kind: 'change', changes: 'Do less.' } })
-    await run.resume({ resumeData: { kind: 'change', changes: 'Use a port.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Do less.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Use a port.' } })
 
     await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
     expect(prompts[3]).toMatch(
-      /<plan>\n### 1\. the smaller thing[^]*Do less\.[^]*Use a port\.[^]*Answer: The existing one\./,
+      /<plan>\n### 1\. the smaller thing[^]*Do less\.[^]*Use a port\.[^]*Person: The existing one\./,
     )
   })
 
@@ -199,7 +235,7 @@ describe('the approval of the plan', () => {
           return { number: 549, url: 'https://github.test/pull/549' }
         },
       },
-      { approvals: true },
+      { planApproval: true },
     )
 
     await run.resume({ resumeData: { kind: 'approve' } })

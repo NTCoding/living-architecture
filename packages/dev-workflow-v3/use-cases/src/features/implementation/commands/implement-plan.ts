@@ -11,18 +11,16 @@ const ROUNDS = 3
 const TIME_BUDGET_MS = 60 * 60 * 1000
 
 const IMPLEMENTATION_SCHEMA = z.object({
-  outcome: z.enum(['complete', 'blocked']),
-  blockedReason: z.string().nullable(),
+  outcome: z.literal('complete'),
   allWorkCommitted: z.boolean(),
 })
 
 /** @riviere-role command-use-case-result-value */
 export interface PersonAnswer {
-  readonly question: string | null
-  /** Null when the person only told the run to carry on. */
-  readonly words: string | null
-  /** What the person said before, oldest first. */
-  readonly earlierWords: readonly string[]
+  /** What the person and the agents said, oldest first. */
+  readonly words: readonly string[]
+  /** Whether the agent stopped before its work was done. */
+  readonly wasStopped: boolean
 }
 
 /** @riviere-role command-use-case-input */
@@ -57,14 +55,6 @@ type CheckWorkCommitted = (request: {
   readonly changedFiles: readonly string[]
 }>
 
-/** @riviere-role domain-error */
-class BlockedWithoutReason extends Error {
-  constructor() {
-    super('The implementer is blocked without a reason.')
-    this.name = 'BlockedWithoutReason'
-  }
-}
-
 /** @riviere-role command-use-case */
 export class ImplementPlan {
   constructor(
@@ -98,7 +88,6 @@ export class ImplementPlan {
         timeBudgetMs: Math.max(deadline - Date.now(), 1),
       })
       if (round.kind === 'waiting') return { outcome: round }
-      if (round.answer.outcome === 'blocked') return blocked(round.answer.blockedReason)
       const committed = await this.checkWorkCommitted({
         worktreePath: input.worktreePath,
         from: null,
@@ -120,22 +109,17 @@ export class ImplementPlan {
   }
 }
 
-function blocked(reason: string | null): ImplementPlanResult {
-  if (reason === null) throw new BlockedWithoutReason()
-  return {
-    outcome: {
-      kind: 'waiting',
-      request: PersonRequest.parse({ kind: 'question', question: reason }).toJSON(),
-    },
-  }
-}
-
 function unfinished(work: CommittedWork): ImplementPlanResult {
-  const reason = `The implementer said the work was complete, but the worktree disagrees.\n${work.report()}`
   return {
     outcome: {
       kind: 'waiting',
-      request: PersonRequest.parse({ kind: 'stopped', reason }).toJSON(),
+      request: PersonRequest.fromStop({
+        raisedBy: 'implementer',
+        title: 'My work is not committed',
+        context: `I said that the work is complete, but the worktree disagrees.\n\n${work.report()}`,
+        request: 'Can I try again?',
+        needs: 'Continue, or tell me what to do differently.',
+      }).toJSON(),
     },
   }
 }
@@ -159,8 +143,7 @@ function implementationPrompt(input: ImplementPlanInput, workBefore: readonly st
     input.plan,
     '',
     'Your response:',
-    '- outcome: "complete" when the plan is done, or "blocked" when it is not.',
-    '- blockedReason: when outcome is "blocked", explain to a person who has not read the code what you were doing, what stops you, which options there are with what each one leads to, and which one you recommend. Otherwise null.',
+    '- outcome: "complete". When you cannot complete the plan, raise the reason with the ask-user tool instead.',
     '- allWorkCommitted: true when you have committed your work.',
     '',
     ...workBefore,
@@ -170,15 +153,8 @@ function implementationPrompt(input: ImplementPlanInput, workBefore: readonly st
 
 function answerPrompt(answer: PersonAnswer | null): readonly string[] {
   if (answer === null) return []
-  const earlier = PersonWords.from(answer.earlierWords).reminder()
-  if (answer.words === null) {
-    return [...earlier, 'You stopped before you finished. Carry on.']
-  }
   return [
-    ...earlier,
-    ...(answer.question === null ? [] : ['<question>', answer.question, '</question>', '']),
-    '<answer>',
-    answer.words,
-    '</answer>',
+    ...PersonWords.from(answer.words).reminder(),
+    ...(answer.wasStopped ? ['You stopped before you finished. Carry on.'] : []),
   ]
 }

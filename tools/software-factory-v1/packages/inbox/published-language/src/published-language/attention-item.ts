@@ -7,7 +7,6 @@ import type {
 export const ATTENTION_ITEM_KINDS = [
   'execution-suspended',
   'execution-failed',
-  'execution-anomaly',
   'prd-agent-reply',
   'stage-approval-ready',
   'change-request-ready-for-review',
@@ -45,7 +44,6 @@ export interface ExecutionSuspendedAttentionItem {
   readonly deepLink: AttentionDeepLink
   readonly epicSlug?: string | undefined
   readonly timestamp: string
-  readonly unread: boolean
   readonly runId: string
   readonly issueNumber: number
 }
@@ -60,28 +58,14 @@ export interface ExecutionFailedAttentionItem {
   readonly deepLink: AttentionDeepLink
   readonly epicSlug?: string | undefined
   readonly timestamp: string
-  readonly unread: boolean
   readonly runId: string
   readonly issueNumber: number
 }
 
-/** @riviere-role published-language-data-structure */
-export interface ExecutionAnomalyAttentionItem {
-  readonly id: string
-  readonly kind: 'execution-anomaly'
-  readonly urgencyRank: 2
-  readonly title: string
-  readonly subtitle: string
-  readonly deepLink: AttentionDeepLink
-  readonly epicSlug?: string | undefined
-  readonly timestamp: string
-  readonly unread: boolean
-  readonly runId: string
-  readonly issueNumber: number
-  readonly anomalySummary: string
-}
-
-/** @riviere-role published-language-data-structure */
+/**
+ * Everything that the agent wrote in an epic for the person. An epic has at most one.
+ * @riviere-role published-language-data-structure
+ */
 export interface PrdAgentReplyAttentionItem {
   readonly id: string
   readonly kind: 'prd-agent-reply'
@@ -91,10 +75,6 @@ export interface PrdAgentReplyAttentionItem {
   readonly deepLink: AttentionDeepLink
   readonly epicSlug: string
   readonly timestamp: string
-  readonly unread: boolean
-  readonly docType: PlanningDocumentType
-  readonly threadId?: string | undefined
-  readonly editNoticeId?: string | undefined
 }
 
 /** @riviere-role published-language-data-structure */
@@ -107,7 +87,6 @@ export interface StageApprovalReadyAttentionItem {
   readonly deepLink: AttentionDeepLink
   readonly epicSlug: string
   readonly timestamp: string
-  readonly unread: boolean
   readonly stage: PlanningStage
 }
 
@@ -119,9 +98,8 @@ export interface ChangeRequestReadyAttentionItem {
   readonly title: string
   readonly subtitle: string
   readonly deepLink: AttentionDeepLink
-  readonly epicSlug: string
+  readonly epicSlug?: string | undefined
   readonly timestamp: string
-  readonly unread: boolean
   readonly prNumber: number
   readonly prUrl: string
 }
@@ -130,7 +108,6 @@ export interface ChangeRequestReadyAttentionItem {
 export type AttentionItem =
   | ExecutionSuspendedAttentionItem
   | ExecutionFailedAttentionItem
-  | ExecutionAnomalyAttentionItem
   | PrdAgentReplyAttentionItem
   | StageApprovalReadyAttentionItem
   | ChangeRequestReadyAttentionItem

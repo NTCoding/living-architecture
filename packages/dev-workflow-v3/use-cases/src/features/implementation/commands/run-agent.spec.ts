@@ -2,12 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { RunAgent } from './run-agent'
 import type { AgentGenerationInput, AgentGenerationResult } from './run-agent'
-import {
-  agentAsks,
-  generated,
-  questionText,
-  stoppedBecause,
-} from './__fixtures__/agent-test-fixtures'
+import { agentRaises, generated, raised, stoppedBecause } from './__fixtures__/agent-test-fixtures'
 
 const work = {
   agentId: 'planner',
@@ -68,40 +63,40 @@ describe('RunAgent', () => {
     expect(request?.threadId).toBe('issue-455-planner')
   })
 
-  it('waits for an answer when the agent asks a question', async () => {
-    expect(await resultOf(agentAsks('Which port?'))).toStrictEqual({
+  it('waits for the person with everything that the agent raised', async () => {
+    expect(await resultOf(agentRaises('Which port?', 'Which unit?'))).toStrictEqual({
       outcome: {
         kind: 'waiting',
         request: expect.objectContaining({
           kind: 'question',
-          question: questionText('Which port?'),
+          conversations: [
+            expect.objectContaining({ ...raised('Which port?'), raisedBy: 'planner' }),
+            expect.objectContaining({ ...raised('Which unit?'), raisedBy: 'planner' }),
+          ],
         }),
       },
     })
   })
 
-  it.each([null, 'text', {}, { question: 7 }])(
-    'waits with a general question when the agent asks with %j',
+  it.each([null, 'text', {}, { conversations: [] }])(
+    'fails when the agent waits without saying what for: %j',
     async (payload) => {
-      expect(await resultOf(stoppedBecause('suspended', payload))).toStrictEqual({
-        outcome: {
-          kind: 'waiting',
-          request: expect.objectContaining({ question: 'The agent is waiting for an answer.' }),
-        },
-      })
+      await expect(resultOf(stoppedBecause('suspended', payload))).rejects.toThrow(
+        'The planner stopped without saying what it needs from a person.',
+      )
     },
   )
 
   it.each([
-    ['aborted', 'The planner ran out of time.'],
-    ['tool-calls', 'The planner used all its steps without finishing.'],
-  ])('waits for the person when the generation ends as %s', async (finishReason, reason) => {
+    ['aborted', 'I ran out of time'],
+    ['tool-calls', 'I used all my steps'],
+  ])('waits for the person when the generation ends as %s', async (finishReason, title) => {
     expect(await resultOf(stoppedBecause(finishReason))).toStrictEqual({
       outcome: {
         kind: 'waiting',
         request: expect.objectContaining({
           kind: 'stopped',
-          reason: expect.stringContaining(reason),
+          conversations: [expect.objectContaining({ title, raisedBy: 'planner' })],
         }),
       },
     })

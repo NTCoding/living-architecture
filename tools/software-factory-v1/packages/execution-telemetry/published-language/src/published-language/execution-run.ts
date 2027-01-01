@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  CONVERSATION_KINDS,
+  CONVERSATION_SPEAKERS,
+  type AgentConversation,
+} from './agent-conversation'
 import { EXECUTION_STEP_NAMES, EXECUTION_STEP_STATUSES, type StepTiming } from './execution-step'
 import { GITHUB_CHECKS_STATUSES, type GithubChecks } from './github-checks'
 import { REVIEWER_NAMES, REVIEWER_VERDICT_STATUSES, type ReviewerVerdict } from './reviewer-verdict'
@@ -28,6 +33,16 @@ export const EXECUTION_BOARD_COLUMNS = [
 /** @riviere-role published-language-enumeration-type */
 export type ExecutionBoardColumn = (typeof EXECUTION_BOARD_COLUMNS)[number]
 
+/**
+ * What a run does at the moment, such as the command that its agent runs.
+ * @riviere-role published-language-data-structure
+ */
+export interface RunActivity {
+  readonly doing: string
+  /** The command, the file or the words that it is about. */
+  readonly subject?: string | undefined
+}
+
 /** @riviere-role published-language-schema */
 export interface ExecutionRunSummary {
   readonly runId: string
@@ -42,10 +57,14 @@ export interface ExecutionRunSummary {
   /** A closed issue needs no more work, whatever state its run stopped in. */
   readonly issueClosed?: boolean | undefined
   readonly totalDurationSeconds: number
-  readonly hasAnomaly: boolean
-  readonly anomalySummary?: string | undefined
   /** Only a suspended run has it. A run of an older factory can be suspended without it. */
   readonly waitsFor?: RunWait | undefined
+  /** Everything that the agents raised, with the unresolved conversations first. */
+  readonly conversations: readonly AgentConversation[]
+  /** Only a run that works has it. */
+  readonly activity?: RunActivity | undefined
+  /** The folder that the agents work in. */
+  readonly worktree?: string | undefined
   /** Only a failed run has it. */
   readonly failureReason?: string | undefined
   readonly settings?: RunSettings | undefined
@@ -68,18 +87,36 @@ const executionRunSummarySchema = z.object({
   issueUrl: z.string().optional(),
   issueClosed: z.boolean().optional(),
   totalDurationSeconds: z.number().nonnegative(),
-  hasAnomaly: z.boolean(),
-  anomalySummary: z.string().optional(),
   waitsFor: z
     .object({
       kind: z.enum(RUN_WAIT_KINDS),
-      text: z.string().min(1),
       replies: z.array(z.enum(RUN_REPLY_KINDS)).min(1),
       number: z.number().int().positive(),
       runId: z.string().min(1),
       version: z.string().min(1).optional(),
     })
     .optional(),
+  conversations: z.array(
+    z.object({
+      kind: z.enum(CONVERSATION_KINDS),
+      title: z.string().min(1),
+      raisedBy: z.string().min(1),
+      context: z.string().min(1),
+      request: z.string().min(1),
+      needs: z.string().min(1),
+      messages: z.array(
+        z.object({
+          from: z.enum(CONVERSATION_SPEAKERS),
+          text: z.string().min(1),
+          at: z.string().min(1),
+        }),
+      ),
+      resolved: z.boolean(),
+      number: z.number().int().positive().optional(),
+    }),
+  ),
+  activity: z.object({ doing: z.string().min(1), subject: z.string().optional() }).optional(),
+  worktree: z.string().min(1).optional(),
   failureReason: z.string().optional(),
   settings: z
     .object({
@@ -93,8 +130,9 @@ const executionRunSummarySchema = z.object({
       step: z.enum(EXECUTION_STEP_NAMES),
       label: z.string().min(1),
       durationSeconds: z.number().nonnegative(),
-      isAnomaly: z.boolean(),
       status: z.enum(EXECUTION_STEP_STATUSES),
+      findings: z.number().int().nonnegative().optional(),
+      fixed: z.number().int().nonnegative().optional(),
     }),
   ),
   verdicts: z.array(

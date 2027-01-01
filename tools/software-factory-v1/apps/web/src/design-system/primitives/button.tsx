@@ -30,6 +30,10 @@ const SIZE_CLASSES: Readonly<Record<ButtonSize, string>> = {
   md: 'h-[30px] px-3 text-[12px]',
 }
 
+function buttonClasses(variant: ButtonVariant, size: ButtonSize): string {
+  return `inline-flex items-center gap-1.5 rounded-cad border font-semibold whitespace-nowrap ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]}`
+}
+
 /** @riviere-role ui-design-system-primitive */
 export function Button(props: Readonly<ButtonProps>): ReactElement {
   const { variant = 'secondary', size = 'md', type = 'button', children, disabled, ...rest } = props
@@ -38,10 +42,38 @@ export function Button(props: Readonly<ButtonProps>): ReactElement {
     <button
       type={type}
       disabled={disabled}
-      className={`inline-flex items-center gap-1.5 rounded-cad border font-semibold whitespace-nowrap ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${disabledClasses}`}
+      className={`${buttonClasses(variant, size)} ${disabledClasses}`}
       {...rest}
     >
       {children}
     </button>
+  )
+}
+
+/** @riviere-role ui-design-system-primitive */
+export interface ButtonLinkProps {
+  readonly href: string
+  readonly variant?: ButtonVariant | undefined
+  readonly children: ReactNode
+}
+
+/**
+ * A link to another site that looks like a button, because it is the next thing to do.
+ * @riviere-role ui-design-system-primitive
+ */
+export function ButtonLink({
+  href,
+  variant = 'secondary',
+  children,
+}: Readonly<ButtonLinkProps>): ReactElement {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={`${buttonClasses(variant, 'md')} no-underline`}
+    >
+      {children}
+    </a>
   )
 }

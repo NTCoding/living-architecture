@@ -52,11 +52,21 @@ function createLoader(sources: Partial<TicketsToBuildSources>): TicketsToBuildLo
 
 describe('TicketsToBuildLoader', () => {
   it('loads the plan of an epic with its deliverables', async () => {
-    const deliverables = [{ code: 'D1.1', issueNumber: 501, dependsOn: [] }]
+    const deliverables = [
+      { code: 'D1.1', title: 'Load the workflow', issueNumber: 501, dependsOn: [] },
+    ]
     const loader = createLoader({ listDeliverables: async () => deliverables })
 
     expect(await loader.load()).toStrictEqual({
-      deliveryPlans: [{ epicSlug: 'phase-13', issueNumbers: [501], deliverables }],
+      deliveryPlans: [
+        {
+          epicSlug: 'phase-13',
+          epicCode: 'EP-13',
+          epicTitle: 'Phase 13',
+          issueNumbers: [501],
+          deliverables,
+        },
+      ],
       openTickets: [],
       changeRequests: [],
     })
@@ -94,8 +104,8 @@ describe('TicketsToBuildLoader', () => {
         { ...EPIC, slug: 'phase-14', githubIssueNumbers: [601] },
       ],
       listDeliverables: async () => [
-        { code: 'D1.1', issueNumber: 502, dependsOn: [] },
-        { code: 'D1.2', dependsOn: [] },
+        { code: 'D1.1', title: 'Load the workflow', issueNumber: 502, dependsOn: [] },
+        { code: 'D1.2', title: 'Write the log', dependsOn: [] },
       ],
       listOpenTickets: async () => [501, 502, 601, 700].map((number) => openTicket(number)),
       listChangeRequestsForTickets,

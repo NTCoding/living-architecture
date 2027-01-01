@@ -27,4 +27,24 @@ describe('Modal', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it.each([
+    { field: 'closes', props: {}, calls: 1 },
+    { field: 'stays open', props: { 'data-owns-escape': '' }, calls: 0 },
+  ])('$field after Escape in a field with $props', async ({ props, calls }) => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    render(
+      <Modal open title="Confirm Action" onOpenChange={onOpenChange}>
+        <div {...props}>
+          <input aria-label="Model" />
+        </div>
+      </Modal>,
+    )
+
+    await user.click(screen.getByLabelText('Model'))
+    await user.keyboard('{Escape}')
+
+    expect(onOpenChange).toHaveBeenCalledTimes(calls)
+  })
 })

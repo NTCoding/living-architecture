@@ -7,7 +7,7 @@ interface AddressFeedbackOptions {
   readonly model: string
   readonly observerModel: string
   readonly thinking: string
-  readonly approvals: boolean
+  readonly fixApproval: boolean
   readonly input: boolean
 }
 
@@ -28,7 +28,7 @@ export function createAddressFeedbackCommand(
     .requiredOption('--model <model>', 'the model that the implementer uses')
     .requiredOption('--observer-model <model>', 'the model that observes the memory of the agents')
     .requiredOption('--thinking <level>', 'off, low, medium or high')
-    .option('--no-approvals', 'run straight through without your approval of the responses')
+    .option('--no-fix-approval', 'fix the findings without your approval')
     .option('--no-input', 'never wait for an answer in this terminal')
     .action(async (pullRequest: string, options: AddressFeedbackOptions) => {
       const run = await dependencies.startRun.execute({
@@ -38,7 +38,7 @@ export function createAddressFeedbackCommand(
         observerModel: options.observerModel,
         thinking: options.thinking,
         reviewers: undefined,
-        approvals: options.approvals,
+        approvals: { plan: false, fixes: options.fixApproval },
         interactive: options.input,
       })
       dependencies.writeTextOutput(dependencies.formatFollowedRun(run))

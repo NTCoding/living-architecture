@@ -3,11 +3,9 @@ name: Pull request architecture review
 on:
   pull_request:
     types: [opened, reopened, synchronize]
-  pull_request_target:
-    types: [opened, reopened, synchronize]
 
 concurrency:
-  group: pr-architecture-review-${{ github.event_name }}-${{ github.event.pull_request.number }}
+  group: pr-architecture-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -16,9 +14,7 @@ permissions:
 
 jobs:
   update-comment:
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository)
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Check out trusted reporter

@@ -9,6 +9,8 @@ export interface TicketsToBuildSourceSnapshot {
   /** The plans of the epics that are ready to build, with the epic planned first at the start. */
   readonly deliveryPlans: readonly {
     readonly epicSlug: string
+    readonly epicCode: string
+    readonly epicTitle: string
     readonly issueNumbers: readonly number[]
     readonly deliverables: readonly BoardDeliverable[]
   }[]

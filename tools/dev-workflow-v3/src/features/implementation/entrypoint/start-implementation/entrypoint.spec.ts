@@ -14,7 +14,7 @@ async function started(...options: readonly string[]) {
 }
 
 describe('start-implementation', () => {
-  it('waits for approvals unless told otherwise', async () => {
+  it('asks for both approvals unless told otherwise', async () => {
     const { execute } = await started()
 
     expect(execute).toHaveBeenCalledWith({
@@ -24,15 +24,18 @@ describe('start-implementation', () => {
       observerModel: 'zai/glm-5.3-flash',
       thinking: 'low',
       reviewers: undefined,
-      approvals: true,
+      approvals: { plan: true, fixes: true },
       interactive: true,
     })
   })
 
-  it('runs straight through with --no-approvals', async () => {
-    const { execute } = await started('--no-approvals')
+  it.each([
+    ['--no-plan-approval', { plan: false, fixes: true }],
+    ['--no-fix-approval', { plan: true, fixes: false }],
+  ])('leaves an approval out with %s', async (option, approvals) => {
+    const { execute } = await started(option)
 
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ approvals: false }))
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ approvals }))
   })
 
   it('never asks in the terminal with --no-input', async () => {

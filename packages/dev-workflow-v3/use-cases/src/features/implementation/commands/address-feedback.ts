@@ -106,11 +106,16 @@ export class AddressFeedback {
       const left = [work.report(), missingReport(missing)].join('\n')
       progress.roundsLeft -= 1
       if (progress.roundsLeft === 0) {
-        const reason = `The implementer did not finish the feedback.\n${left}`
         return {
           outcome: {
             kind: 'waiting',
-            request: PersonRequest.parse({ kind: 'stopped', reason }).toJSON(),
+            request: PersonRequest.fromStop({
+              raisedBy: 'implementer',
+              title: 'Some findings are not finished',
+              context: left,
+              request: 'Can I try again?',
+              needs: 'Continue, or tell me what to do differently.',
+            }).toJSON(),
           },
         }
       }
@@ -175,14 +180,8 @@ function approvedPrompt(input: AddressFeedbackInput): readonly string[] {
 
 function answerPrompt(answer: PersonAnswer | null): readonly string[] {
   if (answer === null) return []
-  const earlier = PersonWords.from(answer.earlierWords).reminder()
-  if (answer.words === null) {
-    return [...earlier, 'You stopped before you finished. Carry on.', '']
-  }
   return [
-    ...earlier,
-    ...(answer.question === null ? [] : [`You asked: ${answer.question}`]),
-    `The person answered: ${answer.words}`,
-    '',
+    ...PersonWords.from(answer.words).reminder(),
+    ...(answer.wasStopped ? ['You stopped before you finished. Carry on.', ''] : []),
   ]
 }

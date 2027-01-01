@@ -22,7 +22,7 @@ const REQUEST = {
   work: 'build-issue',
   number: 503,
   settings: { model: 'demo/model', observerModel: 'demo/observer', thinking: 'medium' },
-  approvals: true,
+  approvals: { plan: true, fixes: true },
 }
 
 const SEEN = { number: 503, runId: 'issue-503', version: '07b24d77' }
@@ -53,24 +53,36 @@ function post(factory: FactoryFixture, address: string, body: unknown): Promise<
 
 describe('POST /api/runs', () => {
   it.each([
-    { work: 'build-issue', approvals: true, command: 'start-implementation', extra: [] },
+    { work: 'build-issue', skipped: [], command: 'start-implementation', options: [] },
     {
       work: 'build-issue',
-      approvals: false,
+      skipped: ['plan', 'fixes'],
       command: 'start-implementation',
-      extra: ['--no-approvals'],
+      options: ['--no-plan-approval', '--no-fix-approval'],
     },
-    { work: 'review-pull-request', approvals: false, command: 'review-pull-request', extra: [] },
+    {
+      work: 'build-issue',
+      skipped: ['plan'],
+      command: 'start-implementation',
+      options: ['--no-plan-approval'],
+    },
+    {
+      work: 'review-pull-request',
+      skipped: ['plan', 'fixes'],
+      command: 'review-pull-request',
+      options: [],
+    },
     {
       work: 'address-feedback',
-      approvals: false,
+      skipped: ['plan', 'fixes'],
       command: 'address-feedback',
-      extra: ['--no-approvals'],
+      options: ['--no-fix-approval'],
     },
   ])(
-    'runs $command $extra for $work with approvals $approvals',
-    async ({ work, approvals, command, extra }) => {
+    'runs $command with $options for $work without the approvals $skipped',
+    async ({ work, skipped, command, options }) => {
       const factory = await factoryThatBuilds()
+      const approvals = { plan: !skipped.includes('plan'), fixes: !skipped.includes('fixes') }
 
       const response = await post(factory, '/api/runs', { ...REQUEST, work, approvals })
 
@@ -82,7 +94,7 @@ describe('POST /api/runs', () => {
           '--model=demo/model',
           '--observer-model=demo/observer',
           '--thinking=medium',
-          ...extra,
+          ...options,
           '--no-input',
         ],
       ])
@@ -166,8 +178,11 @@ describe('POST /api/runs/replies', () => {
 
   it.each([
     { reply: { kind: 'approve' }, args: ['--approve'] },
-    { reply: { kind: 'change', text: '- Use SHA-256.' }, args: ['--changes=- Use SHA-256.'] },
-    { reply: { kind: 'answer', text: 'Yes.\nBoth.' }, args: ['--answer=Yes.\nBoth.'] },
+    {
+      reply: { kind: 'answer', text: '- Yes.\nBoth.', conversation: 2 },
+      args: ['--answer=- Yes.\nBoth.', '--conversation=2'],
+    },
+    { reply: { kind: 'skip' }, args: ['--skip'] },
     { reply: { kind: 'continue' }, args: [] },
   ])('passes on the reply $reply.kind', async ({ reply, args }) => {
     const factory = await factoryThatBuilds()
@@ -192,9 +207,11 @@ describe('POST /api/runs/replies', () => {
     expect(response.status).toBe(409)
   })
 
-  it('refuses an answer without text', async () => {
+  it.each([
+    { kind: 'answer', text: ' ', conversation: 1 },
+    { kind: 'answer', text: 'Yes.' },
+  ])('refuses the incomplete answer %j', async (reply) => {
     const factory = await openFactoryFixture()
-    const reply = { kind: 'answer', text: ' ' }
 
     expect((await post(factory, '/api/runs/replies', { seen: SEEN, reply })).status).toBe(400)
   })
@@ -204,5 +221,28 @@ describe('POST /api/runs/replies', () => {
     const reply = { kind: 'approve' }
 
     expect((await post(factory, '/api/runs/replies', { seen: SEEN, reply })).status).toBe(409)
+  })
+})
+
+describe('GET /api/models', () => {
+  it('lists the models of the factory and asks the command only once', async () => {
+    const factory = await factoryThatBuilds()
+
+    await factory.running.app.request('/api/models')
+    const response = await factory.running.app.request('/api/models')
+
+    expect(await response.json()).toStrictEqual({ models: ['demo/model', 'demo/observer'] })
+    expect(factory.recordedCommands()).toStrictEqual([['models']])
+  })
+
+  it('answers with the reason when the factory has no command that builds', async () => {
+    const factory = await openFactoryFixture()
+
+    const response = await factory.running.app.request('/api/models')
+
+    expect(response.status).toBe(409)
+    expect((await parseJsonBody(errorSchema, response)).error.message).toBe(
+      'This factory was started without a command that builds tickets.',
+    )
   })
 })

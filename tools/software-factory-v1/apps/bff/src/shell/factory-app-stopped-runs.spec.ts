@@ -19,7 +19,7 @@ function recordRunningRun(databasePath: string): void {
     );
     create table mastra_ai_spans (
       spanId text, parentSpanId text, traceId text, runId text, spanType text, name text,
-      startedAt text, endedAt text, threadId text, entityName text, attributes text
+      startedAt text, endedAt text, threadId text, entityName text, attributes text, input text
     );
     create table mastra_messages (
       id text, thread_id text, content text, role text, type text, createdAt text

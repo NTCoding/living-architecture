@@ -8,6 +8,7 @@ import {
   parseRunSpansAndTokens,
   parseRunToolCalls,
   parseRunTranscripts,
+  parseUsableModels,
 } from '@software-factory/execution-telemetry-published-language'
 import type { InboxSnapshot } from '@software-factory/inbox-published-language'
 import { parseInboxSnapshot } from '@software-factory/inbox-published-language'
@@ -213,6 +214,10 @@ export class HttpSseFactoryClient implements FactoryClient {
         ? `/api/runs/${runId}/transcripts`
         : `/api/runs/${runId}/transcripts?agentId=${encodeURIComponent(agentId)}`
     return unwrap(parseRunTranscripts(await this.readJson(path)), 'transcripts')
+  }
+
+  async listModels() {
+    return unwrap(parseUsableModels(await this.readJson('/api/models')), 'models').models
   }
 
   async startRun(request: RunRequest): Promise<FactoryStartedRun> {

@@ -1,6 +1,6 @@
 # Maintainer Workflow
 
-This workflow is for members of the maintainer team. You plan the work in the Software Factory. It also builds the work. You control all of it from one page.
+This workflow is for members of the maintainer team. You plan the work in the Software Factory. Its agents also implement the work. You control all of it from one page.
 
 ## Start the factory
 
@@ -23,19 +23,19 @@ Each piece of work is an epic. Create it on the page, then go through its stages
 
 In stages 1 to 6 the agent interviews you before it writes the document. Comment on the document until it's right. The epic only goes to the next stage when you approve the document.
 
-In the last stage the factory creates one GitHub issue for each deliverable. After that, put the plan on GitHub with the button on the page of the epic. The agents that build an issue read the plan from `main`, so merge that pull request before you start the first issue.
+In the last stage the factory creates one GitHub issue for each deliverable. After that, put the plan on GitHub with the button on the page of the epic. The agents that implement an issue read the plan from `main`, so merge that pull request before you start the first issue.
 
-## Build an issue
+## Implement an issue
 
-The board shows the issue to build next. It also shows which issues wait for another one. Start an issue there.
+The page In Progress marks the issue to start next. It also shows which issues are blocked by another one. Open the issue there. Then press "Implement this ticket".
 
-The run needs you for these things:
+The page of the issue shows what the agents do at every moment. It also shows when they need you. You do these things in the section "Agent conversations":
 
 - Approve the plan, or describe what has to change.
-- Reply when an agent has a question.
-- Approve the responses to the review feedback, or describe what has to change.
+- Answer an agent that raised a problem. You can send it questions first.
+- Approve the fixes after a review, or describe what has to change.
 
-The run opens the pull request. The factory never merges it. That's always up to you.
+The agents open the pull request. The factory never merges it. That's always up to you.
 
 ## Finish the epic
 
@@ -46,7 +46,7 @@ Mark the epic as shipped on its page when all its issues are closed. That closes
 | Topic | Document |
 | --- | --- |
 | Every way to run the factory | [`tools/software-factory-v1/README.md`](../../tools/software-factory-v1/README.md) |
-| The commands that build an issue or review a pull request | [`tools/dev-workflow-v3/README.md`](../../tools/dev-workflow-v3/README.md) |
+| The commands that implement an issue or review a pull request | [`tools/dev-workflow-v3/README.md`](../../tools/dev-workflow-v3/README.md) |
 | What your agent does | [`connect-to-factory`](../../tools/software-factory-v1/skills/connect-to-factory/SKILL.md) |
 | How the factory is improved | [`docs/factory/factory-map.md`](../factory/factory-map.md) |
 

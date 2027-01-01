@@ -1,6 +1,8 @@
 import {
   EXECUTION_RUN_STATUSES,
+  type ExecutionRunStatus,
   type ExecutionRunSummary,
+  type ExecutionStepName,
 } from '@software-factory/execution-telemetry-published-language'
 import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
 import type { EpicSummary } from '@software-factory/planning-published-language'
@@ -29,7 +31,7 @@ const RUN: ExecutionRunSummary = {
   status: 'running',
   boardColumn: 'ai-review',
   totalDurationSeconds: 2000,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-28T10:00:00.000Z',
@@ -43,6 +45,22 @@ const CHANGE_REQUEST: ChangeRequest = {
   url: 'https://example.test/pull/431',
   linkedTicketNumbers: [409],
   updatedAt: '2026-11-28T10:00:00.000Z',
+}
+
+function runAtStep(
+  issueNumber: number,
+  status: ExecutionRunStatus,
+  step: ExecutionStepName,
+): ExecutionRunSummary {
+  return {
+    ...RUN,
+    issueNumber,
+    status,
+    steps: [
+      { step: 'setup', label: 'Set up', durationSeconds: 4, status: 'completed' },
+      { step, label: step, durationSeconds: 60, status: 'running' },
+    ],
+  }
 }
 
 function createCard(delivery: {
@@ -116,7 +134,7 @@ describe('AllEpicsCardView', () => {
         mergedTicketCount: 1,
         totalTicketCount: 2,
         activeRunCount: 0,
-        hasAnomaly: false,
+        needsAttention: false,
         updatedAt: '2026-11-28T10:00:00.000Z',
       })
     })
@@ -129,18 +147,60 @@ describe('AllEpicsCardView', () => {
       expect(card.toSnapshot().activeRunCount).toBe(2)
     })
 
-    it('shows the summary of the anomaly of a run', () => {
+    it.each([
+      { status: 'queued', needsAttention: false },
+      { status: 'running', needsAttention: false },
+      { status: 'suspended', needsAttention: true },
+      { status: 'completed', needsAttention: false },
+      { status: 'failed', needsAttention: false },
+    ] as const)(
+      'has needsAttention $needsAttention when its run is $status',
+      ({ status, needsAttention }) => {
+        const card = createCard({ runs: [{ ...RUN, status }] })
+
+        expect(card.toSnapshot().needsAttention).toBe(needsAttention)
+      },
+    )
+
+    it('counts no run of a ticket that is finished', () => {
       const card = createCard({
-        runs: [{ ...RUN, hasAnomaly: true, anomalySummary: '30m AI review' }],
+        runs: [{ ...RUN, status: 'suspended' }],
+        changeRequests: [{ ...CHANGE_REQUEST, state: 'merged' }],
       })
 
-      expect(card.toSnapshot().anomalyLabel).toBe('30m AI review')
+      expect(card.toSnapshot()).toMatchObject({ activeRunCount: 0, needsAttention: false })
     })
 
-    it('has an anomaly when a run is suspended', () => {
-      const card = createCard({ runs: [{ ...RUN, status: 'suspended' }] })
+    it('has the step of the run that needs a person before the step of a newer run', () => {
+      const card = createCard({
+        runs: [runAtStep(410, 'running', 'ai-review'), runAtStep(409, 'suspended', 'plan')],
+      })
 
-      expect(card.toSnapshot().hasAnomaly).toBe(true)
+      expect(card.toSnapshot().currentStep).toBe('plan')
+    })
+
+    it('has the step of the newest run when no run needs a person', () => {
+      const card = createCard({
+        runs: [runAtStep(410, 'running', 'implement'), runAtStep(409, 'running', 'fix')],
+      })
+
+      expect(card.toSnapshot().currentStep).toBe('implement')
+    })
+
+    it('has the human review as its step when only an open change request is left', () => {
+      const card = createCard({
+        runs: [runAtStep(409, 'completed', 'human-review')],
+        changeRequests: [CHANGE_REQUEST],
+      })
+
+      expect(card.toSnapshot().currentStep).toBe('human-review')
+    })
+
+    it.each([
+      { situation: 'nobody started a ticket', runs: [] },
+      { situation: 'its run has no step yet', runs: [RUN] },
+    ])('has no step when $situation', ({ runs }) => {
+      expect(createCard({ runs }).toSnapshot()).not.toHaveProperty('currentStep')
     })
   })
 })

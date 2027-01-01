@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RecordedRunLoader } from '@software-factory/execution-telemetry-use-cases'
+import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
+import {
+  createCanonicalTelemetryFixtures,
+  RecordedRunLoader,
+} from '@software-factory/execution-telemetry-use-cases'
 import {
   MastraSqliteClient,
   MastraSqliteTelemetryStorageClient,
@@ -80,13 +84,43 @@ describe('seedSandboxIn', () => {
     expect(runs.find((run) => run.issueNumber === issueNumber)?.status).toBe(status)
   })
 
-  it('seeds the question that the run on issue 411 waits for', async () => {
+  it('seeds the conversations of the agents that work on issue 411', async () => {
+    const { runs } = await (await seededTelemetry()).loadRunSummaries()
+    const run = runs.find((candidate) => candidate.issueNumber === 411)
+
+    expect(run?.waitsFor).toMatchObject({ kind: 'question', replies: ['answer'], number: 411 })
+    expect(
+      run?.conversations.map(({ raisedBy, resolved, number }) => ({ raisedBy, resolved, number })),
+    ).toStrictEqual([
+      { raisedBy: 'implementer', resolved: false, number: 1 },
+      { raisedBy: 'implementer', resolved: false, number: 2 },
+      { raisedBy: 'implementer', resolved: true, number: undefined },
+      { raisedBy: 'planner', resolved: true, number: undefined },
+    ])
+  })
+
+  it.each([409, 410, 411, 407])(
+    'seeds the steps of the run on issue %i as they are in the example',
+    async (issueNumber) => {
+      const { runs } = await (await seededTelemetry()).loadRunSummaries()
+      const example = createCanonicalTelemetryFixtures().runs.find(
+        (run) => run.issueNumber === issueNumber,
+      )
+
+      const stopsOf = (run: ExecutionRunSummary | undefined) =>
+        run?.steps.map(({ label, findings, fixed }) => ({ label, findings, fixed }))
+      expect(stopsOf(runs.find((run) => run.issueNumber === issueNumber))).toStrictEqual(
+        stopsOf(example),
+      )
+    },
+  )
+
+  it('seeds what the agent on issue 410 does now', async () => {
     const { runs } = await (await seededTelemetry()).loadRunSummaries()
 
-    expect(runs.find((run) => run.issueNumber === 411)?.waitsFor).toMatchObject({
-      kind: 'question',
-      replies: ['answer'],
-      number: 411,
+    expect(runs.find((run) => run.issueNumber === 410)).toMatchObject({
+      activity: { doing: 'Running the tests', subject: 'pnpm nx test riviere-cli' },
+      worktree: '.factory/worktrees/issue-410-emit-structured-run-logs',
     })
   })
 
@@ -97,23 +131,22 @@ describe('seedSandboxIn', () => {
     expect(run?.prNumber).toBe(431)
     expect(run?.verdicts.map((verdict) => `${verdict.reviewer}: ${verdict.status}`)).toStrictEqual([
       'arch: passed',
-      'code-review: findings',
+      'code-review: waiting',
       'bugs: passed',
-      'task-check: passed',
-      'coderabbit: waiting',
+      'task-check: waiting',
     ])
   })
 
   it('seeds the token total of the run on issue 409', async () => {
     const { spansAndTokens } = await (await seededTelemetry()).loadRunSpansAndTokens('issue-409-1')
 
-    expect(spansAndTokens?.totalTokens).toBe(56_000)
+    expect(spansAndTokens?.totalTokens).toBe(157_300)
   })
 
   it('seeds the tool calls of the run on issue 409', async () => {
     const { toolCalls } = await (await seededTelemetry()).loadRunToolCalls('issue-409-1')
 
-    expect(toolCalls?.totalCalls).toBe(3)
+    expect(toolCalls?.totalCalls).toBe(4)
   })
 
   it('seeds the messages of the agents in the run on issue 409', async () => {
@@ -121,7 +154,10 @@ describe('seedSandboxIn', () => {
 
     expect(transcripts?.messages.map((message) => message.agentId)).toStrictEqual([
       'code-review',
+      'task-check',
       'implementer',
+      'bug-scanner',
+      'architecture-review',
     ])
   })
 

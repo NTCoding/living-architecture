@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   helpfulModel,
+  isTalk,
   proposalsFor,
   startedReview,
 } from './__fixtures__/build-workflow-test-fixtures'
@@ -10,7 +11,7 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { agentAsks, generated, questionText } from './__fixtures__/agent-test-fixtures'
+import { agentRaises, generated } from './__fixtures__/agent-test-fixtures'
 import {
   conversation,
   reviewThread,
@@ -24,21 +25,21 @@ describe('the approval of the responses to feedback', () => {
 
   it('is asked before anything is posted', async () => {
     const { written, world } = recordedWorld()
-    const { started } = await startedReview({ ...world, ...waitingFeedback }, { approvals: true })
+    const { started } = await startedReview({ ...world, ...waitingFeedback }, { fixApproval: true })
 
     expect(started).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
     expect(written).toStrictEqual([])
   })
 
   it('is not asked when there is no feedback', async () => {
-    const { started } = await startedReview({}, { approvals: true })
+    const { started } = await startedReview({}, { fixApproval: true })
 
     expect(started).toStrictEqual(succeeded({ approved: true }))
   })
 
   it('records the agreement before the change is pushed', async () => {
     const { written, world } = recordedWorld()
-    const { run } = await startedReview({ ...world, ...waitingFeedback }, { approvals: true })
+    const { run } = await startedReview({ ...world, ...waitingFeedback }, { fixApproval: true })
 
     await run.resume({ resumeData: { kind: 'approve' } })
 
@@ -60,7 +61,7 @@ describe('the approval of the responses to feedback', () => {
           return await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { fixApproval: true },
     )
 
     await run.resume({ resumeData: { kind: 'approve' } })
@@ -84,7 +85,7 @@ describe('the approval of the responses to feedback', () => {
             ? proposalsFor(request.prompt, 'reject')
             : await helpfulModel(request),
       },
-      { approvals: true },
+      { fixApproval: true },
     )
 
     await run.resume({ resumeData: { kind: 'approve' } })
@@ -106,19 +107,25 @@ describe('the approval of the responses to feedback', () => {
           return await helpfulModel(request)
         },
       },
-      { approvals: true },
+      { fixApproval: true },
     )
 
-    const again = await run.resume({ resumeData: { kind: 'change', changes: 'Reject 1.' } })
+    const again = await run.resume({ resumeData: { kind: 'answer', answer: 'Reject 1.' } })
 
-    expect(prompts.at(-1)).toContain('<person>\nReject 1.\n</person>')
+    expect(prompts.at(-1)).toContain('Person: Reject 1.')
     expect(again).toStrictEqual(
-      suspended('wait-for-responses-approval', { kind: 'responses', earlierWords: ['Reject 1.'] }),
+      suspended('wait-for-responses-approval', {
+        kind: 'responses',
+        conversations: [
+          expect.objectContaining({ title: 'The review has 1 finding', resolved: true }),
+          expect.objectContaining({ title: 'The review has 1 finding', resolved: false }),
+        ],
+      }),
     )
   })
 
   it('keeps waiting when the reply does not fit', async () => {
-    const { run } = await startedReview(waitingFeedback, { approvals: true })
+    const { run } = await startedReview(waitingFeedback, { fixApproval: true })
 
     const again = await run.resume({ resumeData: { kind: 'continue' } })
 
@@ -130,19 +137,22 @@ describe('the approval of the responses to feedback', () => {
       {
         ...waitingFeedback,
         generate: async (request) =>
-          request.prompt.includes('Use another port.')
-            ? agentAsks('Which port?')
+          !isTalk(request) && request.prompt.includes('Use another port.')
+            ? agentRaises('Which port?')
             : await helpfulModel(request),
       },
-      { approvals: true },
+      { fixApproval: true },
     )
 
-    const asked = await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
+    const asked = await run.resume({ resumeData: { kind: 'answer', answer: 'Use another port.' } })
 
     expect(asked).toStrictEqual(
       suspended('wait-for-responses-approval', {
         kind: 'question',
-        question: questionText('Which port?'),
+        conversations: [
+          expect.objectContaining({ title: 'The review has 1 finding', resolved: true }),
+          expect.objectContaining({ title: 'Which port?', resolved: false }),
+        ],
       }),
     )
   })
@@ -155,17 +165,17 @@ describe('the approval of the responses to feedback', () => {
         generate: async (request) => {
           if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
           plans.push(request.prompt)
-          return plans.length === 2 ? agentAsks('Which port?') : proposalsFor(request.prompt)
+          return plans.length === 2 ? agentRaises('Which port?') : proposalsFor(request.prompt)
         },
       },
-      { approvals: true },
+      { fixApproval: true },
     )
-    await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Use another port.' } })
 
     const again = await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-    expect(plans[2]).toContain(
-      `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
+    expect(plans[2]).toMatch(
+      /Person: Use another port\.[^]*Which port\?[^]*Person: The existing one\./,
     )
     expect(again).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
   })
@@ -178,14 +188,14 @@ describe('the approval of the responses to feedback', () => {
         generate: async (request) => {
           if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
           plans.push(request.prompt)
-          if (plans.length === 3) return agentAsks('Which port?')
+          if (plans.length === 3) return agentRaises('Which port?')
           return proposalsFor(request.prompt, plans.length === 2 ? 'discuss' : 'fix')
         },
       },
-      { approvals: true },
+      { fixApproval: true },
     )
-    await run.resume({ resumeData: { kind: 'change', changes: 'Ask me about 1.' } })
-    await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Ask me about 1.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Use another port.' } })
 
     await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
@@ -195,7 +205,7 @@ describe('the approval of the responses to feedback', () => {
   })
 
   it('tells the reviewers of the next cycle what the person approved', async () => {
-    const { run } = await startedReview(waitingFeedback, { approvals: true })
+    const { run } = await startedReview(waitingFeedback, { fixApproval: true })
 
     const finished = await run.resume({ resumeData: { kind: 'approve' } })
 
@@ -228,7 +238,7 @@ describe('the approval of the responses to feedback', () => {
               })
             : await helpfulModel(request),
       },
-      { approvals: true },
+      { fixApproval: true },
     )
 
     await run.resume({ resumeData: { kind: 'approve' } })
@@ -244,27 +254,27 @@ describe('the approval of the responses to feedback', () => {
       generate: async (request) => {
         if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
         plans.push(request.prompt)
-        return plans.length === 1 ? agentAsks('Which port?') : proposalsFor(request.prompt)
+        return plans.length === 1 ? agentRaises('Which port?') : proposalsFor(request.prompt)
       },
     })
 
     it('waits for an answer', async () => {
-      const { started } = await startedReview(askingImplementer([]), { approvals: true })
+      const { started } = await startedReview(askingImplementer([]), { fixApproval: true })
 
       expect(started).toStrictEqual(
-        suspended('plan-responses', { question: questionText('Which port?') }),
+        suspended('plan-responses', {
+          conversations: [expect.objectContaining({ title: 'Which port?', resolved: false })],
+        }),
       )
     })
 
     it('plans them with the answer', async () => {
       const plans: string[] = []
-      const { run } = await startedReview(askingImplementer(plans), { approvals: true })
+      const { run } = await startedReview(askingImplementer(plans), { fixApproval: true })
 
       await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-      expect(plans[1]).toContain(
-        `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
-      )
+      expect(plans[1]).toContain('Which port?: Which one?\nPerson: The existing one.')
     })
 
     it('gives it every earlier answer when it asks again', async () => {
@@ -275,10 +285,10 @@ describe('the approval of the responses to feedback', () => {
           generate: async (request) => {
             if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
             plans.push(request.prompt)
-            return plans.length < 3 ? agentAsks('Which port?') : proposalsFor(request.prompt)
+            return plans.length < 3 ? agentRaises('Which port?') : proposalsFor(request.prompt)
           },
         },
-        { approvals: true },
+        { fixApproval: true },
       )
       await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })
 
@@ -288,12 +298,14 @@ describe('the approval of the responses to feedback', () => {
     })
 
     it('keeps waiting when the reply does not fit', async () => {
-      const { run } = await startedReview(askingImplementer([]), { approvals: true })
+      const { run } = await startedReview(askingImplementer([]), { fixApproval: true })
 
       const again = await run.resume({ resumeData: { kind: 'approve' } })
 
       expect(again).toStrictEqual(
-        suspended('plan-responses', { question: questionText('Which port?') }),
+        suspended('plan-responses', {
+          conversations: [expect.objectContaining({ title: 'Which port?', resolved: false })],
+        }),
       )
     })
   })

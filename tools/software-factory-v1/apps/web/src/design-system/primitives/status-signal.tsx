@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { SignalTone } from '../tokens/living-cad-tokens'
 
@@ -5,6 +6,8 @@ import type { SignalTone } from '../tokens/living-cad-tokens'
 export interface StatusSignalProps {
   readonly tone?: SignalTone | undefined
   readonly label: string
+  /** Draws a warning sign in front of the label. */
+  readonly needsAttention?: boolean | undefined
 }
 
 const TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
@@ -19,11 +22,15 @@ const TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
 export function StatusSignal({
   tone = 'neutral',
   label,
+  needsAttention = false,
 }: Readonly<StatusSignalProps>): ReactElement {
+  const textClasses = `font-mono text-[10.5px] font-semibold tracking-tight whitespace-nowrap ${TONE_CLASSES[tone]}`
+  if (!needsAttention) {
+    return <span className={textClasses}>{label}</span>
+  }
   return (
-    <span
-      className={`font-mono text-[10.5px] font-semibold tracking-tight whitespace-nowrap ${TONE_CLASSES[tone]}`}
-    >
+    <span className={`inline-flex items-baseline gap-1 ${textClasses}`}>
+      <TriangleAlert size={12} strokeWidth={2.4} aria-hidden="true" className="self-center" />
       {label}
     </span>
   )

@@ -62,7 +62,7 @@ describe('StandInGh', () => {
   })
 
   it.each([
-    { state: 'open', numbers: [431, 425] },
+    { state: 'open', numbers: [431, 429, 425] },
     { state: 'all', numbers: [551, 552, 431, 429, 425] },
   ])('lists $state pull requests', async ({ state, numbers }) => {
     expect(await numbersPrintedBy(sandboxGh(), ['pr', 'list', '--state', state])).toStrictEqual(

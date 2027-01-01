@@ -69,27 +69,28 @@ describe('In progress board', () => {
   it('groups the runs in progress by their status', async () => {
     await open('/in-progress')
 
-    expect(await waitForText('Human Review')).toContain('Implementing')
+    expect(await waitForText('Your review')).toContain('Implementing')
   })
 
-  it('opens the details of the run that is clicked in the list of runs', async () => {
+  it('opens the page of the ticket that is clicked in the list', async () => {
     await open('/in-progress')
     await page.getByRole('button', { name: /^LIST$/i }).click()
 
     await page.getByTestId('list-run-409').click()
 
-    expect(await waitForText('Step Duration Timeline')).toContain('#409')
+    expect(await waitForText('Agent conversations')).toContain('#409')
   })
 })
 
-describe('Run details', () => {
-  it('shows the token total on the “Spans & Tokens” tab', async () => {
+describe('Ticket page', () => {
+  it('shows the tokens of every agent under “Technical details”', async () => {
     await open('/in-progress/issue-409-1')
-    await waitForText('Step Duration Timeline')
+    await page.getByRole('button', { name: 'Technical details' }).click()
 
     await page.getByRole('tab', { name: /Spans & Tokens/i }).click()
 
-    expect(await waitForText('Total Tokens:')).toContain('Total Tokens:')
+    await page.getByRole('list', { name: 'Time and tokens of the agents' }).waitFor()
+    expect(await waitForText('Total')).toMatch(/Total[\d,]+ tokens/u)
   })
 })
 
@@ -102,10 +103,12 @@ describe('Shipped archive', () => {
 })
 
 describe('Inbox', () => {
-  it('shows the items that wait on the person', async () => {
+  it('shows what an agent needs from the person', async () => {
     await open('/inbox')
 
-    expect(await waitForText('URGENCY')).toContain('Items Waiting on You')
+    expect(await waitForText('The implementer agent needs 2 answers')).toContain(
+      'Persist workflow snapshot checkpoints',
+    )
   })
 })
 

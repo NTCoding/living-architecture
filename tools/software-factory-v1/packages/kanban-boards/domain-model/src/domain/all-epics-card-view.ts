@@ -1,6 +1,7 @@
 import type {
   ExecutionRunStatus,
   ExecutionRunSummary,
+  ExecutionStepName,
 } from '@software-factory/execution-telemetry-published-language'
 import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
 import type {
@@ -60,7 +61,7 @@ export class AllEpicsCardView {
   }
 
   toSnapshot(): AllEpicsCard {
-    const anomalyRun = this.runs.find((run) => run.hasAnomaly || run.status === 'suspended')
+    const currentStep = this.currentStep()
     return {
       slug: this.epic.slug,
       code: this.epic.code,
@@ -71,13 +72,30 @@ export class AllEpicsCardView {
       openThreadCount: this.epic.openThreadCount,
       mergedTicketCount: this.finishedTickets.countAmong(this.epic.githubIssueNumbers),
       totalTicketCount: this.epic.githubIssueNumbers.length,
-      activeRunCount: this.runs.filter((run) => RUN_PROGRESS[run.status] === 'active').length,
-      hasAnomaly: anomalyRun !== undefined,
-      ...(anomalyRun?.anomalySummary === undefined
-        ? {}
-        : { anomalyLabel: anomalyRun.anomalySummary }),
+      activeRunCount: this.activeRuns().length,
+      needsAttention: this.activeRuns().some((run) => run.status === 'suspended'),
+      ...(currentStep === undefined ? {} : { currentStep }),
       updatedAt: this.epic.updatedAt,
     }
+  }
+
+  /** A run of a finished ticket can't continue, so it isn't active whatever state it stopped in. */
+  private activeRuns(): readonly ExecutionRunSummary[] {
+    return this.runs.filter(
+      (run) =>
+        RUN_PROGRESS[run.status] === 'active' && !this.finishedTickets.includes(run.issueNumber),
+    )
+  }
+
+  private currentStep(): ExecutionStepName | undefined {
+    const active = this.activeRuns()
+    const shown = active.find((run) => run.status === 'suspended') ?? active[0]
+    if (shown !== undefined) {
+      return shown.steps.at(-1)?.step
+    }
+    return this.changeRequests.some((changeRequest) => changeRequest.state === 'open')
+      ? 'human-review'
+      : undefined
   }
 
   private hasUnfinishedRun(): boolean {

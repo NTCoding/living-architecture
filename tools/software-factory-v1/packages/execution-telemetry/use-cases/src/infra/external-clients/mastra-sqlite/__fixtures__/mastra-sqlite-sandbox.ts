@@ -50,6 +50,8 @@ export interface SpanSeed {
   readonly endedAt?: string | null | undefined
   readonly runId?: string | null | undefined
   readonly threadId?: string | null | undefined
+  /** What Mastra writes about the work that the span got, as JSON. */
+  readonly input?: string | undefined
 }
 
 export interface RunSeed {
@@ -117,8 +119,8 @@ export class SandboxDatabase {
     database
       .prepare(
         `insert into mastra_ai_spans
-           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, attributes, createdAt)
-         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, jsonb(?), ?)`,
+           (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, runId, threadId, attributes, input, createdAt)
+         values ('trace', ?, ?, ?, ?, 0, ?, ?, ?, ?, jsonb(?), jsonb(?), ?)`,
       )
       .run(
         span.spanId,
@@ -130,6 +132,7 @@ export class SandboxDatabase {
         span.runId ?? null,
         span.threadId ?? null,
         span.attributes ?? null,
+        span.input ?? null,
         span.startedAt,
       )
   }
@@ -228,6 +231,7 @@ export function toolCallSpan(
   tool: string,
   startedAt: string,
   endedAt: string | null,
+  input: Readonly<Record<string, unknown>> = {},
 ): SpanSeed {
   return {
     spanId,
@@ -236,5 +240,6 @@ export function toolCallSpan(
     startedAt,
     endedAt,
     threadId: 'issue-501-implementer',
+    input: JSON.stringify(input),
   }
 }

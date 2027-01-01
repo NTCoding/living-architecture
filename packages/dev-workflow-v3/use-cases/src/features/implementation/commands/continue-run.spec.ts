@@ -50,6 +50,14 @@ async function continued(
 }
 
 describe('ContinueRun', () => {
+  it('passes on the words for one of the conversations', async () => {
+    const reply = { kind: 'answer', answer: 'Do less.', conversation: 1 } as const
+
+    const { followed } = await continued({ reply })
+
+    expect(followed?.begin).toStrictEqual({ kind: 'resume', reply })
+  })
+
   it('resumes the run with the reply', async () => {
     const { followed } = await continued({ reply: { kind: 'approve' } })
 
@@ -155,7 +163,7 @@ describe('ContinueRun', () => {
     await expect(
       new ContinueRun(async () => [savedRun()], null, followRun, undisturbed).execute({
         ...request,
-        reply: { kind: 'answer', answer: 'Yes.' },
+        reply: { kind: 'skip' },
       }),
     ).rejects.toThrow('The run waits for a decision on the plan.')
     expect(followRun).not.toHaveBeenCalled()
@@ -188,8 +196,8 @@ describe('ContinueRun', () => {
         ending: {
           kind: 'waiting',
           waitsFor: 'plan',
-          text: '### 1. Do it',
-          replies: ['approve', 'change'],
+          text: planRequest.text,
+          replies: ['approve', 'answer'],
           seen: false,
         },
       })
@@ -243,7 +251,7 @@ describe('ContinueRun', () => {
     const run = savedRun({ status: 'success', waitsFor: null })
 
     await expect(continued({}, [run])).rejects.toThrow(
-      'Nothing waits for you on 600 because the status of the newest run issue-600 is success.',
+      'Nothing needs your reply on 600 because the status of the newest run issue-600 is success.',
     )
   })
 })

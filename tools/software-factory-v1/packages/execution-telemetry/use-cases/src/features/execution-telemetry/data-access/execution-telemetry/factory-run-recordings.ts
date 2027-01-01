@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { RecordedReview } from '@software-factory/execution-telemetry-domain-model'
+import type { RecordedRound } from '@software-factory/execution-telemetry-domain-model'
 import type { GithubChecks } from '@software-factory/execution-telemetry-published-language'
 import type { MastraSqliteClient } from '../../../../infra/external-clients/mastra-sqlite/mastra-sqlite-client'
 import type {
   MastraWorkflowRunRecord,
   MastraWorkflowRunState,
 } from '../../../../infra/external-clients/mastra-sqlite/mastra-workflow-run'
+import { ReviewRoundRecordings } from './review-round-recordings'
 
 const BUILD_WORKFLOW = 'start-implementation'
 const REVIEW_CYCLE_WORKFLOW = 'review-cycle'
@@ -13,15 +14,7 @@ const REVIEW_WORKFLOW = 'review-pull-request'
 const FEEDBACK_WORKFLOW = 'address-pull-request-feedback'
 
 const PULL_REQUEST_STEP = 'open-pull-request'
-const VERDICTS_STEP = 'collect-verdicts'
 const GITHUB_CHECKS_STEP = 'wait-for-github-checks'
-const REVIEWER_STEPS = [
-  'architecture-review',
-  'code-review',
-  'bug-scanner',
-  'task-check',
-  'wait-for-coderabbit',
-] as const
 
 const pullRequestSchema = z
   .object({
@@ -30,11 +23,7 @@ const pullRequestSchema = z
   })
   .transform((opened) => ({ number: opened.pullRequestNumber, url: opened.pullRequestUrl }))
 
-const verdictsSchema = z.object({ reviewerStatuses: z.record(z.string(), z.string().min(1)) })
-
-const unfinishedReviewSchema = z.object({ unfinished: z.object({ reason: z.string().min(1) }) })
-
-const codeRabbitSchema = z.object({ coderabbitStatus: z.string().min(1) })
+const worktreeSchema = z.string().regex(/\/\.factory\//)
 
 const githubChecksSchema = z.object({
   githubChecks: z.enum(['passed', 'left-out']).nullable(),
@@ -50,7 +39,11 @@ export type OpenedPullRequest = z.infer<typeof pullRequestSchema>
  * its workflows and their steps.
  */
 export class FactoryRunRecordings {
-  constructor(private readonly client: MastraSqliteClient) {}
+  private readonly rounds: ReviewRoundRecordings
+
+  constructor(private readonly client: MastraSqliteClient) {
+    this.rounds = new ReviewRoundRecordings(client)
+  }
 
   /**
    * The runs that build an issue, with the newest one first. A review inside a run also counts as
@@ -90,28 +83,34 @@ export class FactoryRunRecordings {
     return pullRequestSchema.safeParse(opened?.output).data
   }
 
-  /** The reviewers of the newest review in the run. A run that addresses feedback has none. */
-  reviewsOf(run: MastraWorkflowRunRecord): readonly RecordedReview[] {
-    if (run.workflowName === FEEDBACK_WORKFLOW) {
-      return []
+  /** The rounds in the run, with the oldest one first. */
+  roundsOf(run: MastraWorkflowRunRecord, lastActiveAt: string): readonly RecordedRound[] {
+    return [
+      ...this.ownRoundOf(run, lastActiveAt),
+      ...this.reviewCyclesOf(run)
+        .toReversed()
+        .map((cycle) => this.rounds.roundOfReviewCycle(cycle, lastActiveAt)),
+    ]
+  }
+
+  /** A run that builds an issue has only the rounds of its review cycles. */
+  private ownRoundOf(run: MastraWorkflowRunRecord, lastActiveAt: string): readonly RecordedRound[] {
+    switch (run.workflowName) {
+      case REVIEW_WORKFLOW:
+        return [this.rounds.roundOfReview(run, lastActiveAt)]
+      case FEEDBACK_WORKFLOW:
+        return [this.rounds.roundOfFeedback(run, lastActiveAt)]
+      default:
+        return []
     }
-    const review = run.workflowName === REVIEW_WORKFLOW ? run : this.reviewCyclesOf(run).at(0)
-    if (review === undefined) {
-      return []
-    }
-    const steps = this.client.listStepOutputs(review, [...REVIEWER_STEPS, VERDICTS_STEP])
-    const verdicts = verdictsSchema.safeParse(
-      steps.find((step) => step.stepName === VERDICTS_STEP)?.output,
-    ).data?.reviewerStatuses
-    return steps
-      .filter((step) => step.stepName !== VERDICTS_STEP)
-      .map(({ stepName, output }) =>
-        RecordedReview.fromRecording({
-          workflowStepName: stepName,
-          result: verdicts?.[stepName] ?? codeRabbitSchema.safeParse(output).data?.coderabbitStatus,
-          reasonItStopped: unfinishedReviewSchema.safeParse(output).data?.unfinished.reason,
-        }),
-      )
+  }
+
+  /** The folder that the agents work in, seen from the folder of the repository. */
+  worktreeOf(run: MastraWorkflowRunRecord): string | undefined {
+    const worktree = worktreeSchema.safeParse(
+      this.client.readNewestOutputField(run, 'worktreePath'),
+    ).data
+    return worktree?.slice(worktree.lastIndexOf('.factory/'))
   }
 
   /** What the run saw of the checks on GitHub, or undefined when it didn't look yet. */
@@ -128,7 +127,8 @@ export class FactoryRunRecordings {
       : { status: seen.githubChecks ?? 'failed', failed: seen.failedChecks }
   }
 
-  private reviewCyclesOf(run: MastraWorkflowRunRecord): readonly MastraWorkflowRunRecord[] {
+  /** With the newest one first. */
+  reviewCyclesOf(run: MastraWorkflowRunRecord): readonly MastraWorkflowRunRecord[] {
     return insideOf(run, this.client.listWorkflowRuns(REVIEW_CYCLE_WORKFLOW))
   }
 }

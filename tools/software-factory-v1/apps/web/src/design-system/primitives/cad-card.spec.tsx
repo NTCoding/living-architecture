@@ -25,6 +25,12 @@ describe('CadCard', () => {
     expect(onCardClick).toHaveBeenCalledTimes(1)
   })
 
+  it('draws a warning sign in front of its status when it needs attention', () => {
+    render(<CadCard code="#411" statusLabel="ATTENTION" needsAttention title="Move the keys" />)
+
+    expect(screen.getByText('ATTENTION').querySelector('svg')).not.toBeNull()
+  })
+
   it('shows its children in an article rather than a button when it has no onClick', () => {
     render(<CadCard>Plain static card</CadCard>)
 

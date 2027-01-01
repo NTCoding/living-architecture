@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import {
-  BlockerQuestion,
+  AgentConversation,
   PersonRequest,
   ReadOnlyWorktree,
 } from '@living-architecture/dev-workflow-v3-domain-model'
@@ -68,6 +68,14 @@ class AgentAnswerUnusable extends Error {
       `The ${agentId} did not return the expected data. finishReason=${response.finishReason} text=${response.text.slice(0, SHOWN_OF_THE_TEXT)}`,
     )
     this.name = 'AgentAnswerUnusable'
+  }
+}
+
+/** @riviere-role domain-error */
+class AgentWaitsForNothing extends Error {
+  constructor(agentId: string) {
+    super(`The ${agentId} stopped without saying what it needs from a person.`)
+    this.name = 'AgentWaitsForNothing'
   }
 }
 
@@ -141,30 +149,29 @@ function outcomeOf<Answer>(
   response: AgentGenerationResult,
 ): RunAgentResult<Answer> {
   if (response.finishReason === 'suspended') {
-    return waiting({ kind: 'question', question: questionFrom(response.suspendPayload) })
+    const raised = AgentConversation.parseRaised(response.suspendPayload, input.agentId)
+    if (raised === null) throw new AgentWaitsForNothing(input.agentId)
+    return waiting(PersonRequest.fromQuestions(raised))
   }
-  if (response.finishReason === 'aborted') {
-    return waiting({ kind: 'stopped', reason: stopped(input.agentId, 'ran out of time') })
-  }
-  if (response.finishReason === 'tool-calls') {
-    return waiting({
-      kind: 'stopped',
-      reason: stopped(input.agentId, 'used all its steps without finishing'),
-    })
-  }
+  if (response.finishReason === 'aborted') return stopped(input.agentId, 'I ran out of time')
+  if (response.finishReason === 'tool-calls') return stopped(input.agentId, 'I used all my steps')
   const answer = input.answerSchema.safeParse(response.object)
   if (!answer.success) throw new AgentAnswerUnusable(input.agentId, response)
   return { outcome: { kind: 'answer', answer: answer.data } }
 }
 
-function waiting(request: Readonly<Record<string, unknown>>): RunAgentResult<never> {
-  return { outcome: { kind: 'waiting', request: PersonRequest.parse(request).toJSON() } }
+function waiting(request: PersonRequest): RunAgentResult<never> {
+  return { outcome: { kind: 'waiting', request: request.toJSON() } }
 }
 
-function stopped(agentId: string, how: string): string {
-  return `The ${agentId} ${how}. The work in the worktree is kept. Continue the run to carry on from it.`
-}
-
-function questionFrom(payload: unknown): string {
-  return BlockerQuestion.parseIfKnown(payload)?.text() ?? 'The agent is waiting for an answer.'
+function stopped(agentId: string, title: string): RunAgentResult<never> {
+  return waiting(
+    PersonRequest.fromStop({
+      raisedBy: agentId,
+      title,
+      context: 'My work is not finished. Everything that I did so far is kept.',
+      request: 'Can I carry on from there?',
+      needs: 'Continue, or tell me what to do differently.',
+    }),
+  )
 }

@@ -43,7 +43,7 @@ class NeverRan extends Error {
 class NoRunWaits extends Error {
   constructor(number: number, newest: SavedRun) {
     super(
-      `Nothing waits for you on ${String(number)} because the status of the newest run ${newest.runId} is ${newest.status}.`,
+      `Nothing needs your reply on ${String(number)} because the status of the newest run ${newest.runId} is ${newest.status}.`,
     )
     this.name = 'NoRunWaits'
   }

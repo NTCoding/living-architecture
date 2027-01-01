@@ -3,9 +3,7 @@ import type { InboxSnapshot } from '@software-factory/inbox-published-language'
 import type { AttentionFeedLoader } from '../data-access/inbox/attention-feed-loader'
 
 /** @riviere-role query-model-use-case-input */
-export interface GetInboxInput {
-  readonly includeRead?: boolean
-}
+export type GetInboxInput = Readonly<Record<string, never>>
 
 /** @riviere-role query-model */
 export interface InboxQueryModel {
@@ -17,9 +15,7 @@ export class GetInbox {
   constructor(private readonly feedLoader: AttentionFeedLoader) {}
 
   async execute(input: GetInboxInput): Promise<InboxQueryModel> {
-    const inbox = DirectorInbox.fromSignals(await this.feedLoader.load())
-    return {
-      inbox: (input.includeRead === false ? inbox.withoutReadItems() : inbox).toSnapshot(),
-    }
+    void input
+    return { inbox: DirectorInbox.fromSignals(await this.feedLoader.load()).toSnapshot() }
   }
 }

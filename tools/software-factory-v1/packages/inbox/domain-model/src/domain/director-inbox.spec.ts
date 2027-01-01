@@ -18,37 +18,33 @@ const EPIC: EpicSummary = {
   updatedAt: '2026-11-29T09:00:00.000Z',
 }
 
-const RUN: ExecutionRunSummary = {
+const SUSPENDED_RUN: ExecutionRunSummary = {
   runId: 'run-411',
   issueNumber: 411,
   epicSlug: 'epic-a',
   status: 'suspended',
   boardColumn: 'implementing',
   totalDurationSeconds: 120,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T08:00:00.000Z',
 }
 
+const FINISHED_RUN: ExecutionRunSummary = {
+  ...SUSPENDED_RUN,
+  runId: 'run-407',
+  issueNumber: 407,
+  status: 'completed',
+  boardColumn: 'human-review',
+  prNumber: 429,
+  prUrl: 'https://github.com/NTCoding/living-architecture/pull/429',
+}
+
 const SIGNALS: Parameters<typeof DirectorInbox.fromSignals>[0] = {
   epics: [EPIC],
-  runs: [RUN, { ...RUN, runId: 'run-409', status: 'running', hasAnomaly: true }],
-  threads: [
-    {
-      id: 'T-01',
-      epicSlug: 'epic-a',
-      docType: 'prd',
-      anchor: { quote: 'scope', prefix: '', suffix: '', headingPath: '## Scope' },
-      anchorState: 'attached',
-      status: 'open',
-      messages: [
-        { id: 'm-1', author: 'agent', body: 'Scoped', createdAt: '2026-11-29T10:10:00.000Z' },
-      ],
-      createdAt: '2026-11-29T10:10:00.000Z',
-      updatedAt: '2026-11-29T10:10:00.000Z',
-    },
-  ],
+  runs: [FINISHED_RUN, SUSPENDED_RUN, { ...SUSPENDED_RUN, runId: 'run-409', status: 'failed' }],
+  threads: [],
   agentEdits: [
     {
       id: 'E-01',
@@ -60,18 +56,7 @@ const SIGNALS: Parameters<typeof DirectorInbox.fromSignals>[0] = {
       acknowledged: false,
     },
   ],
-  changeRequests: [
-    {
-      number: 599,
-      title: 'Add extractor pipeline',
-      state: 'open',
-      isDraft: false,
-      url: 'https://github.com/NTCoding/living-architecture/pull/599',
-      linkedTicketNumbers: [401],
-      reviewDecision: 'approved',
-      updatedAt: '2026-11-29T11:00:00.000Z',
-    },
-  ],
+  changeRequests: [],
 }
 
 const NO_SIGNALS = { epics: [], runs: [], threads: [], agentEdits: [], changeRequests: [] } as const
@@ -83,12 +68,11 @@ function itemIdsOf(inbox: DirectorInbox): readonly string[] {
 describe('DirectorInbox', () => {
   it('orders the most urgent item first', () => {
     expect(itemIdsOf(DirectorInbox.fromSignals(SIGNALS))).toStrictEqual([
+      'execution-failed:run-409',
       'execution-suspended:run-411',
-      'prd-reply:T-01',
-      'agent-edit:E-01',
-      'run-anomaly:run-409',
+      'agent-work:epic-a',
       'stage-approval:epic-a',
-      'cr-review:599',
+      'cr-review:429',
     ])
   })
 
@@ -113,8 +97,36 @@ describe('DirectorInbox', () => {
     expect(itemIdsOf(inbox)).toStrictEqual(['stage-approval:alpha', 'stage-approval:zeta'])
   })
 
-  it('counts only the unread items', () => {
-    expect(DirectorInbox.fromSignals(SIGNALS).toSnapshot().unreadCount).toBe(5)
+  it('counts exactly the items that it contains', () => {
+    const { unreadCount, items } = DirectorInbox.fromSignals(SIGNALS).toSnapshot()
+
+    expect([unreadCount, items.length]).toStrictEqual([5, 5])
+  })
+
+  it('contains a pull request that 2 runs worked on once', () => {
+    const inbox = DirectorInbox.fromSignals({
+      ...NO_SIGNALS,
+      runs: [FINISHED_RUN, { ...FINISHED_RUN, runId: 'pull-request-429-1' }],
+    })
+
+    expect(itemIdsOf(inbox)).toStrictEqual(['cr-review:429'])
+  })
+
+  it('leaves out a pull request while a newer run works on it', () => {
+    const inbox = DirectorInbox.fromSignals({
+      ...NO_SIGNALS,
+      runs: [
+        FINISHED_RUN,
+        {
+          ...FINISHED_RUN,
+          runId: 'pull-request-429-1',
+          status: 'running',
+          updatedAt: '2026-11-29T08:30:00.000Z',
+        },
+      ],
+    })
+
+    expect(itemIdsOf(inbox)).toStrictEqual([])
   })
 
   it('has no items when no signal needs attention', () => {
@@ -126,17 +138,11 @@ describe('DirectorInbox', () => {
     expect(inbox.toSnapshot()).toStrictEqual({ unreadCount: 0, items: [] })
   })
 
-  it('leaves out a read item when the read items are removed', () => {
-    expect(itemIdsOf(DirectorInbox.fromSignals(SIGNALS).withoutReadItems())).not.toContain(
-      'cr-review:599',
-    )
-  })
-
-  it('keeps the reason why the tracker gave no answer when the read items are removed', () => {
+  it('contains the reason why the tracker gave no answer', () => {
     const inbox = DirectorInbox.fromSignals({
       ...NO_SIGNALS,
       issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
-    }).withoutReadItems()
+    })
 
     expect(inbox.toSnapshot().issueTrackerUnavailableReason).toBe(
       'Issue tracker is unavailable: no network',

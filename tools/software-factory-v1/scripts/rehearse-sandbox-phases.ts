@@ -193,36 +193,33 @@ async function proveTheRuns(page: Page, run: RehearsalRun): Promise<void> {
   await openPage(page, addressOn('sandbox'), '/in-progress')
   await sleep(RUNS_SETTLE_MS)
   const runText = await textOf(page)
-  const runCodes = [...runText.matchAll(/#(\d+) · ([a-z0-9-]+|no epic yet)/gu)].map((matched) =>
-    String(matched[1]),
+  const shownColumns = ['Queued', 'Implementing', 'AI Review', 'Your Review'].filter((column) =>
+    runText.includes(column),
   )
-  const shownIssues = [...new Set(runCodes)]
-  if (shownIssues.length >= 3 && runText.includes('In Progress')) {
-    const listedIssues = shownIssues.map((number) => `#${number}`).join(', ')
+  const implementing = page.getByLabel('Implementing', { exact: true })
+  const cardTexts = await implementing.getByRole('button').allInnerTexts()
+  if (shownColumns.length === 4 && cardTexts.length >= 2) {
     run.rows.pass(
       'F1',
-      `/in-progress listed ${String(shownIssues.length)} run cards (issues ${listedIssues}) with their columns, statuses and "Details →" feet`,
+      `/in-progress listed the columns ${shownColumns.join(', ')}, and Implementing had ${String(cardTexts.length)} tickets with their statuses`,
     )
   } else {
     run.rows.fail('F1', `the board read: ${runText.replaceAll('\n', ' | ')}`)
   }
 
-  await page.locator('button.cad-card-interactive', { hasText: 'Details →' }).first().click()
+  await implementing.getByRole('button').first().click()
   await page.waitForURL(/\/in-progress\/.+/u, { timeout: 30_000 })
   await sleep(1800)
-  const detailsText = await textOf(page)
-  const timeline = await page.locator('ul[aria-label^="Step timeline for issue"]').count()
-  if (detailsText.includes('Step Duration Timeline') && timeline === 1) {
-    const timelineLabel = await page
-      .locator('ul[aria-label^="Step timeline for issue"]')
-      .getAttribute('aria-label')
+  const ticketText = await textOf(page)
+  const stops = await page.getByLabel('Timeline of the ticket').getByRole('listitem').count()
+  if (stops >= 4 && ticketText.includes('Agent conversations')) {
     run.rows.pass(
       'F2',
-      `clicking a run card opened ${new URL(page.url()).pathname}, which drew the step duration timeline for ${String(timelineLabel)} with its reviewer verdicts`,
+      `clicking a ticket opened ${new URL(page.url()).pathname}, which drew a timeline with ${String(stops)} steps and the section "Agent conversations"`,
     )
     return
   }
-  run.rows.fail('F2', `the run page read: ${detailsText.replaceAll('\n', ' | ')}`)
+  run.rows.fail('F2', `the page of the ticket read: ${ticketText.replaceAll('\n', ' | ')}`)
 }
 
 async function proveTheClosedTicketLeaves(page: Page, run: RehearsalRun): Promise<void> {

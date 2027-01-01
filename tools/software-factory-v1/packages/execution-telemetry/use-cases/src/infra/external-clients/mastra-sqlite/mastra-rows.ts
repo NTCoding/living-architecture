@@ -12,6 +12,11 @@ export class MastraRowParseError extends Error {
 }
 
 /** @riviere-role external-client-service */
+export function parseMastraJson(text: string | null): unknown {
+  return text === null ? null : JSON.parse(text)
+}
+
+/** @riviere-role external-client-service */
 export function parseMastraRows<T>(
   schema: z.ZodType<T>,
   operation: string,

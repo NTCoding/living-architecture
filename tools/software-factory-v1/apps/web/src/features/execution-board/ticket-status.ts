@@ -1,0 +1,179 @@
+import type {
+  ExecutionRunSummary,
+  ReviewerName,
+  ReviewerVerdict,
+  RunActivity,
+  RunWait,
+  StepTiming,
+} from '@software-factory/execution-telemetry-published-language'
+import { openConversationsOf } from './open-conversations'
+
+/**
+ * What a ticket does at the moment, in words for the top of its page.
+ * @riviere-role ui-state-hook
+ */
+export interface TicketStatus {
+  readonly heading: string
+  readonly rightNow?: RunActivity | undefined
+  /** Why the run can't carry on. */
+  readonly reason?: string | undefined
+  readonly yourPart?: string | undefined
+}
+
+const YOUR_PART_LATER = 'Nothing yet. You review the pull request when the AI review is done.'
+
+const AGENT_BY_REVIEWER: Readonly<Record<ReviewerName, string>> = {
+  arch: 'architecture-review',
+  'code-review': 'code-review',
+  bugs: 'bug-scanner',
+  'task-check': 'task-check',
+  coderabbit: 'CodeRabbit',
+}
+
+/** @riviere-role ui-state-hook */
+export function agentOfReviewer(reviewer: ReviewerName): string {
+  return AGENT_BY_REVIEWER[reviewer]
+}
+
+/** @riviere-role ui-state-hook */
+export function listed(words: readonly string[]): string {
+  return new Intl.ListFormat('en-GB').format(words)
+}
+
+function reviewHeading({ label }: StepTiming, before: StepTiming | undefined): string {
+  return before?.step === 'fix'
+    ? `${label}: the reviewers are checking the fixes`
+    : 'AI reviewers are reading the code'
+}
+
+function fixHeading(before: StepTiming | undefined): string {
+  return before?.step === 'github-checks'
+    ? 'The implementer agent is fixing the failed checks'
+    : 'The implementer agent is fixing the findings'
+}
+
+function workingHeading(steps: readonly StepTiming[]): string {
+  const newest = steps.at(-1)
+  switch (newest?.step) {
+    case undefined:
+      return 'The agents are starting'
+    case 'setup':
+      return 'The workspace is being prepared'
+    case 'plan':
+      return 'The planner agent is writing the plan'
+    case 'implement':
+      return 'The implementer agent is writing the code'
+    case 'ai-review':
+      return reviewHeading(newest, steps.at(-2))
+    case 'fix':
+      return fixHeading(steps.at(-2))
+    case 'github-checks':
+      return 'GitHub is checking the pull request'
+    case 'human-review':
+      return 'The pull request is ready for your review'
+  }
+}
+
+function sentenceAbout(count: number, one: string, more: string): string {
+  return count === 1 ? `1 ${one}` : `${String(count)} ${more}`
+}
+
+/** Who still reads, and what the others decided. */
+function reviewersNow(verdicts: readonly ReviewerVerdict[]): string | undefined {
+  const reading = verdicts.filter(({ status }) => status === 'waiting' || status === 'pending')
+  const approved = verdicts.filter(({ status }) => status === 'passed').length
+  const objected = verdicts.filter(({ status }) => status === 'findings').length
+  if (reading.length === 0) {
+    return undefined
+  }
+  if (approved + objected === 0) {
+    return `All ${String(reading.length)} reviewers are reading it.`
+  }
+  const names = listed(reading.map(({ reviewer }) => agentOfReviewer(reviewer)))
+  const readers = reading.length === 1 ? `The ${names} agent is` : `The ${names} agents are`
+  const decisions = [
+    ...(approved === 0 ? [] : [`${approvedBy(approved, objected)} approved it.`]),
+    ...(objected === 0 ? [] : [`${sentenceAbout(objected, 'has', 'have')} findings.`]),
+  ]
+  return [`${readers} still reading.`, ...decisions].join(' ')
+}
+
+function approvedBy(approved: number, objected: number): string {
+  if (objected > 0) {
+    return String(approved)
+  }
+  return approved === 1 ? 'The other one' : `The other ${String(approved)}`
+}
+
+function activityOf(run: ExecutionRunSummary): RunActivity | undefined {
+  const reviewers = run.steps.at(-1)?.step === 'ai-review' ? reviewersNow(run.verdicts) : undefined
+  return reviewers === undefined ? run.activity : { doing: reviewers }
+}
+
+function answersFor(questions: number): string {
+  return questions > 1 ? `${String(questions)} answers` : 'an answer'
+}
+
+function stoppedStatus(run: ExecutionRunSummary, wait: RunWait): TicketStatus {
+  const open = openConversationsOf(run)
+  switch (wait.kind) {
+    case 'plan':
+      return {
+        heading: 'The plan needs your approval',
+        rightNow: { doing: 'Nothing is running. The agent needs your approval.' },
+      }
+    case 'responses':
+      return {
+        heading: 'The fixes need your approval',
+        rightNow: { doing: 'Nothing is running. The agent needs your approval.' },
+      }
+    case 'stopped':
+      return {
+        heading: 'The run stopped halfway',
+        rightNow: { doing: 'Nothing is running. The factory needs an answer from you.' },
+      }
+    case 'question':
+      return {
+        heading: `The ${open[0]?.raisedBy ?? 'implementer'} agent stopped`,
+        rightNow: {
+          doing: `Nothing is running. The agent needs ${answersFor(open.length)} from you.`,
+        },
+      }
+  }
+}
+
+/** @riviere-role ui-state-hook */
+export function statusOfTicket(run: ExecutionRunSummary): TicketStatus {
+  if (run.issueClosed === true) {
+    return { heading: 'This ticket is finished' }
+  }
+  switch (run.status) {
+    case 'queued':
+      return { heading: 'The agents are starting', yourPart: YOUR_PART_LATER }
+    case 'running':
+      return {
+        heading: workingHeading(run.steps),
+        rightNow: activityOf(run),
+        yourPart: YOUR_PART_LATER,
+      }
+    case 'suspended':
+      return run.waitsFor === undefined
+        ? {
+            heading: 'This run can’t continue',
+            reason: 'An older version of the factory started it. Implement the ticket again.',
+          }
+        : stoppedStatus(run, run.waitsFor)
+    case 'failed':
+      return {
+        heading: 'The run failed',
+        reason: run.failureReason ?? 'The factory recorded no reason.',
+      }
+    case 'completed':
+      return {
+        heading:
+          run.prNumber === undefined
+            ? 'The run is done'
+            : `Pull request #${String(run.prNumber)} is ready for your review`,
+      }
+  }
+}

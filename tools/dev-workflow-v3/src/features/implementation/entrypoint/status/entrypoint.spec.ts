@@ -24,6 +24,6 @@ describe('status', () => {
   it('shows the runs that wait', async () => {
     const { writeTextOutput } = await shown()
 
-    expect(writeTextOutput).toHaveBeenCalledWith({ text: 'Nothing waits for you.', exitCode: 0 })
+    expect(writeTextOutput).toHaveBeenCalledWith({ text: 'No run needs your reply.', exitCode: 0 })
   })
 })

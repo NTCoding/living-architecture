@@ -1,3 +1,7 @@
+import {
+  EXECUTION_STEP_NAMES,
+  type ExecutionStepName,
+} from '@software-factory/execution-telemetry-published-language'
 import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
 import { z } from 'zod'
 
@@ -19,8 +23,10 @@ export interface AllEpicsCard {
   readonly mergedTicketCount: number
   readonly totalTicketCount: number
   readonly activeRunCount: number
-  readonly hasAnomaly: boolean
-  readonly anomalyLabel?: string | undefined
+  /** Whether a run of the epic stopped until a person answers it. */
+  readonly needsAttention: boolean
+  /** The step of that run, or else of the newest run. Missing when nobody works on a ticket. */
+  readonly currentStep?: ExecutionStepName | undefined
   readonly updatedAt: string
 }
 
@@ -44,8 +50,8 @@ const allEpicsCardSchema = z.object({
   mergedTicketCount: z.number().int().nonnegative(),
   totalTicketCount: z.number().int().nonnegative(),
   activeRunCount: z.number().int().nonnegative(),
-  hasAnomaly: z.boolean(),
-  anomalyLabel: z.string().optional(),
+  needsAttention: z.boolean(),
+  currentStep: z.enum(EXECUTION_STEP_NAMES).optional(),
   updatedAt: z.string().min(1),
 })
 

@@ -22,6 +22,7 @@ export {
 } from './published-language/planning-board'
 export {
   TICKET_READINESS,
+  type BlockingTicket,
   type TicketReadiness,
   type TicketToBuild,
 } from './published-language/ticket-to-build'

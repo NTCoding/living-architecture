@@ -4,7 +4,6 @@ import type { CommentOnIssue } from '@living-architecture/dev-workflow-v3-domain
 export interface PublishPlanInput {
   readonly issueNumber: number
   readonly plan: string
-  readonly question: string | null
   readonly scopeChanges: readonly string[]
   readonly waitsForApproval: boolean
 }
@@ -54,22 +53,12 @@ function planComment(input: PublishPlanInput): string {
 
 function nextStep(input: PublishPlanInput): readonly string[] {
   const resume = `pnpm factory resume ${String(input.issueNumber)}`
-  if (input.question !== null) {
-    return [
-      '',
-      '### Needs your input',
-      '',
-      input.question,
-      '',
-      `The run waits for your answer: \`${resume} --answer "<your answer>"\``,
-    ]
-  }
   if (!input.waitsForApproval) return []
   return [
     '',
-    'The run waits for your decision:',
+    'The run needs your decision:',
     '',
     `- \`${resume} --approve\` starts the implementation.`,
-    `- \`${resume} --changes "<what to change>"\` asks for another plan.`,
+    `- \`${resume} --answer "<what to change, or a question>"\` talks with the planner about it.`,
   ]
 }

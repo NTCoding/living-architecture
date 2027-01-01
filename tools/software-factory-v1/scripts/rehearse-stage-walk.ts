@@ -396,13 +396,13 @@ export async function provePlanningEnd(
   const editorsAtCompletion = await page.locator(DRAFT_EDITOR).count()
   if (
     completionText.includes('Planning is complete') &&
-    completionText.includes('WHAT YOU CAN DO NEXT') &&
-    completionText.includes('Look at the milestone tickets.') &&
+    completionText.includes('Go to the tickets') &&
+    completionText.includes('Mark as shipped') &&
     editorsAtCompletion === 0
   ) {
     run.rows.pass(
       'E17',
-      'at planning-complete the document column was replaced by "Planning is complete", "Every stage is approved." and "WHAT YOU CAN DO NEXT", and no editor was on the page',
+      'at planning-complete the document column was replaced by "Planning is complete" with the buttons "Go to the tickets" and "Mark as shipped", and no editor was on the page',
     )
   } else {
     run.rows.fail('E17', `the completion step showed: ${completionText.replaceAll('\n', ' | ')}`)

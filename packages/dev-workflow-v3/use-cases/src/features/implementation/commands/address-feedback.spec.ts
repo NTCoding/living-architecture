@@ -97,27 +97,18 @@ describe('AddressFeedback', () => {
     expect(agreed?.brief).not.toBe(free?.brief)
   })
 
-  it.each([
-    [
-      { question: 'Which port?', words: 'The existing one.', earlierWords: [] },
-      'You asked: Which port?\nThe person answered: The existing one.',
-    ],
-    [
-      { question: null, words: 'The existing one.', earlierWords: [] },
-      '\nThe person answered: The existing one.',
-    ],
-    [
-      { question: null, words: null, earlierWords: [] },
-      'You stopped before you finished. Carry on.',
-    ],
-  ])('passes on the reply %j', async (answer, expected) => {
-    expect((await askedWith({ answer }))?.prompt).toContain(expected)
-  })
-
-  it('reminds the implementer of everything that the person said before', async () => {
-    const answer = { question: null, words: null, earlierWords: ['Use the port.'] }
+  it('passes on what the person said', async () => {
+    const answer = { words: ['Use the port.'], wasStopped: false }
 
     expect((await askedWith({ answer }))?.prompt).toContain('<person>\nUse the port.\n</person>')
+  })
+
+  it('tells an implementer that stopped to carry on', async () => {
+    const answer = { words: [], wasStopped: true }
+
+    expect((await askedWith({ answer }))?.prompt).toContain(
+      'You stopped before you finished. Carry on.',
+    )
   })
 
   it('points the implementer at work from an earlier try', async () => {
@@ -165,7 +156,11 @@ describe('AddressFeedback', () => {
         kind: 'waiting',
         request: expect.objectContaining({
           kind: 'stopped',
-          reason: expect.stringMatching(/ M src\/order\.ts[^]*Every finding has a response\./),
+          conversations: [
+            expect.objectContaining({
+              context: expect.stringMatching(/ M src\/order\.ts[^]*Every finding has a response\./),
+            }),
+          ],
         }),
       },
     })

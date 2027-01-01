@@ -9,7 +9,7 @@ const RUN: ExecutionRunSummary = {
   status: 'running',
   boardColumn: 'implementing',
   totalDurationSeconds: 10,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-28T10:00:00.000Z',
@@ -45,7 +45,26 @@ describe('ExecutionBoardView', () => {
       ['Queued', 'run-410'],
       ['Implementing', 'run-409'],
       ['AI Review', 'run-412'],
-      ['Human Review', 'run-411'],
+      ['Your Review', 'run-411'],
+    ])
+  })
+
+  it('puts a suspended run first in its column', () => {
+    const { columns } = ExecutionBoardView.fromSources({
+      runs: [
+        RUN,
+        { ...RUN, runId: 'run-410', issueNumber: 410 },
+        { ...RUN, runId: 'run-411', issueNumber: 411, status: 'suspended' },
+      ],
+      tickets: [],
+      changeRequests: [],
+      ticketsToBuild: [],
+    }).toSnapshot()
+
+    expect(columns.flatMap((column) => column.runs).map((run) => run.runId)).toStrictEqual([
+      'run-411',
+      'run-409',
+      'run-410',
     ])
   })
 

@@ -5,7 +5,7 @@ type WaitingRun = FactoryRuns['runs'][number]
 
 /** @riviere-role cli-output-formatter */
 export function formatWaitingRuns(waiting: Pick<FactoryRuns, 'runs'>): TextOutput {
-  if (waiting.runs.length === 0) return { text: 'Nothing waits for you.', exitCode: 0 }
+  if (waiting.runs.length === 0) return { text: 'No run needs your reply.', exitCode: 0 }
   return { text: waiting.runs.map((run) => describe(run)).join('\n'), exitCode: 0 }
 }
 
@@ -28,11 +28,11 @@ function describe(run: WaitingRun): string {
 function needOf(waitsFor: NonNullable<WaitingRun['waitsFor']>): string {
   switch (waitsFor) {
     case 'plan':
-      return 'waits for your decision on the plan.'
+      return 'needs your approval of the plan.'
     case 'responses':
-      return 'waits for your decision on the responses to the feedback.'
+      return 'needs your approval of the responses to the review.'
     case 'question':
-      return 'waits for your answer to a question.'
+      return 'needs your decision about what an agent raised.'
     case 'stopped':
       return 'waits because an agent stopped before its work was done.'
   }

@@ -18,8 +18,12 @@ async function resumed(...options: readonly string[]) {
 describe('resume', () => {
   it.each([
     [['--approve'], { kind: 'approve' }],
-    [['--changes', 'Split it.'], { kind: 'change', changes: 'Split it.' }],
-    [['--answer', 'Bytes.'], { kind: 'answer', answer: 'Bytes.' }],
+    [['--skip'], { kind: 'skip' }],
+    [['--answer', 'Bytes.'], { kind: 'answer', answer: 'Bytes.', conversation: null }],
+    [
+      ['--answer', 'Bytes.', '--conversation', '2'],
+      { kind: 'answer', answer: 'Bytes.', conversation: 2 },
+    ],
     [[], null],
   ])('passes on the reply in %j', async (options, reply) => {
     const { execute } = await resumed(...options)

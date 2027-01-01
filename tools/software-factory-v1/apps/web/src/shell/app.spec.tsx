@@ -39,7 +39,7 @@ describe('FactoryApp', () => {
     { item: /^Planning/, heading: 'Planning Board' },
     { item: /^In Progress/, heading: 'In Progress' },
     { item: /^Shipped/, heading: 'Shipped Epics' },
-    { item: /^Inbox/, heading: 'Items Waiting on You' },
+    { item: /^Inbox/, heading: 'Inbox' },
   ])('opens “$heading” when the reader presses its item in the rail', async ({ item, heading }) => {
     const user = userEvent.setup()
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })

@@ -6,7 +6,7 @@ export {
   type AttentionItem,
   type AttentionItemKind,
   type ChangeRequestReadyAttentionItem,
-  type ExecutionAnomalyAttentionItem,
+  type ExecutionFailedAttentionItem,
   type ExecutionSuspendedAttentionItem,
   type PrdAgentReplyAttentionItem,
   type StageApprovalReadyAttentionItem,

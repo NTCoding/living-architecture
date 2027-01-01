@@ -1,3 +1,4 @@
+import type { ExecutionStepName } from '@software-factory/execution-telemetry-published-language'
 import type {
   AllEpicsBoard,
   AllEpicsCard,
@@ -41,16 +42,34 @@ const STAGE_TO_NODE_INDEX: Readonly<Record<PlanningStage, number>> = {
   'planning-complete': 6,
 }
 
+const TICKET_NODE_LABELS = ['SET', 'PLN', 'IMP', 'PR', 'REV', 'HUM'] as const
+
+const STEP_TO_NODE_INDEX: Readonly<Record<ExecutionStepName, number>> = {
+  setup: 0,
+  plan: 1,
+  implement: 2,
+  'ai-review': 4,
+  fix: 4,
+  'github-checks': 4,
+  'human-review': 5,
+}
+
+function buildTicketFlowNodes(card: AllEpicsCard): readonly FlowNodeItem[] {
+  const activeIndex = card.currentStep === undefined ? -1 : STEP_TO_NODE_INDEX[card.currentStep]
+  return TICKET_NODE_LABELS.map((label, index) => {
+    if (index < activeIndex) {
+      return { label, state: 'completed' }
+    }
+    if (index > activeIndex) {
+      return { label, state: 'pending' }
+    }
+    return { label, state: card.needsAttention ? 'needs-attention' : 'active' }
+  })
+}
+
 function buildCardFlowNodes(card: AllEpicsCard): readonly FlowNodeItem[] {
   if (card.column === 'in-progress') {
-    return [
-      { label: 'SET', state: 'completed' },
-      { label: 'PLN', state: 'completed' },
-      { label: 'IMP', state: card.hasAnomaly ? 'completed' : 'active' },
-      { label: 'PR', state: card.hasAnomaly ? 'completed' : 'pending' },
-      { label: 'REV', state: card.hasAnomaly ? 'anomaly' : 'pending' },
-      { label: 'HUM', state: 'pending' },
-    ]
+    return buildTicketFlowNodes(card)
   }
   const activeIndex = STAGE_TO_NODE_INDEX[card.stage]
   return PLANNING_NODE_LABELS.map((node, index) => {
@@ -66,13 +85,13 @@ function buildCardFlowNodes(card: AllEpicsCard): readonly FlowNodeItem[] {
 
 function resolveCardStatusLabel(card: AllEpicsCard): string | undefined {
   if (card.column === 'in-progress') {
-    return card.anomalyLabel ?? `${String(card.activeRunCount)} ACTIVE`
+    return `${String(card.activeRunCount)} ACTIVE`
   }
   return undefined
 }
 
 function resolveCardStatusTone(card: AllEpicsCard): SignalTone {
-  if (card.hasAnomaly) {
+  if (card.needsAttention) {
     return 'crimson'
   }
   return 'cobalt'

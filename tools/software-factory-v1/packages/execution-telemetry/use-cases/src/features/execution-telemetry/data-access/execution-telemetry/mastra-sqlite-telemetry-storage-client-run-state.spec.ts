@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   removeSandboxes,
   SandboxDatabase,
-  workflowRunSpan,
+  stepSpan,
   type RunSeed,
   type SpanSeed,
 } from '../../../../infra/external-clients/mastra-sqlite/__fixtures__/mastra-sqlite-sandbox'
@@ -14,6 +14,17 @@ const RUN = {
   runId: 'issue-501-35',
   createdAt: '2026-10-26T19:00:00.000Z',
   updatedAt: '2026-10-26T19:30:00.000Z',
+} as const
+
+const CONVERSATION = {
+  kind: 'problem',
+  title: 'Two functions have the same name',
+  raisedBy: 'implementer',
+  context: 'Both are called `parse`.',
+  request: 'Can I rename the second one?',
+  needs: 'A yes or another name.',
+  messages: [],
+  resolved: false,
 } as const
 
 const NOW_ISO = '2026-10-26T23:00:00.000Z'
@@ -34,14 +45,9 @@ function storageWith(recording: {
 
 describe('MastraSqliteTelemetryStorageClient', () => {
   describe('listRunSummaries when a run needs a person', () => {
-    const PLAN_WAIT = {
-      kind: 'plan',
-      text: '# Plan',
-      replies: ['approve', 'change'],
-      version: '07b24d77',
-    }
+    const PLAN_WAIT = { kind: 'plan', replies: ['approve', 'answer'], version: '07b24d77' }
 
-    it('contains the plan that a suspended run waits for', async () => {
+    it('contains the replies that a suspended run waits for', async () => {
       const storage = storageWith({
         runs: [
           {
@@ -51,7 +57,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
               context: {
                 'wait-for-plan-approval': {
                   status: 'suspended',
-                  suspendPayload: { ...PLAN_WAIT, plan: '# Plan', scopeChanges: [] },
+                  suspendPayload: { ...PLAN_WAIT, plan: '# Plan', conversations: [CONVERSATION] },
                 },
               },
             },
@@ -64,14 +70,18 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       expect(summary?.waitsFor).toStrictEqual({ ...PLAN_WAIT, number: 501, runId: RUN.runId })
     })
 
-    it('contains no wait when an older factory suspended the run', async () => {
+    it.each([
+      { suspendPayload: { reason: 'Asked.' } },
+      { suspendPayload: { ...PLAN_WAIT, text: '# Plan' } },
+      { suspendPayload: { ...PLAN_WAIT, conversations: [] } },
+    ])('contains no wait when an older factory suspended the run with %j', async (step) => {
       const storage = storageWith({
         runs: [
           {
             ...RUN,
             snapshot: {
               status: 'suspended',
-              context: { implement: { status: 'suspended', suspendPayload: { reason: 'Asked.' } } },
+              context: { implement: { status: 'suspended', ...step } },
             },
           },
         ],
@@ -150,7 +160,11 @@ describe('MastraSqliteTelemetryStorageClient', () => {
             },
             'wait-for-responses-approval': {
               status: 'suspended',
-              suspendPayload: { kind: 'responses', text: 'Rename it.', replies: ['approve'] },
+              suspendPayload: {
+                kind: 'responses',
+                replies: ['approve'],
+                conversations: [CONVERSATION],
+              },
             },
           },
         },
@@ -180,7 +194,6 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         boardColumn: 'ai-review',
         waitsFor: {
           kind: 'responses',
-          text: 'Rename it.',
           replies: ['approve'],
           number: 579,
           runId: 'pull-request-579-2',
@@ -198,7 +211,11 @@ describe('MastraSqliteTelemetryStorageClient', () => {
             ...OPENED_PULL_REQUEST,
             'address-feedback': {
               status: 'suspended',
-              suspendPayload: { kind: 'question', text: 'Which name?', replies: ['answer'] },
+              suspendPayload: {
+                kind: 'question',
+                replies: ['answer'],
+                conversations: [CONVERSATION],
+              },
             },
           },
         },
@@ -220,17 +237,20 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       const storage = storageWith({
         runs: [BUILT, later],
         spans: [
-          workflowRunSpan(later.runId, '2026-10-26T22:00:00.000Z', '2026-10-26T22:01:00.000Z'),
-          {
-            ...workflowRunSpan(later.runId, '2026-10-26T22:58:00.000Z', null),
-            spanId: 'resumed',
-          },
+          stepSpan(
+            later.runId,
+            's1',
+            'plan-responses',
+            '2026-10-26T22:00:00.000Z',
+            '2026-10-26T22:01:00.000Z',
+          ),
+          stepSpan(later.runId, 's2', 'address-feedback', '2026-10-26T22:58:00.000Z', null),
         ],
       })
 
       const [summary] = await storage.listRunSummaries()
 
-      expect(summary?.steps).toMatchObject([{ step: 'ai-review', durationSeconds: 180 }])
+      expect(summary?.steps).toMatchObject([{ step: 'fix', durationSeconds: 180 }])
     })
 
     it('can continue a later run on the pull request when its process is gone', async () => {

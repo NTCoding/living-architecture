@@ -30,8 +30,9 @@ export function useShellCounts(): ShellCounts | undefined {
     return {
       allEpicsCount: boardEpics.length,
       planningCount: allEpics.planning.length,
-      inProgressCount: runs.filter((run) => run.status === 'running' || run.status === 'suspended')
-        .length,
+      inProgressCount: runs.filter(
+        (run) => run.boardColumn !== 'queued' && run.issueClosed !== true,
+      ).length,
       shippedCount: shipped.epics.length,
       inboxUnreadCount: inbox.unreadCount,
       epics: boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })),

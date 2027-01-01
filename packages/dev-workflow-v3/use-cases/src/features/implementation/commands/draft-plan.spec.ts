@@ -3,9 +3,7 @@ import { DraftPlan } from './draft-plan'
 import {
   agentThatAnswers,
   agentThatWaits,
-  askedQuestion,
   plan,
-  questionText,
   waitingForAnswer,
 } from './__fixtures__/agent-test-fixtures'
 import { agentWork } from './__fixtures__/feedback-test-fixtures'
@@ -27,7 +25,6 @@ describe('DraftPlan', () => {
         kind: 'drafted',
         items: plan.items,
         markdown: '### 1. do the thing\n\nChange the thing, then run its checks.',
-        question: null,
         scopeChanges: [],
       },
     })
@@ -39,17 +36,6 @@ describe('DraftPlan', () => {
     await new DraftPlan(runAgent).execute(work)
 
     expect(asked[0]?.prompt).toContain('Issue 455: Guard the empty list\n\nAn empty list crashes.')
-  })
-
-  it.each([
-    [askedQuestion('Bytes or lines?'), questionText('Bytes or lines?')],
-    [null, 'The planner needs input before the work can start.'],
-  ])('returns a question when the planner needs input with %j', async (question, expected) => {
-    const { runAgent } = agentThatAnswers({ ...plan, needsInput: true, question })
-
-    const { outcome } = await new DraftPlan(runAgent).execute(work)
-
-    expect(outcome).toStrictEqual(expect.objectContaining({ question: expected }))
   })
 
   it('shows the planner its earlier plan with everything the person said', async () => {

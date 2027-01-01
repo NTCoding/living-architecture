@@ -300,6 +300,10 @@ export class LocalFactoryClient implements FactoryClient {
     return result.transcripts
   }
 
+  listModels(): Promise<readonly string[]> {
+    return Promise.reject(new DemoWithoutRunsError())
+  }
+
   startRun(): Promise<FactoryStartedRun> {
     return Promise.reject(new DemoWithoutRunsError())
   }

@@ -17,7 +17,7 @@ const COLUMN_LABELS: Readonly<Record<ExecutionBoardColumn, string>> = {
   queued: 'Queued',
   implementing: 'Implementing',
   'ai-review': 'AI Review',
-  'human-review': 'Human Review',
+  'human-review': 'Your Review',
 }
 
 /** @riviere-role value-object */
@@ -42,7 +42,7 @@ export class ExecutionBoardView {
       columns: EXECUTION_BOARD_COLUMNS.map((column) => ({
         column,
         label: COLUMN_LABELS[column],
-        runs: runsOfUnfinishedTickets.filter((run) => run.boardColumn === column),
+        runs: suspendedFirst(runsOfUnfinishedTickets.filter((run) => run.boardColumn === column)),
       })),
       ...(input.issueTrackerUnavailableReason === undefined
         ? {}
@@ -53,4 +53,12 @@ export class ExecutionBoardView {
   toSnapshot(): ExecutionBoard {
     return this.snapshot
   }
+}
+
+/** A suspended run does nothing until a person answers it, so the person has to see it first. */
+function suspendedFirst(runs: readonly ExecutionRunSummary[]): readonly ExecutionRunSummary[] {
+  return [
+    ...runs.filter((run) => run.status === 'suspended'),
+    ...runs.filter((run) => run.status !== 'suspended'),
+  ]
 }

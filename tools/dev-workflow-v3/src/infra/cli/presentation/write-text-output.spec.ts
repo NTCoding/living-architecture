@@ -20,7 +20,7 @@ describe('writeTextOutput', () => {
   it('ends the process with the exit code', () => {
     vi.spyOn(process.stdout, 'write').mockReturnValue(true)
 
-    writeTextOutput({ text: 'The run waits for you.', exitCode: 3 })
+    writeTextOutput({ text: 'The run is paused until you reply.', exitCode: 3 })
 
     expect(process.exitCode).toBe(3)
   })

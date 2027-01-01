@@ -176,9 +176,9 @@ describe('FactoryApp text on the drafting canvas', () => {
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('draws every text of the Director Inbox in a box with a background or a border', async () => {
+  it('draws every text of the Inbox in a box with a background or a border', async () => {
     renderScreen(['/inbox'])
-    expect(await screen.findByRole('heading', { name: 'Items Waiting on You' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Inbox' })).toBeInTheDocument()
 
     expect(violationsOnStage()).toStrictEqual([])
   })
@@ -190,7 +190,7 @@ describe('FactoryApp text on the drafting canvas', () => {
     expect(violationsOnStage()).toStrictEqual([])
   })
 
-  it('draws every text of the Run Details in a box with a background or a border', async () => {
+  it('draws every text of the ticket page in a box with a background or a border', async () => {
     renderScreen(['/in-progress/run-409'])
     expect(await screen.findByTestId('run-details-409')).toBeInTheDocument()
 

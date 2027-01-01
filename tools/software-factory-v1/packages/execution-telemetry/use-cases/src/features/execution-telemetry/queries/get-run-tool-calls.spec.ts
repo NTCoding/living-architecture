@@ -12,7 +12,7 @@ describe('GetRunToolCalls', () => {
   it('returns the number of tool calls of the requested run', async () => {
     const result = await createQuery().execute({ runId: 'run-409' })
 
-    expect(result.toolCalls.totalCalls).toBe(47)
+    expect(result.toolCalls.totalCalls).toBe(4)
   })
 
   it('returns no calls for a run without recorded tool calls', async () => {

@@ -136,6 +136,8 @@ export interface FactoryClient {
   getRunSpansAndTokens(runId: string): Promise<RunSpansAndTokens | null>
   getRunToolCalls(runId: string): Promise<RunToolCalls | null>
   getRunTranscripts(runId: string, agentId?: string): Promise<RunTranscripts | null>
+  /** The models that the factory has a key for, such as "anthropic/claude-sonnet-4-6". */
+  listModels(): Promise<readonly string[]>
   startRun(request: RunRequest): Promise<FactoryStartedRun>
   replyToRun(request: RunReplyRequest): Promise<void>
   createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot>

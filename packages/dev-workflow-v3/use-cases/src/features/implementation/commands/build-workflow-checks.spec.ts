@@ -144,7 +144,7 @@ describe('the checks on GitHub', () => {
 
   it('wait for the approval of the person before the implementer changes anything', async () => {
     const { world, feedback } = branchWithChecks([RED, GREEN])
-    const { started } = await startedReview(world, { approvals: true })
+    const { started } = await startedReview(world, { fixApproval: true })
 
     expect([started, feedback]).toStrictEqual([
       suspended('wait-for-responses-approval', {
@@ -185,7 +185,7 @@ describe('the checks that the implementer does not fix', () => {
       suspended('review-cycle', {
         kind: 'stopped',
         text: expect.stringContaining(
-          'still fail after the agents worked on them:\n- [main](https://github.test/checks/main)',
+          'but they still fail:\n\n- [main](https://github.test/checks/main)',
         ),
       }),
     )
@@ -198,7 +198,7 @@ describe('the checks that the implementer does not fix', () => {
     expect([started, feedback.length]).toStrictEqual([
       suspended('review-cycle', {
         kind: 'stopped',
-        text: expect.stringContaining('still fail after the agents worked on them'),
+        text: expect.stringContaining('but they still fail'),
       }),
       5,
     ])
@@ -249,7 +249,7 @@ describe('the checks that the implementer does not fix', () => {
     const branch = branchWithChecks([RED], { agentsChangeNothing: true })
     const { run } = await startedRun({ ...branch.world, ...world })
 
-    await run.resume({ resumeData: { kind: 'answer', answer: 'They fail on main too.' } })
+    await run.resume({ resumeData: { kind: 'skip' } })
 
     expect(written.at(LAST)).toContain(
       'Not all checks on GitHub passed. A person decided to go on without them.',
@@ -298,13 +298,17 @@ describe('the checks after the last review', () => {
 
 describe('checks that never finish', () => {
   it.each([
-    ['conflicts', githubChecks({}, true), "has conflicts, so GitHub doesn't run its checks"],
+    ['conflicts', githubChecks({}, true), 'because it has conflicts'],
     [
       'no checks',
       githubChecks({}),
-      `GitHub didn't start any check for the commit ${reviewedCommit}`,
+      `The commit ${reviewedCommit} of https://github.test/pull/549 has no check.`,
     ],
-    ['a check that hangs', githubChecks({ main: 'running' }), 'still run after an hour: main.'],
+    [
+      'a check that hangs',
+      githubChecks({ main: 'running' }),
+      'The checks on GitHub still run after an hour',
+    ],
   ])('make the run wait for a person: %s', async (_why, checks, text) => {
     const { started } = await startedRun(branchWithChecks([checks]).world)
 

@@ -34,4 +34,34 @@ describe('ElapsedTime', () => {
       ElapsedTime.fromTimestamps('not-a-timestamp', '2026-10-26T19:01:00.000Z').inMilliseconds(),
     ).toBe(0)
   })
+
+  describe('fromPeriods', () => {
+    const at = (minute: number): string => new Date(Date.UTC(2026, 9, 26, 19, minute)).toISOString()
+
+    it.each([
+      { periods: [], minutes: 0 },
+      { periods: [[0, 2]], minutes: 2 },
+      {
+        periods: [
+          [0, 2],
+          [10, 13],
+        ],
+        minutes: 5,
+      },
+      {
+        periods: [
+          [0, 4],
+          [0, 2],
+          [3, 5],
+        ],
+        minutes: 5,
+      },
+    ])('counts $minutes minutes in the periods $periods', ({ periods, minutes }) => {
+      const elapsed = ElapsedTime.fromPeriods(
+        periods.map(([from = 0, to = 0]) => ({ startedAt: at(from), endedAt: at(to) })),
+      )
+
+      expect(elapsed.inSeconds()).toBe(minutes * 60)
+    })
+  })
 })

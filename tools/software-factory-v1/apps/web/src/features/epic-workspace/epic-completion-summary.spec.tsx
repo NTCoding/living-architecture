@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { EpicCompletionSummary, type EpicCompletionSummaryProps } from './epic-completion-summary'
 
+function milestoneWith(mergedCount = 0, totalCount = 0) {
+  return { code: 'M1', title: 'Milestone', deliverables: [], mergedCount, totalCount }
+}
+
 function renderSummary(props: Partial<EpicCompletionSummaryProps> = {}) {
   render(
     <EpicCompletionSummary
@@ -23,56 +27,71 @@ describe('EpicCompletionSummary', () => {
     expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
   })
 
-  it('says that every stage is approved', () => {
-    const summary = renderSummary()
-
-    expect(summary.getByText('Every stage is approved.')).toBeInTheDocument()
-  })
-
   it('draws a tick that assistive technology skips', () => {
     renderSummary()
 
     expect(document.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 
-  it('says a document can still be edited from the side rail', () => {
-    const summary = renderSummary()
+  it('shows the way of the plan to GitHub before the tickets', () => {
+    const summary = renderSummary({ planOnGitHub: <a href="/plan">Open a pull request</a> })
 
-    expect(summary.getByText('Edit any document from the side rail.')).toBeInTheDocument()
-  })
-
-  it('links to the milestone tickets', () => {
-    const summary = renderSummary()
-
-    expect(
-      summary.getByRole('link', { name: 'Look at the milestone tickets.' }),
-    ).toBeInTheDocument()
-  })
-
-  it('offers the way of the plan to GitHub before the tickets to build', () => {
-    const summary = renderSummary({ planOnGitHub: <a href="/plan">Put the plan on GitHub.</a> })
-
-    expect(
-      summary
-        .getAllByRole('link')
-        .slice(0, 2)
-        .map((link) => link.textContent),
-    ).toStrictEqual(['Put the plan on GitHub.', 'Build the tickets.'])
+    expect(summary.getAllByRole('link').map((link) => link.textContent)).toStrictEqual([
+      'Open a pull request',
+      'Go to the tickets',
+    ])
   })
 
   it('links to the tickets of the epic on the board', () => {
     const summary = renderSummary()
 
-    expect(summary.getByRole('link', { name: 'Build the tickets.' })).toHaveAttribute(
+    expect(summary.getByRole('link', { name: 'Go to the tickets' })).toHaveAttribute(
       'href',
       '/in-progress?epic=invoice-export',
     )
   })
 
-  it('offers no tickets to build on a shipped epic', () => {
+  it.each([
+    { finished: [0, 0], sentence: '0 of 6 tickets are finished.' },
+    { finished: [1, 0], sentence: '1 of 6 tickets is finished.' },
+    { finished: [4, 2], sentence: '6 of 6 tickets are finished.' },
+  ])('says “$sentence” for the tickets of 2 milestones', ({ finished, sentence }) => {
+    const summary = renderSummary({
+      milestoneTickets: {
+        availability: { status: 'available' },
+        milestones: [milestoneWith(finished[0], 4), milestoneWith(finished[1], 2)],
+      },
+    })
+
+    expect(summary.getByText(sentence)).toBeInTheDocument()
+  })
+
+  it.each<{
+    readonly situation: string
+    readonly milestoneTickets: EpicCompletionSummaryProps['milestoneTickets']
+  }>([
+    { situation: 'GitHub has not answered yet', milestoneTickets: undefined },
+    {
+      situation: 'GitHub gives no answer',
+      milestoneTickets: {
+        availability: { status: 'unavailable', reason: 'no network' },
+        milestones: [milestoneWith(0, 6)],
+      },
+    },
+    {
+      situation: 'the epic has no tickets',
+      milestoneTickets: { availability: { status: 'available' }, milestones: [] },
+    },
+  ])('counts no finished tickets when $situation', ({ milestoneTickets }) => {
+    const summary = renderSummary({ milestoneTickets })
+
+    expect(summary.queryByText(/finished/)).not.toBeInTheDocument()
+  })
+
+  it('offers no tickets on a shipped epic', () => {
     const summary = renderSummary({ shipped: true })
 
-    expect(summary.queryByRole('link', { name: 'Build the tickets.' })).not.toBeInTheDocument()
+    expect(summary.queryByRole('link', { name: 'Go to the tickets' })).not.toBeInTheDocument()
   })
 
   it('draws the summary on a glass panel', () => {

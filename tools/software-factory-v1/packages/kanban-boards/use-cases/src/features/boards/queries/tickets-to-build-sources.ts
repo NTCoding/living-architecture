@@ -7,6 +7,7 @@ import type { EpicSummary } from '@software-factory/planning-published-language'
 /** @riviere-role query-model-value */
 export interface BoardDeliverable {
   readonly code: string
+  readonly title: string
   readonly issueNumber?: number | undefined
   readonly dependsOn: readonly string[]
 }

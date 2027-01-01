@@ -1,12 +1,15 @@
 import { z } from 'zod'
 
-const WORDS_SCHEMA = z.string().trim().min(1)
-
 const PERSON_REPLY_SCHEMA = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('approve') }),
-  z.object({ kind: z.literal('change'), changes: WORDS_SCHEMA }),
-  z.object({ kind: z.literal('answer'), answer: WORDS_SCHEMA }),
+  z.object({
+    kind: z.literal('answer'),
+    answer: z.string().trim().min(1),
+    /** The number of the conversation, or null for the first one that is open. */
+    conversation: z.number().int().min(1).nullable().default(null),
+  }),
   z.object({ kind: z.literal('continue') }),
+  z.object({ kind: z.literal('skip') }),
 ])
 
 type WrittenReply = z.infer<typeof PERSON_REPLY_SCHEMA>
@@ -15,7 +18,7 @@ type WrittenReply = z.infer<typeof PERSON_REPLY_SCHEMA>
 export class InvalidPersonReply extends Error {
   constructor(value: unknown) {
     super(
-      `Expected an approval, a change with words, an answer with words or a continuation. Got ${String(JSON.stringify(value))}.`,
+      `Expected an approval, an answer with words, a continuation or a skip. Got ${String(JSON.stringify(value))}.`,
     )
     this.name = 'InvalidPersonReply'
   }
@@ -37,27 +40,34 @@ export class PersonReply {
     return new PersonReply(reply.data)
   }
 
-  kind(): 'approve' | 'change' | 'answer' | 'continue' {
+  kind(): 'approve' | 'answer' | 'continue' | 'skip' {
     return this.written.kind
   }
 
+  /** The words for an agent, or null when the reply is a decision that no agent has to read. */
   words(): string | null {
+    return this.written.kind === 'answer' ? this.written.answer : null
+  }
+
+  conversation(): number | null {
+    return this.written.kind === 'answer' ? this.written.conversation : null
+  }
+
+  /** The reply as a message in the conversation. */
+  message(): string {
     switch (this.written.kind) {
+      case 'approve':
+        return 'Approved.'
       case 'answer':
         return this.written.answer
-      case 'change':
-        return this.written.changes
-      case 'approve':
       case 'continue':
-        return null
+        return 'Carry on.'
+      case 'skip':
+        return 'Go on without it.'
     }
   }
 
-  toJSON():
-    | { readonly kind: 'approve' }
-    | { readonly kind: 'change'; readonly changes: string }
-    | { readonly kind: 'answer'; readonly answer: string }
-    | { readonly kind: 'continue' } {
+  toJSON(): WrittenReply {
     return this.written
   }
 }

@@ -23,7 +23,8 @@ export class AttentionFeedLoader {
       this.sources.listOpenThreads(),
       this.sources.listUnreadAgentEdits(),
     ])
-    const issueNumbers = Array.from(new Set(epics.flatMap((epic) => epic.githubIssueNumbers)))
+    const finishedRuns = runs.filter((run) => run.status === 'completed')
+    const issueNumbers = Array.from(new Set(finishedRuns.map((run) => run.issueNumber)))
     return {
       epics,
       runs,

@@ -24,15 +24,17 @@ describe('address-feedback', () => {
       observerModel: 'zai/glm-5.3-flash',
       thinking: 'low',
       reviewers: undefined,
-      approvals: true,
+      approvals: { plan: false, fixes: true },
       interactive: true,
     })
   })
 
-  it('runs straight through with --no-approvals', async () => {
-    const { execute } = await addressed('--no-approvals')
+  it('runs straight through with --no-fix-approval', async () => {
+    const { execute } = await addressed('--no-fix-approval')
 
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ approvals: false }))
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ approvals: { plan: false, fixes: false } }),
+    )
   })
 
   it('shows how the run ended', async () => {

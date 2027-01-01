@@ -2,6 +2,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname } from 'node:path'
 import { AddressFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/address-feedback'
 import { AnswerFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/answer-feedback'
+import { AnswerPerson } from '@living-architecture/dev-workflow-v3-use-cases/commands/answer-person'
 import { BuildWorkflow } from '@living-architecture/dev-workflow-v3-use-cases/commands/build-workflow'
 import { CheckAgentAction } from '@living-architecture/dev-workflow-v3-use-cases/commands/check-agent-action'
 import { CheckWorkCommitted } from '@living-architecture/dev-workflow-v3-use-cases/commands/check-work-committed'
@@ -187,6 +188,7 @@ export async function buildFactory(workingDirectory: string) {
       await new InstallDependencies(installDependenciesWithPnpm({ runCommand })).execute(request)
     },
     readRepoGuidance,
+    answerPerson: async (request) => await new AnswerPerson(letAgentWork).execute(request),
     draftPlan: async (request) => await new DraftPlan(letAgentWork).execute(request),
     implementPlan: async (request) =>
       await new ImplementPlan(letAgentWork, checkWorkCommitted).execute(request),

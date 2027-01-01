@@ -4,7 +4,6 @@ import { PublishPlan } from './publish-plan'
 const plan = {
   issueNumber: 455,
   plan: '### 1. do the thing',
-  question: null,
   scopeChanges: [],
   waitsForApproval: false,
 }
@@ -42,13 +41,7 @@ describe('PublishPlan', () => {
 
   it('shows the commands for a decision when the run waits for one', async () => {
     expect(await commentFor({ waitsForApproval: true })).toContain(
-      '- `pnpm factory resume 455 --approve` starts the implementation.\n- `pnpm factory resume 455 --changes "<what to change>"` asks for another plan.',
-    )
-  })
-
-  it('shows the command for an answer when the plan has a question', async () => {
-    expect(await commentFor({ waitsForApproval: true, question: 'Bytes or lines?' })).toContain(
-      '### Needs your input\n\nBytes or lines?\n\nThe run waits for your answer: `pnpm factory resume 455 --answer "<your answer>"`',
+      '- `pnpm factory resume 455 --approve` starts the implementation.\n- `pnpm factory resume 455 --answer "<what to change, or a question>"` talks with the planner about it.',
     )
   })
 })

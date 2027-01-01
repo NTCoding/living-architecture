@@ -1,10 +1,19 @@
 export {
+  CONVERSATION_KINDS,
+  CONVERSATION_SPEAKERS,
+  type AgentConversation,
+  type ConversationKind,
+  type ConversationMessage,
+  type ConversationSpeaker,
+} from './published-language/agent-conversation'
+export {
   EXECUTION_BOARD_COLUMNS,
   EXECUTION_RUN_STATUSES,
   parseExecutionRunSummary,
   type ExecutionBoardColumn,
   type ExecutionRunStatus,
   type ExecutionRunSummary,
+  type RunActivity,
 } from './published-language/execution-run'
 export {
   EXECUTION_STEP_NAMES,
@@ -28,6 +37,7 @@ export {
 export { InvalidRunIdError, RunId } from './published-language/run-id'
 export {
   RUN_WORKS,
+  type RunApprovals,
   type RunReply,
   type RunReplyRequest,
   type RunRequest,
@@ -60,3 +70,4 @@ export {
   type RunWait,
   type RunWaitKind,
 } from './published-language/run-wait'
+export { parseUsableModels, type UsableModels } from './published-language/usable-models'

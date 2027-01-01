@@ -3,6 +3,7 @@ import {
   THINKING_LEVELS,
   type RunReplyRequest,
   type RunRequest,
+  type UsableModels,
 } from '@software-factory/execution-telemetry-published-language'
 import type { Context } from 'hono'
 import { z } from 'zod'
@@ -24,6 +25,10 @@ export interface RunCommandsEntrypointInput {
   readonly replyToRun: (
     request: RunReplyRequest,
   ) => Promise<{ readonly refusal?: string | undefined }>
+  readonly listModels: () => Promise<
+    | (UsableModels & { readonly status: 'listed' })
+    | { readonly status: 'refused'; readonly refusal: string }
+  >
   readonly readOnly: boolean
 }
 
@@ -42,7 +47,7 @@ const runRequestSchema: z.ZodType<RunRequest> = z.object({
     observerModel: modelSchema,
     thinking: z.enum(THINKING_LEVELS),
   }),
-  approvals: z.boolean(),
+  approvals: z.object({ plan: z.boolean(), fixes: z.boolean() }),
 })
 
 const replySchema: z.ZodType<RunReplyRequest> = z.object({
@@ -53,9 +58,9 @@ const replySchema: z.ZodType<RunReplyRequest> = z.object({
   }),
   reply: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('approve') }),
-    z.object({ kind: z.literal('change'), text: textSchema }),
-    z.object({ kind: z.literal('answer'), text: textSchema }),
+    z.object({ kind: z.literal('answer'), text: textSchema, conversation: numberSchema }),
     z.object({ kind: z.literal('continue') }),
+    z.object({ kind: z.literal('skip') }),
   ]),
 })
 
@@ -97,6 +102,22 @@ export function createReplyToRunEntrypoint(
     try {
       const { refusal } = await input.replyToRun(request.value)
       return refusal === undefined ? okResponse(context, {}) : conflictResponse(context, refusal)
+    } catch (error) {
+      return unexpectedErrorResponse(context, error)
+    }
+  }
+}
+
+/** @riviere-role http-entrypoint */
+export function createUsableModelsEntrypoint(
+  input: Pick<RunCommandsEntrypointInput, 'listModels'>,
+): (context: Context) => Promise<Response> {
+  return async (context) => {
+    try {
+      const answer = await input.listModels()
+      return answer.status === 'listed'
+        ? okResponse(context, { models: answer.models })
+        : conflictResponse(context, answer.refusal)
     } catch (error) {
       return unexpectedErrorResponse(context, error)
     }

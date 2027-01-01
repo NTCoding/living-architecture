@@ -21,11 +21,12 @@ export interface ResumeEntrypointDependencies {
 /** @riviere-role cli-entrypoint */
 export function createResumeCommand(dependencies: ResumeEntrypointDependencies): Command {
   return new Command('resume')
-    .description('continue a run that waits for you or whose process stopped')
+    .description('continue a run that needs your reply or whose process stopped')
     .argument('<number>', 'the number of the issue or the pull request')
-    .option('--approve', 'approve the plan or the responses to the feedback')
-    .option('--changes <text>', 'say what has to change in the plan or in the responses')
-    .option('--answer <text>', 'answer the question of an agent or tell a stopped agent what to do')
+    .option('--approve', 'approve the plan or the responses to the review')
+    .option('--answer <text>', 'answer an agent, ask it something or tell it what to do')
+    .option('--conversation <number>', 'the number of the conversation that the answer is for')
+    .option('--skip', 'go on without what the run stopped for')
     .option('--seen-run <run>', "refuse the reply when this isn't the newest run")
     .option('--seen-version <version>', 'refuse the reply when the run waits for something newer')
     .option('--no-input', 'never wait for an answer in this terminal')

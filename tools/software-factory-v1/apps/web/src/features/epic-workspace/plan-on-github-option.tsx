@@ -8,11 +8,13 @@ const TEXT_CLASSES = 'text-[13px] leading-[1.5] text-[var(--cad-ink)]'
 function sentenceFor(plan: PlanOnGitHub): ReactElement {
   switch (plan.status) {
     case 'missing':
-      return <>Put the plan on GitHub, so that the agents that build the tickets can read it.</>
+      return (
+        <>The agents can’t read this plan yet. Put it on the main branch with a pull request.</>
+      )
     case 'outdated':
       return <>GitHub has an older plan. Put your latest version there too.</>
     case 'on-main':
-      return <>The plan is on the main branch, where the agents that build the tickets read it.</>
+      return <>The plan is on the main branch, so the agents can read it.</>
     case 'in-pull-request':
       return (
         <>
@@ -25,7 +27,7 @@ function sentenceFor(plan: PlanOnGitHub): ReactElement {
           >
             pull request #{String(plan.pullRequest.number)}
           </a>{' '}
-          with the plan, so that the agents that build the tickets can read it.
+          with the plan, so that the agents can read it.
           {plan.hasNewerChanges ? ' It doesn’t have your latest changes yet.' : null}
         </>
       )
@@ -53,12 +55,12 @@ export function PlanOnGitHubOption({
   return (
     <>
       {plan === undefined ? null : (
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={TEXT_CLASSES}>{sentenceFor(plan)}</span>
+        <div className="flex flex-col items-start gap-2.5">
+          <p className={TEXT_CLASSES}>{sentenceFor(plan)}</p>
           {label === undefined ? null : (
             <Button
               type="button"
-              size="sm"
+              variant="primary"
               disabled={busy}
               onClick={() => {
                 void putOnGitHub()

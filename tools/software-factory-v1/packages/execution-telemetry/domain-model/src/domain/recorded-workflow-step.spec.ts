@@ -1,65 +1,98 @@
 import { describe, expect, it } from 'vitest'
+import { RecordedToolCall } from './recorded-tool-call'
 import { RecordedWorkflowStep } from './recorded-workflow-step'
 
-const RECORDING = {
-  workflowStepName: 'implement',
-  startedAt: '2026-10-26T19:00:00.000Z',
-  endedAt: '2026-10-26T19:03:00.000Z',
-  runLastActiveAt: '2026-10-26T19:05:00.000Z',
-} as const
+type Recording = Parameters<typeof RecordedWorkflowStep.fromRecording>[0]
+
+const STARTED_AT = '2026-10-26T19:00:00.000Z'
+const LAST_ACTIVE_AT = '2026-10-26T19:05:00.000Z'
+
+function stepWith(recording: Partial<Recording>): RecordedWorkflowStep {
+  return RecordedWorkflowStep.fromRecording({
+    workflowStepName: 'implement',
+    startedAt: STARTED_AT,
+    endedAt: null,
+    runLastActiveAt: LAST_ACTIVE_AT,
+    ...recording,
+  })
+}
+
+function toolCallAt(startedAt: string): RecordedToolCall {
+  return RecordedToolCall.fromRecording({
+    toolName: 'grep',
+    startedAt,
+    endedAt: null,
+    subject: 'parseQuery',
+  })
+}
 
 describe('RecordedWorkflowStep', () => {
+  it('lasts until the run was last active while it has no end', () => {
+    expect(stepWith({}).period()).toStrictEqual({ startedAt: STARTED_AT, endedAt: LAST_ACTIVE_AT })
+  })
+
+  it('lasts until its end', () => {
+    const endedAt = '2026-10-26T19:03:00.000Z'
+
+    expect(stepWith({ endedAt }).period()).toStrictEqual({ startedAt: STARTED_AT, endedAt })
+  })
+
   it.each([
-    { workflowStepName: 'load-issue', executionStep: 'setup' },
-    { workflowStepName: 'draft-plan', executionStep: 'plan' },
-    { workflowStepName: 'wait-for-plan-approval', executionStep: 'plan' },
-    { workflowStepName: 'push-branch', executionStep: 'implement' },
-    { workflowStepName: 'open-pull-request', executionStep: 'create-pr' },
-    { workflowStepName: 'review-cycle', executionStep: 'ai-review' },
-    { workflowStepName: 'address-pull-request-feedback', executionStep: 'ai-review' },
-    { workflowStepName: 'mark-ready-for-human', executionStep: 'human-review' },
-  ] as const)(
-    'counts the workflow step $workflowStepName as part of $executionStep',
-    ({ workflowStepName, executionStep }) => {
-      const step = RecordedWorkflowStep.fromRecording({ ...RECORDING, workflowStepName })
-
-      expect(step.isPartOf(executionStep)).toBe(true)
-    },
-  )
-
-  it('is not part of another execution step', () => {
-    expect(RecordedWorkflowStep.fromRecording(RECORDING).isPartOf('plan')).toBe(false)
+    { names: ['draft-plan', 'implement'], isOneOf: true },
+    { names: ['draft-plan'], isOneOf: false },
+  ])('is one of $names: $isOneOf', ({ names, isOneOf }) => {
+    expect(stepWith({}).isOneOf(names)).toBe(isOneOf)
   })
 
-  it('lasts from its start until its end', () => {
-    expect(RecordedWorkflowStep.fromRecording(RECORDING).durationSeconds()).toBe(180)
+  describe('followedBy', () => {
+    it.each([
+      { step: 'implement', later: 'push-branch', endedAt: STARTED_AT },
+      { step: 'code-review', later: 'code-review', endedAt: STARTED_AT },
+      { step: 'code-review', later: 'collect-verdicts', endedAt: STARTED_AT },
+      { step: 'push-branch', later: 'code-review', endedAt: STARTED_AT },
+      { step: 'code-review', later: 'task-check', endedAt: LAST_ACTIVE_AT },
+    ])(
+      'ends the open step $step at $endedAt when $later started later',
+      ({ step, later, endedAt }) => {
+        const followed = stepWith({ workflowStepName: step }).followedBy([
+          stepWith({ workflowStepName: later }),
+        ])
+
+        expect(followed.period().endedAt).toBe(endedAt)
+      },
+    )
+
+    it('keeps an end that was recorded', () => {
+      const endedAt = '2026-10-26T19:03:00.000Z'
+      const followed = stepWith({ endedAt }).followedBy([
+        stepWith({ workflowStepName: 'push-branch' }),
+      ])
+
+      expect(followed.period().endedAt).toBe(endedAt)
+    })
   })
 
-  it('lasts until the run was last active when it has not ended', () => {
-    const step = RecordedWorkflowStep.fromRecording({ ...RECORDING, endedAt: null })
+  describe('activity', () => {
+    it('is the work of the factory in a step without an agent', () => {
+      const step = stepWith({ workflowStepName: 'install-dependencies' })
 
-    expect(step.durationSeconds()).toBe(300)
-  })
+      expect(step.activity(toolCallAt(LAST_ACTIVE_AT))).toStrictEqual({
+        doing: 'Installing the packages',
+      })
+    })
 
-  it('was cut off when another step follows it and it has no end', () => {
-    const step = RecordedWorkflowStep.fromRecording({ ...RECORDING, endedAt: null })
+    it('is the newest tool call of the agent', () => {
+      expect(stepWith({}).activity(toolCallAt(LAST_ACTIVE_AT))).toStrictEqual({
+        doing: 'Searching the code',
+        subject: 'parseQuery',
+      })
+    })
 
-    expect(step.followedByAnotherStep().durationSeconds()).toBe(0)
-  })
-
-  it('keeps its time when another step follows it and it has an end', () => {
-    const step = RecordedWorkflowStep.fromRecording(RECORDING)
-
-    expect(step.followedByAnotherStep().durationSeconds()).toBe(180)
-  })
-
-  it('has ended when an end was recorded', () => {
-    expect(RecordedWorkflowStep.fromRecording(RECORDING).hasEnded()).toBe(true)
-  })
-
-  it('has not ended when no end was recorded', () => {
-    expect(RecordedWorkflowStep.fromRecording({ ...RECORDING, endedAt: null }).hasEnded()).toBe(
-      false,
+    it.each([undefined, toolCallAt('2026-10-26T18:59:00.000Z')])(
+      'is the start of the agent before its first tool call',
+      (toolCall) => {
+        expect(stepWith({}).activity(toolCall)).toStrictEqual({ doing: 'Starting the agent' })
+      },
     )
   })
 })

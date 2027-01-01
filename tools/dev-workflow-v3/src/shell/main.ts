@@ -6,9 +6,11 @@ import { ContinueRun } from '@living-architecture/dev-workflow-v3-use-cases/comm
 import { FollowRun } from '@living-architecture/dev-workflow-v3-use-cases/commands/follow-run'
 import type { RunWait } from '@living-architecture/dev-workflow-v3-use-cases/commands/follow-run'
 import { StartRun } from '@living-architecture/dev-workflow-v3-use-cases/commands/start-run'
+import { ListModels } from '@living-architecture/dev-workflow-v3-use-cases/queries/list-models'
 import { ListReviewThreads } from '@living-architecture/dev-workflow-v3-use-cases/queries/list-review-threads'
 import { ListRuns } from '@living-architecture/dev-workflow-v3-use-cases/queries/list-runs'
 import { ReadPlan } from '@living-architecture/dev-workflow-v3-use-cases/queries/read-plan'
+import { UsableModelsLoader } from '@living-architecture/dev-workflow-v3-use-cases/data-access/models/usable-models-loader'
 import { OpenReviewThreadsLoader } from '@living-architecture/dev-workflow-v3-use-cases/data-access/review-threads/open-review-threads-loader'
 import { RunsLoader } from '@living-architecture/dev-workflow-v3-use-cases/data-access/runs/runs-loader'
 import { WrittenPlanLoader } from '@living-architecture/dev-workflow-v3-use-cases/data-access/runs/written-plan-loader'
@@ -24,6 +26,8 @@ import { parseTypedReply } from '../features/implementation/entrypoint/ask-perso
 import { createChatCommand } from '../features/implementation/entrypoint/chat/entrypoint'
 import { createListReviewThreadsCommand } from '../features/implementation/entrypoint/list-review-threads/entrypoint'
 import { formatReviewThreads } from '../features/implementation/entrypoint/list-review-threads/format-review-threads'
+import { createModelsCommand } from '../features/implementation/entrypoint/models/entrypoint'
+import { formatModels } from '../features/implementation/entrypoint/models/format-models'
 import { createReadImplementersPlanCommand } from '../features/implementation/entrypoint/read-implementers-plan/entrypoint'
 import { formatPlan } from '../features/implementation/entrypoint/read-implementers-plan/format-plan'
 import { createResumeCommand } from '../features/implementation/entrypoint/resume/entrypoint'
@@ -109,7 +113,7 @@ function createCommandLine(factory: Factory): Command {
     },
     notifyPerson: async (runId) =>
       await notifyOnDesktop(
-        { title: 'Software factory', text: `The run ${runId} waits for you.` },
+        { title: 'Software factory', text: `The run ${runId} needs your reply.` },
         runProcess,
       ),
     askPerson,
@@ -138,6 +142,7 @@ function createCommandLine(factory: Factory): Command {
     new RunsLoader(Object.values(factory.runnable), (number) => isLockTaken(lockOf(number))),
   )
   const readPlan = new ReadPlan(new WrittenPlanLoader(factory.runnable['start-implementation']))
+  const listModels = new ListModels(new UsableModelsLoader())
   const listReviewThreads = new ListReviewThreads(
     new OpenReviewThreadsLoader(runProcess, process.cwd()),
   )
@@ -150,6 +155,7 @@ function createCommandLine(factory: Factory): Command {
     )
     .addCommand(createChatCommand({ continueRun, formatFollowedRun, writeTextOutput }))
     .addCommand(createStatusCommand({ listRuns, formatWaitingRuns, writeTextOutput }))
+    .addCommand(createModelsCommand({ listModels, formatModels, writeTextOutput }))
     .addCommand(createRunsCommand({ listRuns, formatRuns, writeTextOutput }))
     .addCommand(createReadImplementersPlanCommand({ readPlan, formatPlan, writeTextOutput }))
     .addCommand(createReviewPullRequestCommand({ startRun, formatFollowedRun, writeTextOutput }))

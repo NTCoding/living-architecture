@@ -17,7 +17,7 @@ const RUN: ExecutionRunSummary = {
   status: 'running',
   boardColumn: 'ai-review',
   totalDurationSeconds: 2622,
-  hasAnomaly: true,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-28T11:30:00.000Z',

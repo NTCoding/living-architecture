@@ -116,7 +116,7 @@ describe('the scorers that say whether a model was good enough', () => {
   })
 })
 
-describe('a run that builds an issue', () => {
+describe('a run that implements an issue', () => {
   it('ends with a pull request that is ready for a person', async () => {
     const { started } = await startedRun()
 

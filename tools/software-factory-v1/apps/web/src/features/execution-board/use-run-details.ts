@@ -16,23 +16,23 @@ export interface LoadedRunDetails {
   /** Undefined when the run log has no such run. */
   readonly run: ExecutionRunSummary | undefined
   readonly settings: RunSettings | undefined
-  readonly epicLabel: string | undefined
+  readonly epic: { readonly slug: string; readonly title: string } | undefined
   /** True until the run is known, and while the page moves to the newest run of the issue. */
   readonly loading: boolean
   readonly errorMessage: string | undefined
   readonly retry: () => void
 }
 
-function resolveEpicLabel(
+function epicOf(
   board: AllEpicsBoard | undefined,
   epicSlug: string | undefined,
-): string | undefined {
+): LoadedRunDetails['epic'] {
   if (board === undefined || epicSlug === undefined) {
     return undefined
   }
   const cards = [...board.planning, ...board.backlog, ...board.inProgress]
   const card = cards.find((candidate) => candidate.slug === epicSlug)
-  return card === undefined ? undefined : `${card.code} · ${card.title}`
+  return { slug: epicSlug, title: card?.title ?? epicSlug }
 }
 
 /** The factory lists only the newest run of an issue, so the address of an earlier run leads to it. */
@@ -59,7 +59,7 @@ export function useRunDetails(runId: string | undefined): LoadedRunDetails {
   const runs = value?.runs ?? []
   const run = runs.find((candidate) => candidate.runId === runId)
   const newerRunId = run === undefined ? newestRunForSameIssue(runs, runId)?.runId : undefined
-  useReadWhileRunning(run?.status === 'running', readAgain)
+  useReadWhileRunning(run?.status === 'running' || run?.status === 'queued', readAgain)
 
   useEffect(() => {
     if (newerRunId !== undefined) {
@@ -70,7 +70,7 @@ export function useRunDetails(runId: string | undefined): LoadedRunDetails {
   return {
     run,
     settings: newestRunSettings(runs),
-    epicLabel: resolveEpicLabel(value?.board, run?.epicSlug),
+    epic: epicOf(value?.board, run?.epicSlug),
     loading: loading || newerRunId !== undefined,
     errorMessage,
     retry,

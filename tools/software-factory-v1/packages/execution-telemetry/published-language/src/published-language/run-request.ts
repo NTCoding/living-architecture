@@ -8,6 +8,17 @@ export const RUN_WORKS = ['build-issue', 'review-pull-request', 'address-feedbac
 export type RunWork = (typeof RUN_WORKS)[number]
 
 /**
+ * The moments at which a run stops until the person approves what comes next.
+ * @riviere-role published-language-data-structure
+ */
+export interface RunApprovals {
+  /** When the plan is written, before any code. */
+  readonly plan: boolean
+  /** After each AI review, before the fixes. */
+  readonly fixes: boolean
+}
+
+/**
  * A run that a person wants to start.
  * @riviere-role published-language-data-structure
  */
@@ -16,8 +27,7 @@ export interface RunRequest {
   /** The number of the issue to build or of the pull request to work on. */
   readonly number: number
   readonly settings: RunSettings
-  /** Whether the run waits for the person to approve its plan and its responses to a review. */
-  readonly approvals: boolean
+  readonly approvals: RunApprovals
 }
 
 /**
@@ -26,9 +36,9 @@ export interface RunRequest {
  */
 export type RunReply =
   | { readonly kind: 'approve' }
-  | { readonly kind: 'change'; readonly text: string }
-  | { readonly kind: 'answer'; readonly text: string }
+  | { readonly kind: 'answer'; readonly text: string; readonly conversation: number }
   | { readonly kind: 'continue' }
+  | { readonly kind: 'skip' }
 
 /**
  * A reply together with the wait that the person looked at when they wrote it.

@@ -1,0 +1,175 @@
+import type { RunSettings } from '@software-factory/execution-telemetry-published-language'
+import type {
+  BlockingTicket,
+  TicketToBuild,
+} from '@software-factory/kanban-boards-published-language'
+import { useState, type ReactElement } from 'react'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import {
+  Button,
+  EmptyState,
+  ErrorNotice,
+  GlassPanel,
+  WorkingIndicator,
+} from '../../design-system/primitives'
+import { useFactoryRuntime } from '../../runtime/factory-context'
+import { StartRunDialog } from './start-run-dialog'
+import { TicketHeader } from './ticket-header'
+import { listed } from './ticket-status'
+import { Facts } from './ticket-status-panel'
+import { TicketTimeline } from './ticket-timeline'
+import { runForTicket } from './ticket-to-build-card'
+import { plannedStops } from './timeline-stops'
+import { useQueuedTicket } from './use-queued-ticket'
+
+function BlockingTickets({
+  tickets,
+}: Readonly<{ readonly tickets: readonly BlockingTicket[] }>): ReactElement {
+  return (
+    <ul className="list-none space-y-1 p-0">
+      {tickets.map(({ issueNumber, title }) => (
+        <li key={title}>
+          {issueNumber === undefined ? (
+            title
+          ) : (
+            <Link
+              to={`/in-progress?issue=${String(issueNumber)}`}
+              className="text-[var(--cad-blue-ink)] underline underline-offset-2"
+            >
+              {title}
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ReasonToWait({
+  ticket,
+}: Readonly<{ readonly ticket: TicketToBuild }>): ReactElement | null {
+  switch (ticket.readiness) {
+    case 'ready':
+      return null
+    case 'blocked':
+      return (
+        <Facts
+          facts={[{ name: 'Blocked by', value: <BlockingTickets tickets={ticket.blockedBy} /> }]}
+        />
+      )
+    case 'taken':
+      return <Facts facts={[{ name: 'Taken by', value: listed(ticket.takenBy) }]} />
+  }
+}
+
+function QueuedTicket({
+  ticket,
+  settings,
+}: Readonly<{
+  readonly ticket: TicketToBuild
+  readonly settings: RunSettings | undefined
+}>): ReactElement {
+  const { notifyMutation } = useFactoryRuntime()
+  const [asking, setAsking] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [notice, setNotice] = useState<string | undefined>(undefined)
+  const ready = ticket.readiness === 'ready'
+  const { epicSlug } = ticket
+
+  return (
+    <div className="space-y-4" data-testid={`queued-ticket-${String(ticket.issueNumber)}`}>
+      <TicketHeader
+        title={ticket.title}
+        issueNumber={ticket.issueNumber}
+        issueUrl={ticket.issueUrl}
+        epic={
+          epicSlug === undefined
+            ? undefined
+            : { slug: epicSlug, title: ticket.epicTitle ?? epicSlug }
+        }
+      />
+      {notice === undefined ? null : (
+        <ErrorNotice severity="warning" title="The run started" message={notice} />
+      )}
+      <GlassPanel elevated>
+        <section aria-label="Status of the ticket">
+          <h2 className="font-head text-[16px] font-bold text-[var(--cad-ink)]">Not started</h2>
+          <ReasonToWait ticket={ticket} />
+          <div className="mt-4">
+            <TicketTimeline stops={plannedStops()} />
+          </div>
+          <div className="mt-4 border-t border-[var(--cad-line-soft)] pt-3">
+            {started ? (
+              <WorkingIndicator label="The agents are starting" />
+            ) : (
+              <Button
+                variant={ready ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setAsking(true)
+                }}
+              >
+                {ready ? 'Implement this ticket' : 'Implement it anyway'}
+              </Button>
+            )}
+          </div>
+        </section>
+      </GlassPanel>
+      {asking ? (
+        <StartRunDialog
+          run={runForTicket(ticket)}
+          settings={settings}
+          onClose={() => {
+            setAsking(false)
+          }}
+          onStarted={(startNotice) => {
+            setAsking(false)
+            setStarted(true)
+            setNotice(startNotice)
+            notifyMutation()
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The page of a ticket that nobody started. It moves to the page of the run once the run is there.
+ * @riviere-role ui-page
+ */
+export function QueuedTicketPage(): ReactElement {
+  const { issueNumber } = useParams<{ issueNumber: string }>()
+  const { ticket, run, settings, loading, errorMessage, retry } = useQueuedTicket(
+    Number(issueNumber),
+  )
+
+  if (run !== undefined) {
+    return <Navigate to={`/in-progress/${encodeURIComponent(run.runId)}`} replace />
+  }
+  if (ticket !== undefined) {
+    return <QueuedTicket ticket={ticket} settings={settings} />
+  }
+  if (errorMessage !== undefined) {
+    return (
+      <ErrorNotice
+        title="The ticket failed to load"
+        message={errorMessage}
+        action={
+          <Button size="sm" onClick={retry}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+  return loading ? (
+    <GlassPanel padding="sm">
+      <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">LOADING THE TICKET…</span>
+    </GlassPanel>
+  ) : (
+    <EmptyState
+      title="Ticket not found"
+      description="This ticket is closed, or it is not in the queue. Look for it on the page In Progress."
+    />
+  )
+}

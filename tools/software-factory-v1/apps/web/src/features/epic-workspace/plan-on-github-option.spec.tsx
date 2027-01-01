@@ -47,6 +47,16 @@ describe('PlanOnGitHubOption', () => {
     )
   })
 
+  it('says that the agents can’t read a plan that is not on GitHub', async () => {
+    const { summary } = await openEpicWith({ status: 'missing' })
+
+    expect(
+      await summary.findByText(
+        'The agents can’t read this plan yet. Put it on the main branch with a pull request.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it.each<{ plan: PlanOnGitHub; sentence: RegExp; button: string }>([
     {
       plan: { status: 'outdated' },
@@ -66,8 +76,11 @@ describe('PlanOnGitHubOption', () => {
   })
 
   it.each<{ plan: PlanOnGitHub; sentence: RegExp }>([
-    { plan: { status: 'on-main' }, sentence: /The plan is on the main branch/ },
-    { plan: inPullRequest(false), sentence: /so that the agents that build the tickets/ },
+    {
+      plan: { status: 'on-main' },
+      sentence: /The plan is on the main branch, so the agents can read it/,
+    },
+    { plan: inPullRequest(false), sentence: /with the plan, so that the agents can read it/ },
   ])('offers no pull request for a plan that is $plan.status', async ({ plan, sentence }) => {
     const { summary } = await openEpicWith(plan)
 

@@ -6,6 +6,8 @@ import type {
 } from '@software-factory/execution-telemetry-published-language'
 import type { RunCommandsEntrypointInput } from '../features/runs/entrypoint/runs/run-commands-entrypoint'
 import { DetachedProcessClient } from '../infra/external-clients/node-process/detached-process-client'
+import type { DetachedProcessCommand } from '../infra/external-clients/node-process/detached-process-model'
+import { FinishedProcessClient } from '../infra/external-clients/node-process/finished-process-client'
 
 const COMMAND_BY_WORK: Readonly<Record<RunWork, string>> = {
   'build-issue': 'start-implementation',
@@ -46,8 +48,35 @@ export function composeRunCommands(
       }
     },
     replyToRun,
+    listModels: rememberingModels(() => listModels(options)),
     readOnly: options.readOnly,
   }
+}
+
+type ListedModels = Awaited<ReturnType<RunCommandsEntrypointInput['listModels']>>
+
+/** The keys of the factory stay the same until somebody starts it again, and so do its models. */
+function rememberingModels(
+  list: RunCommandsEntrypointInput['listModels'],
+): RunCommandsEntrypointInput['listModels'] {
+  const remembered = new Map<'models', ListedModels>()
+  return async () => {
+    const answer = remembered.get('models') ?? (await list())
+    if (answer.status === 'listed') {
+      remembered.set('models', answer)
+    }
+    return answer
+  }
+}
+
+async function listModels({ script }: BuildCommandOptions): Promise<ListedModels> {
+  if (script === undefined) {
+    return { status: 'refused', refusal: NO_BUILD_COMMAND }
+  }
+  const printed = await new FinishedProcessClient().run(factoryCommand(script, ['models']))
+  return printed.status === 'finished'
+    ? { status: 'listed', models: printed.lines }
+    : { status: 'refused', refusal: printed.reason }
 }
 
 function composeBuildCommand(
@@ -65,6 +94,17 @@ function composeBuildCommand(
   }
 }
 
+function factoryCommand(
+  script: string,
+  args: readonly string[],
+): Pick<DetachedProcessCommand, 'executablePath' | 'args' | 'environment'> {
+  return {
+    executablePath: process.execPath,
+    args: ['--import', 'tsx', path.resolve(script), ...args],
+    environment: { ...process.env, NODE_OPTIONS: '--conditions=@living-architecture/source' },
+  }
+}
+
 async function runBuildCommand(
   { script, logDirectory }: BuildCommandOptions,
   logName: string,
@@ -74,9 +114,7 @@ async function runBuildCommand(
     return { refusal: NO_BUILD_COMMAND }
   }
   const start = await new DetachedProcessClient().start({
-    executablePath: process.execPath,
-    args: ['--import', 'tsx', path.resolve(script), ...args],
-    environment: { ...process.env, NODE_OPTIONS: '--conditions=@living-architecture/source' },
+    ...factoryCommand(script, args),
     logDirectory,
     logName,
     successfulExitCodes: SUCCESSFUL_EXIT_CODES,
@@ -86,16 +124,29 @@ async function runBuildCommand(
 
 function argumentsOfRequest(request: RunRequest): readonly string[] {
   const { model, observerModel, thinking } = request.settings
-  const waitsForNobody = !request.approvals && request.work !== 'review-pull-request'
   return [
     COMMAND_BY_WORK[request.work],
     String(request.number),
     `--model=${model}`,
     `--observer-model=${observerModel}`,
     `--thinking=${thinking}`,
-    ...(waitsForNobody ? ['--no-approvals'] : []),
+    ...skippedApprovalsOf(request),
     '--no-input',
   ]
+}
+
+/** A review of a pull request changes nothing, so nobody approves anything in it. */
+function skippedApprovalsOf({ work, approvals }: RunRequest): readonly string[] {
+  const withoutPlan = approvals.plan ? [] : ['--no-plan-approval']
+  const withoutFixes = approvals.fixes ? [] : ['--no-fix-approval']
+  switch (work) {
+    case 'build-issue':
+      return [...withoutPlan, ...withoutFixes]
+    case 'address-feedback':
+      return withoutFixes
+    case 'review-pull-request':
+      return []
+  }
 }
 
 /** The command refuses the reply when the run waits for something newer than what the person saw. */
@@ -114,10 +165,10 @@ function wordsOfReply(reply: RunReplyRequest['reply']): readonly string[] {
   switch (reply.kind) {
     case 'approve':
       return ['--approve']
-    case 'change':
-      return [`--changes=${reply.text}`]
     case 'answer':
-      return [`--answer=${reply.text}`]
+      return [`--answer=${reply.text}`, `--conversation=${String(reply.conversation)}`]
+    case 'skip':
+      return ['--skip']
     case 'continue':
       return []
   }

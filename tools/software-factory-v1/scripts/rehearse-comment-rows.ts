@@ -145,13 +145,14 @@ function threadWasAnswered(
 async function proveTheInbox(page: Page, epicSlug: string, run: RehearsalRun): Promise<void> {
   await openPage(page, addressOn('main'), '/inbox')
   const inboxText = await textOf(page)
+  const isInbox = await page.getByRole('heading', { name: 'Inbox' }).isVisible()
   const inboxCards = await page.locator('button.cad-card-interactive').count()
   const filter = page.locator('select[aria-label="Filter by type"]')
   const filterOptions = await filter.locator('option').allInnerTexts()
   const waitingKinds = filterOptions.filter((option) => !option.startsWith('All'))
   const chosenKind = waitingKinds[0]
   const narrowed = await narrowedBy(page, filter, chosenKind, inboxCards)
-  if (inboxText.includes('Items Waiting on You') && inboxCards > 0 && narrowed) {
+  if (isInbox && inboxCards > 0 && narrowed) {
     run.rows.pass(
       'H1',
       `the inbox listed ${String(inboxCards)} waiting items with a type filter of ${String(waitingKinds.length)} other kinds, and choosing "${String(chosenKind)}" narrowed the list to that kind alone`,

@@ -1,11 +1,16 @@
+import type { AgentConversation } from '@software-factory/execution-telemetry-published-language'
 import { describe, expect, it } from 'vitest'
 import { ExecutionRun } from './execution-run'
 import { RecordedReview } from './recorded-review'
+import { RecordedRound } from './recorded-round'
+import { RecordedToolCall } from './recorded-tool-call'
 import { RecordedWorkflowStep } from './recorded-workflow-step'
 
 const LAST_ACTIVE_AT = '2026-10-26T20:00:00.000Z'
 
 const NEWEST_RUN = { runId: 'issue-501-35', number: 501, hasProcess: true }
+
+const WITHOUT_PROCESS = { newestRun: { ...NEWEST_RUN, hasProcess: false } }
 
 type Recording = Parameters<typeof ExecutionRun.fromRecording>[0]
 
@@ -18,13 +23,43 @@ function endedStep(workflowStepName: string, minutes = 1): RecordedWorkflowStep 
   })
 }
 
-function openStep(workflowStepName: string): RecordedWorkflowStep {
+function openStep(
+  workflowStepName: string,
+  startedAt = '2026-10-26T19:50:00.000Z',
+): RecordedWorkflowStep {
   return RecordedWorkflowStep.fromRecording({
     workflowStepName,
-    startedAt: '2026-10-26T19:50:00.000Z',
+    startedAt,
     endedAt: null,
     runLastActiveAt: LAST_ACTIVE_AT,
   })
+}
+
+function roundWith(
+  recording: Partial<Parameters<typeof RecordedRound.fromRecording>[0]>,
+): RecordedRound {
+  return RecordedRound.fromRecording({
+    startsWith: 'ai-review',
+    steps: [endedStep('code-review')],
+    reviews: [],
+    findings: undefined,
+    fixed: undefined,
+    ...recording,
+  })
+}
+
+function conversationWith(changes: Partial<AgentConversation>): AgentConversation {
+  return {
+    kind: 'problem',
+    title: 'The port is taken',
+    raisedBy: 'implementer',
+    context: 'Port 4321 is in use.',
+    request: 'Can I use port 4322?',
+    needs: 'A yes or another port.',
+    messages: [],
+    resolved: false,
+    ...changes,
+  }
 }
 
 function runWith(recording: Partial<Recording>): ExecutionRun {
@@ -34,8 +69,10 @@ function runWith(recording: Partial<Recording>): ExecutionRun {
     status: 'running',
     updatedAt: LAST_ACTIVE_AT,
     newestRun: NEWEST_RUN,
-    recordedSteps: [endedStep('load-issue')],
-    reviews: [],
+    buildSteps: [endedStep('load-issue')],
+    rounds: [],
+    laterRounds: [],
+    conversations: [],
     ...recording,
   })
 }
@@ -43,7 +80,7 @@ function runWith(recording: Partial<Recording>): ExecutionRun {
 describe('ExecutionRun', () => {
   describe('status', () => {
     it('is queued while a running run has no steps', () => {
-      expect(runWith({ recordedSteps: [] }).status()).toBe('queued')
+      expect(runWith({ buildSteps: [] }).status()).toBe('queued')
     })
 
     it.each(['running', 'suspended', 'completed', 'failed'] as const)(
@@ -54,31 +91,31 @@ describe('ExecutionRun', () => {
     )
 
     it('is suspended when the process of a running run is gone', () => {
-      expect(runWith({ newestRun: { ...NEWEST_RUN, hasProcess: false } }).status()).toBe(
-        'suspended',
-      )
+      expect(runWith(WITHOUT_PROCESS).status()).toBe('suspended')
     })
 
     it.each(['completed', 'failed'] as const)('stays %s without a process', (status) => {
-      const run = runWith({ status, newestRun: { ...NEWEST_RUN, hasProcess: false } })
-
-      expect(run.status()).toBe(status)
+      expect(runWith({ status, ...WITHOUT_PROCESS }).status()).toBe(status)
     })
   })
 
   describe('boardColumn', () => {
     it.each([
-      { workflowStepNames: [], column: 'queued' },
-      { workflowStepNames: ['unknown-step'], column: 'queued' },
-      { workflowStepNames: ['load-issue'], column: 'implementing' },
-      { workflowStepNames: ['implement', 'review-cycle'], column: 'ai-review' },
-      { workflowStepNames: ['review-cycle', 'mark-ready-for-human'], column: 'human-review' },
+      { workflowStepNames: [], rounds: [], column: 'queued' },
+      { workflowStepNames: ['unknown-step'], rounds: [], column: 'queued' },
+      { workflowStepNames: ['load-issue'], rounds: [], column: 'implementing' },
+      { workflowStepNames: ['implement'], rounds: [roundWith({})], column: 'ai-review' },
+      {
+        workflowStepNames: ['mark-ready-for-human'],
+        rounds: [roundWith({})],
+        column: 'human-review',
+      },
     ])(
-      'is $column after the workflow steps $workflowStepNames',
-      ({ workflowStepNames, column }) => {
-        const run = runWith({ recordedSteps: workflowStepNames.map((name) => endedStep(name)) })
+      'is $column after the steps $workflowStepNames and $rounds.length rounds',
+      ({ workflowStepNames, rounds, column }) => {
+        const buildSteps = workflowStepNames.map((name) => endedStep(name))
 
-        expect(run.boardColumn()).toBe(column)
+        expect(runWith({ buildSteps, rounds }).boardColumn()).toBe(column)
       },
     )
 
@@ -91,10 +128,8 @@ describe('ExecutionRun', () => {
       ({ status, column }) => {
         const run = runWith({
           status,
-          recordedSteps: [
-            endedStep('mark-ready-for-human'),
-            endedStep('address-pull-request-feedback'),
-          ],
+          buildSteps: [endedStep('mark-ready-for-human')],
+          laterRounds: [roundWith({})],
         })
 
         expect(run.boardColumn()).toBe(column)
@@ -103,15 +138,17 @@ describe('ExecutionRun', () => {
   })
 
   describe('steps', () => {
-    it('labels the 6 execution steps in pipeline order', () => {
+    it('has every stage, every review and every fix in their order', () => {
+      const steps = [endedStep('code-review'), endedStep('address-feedback')]
       const run = runWith({
-        recordedSteps: [
-          endedStep('mark-ready-for-human'),
-          endedStep('review-cycle'),
-          endedStep('open-pull-request'),
-          endedStep('implement'),
-          endedStep('draft-plan'),
-          endedStep('load-issue'),
+        status: 'completed',
+        buildSteps: ['load-issue', 'draft-plan', 'open-pull-request', 'mark-ready-for-human'].map(
+          (name) => endedStep(name),
+        ),
+        rounds: [
+          roundWith({ steps, findings: 3, fixed: 3 }),
+          roundWith({ startsWith: 'github-checks', findings: 0 }),
+          roundWith({ findings: 0 }),
         ],
       })
 
@@ -119,95 +156,81 @@ describe('ExecutionRun', () => {
         'setup: Setup',
         'plan: Plan',
         'implement: Implement',
-        'create-pr: PR',
-        'ai-review: AI Review',
-        'human-review: Human',
+        'ai-review: AI review 1',
+        'fix: Fix',
+        'github-checks: GitHub checks',
+        'ai-review: AI review 2',
+        'human-review: Your review',
       ])
     })
 
-    it('adds up the durations of the workflow steps of 1 execution step', () => {
+    it('counts on with the reviews of a later run on the pull request', () => {
       const run = runWith({
-        recordedSteps: [endedStep('load-issue', 1), endedStep('prepare-branch', 2)],
+        buildSteps: [endedStep('mark-ready-for-human')],
+        rounds: [roundWith({})],
+        laterRounds: [roundWith({})],
       })
+
+      expect(run.steps().map((step) => step.label)).toStrictEqual(['AI review 1', 'AI review 2'])
+    })
+
+    it('measures the workflow steps of 1 stage together', () => {
+      const run = runWith({ buildSteps: [endedStep('load-issue', 1), openStep('prepare-branch')] })
 
       expect(run.steps()).toStrictEqual([
-        {
-          step: 'setup',
-          label: 'Setup',
-          durationSeconds: 180,
-          isAnomaly: false,
-          status: 'completed',
-        },
+        { step: 'setup', label: 'Setup', durationSeconds: 660, status: 'running' },
       ])
     })
 
-    it('is running while 1 of its workflow steps has not ended', () => {
-      const run = runWith({ recordedSteps: [endedStep('load-issue'), openStep('prepare-branch')] })
-
-      expect(run.steps().map((step) => step.status)).toStrictEqual(['running'])
-    })
-
-    it('fails the step in which the run failed', () => {
+    it('leaves out the time of a step that was cut off', () => {
       const run = runWith({
-        status: 'failed',
-        recordedSteps: [endedStep('load-issue'), endedStep('implement')],
-      })
-
-      expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
-        'setup: completed',
-        'implement: failed',
-      ])
-    })
-
-    it('suspends only the newest execution step of a suspended run', () => {
-      const run = runWith({
-        status: 'suspended',
-        recordedSteps: [endedStep('load-issue'), endedStep('wait-for-plan-approval')],
-      })
-
-      expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
-        'setup: completed',
-        'plan: suspended',
-      ])
-    })
-
-    it('leaves out a workflow step that belongs to no execution step', () => {
-      expect(runWith({ recordedSteps: [endedStep('unknown-step')] }).steps()).toStrictEqual([])
-    })
-  })
-
-  describe('verdicts', () => {
-    it('has 1 verdict for each reviewer that a review was recorded for', () => {
-      const run = runWith({
-        reviews: [
-          RecordedReview.fromRecording({
-            workflowStepName: 'wait-for-coderabbit',
-            result: undefined,
-          }),
-          RecordedReview.fromRecording({ workflowStepName: 'code-review', result: 'APPROVED' }),
+        buildSteps: [
+          openStep('implement', '2026-10-26T18:00:00.000Z'),
+          endedStep('push-branch', 2),
         ],
       })
 
-      expect(
-        run.verdicts().map((verdict) => `${verdict.reviewer}: ${verdict.status}`),
-      ).toStrictEqual(['code-review: passed', 'coderabbit: waiting'])
+      expect(run.steps().map((step) => step.durationSeconds)).toStrictEqual([120])
+    })
+
+    it.each(['running', 'suspended', 'completed', 'failed'] as const)(
+      'gives the newest stage the status %s of the run',
+      (status) => {
+        const run = runWith({
+          status,
+          buildSteps: [endedStep('load-issue'), endedStep('implement')],
+        })
+
+        expect(run.steps().map((step) => `${step.step}: ${step.status}`)).toStrictEqual([
+          'setup: completed',
+          `implement: ${status}`,
+        ])
+      },
+    )
+  })
+
+  describe('verdicts', () => {
+    it('has the verdicts of the newest round with a review', () => {
+      const reviews = [
+        RecordedReview.fromRecording({ workflowStepName: 'code-review', result: 'APPROVED' }),
+      ]
+      const run = runWith({
+        rounds: [roundWith({ reviews }), roundWith({ startsWith: 'github-checks' })],
+      })
+
+      expect(run.verdicts()).toStrictEqual([{ reviewer: 'code-review', status: 'passed' }])
+    })
+
+    it('has none before the first review', () => {
+      expect(runWith({}).verdicts()).toStrictEqual([])
     })
   })
 
   describe('toSummary', () => {
-    it('contains the checks on GitHub once the run looked at them', () => {
-      const githubChecks = {
-        status: 'failed',
-        failed: [{ name: 'main', url: 'https://github.test/checks/main' }],
-      } as const
-
-      expect(runWith({ githubChecks }).toSummary().githubChecks).toStrictEqual(githubChecks)
-    })
-
-    it('contains the total duration of all execution steps', () => {
+    it('contains only what was recorded', () => {
       const run = runWith({
         status: 'completed',
-        recordedSteps: [endedStep('load-issue', 1), endedStep('implement', 10)],
+        buildSteps: [endedStep('load-issue', 1), endedStep('implement', 10)],
       })
 
       expect(run.toSummary()).toStrictEqual({
@@ -216,27 +239,30 @@ describe('ExecutionRun', () => {
         status: 'completed',
         boardColumn: 'implementing',
         totalDurationSeconds: 660,
-        hasAnomaly: false,
+        conversations: [],
         steps: run.steps(),
         verdicts: [],
         updatedAt: LAST_ACTIVE_AT,
       })
     })
 
-    it('contains what the run waits for, its settings and its pull request', () => {
-      const waitsFor = {
-        kind: 'question',
-        text: 'Which port?',
-        replies: ['answer'],
-        number: 501,
-        runId: 'issue-501-35',
+    it('contains the wait, the settings, the folder, the checks and the pull request', () => {
+      const recorded = {
+        waitsFor: { kind: 'question', replies: ['answer'], number: 501, runId: 'issue-501-35' },
+        settings: { model: 'a/b', observerModel: 'c/d', thinking: 'low' },
+        worktree: '/repo/.factory/worktrees/issue-501-35',
+        githubChecks: {
+          status: 'failed',
+          failed: [{ name: 'main', url: 'https://github.test/checks/main' }],
+        },
       } as const
-      const settings = { model: 'a/b', observerModel: 'c/d', thinking: 'low' } as const
       const pullRequest = { number: 579, url: 'https://github.com/o/r/pull/579' }
 
-      expect(
-        runWith({ status: 'suspended', waitsFor, settings, pullRequest }).toSummary(),
-      ).toMatchObject({ waitsFor, settings, prNumber: 579, prUrl: pullRequest.url })
+      expect(runWith({ status: 'suspended', ...recorded, pullRequest }).toSummary()).toMatchObject({
+        ...recorded,
+        prNumber: 579,
+        prUrl: pullRequest.url,
+      })
     })
 
     it.each([
@@ -246,24 +272,77 @@ describe('ExecutionRun', () => {
       expect(runWith({ status: 'failed', ...recording }).toSummary().failureReason).toBe(reason)
     })
 
-    it('waits for the person to continue a run whose process is gone', () => {
-      const newestRun = { runId: 'pull-request-579-2', number: 579, hasProcess: false }
-
-      expect(runWith({ newestRun }).toSummary()).toMatchObject({
-        status: 'suspended',
-        waitsFor: {
-          kind: 'stopped',
-          replies: ['continue'],
-          number: 579,
-          runId: 'pull-request-579-2',
-        },
-      })
-    })
-
     it('contains no failure reason while the run has not failed', () => {
       expect(
         runWith({ failureReason: 'An earlier review failed.' }).toSummary(),
       ).not.toHaveProperty('failureReason')
     })
+
+    it('has the unresolved conversations first and then the newest resolved one', () => {
+      const run = runWith({
+        conversations: [
+          conversationWith({ title: 'Old', resolved: true }),
+          conversationWith({ title: 'Newer', resolved: true }),
+          conversationWith({ title: 'Open', number: 1 }),
+          conversationWith({ title: 'Also open', number: 2 }),
+        ],
+      })
+
+      expect(run.toSummary().conversations.map((each) => each.title)).toStrictEqual([
+        'Open',
+        'Also open',
+        'Newer',
+        'Old',
+      ])
+    })
+
+    it('asks the person to continue a run whose process is gone', () => {
+      const newestRun = { runId: 'pull-request-579-2', number: 579, hasProcess: false }
+      const summary = runWith({ newestRun }).toSummary()
+
+      expect(summary.waitsFor).toStrictEqual({
+        kind: 'stopped',
+        replies: ['continue'],
+        number: 579,
+        runId: 'pull-request-579-2',
+      })
+      expect(summary.conversations).toMatchObject([
+        { title: 'The run stopped halfway', raisedBy: 'factory', resolved: false },
+      ])
+    })
+  })
+
+  describe('activity', () => {
+    const NEWEST_TOOL_CALL = RecordedToolCall.fromRecording({
+      toolName: 'grep',
+      startedAt: '2026-10-26T19:55:00.000Z',
+      endedAt: null,
+      subject: 'parseQuery',
+    })
+
+    it('is what the newest step of the build does', () => {
+      const run = runWith({
+        buildSteps: [endedStep('load-issue'), openStep('implement')],
+        newestToolCall: NEWEST_TOOL_CALL,
+      })
+
+      expect(run.toSummary().activity).toStrictEqual({
+        doing: 'Searching the code',
+        subject: 'parseQuery',
+      })
+    })
+
+    it('is what the newest step of the newest round does', () => {
+      const run = runWith({ rounds: [roundWith({ steps: [openStep('wait-for-github-checks')] })] })
+
+      expect(run.toSummary().activity).toStrictEqual({ doing: 'Waiting for the checks on GitHub' })
+    })
+
+    it.each([{ status: 'suspended' }, { status: 'completed' }, { buildSteps: [] }] as const)(
+      'is missing when nothing works: %j',
+      (recording) => {
+        expect(runWith(recording).toSummary()).not.toHaveProperty('activity')
+      },
+    )
   })
 })

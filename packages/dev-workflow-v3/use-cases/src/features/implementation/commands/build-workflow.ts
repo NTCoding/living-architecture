@@ -15,6 +15,7 @@ import {
 import type { AdaptWorkflow } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/adapt-workflow'
 import type { AddressFeedbackInput, AddressFeedbackResult } from './address-feedback'
 import type { AnswerFeedbackInput, AnswerFeedbackResult } from './answer-feedback'
+import type { AnswerPersonInput, AnswerPersonResult } from './answer-person'
 import type { CheckWorkCommittedInput, CheckWorkCommittedResult } from './check-work-committed'
 import type { CloseReviewCycleInput, CloseReviewCycleResult } from './close-review-cycle'
 import type { CollectFeedbackInput, CollectFeedbackResult } from './collect-feedback'
@@ -99,19 +100,21 @@ const runStateSchema = z.object({
   thinking: thinkingSchema,
   reviewers: z.array(z.string()),
   worktreesDirectory: z.string(),
-  /** Whether the run waits for a person to approve the plan and the responses to feedback. */
-  approvals: z.boolean().default(true),
+  /** Whether the run waits for a person to approve the plan. */
+  planApproval: z.boolean().default(true),
+  /** Whether the run waits for a person to approve the responses to feedback. */
+  fixApproval: z.boolean().default(true),
+  /** What the agents raised and a person resolved, oldest first. */
+  conversations: z.array(z.unknown()).default([]),
   issueTitle: z.string().default(''),
   issueBody: z.string().default(''),
   worktreePath: z.string().default(''),
   branch: z.string().default(''),
   planMarkdown: z.string().default(''),
   planItems: z.array(z.object({ name: z.string(), description: z.string() })).default([]),
-  planQuestion: z.string().nullable().default(null),
   scopeChanges: z.array(z.string()).default([]),
   approvedScopeChanges: z.array(z.string()).default([]),
   decisions: z.array(z.string()).default([]),
-  clarification: z.string().default(''),
   changedFiles: z.array(z.string()).default([]),
   commitSha: z.string().default(''),
   pullRequestTitle: z.string().default(''),
@@ -129,8 +132,11 @@ const reviewStateSchema = z.object({
   observerModel: z.string().default(''),
   thinking: thinkingSchema,
   reviewers: z.array(z.string()),
-  approvals: z.boolean().default(true),
-  /** Whether the cycles review the change too, or only handle the checks on GitHub. */
+  /** Whether the run waits for a person to approve the responses to feedback. */
+  fixApproval: z.boolean().default(true),
+  /** What the agents raised and a person resolved, oldest first. */
+  conversations: z.array(z.unknown()).default([]),
+  /** Whether the cycle reviews the change too, or only handles the checks on GitHub. */
   cyclesReview: z.boolean().default(true),
   worktreesDirectory: z.string().default(''),
   linkedIssues: z.array(linkedIssueSchema).default([]),
@@ -204,9 +210,13 @@ const personRequestSchema = z.object({ kind: z.string() }).passthrough()
 
 const personReplySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('approve') }),
-  z.object({ kind: z.literal('change'), changes: z.string() }),
-  z.object({ kind: z.literal('answer'), answer: z.string() }),
+  z.object({
+    kind: z.literal('answer'),
+    answer: z.string(),
+    conversation: z.number().nullable().optional(),
+  }),
   z.object({ kind: z.literal('continue') }),
+  z.object({ kind: z.literal('skip') }),
 ])
 
 /**
@@ -290,6 +300,7 @@ export interface BuildWorkflowInput {
     request: RecordApprovedResponsesInput,
   ) => Promise<RecordApprovedResponsesResult>
   readonly answerFeedback: (request: AnswerFeedbackInput) => Promise<AnswerFeedbackResult>
+  readonly answerPerson: (request: AnswerPersonInput) => Promise<AnswerPersonResult>
   readonly startReview: (request: StartReviewInput) => Promise<StartReviewResult>
   readonly reportReview: (request: ReportReviewInput) => Promise<ReportReviewResult>
   /** Finds where the branch left its base branch. Null stands for the default branch. */
@@ -428,7 +439,9 @@ function reviewCycleStep(scope: Pick<ReviewState, 'cyclesReview'>): WorkflowStep
     ...OVER_THE_REVIEW,
     ...WAITING_FOR_A_PERSON,
     run: async ({ data, resumeData, suspend, workflow }) => {
-      const state = { ...reviewStateSchema.parse(data), ...scope }
+      const before = reviewStateSchema.parse(data)
+      const canReview = !ReviewCycleLimit.singleton().isPassed(before.cycleNumber)
+      const state = { ...before, cyclesReview: scope.cyclesReview && canReview }
       const runId = RunId.parse(state.runId).ofReviewCycle(state.cycleNumber)
       const cycle =
         resumeData === undefined
@@ -489,20 +502,19 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       scoreWith: scorePlan,
       run: async (behaviour) => {
         const state = runStateSchema.parse(behaviour.data)
-        const heard = heardFrom(behaviour)
-        if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-        const words = wordsOf(heard)
+        const heard = await hear(input, talkAboutRun(state), behaviour)
+        if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
         const { outcome: plan } = await input.draftPlan(
-          planInputOf(state, heard.kind === 'nothing' ? null : { plan: null, words }),
+          planInputOf(state, heard.kind === 'nothing' ? null : { plan: null, words: heard.words }),
         )
         if (plan.kind === 'waiting') {
-          return await behaviour.suspend(remembering(plan.request, { words }))
+          return await behaviour.suspend(waitAgain(plan.request, heard, {}))
         }
         return {
           ...state,
+          ...settledWith(state, heard),
           planItems: plan.items,
           planMarkdown: plan.markdown,
-          planQuestion: plan.question,
           scopeChanges: plan.scopeChanges,
         }
       },
@@ -523,15 +535,15 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       ...WAITING_FOR_A_PERSON,
       run: async (behaviour) => {
         const state = runStateSchema.parse(behaviour.data)
-        const heard = heardFrom(behaviour)
+        const heard = await hear(input, talkAboutRun(state), behaviour)
         switch (heard.kind) {
-          case 'nothing': {
-            const request = planRequestOf(state, [])
-            return request === null ? state : await behaviour.suspend(request)
-          }
-          case 'refused':
+          case 'nothing':
+            return state.planApproval
+              ? await behaviour.suspend(planRequestOf(state, false).toJSON())
+              : state
+          case 'waits':
             return await behaviour.suspend(heard.request.toJSON())
-          case 'reply':
+          case 'settled':
             return await decideOnPlan(input, state, heard, behaviour)
         }
       },
@@ -542,26 +554,24 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       ...WAITING_FOR_A_PERSON,
       run: async (behaviour) => {
         const state = runStateSchema.parse(behaviour.data)
-        const heard = heardFrom(behaviour)
-        if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
+        const heard = await hear(input, talkAboutRun(state), behaviour)
+        if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
         const { outcome: implementation } = await input.implementPlan({
           model: state.model,
           thinking: state.thinking,
           worktreePath: state.worktreePath,
           issueNumber: state.issueNumber,
           plan: state.planMarkdown,
-          answer:
-            heard.kind === 'reply' ? answerOf(heard, clarifiedIn(state)) : clarificationOf(state),
+          answer: answerFrom(heard, clarifiedIn(state)),
         })
-        const words = wordsOf(heard)
         if (implementation.kind === 'waiting') {
-          return await behaviour.suspend(remembering(implementation.request, { words }))
+          return await behaviour.suspend(waitAgain(implementation.request, heard, {}))
         }
         return {
           ...state,
+          ...settledWith(state, heard),
           commitSha: implementation.commitSha,
           changedFiles: implementation.changedFiles,
-          decisions: [...state.decisions, ...words],
         }
       },
     },
@@ -633,7 +643,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
             commitSha: state.commitSha,
             baseBranch: null,
           }),
-          decisions: state.approvals
+          decisions: state.planApproval
             ? state.decisions
             : [`The plan that nobody approved:\n${state.planMarkdown}`, ...state.decisions],
         })
@@ -667,67 +677,51 @@ function planInputOf(state: RunState, revision: DraftPlanInput['revision']): Dra
 
 type Payload = Readonly<Record<string, unknown>>
 
-/** What the run asks about the plan, or null when nobody has to look at it. */
-function planRequestOf(state: RunState, earlierWords: readonly string[]): Payload | null {
-  if (state.approvals) {
-    return PersonRequest.parse({
-      kind: 'plan',
-      plan: state.planMarkdown,
-      question: state.planQuestion,
-      scopeChanges: state.scopeChanges,
-      earlierWords,
-    }).toJSON()
-  }
-  if (state.planQuestion === null) return null
-  return PersonRequest.parse({ kind: 'question', question: state.planQuestion }).toJSON()
+function planRequestOf(
+  state: Pick<RunState, 'planMarkdown' | 'scopeChanges'>,
+  isChanged: boolean,
+): PersonRequest {
+  const { planMarkdown: plan, scopeChanges } = state
+  return PersonRequest.fromPlan({ plan, scopeChanges, isChanged })
 }
 
 /** Carries on with an approved plan, or writes the plan again and asks again. */
 async function decideOnPlan(
   input: BuildWorkflowInput,
   state: RunState,
-  heard: Reply,
+  heard: Settled,
   behaviour: StepBehaviour,
 ): Promise<unknown> {
-  const { request } = heard
+  const { request, words } = heard
   if (heard.reply.kind() === 'approve') {
     return {
       ...state,
+      ...settledWith(state, heard),
       planMarkdown: request.plan(),
       approvedScopeChanges: request.scopeChanges(),
       decisions: [...state.decisions, ...request.settledByApproval()],
     }
   }
-  if (!state.approvals) {
-    return {
-      ...state,
-      clarification: heard.reply.words(),
-      decisions: [...state.decisions, ...wordsOf(heard)],
-    }
-  }
-  const words = wordsOf(heard)
   const shown = request.plan()
   const { outcome: plan } = await input.draftPlan(planInputOf(state, { plan: shown, words }))
   if (plan.kind === 'waiting') {
-    return await behaviour.suspend(remembering(plan.request, { plan: shown, words }))
+    return await behaviour.suspend(waitAgain(plan.request, heard, { plan: shown }))
   }
   const revised = {
     ...state,
     planMarkdown: plan.markdown,
-    planQuestion: plan.question,
     scopeChanges: [...plan.scopeChanges],
   }
   await publishPlan(input, revised)
-  return await behaviour.suspend(planRequestOf(revised, words))
+  return await behaviour.suspend(planRequestOf(revised, true).after(request, {}).toJSON())
 }
 
 async function publishPlan(input: BuildWorkflowInput, state: RunState): Promise<void> {
   await input.publishPlan({
     issueNumber: state.issueNumber,
     plan: state.planMarkdown,
-    question: state.planQuestion,
     scopeChanges: state.scopeChanges,
-    waitsForApproval: state.approvals,
+    waitsForApproval: state.planApproval,
   })
 }
 
@@ -745,7 +739,7 @@ function reviewSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition
       run: async ({ data }) => {
         const outcomes = reviewOutcomesSchema.parse(data)
         const state = reviewedState(outcomes)
-        if (isOnlyAboutChecks(state)) return outcomes['architecture-review'].state
+        if (!state.cyclesReview) return outcomes['architecture-review'].state
         const closed = await input.closeReviewCycle({
           cycleNumber: state.cycleNumber,
           statuses: state.reviewerStatuses,
@@ -810,16 +804,19 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
     ...WAITING_FOR_A_PERSON,
     run: async (behaviour) => {
       const state = reviewStateSchema.parse(behaviour.data)
-      const heard = heardFrom(behaviour)
-      if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-      if (isOnlyAboutChecks(state)) return state
-      const words = wordsOf(heard)
-      if (words.length > 0) {
+      const heard = await hear(input, state, behaviour)
+      if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
+      if (!state.cyclesReview) return state
+      const settled = { ...state, ...settledWith(state, heard) }
+      if (isSkipped(heard)) {
         return {
-          ...state,
+          ...settled,
           coderabbitStatus: 'not-reviewed',
           coderabbitReason: null,
-          decisions: [...state.decisions, ...words],
+          decisions: [
+            ...settled.decisions,
+            'A person decided to go on without the review of CodeRabbit.',
+          ],
         }
       }
       const review = await input.waitForCodeRabbit({
@@ -828,14 +825,22 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       })
       if (review.status === 'not-reviewed') {
         return await behaviour.suspend(
-          PersonRequest.parse({
-            kind: 'stopped',
-            reason: `CodeRabbit did not review the commit ${state.commitSha} of ${state.pullRequestUrl} in half an hour. Continue to wait for it again. Answer with any words to go on without its review.`,
-          }).toJSON(),
+          waitAgain(
+            PersonRequest.fromStop({
+              raisedBy: 'factory',
+              title: "CodeRabbit didn't review the pull request",
+              context: `CodeRabbit didn't review the commit ${state.commitSha} of ${state.pullRequestUrl} in half an hour.`,
+              request: 'Do I wait for it again?',
+              needs: 'Continue to wait again, or go on without its review.',
+              canSkip: true,
+            }).toJSON(),
+            heard,
+            {},
+          ),
         )
       }
       return {
-        ...state,
+        ...settled,
         approved: state.approved && review.approves,
         coderabbitStatus: review.status,
         coderabbitReason: review.reason,
@@ -853,29 +858,31 @@ function githubChecksStep(input: BuildWorkflowInput): WorkflowStepDefinition {
     retries: RETRIES_AT_A_REMOTE_CALL,
     run: async (behaviour) => {
       const asked = reviewStateSchema.parse(behaviour.data)
-      const heard = heardFrom(behaviour)
-      if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-      const person = heard.kind === 'reply' ? await commitsOfPerson(input, asked) : null
+      const heard = await hear(input, asked, behaviour)
+      if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
+      const person = heard.kind === 'settled' ? await commitsOfPerson(input, asked) : null
       if (person !== null && !person.clean) {
         return await behaviour.suspend(
-          PersonRequest.parse({ kind: 'stopped', reason: uncommittedWork(asked, person) }).toJSON(),
+          waitAgain(stopForChecks(uncommittedWork(asked, person)).toJSON(), heard, {}),
         )
       }
-      const state = { ...asked, ...person?.newest }
-      const words = wordsOf(heard)
-      if (words.length > 0) {
+      const state = { ...asked, ...settledWith(asked, heard), ...person?.newest }
+      if (isSkipped(heard)) {
         return {
           ...state,
           checkedSha: state.commitSha,
           githubChecks: 'left-out',
-          decisions: [...state.decisions, ...words],
+          decisions: [
+            ...state.decisions,
+            'A person decided to go on without the checks on GitHub.',
+          ],
         }
       }
       const agentsTried = state.failedSha === state.commitSha
       const checks = await input.waitForGithubChecks({
         pullRequestNumber: state.pullRequestNumber,
         commitSha: state.commitSha,
-        runAgain: agentsTried || heard.kind === 'reply',
+        runAgain: agentsTried || heard.kind === 'settled',
       })
       if (checks.status === 'passed') {
         return { ...state, checkedSha: state.commitSha, githubChecks: 'passed', failedChecks: [] }
@@ -884,14 +891,25 @@ function githubChecksStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       if (checks.status === 'failed' && !agentsTried && !isLastCycle) {
         return await withFailedChecks(input, state, checks.failed)
       }
-      return await behaviour.suspend(
-        PersonRequest.parse({
-          kind: 'stopped',
-          reason: unsettledChecks(state, { ...checks, status: checks.status }),
-        }).toJSON(),
-      )
+      const unsettled = unsettledChecks(state, { ...checks, status: checks.status })
+      return await behaviour.suspend(waitAgain(stopForChecks(unsettled).toJSON(), heard, {}))
     },
   }
+}
+
+type ChecksProblem = {
+  readonly title: string
+  readonly context: string
+  readonly request: string
+}
+
+function stopForChecks(problem: ChecksProblem): PersonRequest {
+  return PersonRequest.fromStop({
+    ...problem,
+    raisedBy: 'factory',
+    needs: 'Continue when it is time to look again, or go on without the checks.',
+    canSkip: true,
+  })
 }
 
 /** The review state with the failed checks as feedback for the agents. */
@@ -943,39 +961,55 @@ async function commitsOfPerson(input: BuildWorkflowInput, state: ReviewState) {
   return { clean, status, newest: { commitSha: sha, changedFiles: [...changedFiles] } }
 }
 
-function uncommittedWork(state: ReviewState, work: { readonly status: string }): string {
-  return `The folder ${state.worktreePath} has changes without a commit: ${work.status}. Commit them or undo them, and continue.`
+function uncommittedWork(state: ReviewState, work: { readonly status: string }): ChecksProblem {
+  return {
+    title: 'Some changes have no commit',
+    context: `The folder ${state.worktreePath} has changes without a commit: ${work.status}.`,
+    request: 'Can you commit them or undo them?',
+  }
 }
 
-/** Why a person has to look at the checks, and what each reply does. */
+/** Why a person has to look at the checks. */
 function unsettledChecks(
   state: ReviewState,
   checks: WaitForGithubChecksResult & {
     readonly status: Exclude<WaitForGithubChecksResult['status'], 'passed'>
   },
-): string {
+): ChecksProblem {
   const place = `on GitHub or in the folder ${state.worktreePath}`
-  const goOn = 'Answer with any words to go on without the checks.'
   switch (checks.status) {
     case 'conflicts':
-      return `The pull request ${state.pullRequestUrl} has conflicts, so GitHub doesn't run its checks. Solve the conflicts ${place}. Commit there and continue. ${goOn}`
+      return {
+        title: 'The pull request has conflicts',
+        context: `GitHub doesn't run the checks of ${state.pullRequestUrl}, because it has conflicts. You can solve them ${place}. Commit there.`,
+        request: 'Can you solve the conflicts?',
+      }
     case 'none':
-      return `GitHub didn't start any check for the commit ${state.commitSha} of ${state.pullRequestUrl}. Continue to look again. ${goOn}`
+      return {
+        title: "GitHub didn't start any check",
+        context: `The commit ${state.commitSha} of ${state.pullRequestUrl} has no check.`,
+        request: 'Do I look again?',
+      }
     case 'running':
-      return `These checks of ${state.pullRequestUrl} still run after an hour: ${checks.running.join(', ')}. Continue to wait for them again. ${goOn}`
+      return {
+        title: 'The checks on GitHub still run after an hour',
+        context: [
+          `These checks of ${state.pullRequestUrl} still run:`,
+          checks.running.map((name) => `- ${name}`).join('\n'),
+        ].join('\n\n'),
+        request: 'Do I wait for them again?',
+      }
     case 'failed':
-      return [
-        `These checks of ${state.pullRequestUrl} still fail after the agents worked on them:`,
-        ...checks.failed.map(({ name, url }) => `- [${name}](${url})`),
-        '',
-        `Fix them ${place} and commit there, or change nothing. Continue to run them again. ${goOn}`,
-      ].join('\n')
+      return {
+        title: 'The checks on GitHub still fail',
+        context: [
+          `The agents worked on these checks of ${state.pullRequestUrl}, but they still fail:`,
+          checks.failed.map(({ name, url }) => `- [${name}](${url})`).join('\n'),
+          `You can fix them ${place}. Commit there.`,
+        ].join('\n\n'),
+        request: 'Do I run them again?',
+      }
   }
-}
-
-/** Whether the cycle only handles the checks of GitHub. */
-function isOnlyAboutChecks(state: ReviewState): boolean {
-  return !state.cyclesReview || ReviewCycleLimit.singleton().isPassed(state.cycleNumber)
 }
 
 function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition[] {
@@ -986,11 +1020,11 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       retries: RETRIES_AT_A_REMOTE_CALL,
       run: async ({ data }) => {
         const state = reviewStateSchema.parse(data)
-        if (isOnlyAboutChecks(state)) return state
+        if (!state.cyclesReview) return state
         const { items } = await input.collectFeedback({
           pullRequestNumber: state.pullRequestNumber,
           known: state.findings,
-          includeOutsiders: state.approvals,
+          includeOutsiders: state.fixApproval,
         })
         return { ...state, findings: items, approved: state.approved && items.length === 0 }
       },
@@ -1001,17 +1035,19 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       ...WAITING_FOR_A_PERSON,
       run: async (behaviour) => {
         const state = reviewStateSchema.parse(behaviour.data)
-        const heard = heardFrom(behaviour)
-        if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-        if (!state.approvals || itemsToPlan(state).length === 0) return state
-        const words = wordsOf(heard)
+        const heard = await hear(input, state, behaviour)
+        if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
+        if (!state.fixApproval || itemsToPlan(state).length === 0) return state
         const { outcome: planned } = await input.proposeResponses(
-          proposalInputOf(state, heard.kind === 'nothing' ? null : { responses: [], words }),
+          proposalInputOf(
+            state,
+            heard.kind === 'nothing' ? null : { responses: [], words: heard.words },
+          ),
         )
         if (planned.kind === 'waiting') {
-          return await behaviour.suspend(remembering(planned.request, { words }))
+          return await behaviour.suspend(waitAgain(planned.request, heard, {}))
         }
-        return { ...state, responses: planned.responses }
+        return { ...state, ...settledWith(state, heard), responses: planned.responses }
       },
     },
     {
@@ -1020,15 +1056,15 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       ...WAITING_FOR_A_PERSON,
       run: async (behaviour) => {
         const state = reviewStateSchema.parse(behaviour.data)
-        const heard = heardFrom(behaviour)
+        const heard = await hear(input, state, behaviour)
         switch (heard.kind) {
           case 'nothing':
             return state.responses.length === 0
               ? state
-              : await behaviour.suspend(responsesRequestOf(state.responses, []))
-          case 'refused':
+              : await behaviour.suspend(PersonRequest.fromResponses(state.responses).toJSON())
+          case 'waits':
             return await behaviour.suspend(heard.request.toJSON())
-          case 'reply':
+          case 'settled':
             return await decideOnResponses(input, state, heard, behaviour)
         }
       },
@@ -1058,8 +1094,8 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       ...WAITING_FOR_A_PERSON,
       run: async (behaviour) => {
         const state = reviewStateSchema.parse(behaviour.data)
-        const heard = heardFrom(behaviour)
-        if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
+        const heard = await hear(input, state, behaviour)
+        if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
         if (state.findings.length === 0) return state
         const { outcome: feedback } = await input.addressFeedback({
           model: state.model,
@@ -1067,19 +1103,14 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
           worktreePath: state.worktreePath,
           subject: state.subject,
           items: state.findings,
-          approvedResponses: state.approvals ? fixesOf(state) : null,
+          approvedResponses: state.fixApproval ? fixesOf(state) : null,
           baseSha: state.commitSha,
-          answer: heard.kind === 'reply' ? answerOf(heard, []) : null,
+          answer: answerFrom(heard, []),
         })
-        const words = wordsOf(heard)
         if (feedback.kind === 'waiting') {
-          return await behaviour.suspend(remembering(feedback.request, { words }))
+          return await behaviour.suspend(waitAgain(feedback.request, heard, {}))
         }
-        return {
-          ...state,
-          resolutions: feedback.resolutions,
-          decisions: [...state.decisions, ...words],
-        }
+        return { ...state, ...settledWith(state, heard), resolutions: feedback.resolutions }
       },
     },
     {
@@ -1137,7 +1168,7 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
           await input.answerFeedback({
             pullRequestNumber: task.state.pullRequestNumber,
             cycleNumber: task.state.feedbackCycleNumber,
-            planned: task.state.approvals,
+            planned: task.state.fixApproval,
             ...task.answer,
           })
         }
@@ -1188,33 +1219,27 @@ function itemsToPlan(state: ReviewState): ReviewState['findings'] {
   return state.findings.filter((item) => item.agreed === null)
 }
 
-function responsesRequestOf(
-  responses: readonly unknown[],
-  earlierWords: readonly string[],
-): Payload {
-  return PersonRequest.parse({ kind: 'responses', responses, earlierWords }).toJSON()
-}
-
 /** Carries on with the approved responses, or plans them again and asks again. */
 async function decideOnResponses(
   input: BuildWorkflowInput,
   state: ReviewState,
-  heard: Reply,
+  heard: Settled,
   behaviour: StepBehaviour,
 ): Promise<unknown> {
-  const { request } = heard
-  if (heard.reply.kind() === 'approve') {
-    return { ...state, responses: request.responses().toJSON() }
-  }
-  const words = wordsOf(heard)
+  const { request, words } = heard
   const shown = request.responses().toJSON()
+  if (heard.reply.kind() === 'approve') {
+    return { ...state, ...settledWith(state, heard), responses: shown }
+  }
   const { outcome: planned } = await input.proposeResponses(
     proposalInputOf(state, { responses: shown, words }),
   )
   if (planned.kind === 'waiting') {
-    return await behaviour.suspend(remembering(planned.request, { responses: shown, words }))
+    return await behaviour.suspend(waitAgain(planned.request, heard, { responses: shown }))
   }
-  return await behaviour.suspend(responsesRequestOf(planned.responses, words))
+  return await behaviour.suspend(
+    PersonRequest.fromResponses(planned.responses).after(request, {}).toJSON(),
+  )
 }
 
 function fixesOf(state: ReviewState): readonly unknown[] {
@@ -1225,7 +1250,7 @@ function fixesOf(state: ReviewState): readonly unknown[] {
 
 /** What this cycle settled, for the reviewers of the next one. */
 function settledIn(state: ReviewState): readonly string[] {
-  if (state.approvals) {
+  if (state.fixApproval) {
     return FeedbackResponses.parse(state.responses)
       .all()
       .map((response) => `A person approved this response. ${response.agreement()}`)
@@ -1438,7 +1463,7 @@ function reviewStep(input: BuildWorkflowInput, reviewer: ReviewerName): Workflow
       const unchanged = { state, verdicts: [], findings: [], unfinished: null }
       const previous = state.reviewerStatuses[reviewer]
       const chosen = Reviewers.parse(state.reviewers).includes(Reviewer.fromName(reviewer))
-      if (!chosen || previous === 'APPROVED' || isOnlyAboutChecks(state)) return unchanged
+      if (!chosen || previous === 'APPROVED' || !state.cyclesReview) return unchanged
       const reviewedBefore = state.reviewedSha !== '' && previous !== DID_NOT_FINISH
       const range = {
         worktreePath: state.worktreePath,
@@ -1485,70 +1510,110 @@ function reviewStep(input: BuildWorkflowInput, reviewer: ReviewerName): Workflow
   }
 }
 
-type Reply = {
-  readonly kind: 'reply'
+type Settled = {
+  readonly kind: 'settled'
   readonly request: PersonRequest
   readonly reply: PersonReply
+  /** What the person and the agents said, oldest first. */
+  readonly words: readonly string[]
 }
 
 type Heard =
   | { readonly kind: 'nothing' }
-  | { readonly kind: 'refused'; readonly request: PersonRequest }
-  | Reply
+  /** The step still needs something from the person. */
+  | { readonly kind: 'waits'; readonly request: PersonRequest }
+  | Settled
 
-/** What the person said to a step that waited, or nothing when the step runs for the first time. */
-function heardFrom(behaviour: StepBehaviour): Heard {
-  if (behaviour.resumeData === undefined) return { kind: 'nothing' }
-  const request = PersonRequest.parse(behaviour.suspendData)
-  const reply = PersonReply.parse(behaviour.resumeData)
-  if (request.refusalOf(reply) !== null) return { kind: 'refused', request }
-  return { kind: 'reply', request, reply }
+type Talk = Pick<AnswerPersonInput, 'model' | 'thinking' | 'worktreePath' | 'subject'>
+
+function talkAboutRun(state: RunState): Talk {
+  return { ...state, subject: `issue-${String(state.issueNumber)}` }
 }
 
 /**
- * Everything that the person said to this step, oldest first. An answer has the question with it.
+ * What the person said to a step that waited, or nothing when the step runs for the first time. An
+ * agent answers the person first, and the step carries on once everything is decided.
  */
-function wordsOf(heard: Heard): readonly string[] {
-  if (heard.kind !== 'reply') return []
-  const { request, reply } = heard
+async function hear(
+  input: BuildWorkflowInput,
+  { model, thinking, worktreePath, subject }: Talk,
+  behaviour: StepBehaviour,
+): Promise<Heard> {
+  if (behaviour.resumeData === undefined) return { kind: 'nothing' }
+  const request = PersonRequest.parse(behaviour.suspendData)
+  const reply = PersonReply.parse(behaviour.resumeData)
   const words = reply.words()
-  if (words === null) return request.earlierWords()
-  const question = request.question()
-  return [
-    ...request.earlierWords(),
-    question === null ? words : `Question: ${question}\nAnswer: ${words}`,
-  ]
+  const conversation = request.addressedBy(reply)
+  const saidAt = new Date().toISOString()
+  if (request.refusalOf(reply) !== null) return { kind: 'waits', request }
+  if (words === null || conversation === undefined) {
+    return settledBy(request.decidedBy(reply, saidAt), reply)
+  }
+  const answer = await input.answerPerson({
+    model,
+    thinking,
+    worktreePath,
+    subject,
+    conversation: conversation.toJSON(),
+    words,
+    canDecide: request.isDecidedByWords(),
+  })
+  return settledBy(
+    request.answeredWith(reply, answer, { saidAt, answeredAt: new Date().toISOString() }),
+    reply,
+  )
 }
 
-/** What an agent asks, with the work and the words that its next prompt needs again. */
-function remembering(
-  request: Payload,
-  unfinished: {
-    readonly plan?: string | null
-    readonly responses?: readonly unknown[]
-    readonly words: readonly string[]
-  },
-): Payload {
-  const { words, ...work } = unfinished
-  return PersonRequest.parse({ ...request, ...work, earlierWords: words }).toJSON()
+function settledBy(request: PersonRequest, reply: PersonReply): Heard {
+  return request.isSettled()
+    ? { kind: 'settled', request, reply, words: request.words() }
+    : { kind: 'waits', request }
 }
 
-function answerOf({ request, reply }: Reply, saidBefore: readonly string[]): PersonAnswer {
+function isSkipped(heard: Heard): boolean {
+  return heard.kind === 'settled' && heard.reply.kind() === 'skip'
+}
+
+/** What the state of the run remembers of a settled request. */
+function settledWith(
+  state: Pick<RunState, 'decisions' | 'conversations'>,
+  heard: Heard,
+): Pick<RunState, 'decisions' | 'conversations'> {
+  const { decisions, conversations } = state
+  if (heard.kind !== 'settled') return { decisions, conversations }
   return {
-    question: request.question(),
-    words: reply.words(),
-    earlierWords: [...saidBefore, ...request.earlierWords()],
+    decisions: [...decisions, ...heard.words],
+    conversations: [
+      ...conversations,
+      ...heard.request.conversations().map((each) => each.toJSON()),
+    ],
   }
 }
 
-/** What the person already answered to the planner. An approved plan has its answers in it. */
-function clarifiedIn(state: RunState): readonly string[] {
-  return state.approvals ? [] : state.decisions
+/** What an agent asks next, with what was settled before and the work that it needs again. */
+function waitAgain(
+  request: Payload,
+  heard: Heard,
+  unfinished: { readonly plan?: string | null; readonly responses?: readonly unknown[] },
+): Payload {
+  return PersonRequest.parse(request)
+    .after(heard.kind === 'settled' ? heard.request : null, unfinished)
+    .toJSON()
 }
 
-function clarificationOf(state: RunState): PersonAnswer | null {
-  if (state.clarification === '') return null
-  return { question: state.planQuestion, words: state.clarification, earlierWords: [] }
+function answerFrom(heard: Heard, saidBefore: readonly string[]): PersonAnswer | null {
+  if (heard.kind === 'settled') {
+    return {
+      words: [...saidBefore, ...heard.words],
+      wasStopped: heard.request.kind() === 'stopped',
+    }
+  }
+  return saidBefore.length === 0 ? null : { words: saidBefore, wasStopped: false }
+}
+
+/** What the person already said to the planner. An approved plan has it in it. */
+function clarifiedIn(state: RunState): readonly string[] {
+  return state.planApproval ? [] : state.decisions
 }
 
 /** The review ends with a commit whose checks on GitHub are settled. */

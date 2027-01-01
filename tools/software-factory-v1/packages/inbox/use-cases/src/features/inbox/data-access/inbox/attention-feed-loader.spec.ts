@@ -1,3 +1,4 @@
+import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
 import {
   IssueTrackerUnavailableError,
   type ChangeRequest,
@@ -19,6 +20,20 @@ const EPIC: EpicSummary = {
   activeDocType: 'prd',
   githubIssueNumbers: [401, 402],
   updatedAt: '2026-11-29T10:00:00.000Z',
+}
+
+const FINISHED_RUN: ExecutionRunSummary = {
+  runId: 'issue-401-1',
+  issueNumber: 401,
+  status: 'completed',
+  boardColumn: 'human-review',
+  prNumber: 599,
+  prUrl: 'https://github.com/NTCoding/living-architecture/pull/599',
+  totalDurationSeconds: 60,
+  conversations: [],
+  steps: [],
+  verdicts: [],
+  updatedAt: '2026-11-29T09:00:00.000Z',
 }
 
 const CHANGE_REQUEST: ChangeRequest = {
@@ -50,10 +65,15 @@ function createLoader(sources: Partial<AttentionFeedSources>): AttentionFeedLoad
 }
 
 describe('AttentionFeedLoader', () => {
-  it('requests the change requests of each issue number once', async () => {
+  it('requests the change requests of the ticket of each finished run once', async () => {
     const listOpenChangeRequests = vi.fn(async () => [CHANGE_REQUEST])
     const loader = createLoader({
-      listEpicSummaries: async () => [EPIC, { ...EPIC, slug: 'epic-b', githubIssueNumbers: [402] }],
+      listExecutionRuns: async () => [
+        FINISHED_RUN,
+        { ...FINISHED_RUN, runId: 'issue-401-2' },
+        { ...FINISHED_RUN, runId: 'issue-402-1', issueNumber: 402 },
+        { ...FINISHED_RUN, runId: 'issue-403-1', issueNumber: 403, status: 'running' },
+      ],
       listOpenChangeRequests,
     })
 
@@ -62,25 +82,27 @@ describe('AttentionFeedLoader', () => {
     expect(listOpenChangeRequests.mock.calls).toStrictEqual([[[401, 402]]])
   })
 
-  it('loads the change requests of the epics', async () => {
+  it('loads the change requests of the finished runs', async () => {
     const loader = createLoader({
       listEpicSummaries: async () => [EPIC],
+      listExecutionRuns: async () => [FINISHED_RUN],
       listOpenChangeRequests: async () => [CHANGE_REQUEST],
     })
 
     expect(await loader.load()).toStrictEqual({
       epics: [EPIC],
-      runs: [],
+      runs: [FINISHED_RUN],
       threads: [],
       agentEdits: [],
       changeRequests: [CHANGE_REQUEST],
     })
   })
 
-  it('requests no change requests when no epic has an issue number', async () => {
+  it('requests no change requests when no run is finished', async () => {
     const listOpenChangeRequests = vi.fn(async () => [CHANGE_REQUEST])
     const loader = createLoader({
-      listEpicSummaries: async () => [{ ...EPIC, githubIssueNumbers: [] }],
+      listEpicSummaries: async () => [EPIC],
+      listExecutionRuns: async () => [{ ...FINISHED_RUN, status: 'running' }],
       listOpenChangeRequests,
     })
 
@@ -92,6 +114,7 @@ describe('AttentionFeedLoader', () => {
   it('loads the other signals with the reason when the tracker is unavailable', async () => {
     const loader = createLoader({
       listEpicSummaries: async () => [EPIC],
+      listExecutionRuns: async () => [FINISHED_RUN],
       listOpenChangeRequests: vi
         .fn()
         .mockRejectedValue(new IssueTrackerUnavailableError('no network')),
@@ -99,7 +122,7 @@ describe('AttentionFeedLoader', () => {
 
     expect(await loader.load()).toStrictEqual({
       epics: [EPIC],
-      runs: [],
+      runs: [FINISHED_RUN],
       threads: [],
       agentEdits: [],
       changeRequests: [],
@@ -109,7 +132,7 @@ describe('AttentionFeedLoader', () => {
 
   it('fails when the change requests fail for another reason', async () => {
     const loader = createLoader({
-      listEpicSummaries: async () => [EPIC],
+      listExecutionRuns: async () => [FINISHED_RUN],
       listOpenChangeRequests: vi.fn().mockRejectedValue(new UnexpectedAnswerError()),
     })
 

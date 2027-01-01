@@ -10,9 +10,9 @@ import { ListRuns } from './list-runs'
 /** An attempt that a newer one replaced, the newer one and a run that waits for its plan. */
 async function threeRuns(onlyWaiting: boolean) {
   const factory = await factoryIn()
-  await startedIn(factory, 'issue-455', { ...startInput, approvals: true })
+  await startedIn(factory, 'issue-455', { ...startInput, planApproval: true })
   await startedIn(factory, 'issue-455-2', startInput)
-  await startedIn(factory, 'issue-456', { ...startInput, approvals: true })
+  await startedIn(factory, 'issue-456', { ...startInput, planApproval: true })
   const loader = new RunsLoader(
     [factory.getWorkflow('start-implementation'), factory.getWorkflow('review-pull-request')],
     () => false,

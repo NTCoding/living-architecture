@@ -81,6 +81,7 @@ import {
 import {
   createReplyToRunEntrypoint,
   createStartRunEntrypoint,
+  createUsableModelsEntrypoint,
 } from '../features/runs/entrypoint/runs/run-commands-entrypoint'
 import { createSendStageAnswersEntrypoint } from '../features/questions/entrypoint/questions/entrypoint'
 import { createPublishStageQuestionsEntrypoint } from '../features/questions/entrypoint/questions/publish-questions-entrypoint'
@@ -230,6 +231,7 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   )
   app.post('/api/runs', createStartRunEntrypoint(runCommands))
   app.post('/api/runs/replies', createReplyToRunEntrypoint(runCommands))
+  app.get('/api/models', createUsableModelsEntrypoint(runCommands))
   registerBuiltWebApp(app, options.webDistDirectory)
   return { app, watcher, githubCli }
 }

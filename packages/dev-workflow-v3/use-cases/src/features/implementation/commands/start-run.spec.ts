@@ -16,7 +16,7 @@ const request: StartRunInput = {
   observerModel: 'zai/glm-5.3-flash',
   thinking: 'low',
   reviewers: undefined,
-  approvals: true,
+  approvals: { plan: true, fixes: false },
   interactive: false,
 }
 
@@ -48,7 +48,8 @@ describe('StartRun', () => {
         observerModel: 'zai/glm-5.3-flash',
         thinking: 'low',
         reviewers: ['architecture-review', 'code-review', 'bug-scanner', 'task-check'],
-        approvals: true,
+        planApproval: true,
+        fixApproval: false,
         worktreesDirectory: '/worktrees',
       },
     })
@@ -81,7 +82,8 @@ describe('StartRun', () => {
           observerModel: 'zai/glm-5.3-flash',
           thinking: 'low',
           reviewers: ['architecture-review', 'code-review', 'bug-scanner', 'task-check'],
-          approvals: true,
+          planApproval: true,
+          fixApproval: false,
           worktreesDirectory: '/worktrees',
         },
       })

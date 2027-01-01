@@ -1,31 +1,70 @@
-import {
-  EXECUTION_STEP_NAMES,
-  REVIEWER_NAMES,
-  type ExecutionBoardColumn,
-  type ExecutionRunStatus,
-  type ExecutionRunSummary,
-  type ExecutionStepName,
-  type ExecutionStepStatus,
-  type GithubChecks,
-  type ReviewerVerdict,
-  type RunSettings,
-  type RunWait,
-  type StepTiming,
+import type {
+  AgentConversation,
+  ExecutionBoardColumn,
+  ExecutionRunStatus,
+  ExecutionRunSummary,
+  ExecutionStepName,
+  GithubChecks,
+  ReviewerVerdict,
+  RunActivity,
+  RunSettings,
+  RunWait,
+  StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
-import type { RecordedReview } from './recorded-review'
+import { ElapsedTime } from './elapsed-time'
+import type { RecordedRound } from './recorded-round'
+import type { RecordedToolCall } from './recorded-tool-call'
 import type { RecordedWorkflowStep } from './recorded-workflow-step'
 
-const STEP_LABELS: Readonly<Record<ExecutionStepName, string>> = {
-  setup: 'Setup',
-  plan: 'Plan',
-  implement: 'Implement',
-  'create-pr': 'PR',
-  'ai-review': 'AI Review',
-  'human-review': 'Human',
+interface Stage {
+  readonly step: ExecutionStepName
+  readonly label: string
+  readonly workflowSteps: readonly string[]
 }
 
-const STOPPED_TEXT =
-  'The process that worked on this run is gone. Continue, and the run carries on with the step it was in.'
+const STAGES_OF_A_BUILD: readonly Stage[] = [
+  {
+    step: 'setup',
+    label: 'Setup',
+    workflowSteps: ['load-issue', 'prepare-branch', 'install-dependencies'],
+  },
+  {
+    step: 'plan',
+    label: 'Plan',
+    workflowSteps: ['draft-plan', 'publish-plan', 'wait-for-plan-approval'],
+  },
+  {
+    step: 'implement',
+    label: 'Implement',
+    workflowSteps: [
+      'implement',
+      'push-branch',
+      'draft-pull-request',
+      'open-pull-request',
+      'open-review-cycle',
+    ],
+  },
+]
+
+const YOUR_REVIEW: Stage = {
+  step: 'human-review',
+  label: 'Your review',
+  workflowSteps: ['mark-ready-for-human'],
+}
+
+const LOST_ITS_PROCESS: AgentConversation = {
+  kind: 'problem',
+  title: 'The run stopped halfway',
+  raisedBy: 'factory',
+  context:
+    'The process that worked on this ticket is gone, for example because the computer restarted. The work that was finished is still there.',
+  request: 'Can the run continue?',
+  needs: 'Continue, and the run carries on with the step it was in.',
+  messages: [],
+  resolved: false,
+}
+
+type Stop = Omit<StepTiming, 'status'>
 
 interface RunRecording {
   readonly runId: string
@@ -38,9 +77,16 @@ interface RunRecording {
     readonly number: number
     readonly hasProcess: boolean
   }
-  /** In the order in which they started. */
-  readonly recordedSteps: readonly RecordedWorkflowStep[]
-  readonly reviews: readonly RecordedReview[]
+  /** The steps that build the ticket, without its review rounds, in the order of their starts. */
+  readonly buildSteps: readonly RecordedWorkflowStep[]
+  /** The review rounds of the run that builds the ticket, with the oldest one first. */
+  readonly rounds: readonly RecordedRound[]
+  /** The rounds of the later runs on the pull request, with the oldest one first. */
+  readonly laterRounds: readonly RecordedRound[]
+  readonly newestToolCall?: RecordedToolCall | undefined
+  /** What the agents raised, in the order in which they did. */
+  readonly conversations: readonly AgentConversation[]
+  readonly worktree?: string | undefined
   readonly githubChecks?: GithubChecks | undefined
   readonly waitsFor?: RunWait | undefined
   readonly failureReason?: string | undefined
@@ -59,53 +105,60 @@ export class ExecutionRun {
   private constructor(private readonly recording: RunRecording) {}
 
   static fromRecording(recording: RunRecording): ExecutionRun {
-    const recordedSteps = recording.recordedSteps.map((step, position, steps) =>
-      position === steps.length - 1 ? step : step.followedByAnotherStep(),
-    )
-    return new ExecutionRun({ ...recording, recordedSteps })
+    const { buildSteps } = recording
+    return new ExecutionRun({
+      ...recording,
+      buildSteps: buildSteps.map((step, position) =>
+        step.followedBy(buildSteps.slice(position + 1)),
+      ),
+    })
   }
 
   status(): ExecutionRunStatus {
-    const { status, recordedSteps } = this.recording
+    const { status } = this.recording
     if (status !== 'running') {
       return status
     }
     if (this.hasLostItsProcess()) {
       return 'suspended'
     }
-    return recordedSteps.length === 0 ? 'queued' : 'running'
+    return this.stops().length === 0 ? 'queued' : 'running'
   }
 
   boardColumn(): ExecutionBoardColumn {
-    if (this.hasStarted('human-review') && !this.isBackInReview()) {
+    if (this.hasReached(YOUR_REVIEW) && !this.isBackInReview()) {
       return 'human-review'
     }
-    if (this.hasStarted('ai-review')) {
+    if (this.allRounds().length > 0) {
       return 'ai-review'
     }
-    return EXECUTION_STEP_NAMES.some((step) => this.hasStarted(step)) ? 'implementing' : 'queued'
+    return this.stops().length > 0 ? 'implementing' : 'queued'
   }
 
+  /** The run is at the last stop, so that stop has the status of the run. */
   steps(): readonly StepTiming[] {
-    return EXECUTION_STEP_NAMES.filter((step) => this.hasStarted(step)).map((step) =>
-      this.timingOf(step),
-    )
+    const status = this.status()
+    return this.stops().map((stop, position, stops) => ({
+      ...stop,
+      status: position === stops.length - 1 && status !== 'queued' ? status : 'completed',
+    }))
   }
 
   verdicts(): readonly ReviewerVerdict[] {
-    return REVIEWER_NAMES.flatMap((reviewer) =>
-      this.recording.reviews
-        .map((review) => review.verdictOf(reviewer))
-        .filter((verdict) => verdict !== undefined)
-        .slice(0, 1),
+    return (
+      this.allRounds()
+        .findLast((round) => round.hasReview())
+        ?.verdicts() ?? []
     )
   }
 
   toSummary(): ExecutionRunSummary {
     const steps = this.steps()
-    const { runId, issueNumber, updatedAt, settings, pullRequest, githubChecks } = this.recording
+    const { runId, issueNumber, updatedAt, settings, pullRequest, githubChecks, worktree } =
+      this.recording
     const waitsFor = this.waitsFor()
     const failureReason = this.failureReason()
+    const activity = this.activity()
     return {
       runId,
       issueNumber,
@@ -115,8 +168,10 @@ export class ExecutionRun {
         ? {}
         : { prNumber: pullRequest.number, prUrl: pullRequest.url }),
       totalDurationSeconds: steps.reduce((total, step) => total + step.durationSeconds, 0),
-      hasAnomaly: false,
       ...(waitsFor === undefined ? {} : { waitsFor }),
+      conversations: this.conversations(),
+      ...(activity === undefined ? {} : { activity }),
+      ...(worktree === undefined ? {} : { worktree }),
       ...(failureReason === undefined ? {} : { failureReason }),
       ...(settings === undefined ? {} : { settings }),
       steps,
@@ -137,7 +192,28 @@ export class ExecutionRun {
       return this.recording.waitsFor
     }
     const { runId, number } = this.recording.newestRun
-    return { kind: 'stopped', text: STOPPED_TEXT, replies: ['continue'], number, runId }
+    return { kind: 'stopped', replies: ['continue'], number, runId }
+  }
+
+  private conversations(): readonly AgentConversation[] {
+    const { conversations } = this.recording
+    const unresolved = conversations.filter((conversation) => !conversation.resolved)
+    return [
+      ...(this.hasLostItsProcess() ? [LOST_ITS_PROCESS] : []),
+      ...unresolved,
+      ...conversations.filter((conversation) => conversation.resolved).toReversed(),
+    ]
+  }
+
+  private activity(): RunActivity | undefined {
+    const { buildSteps, newestToolCall } = this.recording
+    if (this.status() !== 'running') {
+      return undefined
+    }
+    const inBuild = buildSteps.at(-1)
+    const inRound = this.allRounds().at(-1)?.newestStep()
+    const isBuilding = inBuild !== undefined && inRound?.hasStartedAfter(inBuild) !== true
+    return (isBuilding ? inBuild : inRound)?.activity(newestToolCall)
   }
 
   /** The process records the end of its run, so a run without either was cut off. */
@@ -148,36 +224,44 @@ export class ExecutionRun {
 
   /** A person already had the pull request, and the factory now reviews or changes it again. */
   private isBackInReview(): boolean {
-    return (
-      this.status() !== 'completed' &&
-      this.recording.recordedSteps.at(-1)?.isPartOf('ai-review') === true
-    )
+    return this.recording.status !== 'completed' && this.recording.laterRounds.length > 0
   }
 
-  private hasStarted(executionStep: ExecutionStepName): boolean {
-    return this.recording.recordedSteps.some((step) => step.isPartOf(executionStep))
+  private allRounds(): readonly RecordedRound[] {
+    return [...this.recording.rounds, ...this.recording.laterRounds]
   }
 
-  private timingOf(executionStep: ExecutionStepName): StepTiming {
-    const recorded = this.recording.recordedSteps.filter((step) => step.isPartOf(executionStep))
-    return {
-      step: executionStep,
-      label: STEP_LABELS[executionStep],
-      durationSeconds: recorded.reduce((total, step) => total + step.durationSeconds(), 0),
-      isAnomaly: false,
-      status: this.stepStatusOf(executionStep, recorded),
-    }
+  private hasReached({ workflowSteps }: Stage): boolean {
+    return this.recording.buildSteps.some((step) => step.isOneOf(workflowSteps))
   }
 
-  private stepStatusOf(
-    executionStep: ExecutionStepName,
-    recorded: readonly RecordedWorkflowStep[],
-  ): ExecutionStepStatus {
-    const isLatest = this.recording.recordedSteps.at(-1)?.isPartOf(executionStep) === true
-    const status = this.status()
-    if (isLatest && (status === 'suspended' || status === 'failed')) {
-      return status
-    }
-    return recorded.every((step) => step.hasEnded()) ? 'completed' : 'running'
+  private stops(): readonly Stop[] {
+    return [
+      ...this.stopsOf(STAGES_OF_A_BUILD),
+      ...this.stopsOfRounds(),
+      ...(this.isBackInReview() ? [] : this.stopsOf([YOUR_REVIEW])),
+    ]
+  }
+
+  private stopsOf(stages: readonly Stage[]): readonly Stop[] {
+    return stages
+      .filter((stage) => this.hasReached(stage))
+      .map(({ step, label, workflowSteps }) => ({
+        step,
+        label,
+        durationSeconds: ElapsedTime.fromPeriods(
+          this.recording.buildSteps
+            .filter((recorded) => recorded.isOneOf(workflowSteps))
+            .map((recorded) => recorded.period()),
+        ).inSeconds(),
+      }))
+  }
+
+  private stopsOfRounds(): readonly Stop[] {
+    return this.allRounds().flatMap((round, position, rounds) => {
+      const reviewNumber = rounds.slice(0, position + 1).filter((each) => each.hasReview()).length
+      const isNewest = position === rounds.length - 1
+      return (isNewest ? round : round.followedByAnotherRound()).stops(reviewNumber)
+    })
   }
 }

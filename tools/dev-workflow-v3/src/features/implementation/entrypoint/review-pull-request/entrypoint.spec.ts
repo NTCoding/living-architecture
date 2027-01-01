@@ -24,7 +24,7 @@ describe('review-pull-request', () => {
       observerModel: 'zai/glm-5.3-flash',
       thinking: 'low',
       reviewers: undefined,
-      approvals: true,
+      approvals: { plan: false, fixes: true },
       interactive: true,
     })
   })

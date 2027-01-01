@@ -7,7 +7,7 @@ const REQUEST: RunRequest = {
   work: 'build-issue',
   number: 511,
   settings: { model: 'demo/model', observerModel: 'demo/observer', thinking: 'medium' },
-  approvals: true,
+  approvals: { plan: true, fixes: false },
 }
 
 const REFUSAL = 'Another factory command already works on 511.'
@@ -20,6 +20,15 @@ const REPLY = {
   seen: { number: 511, runId: 'issue-511', version: '07b24d77' },
   reply: { kind: 'approve' },
 } as const
+
+describe('HttpSseFactoryClient.listModels', () => {
+  it('returns the models that the factory has a key for', async () => {
+    const calls = stubFetch(() => jsonResponse({ models: ['demo/model'] }))
+
+    await expect(new HttpSseFactoryClient().listModels()).resolves.toStrictEqual(['demo/model'])
+    expect(calls[0]?.url).toBe('/api/models')
+  })
+})
 
 describe('HttpSseFactoryClient.startRun', () => {
   it('returns the notice of a run that started', async () => {

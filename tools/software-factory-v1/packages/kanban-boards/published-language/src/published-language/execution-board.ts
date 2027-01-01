@@ -30,10 +30,15 @@ const executionBoardSchema = z.object({
       title: z.string().min(1),
       issueUrl: z.string().min(1),
       epicSlug: z.string().min(1).optional(),
-      deliverableCode: z.string().min(1).optional(),
-      kind: z.string().min(1).optional(),
+      epicCode: z.string().min(1).optional(),
+      epicTitle: z.string().min(1).optional(),
       readiness: z.enum(TICKET_READINESS),
-      waitsFor: z.array(z.string().min(1)),
+      blockedBy: z.array(
+        z.object({
+          issueNumber: z.number().int().positive().optional(),
+          title: z.string().min(1),
+        }),
+      ),
       takenBy: z.array(z.string().min(1)),
       recommended: z.boolean(),
     }),

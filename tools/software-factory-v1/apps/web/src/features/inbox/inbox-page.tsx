@@ -4,35 +4,39 @@ import type {
   InboxSnapshot,
 } from '@software-factory/inbox-published-language'
 import { ATTENTION_ITEM_KINDS } from '@software-factory/inbox-published-language'
+import {
+  CircleX,
+  FileCheck,
+  GitPullRequest,
+  MessageSquare,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react'
 import { useCallback, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Button,
-  CadCard,
-  EmptyState,
-  ErrorNotice,
-  GlassPanel,
-} from '../../design-system/primitives'
-import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
+import { Button, EmptyState, ErrorNotice, GlassPanel } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { useFactoryReading } from '../../runtime/use-factory-reading'
 
-const BADGE_LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
-  'execution-suspended': 'WAITING FOR YOU',
-  'execution-failed': 'FAILED RUN',
-  'execution-anomaly': 'ANOMALY',
-  'prd-agent-reply': 'AGENT REPLY / EDIT',
-  'stage-approval-ready': 'READY FOR SIGN-OFF',
-  'change-request-ready-for-review': 'READY FOR HUMAN REVIEW',
+const LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
+  'execution-suspended': 'QUESTIONS',
+  'execution-failed': 'FAILED',
+  'prd-agent-reply': 'REPLIES',
+  'stage-approval-ready': 'APPROVALS',
+  'change-request-ready-for-review': 'PULL REQUESTS',
 }
 
-const TONE_BY_KIND: Readonly<Record<AttentionItemKind, SignalTone>> = {
-  'execution-suspended': 'amber',
-  'execution-failed': 'crimson',
-  'execution-anomaly': 'crimson',
-  'prd-agent-reply': 'cobalt',
-  'stage-approval-ready': 'amber',
-  'change-request-ready-for-review': 'teal',
+const ICON_BY_KIND: Readonly<
+  Record<AttentionItemKind, { readonly Icon: LucideIcon; readonly colour: string }>
+> = {
+  'execution-suspended': { Icon: TriangleAlert, colour: 'text-[var(--cad-crimson-ink)]' },
+  'execution-failed': { Icon: CircleX, colour: 'text-[var(--cad-crimson-ink)]' },
+  'prd-agent-reply': { Icon: MessageSquare, colour: 'text-[var(--cad-blue-ink)]' },
+  'stage-approval-ready': { Icon: FileCheck, colour: 'text-[var(--cad-amber-ink)]' },
+  'change-request-ready-for-review': {
+    Icon: GitPullRequest,
+    colour: 'text-[var(--cad-teal-ink)]',
+  },
 }
 
 const ALL_KINDS_FILTER = 'all'
@@ -69,6 +73,28 @@ function buildDeepLinkUrl(item: AttentionItem): string {
   return '/planning'
 }
 
+function InboxItem({
+  item,
+  onSelect,
+}: Readonly<{ readonly item: AttentionItem; readonly onSelect: () => void }>): ReactElement {
+  const { Icon, colour } = ICON_BY_KIND[item.kind]
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="cad-card cad-card-interactive flex w-full items-start gap-3 px-4 py-3 text-left"
+    >
+      <Icon size={18} aria-hidden="true" className={`mt-px shrink-0 ${colour}`} />
+      <span>
+        <span className="block font-head text-[14px] leading-5 font-bold text-[var(--cad-ink)]">
+          {item.title}
+        </span>
+        <span className="mt-0.5 block text-[12.5px] text-[var(--cad-ink-2)]">{item.subtitle}</span>
+      </span>
+    </button>
+  )
+}
+
 function renderInboxContent(
   inbox: InboxSnapshot | undefined,
   errorMessage: string | undefined,
@@ -80,7 +106,7 @@ function renderInboxContent(
   if (errorMessage !== undefined && inbox === undefined) {
     return (
       <ErrorNotice
-        title="Director inbox failed to load"
+        title="The inbox failed to load"
         message={errorMessage}
         action={
           <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
@@ -93,9 +119,7 @@ function renderInboxContent(
   if (inbox === undefined) {
     return (
       <GlassPanel elevated padding="md">
-        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
-          Loading director inbox…
-        </span>
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">LOADING THE INBOX…</span>
       </GlassPanel>
     )
   }
@@ -103,7 +127,7 @@ function renderInboxContent(
     return (
       <EmptyState
         title="Inbox is clear"
-        description="No waiting or failed runs, anomalies, unread agent replies, or pending approvals require action."
+        description="No waiting or failed runs, unread agent replies, or pending approvals require action."
       />
     )
   }
@@ -118,16 +142,10 @@ function renderInboxContent(
   return (
     <div className="space-y-2">
       {visibleItems.map((item) => (
-        <CadCard
+        <InboxItem
           key={item.id}
-          code={`${item.epicSlug ?? 'no epic'} · URGENCY P${String(item.urgencyRank)}`}
-          statusLabel={BADGE_LABEL_BY_KIND[item.kind]}
-          statusTone={TONE_BY_KIND[item.kind]}
-          title={item.title}
-          summary={item.subtitle}
-          footerLeft={item.unread ? 'UNREAD' : 'REVIEW QUEUE'}
-          footerRight={item.timestamp.slice(0, 16)}
-          onClick={() => {
+          item={item}
+          onSelect={() => {
             onSelect(item)
           }}
         />
@@ -143,33 +161,28 @@ export function InboxPage(): ReactElement {
   const [kindFilter, setKindFilter] = useState<InboxKindFilter>(ALL_KINDS_FILTER)
 
   const read = useCallback(() => client.getInbox(), [client])
-  const {
-    value: inbox,
-    errorMessage,
-    retry,
-  } = useFactoryReading(read, 'Unable to load director inbox.')
+  const { value: inbox, errorMessage, retry } = useFactoryReading(read, 'Unable to load the inbox.')
 
   const kindCounts = countByKind(inbox?.items ?? [])
   const kindOptions = ATTENTION_ITEM_KINDS.filter((kind) => kindCounts.has(kind)).map((kind) => ({
     kind,
-    label: BADGE_LABEL_BY_KIND[kind],
+    label: LABEL_BY_KIND[kind],
     count: kindCounts.get(kind) ?? 0,
   }))
   const visibleItems =
     inbox === undefined
       ? []
       : inbox.items.filter((item) => kindFilter === ALL_KINDS_FILTER || item.kind === kindFilter)
-  const activeFilterLabel =
-    kindFilter === ALL_KINDS_FILTER ? undefined : BADGE_LABEL_BY_KIND[kindFilter]
+  const activeFilterLabel = kindFilter === ALL_KINDS_FILTER ? undefined : LABEL_BY_KIND[kindFilter]
 
   return (
-    <section aria-label="Director Inbox">
+    <section aria-label="Inbox">
       <div className="mb-3.5">
         <GlassPanel padding="sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
-                Items Waiting on You
+                Inbox
               </h1>
             </div>
 

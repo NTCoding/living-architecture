@@ -110,7 +110,11 @@ describe('ProposeResponses', () => {
         kind: 'waiting',
         request: expect.objectContaining({
           kind: 'stopped',
-          reason: 'The implementer did not plan a response to these comments: 501.',
+          conversations: [
+            expect.objectContaining({
+              context: "I didn't plan a response to these comments: 501.",
+            }),
+          ],
         }),
       },
     })

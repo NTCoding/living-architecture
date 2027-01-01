@@ -1,3 +1,4 @@
+import type { AllEpicsCard } from '@software-factory/kanban-boards-published-language'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,6 +11,24 @@ class TestLoadError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'TestLoadError'
+  }
+}
+
+function epicInProgress(currentStep: AllEpicsCard['currentStep']): AllEpicsCard {
+  return {
+    slug: 'extraction-workflows',
+    code: 'EP-13',
+    title: 'Extraction workflows',
+    summary: 'Rebuild an extracted graph.',
+    column: 'in-progress',
+    stage: 'planning-complete',
+    openThreadCount: 0,
+    mergedTicketCount: 1,
+    totalTicketCount: 6,
+    activeRunCount: 1,
+    needsAttention: false,
+    currentStep,
+    updatedAt: '2026-11-28T10:00:00.000Z',
   }
 }
 
@@ -30,6 +49,38 @@ describe('EpicsBoardPage', () => {
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
+  })
+
+  it.each([
+    { currentStep: 'plan', node: 'PLN' },
+    { currentStep: 'implement', node: 'IMP' },
+    { currentStep: 'github-checks', node: 'REV' },
+    { currentStep: 'human-review', node: 'HUM' },
+  ] as const)('marks $node as the current step of an epic at $currentStep', async (example) => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockResolvedValue({
+      planning: [],
+      backlog: [],
+      inProgress: [epicInProgress(example.currentStep)],
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+
+    expect(await screen.findByText(example.node)).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('marks no current step when nobody works on a ticket of the epic', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    vi.spyOn(client, 'getAllEpicsBoard').mockResolvedValue({
+      planning: [],
+      backlog: [],
+      inProgress: [epicInProgress(undefined)],
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/']} />)
+    await screen.findByText('SET')
+
+    expect(document.querySelector('[aria-current="step"]')).toBeNull()
   })
 
   it('opens the new epic after the reader fills in the New Epic form', async () => {

@@ -8,8 +8,8 @@ import {
 
 const INSERT_SPAN = `
   insert into mastra_ai_spans
-    (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, threadId, attributes, createdAt)
-  values (?, ?, ?, ?, ?, 0, ?, ?, ?, jsonb(?), ?)
+    (traceId, spanId, parentSpanId, name, spanType, isEvent, startedAt, endedAt, threadId, attributes, input, createdAt)
+  values (?, ?, ?, ?, ?, 0, ?, ?, ?, jsonb(?), jsonb(?), ?)
 `
 
 const INSERT_MESSAGE = `
@@ -25,6 +25,10 @@ const INSERT_MESSAGE = `
 export interface AgentActivity {
   readonly runId: string
   readonly startedAt: Date
+  /** How much later the run happens in the sandbox than in the example. */
+  readonly shiftMilliseconds: number
+  /** An agent that works is still busy with the last tool that it called. */
+  readonly isWorking: boolean
   readonly spansAndTokens: RunSpansAndTokens
   readonly toolCalls: RunToolCalls
   readonly transcripts: RunTranscripts
@@ -35,20 +39,35 @@ interface SeededSpan {
   readonly parentSpanId?: string
   readonly name: string
   readonly spanType: 'agent_run' | 'model_generation' | 'tool_call' | 'memory_operation'
-  readonly durationMs: number
+  readonly startedAt: Date
+  readonly endedAt: Date | null
   readonly threadId?: string
   readonly attributes?: string
+  readonly input?: string
 }
 
-function spansOf(activity: AgentActivity): readonly SeededSpan[] {
+/** @riviere-role main */
+export function shifted(timestamp: string, milliseconds: number): Date {
+  return new Date(Date.parse(timestamp) + milliseconds)
+}
+
+/** One agent works after the other. */
+function agentSpansOf(activity: AgentActivity): readonly SeededSpan[] {
+  const { spans } = activity.spansAndTokens
   const threadOf = threadsOf(activity)
-  return [
-    ...activity.spansAndTokens.spans.flatMap((span): readonly SeededSpan[] => [
+  return spans.flatMap((span, index): readonly SeededSpan[] => {
+    const earlierSeconds = spans
+      .slice(0, index)
+      .reduce((total, earlier) => total + earlier.durationSeconds, 0)
+    const startedAt = new Date(activity.startedAt.getTime() + earlierSeconds * 1000)
+    const endedAt = new Date(startedAt.getTime() + span.durationSeconds * 1000)
+    return [
       {
         spanId: span.spanId,
         name: `agent run: '${span.name}'`,
         spanType: 'agent_run',
-        durationMs: span.durationSeconds * 1000,
+        startedAt,
+        endedAt,
         threadId: threadOf(span.name),
       },
       {
@@ -56,28 +75,56 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
         parentSpanId: span.spanId,
         name: "llm: 'demo'",
         spanType: 'model_generation',
-        durationMs: span.durationSeconds * 1000,
+        startedAt,
+        endedAt,
         attributes: JSON.stringify({ usage: { inputTokens: span.tokensUsed, outputTokens: 0 } }),
       },
-    ]),
-    ...activity.toolCalls.calls.map(
-      (call): SeededSpan => ({
-        spanId: `tool-${activity.runId}-${String(call.index)}`,
-        name: `tool: '${call.toolName}'`,
-        spanType: 'tool_call',
-        durationMs: call.durationMs,
-        threadId: threadOf('implementer'),
-      }),
-    ),
-    ...activity.transcripts.messages.map(
-      (message, index): SeededSpan => ({
+    ]
+  })
+}
+
+function toolSpansOf(activity: AgentActivity): readonly SeededSpan[] {
+  const { calls } = activity.toolCalls
+  return calls.map((call, index): SeededSpan => {
+    const startedAt = shifted(call.startedAt, activity.shiftMilliseconds)
+    const isOpen = activity.isWorking && index === calls.length - 1
+    return {
+      spanId: `tool-${activity.runId}-${String(call.index).padStart(3, '0')}`,
+      name: `tool: '${call.toolName}'`,
+      spanType: 'tool_call',
+      startedAt,
+      endedAt: isOpen
+        ? null
+        : shifted(call.startedAt, activity.shiftMilliseconds + (call.durationMs ?? 0)),
+      threadId: threadsOf(activity)('implementer'),
+      ...(call.subject === undefined
+        ? {}
+        : {
+            input: JSON.stringify(
+              call.toolName === 'execute_command'
+                ? { command: call.subject }
+                : { path: call.subject },
+            ),
+          }),
+    }
+  })
+}
+
+function spansOf(activity: AgentActivity): readonly SeededSpan[] {
+  return [
+    ...agentSpansOf(activity),
+    ...toolSpansOf(activity),
+    ...activity.transcripts.messages.map((message, index): SeededSpan => {
+      const at = shifted(message.createdAt, activity.shiftMilliseconds)
+      return {
         spanId: `memory-${activity.runId}-${String(index)}`,
         name: 'memory',
         spanType: 'memory_operation',
-        durationMs: 0,
-        threadId: threadOf(message.agentId),
-      }),
-    ),
+        startedAt: at,
+        endedAt: at,
+        threadId: threadsOf(activity)(message.agentId),
+      }
+    }),
   ]
 }
 
@@ -92,7 +139,6 @@ function threadsOf({ runId }: AgentActivity): (agent: string) => string {
  * @riviere-role main
  */
 export function seedAgentActivity(database: DatabaseSync, activity: AgentActivity): void {
-  const startedAt = activity.startedAt.toISOString()
   const threadOf = threadsOf(activity)
   spansOf(activity).forEach((span) => {
     database
@@ -103,11 +149,12 @@ export function seedAgentActivity(database: DatabaseSync, activity: AgentActivit
         span.parentSpanId ?? null,
         span.name,
         span.spanType,
-        startedAt,
-        new Date(activity.startedAt.getTime() + span.durationMs).toISOString(),
+        span.startedAt.toISOString(),
+        span.endedAt?.toISOString() ?? null,
         span.threadId ?? null,
         span.attributes ?? null,
-        startedAt,
+        span.input ?? null,
+        span.startedAt.toISOString(),
       )
   })
   activity.transcripts.messages.forEach((message, index) => {
@@ -118,7 +165,7 @@ export function seedAgentActivity(database: DatabaseSync, activity: AgentActivit
         threadOf(message.agentId),
         message.content,
         message.role,
-        startedAt,
+        shifted(message.createdAt, activity.shiftMilliseconds).toISOString(),
       )
   })
 }

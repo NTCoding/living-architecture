@@ -10,7 +10,7 @@ describe('FlowNodeStrip', () => {
           nodes={[
             { label: 'PROB', state: 'completed' },
             { label: 'PRD', state: 'active' },
-            { label: 'REV', state: 'anomaly' },
+            { label: 'REV', state: 'needs-attention' },
             { label: 'HUM', state: 'pending' },
           ]}
         />

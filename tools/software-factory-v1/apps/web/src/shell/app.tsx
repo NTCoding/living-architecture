@@ -4,6 +4,7 @@ import { DesignSystemWorkbenchPage } from '../features/design-system/design-syst
 import { EpicsBoardPage } from '../features/epics-board/epics-board-page'
 import { EpicWorkspacePage } from '../features/epic-workspace/epic-workspace-page'
 import { ExecutionBoardPage } from '../features/execution-board/execution-board-page'
+import { QueuedTicketPage } from '../features/execution-board/queued-ticket-page'
 import { RunDetailsPage } from '../features/execution-board/run-details-page'
 import { InboxPage } from '../features/inbox/inbox-page'
 import { PlanningBoardPage } from '../features/planning-board/planning-board-page'
@@ -27,6 +28,7 @@ function AppRouteTree(): ReactElement {
         <Route path="/planning" element={<PlanningBoardPage />} />
         <Route path="/epics/:slug" element={<EpicWorkspacePage />} />
         <Route path="/in-progress" element={<ExecutionBoardPage />} />
+        <Route path="/in-progress/queued/:issueNumber" element={<QueuedTicketPage />} />
         <Route path="/in-progress/:runId" element={<RunDetailsPage />} />
         <Route path="/shipped" element={<ShippedArchivePage />} />
         <Route path="/inbox" element={<InboxPage />} />

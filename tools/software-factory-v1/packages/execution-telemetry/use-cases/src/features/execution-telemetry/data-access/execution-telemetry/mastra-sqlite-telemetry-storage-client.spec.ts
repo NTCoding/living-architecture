@@ -101,13 +101,12 @@ describe('MastraSqliteTelemetryStorageClient', () => {
           status: 'completed',
           boardColumn: 'implementing',
           totalDurationSeconds: 180,
-          hasAnomaly: false,
+          conversations: [],
           steps: [
             {
               step: 'implement',
               label: 'Implement',
               durationSeconds: 180,
-              isAnomaly: false,
               status: 'completed',
             },
           ],
@@ -306,13 +305,19 @@ describe('MastraSqliteTelemetryStorageClient', () => {
   })
 
   describe('getRunToolCalls', () => {
-    it('numbers the tool calls in the order in which they started', async () => {
+    it('numbers the tool calls in the order in which they started and contains what each got', async () => {
       const storage = storageWith({
         runs: [RUN],
         spans: [
           RUN_SPAN,
           toolCallSpan('t2', 'execute', '2026-10-26T19:02:00.000Z', '2026-10-26T19:02:04.000Z'),
-          toolCallSpan('t1', 'read', '2026-10-26T19:01:00.000Z', '2026-10-26T19:01:00.250Z'),
+          toolCallSpan(
+            't1',
+            'mastra_workspace_read_file',
+            '2026-10-26T19:01:00.000Z',
+            '2026-10-26T19:01:00.250Z',
+            { path: 'src/query.ts' },
+          ),
         ],
       })
 
@@ -320,13 +325,24 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         runId: 'issue-501-35',
         totalCalls: 2,
         calls: [
-          { index: 1, toolName: 'read', durationMs: 250 },
-          { index: 2, toolName: 'execute', durationMs: 4000 },
+          {
+            index: 1,
+            toolName: 'read_file',
+            durationMs: 250,
+            startedAt: '2026-10-26T19:01:00.000Z',
+            subject: 'src/query.ts',
+          },
+          {
+            index: 2,
+            toolName: 'execute',
+            durationMs: 4000,
+            startedAt: '2026-10-26T19:02:00.000Z',
+          },
         ],
       })
     })
 
-    it('reports a tool call that has not ended with a duration of zero', async () => {
+    it('returns no duration for a tool call that has not ended', async () => {
       const storage = storageWith({
         runs: [RUN],
         spans: [RUN_SPAN, toolCallSpan('t1', 'read', '2026-10-26T19:03:00.000Z', null)],
@@ -334,7 +350,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
 
       const details = await storage.getRunToolCalls('issue-501-35')
 
-      expect(details?.calls.map((call) => call.durationMs)).toStrictEqual([0])
+      expect(details?.calls.map((call) => call.durationMs)).toStrictEqual([undefined])
     })
 
     it('returns null for a run that is not in the database', async () => {

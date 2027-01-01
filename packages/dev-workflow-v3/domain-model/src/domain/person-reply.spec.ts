@@ -2,51 +2,39 @@ import { describe, expect, it } from 'vitest'
 import { InvalidPersonReply, PersonReply } from './person-reply'
 
 describe('PersonReply', () => {
-  it('keeps the words of an answer', () => {
-    const reply = PersonReply.parse({ kind: 'answer', answer: 'Use the existing port.' })
-
-    expect(reply.words()).toBe('Use the existing port.')
-  })
-
-  it('keeps the words of a change', () => {
-    const reply = PersonReply.parse({ kind: 'change', changes: 'Split the second item.' })
-
-    expect(reply.words()).toBe('Split the second item.')
-  })
-
-  it('has no words when the person approves', () => {
-    expect(PersonReply.parse({ kind: 'approve' }).words()).toBeNull()
-  })
-
-  it('has no words when the person only continues the run', () => {
-    expect(PersonReply.parse({ kind: 'continue' }).words()).toBeNull()
-  })
-
   it.each([
-    ['an approval', { kind: 'approve' }, 'approve'],
-    ['a change', { kind: 'change', changes: 'Drop it.' }, 'change'],
-    ['an answer', { kind: 'answer', answer: 'Yes.' }, 'answer'],
-    ['a continuation', { kind: 'continue' }, 'continue'],
-  ])('tells %s apart by its kind', (_label, value, kind) => {
-    expect(PersonReply.parse(value).kind()).toBe(kind)
+    [{ kind: 'approve' }, 'Approved.'],
+    [{ kind: 'answer', answer: 'Bytes.' }, 'Bytes.'],
+    [{ kind: 'continue' }, 'Carry on.'],
+    [{ kind: 'skip' }, 'Go on without it.'],
+  ])('reads %j as the message "%s"', (reply, message) => {
+    expect(PersonReply.parse(reply).message()).toBe(message)
   })
 
-  it('trims the words of the person', () => {
-    expect(PersonReply.parse({ kind: 'answer', answer: '  Yes.  ' }).words()).toBe('Yes.')
+  it('has the words and the conversation of an answer', () => {
+    const reply = PersonReply.parse({ kind: 'answer', answer: ' Bytes. ', conversation: 2 })
+
+    expect(reply.kind()).toBe('answer')
+    expect(reply.words()).toBe('Bytes.')
+    expect(reply.conversation()).toBe(2)
+    expect(reply.toJSON()).toStrictEqual({ kind: 'answer', answer: 'Bytes.', conversation: 2 })
   })
 
-  it.each([
-    ['an answer of only spaces', { kind: 'answer', answer: '   ' }],
-    ['an empty change', { kind: 'change', changes: '' }],
-    ['a reply of an unknown kind', { kind: 'maybe' }],
-    ['no reply at all', undefined],
-  ])('rejects %s', (_label, value) => {
-    expect(() => PersonReply.parse(value)).toThrow(InvalidPersonReply)
+  it('leaves the conversation open when the person named none', () => {
+    expect(PersonReply.parse({ kind: 'answer', answer: 'Bytes.' }).conversation()).toBeNull()
   })
 
-  it('writes itself down in the shape it was parsed from', () => {
-    const written = { kind: 'change', changes: 'Split the second item.' }
+  it('has no words and no conversation when the person only decided', () => {
+    const reply = PersonReply.parse({ kind: 'approve' })
 
-    expect(PersonReply.parse(written).toJSON()).toStrictEqual(written)
+    expect(reply.words()).toBeNull()
+    expect(reply.conversation()).toBeNull()
   })
+
+  it.each([{ kind: 'answer', answer: ' ' }, { kind: 'shout' }, null])(
+    'refuses %j as a reply',
+    (reply) => {
+      expect(() => PersonReply.parse(reply)).toThrow(new InvalidPersonReply(reply))
+    },
+  )
 })

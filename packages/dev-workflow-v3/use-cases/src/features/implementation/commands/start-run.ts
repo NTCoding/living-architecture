@@ -20,8 +20,8 @@ export interface StartRunInput {
   readonly thinking: string
   /** The reviewers to run, or undefined for all of them. */
   readonly reviewers: readonly string[] | undefined
-  /** Whether a person approves the plan and the responses to feedback. */
-  readonly approvals: boolean
+  /** The moments at which the run stops until a person approves what comes next. */
+  readonly approvals: { readonly plan: boolean; readonly fixes: boolean }
   readonly interactive: boolean
 }
 
@@ -74,7 +74,8 @@ export class StartRun {
           observerModel,
           thinking: ThinkingLevel.parse(input.thinking).value(),
           reviewers: reviewers.all().map((reviewer) => reviewer.name()),
-          approvals: input.approvals,
+          planApproval: input.approvals.plan,
+          fixApproval: input.approvals.fixes,
           worktreesDirectory: this.worktreesDirectory,
         },
       },

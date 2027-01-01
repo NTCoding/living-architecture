@@ -211,6 +211,7 @@ export function EpicStageDocsPanel({
           onShip={() => {
             void moves.ship()
           }}
+          milestoneTickets={milestones}
           planOnGitHub={<PlanOnGitHubOption epicSlug={epicSlug} />}
         />
       )

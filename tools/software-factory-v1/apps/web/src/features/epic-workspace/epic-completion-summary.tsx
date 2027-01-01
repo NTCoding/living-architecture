@@ -1,6 +1,7 @@
 import { CircleCheck } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { Button, GlassPanel } from '../../design-system/primitives'
+import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
 
 /** @riviere-role ui-component */
 export interface EpicCompletionSummaryProps {
@@ -8,8 +9,27 @@ export interface EpicCompletionSummaryProps {
   readonly shipped: boolean
   readonly busy: boolean
   readonly onShip: () => void
+  /** Undefined until GitHub has answered. */
+  readonly milestoneTickets?:
+    | Pick<FactoryMilestoneTicketsData, 'availability' | 'milestones'>
+    | undefined
   /** Where the person sees the way of the plan to the main branch. */
   readonly planOnGitHub?: ReactElement | undefined
+}
+
+/** Undefined while nobody knows how many tickets are finished. */
+function finishedTicketsSentence(
+  data: EpicCompletionSummaryProps['milestoneTickets'],
+): string | undefined {
+  if (data?.availability.status !== 'available') {
+    return undefined
+  }
+  const total = data.milestones.reduce((sum, { totalCount }) => sum + totalCount, 0)
+  const finished = data.milestones.reduce((sum, { mergedCount }) => sum + mergedCount, 0)
+  if (total === 0) {
+    return undefined
+  }
+  return `${String(finished)} of ${String(total)} tickets ${finished === 1 ? 'is' : 'are'} finished.`
 }
 
 /** @riviere-role ui-component */
@@ -18,8 +38,10 @@ export function EpicCompletionSummary({
   shipped,
   busy,
   onShip,
+  milestoneTickets,
   planOnGitHub,
 }: Readonly<EpicCompletionSummaryProps>): ReactElement {
+  const finishedTickets = finishedTicketsSentence(milestoneTickets)
   return (
     // The card takes the prose measure, the width a document's own text column keeps on every step
     // before this one, and adds no padding or vertical centring, so the confirmation starts on the
@@ -39,42 +61,27 @@ export function EpicCompletionSummary({
           <h2 className="m-0 font-head text-[28px] font-bold tracking-tight text-[var(--cad-ink)]">
             Planning is complete
           </h2>
-          <p className="m-0 text-[13px] leading-[1.5] text-[var(--cad-ink)]">
-            Every stage is approved.
-          </p>
-          <div className="mt-2 flex w-full flex-col gap-1.5 border-t border-[var(--cad-line-soft)] pt-4">
-            <span className="font-mono text-[10.5px] font-semibold tracking-tight text-[var(--cad-ink-2)]">
-              WHAT YOU CAN DO NEXT
-            </span>
-            {planOnGitHub}
-            {shipped ? null : (
-              <a
-                href={`/in-progress?epic=${epicSlug}`}
-                className="text-[13px] leading-[1.5] text-[var(--cad-blue-ink)] underline"
-              >
-                Build the tickets.
-              </a>
-            )}
-            <span className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">
-              Edit any document from the side rail.
-            </span>
-            <a
-              href="?stage=task-creation"
-              className="text-[13px] leading-[1.5] text-[var(--cad-blue-ink)] underline"
-            >
-              Look at the milestone tickets.
-            </a>
-            {shipped ? null : (
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <span className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">
-                  Mark the epic as shipped once its tickets are done.
-                </span>
-                <Button type="button" size="sm" disabled={busy} onClick={onShip}>
+          {planOnGitHub === undefined ? null : (
+            <div className="w-full border-t border-[var(--cad-line-soft)] pt-4">{planOnGitHub}</div>
+          )}
+          {shipped ? null : (
+            <div className="flex w-full flex-col gap-2.5 border-t border-[var(--cad-line-soft)] pt-4">
+              {finishedTickets === undefined ? null : (
+                <p className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">{finishedTickets}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`/in-progress?epic=${encodeURIComponent(epicSlug)}`}
+                  className="inline-flex h-[30px] items-center rounded-cad border border-[var(--cad-line)] bg-[var(--cad-glass-hi)] px-3 text-[12px] font-semibold whitespace-nowrap text-[var(--cad-ink)] no-underline hover:border-[var(--cad-blue)] hover:text-[var(--cad-blue-ink)]"
+                >
+                  Go to the tickets
+                </a>
+                <Button disabled={busy} onClick={onShip}>
                   Mark as shipped
                 </Button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       </GlassPanel>
     </div>

@@ -35,6 +35,8 @@ export class TicketsToBuildLoader {
     const deliveryPlans = await Promise.all(
       epicsToBuild.map(async (epic) => ({
         epicSlug: epic.slug,
+        epicCode: epic.code,
+        epicTitle: epic.title,
         issueNumbers: epic.githubIssueNumbers,
         deliverables: await this.sources.listDeliverables(epic.slug),
       })),

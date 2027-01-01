@@ -14,7 +14,7 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { agentAsks, dirtyWork, generated, questionText } from './__fixtures__/agent-test-fixtures'
+import { agentRaises, dirtyWork, generated } from './__fixtures__/agent-test-fixtures'
 import {
   codeRabbitComment,
   codeRabbitReview,
@@ -288,12 +288,15 @@ describe('a review cycle', () => {
       readConversation: async () => conversation({ threads: [reviewThread()] }),
       generate: async (request) =>
         request.prompt.startsWith('Here is the feedback')
-          ? agentAsks('Which port?')
+          ? agentRaises('Which port?')
           : await helpfulModel(request),
     })
 
     expect(started).toStrictEqual(
-      suspended('review-cycle', { kind: 'question', question: questionText('Which port?') }),
+      suspended('review-cycle', {
+        kind: 'question',
+        conversations: [expect.objectContaining({ title: 'Which port?' })],
+      }),
     )
   })
 
@@ -305,7 +308,7 @@ describe('a review cycle', () => {
       generate: async (request) => {
         if (!request.prompt.includes('Here is the feedback')) return await helpfulModel(request)
         feedback.push(request.prompt)
-        return feedback.length === 1 ? agentAsks('Which port?') : resolutionsFor(request.prompt)
+        return feedback.length === 1 ? agentRaises('Which port?') : resolutionsFor(request.prompt)
       },
     })
 
@@ -313,9 +316,7 @@ describe('a review cycle', () => {
       resumeData: { kind: 'answer', answer: 'The existing one.' },
     })
 
-    expect(feedback[1]).toContain(
-      `You asked: ${questionText('Which port?')}\nThe person answered: The existing one.`,
-    )
+    expect(feedback[1]).toContain('Which port?: Which one?\nPerson: The existing one.')
     expect(finished).toStrictEqual(succeeded({ readyForHuman: true }))
   })
 })
@@ -341,7 +342,7 @@ describe('CodeRabbit in a review cycle', () => {
     expect(started).toStrictEqual(
       suspended('review-cycle', {
         kind: 'stopped',
-        text: expect.stringContaining('CodeRabbit did not review the commit 4d83240f6'),
+        text: expect.stringContaining("CodeRabbit didn't review the commit 4d83240f6"),
       }),
     )
   })
@@ -360,14 +361,28 @@ describe('CodeRabbit in a review cycle', () => {
     expect(finished).toStrictEqual(succeeded({ coderabbitStatus: 'reviewed', approved: true }))
   })
 
-  it('is left out when the person answers', async () => {
+  it('is left out when the person goes on without it', async () => {
     const { written, world } = recordedWorld()
     const { run } = await startedRun({ ...world, readConversation: silent })
 
-    const finished = await run.resume({ resumeData: { kind: 'answer', answer: 'Go on.' } })
+    const finished = await run.resume({ resumeData: { kind: 'skip' } })
 
     expect(finished).toStrictEqual(succeeded({ coderabbitStatus: 'not-reviewed', approved: true }))
     expect(written.at(-1)).toContain("CodeRabbit didn't review the last commit.")
+  })
+
+  it('is still needed while the person only talks about it', async () => {
+    const { run } = await startedRun({ readConversation: silent })
+
+    const talked = await run.resume({ resumeData: { kind: 'answer', answer: 'Go on.' } })
+
+    expect(talked).toStrictEqual(
+      suspended('review-cycle', {
+        kind: 'stopped',
+        replies: ['continue', 'skip', 'answer'],
+        conversations: [expect.objectContaining({ resolved: false })],
+      }),
+    )
   })
 
   it('keeps the run waiting when the reply does not fit', async () => {

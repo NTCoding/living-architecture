@@ -27,8 +27,6 @@ export interface StandInRun {
 /** @riviere-role main */
 export interface SavedStandInRun extends StandInRun {
   readonly status: string
-  /** Tells what the run waits for apart from what it waited for earlier. */
-  readonly waitVersion: string | null
 }
 
 /** @riviere-role cli-error */
@@ -47,6 +45,26 @@ export function openStep(name: string): RecordedStep {
 /** @riviere-role main */
 export function endedStep(name: string, output?: Readonly<Record<string, unknown>>): RecordedStep {
   return { name, startedAt: new Date(), endedAt: new Date(), output }
+}
+
+/** The step that stopped the run, because a person has to reply first. */
+function waitingStepOf(steps: readonly RecordedStep[]): RecordedStep | undefined {
+  return steps.find((step) => step.endedAt === null && step.suspendPayload !== undefined)
+}
+
+/**
+ * Takes the run apart into the step that waits for a person and the steps before that one.
+ * @riviere-role main
+ */
+export function splitAtWait(run: StandInRun): {
+  readonly waiting: RecordedStep
+  readonly before: readonly RecordedStep[]
+} {
+  const waiting = waitingStepOf(run.steps)
+  if (waiting === undefined) {
+    throw new StandInFactoryError(`The run ${run.runId} waits for nothing.`)
+  }
+  return { waiting, before: run.steps.filter((step) => step !== waiting) }
 }
 
 /** @riviere-role main */
@@ -96,12 +114,7 @@ export function savedRunsOf(databasePath: string, number: number): readonly Save
           `select
              run_id,
              createdAt,
-             json_extract(snapshot, '$.status') as status,
-             (
-               select json_extract(step.value, '$.suspendPayload.version')
-               from json_each(snapshot, '$.context') as step
-               where json_extract(step.value, '$.status') = 'suspended'
-             ) as waitVersion
+             json_extract(snapshot, '$.status') as status
            from mastra_workflow_snapshot
            where workflow_name = ? and (run_id in (?, ?) or run_id glob ? or run_id glob ?)
            order by createdAt`,
@@ -123,7 +136,6 @@ export function savedRunsOf(databasePath: string, number: number): readonly Save
             startedAt: new Date(String(row['createdAt'])),
             steps: stepsOf(database, runId),
             status: String(row['status']),
-            waitVersion: row['waitVersion'] === null ? null : String(row['waitVersion']),
           }
         }),
     ),
@@ -140,15 +152,38 @@ function inputOf(database: DatabaseSync, runId: string): Readonly<Record<string,
   return recordIn(row?.['input'])
 }
 
+/** The times of a step are only in its span, and everything else only in the snapshot. */
 function stepsOf(database: DatabaseSync, runId: string): readonly RecordedStep[] {
   return database
     .prepare(
-      `select step.key as name, json_extract(step.value, '$.output') as output
-       from mastra_workflow_snapshot, json_each(snapshot, '$.context') as step
-       where run_id = ? and step.key <> 'input'`,
+      `with spans as (
+         select rowid as position, replace(replace(name, 'workflow step: ', ''), '''', '') as step,
+           startedAt, endedAt
+         from mastra_ai_spans where runId = ? and spanType = 'workflow_step'
+       )
+       select
+         spans.step, spans.startedAt, spans.endedAt,
+         snapshot -> '$.context' -> spans.step -> '$.output' as output,
+         snapshot -> '$.context' -> spans.step -> '$.suspendPayload' as suspendPayload
+       from spans, mastra_workflow_snapshot
+       where run_id = ?
+       order by spans.position`,
     )
-    .all(runId)
-    .map((row) => endedStep(String(row['name']), recordIn(row['output'])))
+    .all(runId, runId)
+    .map((row) => ({
+      name: String(row['step']),
+      startedAt: new Date(String(row['startedAt'])),
+      endedAt: row['endedAt'] === null ? null : new Date(String(row['endedAt'])),
+      ...fieldIn('output', row['output']),
+      ...fieldIn('suspendPayload', row['suspendPayload']),
+    }))
+}
+
+function fieldIn(
+  field: 'output' | 'suspendPayload',
+  json: unknown,
+): Pick<RecordedStep, 'output' | 'suspendPayload'> {
+  return typeof json === 'string' ? { [field]: recordIn(json) } : {}
 }
 
 function recordIn(json: unknown): Readonly<Record<string, unknown>> {

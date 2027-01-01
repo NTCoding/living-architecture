@@ -24,9 +24,14 @@ type FactoryWorkflow =
  */
 export type PersonReplyInput =
   | { readonly kind: 'approve' }
-  | { readonly kind: 'change'; readonly changes: string }
-  | { readonly kind: 'answer'; readonly answer: string }
+  /** The conversation is the number of it, or null for the first one that is open. */
+  | {
+      readonly kind: 'answer'
+      readonly answer: string
+      readonly conversation: number | null
+    }
   | { readonly kind: 'continue' }
+  | { readonly kind: 'skip' }
 
 /** @riviere-role command-use-case-input */
 export interface FollowRunInput {
@@ -47,7 +52,7 @@ export interface RunWait {
   readonly kind: 'waiting'
   readonly waitsFor: 'question' | 'stopped' | 'plan' | 'responses'
   readonly text: string
-  readonly replies: readonly ('approve' | 'change' | 'answer' | 'continue')[]
+  readonly replies: readonly ('approve' | 'answer' | 'continue' | 'skip')[]
   /** Whether the person already saw this in the terminal and left it unanswered. */
   readonly seen: boolean
 }

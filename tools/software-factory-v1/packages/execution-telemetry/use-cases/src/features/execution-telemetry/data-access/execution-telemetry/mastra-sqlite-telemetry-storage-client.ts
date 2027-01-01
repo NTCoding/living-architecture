@@ -2,22 +2,19 @@ import { z } from 'zod'
 import {
   ElapsedTime,
   ExecutionRun,
+  RecordedToolCall,
   RecordedWorkflowStep,
-  type RecordedReview,
 } from '@software-factory/execution-telemetry-domain-model'
 import {
-  RUN_REPLY_KINDS,
-  RUN_WAIT_KINDS,
   RunId,
   THINKING_LEVELS,
+  type AgentConversation,
   type ExecutionRunStatus,
   type ExecutionRunSummary,
   type RunSpansAndTokens,
   type RunToolCalls,
   type RunTranscripts,
-  type RunWait,
   type SpanAndTokenEntry,
-  type ToolCallEntry,
   type TranscriptMessage,
 } from '@software-factory/execution-telemetry-published-language'
 import {
@@ -35,6 +32,11 @@ import type {
   MastraWorkflowRunRecord,
   MastraWorkflowRunState,
 } from '../../../../infra/external-clients/mastra-sqlite/mastra-workflow-run'
+import {
+  parseMastraToolName,
+  parseMastraToolSubject,
+} from '../../../../infra/external-clients/mastra-sqlite/mastra-tool-input'
+import { AgentConversationRecordings } from './agent-conversation-recordings'
 import { FactoryRunRecordings, type OpenedPullRequest } from './factory-run-recordings'
 import type { TelemetryStorageClient } from './telemetry-storage-client'
 
@@ -60,13 +62,6 @@ const settingsSchema = z.object({
   thinking: z.enum(THINKING_LEVELS),
 })
 
-const waitSchema = z.object({
-  kind: z.enum(RUN_WAIT_KINDS),
-  text: z.string().min(1),
-  replies: z.array(z.enum(RUN_REPLY_KINDS)).min(1),
-  version: z.string().min(1).optional(),
-})
-
 /** The run that builds a ticket together with the later runs on its pull request. */
 interface WorkOnTicket {
   readonly laterRuns: readonly MastraWorkflowRunRecord[]
@@ -83,6 +78,7 @@ interface WorkOnTicket {
 /** @riviere-role data-access-storage */
 export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClient {
   private readonly recordings: FactoryRunRecordings
+  private readonly conversations: AgentConversationRecordings
 
   constructor(
     private readonly client: MastraSqliteClient,
@@ -91,6 +87,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     private readonly nowIso: () => string,
   ) {
     this.recordings = new FactoryRunRecordings(client)
+    this.conversations = new AgentConversationRecordings(client)
   }
 
   async listRunSummaries(): Promise<readonly ExecutionRunSummary[]> {
@@ -139,7 +136,9 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     if (window === null) {
       return null
     }
-    const calls = this.client.listSpansInWindow('tool_call', window).map(toToolCallEntry)
+    const calls = this.client
+      .listSpansInWindow('tool_call', window)
+      .map((span, position) => toolCallOf(span).toEntry(position + 1))
     return { runId, totalCalls: calls.length, calls }
   }
 
@@ -163,7 +162,18 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     if (run === undefined || issueNumber === undefined) {
       return null
     }
-    const work = this.workOn(run, issueNumber, this.recordings.listPullRequestRuns())
+    return this.windowOfWork(
+      run,
+      issueNumber,
+      this.workOn(run, issueNumber, this.recordings.listPullRequestRuns()),
+    )
+  }
+
+  private windowOfWork(
+    run: MastraWorkflowRunRecord,
+    issueNumber: number,
+    work: WorkOnTicket,
+  ): MastraSpanWindow {
     const activeTimes = [run, ...work.laterRuns].map((candidate) =>
       Date.parse(this.lastActiveAt(candidate, work)),
     )
@@ -225,15 +235,18 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       status: work.status,
       updatedAt: work.updatedAt,
       newestRun: { runId: shownRun.runId, number, hasProcess: work.hasProcess },
-      recordedSteps: [
-        ...this.stepsOf(run, work),
-        ...work.laterRuns.flatMap((later) => this.timesOf(later, work)),
-      ],
-      reviews: this.newestReviewsOf([run, ...work.laterRuns]),
+      buildSteps: this.stepsOf(run, work),
+      rounds: this.recordings.roundsOf(run, this.lastActiveAt(run, work)),
+      laterRounds: work.laterRuns.flatMap((later) =>
+        this.recordings.roundsOf(later, this.lastActiveAt(later, work)),
+      ),
+      newestToolCall: this.newestToolCallOf(run, issueNumber, work),
+      conversations: this.conversationsOf(run, work),
+      worktree: this.recordings.worktreeOf(shownRun),
       githubChecks: [run, ...work.laterRuns]
         .map((each) => this.recordings.githubChecksOf(each))
         .findLast((checks) => checks !== undefined),
-      waitsFor: waitOf(state, shownRun.runId, number),
+      waitsFor: this.conversations.waitOf(state, shownRun.runId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,
       pullRequest: work.pullRequest,
@@ -255,21 +268,28 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     )
   }
 
-  /** The times in which a run on the pull request worked, without the times it waited for a person. */
-  private timesOf(
-    later: MastraWorkflowRunRecord,
+  /** Only a run that works has something that it does now. */
+  private newestToolCallOf(
+    run: MastraWorkflowRunRecord,
+    issueNumber: number,
     work: WorkOnTicket,
-  ): readonly RecordedWorkflowStep[] {
-    const runLastActiveAt = this.lastActiveAt(later, work)
-    const times = this.client.listSpansOfRun('workflow_run', later.runId)
-    return (times.length === 0 ? [later] : times).map(({ startedAt, endedAt }) =>
-      RecordedWorkflowStep.fromRecording({
-        workflowStepName: later.workflowName,
-        startedAt,
-        endedAt,
-        runLastActiveAt,
-      }),
-    )
+  ): RecordedToolCall | undefined {
+    const span = work.hasProcess
+      ? this.client.readNewestSpanInWindow('tool_call', this.windowOfWork(run, issueNumber, work))
+      : undefined
+    return span === undefined ? undefined : toolCallOf(span)
+  }
+
+  private conversationsOf(
+    run: MastraWorkflowRunRecord,
+    work: WorkOnTicket,
+  ): readonly AgentConversation[] {
+    return [
+      ...[run, ...work.laterRuns].flatMap((each) =>
+        this.conversations.settledIn(each, this.recordings.reviewCyclesOf(each).at(0)),
+      ),
+      ...this.conversations.openIn(work.state),
+    ]
   }
 
   /** Mastra only records an activity when a step starts or ends, but a living process works until now. */
@@ -279,13 +299,6 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     }
     return run.endedAt !== null && run.endedAt > run.updatedAt ? run.endedAt : run.updatedAt
   }
-
-  private newestReviewsOf(runs: readonly MastraWorkflowRunRecord[]): readonly RecordedReview[] {
-    const newest = runs
-      .map((run) => this.recordings.reviewsOf(run))
-      .findLast((reviews) => reviews.length > 0)
-    return newest ?? []
-  }
 }
 
 /** The run that built the ticket can still wait for a person after a later run on its pull request. */
@@ -294,12 +307,6 @@ function needsPersonFirst(
   newestState: MastraWorkflowRunState,
 ): boolean {
   return builtWith.status === 'suspended' && newestState.status !== 'suspended'
-}
-
-/** A run of an older factory waits in a way that no command can continue, so it has no wait. */
-function waitOf(state: MastraWorkflowRunState, runId: string, number: number): RunWait | undefined {
-  const wait = waitSchema.safeParse(state.suspendPayload).data
-  return wait === undefined ? undefined : { ...wait, number, runId }
 }
 
 function toSpanAndTokenEntry(
@@ -321,15 +328,13 @@ function toSpanAndTokenEntry(
   }
 }
 
-function toToolCallEntry(span: MastraSpanRecord, index: number): ToolCallEntry {
-  return {
-    index: index + 1,
-    toolName: parseMastraSpanLabel(span.name),
-    durationMs: ElapsedTime.fromTimestamps(
-      span.startedAt,
-      span.endedAt ?? span.startedAt,
-    ).inMilliseconds(),
-  }
+function toolCallOf(span: MastraSpanRecord): RecordedToolCall {
+  return RecordedToolCall.fromRecording({
+    toolName: parseMastraToolName(parseMastraSpanLabel(span.name)),
+    startedAt: span.startedAt,
+    endedAt: span.endedAt,
+    subject: parseMastraToolSubject(span.input),
+  })
 }
 
 function toTranscriptMessage(

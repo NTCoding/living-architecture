@@ -7,6 +7,8 @@ export interface CadCardProps {
   readonly code?: string | undefined
   readonly statusLabel?: string | undefined
   readonly statusTone?: SignalTone | undefined
+  /** Draws a warning sign in front of the status. */
+  readonly needsAttention?: boolean | undefined
   readonly title?: string | undefined
   readonly summary?: string | undefined
   readonly footerLeft?: ReactNode | undefined
@@ -20,6 +22,7 @@ function CardBody({
   code,
   statusLabel,
   statusTone,
+  needsAttention,
   title,
   summary,
   footerLeft,
@@ -34,7 +37,7 @@ function CardBody({
         <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-[var(--cad-line-soft)] px-3 py-1.5 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
           <span className="whitespace-nowrap">{code}</span>
           {statusLabel === undefined ? null : (
-            <StatusSignal tone={statusTone} label={statusLabel} />
+            <StatusSignal tone={statusTone} label={statusLabel} needsAttention={needsAttention} />
           )}
         </div>
       ) : null}

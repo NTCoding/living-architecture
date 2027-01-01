@@ -128,7 +128,7 @@ describe('the verdicts in the summary of a run', () => {
           ...RUN,
           workflowName: 'review-cycle',
           runId: `${ADDRESSED.runId}-review-2`,
-          snapshot: { context: reviewed },
+          snapshot: { context: { input: { cyclesReview: false }, ...reviewed } },
         },
       ],
     })

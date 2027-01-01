@@ -45,6 +45,17 @@ Some cycles only handle the checks. The reviewers and CodeRabbit don't review in
 
 A step that needs a person suspends the run with a `PersonRequest`. The person replies with a `PersonReply`. `PersonRequest.replies()` returns the replies that fit. A reply that doesn't fit never resumes the run.
 
+A `PersonRequest` has one or more `AgentConversation` objects. Each conversation has these parts:
+
+- what the person has to know, as Markdown
+- the exact question or proposal
+- what the person has to say so that the agent can continue
+- every message since then
+
+`ConversationGuide` contains the instructions for the agents. `AgentConversation` refuses a conversation that misses a part, so the agent has to write it again.
+
+When the person replies with words, `AnswerPerson` gives them to the agent that raised the conversation. That agent can only read. It decides whether the words are a question or a decision. After a question the conversation stays open and the run suspends again. The step continues when every conversation is resolved.
+
 If the review cycle suspends, its parent run suspends with the same request. `resume` on the parent resumes the review cycle.
 
 `FollowRun` starts, resumes or restarts a run. When the run waits, it reads the reply of the person from the terminal. `ContinueRun` only continues the newest run for a number.
@@ -64,6 +75,8 @@ The Software Factory page doesn't import these packages. It starts the commands 
 - the ids of the workflows and their steps
 - the line on stdout that shows that a command was accepted
 - the exit codes and the one line on stderr that explains a failure
+- the lines that `models` prints, which have one model each
+- the option `--conversation` of `resume`
 - the options `--seen-run` and `--seen-version` of `resume`
 - the lock files
 - the fields of the snapshot in the table below
@@ -78,8 +91,13 @@ The column `snapshot` is binary JSON. Read it with `json(snapshot)`.
 | --- | --- |
 | `status` | `running`, `suspended`, `success` or `failed`. If the process of a run was killed, its status stays `running`. |
 | `context.input` | `issueNumber` or `pullRequestNumber`. It also contains the options that the command was started with. |
+| `context.input.cyclesReview` in a `review-cycle` | `false` if the cycle only handles the checks on GitHub |
 | `suspendedPaths` | The key is the id of the step that waits. |
-| `context.<step>.suspendPayload` | What the run waits for. `kind` is `plan`, `responses`, `question` or `stopped`. `text` is Markdown. `replies` lists the replies that fit. `version` changes when the request changes. |
+| `context.<step>.suspendPayload` | What the run waits for. `kind` is `plan`, `responses`, `question` or `stopped`. `conversations` lists the conversations. `replies` lists the replies that fit. `version` changes when the request changes. |
+| `context.<step>.resumePayload` | The newest reply of the person. A step that works on a reply has it together with the status `running`. |
+| `context.<step>.output.conversations` | Every conversation that was resolved before that step ended |
+| `context.<step>.output.findings` | The feedback of a finished review |
+| `context.<step>.output.worktreePath` | The worktree of the run |
 | `context.open-pull-request.output` | `pullRequestNumber` and `pullRequestUrl` as soon as the pull request is open |
 | `context.wait-for-github-checks.output` in a `review-cycle` | `githubChecks` is `passed`, `left-out` or `null`. `failedChecks` contains a link to every failed check. |
 | `result` | `pullRequestNumber` and `pullRequestUrl` of a run that finished |

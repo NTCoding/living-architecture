@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { parseMastraRows } from './mastra-rows'
+import { parseMastraJson, parseMastraRows } from './mastra-rows'
 
 const MASTRA_SPAN_TYPES = ['workflow_run', 'workflow_step', 'agent_run', 'tool_call'] as const
 
@@ -16,6 +16,8 @@ export interface MastraSpanRecord {
   readonly startedAt: string
   readonly endedAt: string | null
   readonly threadId: string | null
+  /** What a tool got, or null for a span of another type. */
+  readonly input: unknown
 }
 
 /** @riviere-role external-client-model */
@@ -39,6 +41,7 @@ const spanRowSchema = z.object({
   startedAt: z.string().min(1),
   endedAt: z.string().min(1).nullable(),
   threadId: z.string().min(1).nullable(),
+  input: z.string().nullable().transform(parseMastraJson),
 })
 
 const agentTokensRowSchema = z.object({

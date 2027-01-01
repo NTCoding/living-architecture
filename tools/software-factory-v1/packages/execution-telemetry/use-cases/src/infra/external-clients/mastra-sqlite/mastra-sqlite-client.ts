@@ -12,6 +12,7 @@ import {
 } from './mastra-span'
 import { MastraSqliteReadError } from './mastra-sqlite-read-error'
 import {
+  parseMastraOutputFields,
   parseMastraStepOutputs,
   parseMastraWorkflowRuns,
   parseMastraWorkflowRunStates,
@@ -28,7 +29,10 @@ const PRESENT_TABLES_SQL = `
   where type = 'table' and name in (select value from json_each(?))
 `
 
-const SPAN_COLUMNS = `spanId, spanType, name, startedAt, endedAt, threadId`
+/** The input of a step or an agent can be very long, and nobody needs it. */
+const SPAN_COLUMNS = `
+    spanId, spanType, name, startedAt, endedAt, threadId,
+    case when spanType = 'tool_call' then json(input) end as input`
 
 const WORKFLOW_RUNS_SQL = `
   with run_ends as materialized (
@@ -59,7 +63,19 @@ const WORKFLOW_RUN_STATE_SQL = `
       from json_each(snapshot.snapshot, '$.context') step
       where json_extract(step.value, '$.status') = 'suspended'
       limit 1
-    ) as suspendPayload
+    ) as suspendPayload,
+    (
+      select json_object(
+        'suspendPayload', step.value -> '$.suspendPayload',
+        'resumePayload', step.value -> '$.resumePayload',
+        'resumedAt', json_extract(step.value, '$.resumedAt')
+      )
+      from json_each(snapshot.snapshot, '$.context') step
+      where json_extract(step.value, '$.status') = 'running'
+        and json_type(step.value, '$.suspendPayload') = 'object'
+        and json_type(step.value, '$.resumePayload') = 'object'
+      limit 1
+    ) as resumed
   from mastra_workflow_snapshot snapshot
   where snapshot.workflow_name = ? and snapshot.run_id = ?
 `
@@ -70,6 +86,17 @@ const STEP_OUTPUTS_SQL = `
   where snapshot.workflow_name = ?
     and snapshot.run_id = ?
     and step.key in (select value from json_each(?))
+`
+
+const NEWEST_OUTPUT_FIELD_SQL = `
+  select step.value -> '$.output' -> ? as field
+  from mastra_workflow_snapshot snapshot, json_each(snapshot.snapshot, '$.context') step
+  where snapshot.workflow_name = ?
+    and snapshot.run_id = ?
+    and json_type(step.value, '$.output') = 'object'
+    and step.value -> '$.output' -> ? is not null
+  order by json_extract(step.value, '$.endedAt') desc
+  limit 1
 `
 
 const SPANS_OF_RUN_SQL = `
@@ -85,6 +112,15 @@ const SPANS_IN_WINDOW_SQL = `
   where spanType = ? and startedAt >= ? and startedAt <= ?
     and exists (select 1 from json_each(?) prefix where threadId glob prefix.value || '*')
   order by startedAt asc, spanId asc
+`
+
+const NEWEST_SPAN_IN_WINDOW_SQL = `
+  select ${SPAN_COLUMNS}
+  from mastra_ai_spans
+  where spanType = ? and startedAt >= ? and startedAt <= ?
+    and exists (select 1 from json_each(?) prefix where threadId glob prefix.value || '*')
+  order by startedAt desc, spanId desc
+  limit 1
 `
 
 /** Mastra writes the usage of a whole generation at its end. Until then only its steps have theirs. */
@@ -185,6 +221,18 @@ export class MastraSqliteClient {
     return parseMastraStepOutputs(rows)
   }
 
+  /** A field of what the newest step with that field handed over, or null when no step has it. */
+  readNewestOutputField(run: MastraWorkflowRunKey, field: string): unknown {
+    const rows = this.query('read the newest output of a run', NEWEST_OUTPUT_FIELD_SQL, [
+      field,
+      run.workflowName,
+      run.runId,
+      field,
+    ])
+    const [value] = parseMastraOutputFields(rows)
+    return value ?? null
+  }
+
   listSpansOfRun(
     spanType: Extract<MastraSpanType, 'workflow_run' | 'workflow_step'>,
     runId: string,
@@ -205,6 +253,17 @@ export class MastraSqliteClient {
       ...parametersOf(window),
     ])
     return parseMastraSpans(rows)
+  }
+
+  readNewestSpanInWindow(
+    spanType: MastraSpanType,
+    window: MastraSpanWindow,
+  ): MastraSpanRecord | undefined {
+    const rows = this.query(`read the newest ${spanType} span`, NEWEST_SPAN_IN_WINDOW_SQL, [
+      spanType,
+      ...parametersOf(window),
+    ])
+    return parseMastraSpans(rows)[0]
   }
 
   listAgentTokensInWindow(window: MastraSpanWindow): readonly MastraAgentTokensRecord[] {

@@ -4,6 +4,7 @@ import type {
   TrackedTicket,
 } from '@software-factory/issue-tracking-published-language'
 import type {
+  BlockingTicket,
   TicketReadiness,
   TicketToBuild,
 } from '@software-factory/kanban-boards-published-language'
@@ -18,14 +19,19 @@ const ORDER_BY_READINESS: Readonly<Record<TicketReadiness, number>> = {
   taken: 2,
 }
 
+interface PlannedDeliverable {
+  readonly code: string
+  readonly title: string
+  readonly issueNumber?: number | undefined
+  readonly dependsOn: readonly string[]
+}
+
 interface EpicDeliveryPlan {
   readonly epicSlug: string
+  readonly epicCode: string
+  readonly epicTitle: string
   readonly issueNumbers: readonly number[]
-  readonly deliverables: readonly {
-    readonly code: string
-    readonly issueNumber?: number | undefined
-    readonly dependsOn: readonly string[]
-  }[]
+  readonly deliverables: readonly PlannedDeliverable[]
 }
 
 interface TicketSources {
@@ -36,7 +42,9 @@ interface TicketSources {
   readonly runs: readonly ExecutionRunSummary[]
 }
 
-type PlannedPlace = Pick<TicketToBuild, 'epicSlug' | 'deliverableCode' | 'kind' | 'waitsFor'>
+type PlannedPlace = Pick<TicketToBuild, 'epicSlug' | 'epicCode' | 'epicTitle' | 'blockedBy'>
+
+type NumberedPlace = PlannedPlace & { readonly issueNumber: number }
 
 /**
  * The open tickets that the factory has not worked on yet, with the ticket to build next first.
@@ -74,49 +82,59 @@ export class TicketsToBuild {
   }
 }
 
-function plannedPlaces(
-  sources: TicketSources,
-): readonly (PlannedPlace & { readonly issueNumber: number })[] {
-  const openNumbers = new Set(sources.openTickets.map((ticket) => ticket.number))
-  const merged = FinishedTickets.fromTracker([], sources.changeRequests)
+function plannedPlaces(sources: TicketSources): readonly NumberedPlace[] {
   return sources.deliveryPlans.flatMap((plan) => {
-    const unfinishedCodes = plan.deliverables
-      .filter(
-        ({ issueNumber }) =>
-          issueNumber === undefined ||
-          (openNumbers.has(issueNumber) && !merged.includes(issueNumber)),
-      )
-      .map((deliverable) => deliverable.code)
-    const deliverables = plan.deliverables.flatMap(({ code, issueNumber, dependsOn }) =>
+    const { epicSlug, epicCode, epicTitle } = plan
+    const unfinished = unfinishedDeliverables(plan, sources)
+    const deliverables = plan.deliverables.flatMap(({ issueNumber, dependsOn }) =>
       issueNumber === undefined
         ? []
         : [
             {
               issueNumber,
-              epicSlug: plan.epicSlug,
-              deliverableCode: code,
-              waitsFor: dependsOn.filter((earlier) => unfinishedCodes.includes(earlier)),
+              epicSlug,
+              epicCode,
+              epicTitle,
+              blockedBy: dependsOn.flatMap((code) => unfinished.get(code) ?? []),
             },
           ],
     )
     const outsideThePlan = plan.issueNumbers
       .filter((number) => !deliverables.some(({ issueNumber }) => issueNumber === number))
-      .map((issueNumber) => ({ issueNumber, epicSlug: plan.epicSlug, waitsFor: [] }))
+      .map((issueNumber) => ({ issueNumber, epicSlug, epicCode, epicTitle, blockedBy: [] }))
     return [...deliverables, ...outsideThePlan]
   })
 }
 
-function placesOutsideEpics(
-  openTickets: readonly TrackedTicket[],
-): readonly (PlannedPlace & { readonly issueNumber: number })[] {
+/** What each unfinished deliverable of a plan blocks other tickets with, by its code. */
+function unfinishedDeliverables(
+  plan: EpicDeliveryPlan,
+  { openTickets, changeRequests }: TicketSources,
+): ReadonlyMap<string, BlockingTicket> {
+  const merged = FinishedTickets.fromTracker([], changeRequests)
+  return new Map(
+    plan.deliverables.flatMap(({ code, title, issueNumber }): [string, BlockingTicket][] =>
+      issueNumber === undefined
+        ? [[code, { title }]]
+        : openTickets
+            .filter((ticket) => ticket.number === issueNumber && !merged.includes(issueNumber))
+            .map((ticket) => [code, { issueNumber, title: ticket.title }]),
+    ),
+  )
+}
+
+function placesOutsideEpics(openTickets: readonly TrackedTicket[]): readonly NumberedPlace[] {
   const placed = openTickets
     .filter((ticket) => ticket.milestoneTitle === undefined)
-    .flatMap((ticket) =>
-      KINDS_OUTSIDE_EPICS.filter((kind) => ticket.labels.includes(kind))
-        .slice(0, 1)
-        .map((kind) => ({ issueNumber: ticket.number, kind, waitsFor: [] })),
-    )
-  return KINDS_OUTSIDE_EPICS.flatMap((kind) => placed.filter((place) => place.kind === kind))
+    .map((ticket) => ({
+      issueNumber: ticket.number,
+      kind: KINDS_OUTSIDE_EPICS.find((kind) => ticket.labels.includes(kind)),
+    }))
+  return KINDS_OUTSIDE_EPICS.flatMap((kind) =>
+    placed
+      .filter((place) => place.kind === kind)
+      .map(({ issueNumber }) => ({ issueNumber, blockedBy: [] })),
+  )
 }
 
 function toTicketToBuild(
@@ -139,15 +157,18 @@ function toTicketToBuild(
     title: ticket.title,
     issueUrl: ticket.url,
     ...place,
-    readiness: readinessOf(takenBy, place.waitsFor),
+    readiness: readinessOf(takenBy, place.blockedBy),
     takenBy,
     recommended: false,
   }
 }
 
-function readinessOf(takenBy: readonly string[], waitsFor: readonly string[]): TicketReadiness {
+function readinessOf(
+  takenBy: readonly string[],
+  blockedBy: readonly BlockingTicket[],
+): TicketReadiness {
   if (takenBy.length > 0) {
     return 'taken'
   }
-  return waitsFor.length > 0 ? 'blocked' : 'ready'
+  return blockedBy.length > 0 ? 'blocked' : 'ready'
 }

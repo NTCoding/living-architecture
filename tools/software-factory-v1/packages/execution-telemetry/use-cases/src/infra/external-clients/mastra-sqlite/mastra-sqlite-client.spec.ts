@@ -6,6 +6,7 @@ import {
   removeSandboxes,
   SandboxDatabase,
   stepSpan,
+  toolCallSpan,
   workflowRunSpan,
 } from './__fixtures__/mastra-sqlite-sandbox'
 import { MastraRowParseError } from './mastra-rows'
@@ -106,6 +107,94 @@ describe('MastraSqliteClient', () => {
       errorMessage: null,
       input: { model: 'provider/model' },
       suspendPayload,
+      resumed: null,
+    })
+  })
+
+  it('reads the reply that a running step works on', () => {
+    const sandbox = new SandboxDatabase()
+    const resumed = {
+      suspendPayload: { kind: 'question' },
+      resumePayload: { kind: 'answer', answer: 'Use 4322.' },
+      resumedAt: 1_761_505_200_000,
+    }
+    sandbox.seed(
+      [
+        {
+          ...RUN,
+          snapshot: {
+            status: 'running',
+            context: {
+              'draft-plan': { status: 'running' },
+              implement: { status: 'running', ...resumed },
+            },
+          },
+        },
+      ],
+      [],
+      [],
+    )
+
+    const state = sandbox.client.readWorkflowRunState({
+      workflowName: 'start-implementation',
+      runId: RUN.runId,
+    })
+
+    expect(state.resumed).toStrictEqual(resumed)
+  })
+
+  it.each([
+    { field: 'branch', expected: 'issue-501-newest' },
+    { field: 'title', expected: 'Add a list' },
+    { field: 'missing', expected: null },
+  ])('reads $expected as the newest output field $field', ({ field, expected }) => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed(
+      [
+        {
+          ...RUN,
+          snapshot: {
+            context: {
+              input: { branch: 'main' },
+              push: { status: 'success', endedAt: 30, output: { branch: 'issue-501-newest' } },
+              load: {
+                status: 'success',
+                endedAt: 10,
+                output: { branch: 'x', title: 'Add a list' },
+              },
+              reply: { status: 'success', endedAt: 40, output: [{ branch: 'y' }] },
+              wait: { status: 'running' },
+            },
+          },
+        },
+      ],
+      [],
+      [],
+    )
+
+    expect(
+      sandbox.client.readNewestOutputField(
+        { workflowName: 'start-implementation', runId: RUN.runId },
+        field,
+      ),
+    ).toBe(expected)
+  })
+
+  it('reads the newest tool call in a window with what the tool got', () => {
+    const sandbox = new SandboxDatabase()
+    sandbox.seed(
+      [],
+      [
+        toolCallSpan('t1', 'grep', '2026-10-26T19:01:00.000Z', null),
+        toolCallSpan('t2', 'read', '2026-10-26T19:02:00.000Z', null, { path: 'src/query.ts' }),
+        toolCallSpan('t3', 'read', '2026-10-26T19:45:00.000Z', null),
+      ],
+      [],
+    )
+
+    expect(sandbox.client.readNewestSpanInWindow('tool_call', WINDOW)).toMatchObject({
+      spanId: 't2',
+      input: { path: 'src/query.ts' },
     })
   })
 

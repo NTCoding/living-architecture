@@ -1,4 +1,4 @@
-import { PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
+import { AgentConversation, PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
 import type {
   AgentGenerationInput,
   AgentGenerationResult,
@@ -17,30 +17,33 @@ export function stoppedBecause(
   return { object: undefined, text: '', finishReason, suspendPayload }
 }
 
-/** What an agent fills in when it asks. */
-export function askedQuestion(question: string) {
-  return { question, situation: 'Both would work.', options: [], recommendation: null }
+/** What an agent fills in when it raises something. */
+export function raised(title: string) {
+  return {
+    kind: 'problem',
+    title,
+    context: 'Both would work.',
+    request: 'Which one?',
+    needs: 'I need one of them.',
+  }
 }
 
-export function agentAsks(question: string): AgentGenerationResult {
-  return stoppedBecause('suspended', askedQuestion(question))
+export function agentRaises(...titles: readonly string[]): AgentGenerationResult {
+  return stoppedBecause('suspended', { conversations: titles.map(raised) })
 }
 
-/** How the person reads what the agent filled in. */
-export function questionText(question: string): string {
-  return `${question}\n\nBoth would work.`
+/** The answer of an agent that talks with the person. */
+export function understoodAs(understood: 'question' | 'decision', answer: string) {
+  return generated({ understood, answer })
 }
 
 export const plan = {
   items: [{ name: 'do the thing', description: 'Change the thing, then run its checks.' }],
-  needsInput: false,
-  question: null,
   scopeChanges: [],
 }
 
 export const finishedWork = {
   outcome: 'complete',
-  blockedReason: null,
   allWorkCommitted: true,
 }
 
@@ -90,7 +93,9 @@ export function agentThatAnswers(...answers: readonly unknown[]) {
 export const waitingForAnswer = {
   outcome: {
     kind: 'waiting',
-    request: PersonRequest.parse({ kind: 'question', question: 'Which port?' }).toJSON(),
+    request: PersonRequest.fromQuestions([
+      AgentConversation.parse({ ...raised('Which port?'), raisedBy: 'implementer' }),
+    ]).toJSON(),
   },
 } as const
 

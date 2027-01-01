@@ -1,4 +1,5 @@
 import type {
+  BlockingTicket,
   TicketReadiness,
   TicketToBuild,
 } from '@software-factory/kanban-boards-published-language'
@@ -23,26 +24,27 @@ function listed(names: readonly string[]): string {
   return new Intl.ListFormat('en-GB').format(names)
 }
 
+function nameOfBlockingTicket({ issueNumber, title }: BlockingTicket): string {
+  return issueNumber === undefined ? title : `#${String(issueNumber)}`
+}
+
 function reasonToWait(ticket: TicketToBuild): string | undefined {
   switch (ticket.readiness) {
     case 'ready':
       return undefined
     case 'blocked':
-      return `Waits for ${listed(ticket.waitsFor)}.`
+      return `Blocked by ${listed(ticket.blockedBy.map(nameOfBlockingTicket))}`
     case 'taken':
-      return `Taken by ${listed(ticket.takenBy)}.`
+      return `Taken by ${listed(ticket.takenBy)}`
   }
 }
 
 function placeOf(ticket: TicketToBuild): string {
-  const place = ticket.deliverableCode ?? ticket.kind
-  return place === undefined
-    ? `#${String(ticket.issueNumber)}`
-    : `#${String(ticket.issueNumber)} · ${place}`
+  return `#${String(ticket.issueNumber)} · ${ticket.epicCode ?? 'no epic'}`
 }
 
 function readinessLabel(ticket: TicketToBuild): string {
-  return ticket.recommended ? 'BUILD NEXT' : ticket.readiness.toUpperCase()
+  return ticket.recommended ? 'NEXT' : ticket.readiness.toUpperCase()
 }
 
 /** @riviere-role ui-component */
@@ -51,24 +53,13 @@ export function runForTicket(ticket: TicketToBuild): RunToStart {
     work: 'build-issue',
     number: ticket.issueNumber,
     title: ticket.title,
-    url: ticket.issueUrl,
     epicSlug: ticket.epicSlug,
     warning: reasonToWait(ticket),
   }
 }
 
 /** @riviere-role ui-component */
-export interface TicketToBuildCardProps extends TicketToBuildProps {
-  /** Undefined when the ticket belongs to no epic. */
-  readonly epicCode: string | undefined
-}
-
-/** @riviere-role ui-component */
-export function TicketToBuildCard({
-  ticket,
-  epicCode,
-  onOpen,
-}: Readonly<TicketToBuildCardProps>): ReactElement {
+export function TicketToBuildCard({ ticket, onOpen }: Readonly<TicketToBuildProps>): ReactElement {
   return (
     <CadCard
       code={placeOf(ticket)}
@@ -76,8 +67,6 @@ export function TicketToBuildCard({
       statusTone={TONES[ticket.readiness]}
       title={ticket.title}
       summary={reasonToWait(ticket)}
-      footerLeft={epicCode ?? 'No epic'}
-      footerRight="Start →"
       onClick={() => {
         onOpen(ticket.issueNumber)
       }}
@@ -93,20 +82,17 @@ export function TicketToBuildRow({ ticket, onOpen }: Readonly<TicketToBuildProps
       onClick={() => {
         onOpen(ticket.issueNumber)
       }}
-      className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-white/90"
+      className="grid w-full cursor-pointer grid-cols-[104px_160px_1fr] items-baseline gap-3 px-3.5 py-2.5 text-left hover:bg-white/90"
     >
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-        <span className="font-mono text-[11px] font-bold text-[var(--cad-blue-ink)]">
-          {placeOf(ticket)}
-        </span>
+      <span className="truncate font-mono text-[11px] text-[var(--cad-ink-2)]">
+        {placeOf(ticket)}
+      </span>
+      <StatusSignal label={readinessLabel(ticket)} tone={TONES[ticket.readiness]} />
+      <span className="flex flex-wrap items-baseline gap-x-3">
         <span className="font-head text-[13.5px] font-bold text-[var(--cad-ink)]">
           {ticket.title}
         </span>
-      </span>
-      <span className="flex items-center gap-3 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-        <span>{reasonToWait(ticket)}</span>
-        <StatusSignal label={readinessLabel(ticket)} tone={TONES[ticket.readiness]} />
-        <span className="text-[var(--cad-blue-ink)]">Start →</span>
+        <span className="text-[12px] text-[var(--cad-ink-2)]">{reasonToWait(ticket)}</span>
       </span>
     </button>
   )

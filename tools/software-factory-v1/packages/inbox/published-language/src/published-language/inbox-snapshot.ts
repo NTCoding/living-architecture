@@ -7,6 +7,7 @@ import { ATTENTION_DEEP_LINK_SCREENS, type AttentionItem } from './attention-ite
 
 /** @riviere-role published-language-schema */
 export interface InboxSnapshot {
+  /** The number of items. An item leaves the inbox once the person has acted on it. */
   readonly unreadCount: number
   readonly items: readonly AttentionItem[]
   /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
@@ -31,7 +32,6 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     deepLink: attentionDeepLinkSchema,
     epicSlug: z.string().min(1).optional(),
     timestamp: z.string().min(1),
-    unread: z.boolean(),
     runId: z.string().min(1),
     issueNumber: z.number().int().positive(),
   }),
@@ -44,23 +44,8 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     deepLink: attentionDeepLinkSchema,
     epicSlug: z.string().min(1).optional(),
     timestamp: z.string().min(1),
-    unread: z.boolean(),
     runId: z.string().min(1),
     issueNumber: z.number().int().positive(),
-  }),
-  z.object({
-    id: z.string().min(1),
-    kind: z.literal('execution-anomaly'),
-    urgencyRank: z.literal(2),
-    title: z.string().min(1),
-    subtitle: z.string().min(1),
-    deepLink: attentionDeepLinkSchema,
-    epicSlug: z.string().min(1).optional(),
-    timestamp: z.string().min(1),
-    unread: z.boolean(),
-    runId: z.string().min(1),
-    issueNumber: z.number().int().positive(),
-    anomalySummary: z.string().min(1),
   }),
   z.object({
     id: z.string().min(1),
@@ -71,10 +56,6 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     deepLink: attentionDeepLinkSchema,
     epicSlug: z.string().min(1),
     timestamp: z.string().min(1),
-    unread: z.boolean(),
-    docType: z.enum(PLANNING_DOCUMENT_TYPES),
-    threadId: z.string().min(1).optional(),
-    editNoticeId: z.string().min(1).optional(),
   }),
   z.object({
     id: z.string().min(1),
@@ -85,7 +66,6 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     deepLink: attentionDeepLinkSchema,
     epicSlug: z.string().min(1),
     timestamp: z.string().min(1),
-    unread: z.boolean(),
     stage: z.enum(PLANNING_STAGES),
   }),
   z.object({
@@ -95,9 +75,8 @@ const attentionItemSchema = z.discriminatedUnion('kind', [
     title: z.string().min(1),
     subtitle: z.string().min(1),
     deepLink: attentionDeepLinkSchema,
-    epicSlug: z.string().min(1),
+    epicSlug: z.string().min(1).optional(),
     timestamp: z.string().min(1),
-    unread: z.boolean(),
     prNumber: z.number().int().positive(),
     prUrl: z.string().min(1),
   }),

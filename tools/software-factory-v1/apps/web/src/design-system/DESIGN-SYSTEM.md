@@ -42,14 +42,14 @@ The guard in `src/shell/text-on-surface.spec.tsx` checks every page of the app. 
 
 Every piece of text must reach at least `4.5:1` against the surface directly behind it. The canvas is the hardest surface to clear, so measure against `--cad-paper` (`#F3F7FC`). That number is the one that has to pass.
 
-| Token | Use for text | Ratio on `--cad-paper` |
-| --- | --- | --- |
-| `--cad-ink` | Every sentence somebody has to read to understand what they are looking at | `16.87:1` |
-| `--cad-ink-2` | Compact metadata only: a timestamp, a count, a filename, a status word | `6.97:1` |
-| `--cad-blue-ink` | Blue text: links, active tabs, ordinals, selection labels | `6.34:1` |
-| `--cad-teal-ink` | Teal text: completed and resolved status words | `5.09:1` |
-| `--cad-amber-ink` | Amber text: waiting and blocked status words | `4.67:1` |
-| `--cad-crimson-ink` | Crimson text: failure and anomaly status words | `5.84:1` |
+| Token               | Use for text                                                               | Ratio on `--cad-paper` |
+| ------------------- | -------------------------------------------------------------------------- | ---------------------- |
+| `--cad-ink`         | Every sentence somebody has to read to understand what they are looking at | `16.87:1`              |
+| `--cad-ink-2`       | Compact metadata only: a timestamp, a count, a filename, a status word     | `6.97:1`               |
+| `--cad-blue-ink`    | Blue text: links, active tabs, ordinals, selection labels                  | `6.34:1`               |
+| `--cad-teal-ink`    | Teal text: completed and resolved status words                             | `5.09:1`               |
+| `--cad-amber-ink`   | Amber text: waiting and blocked status words                               | `4.67:1`               |
+| `--cad-crimson-ink` | Crimson text: failure and anomaly status words                             | `5.84:1`               |
 
 Not text colours:
 
@@ -63,23 +63,23 @@ Nothing is set below `10.5px`. That floor covers every piece of text on the page
 
 ## Closed Primitives Catalogue
 
-| Primitive | Purpose | Variants / Key Props |
-| --- | --- | --- |
-| `CommandBar` | Top navy header bar | Runtime pill plus agent pill (`AGENT: pi`, `AGENT: last seen 23:14:07`, `AGENT: not seen yet`), `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
-| `CoordinateRuler` | Full-width `22px` drafting ruler | Axis markers and context label |
-| `LayerRail` | Collapsible left navigation rail | Active items, disabled items carrying their own note, future placeholders (`SOON`), collapse `‹` control |
-| `GlassPanel` | Frosted translucent container | `default` / `elevated` surface intensity |
-| `CadCard` | Blueprint card with corner `+` crosshairs | Optional `code`, `statusLabel`, `tone`, optional `onClick` |
-| `FlowNodeStrip` | Static 6-node SVG workflow visualizer | `completed`, `active`, `anomaly`, `pending` node states |
-| `SegmentedControl` | Compact mono toggle group | `items`, `value`, `onValueChange` |
-| `Button` | Action button | `secondary`, `primary`, `ghost`, `danger`, `sm` / `md` |
-| `StatusSignal` | Crisp monospace status badge | `neutral`, `cobalt`, `teal`, `amber`, `crimson` |
-| `DataTable` | Monospace header + structured rows | Section title, summary badge, row cells |
-| `Modal` | Accessible Radix Dialog modal | Title, description, open/close state, `narrow` for a decision or `wide` for reading a whole document |
-| `EmptyState` | Calm placeholder when lists are empty | Title, description, optional action |
-| `ErrorNotice` | Explicit offline / conflict notice | `warning` / `error` severity, action callback |
-| `MarkdownText` | Markdown that a person reads and can't edit, like an agent's plan | `markdown`; HTML inside the text stays text |
-| `WorkingIndicator` | Agent working signal: label plus one moving figure; `cube` is the default so call sites never set a variant | `variant`: `orbit`, `conveyor`, `plotter`, `cube`, `scan`, `gear-train` |
+| Primitive          | Purpose                                                                                                     | Variants / Key Props                                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CommandBar`       | Top navy header bar                                                                                         | Runtime pill plus agent pill (`AGENT: pi`, `AGENT: last seen 23:14:07`, `AGENT: not seen yet`), `Reset Demo Data` in local mode, Inbox badge, Living Architecture lockup |
+| `CoordinateRuler`  | Full-width `22px` drafting ruler                                                                            | Axis markers and context label                                                                                                                                           |
+| `LayerRail`        | Collapsible left navigation rail                                                                            | Active items, disabled items carrying their own note, future placeholders (`SOON`), collapse `‹` control                                                                 |
+| `GlassPanel`       | Frosted translucent container                                                                               | `default` / `elevated` surface intensity                                                                                                                                 |
+| `CadCard`          | Blueprint card with corner `+` crosshairs                                                                   | Optional `code`, `statusLabel`, `tone`, optional `onClick`                                                                                                               |
+| `FlowNodeStrip`    | Static 6-node SVG workflow visualizer                                                                       | `completed`, `active`, `anomaly`, `pending` node states                                                                                                                  |
+| `SegmentedControl` | Compact mono toggle group                                                                                   | `items`, `value`, `onValueChange`                                                                                                                                        |
+| `Button`           | Action button                                                                                               | `secondary`, `primary`, `ghost`, `danger`, `sm` / `md`                                                                                                                   |
+| `StatusSignal`     | Crisp monospace status badge                                                                                | `neutral`, `cobalt`, `teal`, `amber`, `crimson`                                                                                                                          |
+| `DataTable`        | Monospace header + structured rows                                                                          | Section title, summary badge, row cells                                                                                                                                  |
+| `Modal`            | Accessible Radix Dialog modal                                                                               | Title, description, open/close state, `narrow` for a decision or `wide` for reading a whole document                                                                     |
+| `EmptyState`       | Calm placeholder when lists are empty                                                                       | Title, description, optional action                                                                                                                                      |
+| `ErrorNotice`      | Explicit offline / conflict notice                                                                          | `warning` / `error` severity, action callback                                                                                                                            |
+| `MarkdownText`     | Markdown that a person reads and can't edit, like an agent's plan                                           | `markdown`; HTML inside the text stays text                                                                                                                              |
+| `WorkingIndicator` | Agent working signal: label plus one moving figure; `cube` is the default so call sites never set a variant | `variant`: `orbit`, `conveyor`, `plotter`, `cube`, `scan`, `gear-train`                                                                                                  |
 
 Inspect every primitive live at `/__design-system` when running `pnpm nx serve @software-factory/web`. The design review chose the cube as the `WorkingIndicator` variant. It found the plotter and the scan worth keeping, while the other 3 variants need work.
 

@@ -5,8 +5,9 @@ import { pathToFileURL } from 'node:url'
 import { createCanonicalTelemetryFixtures } from '@software-factory/execution-telemetry-use-cases'
 import type {
   ExecutionRunSummary,
-  ExecutionStepName,
   ReviewerName,
+  ReviewerVerdict,
+  StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
 import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
@@ -18,11 +19,13 @@ import {
 import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
 import {
   RUN_DATABASE_SCHEMA,
-  recordReviewCycle,
+  recordReviewRound,
   recordRun,
   type RecordedStep,
+  type ReviewerResult,
+  type ReviewRoundRecording,
 } from './run-recording'
-import { seedAgentActivity } from './seed-agent-activity'
+import { seedAgentActivity, shifted } from './seed-agent-activity'
 
 const FACTORY_ROOT = path.resolve(process.cwd(), 'tools/software-factory-v1')
 export const SANDBOX_FLAG = '--sandbox'
@@ -103,15 +106,6 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
   }
 }
 
-const WORKFLOW_STEP_BY_EXECUTION_STEP: Readonly<Record<ExecutionStepName, string>> = {
-  setup: 'load-issue',
-  plan: 'draft-plan',
-  implement: 'implement',
-  'create-pr': 'open-pull-request',
-  'ai-review': 'review-cycle',
-  'human-review': 'mark-ready-for-human',
-}
-
 const REVIEWER_IN_WORKFLOW: Readonly<Record<ReviewerName, string>> = {
   arch: 'architecture-review',
   'code-review': 'code-review',
@@ -128,48 +122,144 @@ const RUN_STATUS_IN_WORKFLOW = {
   failed: 'failed',
 } as const
 
-function stepsOf(run: ExecutionRunSummary, startedAt: Date): readonly RecordedStep[] {
-  const isOpen = run.status === 'running' || run.status === 'suspended'
-  const reachedSteps = run.steps.filter((step) => step.status !== 'pending')
-  return reachedSteps.map((step, index) => {
-    const earlierSeconds = reachedSteps
+interface TimedStep {
+  readonly timing: StepTiming
+  readonly startedAt: Date
+  /** Null while the step works or waits. */
+  readonly endedAt: Date | null
+}
+
+function timedStepsOf(run: ExecutionRunSummary, startedAt: Date): readonly TimedStep[] {
+  return run.steps.map((timing, index) => {
+    const earlierSeconds = run.steps
       .slice(0, index)
       .reduce((total, earlier) => total + earlier.durationSeconds, 0)
     const start = new Date(startedAt.getTime() + earlierSeconds * 1000)
-    const isNewest = index === reachedSteps.length - 1
     return {
-      name: WORKFLOW_STEP_BY_EXECUTION_STEP[step.step],
+      timing,
       startedAt: start,
-      endedAt: isOpen && isNewest ? null : new Date(start.getTime() + step.durationSeconds * 1000),
-      ...(step.step === 'create-pr'
-        ? { output: { pullRequestNumber: run.prNumber, pullRequestUrl: run.prUrl } }
-        : {}),
-      ...(isNewest && run.waitsFor !== undefined ? { suspendPayload: { ...run.waitsFor } } : {}),
+      endedAt:
+        timing.status === 'completed'
+          ? new Date(start.getTime() + timing.durationSeconds * 1000)
+          : null,
     }
   })
 }
 
-function seedReview(database: DatabaseSync, run: ExecutionRunSummary, runId: string): void {
-  if (run.verdicts.length === 0) {
-    return
+/** The wait of a run with its conversations. The factory keeps the resolved ones in their order. */
+function suspendPayloadOf(run: ExecutionRunSummary): RecordedStep['suspendPayload'] {
+  if (run.waitsFor === undefined) {
+    return undefined
   }
-  const reviewedAt = new Date(run.updatedAt)
-  const codeRabbit = run.verdicts.find((verdict) => verdict.reviewer === 'coderabbit')
-  recordReviewCycle(database, {
-    runId,
-    cycleNumber: 1,
-    startedAt: reviewedAt,
-    endedAt: codeRabbit?.status === 'waiting' ? null : reviewedAt,
-    results: Object.fromEntries(
-      run.verdicts
-        .filter((verdict) => verdict.reviewer !== 'coderabbit')
-        .map((verdict) => [
-          REVIEWER_IN_WORKFLOW[verdict.reviewer],
-          verdict.status === 'findings' ? 'OPEN_FEEDBACK' : 'APPROVED',
-        ]),
-    ),
-    codeRabbitStatus: codeRabbit?.status === 'waiting' ? undefined : 'reviewed',
-    githubChecks: run.githubChecks?.status === 'passed' ? 'passed' : undefined,
+  const { kind, replies, version } = run.waitsFor
+  const resolved = run.conversations.filter((conversation) => conversation.resolved)
+  return {
+    kind,
+    replies,
+    version,
+    conversations: [
+      ...run.conversations.filter((conversation) => !conversation.resolved),
+      ...resolved.toReversed(),
+    ],
+  }
+}
+
+/** The steps of the run itself. The rounds of its review are runs of their own. */
+function buildStepsOf(
+  run: ExecutionRunSummary,
+  timedSteps: readonly TimedStep[],
+): readonly RecordedStep[] {
+  const suspendPayload = suspendPayloadOf(run)
+  return timedSteps.flatMap(({ timing, startedAt, endedAt }): readonly RecordedStep[] => {
+    const times = { startedAt, endedAt, ...(endedAt === null ? { suspendPayload } : {}) }
+    switch (timing.step) {
+      case 'setup':
+        return [
+          {
+            name: 'prepare-branch',
+            ...times,
+            ...(run.worktree === undefined
+              ? {}
+              : { output: { worktreePath: `/demo/${run.worktree}` } }),
+          },
+        ]
+      case 'plan':
+        return [{ name: 'draft-plan', ...times }]
+      case 'implement':
+        return [
+          { name: 'implement', ...times },
+          ...(run.prNumber === undefined || endedAt === null
+            ? []
+            : [
+                {
+                  name: 'open-pull-request',
+                  startedAt: endedAt,
+                  endedAt,
+                  output: { pullRequestNumber: run.prNumber, pullRequestUrl: run.prUrl },
+                },
+              ]),
+        ]
+      case 'human-review':
+        return [{ name: 'mark-ready-for-human', ...times }]
+      case 'ai-review':
+      case 'fix':
+      case 'github-checks':
+        return []
+    }
+  })
+}
+
+const EVERYBODY_APPROVED: ReviewRoundRecording['results'] = {
+  'architecture-review': 'APPROVED',
+  'code-review': 'APPROVED',
+  'bug-scanner': 'APPROVED',
+  'task-check': 'APPROVED',
+}
+
+const RESULT_BY_VERDICT: Readonly<Record<ReviewerVerdict['status'], ReviewerResult>> = {
+  passed: 'APPROVED',
+  findings: 'OPEN_FEEDBACK',
+  waiting: undefined,
+  pending: undefined,
+}
+
+/** The example run has only the verdicts of its newest round. */
+function resultsOf(run: ExecutionRunSummary): ReviewRoundRecording['results'] {
+  return Object.fromEntries(
+    run.verdicts
+      .filter((verdict) => verdict.reviewer !== 'coderabbit')
+      .map((verdict) => [
+        REVIEWER_IN_WORKFLOW[verdict.reviewer],
+        RESULT_BY_VERDICT[verdict.status],
+      ]),
+  )
+}
+
+function reviewRoundsOf(
+  run: ExecutionRunSummary,
+  runId: string,
+  timedSteps: readonly TimedStep[],
+): readonly ReviewRoundRecording[] {
+  const reviews = timedSteps.filter(({ timing }) => timing.step === 'ai-review')
+  return reviews.map((review, index) => {
+    const isNewest = index === reviews.length - 1
+    const next = timedSteps[timedSteps.indexOf(review) + 1]
+    return {
+      runId,
+      round: index + 1,
+      startedAt: review.startedAt,
+      reviewedAt: review.endedAt,
+      results: isNewest
+        ? resultsOf(run)
+        : { ...EVERYBODY_APPROVED, 'code-review': 'OPEN_FEEDBACK' },
+      findings: review.timing.findings,
+      ...(next?.timing.step === 'fix'
+        ? { fix: { fixed: next.timing.fixed ?? 0, endedAt: next.endedAt } }
+        : {}),
+      ...(isNewest && run.githubChecks?.status === 'passed'
+        ? { codeRabbitStatus: 'reviewed', githubChecks: 'passed' }
+        : {}),
+    }
   })
 }
 
@@ -177,16 +267,27 @@ function seedReview(database: DatabaseSync, run: ExecutionRunSummary, runId: str
  * The demo runs as if the newest of them did something right now. A run that works without a sign
  * of life for too long counts as failed, so the demo runs can't keep their old dates.
  */
-function runsUntilNow(runs: readonly ExecutionRunSummary[]): readonly ExecutionRunSummary[] {
-  const newest = Math.max(...runs.map((run) => Date.parse(run.updatedAt)))
-  const offset = Date.now() - newest
-  return runs.map((run) => ({
+function millisecondsUntilNow(
+  run: ExecutionRunSummary,
+  runs: readonly ExecutionRunSummary[],
+): number {
+  const newest = Math.max(...runs.map((each) => Date.parse(each.updatedAt)))
+  return Date.now() - (run.status === 'running' ? Date.parse(run.updatedAt) : newest)
+}
+
+/** The same run at a later moment. */
+function laterBy(run: ExecutionRunSummary, milliseconds: number): ExecutionRunSummary {
+  return {
     ...run,
-    updatedAt:
-      run.status === 'running'
-        ? new Date().toISOString()
-        : new Date(Date.parse(run.updatedAt) + offset).toISOString(),
-  }))
+    updatedAt: shifted(run.updatedAt, milliseconds).toISOString(),
+    conversations: run.conversations.map((conversation) => ({
+      ...conversation,
+      messages: conversation.messages.map((message) => ({
+        ...message,
+        at: shifted(message.at, milliseconds).toISOString(),
+      })),
+    })),
+  }
 }
 
 function seedTelemetry(paths: SandboxPaths): void {
@@ -194,10 +295,13 @@ function seedTelemetry(paths: SandboxPaths): void {
   const database = new DatabaseSync(paths.telemetryDatabasePath)
   database.exec(RUN_DATABASE_SCHEMA)
   const seed = createCanonicalTelemetryFixtures()
-  for (const run of runsUntilNow(seed.runs)) {
+  for (const example of seed.runs) {
+    const shiftMilliseconds = millisecondsUntilNow(example, seed.runs)
+    const run = laterBy(example, shiftMilliseconds)
     const runId = `issue-${String(run.issueNumber)}-1`
     const updatedAt = new Date(run.updatedAt)
     const startedAt = new Date(updatedAt.getTime() - run.totalDurationSeconds * 1000)
+    const timedSteps = timedStepsOf(run, startedAt)
     recordRun(database, {
       workflowName: 'start-implementation',
       runId,
@@ -205,15 +309,25 @@ function seedTelemetry(paths: SandboxPaths): void {
       startedAt,
       updatedAt,
       input: { issueNumber: run.issueNumber, attempt: 1, ...run.settings },
-      steps: stepsOf(run, startedAt),
+      steps: buildStepsOf(run, timedSteps),
       errorMessage: run.failureReason,
     })
-    seedReview(database, run, runId)
+    reviewRoundsOf(run, runId, timedSteps).forEach((round) => {
+      recordReviewRound(database, round)
+    })
     const spansAndTokens = seed.spansByRun[run.runId]
     const toolCalls = seed.toolCallsByRun[run.runId]
     const transcripts = seed.transcriptsByRun[run.runId]
     if (spansAndTokens !== undefined && toolCalls !== undefined && transcripts !== undefined) {
-      seedAgentActivity(database, { runId, startedAt, spansAndTokens, toolCalls, transcripts })
+      seedAgentActivity(database, {
+        runId,
+        startedAt,
+        shiftMilliseconds,
+        isWorking: run.status === 'running',
+        spansAndTokens,
+        toolCalls,
+        transcripts,
+      })
     }
   }
   database.close()

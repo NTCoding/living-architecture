@@ -3,13 +3,14 @@ import { generated } from '../commands/__fixtures__/agent-test-fixtures'
 import {
   factoryIn,
   helpfulModel,
+  isTalk,
   startedIn,
   startInput,
 } from '../commands/__fixtures__/build-workflow-test-fixtures'
 import { WrittenPlanLoader } from '../data-access/runs/written-plan-loader'
 import { ReadPlan } from './read-plan'
 
-const waitsForApproval = { ...startInput, approvals: true }
+const waitsForApproval = { ...startInput, planApproval: true }
 
 class IssueNotFound extends Error {}
 
@@ -25,11 +26,9 @@ async function factoryWithPlans(...names: readonly string[]) {
   const left = [...names]
   return await factoryIn({
     generate: async (request) =>
-      request.agentId === 'planner'
+      request.agentId === 'planner' && !isTalk(request)
         ? generated({
             items: [{ name: String(left.shift()), description: 'Do it.' }],
-            needsInput: false,
-            question: null,
             scopeChanges: [],
           })
         : helpfulModel(request),
@@ -55,7 +54,7 @@ describe('ReadPlan', () => {
   it('returns the plan that waits for approval', async () => {
     const factory = await factoryWithPlans('First plan', 'Second plan')
     const run = await startedIn(factory, 'issue-455', waitsForApproval)
-    await run.resume({ resumeData: { kind: 'change', changes: 'Do it differently.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Do it differently.' } })
 
     expect(await planIn(factory)).toContain('Second plan')
   })
@@ -63,7 +62,7 @@ describe('ReadPlan', () => {
   it('returns the approved plan', async () => {
     const factory = await factoryWithPlans('First plan', 'Second plan')
     const run = await startedIn(factory, 'issue-455', waitsForApproval)
-    await run.resume({ resumeData: { kind: 'change', changes: 'Do it differently.' } })
+    await run.resume({ resumeData: { kind: 'answer', answer: 'Do it differently.' } })
     await run.resume({ resumeData: { kind: 'approve' } })
 
     expect(await planIn(factory)).toContain('Second plan')

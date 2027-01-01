@@ -237,9 +237,9 @@ const PULL_REQUESTS: readonly GitHubPullRequestRecord[] = [
   fixturePullRequest({
     number: 429,
     title: 'refactor(extract-ts): retire ExtractionProject aggregate',
-    state: 'MERGED',
+    state: 'OPEN',
     closes: 407,
-    reviewDecision: 'APPROVED',
+    reviewDecision: 'REVIEW_REQUIRED',
     updatedAt: '2026-11-28T10:50:00.000Z',
   }),
   fixturePullRequest({

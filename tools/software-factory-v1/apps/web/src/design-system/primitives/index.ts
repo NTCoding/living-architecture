@@ -3,7 +3,14 @@ export {
   type AgentSyncControlProps,
   type AgentSyncState,
 } from './agent-sync-control'
-export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './button'
+export {
+  Button,
+  ButtonLink,
+  type ButtonLinkProps,
+  type ButtonProps,
+  type ButtonSize,
+  type ButtonVariant,
+} from './button'
 export { CadCard, type CadCardProps } from './cad-card'
 export { DataTable, type DataTableProps, type DataTableRow } from './cad-table'
 export { CommandBar, type CommandBarProps, type CommandBarStatusPill } from './command-bar'

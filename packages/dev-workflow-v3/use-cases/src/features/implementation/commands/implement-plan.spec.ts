@@ -47,39 +47,29 @@ describe('ImplementPlan', () => {
     expect(asked[0]?.brief).toContain('docs/conventions/software-design.md')
   })
 
-  it.each([
-    [
-      'with its question',
-      { question: 'Which port?', words: 'The existing one.', earlierWords: [] },
-      '<question>\nWhich port?\n</question>\n\n<answer>\nThe existing one.\n</answer>',
-    ],
-    [
-      'without a question',
-      { question: null, words: 'The existing one.', earlierWords: [] },
-      'do not start again.\n\n<answer>\nThe existing one.\n</answer>',
-    ],
-    [
-      'to carry on',
-      { question: null, words: null, earlierWords: [] },
-      'You stopped before you finished. Carry on.',
-    ],
-  ])('passes on the reply of the person %s', async (_how, answer, expected) => {
-    const { runAgent, asked } = agentThatAnswers(finishedWork)
-
-    await new ImplementPlan(runAgent, committed).execute({ ...work, answer })
-
-    expect(asked[0]?.prompt).toContain(expected)
-  })
-
-  it('reminds the implementer of everything that the person said before', async () => {
+  it('passes on what the person said', async () => {
     const { runAgent, asked } = agentThatAnswers(finishedWork)
 
     await new ImplementPlan(runAgent, committed).execute({
       ...work,
-      answer: { question: null, words: null, earlierWords: ['Use the port.'] },
+      answer: { words: ['Use the port.', 'Keep the name.'], wasStopped: false },
     })
 
-    expect(asked[0]?.prompt).toContain('<person>\nUse the port.\n</person>')
+    expect(asked[0]?.prompt).toContain(
+      '<person>\nUse the port.\n</person>\n<person>\nKeep the name.\n</person>',
+    )
+    expect(asked[0]?.prompt).not.toContain('Carry on.')
+  })
+
+  it('tells an implementer that stopped to carry on', async () => {
+    const { runAgent, asked } = agentThatAnswers(finishedWork)
+
+    await new ImplementPlan(runAgent, committed).execute({
+      ...work,
+      answer: { words: [], wasStopped: true },
+    })
+
+    expect(asked[0]?.prompt).toContain('You stopped before you finished. Carry on.')
   })
 
   it('points the implementer at work from an earlier try', async () => {
@@ -101,26 +91,6 @@ describe('ImplementPlan', () => {
   it('waits when the implementer waits', async () => {
     expect(await new ImplementPlan(agentThatWaits, committed).execute(work)).toStrictEqual(
       waitingForAnswer,
-    )
-  })
-
-  it('waits for an answer when the implementer is blocked', async () => {
-    const { runAgent } = agentThatAnswers({
-      ...finishedWork,
-      outcome: 'blocked',
-      blockedReason: 'Which port?',
-    })
-
-    expect(await new ImplementPlan(runAgent, committed).execute(work)).toStrictEqual(
-      waitingForAnswer,
-    )
-  })
-
-  it('fails when the implementer is blocked without a reason', async () => {
-    const { runAgent } = agentThatAnswers({ ...finishedWork, outcome: 'blocked' })
-
-    await expect(new ImplementPlan(runAgent, committed).execute(work)).rejects.toThrow(
-      'The implementer is blocked without a reason.',
     )
   })
 
@@ -148,7 +118,12 @@ describe('ImplementPlan', () => {
         kind: 'waiting',
         request: expect.objectContaining({
           kind: 'stopped',
-          reason: expect.stringContaining('the worktree disagrees'),
+          conversations: [
+            expect.objectContaining({
+              title: 'My work is not committed',
+              context: expect.stringContaining('the worktree disagrees'),
+            }),
+          ],
         }),
       },
     })

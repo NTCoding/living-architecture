@@ -14,7 +14,7 @@ const RUN: ExecutionRunSummary = {
   status: 'running',
   boardColumn: 'implementing',
   totalDurationSeconds: 60,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T09:00:00.000Z',
@@ -48,10 +48,12 @@ function pullRequest(state: ChangeRequest['state'], ticketNumber: number): Chang
 
 const PLAN: Sources['deliveryPlans'][number] = {
   epicSlug: 'phase-13',
+  epicCode: 'EP-13',
+  epicTitle: 'Phase 13',
   issueNumbers: [501, 502],
   deliverables: [
-    { code: 'D1.1', issueNumber: 501, dependsOn: [] },
-    { code: 'D1.2', issueNumber: 502, dependsOn: ['D1.1'] },
+    { code: 'D1.1', title: 'Load the workflow', issueNumber: 501, dependsOn: [] },
+    { code: 'D1.2', title: 'Write the log', issueNumber: 502, dependsOn: ['D1.1'] },
   ],
 }
 
@@ -66,15 +68,16 @@ function ticketsFrom(sources: Partial<Sources>) {
 }
 
 describe('TicketsToBuild', () => {
-  it('recommends the first ticket that waits for nothing', () => {
+  it('recommends the first ticket that no other ticket blocks', () => {
     expect(ticketsFrom({})).toStrictEqual([
       {
         issueNumber: 501,
         title: 'Ticket 501',
         issueUrl: 'https://github.com/o/r/issues/501',
         epicSlug: 'phase-13',
-        deliverableCode: 'D1.1',
-        waitsFor: [],
+        epicCode: 'EP-13',
+        epicTitle: 'Phase 13',
+        blockedBy: [],
         readiness: 'ready',
         takenBy: [],
         recommended: true,
@@ -84,8 +87,9 @@ describe('TicketsToBuild', () => {
         title: 'Ticket 502',
         issueUrl: 'https://github.com/o/r/issues/502',
         epicSlug: 'phase-13',
-        deliverableCode: 'D1.2',
-        waitsFor: ['D1.1'],
+        epicCode: 'EP-13',
+        epicTitle: 'Phase 13',
+        blockedBy: [{ issueNumber: 501, title: 'Ticket 501' }],
         readiness: 'blocked',
         takenBy: [],
         recommended: false,
@@ -99,28 +103,58 @@ describe('TicketsToBuild', () => {
       situation: 'has a merged pull request',
       sources: { changeRequests: [pullRequest('merged', 501)] },
     },
-  ])('is ready once the ticket it waits for $situation', ({ sources }) => {
+  ])('is ready once the ticket that blocks it $situation', ({ sources }) => {
     expect(
       ticketsFrom(sources).map((ticket) => `${String(ticket.issueNumber)}: ${ticket.readiness}`),
     ).toStrictEqual(['502: ready'])
   })
 
-  it('waits for a deliverable without a ticket', () => {
+  it('is blocked by the title of a deliverable without a ticket', () => {
     const [ticket] = ticketsFrom({
       deliveryPlans: [
         {
           ...PLAN,
           issueNumbers: [502],
           deliverables: [
-            { code: 'D1.1', dependsOn: [] },
-            { code: 'D1.2', issueNumber: 502, dependsOn: ['D1.1'] },
+            { code: 'D1.1', title: 'Load the workflow', dependsOn: [] },
+            { code: 'D1.2', title: 'Write the log', issueNumber: 502, dependsOn: ['D1.1'] },
           ],
         },
       ],
       openTickets: [openTicket(502)],
     })
 
-    expect(ticket).toMatchObject({ issueNumber: 502, readiness: 'blocked', waitsFor: ['D1.1'] })
+    expect(ticket).toMatchObject({
+      issueNumber: 502,
+      readiness: 'blocked',
+      blockedBy: [{ title: 'Load the workflow' }],
+    })
+  })
+
+  it('is blocked by every unfinished ticket that it depends on', () => {
+    const tickets = ticketsFrom({
+      deliveryPlans: [
+        {
+          ...PLAN,
+          issueNumbers: [501, 502, 503],
+          deliverables: [
+            ...PLAN.deliverables,
+            {
+              code: 'D1.3',
+              title: 'Skip a package',
+              issueNumber: 503,
+              dependsOn: ['D1.1', 'D1.2'],
+            },
+          ],
+        },
+      ],
+      openTickets: [openTicket(501), openTicket(502), openTicket(503)],
+    })
+
+    expect(tickets.at(-1)?.blockedBy).toStrictEqual([
+      { issueNumber: 501, title: 'Ticket 501' },
+      { issueNumber: 502, title: 'Ticket 502' },
+    ])
   })
 
   it('leaves out a ticket that the factory already worked on', () => {
@@ -165,11 +199,11 @@ describe('TicketsToBuild', () => {
     })
 
     expect(
-      tickets.map((ticket) => `${String(ticket.issueNumber)} ${ticket.kind ?? 'epic'}`),
-    ).toStrictEqual(['501 epic', '603 bug', '602 tech improvement', '601 idea', '502 epic'])
+      tickets.map((ticket) => `${String(ticket.issueNumber)} ${ticket.epicCode ?? 'no epic'}`),
+    ).toStrictEqual(['501 EP-13', '603 no epic', '602 no epic', '601 no epic', '502 EP-13'])
   })
 
-  it('recommends a ticket outside every epic when the tickets of the epics wait', () => {
+  it('recommends a ticket outside every epic when no ticket of an epic is ready', () => {
     const [ticket] = ticketsFrom({
       openTickets: [
         openTicket(501, { assignees: ['octocat'] }),

@@ -10,7 +10,7 @@ export const waitingRun: FollowRunResult = {
     kind: 'waiting',
     waitsFor: 'plan',
     text: '### 1. Do it',
-    replies: ['approve', 'change'],
+    replies: ['approve', 'answer'],
     seen: false,
   },
 }

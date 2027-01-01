@@ -18,6 +18,11 @@ const SIZE_CLASSES = {
   wide: 'max-h-[88vh] max-w-[1040px] overflow-y-auto',
 } as const
 
+/** An open list in the modal marks itself, so Escape closes only the list. */
+function isHandledInside(event: KeyboardEvent): boolean {
+  return event.target instanceof Element && event.target.closest('[data-owns-escape]') !== null
+}
+
 /** @riviere-role ui-design-system-primitive */
 export function Modal({
   size = 'narrow',
@@ -32,6 +37,11 @@ export function Modal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs" />
         <Dialog.Content
+          onEscapeKeyDown={(event) => {
+            if (isHandledInside(event)) {
+              event.preventDefault()
+            }
+          }}
           className={`fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-white p-5 shadow-xl focus:outline-none ${SIZE_CLASSES[size]}`}
         >
           <div className="mb-3 flex items-start justify-between gap-3">

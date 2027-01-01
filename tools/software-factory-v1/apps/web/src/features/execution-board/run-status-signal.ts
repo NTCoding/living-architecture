@@ -7,27 +7,48 @@ import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 /** @riviere-role ui-state-hook */
 export interface RunStatusSignal {
   readonly label: string
+  /** The label for a card on the board, which is narrow and has the heading of its column above it. */
+  readonly shortLabel: string
   readonly tone: SignalTone
+  readonly needsAttention: boolean
+}
+
+function signalOf(
+  tone: SignalTone,
+  label: string,
+  { shortLabel = label, needsAttention = false }: Partial<RunStatusSignal> = {},
+): RunStatusSignal {
+  return { label, shortLabel, tone, needsAttention }
+}
+
+function completedRunSignal(prNumber: number | undefined): RunStatusSignal {
+  if (prNumber === undefined) {
+    return signalOf('teal', 'DONE')
+  }
+  return signalOf('teal', `REVIEW PR #${String(prNumber)}`, {
+    shortLabel: `PR #${String(prNumber)}`,
+  })
 }
 
 /** @riviere-role ui-state-hook */
 export function runStatusSignal(run: ExecutionRunSummary): RunStatusSignal {
-  if (run.status === 'suspended') {
-    return { label: 'WAITS FOR YOU', tone: 'amber' }
-  }
-  if (run.status === 'failed') {
-    return { label: 'FAILED', tone: 'crimson' }
-  }
-  if (run.hasAnomaly) {
-    return { label: 'ANOMALY', tone: 'crimson' }
-  }
   switch (run.status) {
+    case 'suspended':
+      return signalOf('crimson', 'REQUIRES ATTENTION', {
+        shortLabel: 'ATTENTION',
+        needsAttention: true,
+      })
+    case 'failed':
+      return signalOf('crimson', 'FAILED')
     case 'completed':
-      return { label: 'COMPLETED', tone: 'teal' }
+      return completedRunSignal(run.prNumber)
     case 'running':
-      return { label: 'RUNNING', tone: 'cobalt' }
+      return signalOf(
+        'cobalt',
+        `${String(Math.max(1, Math.round(run.totalDurationSeconds / 60)))}m`,
+      )
     case 'queued':
-      return { label: 'QUEUED', tone: 'neutral' }
+      return signalOf('neutral', 'QUEUED')
   }
 }
 

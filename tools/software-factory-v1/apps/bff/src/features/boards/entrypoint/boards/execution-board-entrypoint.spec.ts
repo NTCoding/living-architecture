@@ -8,7 +8,13 @@ import {
 import { createExecutionBoardEntrypoint } from './entrypoint'
 
 const executionBoardResponseSchema = z.object({
-  ticketsToBuild: z.array(z.object({ issueNumber: z.number(), waitsFor: z.array(z.string()) })),
+  ticketsToBuild: z.array(
+    z.object({
+      issueNumber: z.number(),
+      epicCode: z.string(),
+      blockedBy: z.array(z.object({ issueNumber: z.number(), title: z.string() })),
+    }),
+  ),
   columns: z.array(z.object({ runs: z.array(z.object({ issueNumber: z.number() })) })),
 })
 
@@ -33,7 +39,7 @@ describe('createExecutionBoardEntrypoint', () => {
     },
   )
 
-  it('serves the tickets without a run with the deliverables they wait for', async () => {
+  it('serves the tickets without a run with the tickets that block them', async () => {
     const app = new Hono().get(
       '/board',
       createExecutionBoardEntrypoint(createExecutionBoardEntrypointInput()),
@@ -42,7 +48,15 @@ describe('createExecutionBoardEntrypoint', () => {
     const response = await app.request('/board')
 
     const { ticketsToBuild } = executionBoardResponseSchema.parse(await response.json())
-    expect(ticketsToBuild).toStrictEqual([{ issueNumber: 406, waitsFor: ['D1.1'] }])
+    expect(ticketsToBuild).toStrictEqual([
+      {
+        issueNumber: 406,
+        epicCode: 'EP-13',
+        blockedBy: [
+          { issueNumber: 405, title: 'Introduce ExtractionStage and graph extraction services' },
+        ],
+      },
+    ])
   })
 
   it('answers with 500 when the epics cannot be read', async () => {

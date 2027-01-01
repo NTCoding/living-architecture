@@ -3,84 +3,149 @@ import { openFactoryPage } from './support/factory-page'
 import { screenshotPath } from './support/factory-server'
 
 const { page, pageErrors, open, close } = await openFactoryPage('build-ticket', 4856)
-const seen = { blocked: '', plan: '', changedPlan: '', built: '', responses: '', finished: '' }
+const seen = {
+  blocked: '',
+  notStarted: '',
+  models: '',
+  plan: '',
+  changedPlan: '',
+  findings: '',
+  finished: '',
+  question: '',
+  answered: '',
+  carriedOn: '',
+}
 
 async function capture(name: string): Promise<void> {
   await page.screenshot({ path: screenshotPath(`build-ticket-${name}`, 'desktop') })
 }
 
-async function startTicket(): Promise<void> {
-  await open('/in-progress')
-  await page.getByRole('button', { name: /#511/ }).click()
-  await page.getByRole('dialog', { name: 'Build issue #511' }).waitFor()
-  await capture('start')
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
-}
-
-async function textOfRun(waitForText: string): Promise<string> {
-  await page.getByText(waitForText).first().waitFor()
+async function pageWith(text: string): Promise<string> {
+  await page.getByText(text).first().waitFor()
   return page.locator('main').innerText()
 }
 
-async function requestChanges(text: string): Promise<void> {
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByLabel('What has to change?').fill(text)
+async function openConversation(title: string): Promise<void> {
+  const conversation = page.getByRole('button', { name: new RegExp(`^${title}`, 'u') })
+  if (!(await conversation.isVisible())) {
+    await page.getByRole('button', { name: /^Agent conversations/u }).click()
+  }
+  await conversation.click()
+}
+
+async function say(words: string): Promise<void> {
+  await page.getByLabel('Your message').fill(words)
   await page.getByRole('button', { name: 'Send' }).click()
 }
 
-async function openBlockedTicket(): Promise<void> {
+async function lookAtQueuedTickets(): Promise<void> {
+  await open('/in-progress/queued/512')
+  seen.blocked = await pageWith('Blocked by')
   await open('/in-progress')
-  await page.getByRole('button', { name: /#512/ }).click()
-  seen.blocked = await page.getByRole('dialog').innerText()
+  await page.getByRole('button', { name: /Hash the source files/u }).click()
+  seen.notStarted = await pageWith('Not started')
+}
+
+async function implementTicket(): Promise<void> {
+  await page.getByRole('button', { name: 'Implement this ticket' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Implement issue #511' })
+  await dialog.getByRole('button', { name: /^Model deepseek/u }).click()
+  await dialog.getByRole('button', { name: 'Favourite kimi-k3' }).click()
+  seen.models = await dialog.innerText()
+  await capture('start')
+  await dialog.getByRole('button', { name: 'kimi-k3', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Implement', exact: true }).click()
+}
+
+async function approvePlan(): Promise<void> {
+  await pageWith('The plan needs your approval')
+  await openConversation('The plan is ready')
+  seen.plan = await pageWith('Can I implement this plan?')
+  await capture('plan')
+  await say('Use SHA-256.')
+  seen.changedPlan = await pageWith('This is new: Use SHA-256.')
+  await page.getByRole('button', { name: 'Approve' }).click()
+}
+
+async function approveFixes(): Promise<void> {
+  await pageWith('The fixes need your approval')
+  await openConversation('The review has 2 findings')
+  seen.findings = await pageWith('Can I do this?')
+  await capture('findings')
+  await page.getByRole('button', { name: 'Approve' }).click()
+  seen.finished = await pageWith('is ready for your review')
+  await capture('finished')
+}
+
+async function talkWithAgent(): Promise<void> {
+  await open('/in-progress/issue-411-1')
+  await openConversation('3 old snapshot files')
+  await say('How big are these files?')
+  seen.question = await pageWith('no agent looks that up')
+  await capture('question')
+  await say('Delete them.')
+  await pageWith("Thanks. I'll do that.")
+  seen.answered = await pageWith('1 unresolved')
+  await openConversation('Show which stages a workflow skips')
+  await say('No.')
+  seen.carriedOn = await pageWith('AI review 1')
 }
 
 beforeAll(async () => {
-  await openBlockedTicket()
-  await capture('blocked')
-  await startTicket()
-  seen.plan = await textOfRun('Do you approve this plan?')
-  await capture('plan')
-  await requestChanges('Use SHA-256.')
-  seen.changedPlan = await textOfRun('Changed because you wrote:')
-  await page.getByRole('button', { name: 'Approve' }).click()
-  seen.built = await textOfRun('is ready for you to review.')
-  await capture('built')
-  await page.getByRole('button', { name: 'Address the comments' }).click()
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
-  seen.responses = await textOfRun('Do you approve these responses?')
-  await capture('responses')
-  await page.getByRole('button', { name: 'Approve' }).click()
-  seen.finished = await textOfRun('is ready for you to review.')
+  await lookAtQueuedTickets()
+  await implementTicket()
+  await approvePlan()
+  await approveFixes()
+  await talkWithAgent()
 })
 
 afterAll(async () => {
   await close()
 })
 
-describe('Building a ticket from the page', () => {
-  it('warns that a ticket waits for another deliverable', () => {
-    expect(seen.blocked).toContain('Waits for D1.1.')
+describe('Implementing a ticket from the page', () => {
+  it('shows what blocks a ticket', () => {
+    expect(seen.blocked).toContain('Hash the source files of a package')
+    expect(seen.blocked).toContain('Implement it anyway')
+  })
+
+  it('shows what the factory does with a ticket before it starts', () => {
+    expect(seen.notStarted).toContain('An agent writes the code and opens a pull request')
+  })
+
+  it('puts a favourite above the other models', () => {
+    expect(seen.models).toMatch(/FAVOURITES\s+kimi-k3\s+OPENCODE GO/u)
   })
 
   it('shows the plan of the ticket that was started', () => {
     expect(seen.plan).toContain('Plan for issue #511')
   })
 
-  it('shows a new plan with the requested change', () => {
-    expect(seen.changedPlan).toContain('Changed because you wrote: Use SHA-256.')
+  it('shows the message of the person and what the agent did with it', () => {
+    expect(seen.changedPlan).toMatch(/YOU\s+Use SHA-256\.\s+\d+:\d+\s+PLANNER\s+I changed it\./u)
   })
 
-  it('opens a pull request that every reviewer passed', () => {
-    expect(seen.built).toMatch(/PR #\d+/)
-    expect(seen.built).toContain('TASK-CHECK ✓')
+  it('shows the findings of the first review', () => {
+    expect(seen.findings).toMatch(/AI review 1\s+\S+\s+2 findings\s+Fix\s+stopped/u)
   })
 
-  it('shows the responses to the comments on the pull request', () => {
-    expect(seen.responses).toContain('Responses to the open comments')
+  it('shows every review round with its fix', () => {
+    expect(seen.finished).toMatch(
+      /AI review 1[\s\S]+Fix[\s\S]+2 fixed[\s\S]+AI review 2[\s\S]+approved/u,
+    )
+    expect(seen.finished).toContain('All 4 AI reviewers approved it')
   })
 
-  it('finishes after the responses are approved', () => {
-    expect(seen.finished).toContain('COMPLETED')
+  it('answers a question of the person and keeps the conversation open', () => {
+    expect(seen.question).toContain('2 unresolved')
+  })
+
+  it('resolves a conversation once the person says what to do', () => {
+    expect(seen.answered).toContain('The agent needs an answer from you.')
+  })
+
+  it('carries on once every conversation is resolved', () => {
+    expect(seen.carriedOn).toContain('0 unresolved')
   })
 
   it('has no errors in the browser', () => {

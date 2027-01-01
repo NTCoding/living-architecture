@@ -1,19 +1,24 @@
 import { vi } from 'vitest'
+import { PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { FollowRun, FollowRunInput, FollowRunResult } from '../follow-run'
+import { raised } from './agent-test-fixtures'
 
 type Collaborators = ConstructorParameters<typeof FollowRun>[0]
 
-export const planRequest = {
-  kind: 'plan',
+const conversation = { ...raised('Which port?'), raisedBy: 'implementer' }
+
+export const planRequest = PersonRequest.fromPlan({
   plan: '### 1. Do it',
-  question: null,
   scopeChanges: [],
-  earlierWords: [],
+  isChanged: false,
+}).toJSON()
+
+export const questionRequest = { kind: 'question', conversations: [conversation] }
+
+export const stoppedRequest = {
+  kind: 'stopped',
+  conversations: [{ ...conversation, title: 'I ran out of time' }],
 }
-
-export const questionRequest = { kind: 'question', question: 'Which port?' }
-
-export const stoppedRequest = { kind: 'stopped', reason: 'The implementer ran out of time.' }
 
 export const finishedState = {
   pullRequestNumber: 601,

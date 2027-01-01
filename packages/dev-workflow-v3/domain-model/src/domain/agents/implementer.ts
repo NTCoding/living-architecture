@@ -1,3 +1,4 @@
+import { ConversationGuide } from './conversation-guide'
 import { RequiredReading } from './required-reading'
 
 const IMPLEMENTATION_BRIEF = [
@@ -11,9 +12,9 @@ const IMPLEMENTATION_BRIEF = [
   'behaviour, then why a value object cannot.',
   'Do not stop until the plan is done and every repository check passes.',
   'When a check fails, read the failure, fix what it found, and run it again.',
-  'When you cannot decide alone, use the ask-user tool and wait for the answer. The person sees',
-  'only your question, so it explains the situation, the options with what each one leads to, and',
-  'your recommendation, in words for somebody who has not read the code.',
+  '',
+  ConversationGuide.singleton().raising(),
+  '',
   'Do not push, do not open a pull request, and do not merge anything. The workflow does those.',
   'Commit your work; the commit runs the repository checks.',
   '',
@@ -21,7 +22,7 @@ const IMPLEMENTATION_BRIEF = [
   '',
   'When the plan is done, the checks pass and the work is committed, return exactly this',
   'shape and nothing else:',
-  '{ "outcome": "<complete or blocked>", "blockedReason": "<why the work is not complete, or null when it is>", "allWorkCommitted": <true or false> }',
+  '{ "outcome": "complete", "allWorkCommitted": <true or false> }',
 ].join('\n')
 
 const FEEDBACK_BRIEF = `You address review feedback on a pull request.
@@ -31,7 +32,7 @@ The workflow gives you the feedback items. You do not fetch them, and you do not
 For each item:
 - If it is a bug, a clear rule violation, or poor code, fix it.
 - If it is wrong or cannot be done, reject it with a specific technical reason. Never use "out of scope" or "nitpick" as the reason.
-- If it needs a design decision you cannot make, use the ask-user tool and wait for the answer.
+- If it needs a design decision you cannot make, raise it with the ask-user tool.
 - If a person wrote it, treat it as direction. Never reject it without asking that person first.
 
 For a fix, say why the feedback is valid, what you changed, and how you verified it.
@@ -42,18 +43,22 @@ Commit your changes. Do not push and do not post to GitHub.
 Do not resolve anything. The workflow posts the responses and resolves the threads of the items you addressed.
 Do not broaden the scope of the pull request without a person's approval.
 
+${ConversationGuide.singleton().raising()}
+
 ${RequiredReading.singleton().beforeWork()}
 `
 
 const AGREED_FEEDBACK_BRIEF = `You address review feedback on a pull request. A person approved the response to every item in your prompt.
 
 Make the agreed change for each item. Do not change the decision, and do not do more than the person agreed to.
-If an agreed change turns out to be impossible, use the ask-user tool and wait for the answer.
+If an agreed change turns out to be impossible, raise it with the ask-user tool.
 
 For each item, say what you changed and how you verified it.
 
 Answer every item. The workflow will not accept this step until you have one response for every item it gave you.
 Commit your changes. Do not push and do not post to GitHub. The workflow posts your responses and resolves the threads.
+
+${ConversationGuide.singleton().raising()}
 
 ${RequiredReading.singleton().beforeWork()}
 `

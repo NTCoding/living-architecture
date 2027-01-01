@@ -4,18 +4,18 @@ import { formatPrompt, formatWait, formatWaysToReply } from './run-wait'
 const plan = {
   waitsFor: 'plan',
   text: '### 1. Do it',
-  replies: ['approve', 'change'],
+  replies: ['approve', 'answer'],
 } as const
 
 describe('formatWait', () => {
   it('shows the text under its heading', () => {
-    expect(formatWait(plan)).toBe('\nThe plan waits for you:\n\n### 1. Do it\n')
+    expect(formatWait(plan)).toBe('\nThe plan needs your approval:\n\n### 1. Do it\n')
   })
 
   it.each([
-    ['question', 'An agent has a question for you:'],
-    ['stopped', 'An agent stopped before its work was done:'],
-    ['responses', 'The responses to the feedback wait for you:'],
+    ['question', 'An agent needs your decision:'],
+    ['stopped', 'The run stopped before the work was done:'],
+    ['responses', 'The responses to the review need your approval:'],
   ] as const)('introduces a wait for %s', (waitsFor, heading) => {
     expect(formatWait({ ...plan, waitsFor })).toContain(heading)
   })
@@ -23,31 +23,34 @@ describe('formatWait', () => {
 
 describe('formatPrompt', () => {
   it.each([
-    [['approve', 'change'], 'Type approve or describe what has to change.'],
-    [['continue', 'answer'], 'Type continue or tell the agent what to do.'],
-    [['answer', 'change'], 'Type your answer.'],
-    [['change'], 'Describe what you decide.'],
+    [['approve', 'answer'], 'Type approve, ask something or say what has to change.'],
+    [['continue', 'answer'], 'Type continue, ask something or say what to do.'],
+    [
+      ['continue', 'skip', 'answer'],
+      'Type continue, type skip to go on without it, or ask something.',
+    ],
+    [['answer'], 'Type your answer, or ask something first.'],
   ] as const)('asks for one of the replies %j', (replies, instruction) => {
     expect(formatPrompt({ replies })).toContain(instruction)
   })
 
-  it('explains how to leave the run waiting', () => {
-    expect(formatPrompt(plan)).toContain('Press Enter to leave the run waiting.')
+  it('explains how to leave the run paused', () => {
+    expect(formatPrompt(plan)).toContain('Press Enter to leave the run paused.')
   })
 })
 
 describe('formatWaysToReply', () => {
   it.each([
     ['approve', 'pnpm factory resume 600 --approve'],
-    ['change', 'pnpm factory resume 600 --changes "what has to change"'],
-    ['answer', 'pnpm factory resume 600 --answer "your answer"'],
+    ['answer', 'pnpm factory resume 600 --answer "your words"'],
+    ['skip', 'pnpm factory resume 600 --skip'],
     ['continue', 'Continue:             pnpm factory resume 600'],
   ] as const)('shows the command to %s', (reply, command) => {
     expect(formatWaysToReply({ ...plan, replies: [reply] }, 600)).toContain(command)
   })
 
   it('leaves out a reply that does not fit', () => {
-    expect(formatWaysToReply(plan, 600)).not.toContain('--answer')
+    expect(formatWaysToReply(plan, 600)).not.toContain('--skip')
   })
 
   it('offers a conversation in the terminal', () => {

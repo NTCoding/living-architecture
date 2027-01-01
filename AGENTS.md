@@ -19,8 +19,8 @@ tools/      - Standalone app packages; their subdomain packages live under packa
 Current packages:
 - `packages/living-documentation/domain-model` - Living documentation architecture model and comparison
 - `packages/living-documentation/use-cases` - Architecture summary and pull request architecture diff queries
-- `packages/dev-workflow-v3/domain-model` - Domain model of the workflow that builds an issue
-- `packages/dev-workflow-v3/use-cases` - Use cases and adapters of the workflow that builds an issue
+- `packages/dev-workflow-v3/domain-model` - Domain model of the workflow that implements an issue
+- `packages/dev-workflow-v3/use-cases` - Use cases and adapters of the workflow that implements an issue
 - `packages/riviere-builder/domain-model` - Browser-safe graph construction and querying domain model
 - `packages/riviere-builder/use-cases` - Use cases and data access for graph building and querying
 - `packages/riviere-schema/published-language` - Rivière graph contract
@@ -37,8 +37,8 @@ Apps:
 - `apps/docs` - Living architecture documentation website
 
 Tools:
-- `tools/software-factory-v1` - The Software Factory, where maintainers plan and track the work and start each build. It has its own packages and its own `AGENTS.md`
-- `tools/dev-workflow-v3` - The `pnpm factory` command that builds an issue
+- `tools/software-factory-v1` - The Software Factory, where maintainers plan and track the work and let agents implement it. It has its own packages and its own `AGENTS.md`
+- `tools/dev-workflow-v3` - The `pnpm factory` command that implements an issue
 - `tools/living-documentation` - CLI for generating architecture summaries and pull request architecture diffs
 
 Key documents:
@@ -176,13 +176,13 @@ The CLI (`riviere-cli`) bundles several packages via esbuild. To ensure users al
 ## General Guidelines
 
 - **Process before fix** - When you encounter a problem, improve the process/tooling first, then apply the fix. This ensures the same issue won't recur and benefits future work. Never just fix the symptom without addressing the root cause.
-- **Maintainer workflow operations** - Maintainers plan and build in the Software Factory, as documented in `docs/workflow/task-workflow.md`. Commit and push to your branch regularly as you complete units of work (`git add`, `git commit`, `git push`).
+- **Maintainer workflow operations** - Maintainers plan and implement the work in the Software Factory, as documented in `docs/workflow/task-workflow.md`. Commit and push to your branch regularly as you complete units of work (`git add`, `git commit`, `git push`).
 - **Command failures vs code quality issues**:
   - **Command failures** (such as a script that doesn't exist or a missing dependency) → STOP and consult with user
   - **Code quality issues** (lint errors, unused dependencies, test failures, knip warnings) → fix them directly
   - When in doubt, use judgement: obvious fixes → proceed; non-obvious → consult with user
 - **Don't modify root configuration files** (eslint.config.mjs, tsconfig.base.json, nx.json, vite.config, vitest.config.mts). If you believe a change is genuinely necessary, suggest it to the user. Only the user decides on it.
-- **Don't use `--no-verify`, `--force`, or `--hard` flags.** The factory blocks them for the agents that build an issue. All commits must pass the `verify` gate.
+- **Don't use `--no-verify`, `--force`, or `--hard` flags.** The factory blocks them for the agents that implement an issue. All commits must pass the `verify` gate.
 - **Cross-project imports** use the published package (e.g., `import { X } from '@living-architecture/[pkg-name]'`), not relative paths.
 - **Adding dependencies between projects** requires adding `"@living-architecture/[pkg-name]": "workspace:*"` to the consuming project's package.json.
 - **Browser debugging** - When building new UI features or debugging browser issues, use Chrome MCP tools instead of guessing from code inspection.

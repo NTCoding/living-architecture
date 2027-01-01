@@ -4,7 +4,11 @@ import { z } from 'zod'
 export interface ToolCallEntry {
   readonly index: number
   readonly toolName: string
-  readonly durationMs: number
+  /** Undefined while the agent still uses the tool. */
+  readonly durationMs?: number | undefined
+  readonly startedAt: string
+  /** The command, the file or the words that the tool got, when it got any. */
+  readonly subject?: string | undefined
 }
 
 /** @riviere-role published-language-schema */
@@ -21,7 +25,9 @@ const runToolCallsSchema = z.object({
     z.object({
       index: z.number().int().positive(),
       toolName: z.string().min(1),
-      durationMs: z.number().nonnegative(),
+      durationMs: z.number().nonnegative().optional(),
+      startedAt: z.string().min(1),
+      subject: z.string().optional(),
     }),
   ),
 })

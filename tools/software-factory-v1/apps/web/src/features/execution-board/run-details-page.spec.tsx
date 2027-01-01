@@ -1,43 +1,81 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
-import { LocalFactoryClient } from '../../runtime/local-factory-client'
-import { FactoryApp } from '../../shell/app'
-import { clientWithRun } from './__fixtures__/client-with-run'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { FactoryClientProvider } from '../../runtime/factory-context'
+import type { LocalFactoryClient } from '../../runtime/local-factory-client'
+import { clientWithRun, conversationWith } from './__fixtures__/client-with-run'
+import { RunDetailsPage } from './run-details-page'
 
-class MissingStepBarError extends Error {
-  constructor(stepLabel: string) {
-    super(`Expected a gantt bar labelled '${stepLabel}' to exist`)
-    this.name = 'MissingStepBarError'
+class UnavailableRunsError extends Error {
+  constructor() {
+    super('The runs could not be read')
+    this.name = 'UnavailableRunsError'
   }
 }
 
-function stepBar(stepLabel: string): HTMLElement {
-  const bar = within(screen.getByRole('list', { name: 'Step timeline for issue #409' }))
-    .getAllByRole('listitem')
-    .find((candidate) => candidate.getAttribute('aria-label')?.startsWith(stepLabel) === true)
-  if (bar === undefined) {
-    throw new MissingStepBarError(stepLabel)
-  }
-  return bar
-}
-
-async function openRun409FromTheBoard(user: UserEvent, client: LocalFactoryClient): Promise<void> {
-  render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
-  const column = await screen.findByRole('region', { name: 'AI Review' })
-  await user.click(within(column).getByRole('button', { name: /#409/ }))
-  await screen.findByTestId('run-details-409')
+function openRun(client: LocalFactoryClient, runId = 'issue-511'): void {
+  render(
+    <FactoryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/in-progress/${runId}`]}>
+        <Routes>
+          <Route path="/in-progress/:runId" element={<RunDetailsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </FactoryClientProvider>,
+  )
 }
 
 describe('RunDetailsPage', () => {
-  it('opens when the reader presses the card of a run on the board', async () => {
+  it('shows the ticket with a link to its epic and to its issue', async () => {
+    openRun(
+      clientWithRun({
+        epicSlug: 'riviere-extraction-workflows-v1',
+        issueUrl: 'https://github.com/issues/511',
+      }),
+    )
+
+    expect(await screen.findByRole('link', { name: 'Extraction Workflows V1' })).toHaveAttribute(
+      'href',
+      '/epics/riviere-extraction-workflows-v1',
+    )
+    expect(screen.getByRole('link', { name: '#511 ↗' })).toHaveAttribute(
+      'href',
+      'https://github.com/issues/511',
+    )
+  })
+
+  it('shows the address of an epic that is on no board', async () => {
+    openRun(clientWithRun({ epicSlug: 'finished-long-ago' }))
+
+    expect(await screen.findByRole('link', { name: 'finished-long-ago' })).toBeInTheDocument()
+  })
+
+  it.each([
+    { count: 1, signal: 'Requires attention' },
+    { count: 2, signal: 'Requires attention · 2' },
+  ])('shows "$signal" next to the title', async ({ count, signal }) => {
+    const conversations = Array.from({ length: count }, (_, index) =>
+      conversationWith({ title: `Problem ${String(index)}`, number: index + 1 }),
+    )
+    openRun(clientWithRun({ status: 'suspended', conversations }))
+
+    expect(await screen.findByText(signal)).toBeInTheDocument()
+  })
+
+  it('loads the technical details only after the person opened them', async () => {
     const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const client = clientWithRun({})
+    const transcripts = vi.spyOn(client, 'getRunTranscripts')
+    openRun(client)
+    const details = await screen.findByRole('button', { name: 'Technical details' })
 
-    await openRun409FromTheBoard(user, client)
+    expect(transcripts).not.toHaveBeenCalled()
 
-    expect(screen.getByTestId('run-details-409')).toBeInTheDocument()
+    await user.click(details)
+
+    expect(await screen.findByText('No agent said anything yet.')).toBeInTheDocument()
+    expect(transcripts).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -51,208 +89,38 @@ describe('RunDetailsPage', () => {
         vi.useRealTimers()
       })
       const client = clientWithRun({ status })
-      render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
-      await screen.findByRole('tab', { name: 'Tool Calls' })
-      const runsSpy = vi.spyOn(client, 'listExecutionRuns')
+      openRun(client)
+      await screen.findByTestId('run-details-511')
+      const runs = vi.spyOn(client, 'listExecutionRuns')
 
       await act(() => vi.advanceTimersByTimeAsync(10_500))
 
-      expect(runsSpy).toHaveBeenCalledTimes(reads)
+      expect(runs).toHaveBeenCalledTimes(reads)
     },
   )
 
-  it('reads the spans once when the reader opens the Spans & Tokens tab', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-    const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
-    await openRun409FromTheBoard(user, client)
-
-    await user.click(screen.getByRole('tab', { name: 'Spans & Tokens' }))
-
-    await waitFor(() => {
-      expect(spansSpy).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  it('reads the open tab of a running run again when 10 seconds have passed', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const client = clientWithRun({ status: 'running' })
-    const spansSpy = vi.spyOn(client, 'getRunSpansAndTokens')
-    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
-    await user.click(await screen.findByRole('tab', { name: 'Spans & Tokens' }))
-
-    await act(() => vi.advanceTimersByTimeAsync(10_500))
-
-    expect(spansSpy).toHaveBeenCalledTimes(2)
-  })
-
-  it('reads the tool calls once when the reader opens the Tool Calls tab', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-    const toolsSpy = vi.spyOn(client, 'getRunToolCalls')
-    await openRun409FromTheBoard(user, client)
-
-    await user.click(screen.getByRole('tab', { name: 'Tool Calls' }))
-
-    await waitFor(() => {
-      expect(toolsSpy).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  it('reads the transcripts once when the reader opens the Agent Transcripts tab', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-    const transcriptsSpy = vi.spyOn(client, 'getRunTranscripts')
-    await openRun409FromTheBoard(user, client)
-
-    await user.click(screen.getByRole('tab', { name: 'Agent Transcripts' }))
-
-    await waitFor(() => {
-      expect(transcriptsSpy).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  it('ticks the time scale of a 44 minute run every ten minutes', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    await openRun409FromTheBoard(user, client)
-
-    const ruler = screen.getByTestId('time-scale-409')
-
-    expect(
-      within(ruler)
-        .getAllByText(/^\d\d[m|s]$/)
-        .map((tick) => tick.textContent),
-    ).toStrictEqual(['00m', '10m', '20m', '30m', '40m', '44m'])
-  })
-
-  it('draws the bar of a longer step wider than the bar of a shorter one', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    await openRun409FromTheBoard(user, client)
-
-    const setupBar = stepBar('Setup')
-    const reviewBar = stepBar('AI Review')
-    expect(Number(reviewBar.style.flexGrow)).toBeGreaterThan(Number(setupBar.style.flexGrow))
-  })
-
-  it('draws the bar of an anomalous step in crimson', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    await openRun409FromTheBoard(user, client)
-
-    expect(stepBar('AI Review').getAttribute('data-tone')).toBe('crimson')
-  })
-
-  it('draws the bar of a completed step in teal', async () => {
-    const user = userEvent.setup()
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    await openRun409FromTheBoard(user, client)
-
-    expect(stepBar('Setup').getAttribute('data-tone')).toBe('teal')
-  })
-
-  it('opens the question of a suspended run from the address of its issue', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress?issue=411']} />)
-
-    expect(
-      await screen.findByRole('heading', { name: 'The factory has a question' }),
-    ).toBeInTheDocument()
-  })
-
-  it('opens the newest run of an issue from the address of an earlier run', async () => {
-    const client = clientWithRun({ runId: 'issue-511-2' })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+  it('opens the newest run of an issue from the address of an earlier one', async () => {
+    openRun(clientWithRun({ runId: 'issue-511-2' }))
 
     expect(await screen.findByTestId('run-details-511')).toBeInTheDocument()
   })
 
-  it.each([
-    ['waiting', 'GITHUB CHECKS …'],
-    ['passed', 'GITHUB CHECKS ✓'],
-    ['failed', 'GITHUB CHECKS !'],
-    ['left-out', '(not all passed)'],
-  ] as const)('shows that the checks on GitHub are %s', async (status, text) => {
-    const client = clientWithRun({ githubChecks: { status, failed: [] } })
+  it('says that there is no work on a ticket', async () => {
+    openRun(clientWithRun({}), 'issue-999')
 
-    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
-
-    const checks = await screen.findByRole('region', { name: 'Checks on GitHub' })
-    expect(within(checks).getByText(text)).toBeInTheDocument()
+    expect(await screen.findByText('Ticket not found')).toBeInTheDocument()
   })
 
-  it('links to the page of a check that failed', async () => {
-    const url = 'https://github.test/checks/main'
-    const client = clientWithRun({
-      githubChecks: { status: 'failed', failed: [{ name: 'main', url }] },
-    })
+  it('reads the ticket again after a click on Retry', async () => {
+    const user = userEvent.setup()
+    const client = clientWithRun({})
+    vi.spyOn(client, 'listExecutionRuns').mockRejectedValueOnce(new UnavailableRunsError())
+    openRun(client)
 
-    render(<FactoryApp client={client} initialEntries={['/in-progress/issue-511']} />)
+    expect(await screen.findByText('The runs could not be read')).toBeInTheDocument()
 
-    expect(await screen.findByRole('link', { name: 'main ↗' })).toHaveAttribute('href', url)
-  })
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-  it('leaves the checks on GitHub out until the run looked at them', async () => {
-    render(<FactoryApp client={clientWithRun({})} initialEntries={['/in-progress/issue-511']} />)
-
-    await screen.findByTestId('run-details-511')
-    expect(screen.queryByRole('region', { name: 'Checks on GitHub' })).toBeNull()
-  })
-
-  it('leaves the reviewers line out while no reviewer has looked at the run', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('This run is queued')).toBeInTheDocument()
-    expect(screen.queryByText('Reviewers:')).toBeNull()
-  })
-
-  it('names a queued run after its ticket', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('Reject invalid workflows')).toBeInTheDocument()
-  })
-
-  it('names the epic of a queued run', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('EP-13 · Extraction Workflows V1')).toBeInTheDocument()
-  })
-
-  it('says a queued run has nothing to time yet', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/run-412']} />)
-
-    expect(await screen.findByText('This run is queued')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'The workflow has not started this ticket yet, so there is nothing to time. The steps appear here once it runs.',
-      ),
-    ).toBeInTheDocument()
-  })
-
-  it('says the run is not found when the address names an unknown run', async () => {
-    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
-
-    render(<FactoryApp client={client} initialEntries={['/in-progress/missing-run']} />)
-
-    expect(await screen.findByText('Run not found')).toBeInTheDocument()
+    expect(await screen.findByTestId('run-details-511')).toBeInTheDocument()
   })
 })

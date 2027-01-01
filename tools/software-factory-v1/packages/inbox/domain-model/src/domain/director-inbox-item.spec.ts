@@ -1,12 +1,15 @@
-import type { ExecutionRunSummary } from '@software-factory/execution-telemetry-published-language'
-import type { ChangeRequest } from '@software-factory/issue-tracking-published-language'
 import type {
-  AgentEditNoticeSnapshot,
-  CommentThreadSnapshot,
+  AgentConversation,
+  ExecutionRunSummary,
+} from '@software-factory/execution-telemetry-published-language'
+import type {
+  CommentMessageSnapshot,
   EpicSummary,
 } from '@software-factory/planning-published-language'
 import { describe, expect, it } from 'vitest'
 import { DirectorInboxItem } from './director-inbox-item'
+
+type AgentWork = Parameters<typeof DirectorInboxItem.fromAgentWork>[1]
 
 const RUN: ExecutionRunSummary = {
   runId: 'issue-501-35',
@@ -16,35 +19,21 @@ const RUN: ExecutionRunSummary = {
   status: 'running',
   boardColumn: 'implementing',
   totalDurationSeconds: 120,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T10:00:00.000Z',
 }
 
-const THREAD: CommentThreadSnapshot = {
-  id: 'T-01',
-  epicSlug: 'epic-a',
-  docType: 'prd',
-  anchor: { quote: 'scope', prefix: '', suffix: '', headingPath: '## Scope' },
-  anchorState: 'attached',
-  status: 'open',
-  messages: [
-    { id: 'm-1', author: 'human', body: 'Clarify', createdAt: '2026-11-29T08:00:00.000Z' },
-    { id: 'm-2', author: 'agent', body: 'Scoped to v1', createdAt: '2026-11-29T10:10:00.000Z' },
-  ],
-  createdAt: '2026-11-29T08:00:00.000Z',
-  updatedAt: '2026-11-29T10:10:00.000Z',
-}
-
-const EDIT: AgentEditNoticeSnapshot = {
-  id: 'E-01',
-  epicSlug: 'epic-a',
-  docType: 'prd',
-  kind: 'applied',
-  summary: 'Refined error handling section',
-  createdAt: '2026-11-29T10:08:00.000Z',
-  acknowledged: false,
+const QUESTION: AgentConversation = {
+  kind: 'problem',
+  title: 'The migration key is used twice',
+  raisedBy: 'implementer',
+  context: 'Two tables use the key.',
+  request: 'Which table keeps the key?',
+  needs: 'The name of one table.',
+  messages: [],
+  resolved: false,
 }
 
 const EPIC: EpicSummary = {
@@ -62,15 +51,55 @@ const EPIC: EpicSummary = {
   updatedAt: '2026-11-29T09:00:00.000Z',
 }
 
-const CHANGE_REQUEST: ChangeRequest = {
-  number: 599,
-  title: 'Add extractor pipeline',
-  state: 'open',
-  isDraft: false,
-  url: 'https://github.com/NTCoding/living-architecture/pull/599',
-  linkedTicketNumbers: [401],
-  reviewDecision: 'approved',
-  updatedAt: '2026-11-29T09:30:00.000Z',
+const COMMENT: CommentMessageSnapshot = {
+  id: 'm-1',
+  author: 'human',
+  body: 'Clarify',
+  createdAt: '2026-11-29T08:00:00.000Z',
+}
+
+const REPLY: CommentMessageSnapshot = {
+  id: 'm-2',
+  author: 'agent',
+  body: 'Scoped to v1',
+  createdAt: '2026-11-29T10:10:00.000Z',
+}
+
+function threadWith(
+  id: string,
+  thread: Partial<AgentWork['threads'][number]> = {},
+): AgentWork['threads'][number] {
+  return {
+    id,
+    epicSlug: 'epic-a',
+    docType: 'prd',
+    anchor: { quote: 'scope', prefix: '', suffix: '', headingPath: '## Scope' },
+    anchorState: 'attached',
+    status: 'open',
+    messages: [COMMENT, REPLY],
+    createdAt: '2026-11-29T08:00:00.000Z',
+    updatedAt: '2026-11-29T10:10:00.000Z',
+    ...thread,
+  }
+}
+
+function editWith(
+  edit: Partial<AgentWork['agentEdits'][number]> = {},
+): AgentWork['agentEdits'][number] {
+  return {
+    id: 'E-01',
+    epicSlug: 'epic-a',
+    docType: 'prd',
+    kind: 'applied',
+    summary: 'Refined error handling section',
+    createdAt: '2026-11-29T10:08:00.000Z',
+    acknowledged: false,
+    ...edit,
+  }
+}
+
+function agentWorkItem(work: Partial<AgentWork>): DirectorInboxItem | undefined {
+  return DirectorInboxItem.fromAgentWork(EPIC, { threads: [], agentEdits: [], ...work })
 }
 
 describe('DirectorInboxItem', () => {
@@ -78,70 +107,83 @@ describe('DirectorInboxItem', () => {
     const SUSPENDED: ExecutionRunSummary = {
       ...RUN,
       status: 'suspended',
-      waitsFor: {
-        kind: 'question',
-        text: 'Confirm the migration key?\n\nIt is used twice.',
-        replies: ['answer'],
-        number: 501,
-        runId: 'issue-501',
-      },
+      waitsFor: { kind: 'question', replies: ['answer'], number: 501, runId: 'issue-501' },
+      conversations: [QUESTION],
     }
 
-    it('contains the first line of the question that the run waits for', () => {
-      const item = DirectorInboxItem.fromSuspendedRun(SUSPENDED)
-
-      expect(item?.toSnapshot()).toStrictEqual({
+    it('names the agent that asks above the title of the ticket', () => {
+      expect(DirectorInboxItem.fromSuspendedRun(SUSPENDED)?.toSnapshot()).toStrictEqual({
         id: 'execution-suspended:issue-501-35',
         kind: 'execution-suspended',
         urgencyRank: 1,
-        title: '#501 has a question for you',
-        subtitle: 'Implement core pipeline · Confirm the migration key?',
+        title: 'The implementer agent needs an answer',
+        subtitle: 'Implement core pipeline',
         deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
         epicSlug: 'epic-a',
         timestamp: '2026-11-29T10:00:00.000Z',
-        unread: true,
         runId: 'issue-501-35',
         issueNumber: 501,
       })
     })
 
-    it.each([
+    it.each<{
+      readonly situation: string
+      readonly conversations: readonly AgentConversation[]
+      readonly title: string
+    }>([
       {
-        kind: 'stopped',
-        title: '#501 stopped and needs you',
-        subtitle: 'Implement core pipeline · No access.',
+        situation: '2 unresolved conversations of an agent',
+        conversations: [QUESTION, QUESTION, { ...QUESTION, resolved: true }],
+        title: 'The implementer agent needs 2 answers',
       },
-      { kind: 'plan', title: '#501 has a plan for you', subtitle: 'Implement core pipeline' },
       {
-        kind: 'responses',
-        title: '#501 has responses to its review for you',
-        subtitle: 'Implement core pipeline',
+        situation: 'the unresolved conversations of 2 agents',
+        conversations: [QUESTION, { ...QUESTION, raisedBy: 'bugs' }],
+        title: 'The agents need 2 answers',
       },
-    ] as const)('has the title "$title" for a wait of kind $kind', ({ kind, title, subtitle }) => {
-      const item = DirectorInboxItem.fromSuspendedRun({
-        ...SUSPENDED,
-        waitsFor: {
-          kind,
-          text: 'No access.',
-          replies: ['change'],
-          number: 501,
-          runId: 'issue-501',
-        },
-      })
+      {
+        situation: 'an unresolved conversation of the factory',
+        conversations: [
+          { ...QUESTION, raisedBy: 'factory', title: 'The AI review ran 5 times without approval' },
+        ],
+        title: 'The AI review ran 5 times without approval',
+      },
+      {
+        situation: 'no unresolved conversation',
+        conversations: [{ ...QUESTION, resolved: true }],
+        title: 'The ticket requires your attention',
+      },
+    ])('has the title "$title" for $situation', ({ conversations, title }) => {
+      const item = DirectorInboxItem.fromSuspendedRun({ ...SUSPENDED, conversations })
 
-      expect(item?.toSnapshot()).toMatchObject({ title, subtitle })
+      expect(item?.toSnapshot().title).toBe(title)
     })
 
-    it('shows only the run id when the run has neither a title nor a wait', () => {
+    it.each([
+      { kind: 'question', title: 'The implementer agent needs an answer' },
+      { kind: 'stopped', title: 'The implementer agent needs an answer' },
+      { kind: 'plan', title: 'The plan is ready for your approval' },
+      { kind: 'responses', title: 'The fixes are ready for your approval' },
+    ] as const)('has the title "$title" for a wait of kind $kind', ({ kind, title }) => {
+      const item = DirectorInboxItem.fromSuspendedRun({
+        ...SUSPENDED,
+        waitsFor: { kind, replies: ['answer'], number: 501, runId: 'issue-501' },
+      })
+
+      expect(item?.toSnapshot().title).toBe(title)
+    })
+
+    it('shows the number of the ticket when the run has neither a title nor a wait', () => {
       const item = DirectorInboxItem.fromSuspendedRun({
         ...SUSPENDED,
         title: undefined,
         waitsFor: undefined,
+        conversations: [],
       })
 
       expect(item?.toSnapshot()).toMatchObject({
-        title: '#501 suspended',
-        subtitle: 'Run issue-501-35',
+        title: 'The ticket requires your attention',
+        subtitle: 'Ticket #501',
       })
     })
 
@@ -160,12 +202,12 @@ describe('DirectorInboxItem', () => {
       failureReason: 'The push was rejected.',
     }
 
-    it('contains the reason of the failure', () => {
+    it('says that the agents failed above the title of the ticket', () => {
       expect(DirectorInboxItem.fromFailedRun(FAILED)?.toSnapshot()).toMatchObject({
         id: 'execution-failed:issue-501-35',
         kind: 'execution-failed',
-        title: '#501 failed',
-        subtitle: 'Implement core pipeline · The push was rejected.',
+        title: 'The agents failed to finish the ticket',
+        subtitle: 'Implement core pipeline',
       })
     })
 
@@ -177,180 +219,208 @@ describe('DirectorInboxItem', () => {
     })
   })
 
-  describe('fromAnomalousRun', () => {
-    it('contains the summary of the anomaly', () => {
-      const item = DirectorInboxItem.fromAnomalousRun({
-        ...RUN,
-        hasAnomaly: true,
-        anomalySummary: '30m in Review Fix 1',
-      })
+  describe('fromRunToReview', () => {
+    const FINISHED: ExecutionRunSummary = {
+      ...RUN,
+      status: 'completed',
+      boardColumn: 'human-review',
+      prNumber: 599,
+      prUrl: 'https://github.com/NTCoding/living-architecture/pull/599',
+    }
 
-      expect(item?.toSnapshot()).toStrictEqual({
-        id: 'run-anomaly:issue-501-35',
-        kind: 'execution-anomaly',
-        urgencyRank: 2,
-        title: '#501 duration anomaly',
-        subtitle: 'Implement core pipeline · 30m in Review Fix 1',
-        deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
-        epicSlug: 'epic-a',
-        timestamp: '2026-11-29T10:00:00.000Z',
-        unread: true,
-        runId: 'issue-501-35',
-        issueNumber: 501,
-        anomalySummary: '30m in Review Fix 1',
-      })
-    })
+    const CHANGE_REQUEST = {
+      number: 599,
+      title: 'Add extractor pipeline',
+      state: 'open',
+      isDraft: false,
+      url: 'https://github.com/NTCoding/living-architecture/pull/599',
+      linkedTicketNumbers: [501],
+      updatedAt: '2026-11-29T09:30:00.000Z',
+    } as const
 
-    it('shows the run id with a default summary when the run has neither a title nor a summary', () => {
-      const item = DirectorInboxItem.fromAnomalousRun({
-        ...RUN,
-        title: undefined,
-        hasAnomaly: true,
-      })
-
-      expect(item?.toSnapshot().subtitle).toBe(
-        'Run issue-501-35 · Step duration exceeded anomaly budget',
-      )
-    })
-
-    it('needs no attention when the run has no anomaly', () => {
-      expect(DirectorInboxItem.fromAnomalousRun(RUN)).toBeUndefined()
-    })
-  })
-
-  describe('fromAgentReply', () => {
-    it('contains the newest message of the thread', () => {
-      expect(DirectorInboxItem.fromAgentReply(THREAD)?.toSnapshot()).toStrictEqual({
-        id: 'prd-reply:T-01',
-        kind: 'prd-agent-reply',
-        urgencyRank: 2,
-        title: 'Agent replied on T-01 (prd)',
-        subtitle: 'Scoped to v1',
-        deepLink: {
-          screen: 'planning-workspace',
-          epicSlug: 'epic-a',
-          docType: 'prd',
-          threadId: 'T-01',
-        },
-        epicSlug: 'epic-a',
-        timestamp: '2026-11-29T10:10:00.000Z',
-        unread: true,
-        docType: 'prd',
-        threadId: 'T-01',
-      })
-    })
-
-    it('needs no attention when the thread is resolved', () => {
-      expect(DirectorInboxItem.fromAgentReply({ ...THREAD, status: 'resolved' })).toBeUndefined()
-    })
-
-    it('needs no attention when a person wrote the newest message', () => {
-      const messages = THREAD.messages.slice(0, 1)
-
-      expect(DirectorInboxItem.fromAgentReply({ ...THREAD, messages })).toBeUndefined()
-    })
-
-    it('needs no attention when the thread has no messages', () => {
-      expect(DirectorInboxItem.fromAgentReply({ ...THREAD, messages: [] })).toBeUndefined()
-    })
-  })
-
-  describe('fromAgentEdit', () => {
-    it('contains the summary of the edit', () => {
-      expect(DirectorInboxItem.fromAgentEdit(EDIT)?.toSnapshot()).toStrictEqual({
-        id: 'agent-edit:E-01',
-        kind: 'prd-agent-reply',
-        urgencyRank: 2,
-        title: 'Unread agent edit on prd',
-        subtitle: 'Refined error handling section',
-        deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a', docType: 'prd' },
-        epicSlug: 'epic-a',
-        timestamp: '2026-11-29T10:08:00.000Z',
-        unread: true,
-        docType: 'prd',
-        editNoticeId: 'E-01',
-      })
-    })
-
-    it('needs no attention when the edit is acknowledged', () => {
-      expect(DirectorInboxItem.fromAgentEdit({ ...EDIT, acknowledged: true })).toBeUndefined()
-    })
-  })
-
-  describe('fromEpicAwaitingSignOff', () => {
-    it('contains the document that awaits the sign-off', () => {
-      expect(DirectorInboxItem.fromEpicAwaitingSignOff(EPIC)?.toSnapshot()).toStrictEqual({
-        id: 'stage-approval:epic-a',
-        kind: 'stage-approval-ready',
-        urgencyRank: 3,
-        title: 'E-01 awaiting PRD sign-off',
-        subtitle: 'Epic A',
-        deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a', docType: 'prd' },
-        epicSlug: 'epic-a',
-        timestamp: '2026-11-29T09:00:00.000Z',
-        unread: true,
-        stage: 'prd',
-      })
-    })
-
-    it('needs no attention when the epic is shipped', () => {
-      expect(
-        DirectorInboxItem.fromEpicAwaitingSignOff({ ...EPIC, archiveState: 'shipped' }),
-      ).toBeUndefined()
-    })
-
-    it('needs no attention while the agent prepares the first draft', () => {
-      expect(
-        DirectorInboxItem.fromEpicAwaitingSignOff({
-          ...EPIC,
-          phase: { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' },
-        }),
-      ).toBeUndefined()
-    })
-
-    it('needs no attention when planning is complete', () => {
-      expect(
-        DirectorInboxItem.fromEpicAwaitingSignOff({
-          ...EPIC,
-          stage: 'planning-complete',
-          phase: undefined,
-        }),
-      ).toBeUndefined()
-    })
-  })
-
-  describe('fromApprovedChangeRequest', () => {
-    it('contains the epic of the ticket that the change request is linked to', () => {
-      const item = DirectorInboxItem.fromApprovedChangeRequest(CHANGE_REQUEST, [EPIC])
+    it('names the pull request above the title of the ticket', () => {
+      const item = DirectorInboxItem.fromRunToReview(FINISHED, [CHANGE_REQUEST])
 
       expect(item?.toSnapshot()).toStrictEqual({
         id: 'cr-review:599',
         kind: 'change-request-ready-for-review',
         urgencyRank: 4,
-        title: 'PR #599 ready for review',
-        subtitle: 'Add extractor pipeline',
-        deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 401 },
+        title: 'Pull request #599 is ready for your review',
+        subtitle: 'Implement core pipeline',
+        deepLink: { screen: 'execution', epicSlug: 'epic-a', issueNumber: 501 },
         epicSlug: 'epic-a',
-        timestamp: '2026-11-29T09:30:00.000Z',
-        unread: false,
+        timestamp: '2026-11-29T10:00:00.000Z',
         prNumber: 599,
         prUrl: 'https://github.com/NTCoding/living-architecture/pull/599',
       })
     })
 
-    it.each([
-      { situation: 'merged', changeRequest: { ...CHANGE_REQUEST, state: 'merged' as const } },
-      { situation: 'a draft', changeRequest: { ...CHANGE_REQUEST, isDraft: true } },
+    it.each<{ readonly situation: string; readonly run: Partial<ExecutionRunSummary> }>([
+      { situation: 'is not finished', run: { status: 'running' } },
+      { situation: 'is not in the review column', run: { boardColumn: 'ai-review' } },
+      { situation: 'has a closed issue', run: { issueClosed: true } },
+      { situation: 'has no pull request', run: { prNumber: undefined } },
+      { situation: 'has no address of its pull request', run: { prUrl: undefined } },
+    ])('needs no attention when the run $situation', ({ run }) => {
+      expect(DirectorInboxItem.fromRunToReview({ ...FINISHED, ...run }, [])).toBeUndefined()
+    })
+
+    it.each(['merged', 'closed'] as const)(
+      'needs no attention when the pull request is %s',
+      (state) => {
+        const item = DirectorInboxItem.fromRunToReview(FINISHED, [{ ...CHANGE_REQUEST, state }])
+
+        expect(item).toBeUndefined()
+      },
+    )
+  })
+
+  describe('fromAgentWork', () => {
+    it('links to the newest reply above the title of the epic', () => {
+      const item = agentWorkItem({
+        threads: [
+          threadWith('T-01'),
+          threadWith('T-02', {
+            docType: 'architecture',
+            updatedAt: '2026-11-29T10:20:00.000Z',
+          }),
+        ],
+      })
+
+      expect(item?.toSnapshot()).toStrictEqual({
+        id: 'agent-work:epic-a',
+        kind: 'prd-agent-reply',
+        urgencyRank: 2,
+        title: 'The agent replied to 2 of your comments',
+        subtitle: 'Epic A',
+        deepLink: {
+          screen: 'planning-workspace',
+          epicSlug: 'epic-a',
+          docType: 'architecture',
+          threadId: 'T-02',
+        },
+        epicSlug: 'epic-a',
+        timestamp: '2026-11-29T10:20:00.000Z',
+      })
+    })
+
+    it('links to the newest document that the agent changed when it replied to no comment', () => {
+      const item = agentWorkItem({
+        agentEdits: [
+          editWith(),
+          editWith({
+            id: 'E-02',
+            docType: 'delivery',
+            createdAt: '2026-11-29T10:09:00.000Z',
+          }),
+        ],
+      })
+
+      expect(item?.toSnapshot()).toMatchObject({
+        title: 'The agent changed the delivery plan and the PRD',
+        deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a', docType: 'delivery' },
+        timestamp: '2026-11-29T10:09:00.000Z',
+      })
+    })
+
+    it.each<{ readonly title: string; readonly work: Partial<AgentWork> }>([
       {
-        situation: 'not reviewed',
-        changeRequest: { ...CHANGE_REQUEST, reviewDecision: undefined },
+        title: 'The agent replied to one of your comments',
+        work: { threads: [threadWith('T-01')] },
       },
       {
-        situation: 'linked to no epic',
-        changeRequest: { ...CHANGE_REQUEST, linkedTicketNumbers: [9999] },
+        title: 'The agent replied to one of your comments and changed the PRD',
+        work: { threads: [threadWith('T-01')], agentEdits: [editWith()] },
       },
-    ])('needs no attention when the change request is $situation', ({ changeRequest }) => {
-      expect(DirectorInboxItem.fromApprovedChangeRequest(changeRequest, [EPIC])).toBeUndefined()
+      {
+        title: 'The agent replied to one of your comments',
+        work: {
+          threads: [threadWith('T-01')],
+          agentEdits: [editWith({ threadId: 'T-01' })],
+        },
+      },
+      {
+        title: 'The agent commented on the PRD',
+        work: { threads: [threadWith('T-01', { messages: [REPLY] })] },
+      },
+      { title: 'The agent changed the PRD', work: { agentEdits: [editWith(), editWith()] } },
+      {
+        title: 'The agent proposed changes to the PRD',
+        work: { agentEdits: [editWith({ kind: 'proposed' })] },
+      },
+    ])('has the title "$title"', ({ title, work }) => {
+      expect(agentWorkItem(work)?.toSnapshot().title).toBe(title)
+    })
+
+    it.each<{ readonly situation: string; readonly work: Partial<AgentWork> }>([
+      {
+        situation: 'the thread is resolved',
+        work: { threads: [threadWith('T-01', { status: 'resolved' })] },
+      },
+      {
+        situation: 'the person wrote the newest message',
+        work: { threads: [threadWith('T-01', { messages: [COMMENT] })] },
+      },
+      {
+        situation: 'the thread has no messages',
+        work: { threads: [threadWith('T-01', { messages: [] })] },
+      },
+      {
+        situation: 'the thread belongs to another epic',
+        work: { threads: [threadWith('T-01', { epicSlug: 'epic-b' })] },
+      },
+      {
+        situation: 'the person has seen the change',
+        work: { agentEdits: [editWith({ acknowledged: true })] },
+      },
+      {
+        situation: 'the change belongs to another epic',
+        work: { agentEdits: [editWith({ epicSlug: 'epic-b' })] },
+      },
+    ])('needs no attention when $situation', ({ work }) => {
+      expect(agentWorkItem(work)).toBeUndefined()
+    })
+  })
+
+  describe('fromEpicAwaitingApproval', () => {
+    it('names the document that is ready above the title of the epic', () => {
+      expect(DirectorInboxItem.fromEpicAwaitingApproval(EPIC)?.toSnapshot()).toStrictEqual({
+        id: 'stage-approval:epic-a',
+        kind: 'stage-approval-ready',
+        urgencyRank: 3,
+        title: 'The PRD is ready for your approval',
+        subtitle: 'Epic A',
+        deepLink: { screen: 'planning-workspace', epicSlug: 'epic-a', docType: 'prd' },
+        epicSlug: 'epic-a',
+        timestamp: '2026-11-29T09:00:00.000Z',
+        stage: 'prd',
+      })
+    })
+
+    it('names the tickets once all of them are on GitHub', () => {
+      const item = DirectorInboxItem.fromEpicAwaitingApproval({
+        ...EPIC,
+        stage: 'task-creation',
+        activeDocType: 'delivery',
+      })
+
+      expect(item?.toSnapshot().title).toBe('The tickets are ready for your approval')
+    })
+
+    it.each<{ readonly situation: string; readonly epic: Partial<EpicSummary> }>([
+      { situation: 'the epic is shipped', epic: { archiveState: 'shipped' } },
+      {
+        situation: 'the agent prepares the first draft',
+        epic: {
+          phase: { status: 'preparing', preparation: 'first-draft', waitingOn: 'agent' },
+        },
+      },
+      {
+        situation: 'planning is complete',
+        epic: { stage: 'planning-complete', phase: undefined },
+      },
+    ])('needs no attention when $situation', ({ epic }) => {
+      expect(DirectorInboxItem.fromEpicAwaitingApproval({ ...EPIC, ...epic })).toBeUndefined()
     })
   })
 })

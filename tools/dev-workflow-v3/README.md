@@ -10,7 +10,7 @@ The factory reads the API key of the model provider from the `.env` file in the 
 
 On Linux you should also install bubblewrap (`bwrap`). The factory uses it to keep the agents inside their worktree. macOS already has what the factory needs.
 
-## Build an issue
+## Implement an issue
 
 ```bash
 pnpm factory start-implementation 600 --model <model> --observer-model <model> --thinking medium
@@ -35,8 +35,13 @@ The run has these steps:
 | `--observer-model <model>` | The model that summarises the memory of the agents. Required. |
 | `--thinking <level>` | `off`, `low`, `medium` or `high`. Required. |
 | `--reviewers <names>` | A comma-separated list of the reviewers to run. The default is all of them. |
-| `--no-approvals` | The run doesn't wait for your approval of the plan or the responses. A question from an agent still pauses the run. |
+| `--no-plan-approval` | The implementer starts the code without your approval of the plan. |
+| `--no-fix-approval` | The implementer fixes what a review finds without your approval. |
 | `--no-input` | The command never waits for input in this terminal. The run waits until you use `resume`. |
+
+An agent that has a question still pauses the run when you use both approval options.
+
+`pnpm factory models` lists the models that the factory has a key for.
 
 These are the reviewers:
 
@@ -65,7 +70,7 @@ The run looks for the review of CodeRabbit for 30 minutes. It requests a review 
 
 CodeRabbit sometimes skips a pull request because of its rate limit or the size of the change. That counts as an approval. The report at the end tells you that CodeRabbit didn't review the last commit.
 
-The run waits for you if CodeRabbit is still silent after 30 minutes. `resume` without a reply waits for another 30 minutes. `resume --answer "Go on without it."` continues without the review.
+The run waits for you if CodeRabbit is still silent after 30 minutes. `resume` without a reply waits for another 30 minutes. `resume --skip` continues without the review.
 
 ### What a run does with the checks on GitHub
 
@@ -84,7 +89,7 @@ The run waits for you in these cases:
 - GitHub didn't start any check in the first 5 minutes.
 - The pull request has conflicts with the default branch. GitHub doesn't run its checks then.
 
-You can fix the cause yourself. Commit it on the branch on GitHub or in the worktree of the run. `resume` without a reply takes your commits and looks at the checks again. `resume --answer "Go on without them."` continues without the checks. The report at the end then shows that not all checks passed.
+You can fix the cause yourself. Commit it on the branch on GitHub or in the worktree of the run. `resume` without a reply takes your commits and looks at the checks again. `resume --skip` continues without the checks. The report at the end then shows that not all checks passed.
 
 ## When a run waits for you
 
@@ -92,12 +97,16 @@ A run can wait for these things:
 
 - a decision on the plan
 - a decision on the responses to feedback
-- an answer to the question of an agent
+- an answer to an agent that raised a problem, an idea or an improvement
 - a decision about an agent that stopped before its work was done
 - a decision about CodeRabbit when it's silent
 - a decision about the checks on GitHub when the implementer can't fix them
 
-You can reply in the terminal. Type `approve` or describe what has to change. Press Enter to leave the run waiting. You also see a desktop notification on macOS.
+Each of these is a conversation. The agent explains what you have to know. Then it tells you exactly what it needs from you. An agent can start more than one conversation at the same time.
+
+You can send the agent a question before you decide. It can read the code to find the answer, but it can't change anything. The conversation stays open until you tell the agent what to do. The work only continues when every conversation is resolved.
+
+You can reply in the terminal. Type your question, your answer or `approve`. Press Enter to leave the run waiting. You also see a desktop notification on macOS.
 
 The run can wait for as long as you need. These commands continue it later:
 
@@ -105,18 +114,19 @@ The run can wait for as long as you need. These commands continue it later:
 pnpm factory status
 pnpm factory chat 600
 pnpm factory resume 600 --approve
-pnpm factory resume 600 --changes "Leave the adapter alone."
-pnpm factory resume 600 --answer "Use the existing port."
+pnpm factory resume 600 --answer "Leave the adapter alone."
+pnpm factory resume 600 --answer "How big are these files?" --conversation 2
+pnpm factory resume 600 --skip
 pnpm factory resume 600
 ```
 
-`status` lists the runs that wait. `chat` shows what the run waits for. Then you can reply in the terminal. `resume` without a reply only continues a run that stopped or a run whose process is gone.
+`status` lists the runs that wait. `chat` shows the open conversations. Then you can reply in the terminal. `resume` without a reply only continues a run that stopped or a run whose process is gone.
 
-Use the number of the issue for a run that builds an issue. Use the number of the pull request for a run that reviews a pull request or addresses the feedback on it.
+Use the number of the issue for a run that implements an issue. Use the number of the pull request for a run that reviews a pull request or addresses the feedback on it.
 
-After `--changes` the agent writes the whole plan or all the responses again. Then the run waits for your decision again. The agent also sees everything that you asked for earlier.
+If you want a change to the plan, the planner writes the whole plan again. The implementer does the same with its responses. Then the run waits for your decision again. The agent also sees everything that you told it earlier.
 
-A plan with an open question can't be approved before you answer the question. Some feedback needs your decision, such as a review comment from a person that the implementer disagrees with. The responses can't be approved before you decide what happens with that feedback.
+Some feedback needs your decision, such as a review comment from a person that the implementer disagrees with. The responses can't be approved before you decide what happens with that feedback.
 
 ### Which run a command continues
 
@@ -156,7 +166,7 @@ pnpm factory address-feedback 612 --model <model> --observer-model <model> --thi
 
 - `list-review-threads` lists the unresolved threads. It doesn't change anything.
 - `review-pull-request` runs the reviewers once. It posts the findings on the pull request. `task-check` only runs when an issue is linked.
-- `address-feedback` proposes a response to all the open feedback. You approve the responses before anything is posted. `--no-approvals` skips the approval. Then it waits for the checks on GitHub. The implementer fixes the ones that fail.
+- `address-feedback` proposes a response to all the open feedback. You approve the responses before anything is posted. `--no-fix-approval` skips the approval. Then it waits for the checks on GitHub. The implementer fixes the ones that fail.
 
 `address-feedback` works in its own worktree at the newest commit of the branch on GitHub. You can have the same branch checked out. The command shows a notice if your checkout has changes that aren't on GitHub. It never forces a push. If somebody pushed to the branch in the meantime, the run fails with an explanation.
 
@@ -174,7 +184,7 @@ pnpm factory address-feedback 612 --model <model> --observer-model <model> --thi
 - the unresolved threads of people
 - the text of a review that requests changes
 
-With `--no-approvals` the factory ignores everything that somebody outside the repository team wrote. This includes their replies in the thread of somebody else. You see that feedback when you approve the responses yourself.
+With `--no-fix-approval` the factory ignores everything that somebody outside the repository team wrote. This includes their replies in the thread of somebody else. You see that feedback when you approve the responses yourself.
 
 The factory resolves a thread in two cases. Either the feedback was addressed or you approved the rejection. All other threads stay open. The command lists them at the end.
 

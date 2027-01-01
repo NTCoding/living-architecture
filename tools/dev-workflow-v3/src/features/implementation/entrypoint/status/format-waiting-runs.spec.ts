@@ -11,21 +11,21 @@ const run = {
 
 describe('formatWaitingRuns', () => {
   it('confirms that nothing waits', () => {
-    expect(formatWaitingRuns({ runs: [] }).text).toBe('Nothing waits for you.')
+    expect(formatWaitingRuns({ runs: [] }).text).toBe('No run needs your reply.')
   })
 
   it('shows how to reply to a run', () => {
     expect(formatWaitingRuns({ runs: [run] }).text).toBe(
       [
-        'issue-600-2 waits for your decision on the plan. It started at 2026-10-18T10:00:00.000Z.',
+        'issue-600-2 needs your approval of the plan. It started at 2026-10-18T10:00:00.000Z.',
         '  See it and reply:  pnpm factory chat 600',
       ].join('\n'),
     )
   })
 
   it.each([
-    ['responses', 'waits for your decision on the responses to the feedback.'],
-    ['question', 'waits for your answer to a question.'],
+    ['responses', 'needs your approval of the responses to the review.'],
+    ['question', 'needs your decision about what an agent raised.'],
     ['stopped', 'waits because an agent stopped before its work was done.'],
   ] as const)('explains a wait for %s', (waitsFor, explanation) => {
     expect(formatWaitingRuns({ runs: [{ ...run, waitsFor }] }).text).toContain(explanation)

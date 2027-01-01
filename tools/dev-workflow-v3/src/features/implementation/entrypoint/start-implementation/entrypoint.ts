@@ -8,7 +8,8 @@ interface StartImplementationOptions {
   readonly observerModel: string
   readonly thinking: string
   readonly reviewers?: string
-  readonly approvals: boolean
+  readonly planApproval: boolean
+  readonly fixApproval: boolean
   readonly input: boolean
 }
 
@@ -24,13 +25,14 @@ export function createStartImplementationCommand(
   dependencies: StartImplementationEntrypointDependencies,
 ): Command {
   return new Command('start-implementation')
-    .description('build an issue and follow the run until it ends or waits for you')
+    .description('implement an issue and follow the run until it ends or needs your reply')
     .argument('<issue>', 'the number of the issue')
     .requiredOption('--model <model>', 'the model that every agent in this run uses')
     .requiredOption('--observer-model <model>', 'the model that observes the memory of the agents')
     .requiredOption('--thinking <level>', 'off, low, medium or high')
     .option('--reviewers <names>', 'comma-separated reviewers to run instead of all of them')
-    .option('--no-approvals', 'run straight through without your approval of the plan or responses')
+    .option('--no-plan-approval', 'start the code without your approval of the plan')
+    .option('--no-fix-approval', 'fix what a review finds without your approval')
     .option('--no-input', 'never wait for an answer in this terminal')
     .action(async (issue: string, options: StartImplementationOptions) => {
       const run = await dependencies.startRun.execute({
@@ -40,7 +42,7 @@ export function createStartImplementationCommand(
         observerModel: options.observerModel,
         thinking: options.thinking,
         reviewers: options.reviewers?.split(','),
-        approvals: options.approvals,
+        approvals: { plan: options.planApproval, fixes: options.fixApproval },
         interactive: options.input,
       })
       dependencies.writeTextOutput(dependencies.formatFollowedRun(run))

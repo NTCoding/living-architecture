@@ -24,7 +24,7 @@ const RUN: ExecutionRunSummary = {
   status: 'running',
   boardColumn: 'implementing',
   totalDurationSeconds: 2000,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-28T10:00:00.000Z',

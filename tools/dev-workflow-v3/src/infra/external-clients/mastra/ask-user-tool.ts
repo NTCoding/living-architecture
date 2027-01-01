@@ -3,22 +3,26 @@ import { z } from 'zod'
 
 const TEXT_SCHEMA = z.string().trim().min(1)
 
-const QUESTION_SCHEMA = z.object({
-  question: TEXT_SCHEMA.describe('The decision that you need, as one short question.'),
-  situation: TEXT_SCHEMA.describe(
-    'Two to four short sentences for a person who has not read the code: what you were working on, what you found, and why you cannot decide alone. Explain every name that you use.',
-  ),
-  options: z
+const RAISED_SCHEMA = z.object({
+  conversations: z
     .array(
       z.object({
-        choice: TEXT_SCHEMA.describe('What you would do, in a few words.'),
-        consequence: TEXT_SCHEMA.describe('What it leads to, good and bad, in one sentence.'),
+        kind: z
+          .enum(['problem', 'idea', 'improvement'])
+          .describe(
+            'A problem stops your work. An idea or an improvement needs a decision of the person.',
+          ),
+        title: TEXT_SCHEMA.describe('What it is about, in a few words.'),
+        context: TEXT_SCHEMA.describe(
+          'What the person has to know to decide, in Markdown: what you found, why it matters and, when there are options, what each one leads to. Explain every name that you use. Show the code or the data when that makes it clearer.',
+        ),
+        request: TEXT_SCHEMA.describe('The one thing that you ask the person, as a question.'),
+        needs: TEXT_SCHEMA.describe(
+          'What you need from the person to carry on, such as a yes, one of the options or a file.',
+        ),
       }),
     )
-    .describe('Every option that would work. Empty when only the person can name one.'),
-  recommendation: TEXT_SCHEMA.nullable().describe(
-    'The option that you would choose and the reason, or null when you have no preference.',
-  ),
+    .min(1),
 })
 
 /**
@@ -27,29 +31,10 @@ const QUESTION_SCHEMA = z.object({
 export function createAskUserTool() {
   return createTool({
     id: 'ask-user',
-    description: 'Ask the person when you cannot decide alone. They see only what you write here.',
-    inputSchema: QUESTION_SCHEMA,
-    outputSchema: z.object({ answer: z.string() }),
-    suspendSchema: QUESTION_SCHEMA,
-    resumeSchema: z.object({ answer: z.string() }),
-    execute: async (question, context) => {
-      const agentContext = context?.agent
-      const answer = answerOf(agentContext?.resumeData)
-      if (answer === null) return await agentContext?.suspend(question)
-      return answer
-    },
+    description:
+      'Raise a problem, an idea or an improvement with the person when you cannot decide alone. They can ask you questions about it before they decide.',
+    inputSchema: RAISED_SCHEMA,
+    suspendSchema: RAISED_SCHEMA,
+    execute: async (raised, context) => await context?.agent?.suspend(raised),
   })
-}
-
-/**
- * Reads the answer the person gave when the run resumed.
- *
- * @riviere-role external-client-service
- */
-export function answerOf(resumeData: unknown): { readonly answer: string } | null {
-  if (typeof resumeData === 'object' && resumeData !== null && 'answer' in resumeData) {
-    const answer: unknown = resumeData['answer']
-    if (typeof answer === 'string') return { answer }
-  }
-  return null
 }

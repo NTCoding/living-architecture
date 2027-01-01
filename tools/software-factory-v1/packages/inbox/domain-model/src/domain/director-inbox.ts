@@ -29,13 +29,11 @@ export class DirectorInbox {
       [
         ...input.runs.map((run) => DirectorInboxItem.fromSuspendedRun(run)),
         ...input.runs.map((run) => DirectorInboxItem.fromFailedRun(run)),
-        ...input.runs.map((run) => DirectorInboxItem.fromAnomalousRun(run)),
-        ...input.threads.map((thread) => DirectorInboxItem.fromAgentReply(thread)),
-        ...input.agentEdits.map((edit) => DirectorInboxItem.fromAgentEdit(edit)),
-        ...input.epics.map((epic) => DirectorInboxItem.fromEpicAwaitingSignOff(epic)),
-        ...input.changeRequests.map((changeRequest) =>
-          DirectorInboxItem.fromApprovedChangeRequest(changeRequest, input.epics),
+        ...newestRunOfEachPullRequest(input.runs).map((run) =>
+          DirectorInboxItem.fromRunToReview(run, input.changeRequests),
         ),
+        ...input.epics.map((epic) => DirectorInboxItem.fromAgentWork(epic, input)),
+        ...input.epics.map((epic) => DirectorInboxItem.fromEpicAwaitingApproval(epic)),
       ]
         .filter((item) => item !== undefined)
         .toSorted((left, right) => left.compareTo(right)),
@@ -43,20 +41,24 @@ export class DirectorInbox {
     )
   }
 
-  withoutReadItems(): DirectorInbox {
-    return new DirectorInbox(
-      this.items.filter((item) => item.isUnread()),
-      this.issueTrackerUnavailableReason,
-    )
-  }
-
   toSnapshot(): InboxSnapshot {
     return {
-      unreadCount: this.items.filter((item) => item.isUnread()).length,
+      unreadCount: this.items.length,
       items: this.items.map((item) => item.toSnapshot()),
       ...(this.issueTrackerUnavailableReason === undefined
         ? {}
         : { issueTrackerUnavailableReason: this.issueTrackerUnavailableReason }),
     }
   }
+}
+
+/** More than one run can work on a pull request. Only the newest one knows whether it is ready. */
+function newestRunOfEachPullRequest(
+  runs: readonly ExecutionRunSummary[],
+): readonly ExecutionRunSummary[] {
+  const newestFirst = runs.toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+  return newestFirst.filter(
+    (run, position) =>
+      newestFirst.findIndex((other) => other.prNumber === run.prNumber) === position,
+  )
 }

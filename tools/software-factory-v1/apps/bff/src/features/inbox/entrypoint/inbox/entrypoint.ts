@@ -51,8 +51,7 @@ export function createInboxEntrypoint(
 
   return async (context) => {
     try {
-      const includeRead = context.req.query('includeRead')
-      const result = await getInbox.execute(includeRead === 'false' ? { includeRead: false } : {})
+      const result = await getInbox.execute({})
       return okResponse(context, result.inbox)
     } catch (error) {
       return unexpectedErrorResponse(context, error)

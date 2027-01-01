@@ -90,11 +90,16 @@ export class ProposeResponses {
       const ids = missing.map((item) => String(item.commentId)).join(', ')
       progress.roundsLeft -= 1
       if (progress.roundsLeft === 0) {
-        const reason = `The implementer did not plan a response to these comments: ${ids}.`
         return {
           outcome: {
             kind: 'waiting',
-            request: PersonRequest.parse({ kind: 'stopped', reason }).toJSON(),
+            request: PersonRequest.fromStop({
+              raisedBy: 'implementer',
+              title: 'Some findings have no response',
+              context: `I didn't plan a response to these comments: ${ids}.`,
+              request: 'Can I try again?',
+              needs: 'Continue, or tell me what to do differently.',
+            }).toJSON(),
           },
         }
       }

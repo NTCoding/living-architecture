@@ -6,7 +6,15 @@ describe('parseRunToolCalls', () => {
     const payload = {
       runId: 'run-409',
       totalCalls: 47,
-      calls: [{ index: 1, toolName: 'read_file', durationMs: 250 }],
+      calls: [
+        {
+          index: 1,
+          toolName: 'read_file',
+          durationMs: 250,
+          startedAt: '2026-11-28T11:20:00.000Z',
+          subject: 'README.md',
+        },
+      ],
     }
 
     expect(parseRunToolCalls(payload)).toStrictEqual({ success: true, data: payload })

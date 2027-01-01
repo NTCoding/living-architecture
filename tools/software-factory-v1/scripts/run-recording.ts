@@ -23,6 +23,7 @@ export const RUN_DATABASE_SCHEMA = `
     threadId text,
     errorPreview text,
     attributes blob,
+    input blob,
     createdAt text not null
   );
   create table mastra_messages (
@@ -45,6 +46,8 @@ export interface RecordedStep {
   readonly output?: Readonly<Record<string, unknown>> | undefined
   /** What the step waits for. Only the step that suspends the run has it. */
   readonly suspendPayload?: Readonly<Record<string, unknown>> | undefined
+  /** The reply that the step works on after it waited. */
+  readonly resumed?: { readonly payload: Readonly<Record<string, unknown>>; readonly at: Date }
 }
 
 /** @riviere-role main */
@@ -60,10 +63,10 @@ export interface RunRecording {
 }
 
 function stepStatusOf(step: RecordedStep): string {
-  if (step.suspendPayload !== undefined) {
-    return 'suspended'
+  if (step.endedAt !== null) {
+    return 'success'
   }
-  return step.endedAt === null ? 'running' : 'success'
+  return step.suspendPayload === undefined || step.resumed !== undefined ? 'running' : 'suspended'
 }
 
 function snapshotOf(run: RunRecording): string {
@@ -78,8 +81,12 @@ function snapshotOf(run: RunRecording): string {
           step.name,
           {
             status: stepStatusOf(step),
+            ...(step.endedAt === null ? {} : { endedAt: step.endedAt.getTime() }),
             ...(step.output === undefined ? {} : { output: step.output }),
             ...(step.suspendPayload === undefined ? {} : { suspendPayload: step.suspendPayload }),
+            ...(step.resumed === undefined
+              ? {}
+              : { resumePayload: step.resumed.payload, resumedAt: step.resumed.at.getTime() }),
           },
         ]),
       ),
@@ -155,63 +162,126 @@ export function recordRun(database: DatabaseSync, run: RunRecording): void {
   })
 }
 
-/** What each reviewer decided, under the name that the workflow uses for the reviewer.
+/**
+ * What a reviewer decided, or undefined while it still reads.
  * @riviere-role main
  */
-export type ReviewerResults = Readonly<Record<string, string>>
+export type ReviewerResult = 'APPROVED' | 'OPEN_FEEDBACK' | undefined
 
 /**
- * Writes a review cycle that ran inside a run.
+ * One round of a review that ran inside a run.
  * @riviere-role main
  */
-export function recordReviewCycle(
-  database: DatabaseSync,
-  cycle: {
-    readonly runId: string
-    readonly cycleNumber: number
-    readonly startedAt: Date
-    readonly endedAt: Date | null
-    readonly results: ReviewerResults
-    /** Undefined while CodeRabbit still reviews. */
-    readonly codeRabbitStatus: string | undefined
-    /** Undefined while GitHub still checks the pull request, or before that. */
-    readonly githubChecks?: 'passed' | undefined
-  },
-): void {
-  const { startedAt, endedAt } = cycle
+export interface ReviewRoundRecording {
+  readonly runId: string
+  readonly round: number
+  readonly startedAt: Date
+  /** When all reviewers were done, or null while one of them still reads. */
+  readonly reviewedAt: Date | null
+  /** The names are the ones of the workflow. */
+  readonly results: Readonly<Record<string, ReviewerResult>>
+  readonly codeRabbitStatus?: string | undefined
+  readonly githubChecks?: 'passed' | undefined
+  /** How many problems the round found. Undefined while a reviewer still reads. */
+  readonly findings?: number | undefined
+  /** What the agents fixed. Its end is null while they still work on it. */
+  readonly fix?: { readonly fixed: number; readonly endedAt: Date | null } | undefined
+  /** What the round waits for before the agents fix what it found. */
+  readonly suspendPayload?: Readonly<Record<string, unknown>> | undefined
+}
+
+function reviewerStepsOf(round: ReviewRoundRecording): readonly RecordedStep[] {
+  const { startedAt, reviewedAt } = round
+  return Object.entries(round.results).map(([name, result]) => ({
+    name,
+    startedAt,
+    endedAt: result === undefined ? null : (reviewedAt ?? startedAt),
+    ...(result === undefined ? {} : { output: { verdicts: [{ status: result }] } }),
+  }))
+}
+
+function stepsAfterReviewOf(
+  round: ReviewRoundRecording,
+  reviewedAt: Date,
+): readonly RecordedStep[] {
+  const atOnce = { startedAt: reviewedAt, endedAt: reviewedAt }
+  const { codeRabbitStatus, githubChecks, findings, fix, suspendPayload } = round
+  return [
+    { name: 'collect-verdicts', ...atOnce, output: { reviewerStatuses: round.results } },
+    ...(codeRabbitStatus === undefined
+      ? []
+      : [
+          {
+            name: 'wait-for-coderabbit',
+            ...atOnce,
+            output: { coderabbitStatus: codeRabbitStatus },
+          },
+        ]),
+    ...(githubChecks === undefined
+      ? []
+      : [
+          { name: 'wait-for-github-checks', ...atOnce, output: { githubChecks, failedChecks: [] } },
+        ]),
+    ...(findings === undefined
+      ? []
+      : [
+          {
+            name: 'collect-feedback',
+            ...atOnce,
+            output: { findings: Array.from({ length: findings }, () => ({})) },
+          },
+        ]),
+    ...(suspendPayload === undefined
+      ? []
+      : [
+          {
+            name: 'wait-for-responses-approval',
+            startedAt: reviewedAt,
+            endedAt: null,
+            suspendPayload,
+          },
+        ]),
+    ...(fix === undefined
+      ? []
+      : [
+          {
+            name: 'address-feedback',
+            startedAt: reviewedAt,
+            endedAt: fix.endedAt,
+            ...(fix.endedAt === null
+              ? {}
+              : {
+                  output: {
+                    resolutions: Array.from({ length: fix.fixed }, () => ({
+                      outcome: 'addressed',
+                    })),
+                  },
+                }),
+          },
+        ]),
+  ]
+}
+
+function statusOfRound(round: ReviewRoundRecording): RunRecording['status'] {
+  if (round.suspendPayload !== undefined) {
+    return 'suspended'
+  }
+  return round.reviewedAt === null || round.fix?.endedAt === null ? 'running' : 'success'
+}
+
+/** @riviere-role main */
+export function recordReviewRound(database: DatabaseSync, round: ReviewRoundRecording): void {
+  const { startedAt, reviewedAt } = round
   recordRun(database, {
     workflowName: 'review-cycle',
-    runId: `${cycle.runId}-review-${String(cycle.cycleNumber)}`,
-    status: endedAt === null ? 'running' : 'success',
+    runId: `${round.runId}-review-${String(round.round)}`,
+    status: statusOfRound(round),
     startedAt,
-    updatedAt: endedAt ?? startedAt,
-    input: {},
+    updatedAt: round.fix?.endedAt ?? reviewedAt ?? startedAt,
+    input: { cyclesReview: true },
     steps: [
-      ...Object.keys(cycle.results).map((name) => ({ name, startedAt, endedAt: startedAt })),
-      {
-        name: 'collect-verdicts',
-        startedAt,
-        endedAt: startedAt,
-        output: { reviewerStatuses: cycle.results },
-      },
-      {
-        name: 'wait-for-coderabbit',
-        startedAt,
-        endedAt,
-        ...(cycle.codeRabbitStatus === undefined
-          ? {}
-          : { output: { coderabbitStatus: cycle.codeRabbitStatus } }),
-      },
-      ...(cycle.githubChecks === undefined
-        ? []
-        : [
-            {
-              name: 'wait-for-github-checks',
-              startedAt,
-              endedAt,
-              output: { githubChecks: cycle.githubChecks, failedChecks: [] },
-            },
-          ]),
+      ...reviewerStepsOf(round),
+      ...(reviewedAt === null ? [] : stepsAfterReviewOf(round, reviewedAt)),
     ],
   })
 }

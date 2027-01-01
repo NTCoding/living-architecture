@@ -17,7 +17,7 @@ describe('Implementer', () => {
   })
 
   it('asks for the result that the workflow reads', () => {
-    expect(Implementer.singleton().brief()).toContain('"outcome": "<complete or blocked>"')
+    expect(Implementer.singleton().brief()).toContain('"outcome": "complete"')
   })
 
   it('never lets the implementer reject the direction of a person without asking', () => {

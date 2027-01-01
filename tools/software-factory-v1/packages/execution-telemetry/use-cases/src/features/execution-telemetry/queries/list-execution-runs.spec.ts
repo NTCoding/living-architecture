@@ -23,10 +23,4 @@ describe('ListExecutionRuns', () => {
 
     expect(runs.map((run) => run.epicSlug)).toStrictEqual(['software-factory-ux'])
   })
-
-  it('marks every run with a step above the requested budget as anomalous', async () => {
-    const { runs } = await createQuery().execute({ anomalyBudgetSeconds: -1 })
-
-    expect(runs.filter((run) => run.steps.length > 0).every((run) => run.hasAnomaly)).toBe(true)
-  })
 })

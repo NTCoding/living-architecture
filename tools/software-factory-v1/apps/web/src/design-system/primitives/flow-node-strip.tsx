@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 
 /** @riviere-role ui-design-system-primitive */
-export type FlowNodeState = 'completed' | 'active' | 'anomaly' | 'pending'
+export type FlowNodeState = 'completed' | 'active' | 'needs-attention' | 'pending'
 
 /** @riviere-role ui-design-system-primitive */
 export interface FlowNodeItem {
@@ -32,7 +32,7 @@ function renderNodeCircle(cx: string, state: FlowNodeState, label: string): Reac
       </g>
     )
   }
-  if (state === 'anomaly') {
+  if (state === 'needs-attention') {
     return (
       <g key={label}>
         <circle cx={cx} cy={11} r={6} fill="none" stroke="var(--cad-crimson)" strokeWidth={1.5} />
@@ -57,10 +57,14 @@ function getLabelColorClass(state: FlowNodeState): string {
   const colorMap: Readonly<Record<FlowNodeState, string>> = {
     completed: 'text-[var(--cad-teal-ink)] font-semibold',
     active: 'text-[var(--cad-blue-ink)] font-semibold',
-    anomaly: 'text-[var(--cad-crimson-ink)] font-semibold',
+    'needs-attention': 'text-[var(--cad-crimson-ink)] font-semibold',
     pending: 'text-[var(--cad-ink-2)]',
   }
   return colorMap[state]
+}
+
+function isCurrent(state: FlowNodeState): boolean {
+  return state === 'active' || state === 'needs-attention'
 }
 
 /** @riviere-role ui-design-system-primitive */
@@ -68,8 +72,8 @@ export function FlowNodeStrip({ nodes }: Readonly<FlowNodeStripProps>): ReactEle
   const visibleNodes = nodes.slice(0, MOST_NODES)
   const centres = visibleNodes.map((_, index) => centreOfColumn(index, visibleNodes.length))
   const lastActiveIndex = visibleNodes.findLastIndex((node) => node.state !== 'pending')
-  const hasAnomaly = visibleNodes.some((node) => node.state === 'anomaly')
-  const progressStroke = hasAnomaly ? 'var(--cad-crimson)' : 'var(--cad-blue)'
+  const needsAttention = visibleNodes.some((node) => node.state === 'needs-attention')
+  const progressStroke = needsAttention ? 'var(--cad-crimson)' : 'var(--cad-blue)'
 
   return (
     <div className="mb-2">
@@ -101,6 +105,7 @@ export function FlowNodeStrip({ nodes }: Readonly<FlowNodeStripProps>): ReactEle
         {visibleNodes.map((node) => (
           <span
             key={node.label}
+            aria-current={isCurrent(node.state) ? 'step' : undefined}
             className={`flex-1 basis-0 text-center ${getLabelColorClass(node.state)}`}
           >
             {node.label}

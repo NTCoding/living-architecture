@@ -156,7 +156,7 @@ describe('the feedback on a pull request without a run', () => {
     const { started } = await startedOnPullRequest(
       'address-pull-request-feedback',
       { readConversation: async () => conversation({ threads: [reviewThread()] }) },
-      { approvals: true },
+      { fixApproval: true },
     )
 
     expect(started).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
@@ -184,7 +184,7 @@ describe('the feedback on a pull request without a run', () => {
             ],
           }),
       },
-      { approvals: true },
+      { fixApproval: true },
     )
 
     expect(written).toStrictEqual([

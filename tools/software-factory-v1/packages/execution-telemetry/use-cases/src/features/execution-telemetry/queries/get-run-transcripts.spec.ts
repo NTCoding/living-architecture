@@ -12,7 +12,7 @@ describe('GetRunTranscripts', () => {
   it('returns the messages of every agent when no agent is requested', async () => {
     const result = await createQuery().execute({ runId: 'run-409' })
 
-    expect(result.transcripts.messages).toHaveLength(2)
+    expect(result.transcripts.messages).toHaveLength(5)
   })
 
   it('returns only the messages of the requested agent', async () => {

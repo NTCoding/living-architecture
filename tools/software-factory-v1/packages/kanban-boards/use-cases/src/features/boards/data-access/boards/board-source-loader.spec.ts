@@ -37,7 +37,7 @@ const RUN: ExecutionRunSummary = {
   status: 'queued',
   boardColumn: 'queued',
   totalDurationSeconds: 10,
-  hasAnomaly: false,
+  conversations: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-30T09:00:00.000Z',

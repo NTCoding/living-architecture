@@ -14,8 +14,8 @@ import { FollowRun } from './follow-run'
 const planWait = {
   kind: 'waiting',
   waitsFor: 'plan',
-  text: '### 1. Do it',
-  replies: ['approve', 'change'],
+  text: planRequest.text,
+  replies: ['approve', 'answer'],
   seen: false,
 }
 
@@ -218,7 +218,9 @@ describe('FollowRun', () => {
       const around = aroundARun({
         start: waitsForThePlan,
         askPerson: async ({ waitsFor }) =>
-          waitsFor === 'plan' ? { kind: 'approve' } : { kind: 'answer', answer: 'The new one.' },
+          waitsFor === 'plan'
+            ? { kind: 'approve' }
+            : { kind: 'answer', answer: 'The new one.', conversation: null },
         resume: async () => {
           const payload = waits.shift()
           return payload === undefined

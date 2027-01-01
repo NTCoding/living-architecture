@@ -38,7 +38,7 @@ export function createReviewPullRequestCommand(
         observerModel: options.observerModel,
         thinking: options.thinking,
         reviewers: options.reviewers?.split(','),
-        approvals: true,
+        approvals: { plan: false, fixes: true },
         interactive: options.input,
       })
       dependencies.writeTextOutput(dependencies.formatFollowedRun(run))

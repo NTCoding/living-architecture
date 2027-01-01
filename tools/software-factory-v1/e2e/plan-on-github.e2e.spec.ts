@@ -19,7 +19,7 @@ async function capture(name: string): Promise<void> {
 
 beforeAll(async () => {
   await open(`/epics/${EPIC}`)
-  seen.missing = await summaryWith('Put the plan on GitHub')
+  seen.missing = await summaryWith('The agents can’t read this plan yet.')
   await capture('missing')
   await page.getByRole('button', { name: 'Open a pull request' }).click()
   seen.inPullRequest = await summaryWith('pull request #')
@@ -28,7 +28,7 @@ beforeAll(async () => {
   await open(`/epics/${EPIC}`)
   seen.onMain = await summaryWith('The plan is on the main branch')
   await capture('on-main')
-  await page.getByRole('link', { name: 'Build the tickets.' }).click()
+  await page.getByRole('link', { name: 'Go to the tickets' }).click()
   await page.getByText('Queued').first().waitFor()
   seen.board = page.url()
 })
