@@ -47,6 +47,7 @@ const pullRequestUrl = 'https://github.test/pull/600'
 const responses = PersonRequest.fromResponses({
   responses: [proposedResponse({ scopeChange: 'Also renames the port.' })],
   pullRequestUrl,
+  areAboutChecks: false,
 })
 const openResponses = PersonRequest.fromResponses({
   responses: [
@@ -55,6 +56,7 @@ const openResponses = PersonRequest.fromResponses({
     proposedResponse({ action: 'discuss' }),
   ],
   pullRequestUrl,
+  areAboutChecks: false,
 })
 
 describe('PersonRequest', () => {
@@ -201,10 +203,21 @@ describe('PersonRequest', () => {
     expect(responses.text()).toContain('(https://github.test/pull/600)\n\n**Can I do this?**')
   })
 
+  it('says that checks failed when nobody else found something', () => {
+    const aboutChecks = PersonRequest.fromResponses({
+      responses: [proposedResponse()],
+      pullRequestUrl,
+      areAboutChecks: true,
+    })
+
+    expect(aboutChecks.text()).toContain('## Checks on GitHub failed\n')
+  })
+
   it('asks to leave the code alone when no finding needs a fix', () => {
     const rejected = PersonRequest.fromResponses({
       responses: [proposedResponse({ action: 'reject' })],
       pullRequestUrl,
+      areAboutChecks: false,
     })
 
     expect(rejected.text()).toContain('**Can I leave the code as it is?**')

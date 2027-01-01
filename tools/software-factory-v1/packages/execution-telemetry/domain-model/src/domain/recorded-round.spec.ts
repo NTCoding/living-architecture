@@ -31,6 +31,7 @@ function roundWith(recording: Partial<Recording>): RecordedRound {
     steps: [...REVIEW, ...FIX],
     reviews: [],
     findings: 3,
+    failedChecks: undefined,
     fixed: 2,
     ...recording,
   })
@@ -60,11 +61,16 @@ describe('RecordedRound', () => {
     })
 
     it('is about the checks on GitHub when no agent reviews', () => {
-      const stops = roundWith({ startsWith: 'github-checks', findings: 1, fixed: 1 }).stops(1)
+      const round = roundWith({
+        startsWith: 'github-checks',
+        findings: 1,
+        failedChecks: 3,
+        fixed: 1,
+      })
 
-      expect(stops.map((stop) => `${stop.step}: ${stop.label}`)).toStrictEqual([
-        'github-checks: GitHub checks',
-        'fix: Fix',
+      expect(round.stops(1)).toStrictEqual([
+        { step: 'github-checks', label: 'GitHub checks', durationSeconds: 300, findings: 3 },
+        { step: 'fix', label: 'Fix', durationSeconds: 240, fixed: 1 },
       ])
     })
 

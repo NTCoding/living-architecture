@@ -43,6 +43,7 @@ function roundWith(
     steps: [endedStep('code-review')],
     reviews: [],
     findings: undefined,
+    failedChecks: undefined,
     fixed: undefined,
     ...recording,
   })

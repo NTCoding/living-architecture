@@ -33,6 +33,8 @@ interface RoundRecording {
   readonly reviews: readonly RecordedReview[]
   /** How many problems the round found, or undefined until it looked everywhere. */
   readonly findings: number | undefined
+  /** How many checks on GitHub failed, or undefined until they are done. */
+  readonly failedChecks: number | undefined
   /** How many problems the agents solved, or undefined until they are done. */
   readonly fixed: number | undefined
 }
@@ -76,17 +78,18 @@ export class RecordedRound {
 
   /** The stops on the timeline. A round that found nothing has nothing to fix. */
   stops(reviewNumber: number): readonly Stop[] {
-    const { startsWith, steps, findings, fixed } = this.recording
+    const { startsWith, steps, findings, failedChecks, fixed } = this.recording
     if (steps.length === 0) {
       return []
     }
     const fixSteps =
       startsWith === 'comments' ? steps : steps.filter((step) => step.isOneOf(FIX_STEPS))
+    const found = startsWith === 'github-checks' ? failedChecks : findings
     const look: Stop = {
       step: startsWith === 'github-checks' ? 'github-checks' : 'ai-review',
       label: startsWith === 'github-checks' ? 'GitHub checks' : `AI review ${String(reviewNumber)}`,
       durationSeconds: secondsOf(steps.filter((step) => !step.isOneOf(FIX_STEPS))),
-      ...(findings === undefined ? {} : { findings }),
+      ...(found === undefined ? {} : { findings: found }),
     }
     const fix: Stop = {
       step: 'fix',

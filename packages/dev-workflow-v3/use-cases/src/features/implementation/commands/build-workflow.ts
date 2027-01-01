@@ -201,6 +201,9 @@ const personReplySchema = z.discriminatedUnion('kind', [
  */
 const RETRIES_AT_A_REMOTE_CALL = 3
 
+/** Who found the problem when a check on GitHub failed. */
+const GITHUB_CHECKS = 'GitHub checks'
+
 const ROUTINE = { suspendSchema: null, resumeSchema: null, retries: null, scoreWith: null }
 
 /** A step that reads the run state, hands the run state on, and asks for nothing unusual. */
@@ -822,7 +825,7 @@ async function withFailedChecks(
       ...state.findings,
       {
         ...published,
-        reviewer: 'GitHub checks',
+        reviewer: GITHUB_CHECKS,
         source: 'bot',
         file: null,
         line: null,
@@ -970,7 +973,7 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
           case 'nothing':
             return state.responses.length === 0
               ? state
-              : await behaviour.suspend(PersonRequest.fromResponses(state).toJSON())
+              : await behaviour.suspend(requestFor(state, state.responses).toJSON())
           case 'waits':
             return await behaviour.suspend(heard.request.toJSON())
           case 'settled':
@@ -1128,6 +1131,14 @@ function itemsToPlan(state: ReviewState): ReviewState['findings'] {
   return state.findings.filter((item) => item.agreed === null)
 }
 
+function requestFor(
+  { findings, pullRequestUrl }: ReviewState,
+  responses: readonly unknown[],
+): PersonRequest {
+  const areAboutChecks = findings.every(({ reviewer }) => reviewer === GITHUB_CHECKS)
+  return PersonRequest.fromResponses({ responses, pullRequestUrl, areAboutChecks })
+}
+
 /** Carries on with the approved responses, or plans them again and asks again. */
 async function decideOnResponses(
   input: BuildWorkflowInput,
@@ -1146,11 +1157,7 @@ async function decideOnResponses(
   if (planned.kind === 'waiting') {
     return await behaviour.suspend(waitAgain(planned.request, heard, { responses: shown }))
   }
-  return await behaviour.suspend(
-    PersonRequest.fromResponses({ ...state, responses: planned.responses })
-      .after(request, {})
-      .toJSON(),
-  )
+  return await behaviour.suspend(requestFor(state, planned.responses).after(request, {}).toJSON())
 }
 
 function fixesOf(state: ReviewState): readonly unknown[] {

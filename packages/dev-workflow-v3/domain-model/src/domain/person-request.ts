@@ -165,6 +165,8 @@ export class PersonRequest {
     readonly responses: readonly unknown[]
     /** Where the person can read everything that the reviewers wrote. */
     readonly pullRequestUrl: string
+    /** Whether only the checks on GitHub found something. */
+    readonly areAboutChecks: boolean
   }): PersonRequest {
     const responses = FeedbackResponses.parse(proposed.responses)
     const undecided = undecidedIn(responses)
@@ -175,10 +177,9 @@ export class PersonRequest {
         {
           kind: 'approval',
           raisedBy: 'implementer',
-          title:
-            responses.all().length === 1
-              ? 'The review has 1 finding'
-              : `The review has ${String(responses.all().length)} findings`,
+          title: proposed.areAboutChecks
+            ? 'Checks on GitHub failed'
+            : titleOfReview(responses.all().length),
           context: [
             responses.text(),
             `[Read the findings on the pull request](${proposed.pullRequestUrl})`,
@@ -382,6 +383,10 @@ export class PersonRequest {
       conversations: this.raised.map((each) => change(each).toJSON()),
     })
   }
+}
+
+function titleOfReview(findings: number): string {
+  return findings === 1 ? 'The review has 1 finding' : `The review has ${String(findings)} findings`
 }
 
 /** The numbers of the responses that the person has to decide about, or null without any. */

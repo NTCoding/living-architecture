@@ -14,6 +14,7 @@ import type {
 const VERDICTS_STEP = 'collect-verdicts'
 const PUBLISH_STEP = 'publish-review-findings'
 const FEEDBACK_STEP = 'collect-feedback'
+const CHECKS_STEP = 'wait-for-github-checks'
 const FIX_STEP = 'address-feedback'
 const STEPS_OF_NO_ROUND = ['review-cycle', 'report-feedback']
 const REVIEWER_STEPS = [
@@ -32,6 +33,7 @@ const unfinishedReviewSchema = z.object({ unfinished: z.object({ reason: z.strin
 const codeRabbitSchema = z.object({ coderabbitStatus: z.string().min(1) })
 const reviewScopeSchema = z.object({ cyclesReview: z.boolean() })
 const findingsSchema = z.object({ findings: z.array(z.unknown()) })
+const failedChecksSchema = z.object({ failedChecks: z.array(z.unknown()) })
 const resolutionsSchema = z.object({ resolutions: z.array(z.object({ outcome: z.string() })) })
 
 type RoundStart = Parameters<typeof RecordedRound.fromRecording>[0]['startsWith']
@@ -82,6 +84,7 @@ export class ReviewRoundRecordings {
       ...REVIEWER_STEPS,
       VERDICTS_STEP,
       round.findingsStep,
+      CHECKS_STEP,
       FIX_STEP,
     ])
     return RecordedRound.fromRecording({
@@ -100,6 +103,8 @@ export class ReviewRoundRecordings {
         ),
       reviews: reviewsIn(outputs),
       findings: findingsSchema.safeParse(outputOf(outputs, round.findingsStep)).data?.findings
+        .length,
+      failedChecks: failedChecksSchema.safeParse(outputOf(outputs, CHECKS_STEP)).data?.failedChecks
         .length,
       fixed: resolutionsSchema
         .safeParse(outputOf(outputs, FIX_STEP))

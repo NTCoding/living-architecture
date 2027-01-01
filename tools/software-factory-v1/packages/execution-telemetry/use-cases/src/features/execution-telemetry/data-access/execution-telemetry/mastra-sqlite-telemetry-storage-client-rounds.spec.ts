@@ -114,12 +114,19 @@ describe('the review rounds in the summary of a run', () => {
   })
 
   it('are about the checks on GitHub when the cycle has no review', async () => {
+    const failedChecks = ['main', 'knip'].map((name) => ({ name, url: '' }))
+    const looked = { status: 'success', output: { githubChecks: null, failedChecks } }
     const summary = await summaryOf(
-      [runningWith({}), reviewCycle(4, { input: { cyclesReview: false } })],
+      [
+        runningWith({}),
+        reviewCycle(4, { input: { cyclesReview: false }, 'wait-for-github-checks': looked }),
+      ],
       [minuteOf(`${RUN.runId}-review-4`, 'wait-for-github-checks', 10)],
     )
 
-    expect(summary?.steps.map((step) => step.label)).toStrictEqual(['GitHub checks'])
+    expect(summary?.steps.map((step) => [step.label, step.findings])).toStrictEqual([
+      ['GitHub checks', 2],
+    ])
   })
 
   it('go on with the later runs on the pull request', async () => {
