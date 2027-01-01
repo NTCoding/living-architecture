@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 import type { ToolsInput } from '@mastra/core/agent'
 import { RequestContext } from '@mastra/core/request-context'
+import { LocalSandbox } from '@mastra/core/workspace'
 import { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
 import {
@@ -20,11 +21,15 @@ import {
   UnroutedModelId,
 } from './create-agent'
 import type { AgentRequest } from './create-agent'
+import type { WorkspaceRules } from './create-workspace'
 import { createAskUserTool } from './ask-user-tool'
 
 const memory = new Memory({ storage: new LibSQLStore({ id: 'spec', url: ':memory:' }) })
 const tools: ToolsInput = { 'ask-user': createAskUserTool() }
-const refusalOf = () => null
+const workspaceRules: WorkspaceRules = {
+  refusalOf: () => null,
+  createSandbox: ({ workspacePath }) => new LocalSandbox({ workingDirectory: workspacePath }),
+}
 const AGENT_NAMES = [
   'planner',
   'implementer',
@@ -42,7 +47,7 @@ function aRequest(overrides?: Partial<AgentRequest>): AgentRequest {
     workspacePath: null,
     threadId: 'issue-501-implementer',
     useTools: false,
-    workspaceWritable: false,
+    workspaceAccess: 'read',
     ...overrides,
   }
 }
@@ -53,7 +58,7 @@ afterEach(() => {
 
 describe('createAgents', () => {
   it('registers one agent per given name', () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
 
     expect(Object.keys(agents).sort((first, second) => first.localeCompare(second))).toStrictEqual(
       [...AGENT_NAMES].sort((first, second) => first.localeCompare(second)),
@@ -64,13 +69,13 @@ describe('createAgents', () => {
 
 describe('agentFrom', () => {
   it('resolves a registered agent name', () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: ['implementer'] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: ['implementer'] })
 
     expect(agentFrom(agents, 'implementer').name).toBe('implementer')
   })
 
   it('rejects a name no registry carries', () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: ['implementer'] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: ['implementer'] })
 
     expect(() => agentFrom(agents, 'not-registered')).toThrow(UnregisteredAgent)
   })
@@ -80,7 +85,7 @@ describe('agentRequestContextOf', () => {
   it('carries every request value the registered agents resolve their config from', () => {
     const worktree = mkdtempSync(join(tmpdir(), 'factory-agent-'))
     const context = agentRequestContextOf(
-      aRequest({ workspacePath: worktree, useTools: true, workspaceWritable: true }),
+      aRequest({ workspacePath: worktree, useTools: true, workspaceAccess: 'write' }),
     )
 
     expect(context.get('model')).toBe('zai/glm-5.3-flash')
@@ -98,7 +103,7 @@ describe('agentRequestContextOf', () => {
 
 describe('registered agents', () => {
   it('resolves the request instructions from the context', () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
 
     const instructions = agents['implementer']?.getInstructions({
       requestContext: agentRequestContextOf(aRequest({ instructions: 'carry the issue' })),
@@ -108,7 +113,7 @@ describe('registered agents', () => {
   })
 
   it('throws when the context carries no instructions', () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
 
     expect(() =>
       agents['implementer']?.getInstructions({ requestContext: new RequestContext() }),
@@ -116,7 +121,7 @@ describe('registered agents', () => {
   })
 
   it('exposes the ask-user tool only when tools are on', async () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
     const reviewer = agentFrom(agents, 'code-review')
 
     const withTools = await reviewer.getToolsForExecution({
@@ -131,7 +136,7 @@ describe('registered agents', () => {
   })
 
   it('throws when the context carries no useTools flag', async () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
     const reviewer = agentFrom(agents, 'code-review')
 
     await expect(
@@ -139,26 +144,41 @@ describe('registered agents', () => {
     ).rejects.toThrow('carries no usable value for "useTools"')
   })
 
-  it('builds a workspace over the request worktree and none without one', async () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+  it('gives an agent a workspace when the request has a worktree', async () => {
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
     const worktree = mkdtempSync(join(tmpdir(), 'factory-agent-'))
-    const implementer = agentFrom(agents, 'implementer')
 
-    const withWorkspace = await implementer.getWorkspace({
+    const workspace = await agentFrom(agents, 'implementer').getWorkspace({
       requestContext: agentRequestContextOf(
-        aRequest({ workspacePath: worktree, workspaceWritable: true }),
+        aRequest({ workspacePath: worktree, workspaceAccess: 'write' }),
       ),
     })
-    const withoutWorkspace = await implementer.getWorkspace({
+
+    expect(workspace).toBeDefined()
+  })
+
+  it('throws when the context does not say what the agent may do', async () => {
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
+    const requestContext = agentRequestContextOf(aRequest({ workspacePath: '/worktree' }))
+    requestContext.set('workspaceAccess', 'everything')
+
+    await expect(agentFrom(agents, 'implementer').getWorkspace({ requestContext })).rejects.toThrow(
+      'carries no usable value for "workspaceAccess"',
+    )
+  })
+
+  it('gives an agent no workspace when the request has no worktree', async () => {
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
+
+    const workspace = await agentFrom(agents, 'implementer').getWorkspace({
       requestContext: agentRequestContextOf(aRequest()),
     })
 
-    expect(withoutWorkspace).toBeUndefined()
-    expect(withWorkspace).toBeDefined()
+    expect(workspace).toBeUndefined()
   })
 
   it('throws when the context workspace path is neither null nor a string', async () => {
-    const agents = createAgents({ memory, tools, refusalOf, agentNames: [...AGENT_NAMES] })
+    const agents = createAgents({ memory, tools, workspaceRules, agentNames: [...AGENT_NAMES] })
     const implementer = agentFrom(agents, 'implementer')
 
     await expect(

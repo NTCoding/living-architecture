@@ -6,7 +6,8 @@ import { z } from 'zod'
 
 const execFileAsync = promisify(execFile)
 
-const LARGEST_OUTPUT_IN_BYTES = 10 * 1024 * 1024
+/** The diff of a large pull request has to fit, because the factory decides afterwards how to show it. */
+const LARGEST_OUTPUT_IN_BYTES = 256 * 1024 * 1024
 
 const LINES_TO_SHOW = 40
 

@@ -4,7 +4,7 @@ import { CannotStartFromHere, StartingPoint } from './starting-point'
 const fresh = {
   defaultBranch: 'main',
   checkout: { clean: true, fromDefault: { ahead: 0, behind: 0 } },
-  target: { branch: 'issue-455-guard', fromDefault: null, checkedOutAt: null },
+  target: { branch: 'issue-455-guard', fromDefault: null, checkedOutAt: null, isUnused: false },
 }
 
 function withCheckout(checkout: Readonly<Record<string, unknown>>): StartingPoint {
@@ -21,6 +21,14 @@ describe('StartingPoint', () => {
   it.each([
     ['a branch that does not exist', StartingPoint.parse(fresh)],
     ['an unused branch', withTarget({ fromDefault: { ahead: 0, behind: 0 } })],
+    [
+      'the unused branch of a try that stopped early',
+      withTarget({
+        fromDefault: { ahead: 0, behind: 1 },
+        checkedOutAt: '/worktrees/issue-455-guard',
+        isUnused: true,
+      }),
+    ],
     ['a checkout with uncommitted changes', withCheckout({ clean: false })],
     ['a checkout with commits of its own', withCheckout(ownCommits)],
   ])('accepts %s', (_label, point) => {

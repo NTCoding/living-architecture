@@ -49,19 +49,24 @@ describe('AddressFeedback', () => {
       return committedWork
     }).execute(work)
 
-    expect(compared).toStrictEqual([{ worktreePath: '/worktrees/issue-455', from: 'aaa111' }])
+    expect(compared.at(-1)).toStrictEqual({
+      worktreePath: '/worktrees/issue-455',
+      from: 'aaa111',
+    })
   })
 
   it.each([
     [
+      'a finding on a line',
       feedbackItem(),
       '- comment 501 src/order.ts:12 [code-review] SD-005 A domain decision sits in the adapter.',
     ],
     [
+      'the words of a person about the pull request',
       feedbackItem({ source: 'person', reviewer: 'octocat', rule: null, file: null, line: null }),
       '- comment 501 the pull request [octocat, a person] no rule A domain decision sits in the adapter.',
     ],
-  ])('shows the implementer an item %#', async (item, expected) => {
+  ])('shows the implementer %s', async (_what, item, expected) => {
     expect((await askedWith({ items: [item] }))?.prompt).toContain(expected)
   })
 
@@ -94,13 +99,29 @@ describe('AddressFeedback', () => {
 
   it.each([
     [
-      { question: 'Which port?', words: 'The existing one.' },
+      { question: 'Which port?', words: 'The existing one.', earlierWords: [] },
       'You asked: Which port?\nThe person answered: The existing one.',
     ],
-    [{ question: null, words: 'The existing one.' }, '\nThe person answered: The existing one.'],
-    [{ question: null, words: null }, 'Carry on from it.'],
+    [
+      { question: null, words: 'The existing one.', earlierWords: [] },
+      '\nThe person answered: The existing one.',
+    ],
+    [
+      { question: null, words: null, earlierWords: [] },
+      'You stopped before you finished. Carry on.',
+    ],
   ])('passes on the reply %j', async (answer, expected) => {
     expect((await askedWith({ answer }))?.prompt).toContain(expected)
+  })
+
+  it('reminds the implementer of everything that the person said before', async () => {
+    const answer = { question: null, words: null, earlierWords: ['Use the port.'] }
+
+    expect((await askedWith({ answer }))?.prompt).toContain('<person>\nUse the port.\n</person>')
+  })
+
+  it('points the implementer at work from an earlier try', async () => {
+    expect((await askedWith({}))?.prompt).toContain('work from an earlier try')
   })
 
   it('waits when the implementer waits', async () => {
@@ -115,6 +136,25 @@ describe('AddressFeedback', () => {
     await new AddressFeedback(runAgent, committed).execute(work)
 
     expect(asked[1]?.prompt).toContain('These findings have no response: 501.')
+  })
+
+  it('asks for the commit when the implementer claims a fix without one', async () => {
+    const { runAgent, asked } = agentThatAnswers({ resolutions: [resolution] })
+    const nothingCommitted = async () => ({ ...committedWork, hasCommit: false })
+
+    await new AddressFeedback(runAgent, nothingCommitted).execute(work)
+
+    expect(asked[1]?.prompt).toContain('The branch has no commit of yours yet.')
+  })
+
+  it('needs no commit when the implementer changed nothing', async () => {
+    const rejected = { ...resolution, outcome: 'not-addressed' }
+    const { runAgent } = agentThatAnswers({ resolutions: [rejected] })
+    const nothingCommitted = async () => ({ ...committedWork, hasCommit: false })
+
+    expect(await new AddressFeedback(runAgent, nothingCommitted).execute(work)).toStrictEqual({
+      outcome: { kind: 'committed', resolutions: [rejected] },
+    })
   })
 
   it('waits for the person when the change is never committed', async () => {

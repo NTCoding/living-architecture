@@ -32,7 +32,7 @@ export function threadNode(overrides: Overrides = {}): Overrides {
     isOutdated: false,
     path: 'src/order.ts',
     line: 12,
-    comments: { nodes: [commentNode()], pageInfo: { hasNextPage: false } },
+    comments: { totalCount: 1, nodes: [commentNode()] },
     ...overrides,
   }
 }

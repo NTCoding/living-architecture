@@ -84,6 +84,12 @@ describe('ProposeResponses', () => {
     )
   })
 
+  it('reminds the implementer that it did not plan the responses', async () => {
+    expect(await promptFor({ revision: { responses: [], words: [] } })).toContain(
+      'You started before, but you did not plan the responses.',
+    )
+  })
+
   it('waits when the implementer waits', async () => {
     expect(await new ProposeResponses(agentThatWaits).execute(work)).toStrictEqual(waitingForAnswer)
   })

@@ -31,6 +31,15 @@ describe('formatWaitingRuns', () => {
     expect(formatWaitingRuns({ runs: [{ ...run, waitsFor }] }).text).toContain(explanation)
   })
 
+  it('shows how to continue a run whose process is gone', () => {
+    expect(formatWaitingRuns({ runs: [{ ...run, status: 'stopped', waitsFor: null }] }).text).toBe(
+      [
+        'issue-600-2 stopped before it finished, because its process is gone. It started at 2026-10-18T10:00:00.000Z.',
+        '  Continue it:  pnpm factory resume 600',
+      ].join('\n'),
+    )
+  })
+
   it('admits that it cannot continue a run of an older version', () => {
     expect(formatWaitingRuns({ runs: [{ ...run, waitsFor: null }] }).text).toBe(
       "issue-600-2 waits for something that this version of the factory can't continue. It started at 2026-10-18T10:00:00.000Z.",

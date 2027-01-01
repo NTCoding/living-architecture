@@ -1,5 +1,6 @@
 import {
   FeedbackResponses,
+  PullRequestFeedback,
   ScopeAmendment,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { FeedbackResponse } from '@living-architecture/dev-workflow-v3-domain-model'
@@ -23,6 +24,7 @@ export interface RecordApprovedResponsesResult {
 }
 
 type PullRequestWrites = {
+  readonly readConversation: (pullRequestNumber: number) => Promise<unknown>
   readonly replyToReviewComment: ReplyToReviewComment
   readonly commentOnPullRequest: CommentOnPullRequest
   readonly resolveReviewThread: (request: { readonly threadId: string }) => Promise<void>
@@ -35,7 +37,8 @@ type PullRequestWrites = {
 
 /**
  * Writes down on GitHub what the person approved, before any code changes. A rejection is
- * finished here. A fix stays open until its change is pushed.
+ * finished here. A fix stays open until its change is pushed. It writes everything once, because an
+ * earlier try that lost its process can have written a part of it.
  *
  * @riviere-role command-use-case
  */
@@ -44,10 +47,7 @@ export class RecordApprovedResponses {
 
   async execute(input: RecordApprovedResponsesInput): Promise<RecordApprovedResponsesResult> {
     const approved = FeedbackResponses.parse(input.responses)
-    for (const item of input.items) {
-      const response = approved.responseTo(item.commentId)
-      if (response !== null) await this.record(input, item, response)
-    }
+    if (approved.all().length > 0) await this.recordAll(input, approved)
     return {
       itemsToAddress: input.items.filter(
         (item) => approved.responseTo(item.commentId)?.action() !== 'reject',
@@ -56,29 +56,37 @@ export class RecordApprovedResponses {
     }
   }
 
+  private async recordAll(
+    input: RecordApprovedResponsesInput,
+    approved: FeedbackResponses,
+  ): Promise<void> {
+    const before = PullRequestFeedback.parse(
+      await this.pullRequest.readConversation(input.pullRequestNumber),
+    )
+    for (const item of input.items) {
+      const response = approved.responseTo(item.commentId)
+      if (response !== null) await this.record(input, item, response, before)
+    }
+  }
+
   private async record(
     input: RecordApprovedResponsesInput,
     item: CollectedFeedbackItem,
     response: FeedbackResponse,
+    before: PullRequestFeedback,
   ): Promise<void> {
     const { pullRequestNumber, cycleNumber } = input
     const body = response.approvedReply(cycleNumber)
     if (item.inThread) {
-      await this.pullRequest.replyToReviewComment({
-        pullRequestNumber,
-        commentId: item.commentId,
-        body,
-      })
+      const { commentId } = item
+      if (!before.hasPostedReply({ commentId, body })) {
+        await this.pullRequest.replyToReviewComment({ pullRequestNumber, commentId, body })
+      }
     } else {
-      // The link marks the request as answered, so only a rejection repeats it here.
-      const about =
-        response.action() === 'reject' && item.url !== ''
-          ? `In reply to: ${item.url}`
-          : `About: ${item.headline}`
-      await this.pullRequest.commentOnPullRequest({
-        pullRequestNumber,
-        body: `${body}\n\n${about}`,
-      })
+      const comment = `${body}\n\n${referenceTo(item, response)}`
+      if (before.postedComment(comment) === null) {
+        await this.pullRequest.commentOnPullRequest({ pullRequestNumber, body: comment })
+      }
     }
     if (response.action() === 'reject' && item.threadId !== null) {
       await this.pullRequest.resolveReviewThread({ threadId: item.threadId })
@@ -97,4 +105,11 @@ export class RecordApprovedResponses {
     }
     return body
   }
+}
+
+/** The link marks the request as answered, so only a rejection has it. */
+function referenceTo(item: CollectedFeedbackItem, response: FeedbackResponse): string {
+  return response.action() === 'reject' && item.url !== ''
+    ? `In reply to: ${item.url}`
+    : `About: ${item.headline}`
 }

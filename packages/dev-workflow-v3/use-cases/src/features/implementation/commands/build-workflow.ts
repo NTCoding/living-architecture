@@ -74,6 +74,12 @@ const cycleVerdictSchema = z.object({
   findings: z.array(reviewedFindingSchema),
 })
 
+const unfinishedReviewSchema = z.object({
+  reviewer: z.string(),
+  reason: z.string(),
+  changedWorktree: z.boolean(),
+})
+
 const thinkingSchema = z.string().transform((level) => ThinkingLevel.parse(level).value())
 
 const linkedIssueSchema = z.object({
@@ -130,10 +136,16 @@ const reviewStateSchema = z.object({
   pullRequestUrl: z.string().default(''),
   worktreePath: z.string().default(''),
   branch: z.string().default(''),
+  /** Whether an outsider wrote the change, so nobody may follow an instruction in it. */
+  isFromFork: z.boolean().default(false),
+  /** The commit where the branch left the branch that it merges into. */
+  mergeBase: z.string().default(''),
   cycleNumber: z.number().int().positive().default(1),
   feedbackCycleNumber: z.number().int().positive().default(1),
   reviewerStatuses: z.record(z.string(), z.string()).default({}),
   cycleVerdicts: z.array(cycleVerdictSchema).default([]),
+  /** The reviewers that stopped without a verdict in this cycle. */
+  unfinishedReviews: z.array(unfinishedReviewSchema).default([]),
   found: z.array(foundByReviewerSchema).default([]),
   findings: z.array(feedbackItemSchema).default([]),
   /** The responses that a person approved in this cycle. */
@@ -144,7 +156,11 @@ const reviewStateSchema = z.object({
   reviewedSha: z.string().default(''),
   changedFiles: z.array(z.string()).default([]),
   approved: z.boolean().default(false),
-  coderabbitStatus: z.enum(['reviewed', 'rate-limited', 'not-reviewed']).default('not-reviewed'),
+  coderabbitStatus: z
+    .enum(['reviewed', 'rate-limited', 'skipped', 'not-reviewed'])
+    .default('not-reviewed'),
+  /** Why CodeRabbit didn't review, in its own words, or null when it gave no reason. */
+  coderabbitReason: z.string().nullable().default(null),
   limitReached: z.boolean().default(false),
   openThreads: z.array(z.string()).default([]),
   changesRequestedBy: z.array(z.string()).default([]),
@@ -155,6 +171,7 @@ const reviewOutcomeSchema = z.object({
   state: reviewStateSchema,
   verdicts: z.array(cycleVerdictSchema),
   findings: z.array(reviewedFindingSchema),
+  unfinished: unfinishedReviewSchema.nullable(),
 })
 
 const reviewOutcomesSchema = z.object({
@@ -180,8 +197,9 @@ const personReplySchema = z.discriminatedUnion('kind', [
 ])
 
 /**
- * A step that makes one call to GitHub or git may be tried again: the call is flaky, not the work.
- * A step that makes many of them cannot, because a second try would post everything twice.
+ * A step that makes one call to GitHub, git or a model that only reads may be tried again: the
+ * call is flaky, not the work. A step that posts more than once cannot, because a second try would
+ * post everything twice.
  */
 const RETRIES_AT_A_REMOTE_CALL = 3
 
@@ -239,6 +257,12 @@ export interface BuildWorkflowInput {
     readonly worktreePath: string
     readonly branch: string
   }) => Promise<void>
+  /** Rejects when the branch on GitHub doesn't contain the commit. */
+  readonly requireCommitOnGithub: (request: {
+    readonly worktreePath: string
+    readonly branch: string
+    readonly commitSha: string
+  }) => Promise<void>
   readonly openPullRequest: (request: OpenPullRequestInput) => Promise<OpenPullRequestResult>
   readonly commentOnIssue: (request: {
     readonly issueNumber: number
@@ -255,6 +279,12 @@ export interface BuildWorkflowInput {
   readonly answerFeedback: (request: AnswerFeedbackInput) => Promise<AnswerFeedbackResult>
   readonly startReview: (request: StartReviewInput) => Promise<StartReviewResult>
   readonly reportReview: (request: ReportReviewInput) => Promise<ReportReviewResult>
+  /** Finds where the branch left its base branch. Null stands for the default branch. */
+  readonly findMergeBase: (request: {
+    readonly worktreePath: string
+    readonly commitSha: string
+    readonly baseBranch: string | null
+  }) => Promise<string>
   readonly readPullRequestDiff: (
     request: ReadPullRequestDiffInput,
   ) => Promise<ReadPullRequestDiffResult>
@@ -401,12 +431,13 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
         const state = runStateSchema.parse(behaviour.data)
         const heard = heardFrom(behaviour)
         if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
-        const revision =
-          heard.kind === 'nothing'
-            ? null
-            : { plan: 'You did not finish a plan yet.', words: wordsOf(heard) }
-        const { outcome: plan } = await input.draftPlan(planInputOf(state, revision))
-        if (plan.kind === 'waiting') return await behaviour.suspend(plan.request)
+        const words = wordsOf(heard)
+        const { outcome: plan } = await input.draftPlan(
+          planInputOf(state, heard.kind === 'nothing' ? null : { plan: null, words }),
+        )
+        if (plan.kind === 'waiting') {
+          return await behaviour.suspend(remembering(plan.request, { words }))
+        }
         return {
           ...state,
           planItems: plan.items,
@@ -459,17 +490,18 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
           worktreePath: state.worktreePath,
           issueNumber: state.issueNumber,
           plan: state.planMarkdown,
-          answer: heard.kind === 'reply' ? answerOf(heard) : clarificationOf(state),
+          answer:
+            heard.kind === 'reply' ? answerOf(heard, clarifiedIn(state)) : clarificationOf(state),
         })
+        const words = wordsOf(heard)
         if (implementation.kind === 'waiting') {
-          return await behaviour.suspend(implementation.request)
+          return await behaviour.suspend(remembering(implementation.request, { words }))
         }
         return {
           ...state,
           commitSha: implementation.commitSha,
           changedFiles: implementation.changedFiles,
-          decisions:
-            heard.kind === 'reply' ? [...state.decisions, ...wordsOf(heard)] : state.decisions,
+          decisions: [...state.decisions, ...words],
         }
       },
     },
@@ -480,12 +512,14 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       run: async ({ data }) => {
         const state = runStateSchema.parse(data)
         await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
+        await input.requireCommitOnGithub(state)
         return state
       },
     },
     {
       id: 'draft-pull-request',
       ...OVER_THE_RUN,
+      retries: RETRIES_AT_A_REMOTE_CALL,
       scoreWith: scorePullRequest,
       run: async ({ data }) => {
         const state = runStateSchema.parse(data)
@@ -523,6 +557,7 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
       inputSchema: runStateSchema,
       outputSchema: reviewStateSchema,
       ...ROUTINE,
+      retries: RETRIES_AT_A_REMOTE_CALL,
       run: async ({ data }) => {
         const state = runStateSchema.parse(data)
         const run = RunId.fromAttempt('issue', state.issueNumber, state.attempt)
@@ -533,6 +568,11 @@ function startImplementationSteps(input: BuildWorkflowInput): readonly WorkflowS
           linkedIssues: [
             { number: state.issueNumber, title: state.issueTitle, body: state.issueBody },
           ],
+          mergeBase: await input.findMergeBase({
+            worktreePath: state.worktreePath,
+            commitSha: state.commitSha,
+            baseBranch: null,
+          }),
           decisions: state.approvals
             ? state.decisions
             : [`The plan that nobody approved:\n${state.planMarkdown}`, ...state.decisions],
@@ -625,11 +665,12 @@ async function decideOnPlan(
       decisions: [...state.decisions, ...wordsOf(heard)],
     }
   }
-  const words = [...request.earlierWords(), ...wordsOf(heard)]
-  const { outcome: plan } = await input.draftPlan(
-    planInputOf(state, { plan: request.plan() ?? state.planMarkdown, words }),
-  )
-  if (plan.kind === 'waiting') return await behaviour.suspend(plan.request)
+  const words = wordsOf(heard)
+  const shown = request.plan()
+  const { outcome: plan } = await input.draftPlan(planInputOf(state, { plan: shown, words }))
+  if (plan.kind === 'waiting') {
+    return await behaviour.suspend(remembering(plan.request, { plan: shown, words }))
+  }
   const revised = {
     ...state,
     planMarkdown: plan.markdown,
@@ -667,11 +708,12 @@ function reviewSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition
           cycleNumber: state.cycleNumber,
           statuses: state.reviewerStatuses,
           verdicts: state.cycleVerdicts,
+          unfinished: state.unfinishedReviews.map(({ reviewer }) => reviewer),
         })
         return {
           ...state,
           reviewerStatuses: closed.statuses,
-          approved: state.found.length === 0,
+          approved: state.found.length === 0 && state.unfinishedReviews.length === 0,
           limitReached: closed.limitReached,
         }
       },
@@ -686,6 +728,7 @@ function reviewSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition
           cycleNumber: state.cycleNumber,
           findings: state.found,
         })
+        requireUsableReviews(state)
         return {
           ...state,
           found: [],
@@ -702,26 +745,57 @@ function reviewSteps(input: BuildWorkflowInput): readonly WorkflowStepDefinition
   ]
 }
 
+/** One reviewer that stopped can review again in the next cycle. Without any verdict nobody can. */
+function requireUsableReviews(state: ReviewState): void {
+  const nobodyFinished = Object.values(state.reviewerStatuses).every(
+    (status) => status === DID_NOT_FINISH,
+  )
+  const stopping = state.unfinishedReviews.filter(
+    ({ changedWorktree }) => changedWorktree || nobodyFinished,
+  )
+  if (stopping.length === 0) return
+  throw new RunFailed(
+    stopping
+      .map(({ reviewer, reason }) => `The ${reviewer} did not finish its review. ${reason}`)
+      .join('\n'),
+  )
+}
+
 function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
   return {
     id: 'wait-for-coderabbit',
     ...OVER_THE_REVIEW,
-    run: async ({ data }) => {
-      const state = reviewStateSchema.parse(data)
+    ...WAITING_FOR_A_PERSON,
+    run: async (behaviour) => {
+      const state = reviewStateSchema.parse(behaviour.data)
+      const heard = heardFrom(behaviour)
+      if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
+      const words = wordsOf(heard)
+      if (words.length > 0) {
+        return {
+          ...state,
+          coderabbitStatus: 'not-reviewed',
+          coderabbitReason: null,
+          decisions: [...state.decisions, ...words],
+        }
+      }
       const review = await input.waitForCodeRabbit({
         pullRequestNumber: state.pullRequestNumber,
         commitSha: state.commitSha,
       })
       if (review.status === 'not-reviewed') {
-        await input.commentOnPullRequest({
-          pullRequestNumber: state.pullRequestNumber,
-          body: '[dev-workflow-v3] @coderabbitai please review this pull request.',
-        })
+        return await behaviour.suspend(
+          PersonRequest.parse({
+            kind: 'stopped',
+            reason: `CodeRabbit did not review the commit ${state.commitSha} of ${state.pullRequestUrl} in half an hour. Continue to wait for it again. Answer with any words to go on without its review.`,
+          }).toJSON(),
+        )
       }
       return {
         ...state,
         approved: state.approved && review.approves,
         coderabbitStatus: review.status,
+        coderabbitReason: review.reason,
       }
     },
   }
@@ -752,9 +826,13 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
         const heard = heardFrom(behaviour)
         if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
         if (!state.approvals || itemsToPlan(state).length === 0) return state
-        const revision = heard.kind === 'nothing' ? null : { responses: [], words: wordsOf(heard) }
-        const { outcome: planned } = await input.proposeResponses(proposalInputOf(state, revision))
-        if (planned.kind === 'waiting') return await behaviour.suspend(planned.request)
+        const words = wordsOf(heard)
+        const { outcome: planned } = await input.proposeResponses(
+          proposalInputOf(state, heard.kind === 'nothing' ? null : { responses: [], words }),
+        )
+        if (planned.kind === 'waiting') {
+          return await behaviour.suspend(remembering(planned.request, { words }))
+        }
         return { ...state, responses: planned.responses }
       },
     },
@@ -813,14 +891,16 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
           items: state.findings,
           approvedResponses: state.approvals ? fixesOf(state) : null,
           baseSha: state.commitSha,
-          answer: heard.kind === 'reply' ? answerOf(heard) : null,
+          answer: heard.kind === 'reply' ? answerOf(heard, []) : null,
         })
-        if (feedback.kind === 'waiting') return await behaviour.suspend(feedback.request)
+        const words = wordsOf(heard)
+        if (feedback.kind === 'waiting') {
+          return await behaviour.suspend(remembering(feedback.request, { words }))
+        }
         return {
           ...state,
           resolutions: feedback.resolutions,
-          decisions:
-            heard.kind === 'reply' ? [...state.decisions, ...wordsOf(heard)] : state.decisions,
+          decisions: [...state.decisions, ...words],
         }
       },
     },
@@ -837,7 +917,9 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
         if (!committed.clean) {
           throw new RunFailed(`The worktree still has changes: ${committed.status}`)
         }
-        await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
+        if (committed.hasCommit) {
+          await input.pushBranch({ worktreePath: state.worktreePath, branch: state.branch })
+        }
         return {
           ...state,
           reviewedSha: state.commitSha,
@@ -853,8 +935,10 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
       inputSchema: reviewStateSchema,
       outputSchema: z.array(answerTaskSchema).nonempty(),
       ...ROUTINE,
+      retries: RETRIES_AT_A_REMOTE_CALL,
       run: async ({ data }) => {
         const state = reviewStateSchema.parse(data)
+        await input.requireCommitOnGithub(state)
         const answers = state.findings.flatMap((item) =>
           state.resolutions
             .filter((resolution) => resolution.commentId === item.commentId)
@@ -944,12 +1028,14 @@ async function decideOnResponses(
   if (heard.reply.kind() === 'approve') {
     return { ...state, responses: request.responses().toJSON() }
   }
-  const words = [...request.earlierWords(), ...wordsOf(heard)]
+  const words = wordsOf(heard)
   const shown = request.responses().toJSON()
   const { outcome: planned } = await input.proposeResponses(
-    proposalInputOf(state, { responses: shown.length === 0 ? state.responses : shown, words }),
+    proposalInputOf(state, { responses: shown, words }),
   )
-  if (planned.kind === 'waiting') return await behaviour.suspend(planned.request)
+  if (planned.kind === 'waiting') {
+    return await behaviour.suspend(remembering(planned.request, { responses: shown, words }))
+  }
   return await behaviour.suspend(responsesRequestOf(planned.responses, words))
 }
 
@@ -982,13 +1068,23 @@ function openReviewStep(input: BuildWorkflowInput): WorkflowStepDefinition {
     ...OVER_THE_REVIEW,
     run: async ({ data }) => {
       const asked = reviewStateSchema.parse(data)
-      const opened = await withPullRequest(input, asked, input.openPullRequestForReview)
+      const { opened, baseBranch } = await withPullRequest(
+        input,
+        asked,
+        input.openPullRequestForReview,
+      )
+      const mergeBase = await input.findMergeBase({ ...opened, baseBranch })
+      if (mergeBase === opened.commitSha) {
+        throw new RunFailed(
+          `There is nothing to review. The branch ${baseBranch} already has every commit of the pull request ${String(opened.pullRequestNumber)}.`,
+        )
+      }
       const { reviewers } = await input.startReview({
         pullRequestNumber: opened.pullRequestNumber,
         reviewers: asked.reviewers,
         linkedIssues: opened.linkedIssues.length,
       })
-      return { ...opened, reviewers }
+      return { ...opened, mergeBase, reviewers }
     },
   }
 }
@@ -1011,13 +1107,13 @@ function openBranchStep(input: BuildWorkflowInput): WorkflowStepDefinition {
     id: 'open-pull-request-branch',
     ...OVER_THE_REVIEW,
     run: async ({ data }) => {
-      const state = await withPullRequest(
+      const { opened } = await withPullRequest(
         input,
         reviewStateSchema.parse(data),
         input.openPullRequestBranch,
       )
-      await input.installDependencies({ worktreePath: state.worktreePath })
-      return state
+      await input.installDependencies({ worktreePath: opened.worktreePath })
+      return opened
     },
   }
 }
@@ -1036,10 +1132,11 @@ async function withPullRequest(
   input: BuildWorkflowInput,
   state: ReviewState,
   open: BuildWorkflowInput['openPullRequestForReview'],
-): Promise<ReviewState> {
+): Promise<{ readonly opened: ReviewState; readonly baseBranch: string }> {
   const opened = await open({
     pullRequestNumber: state.pullRequestNumber,
     worktreesDirectory: state.worktreesDirectory,
+    runId: state.runId,
   })
   input.readRepoGuidance(opened.worktreePath)
   const { decisions } = await input.collectFeedback({
@@ -1048,15 +1145,19 @@ async function withPullRequest(
     includeOutsiders: false,
   })
   return {
-    ...state,
-    pullRequestTitle: opened.title,
-    pullRequestBody: opened.body,
-    pullRequestUrl: opened.url,
-    linkedIssues: [...opened.linkedIssues],
-    worktreePath: opened.worktreePath,
-    branch: opened.branch,
-    commitSha: opened.commitSha,
-    decisions: [...decisions],
+    baseBranch: opened.baseBranch,
+    opened: {
+      ...state,
+      pullRequestTitle: opened.title,
+      pullRequestBody: opened.body,
+      pullRequestUrl: opened.url,
+      linkedIssues: [...opened.linkedIssues],
+      worktreePath: opened.worktreePath,
+      branch: opened.branch,
+      isFromFork: opened.isFromFork,
+      commitSha: opened.commitSha,
+      decisions: [...decisions],
+    },
   }
 }
 
@@ -1072,6 +1173,9 @@ async function withOpenFeedback(
   })
   return { ...state, openThreads: [...openThreads], changesRequestedBy: [...changesRequestedBy] }
 }
+
+/** The status of a reviewer that stopped before it returned a verdict. */
+const DID_NOT_FINISH = 'UNFINISHED'
 
 type ReviewerName = keyof z.infer<typeof reviewOutcomesSchema>
 
@@ -1113,6 +1217,7 @@ function scorePullRequest(judged: { readonly outcome: unknown }): number {
 /** How many of a reviewer's findings say which rule they apply and what good looks like. */
 function scoreReview(judged: { readonly outcome: unknown }): number {
   const review = reviewOutcomeSchema.parse(judged.outcome)
+  if (review.unfinished !== null) return 0
   if (review.findings.length === 0) return 1
   return shareOf(
     review.findings.map(
@@ -1136,6 +1241,7 @@ function reviewedState(reviews: z.infer<typeof reviewOutcomesSchema>): ReviewSta
   return {
     ...reviews['architecture-review'].state,
     cycleVerdicts: taken.flatMap(([, review]) => review.verdicts),
+    unfinishedReviews: taken.flatMap(([, review]) => review.unfinished ?? []),
     found: taken.flatMap(([reviewer, review]) =>
       review.findings.map((finding) => ({ ...finding, reviewer })),
     ),
@@ -1148,23 +1254,24 @@ function reviewStep(input: BuildWorkflowInput, reviewer: ReviewerName): Workflow
     inputSchema: reviewStateSchema,
     outputSchema: reviewOutcomeSchema,
     ...ROUTINE,
-    retries: RETRIES_AT_A_REMOTE_CALL,
     scoreWith: scoreReview,
     run: async ({ data }) => {
       const state = reviewStateSchema.parse(data)
+      const unchanged = { state, verdicts: [], findings: [], unfinished: null }
       const previous = state.reviewerStatuses[reviewer]
       const chosen = Reviewers.parse(state.reviewers).includes(Reviewer.fromName(reviewer))
-      if (!chosen || previous === 'APPROVED') return { state, verdicts: [], findings: [] }
-      const since = state.reviewedSha === '' ? null : state.reviewedSha
-      const { diff } = await input.readPullRequestDiff({
-        pullRequestNumber: state.pullRequestNumber,
+      if (!chosen || previous === 'APPROVED') return unchanged
+      const reviewedBefore = state.reviewedSha !== '' && previous !== DID_NOT_FINISH
+      const range = {
         worktreePath: state.worktreePath,
-        since,
-      })
-      const verdict = await input.reviewChange({
+        from: reviewedBefore ? state.reviewedSha : state.mergeBase,
+        to: state.commitSha,
+      }
+      const { change } = await input.readPullRequestDiff(range)
+      const { outcome: review } = await input.reviewChange({
+        ...range,
         model: state.model,
         thinking: state.thinking,
-        worktreePath: state.worktreePath,
         subject: state.subject,
         reviewer,
         pullRequestNumber: state.pullRequestNumber,
@@ -1173,10 +1280,29 @@ function reviewStep(input: BuildWorkflowInput, reviewer: ReviewerName): Workflow
         linkedIssues: state.linkedIssues,
         decisions: state.decisions,
         raisedFindingsBefore: previous === 'OPEN_FEEDBACK',
-        diff,
-        changesSince: since,
+        isFromFork: state.isFromFork,
+        change,
+        reviewedBefore,
       })
-      return { state, verdicts: [{ reviewer, ...verdict }], findings: verdict.findings }
+      switch (review.kind) {
+        case 'verdict': {
+          const findings = [...review.findings]
+          return {
+            ...unchanged,
+            verdicts: [{ reviewer, status: review.status, findings }],
+            findings,
+          }
+        }
+        case 'unfinished':
+          return {
+            ...unchanged,
+            unfinished: {
+              reviewer,
+              reason: review.reason,
+              changedWorktree: review.changedWorktree,
+            },
+          }
+      }
     },
   }
 }
@@ -1201,21 +1327,50 @@ function heardFrom(behaviour: StepBehaviour): Heard {
   return { kind: 'reply', request, reply }
 }
 
-/** The words of the person together with the question that they answer. */
-function wordsOf({ request, reply }: Reply): readonly string[] {
+/**
+ * Everything that the person said to this step, oldest first. An answer has the question with it.
+ */
+function wordsOf(heard: Heard): readonly string[] {
+  if (heard.kind !== 'reply') return []
+  const { request, reply } = heard
   const words = reply.words()
-  if (words === null) return []
+  if (words === null) return request.earlierWords()
   const question = request.question()
-  return [question === null ? words : `Question: ${question}\nAnswer: ${words}`]
+  return [
+    ...request.earlierWords(),
+    question === null ? words : `Question: ${question}\nAnswer: ${words}`,
+  ]
 }
 
-function answerOf({ request, reply }: Reply): PersonAnswer {
-  return { question: request.question(), words: reply.words() }
+/** What an agent asks, with the work and the words that its next prompt needs again. */
+function remembering(
+  request: Payload,
+  unfinished: {
+    readonly plan?: string | null
+    readonly responses?: readonly unknown[]
+    readonly words: readonly string[]
+  },
+): Payload {
+  const { words, ...work } = unfinished
+  return PersonRequest.parse({ ...request, ...work, earlierWords: words }).toJSON()
+}
+
+function answerOf({ request, reply }: Reply, saidBefore: readonly string[]): PersonAnswer {
+  return {
+    question: request.question(),
+    words: reply.words(),
+    earlierWords: [...saidBefore, ...request.earlierWords()],
+  }
+}
+
+/** What the person already answered to the planner. An approved plan has its answers in it. */
+function clarifiedIn(state: RunState): readonly string[] {
+  return state.approvals ? [] : state.decisions
 }
 
 function clarificationOf(state: RunState): PersonAnswer | null {
   if (state.clarification === '') return null
-  return { question: state.planQuestion, words: state.clarification }
+  return { question: state.planQuestion, words: state.clarification, earlierWords: [] }
 }
 
 function reviewIsComplete(state: ReviewState): boolean {

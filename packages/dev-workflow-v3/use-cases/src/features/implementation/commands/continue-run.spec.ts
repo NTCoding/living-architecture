@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
 import {
   AnotherCommandWorks,
   disturbed,
@@ -28,9 +29,12 @@ function savedRun(overrides: Partial<SavedRun> = {}): SavedRun {
 const request: ContinueRunInput = {
   number: '600',
   reply: null,
+  seen: { runId: null, version: null },
   askFirst: false,
   interactive: false,
 }
+
+const seenVersion = PersonRequest.parse(planRequest).version()
 
 async function continued(
   input: Partial<ContinueRunInput>,
@@ -70,14 +74,79 @@ describe('ContinueRun', () => {
     expect(followed?.observerModel).toBe('zai/glm-5.3')
   })
 
-  it('continues the newest run that waits', async () => {
+  it('continues the newest run', async () => {
     const { followed } = await continued({ reply: { kind: 'approve' } }, [
-      savedRun(),
       savedRun({ runId: 'issue-600-2' }),
-      savedRun({ runId: 'issue-600-3', status: 'failed', waitsFor: null }),
+      savedRun(),
     ])
 
     expect(followed?.runId).toBe('issue-600-2')
+  })
+
+  it('does not continue an older run that waits', async () => {
+    await expect(
+      continued({ reply: { kind: 'approve' } }, [
+        savedRun(),
+        savedRun({ runId: 'issue-600-2', status: 'failed', waitsFor: null }),
+      ]),
+    ).rejects.toThrow('the status of the newest run issue-600-2 is failed')
+  })
+
+  describe('with what the person saw', () => {
+    it('resumes the run when nothing changed since', async () => {
+      const { followed } = await continued({
+        reply: { kind: 'approve' },
+        seen: { runId: 'issue-600', version: seenVersion },
+      })
+
+      expect(followed?.begin).toStrictEqual({ kind: 'resume', reply: { kind: 'approve' } })
+    })
+
+    it('refuses a reply to an older run', async () => {
+      await expect(
+        continued({ reply: { kind: 'approve' }, seen: { runId: 'issue-600', version: null } }, [
+          savedRun(),
+          savedRun({ runId: 'issue-600-2' }),
+        ]),
+      ).rejects.toThrow('The newest run for 600 is issue-600-2 now. Look at it before you reply.')
+    })
+
+    it('refuses a reply to an older plan', async () => {
+      const revised = savedRun({ waitsFor: { ...planRequest, plan: '### 1. Do less' } })
+
+      await expect(
+        continued({ reply: { kind: 'approve' }, seen: { runId: null, version: seenVersion } }, [
+          revised,
+        ]),
+      ).rejects.toThrow(
+        'The run issue-600 waits for something else now. Look at it before you reply.',
+      )
+    })
+  })
+
+  describe('when the process of the run is gone', () => {
+    const lost = savedRun({ status: 'running', waitsFor: null })
+
+    it('restarts the run', async () => {
+      const { followed } = await continued({}, [lost])
+
+      expect(followed).toStrictEqual({
+        workflow: 'start-implementation',
+        runId: 'issue-600',
+        observerModel: 'zai/glm-5.3-flash',
+        interactive: false,
+        begin: { kind: 'restart' },
+      })
+    })
+
+    it.each([
+      ['a reply', { reply: { kind: 'approve' } }],
+      ['a person who wants to see what it waits for', { askFirst: true }],
+    ] as const)('has nothing for %s', async (_label, input) => {
+      await expect(continued(input, [lost])).rejects.toThrow(
+        "The run issue-600 doesn't wait for a reply, because its process stopped before it finished. Continue it with pnpm factory resume 600.",
+      )
+    })
   })
 
   it('does not resume the run with a reply that does not fit', async () => {

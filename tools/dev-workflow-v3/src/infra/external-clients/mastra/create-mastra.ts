@@ -8,6 +8,7 @@ import { Memory } from '@mastra/memory'
 import { MastraStorageExporter, Observability } from '@mastra/observability'
 import { JsonlLogExporter } from './jsonl-log-exporter'
 import { serializableModelConfigOf } from './create-agent'
+import { refuseOtherSites } from './refuse-other-sites'
 
 const OBSERVATIONAL_MEMORY_SESSION = 'factory-observational-memory'
 
@@ -75,6 +76,8 @@ export function createObservability(logFilePath: string): Observability {
 }
 
 /**
+ * Its server only listens on this computer and only answers its own pages.
+ *
  * @riviere-role external-client-service
  */
 export function createMastraInstance(request: {
@@ -88,6 +91,7 @@ export function createMastraInstance(request: {
     agents: request.agents,
     workflows: request.workflows,
     storage: request.storage,
+    server: { host: '127.0.0.1', cors: false, middleware: refuseOtherSites },
     // The log goes to the observability exporters. The terminal belongs to the person.
     logger: false,
     observability: createObservability(request.logFilePath),

@@ -3,7 +3,10 @@ import type { PrepareWorktree } from '@living-architecture/dev-workflow-v3-domai
 
 type BranchDistance = { readonly ahead: number; readonly behind: number }
 
-type ReadBranchState = (branch: string) => Promise<{
+type ReadBranchState = (request: {
+  readonly branch: string
+  readonly worktreePath: string
+}) => Promise<{
   readonly defaultBranch: string
   readonly checkout: {
     readonly clean: boolean
@@ -13,6 +16,7 @@ type ReadBranchState = (branch: string) => Promise<{
     readonly branch: string
     readonly fromDefault: BranchDistance | null
     readonly checkedOutAt: string | null
+    readonly isUnused: boolean
   }
 }>
 
@@ -44,12 +48,12 @@ export class PrepareBranch {
       input.issueTitle,
       input.attempt,
     ).value()
-    const state = await this.readBranchState(branch)
+    const worktreePath = `${input.worktreesDirectory}/${branch}`
+    const state = await this.readBranchState({ branch, worktreePath })
     const startingPoint = StartingPoint.parse(state)
     startingPoint.requireFreeBranch()
     const notice = startingPoint.notice()
     if (notice !== null) this.tellPerson(notice)
-    const worktreePath = `${input.worktreesDirectory}/${branch}`
     await this.prepareWorktree({ worktreePath, branch, from: `origin/${state.defaultBranch}` })
     return { worktreePath, branch }
   }

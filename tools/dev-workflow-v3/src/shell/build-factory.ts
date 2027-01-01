@@ -1,3 +1,5 @@
+import { homedir, tmpdir } from 'node:os'
+import { dirname } from 'node:path'
 import { AddressFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/address-feedback'
 import { AnswerFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/answer-feedback'
 import { BuildWorkflow } from '@living-architecture/dev-workflow-v3-use-cases/commands/build-workflow'
@@ -31,23 +33,31 @@ import { checkWorkCommittedWithGit } from '@living-architecture/dev-workflow-v3-
 import { installDependenciesWithPnpm } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/install-dependencies'
 import { prepareWorktreeWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/prepare-worktree'
 import { pushBranchWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/push-branch'
+import { readPullRequestDiffWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/read-pull-request-diff'
 import { commentOnIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-issue'
 import { commentOnPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-pull-request'
 import { openPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/open-pull-request'
 import { publishReviewFindingWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/publish-review-finding'
-import { readIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-issue'
-import { readPullRequestDiffWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-pull-request-diff'
 import { replyToReviewCommentWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/reply-to-review-comment'
 import { adaptWorkflowToMastra } from '@living-architecture/dev-workflow-v3-use-cases/adapters/mastra/adapt-workflow'
 import {
+  fetchGitDefaultBranch,
   readGitBranchCheckout,
   readGitBranchState,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/branch-state'
 import {
+  findGitMergeBase,
+  readGitChangedFiles,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/diff'
+import { requireGitCommitOnRemote } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/push'
+import { takeGitFiles } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/take-files'
+import {
+  addGitDetachedWorktree,
   addGitPullRequestWorktree,
-  addGitWorktree,
-  readGitChangesSince,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
+import { readGitWorktreeState } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree-state'
+import { readGithubCommitStatuses } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/commit-status'
+import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
 import {
   readGithubPullRequestBody,
   replaceGithubPullRequestBody,
@@ -66,6 +76,7 @@ import {
   createMastraInstance,
   createMastraStorage,
 } from '../infra/external-clients/mastra/create-mastra'
+import { availableIsolation, createSandbox } from '../infra/external-clients/mastra/create-sandbox'
 import { createAgentGeneration } from '../infra/external-clients/mastra/generate-with-agent'
 import { runProcess } from '../infra/external-clients/process/run-process'
 
@@ -86,7 +97,21 @@ export async function buildFactory(workingDirectory: string) {
     memory: mastraStorage.memory,
     tools: { 'ask-user': createAskUserTool() },
     agentNames: new ListFactoryAgents().execute({ names: undefined }).agents,
-    refusalOf: (action) => new CheckAgentAction().execute(action).refusal,
+    workspaceRules: {
+      refusalOf: (action) => new CheckAgentAction().execute(action).refusal,
+      createSandbox: (request) =>
+        createSandbox(
+          {
+            isolation: availableIsolation(),
+            home: homedir(),
+            temporaryDirectory: tmpdir(),
+            nodeDirectory: dirname(dirname(process.execPath)),
+            profilesDirectory: `${state}/sandboxes`,
+            environment: process.env,
+          },
+          request,
+        ),
+    },
   })
   const runAgent = new RunAgent(
     createAgentGeneration({
@@ -94,6 +119,7 @@ export async function buildFactory(workingDirectory: string) {
       agentFor: (request) => agentFrom(agents, request.id),
     }),
     readRepoGuidance,
+    async (worktreePath) => await readGitWorktreeState(runCommand, worktreePath),
   )
   const letAgentWork: ConstructorParameters<typeof DraftPlan>[0] = async (request) =>
     await runAgent.execute(request)
@@ -105,19 +131,21 @@ export async function buildFactory(workingDirectory: string) {
     await readGithubPullRequestDetails(runCommand, { workingDirectory, pullRequestNumber })
   const readConversation = async (pullRequestNumber: number) =>
     await readGithubPullRequestConversation(runCommand, { workingDirectory, pullRequestNumber })
+  const tellPerson = (notice: string) => {
+    writeTextOutput({ text: `\n${notice}\n`, exitCode: 0 })
+  }
   const resolveReviewThread = async ({ threadId }: { readonly threadId: string }) =>
     await resolveGithubReviewThread(runCommand, { workingDirectory, threadId })
 
   const built = await new BuildWorkflow().execute({
-    loadIssue: readIssueWithGithub(github),
+    loadIssue: async (issueNumber) =>
+      await readGithubIssue(runCommand, { workingDirectory, issueNumber }),
     prepareBranch: async (request) =>
       await new PrepareBranch(
-        async (branch) =>
-          await readGitBranchState(runCommand, { repositoryPath: workingDirectory, branch }),
+        async (wanted) =>
+          await readGitBranchState(runCommand, { repositoryPath: workingDirectory, ...wanted }),
         prepareWorktreeWithGit(git),
-        (notice) => {
-          writeTextOutput({ text: `\n${notice}\n`, exitCode: 0 })
-        },
+        tellPerson,
       ).execute(request),
     openPullRequestForReview: async (request) =>
       await new OpenPullRequestForReview(
@@ -127,6 +155,10 @@ export async function buildFactory(workingDirectory: string) {
             repositoryPath: workingDirectory,
             ...worktree,
           }),
+        async (instructions) => {
+          const branch = await fetchGitDefaultBranch(runCommand, workingDirectory)
+          await takeGitFiles(runCommand, { from: `origin/${branch}`, ...instructions })
+        },
       ).execute(request),
     openPullRequestBranch: async (request) =>
       await new OpenPullRequestBranch(
@@ -134,7 +166,11 @@ export async function buildFactory(workingDirectory: string) {
         async (branch) =>
           await readGitBranchCheckout(runCommand, { repositoryPath: workingDirectory, branch }),
         async (worktree) =>
-          await addGitWorktree(runCommand, { repositoryPath: workingDirectory, ...worktree }),
+          await addGitDetachedWorktree(runCommand, {
+            repositoryPath: workingDirectory,
+            ...worktree,
+          }),
+        tellPerson,
       ).execute(request),
     installDependencies: async (request) => {
       await new InstallDependencies(installDependenciesWithPnpm({ runCommand })).execute(request)
@@ -153,6 +189,7 @@ export async function buildFactory(workingDirectory: string) {
     pushBranch: async (request) => {
       await new PushBranch(pushBranchWithGit({ runCommand })).execute(request)
     },
+    requireCommitOnGithub: async (request) => await requireGitCommitOnRemote(runCommand, request),
     openPullRequest: async (request) =>
       await new OpenPullRequest(openPullRequestWithGithub({ runCommand })).execute(request),
     commentOnIssue: async (request) => await new CommentOnIssue(commentOnIssue).execute(request),
@@ -161,6 +198,7 @@ export async function buildFactory(workingDirectory: string) {
     publishPlan: async (request) => await new PublishPlan(commentOnIssue).execute(request),
     recordApprovedResponses: async (request) =>
       await new RecordApprovedResponses({
+        readConversation,
         replyToReviewComment,
         commentOnPullRequest,
         resolveReviewThread,
@@ -170,25 +208,38 @@ export async function buildFactory(workingDirectory: string) {
           await replaceGithubPullRequestBody(runCommand, { workingDirectory, ...body }),
       }).execute(request),
     answerFeedback: async (request) =>
-      await new AnswerFeedback(replyToReviewComment, commentOnPullRequest).execute(request),
+      await new AnswerFeedback(
+        replyToReviewComment,
+        commentOnPullRequest,
+        readConversation,
+      ).execute(request),
     startReview: async (request) => await new StartReview(commentOnPullRequest).execute(request),
     reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
     readPullRequestDiff: async (request) =>
       await new ReadPullRequestDiff(
-        readPullRequestDiffWithGithub(github),
-        async (since) => await readGitChangesSince(runCommand, since),
+        readPullRequestDiffWithGit({ runCommand }),
+        async (range) => await readGitChangedFiles(runCommand, range),
       ).execute(request),
+    findMergeBase: async (request) => await findGitMergeBase(runCommand, request),
     closeReviewCycle: async (request) => new CloseReviewCycle().execute(request),
     publishReviewFindings: async (request) =>
       await new PublishReviewFindings(
         publishReviewFindingWithGithub(github),
         commentOnPullRequest,
+        readConversation,
       ).execute(request),
     waitForCodeRabbit: async (request) =>
-      await new WaitForCodeRabbit(
+      await new WaitForCodeRabbit({
         readConversation,
-        (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * SECONDS)),
-      ).execute(request),
+        readCommitStatuses: async (commitSha) =>
+          await readGithubCommitStatuses(runCommand, { workingDirectory, commitSha }),
+        askForReview: async (pullRequestNumber) =>
+          await commentOnPullRequest({
+            pullRequestNumber,
+            body: '[dev-workflow-v3] @coderabbitai review',
+          }),
+        wait: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * SECONDS)),
+      }).execute(request),
     collectFeedback: async (request) =>
       await new CollectFeedback(readConversation).execute(request),
     resolveReviewThread,
@@ -214,6 +265,8 @@ export async function buildFactory(workingDirectory: string) {
     }),
     runnable,
     locksDirectory: `${state}/locks`,
+    readHeadBranch: async (pullRequestNumber: number) =>
+      (await readDetails(pullRequestNumber)).headBranch,
     reviewCycle: built.reviewCycle,
     worktreesDirectory: `${state}/worktrees`,
     setObservationalMemoryModel: mastraStorage.setObservationalMemoryModel,

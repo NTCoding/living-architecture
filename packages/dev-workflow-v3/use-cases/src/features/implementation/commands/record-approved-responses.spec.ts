@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { RecordApprovedResponses } from './record-approved-responses'
 import {
+  conversation,
+  reviewThread,
+  writtenComment,
+} from './__fixtures__/conversation-test-fixtures'
+import {
   approvedResponse,
   feedbackItem,
   recordedPullRequest,
@@ -15,6 +20,13 @@ const request = {
 }
 
 const rejection = approvedResponse({ action: 'reject', response: 'The adapter is right.' })
+
+function recordedAgreement(reference: string): unknown {
+  return writtenComment({
+    id: 502,
+    body: `[dev-workflow-v3] [cycle 2] Confirmed with user: The rule moves to the value object.${reference}`,
+  })
+}
 
 async function recorded(overrides: Partial<Parameters<RecordApprovedResponses['execute']>[0]>) {
   const pullRequest = recordedPullRequest()
@@ -56,15 +68,25 @@ describe('RecordApprovedResponses', () => {
   })
 
   it('hands on an item without a response', async () => {
-    const { result } = await recorded({ responses: [] })
+    const items = [feedbackItem(), feedbackItem({ commentId: 502 })]
 
-    expect(result.itemsToAddress).toStrictEqual([feedbackItem()])
+    const { result } = await recorded({ items })
+
+    expect(result.itemsToAddress).toStrictEqual(items)
   })
 
   it.each([
-    [approvedResponse(), 'About: A domain decision sits in the adapter.'],
-    [rejection, 'In reply to: https://github.test/pull/600#discussion_r501'],
-  ])('comments what it is about when there is no thread %#', async (response, about) => {
+    [
+      'the headline of the feedback under an approved fix',
+      approvedResponse(),
+      'About: A domain decision sits in the adapter.',
+    ],
+    [
+      'the link to the feedback under an approved rejection',
+      rejection,
+      'In reply to: https://github.test/pull/600#discussion_r501',
+    ],
+  ])('writes %s when there is no thread', async (_what, response, about) => {
     const { written } = await recorded({
       items: [feedbackItem({ inThread: false, threadId: null })],
       responses: [response],
@@ -115,5 +137,31 @@ describe('RecordApprovedResponses', () => {
     }).execute({ ...request, responses })
 
     expect(again.written.filter((entry) => entry.startsWith('body:'))).toStrictEqual([])
+  })
+
+  it.each([
+    [
+      'the thread',
+      feedbackItem(),
+      conversation({
+        threads: [reviewThread({ comments: [writtenComment({ id: 501 }), recordedAgreement('')] })],
+      }),
+    ],
+    [
+      'the conversation',
+      feedbackItem({ inThread: false, threadId: null }),
+      conversation({
+        comments: [recordedAgreement('\n\nAbout: A domain decision sits in the adapter.')],
+      }),
+    ],
+  ])('does not record an agreement twice in %s', async (_place, item, before) => {
+    const pullRequest = recordedPullRequest()
+
+    await new RecordApprovedResponses({
+      ...pullRequest,
+      readConversation: async () => before,
+    }).execute({ ...request, items: [item] })
+
+    expect(pullRequest.written).toStrictEqual([])
   })
 })

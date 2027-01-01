@@ -14,14 +14,16 @@ describe('BranchName', () => {
     expect(branch.value()).toBe('issue-500-2-add-a-shared-ai-cli-boundary')
   })
 
-  it('drops punctuation and shortens a long title', () => {
-    const branch = BranchName.fromIssueNumberAndTitle(
-      455,
-      `Review: it's done! ${'word '.repeat(30)}`,
-    )
+  it('replaces the punctuation of the title with dashes', () => {
+    const branch = BranchName.fromIssueNumberAndTitle(455, "Review: it's done!")
 
-    expect(branch.value().startsWith('issue-455-review-it-s-done-word')).toBe(true)
-    expect(branch.value().length).toBeLessThanOrEqual('issue-455-'.length + 60)
+    expect(branch.value()).toBe('issue-455-review-it-s-done')
+  })
+
+  it('cuts the title at sixty characters', () => {
+    const branch = BranchName.fromIssueNumberAndTitle(455, 'a'.repeat(61))
+
+    expect(branch.value()).toBe(`issue-455-${'a'.repeat(60)}`)
   })
 
   it('drops a trailing dash when the title is cut at sixty characters', () => {
@@ -34,6 +36,14 @@ describe('BranchName', () => {
     expect(BranchName.parse('issue-455-add-a-review-cycle').value()).toBe(
       'issue-455-add-a-review-cycle',
     )
+  })
+
+  it.each([
+    ['issue-455-add-a-review-cycle', 'issue-455'],
+    ['issue-455-2-add-a-review-cycle', 'issue-455'],
+    ['feature/issue-455-review', 'feature/issue-455-review'],
+  ])('knows that %s is for %s', (branch, subject) => {
+    expect(BranchName.parse(branch).subject()).toBe(subject)
   })
 
   it('rejects a blank branch name', () => {

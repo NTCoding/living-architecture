@@ -20,6 +20,7 @@ describe('chat', () => {
     expect(execute).toHaveBeenCalledWith({
       number: '600',
       reply: null,
+      seen: { runId: null, version: null },
       askFirst: true,
       interactive: true,
     })

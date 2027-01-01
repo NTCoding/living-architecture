@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
+import { PersonRequest, ReadOnlyWorktree } from '@living-architecture/dev-workflow-v3-domain-model'
 
 const SHOWN_OF_THE_TEXT = 300
 
@@ -13,7 +13,8 @@ export interface AgentGenerationInput {
   readonly workspacePath: string | null
   readonly threadId: string | null
   readonly useTools: boolean
-  readonly workspaceWritable: boolean
+  /** An agent that reads the work of an outsider doesn't get a shell. */
+  readonly workspaceAccess: 'write' | 'read' | 'read-without-shell'
   readonly responseSchema: z.ZodType<unknown> | null
   readonly maxSteps: number
   readonly timeBudgetMs: number
@@ -37,7 +38,8 @@ export interface RunAgentInput<Answer> {
   readonly brief: string
   readonly prompt: string
   readonly worktreePath: string
-  readonly writable: boolean
+  /** An agent that reads the work of an outsider doesn't get a shell. */
+  readonly access: 'write' | 'read' | 'read-without-shell'
   readonly answerSchema: z.ZodType<Answer, z.ZodTypeDef, unknown>
   readonly maxSteps: number
   readonly timeBudgetMs: number
@@ -71,13 +73,25 @@ class AgentAnswerUnusable extends Error {
  * @riviere-role command-use-case
  */
 export class RunAgent {
+  /** The worktrees that an agent changed without permission, with the state to go back to. */
+  private readonly changedWorktrees = new Map<string, ReadOnlyWorktree>()
+
   constructor(
     private readonly generate: (input: AgentGenerationInput) => Promise<AgentGenerationResult>,
     private readonly readRepoGuidance: (workspacePath: string) => string,
+    /** The commit and the changes of a worktree, so a difference shows that something changed. */
+    private readonly readWorktreeState: (worktreePath: string) => Promise<string>,
   ) {}
 
   async execute<Answer>(input: RunAgentInput<Answer>): Promise<RunAgentResult<Answer>> {
-    const response = await this.generate({
+    const response = await this.withoutChanges(input, () => this.letAgentAnswer(input))
+    return outcomeOf(input, response)
+  }
+
+  private async letAgentAnswer<Answer>(
+    input: RunAgentInput<Answer>,
+  ): Promise<AgentGenerationResult> {
+    return await this.generate({
       agentId: input.agentId,
       model: input.model,
       thinking: input.thinking,
@@ -92,27 +106,51 @@ export class RunAgent {
       workspacePath: input.worktreePath,
       threadId: `${input.subject}-${input.agentId}`,
       useTools: true,
-      workspaceWritable: input.writable,
+      workspaceAccess: input.access,
       responseSchema: input.answerSchema,
       maxSteps: input.maxSteps,
       timeBudgetMs: input.timeBudgetMs,
     })
-    if (response.finishReason === 'suspended') {
-      return waiting({ kind: 'question', question: questionFrom(response.suspendPayload) })
-    }
-    if (response.finishReason === 'aborted') {
-      return waiting({ kind: 'stopped', reason: stopped(input.agentId, 'ran out of time') })
-    }
-    if (response.finishReason === 'tool-calls') {
-      return waiting({
-        kind: 'stopped',
-        reason: stopped(input.agentId, 'used all its steps without finishing'),
-      })
-    }
-    const answer = input.answerSchema.safeParse(response.object)
-    if (!answer.success) throw new AgentAnswerUnusable(input.agentId, response)
-    return { outcome: { kind: 'answer', answer: answer.data } }
   }
+
+  /** Makes sure that an agent that may only read left the worktree as it was. */
+  private async withoutChanges<Answer>(
+    input: RunAgentInput<Answer>,
+    work: () => Promise<AgentGenerationResult>,
+  ): Promise<AgentGenerationResult> {
+    if (input.access === 'write') return await work()
+    const { worktreePath: path, agentId } = input
+    const before = await this.readWorktreeState(path)
+    const worktree = this.changedWorktrees.get(path) ?? ReadOnlyWorktree.from(path, before)
+    worktree.requireUnchanged(before, agentId)
+    this.changedWorktrees.delete(path)
+    const response = await work()
+    const after = await this.readWorktreeState(path)
+    if (!worktree.isUnchanged(after)) this.changedWorktrees.set(path, worktree)
+    worktree.requireUnchanged(after, agentId)
+    return response
+  }
+}
+
+function outcomeOf<Answer>(
+  input: RunAgentInput<Answer>,
+  response: AgentGenerationResult,
+): RunAgentResult<Answer> {
+  if (response.finishReason === 'suspended') {
+    return waiting({ kind: 'question', question: questionFrom(response.suspendPayload) })
+  }
+  if (response.finishReason === 'aborted') {
+    return waiting({ kind: 'stopped', reason: stopped(input.agentId, 'ran out of time') })
+  }
+  if (response.finishReason === 'tool-calls') {
+    return waiting({
+      kind: 'stopped',
+      reason: stopped(input.agentId, 'used all its steps without finishing'),
+    })
+  }
+  const answer = input.answerSchema.safeParse(response.object)
+  if (!answer.success) throw new AgentAnswerUnusable(input.agentId, response)
+  return { outcome: { kind: 'answer', answer: answer.data } }
 }
 
 function waiting(request: Readonly<Record<string, unknown>>): RunAgentResult<never> {

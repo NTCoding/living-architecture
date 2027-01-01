@@ -23,10 +23,13 @@ describe('ImplementationOutcome', () => {
     expect(outcome.reason()).toBe('Two ports already exist under different names.')
   })
 
-  it('rejects an empty summary or an empty blocked reason', () => {
+  it('rejects an empty summary', () => {
     expect(() => ImplementationOutcome.from({ summary: ' ', blockedReason: null })).toThrow(
       'String must contain at least 1 character(s)',
     )
+  })
+
+  it('rejects an empty blocked reason', () => {
     expect(() => ImplementationOutcome.from({ summary: 'Stopped.', blockedReason: ' ' })).toThrow(
       'String must contain at least 1 character(s)',
     )

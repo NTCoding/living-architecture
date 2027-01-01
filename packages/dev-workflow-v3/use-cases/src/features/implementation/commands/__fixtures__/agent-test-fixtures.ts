@@ -1,3 +1,4 @@
+import { PersonRequest } from '@living-architecture/dev-workflow-v3-domain-model'
 import type {
   AgentGenerationInput,
   AgentGenerationResult,
@@ -60,12 +61,13 @@ export const dirtyWork = {
 
 /** An agent that gives the prepared answers one after the other. The last one repeats. */
 export function agentThatAnswers(...answers: readonly unknown[]) {
-  const asked: { readonly prompt: string; readonly brief: string; readonly agentId: string }[] = []
+  const asked: Pick<RunAgentInput<unknown>, 'prompt' | 'brief' | 'agentId' | 'access'>[] = []
   const runAgent = async <Answer>(
     input: RunAgentInput<Answer>,
   ): Promise<RunAgentResult<Answer>> => {
     const answer = answers[Math.min(asked.length, answers.length - 1)]
-    asked.push({ prompt: input.prompt, brief: input.brief, agentId: input.agentId })
+    const { prompt, brief, agentId, access } = input
+    asked.push({ prompt, brief, agentId, access })
     return { outcome: { kind: 'answer', answer: input.answerSchema.parse(answer) } }
   }
   return { asked, runAgent }
@@ -74,12 +76,7 @@ export function agentThatAnswers(...answers: readonly unknown[]) {
 export const waitingForAnswer = {
   outcome: {
     kind: 'waiting',
-    request: {
-      kind: 'question',
-      question: 'Which port?',
-      text: 'Which port?',
-      replies: ['answer'],
-    },
+    request: PersonRequest.parse({ kind: 'question', question: 'Which port?' }).toJSON(),
   },
 } as const
 

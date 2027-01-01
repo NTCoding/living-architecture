@@ -15,36 +15,24 @@ type Dependencies = {
  */
 export function checkWorkCommittedWithGit(dependencies: Dependencies): CheckWorkCommitted {
   return async (request) => {
-    const status = await gitOutput(dependencies.runCommand, {
-      worktreePath: request.worktreePath,
-      arguments: ['status', '--porcelain'],
-    })
+    const git = async (...gitArguments: readonly string[]): Promise<string> =>
+      await gitOutput(dependencies.runCommand, {
+        worktreePath: request.worktreePath,
+        arguments: gitArguments,
+      })
+    const status = await git('status', '--porcelain')
     const sha = await head(dependencies, request.worktreePath)
-    const base = await defaultBranch(dependencies)
-    const ahead = await gitOutput(dependencies.runCommand, {
-      worktreePath: request.worktreePath,
-      arguments: ['rev-list', '--count', `${base}..HEAD`],
-    })
+    const from = request.from ?? (await defaultBranch(dependencies))
+    const ahead = await git('rev-list', '--count', `${from}..HEAD`)
+    const changed = await git('diff', '--name-only', `${from}...HEAD`)
     return {
       clean: status.trim().length === 0,
       hasCommit: Number(ahead.trim()) > 0,
       sha,
       status: status.trim(),
-      changedFiles: await changedSince(dependencies, request.worktreePath, request.from ?? base),
+      changedFiles: changed.split('\n').filter((file) => file.trim() !== ''),
     }
   }
-}
-
-async function changedSince(
-  dependencies: Dependencies,
-  worktreePath: string,
-  from: string,
-): Promise<readonly string[]> {
-  const diff = await gitOutput(dependencies.runCommand, {
-    worktreePath,
-    arguments: ['diff', '--name-only', `${from}..HEAD`],
-  })
-  return diff.split('\n').filter((file) => file.trim() !== '')
 }
 
 async function head(dependencies: Dependencies, worktreePath: string): Promise<string> {

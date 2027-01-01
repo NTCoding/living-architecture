@@ -54,6 +54,7 @@ Domain model package: `@living-architecture/dev-workflow-v3-domain-model`
   - `start`
   - `reviewersToRun`
   - `recordVerdict`
+  - `recordUnfinished`
   - `beginNextCycle`
   - `cycleNumber`
   - `statusFor`

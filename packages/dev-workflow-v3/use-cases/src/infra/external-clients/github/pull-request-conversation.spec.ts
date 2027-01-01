@@ -48,6 +48,14 @@ describe('readGithubReviewThreads', () => {
     expect(threads.map((thread) => thread.id)).toStrictEqual(['PRRT_1', 'PRRT_2'])
   })
 
+  it('asks for the end of the threads only, because gh follows the first pageInfo', async () => {
+    const runCommand = fakeCommands([connectionPages([threadNode()])])
+
+    await readGithubReviewThreads(runCommand, request)
+
+    expect(runCommand.requests[0]?.arguments.at(-1)?.match(/pageInfo/g)).toHaveLength(1)
+  })
+
   it('returns a comment with an identifier of more than 32 bits', async () => {
     const [thread] = await readGithubReviewThreads(
       fakeCommands([connectionPages([threadNode()])]),
@@ -59,7 +67,7 @@ describe('readGithubReviewThreads', () => {
 
   it('reads the rest of a thread with more than a hundred comments', async () => {
     const long = threadNode({
-      comments: { nodes: [commentNode()], pageInfo: { hasNextPage: true } },
+      comments: { totalCount: 101, nodes: [commentNode()] },
     })
     const everyComment = answered([
       { data: { node: { items: { nodes: [commentNode()] } } } },
@@ -79,7 +87,7 @@ describe('readGithubReviewThreads', () => {
 
   it('returns the comment of a deleted account without an author', async () => {
     const orphan = threadNode({
-      comments: { nodes: [commentNode({ author: null })], pageInfo: { hasNextPage: false } },
+      comments: { totalCount: 1, nodes: [commentNode({ author: null })] },
     })
 
     const [thread] = await readGithubReviewThreads(

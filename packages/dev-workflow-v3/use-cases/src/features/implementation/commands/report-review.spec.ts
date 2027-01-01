@@ -9,7 +9,9 @@ const review = {
   approved: true,
   reviewers: ['code-review', 'task-check'],
   reviewerStatuses: { 'code-review': 'APPROVED' },
+  unfinishedReviews: [],
   coderabbitStatus: 'reviewed',
+  coderabbitReason: null,
   openThreads: [],
   changesRequestedBy: [],
 } as const
@@ -47,16 +49,39 @@ describe('ReportReview', () => {
 
   it.each([
     ['rate-limited', '- coderabbit: SKIPPED - RATE LIMITED'],
+    ['skipped', '- coderabbit: SKIPPED\n'],
     ['not-reviewed', '- coderabbit: DID NOT REVIEW'],
   ] as const)('shows that CodeRabbit is %s', async (coderabbitStatus, expected) => {
     expect(await reportFor({ coderabbitStatus })).toContain(expected)
   })
 
-  it('tells the person what to do when CodeRabbit did not review', async () => {
-    expect(await reportFor({ coderabbitStatus: 'not-reviewed' })).toContain(
-      "CodeRabbit didn't review this pull request. Ask it for a review or decide without one.",
+  it.each(['rate-limited', 'skipped', 'not-reviewed'] as const)(
+    'tells the person what to do when CodeRabbit is %s',
+    async (coderabbitStatus) => {
+      expect(await reportFor({ coderabbitStatus })).toContain(
+        "CodeRabbit didn't review the last commit. Ask it for a review or decide without one.",
+      )
+    },
+  )
+
+  it('shows why CodeRabbit did not review', async () => {
+    const coderabbitReason = 'Review skipped: 1528 files exceed the limit of 100'
+
+    expect(await reportFor({ coderabbitStatus: 'skipped', coderabbitReason })).toContain(
+      'Its reason: Review skipped: 1528 files exceed the limit of 100',
     )
   })
+
+  it.each(['ready', 'reviewed'] as const)(
+    'lists the reviews that were not finished in the report of kind %s',
+    async (kind) => {
+      const unfinishedReviews = [{ reviewer: 'task-check', reason: 'The model did not answer.' }]
+
+      expect(await reportFor({ kind, unfinishedReviews })).toContain(
+        'These reviewers did not finish their review:\n- task-check: The model did not answer.',
+      )
+    },
+  )
 
   it('lists the threads that are still open', async () => {
     expect(await reportFor({ openThreads: ['src/order.ts:3 [octocat] Use it.'] })).toContain(

@@ -25,8 +25,10 @@ export class ReviewVerdict {
     status: ReviewerStatus,
     findings: readonly ReviewFinding[],
   ): ReviewVerdict {
-    if (status.isPending()) {
-      throw new InconsistentReviewVerdict('A reviewer that returns a verdict cannot be pending.')
+    if (status.isPending() || status.isUnfinished()) {
+      throw new InconsistentReviewVerdict(
+        'A reviewer that returns a verdict cannot be pending or unfinished.',
+      )
     }
     if (status.isApproved() && findings.length > 0) {
       throw new InconsistentReviewVerdict('An approving verdict cannot carry findings.')

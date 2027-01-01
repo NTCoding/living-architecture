@@ -5,6 +5,7 @@ export const pullRequestDetails = {
   isOpen: true,
   isFromFork: false,
   headBranch: 'issue-455-guard',
+  baseBranch: 'main',
   headSha: '0123456789abcdef',
   linkedIssues: [{ number: 455, title: 'Guard the empty list', body: 'An empty list crashes.' }],
 }

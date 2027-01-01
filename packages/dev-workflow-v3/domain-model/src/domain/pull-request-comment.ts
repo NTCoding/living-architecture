@@ -59,6 +59,11 @@ export class PullRequestComment {
     return this.marker().kind() === 'none' ? 'person' : 'agent'
   }
 
+  /** Whether the factory already posted this text. GitHub removes white space around a comment. */
+  isFromFactoryWith(text: string): boolean {
+    return this.writer() === 'agent' && this.written.body.trim() === text.trim()
+  }
+
   isFromCodeRabbit(): boolean {
     return this.written.author !== null && CODERABBIT_LOGINS.includes(this.written.author)
   }

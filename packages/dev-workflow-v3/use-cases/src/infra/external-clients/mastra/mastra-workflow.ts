@@ -2,7 +2,7 @@ import { createStep, createWorkflow } from '@mastra/core/workflows'
 import type { DefaultEngineType, Step, Workflow } from '@mastra/core/workflows'
 import type { MastraScorers } from '@mastra/core/evals'
 import type { z } from 'zod'
-import { resumeMastraRun, startMastraRun } from './mastra-run'
+import { resumeNestedMastraRun, startNestedMastraRun } from './mastra-run'
 import type { MastraRunOutcome } from './mastra-run'
 
 /**
@@ -195,8 +195,12 @@ function createMastraStep(declaration: MastraStepDeclaration) {
         suspendData,
         suspend: async (payload) => await suspend(payload),
         workflow: (id) => ({
-          start: async (request) => await startMastraRun(mastra.getWorkflow(id), request),
-          resume: async (request) => await resumeMastraRun(mastra.getWorkflow(id), request),
+          start: async (request) => await startNestedMastraRun(mastra.getWorkflow(id), request),
+          resume: async (request) =>
+            await resumeNestedMastraRun(mastra.getWorkflow(id), {
+              ...request,
+              answered: suspendData,
+            }),
         }),
       }),
   })

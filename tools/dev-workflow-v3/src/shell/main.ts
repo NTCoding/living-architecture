@@ -15,6 +15,7 @@ import { WrittenPlanLoader } from '@living-architecture/dev-workflow-v3-use-case
 import {
   listMastraRuns,
   readMastraRunSteps,
+  restartMastraRun,
   resumeMastraRun,
   startMastraRun,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/mastra/mastra-run'
@@ -39,7 +40,7 @@ import { formatPrompt, formatWait } from '../infra/cli/presentation/run-wait'
 import { formatProgress } from '../infra/cli/presentation/step-progress'
 import { formatFailure } from '../infra/cli/presentation/failure'
 import { writeTextOutput } from '../infra/cli/presentation/write-text-output'
-import { runExclusively } from '../infra/external-clients/process/run-exclusively'
+import { isLockTaken, runExclusively } from '../infra/external-clients/process/run-exclusively'
 import { runProcess } from '../infra/external-clients/process/run-process'
 import { watchWhile } from '../infra/external-clients/process/watch-while'
 import { askInTerminal } from '../infra/external-clients/terminal/ask-in-terminal'
@@ -66,11 +67,11 @@ export async function main(argv: readonly string[]): Promise<void> {
   }
 }
 
+/** Flushes the spans at the end, because a short process would exit while they are in its memory. */
 async function runCommandLine(factory: Factory, argv: readonly string[]): Promise<void> {
   try {
     await createCommandLine(factory).parseAsync(['node', 'factory', ...argv])
   } finally {
-    // A short-lived CLI process would otherwise exit with spans still buffered.
     await factory.mastra.observability.flush()
   }
 }
@@ -90,8 +91,21 @@ function createCommandLine(factory: Factory): Command {
           resumeData,
         })
       }),
+    restart: async (run) =>
+      await showingProgress(factory, run, async () => {
+        return await restartMastraRun(factory.runnable[run.workflow], { runId: run.runId })
+      }),
+    readHeadBranch: factory.readHeadBranch,
+    workAloneOnBranch: async (subject, work) =>
+      await runExclusively(
+        {
+          path: `${factory.locksDirectory}/branch-${encodeURIComponent(subject)}.lock`,
+          whenTaken: `Another factory command already changes the branch for ${subject}.`,
+        },
+        work,
+      ),
     announce: (runId, begin) => {
-      writeTextOutput(formatRunBegin(runId, begin))
+      writeTextOutput(formatRunBegin(runId, begin, { processId: process.pid, now: new Date() }))
     },
     notifyPerson: async (runId) =>
       await notifyOnDesktop(
@@ -104,10 +118,11 @@ function createCommandLine(factory: Factory): Command {
   const followRun: ConstructorParameters<typeof StartRun>[1] = async (input) =>
     await follow.execute(input)
   const saved = async () => await savedRuns(factory)
+  const lockOf = (number: number) => `${factory.locksDirectory}/${String(number)}.lock`
   const workAlone: ConstructorParameters<typeof StartRun>[3] = async (number, work) =>
     await runExclusively(
       {
-        path: `${factory.locksDirectory}/${String(number)}.lock`,
+        path: lockOf(number),
         whenTaken: `Another factory command already works on ${String(number)}.`,
       },
       work,
@@ -119,7 +134,9 @@ function createCommandLine(factory: Factory): Command {
     workAlone,
   )
   const continueRun = new ContinueRun(saved, askPerson, followRun, workAlone)
-  const listRuns = new ListRuns(new RunsLoader(Object.values(factory.runnable)))
+  const listRuns = new ListRuns(
+    new RunsLoader(Object.values(factory.runnable), (number) => isLockTaken(lockOf(number))),
+  )
   const readPlan = new ReadPlan(new WrittenPlanLoader(factory.runnable['start-implementation']))
   const listReviewThreads = new ListReviewThreads(
     new OpenReviewThreadsLoader(runProcess, process.cwd()),

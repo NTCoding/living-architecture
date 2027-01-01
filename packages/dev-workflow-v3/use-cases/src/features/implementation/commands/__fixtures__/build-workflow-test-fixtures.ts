@@ -42,12 +42,16 @@ export type World = Pick<
   | 'readRepoGuidance'
   | 'checkWorkCommitted'
   | 'pushBranch'
+  | 'requireCommitOnGithub'
   | 'openPullRequest'
+  | 'findMergeBase'
   | 'readPullRequestDiff'
   | 'resolveReviewThread'
   | 'recordRunOutcome'
 > & {
   readonly generate: (request: AgentGenerationInput) => Promise<AgentGenerationResult>
+  readonly readWorktreeState: () => Promise<string>
+  readonly publishReviewFinding: ConstructorParameters<typeof PublishReviewFindings>[0]
   readonly readConversation: () => Promise<unknown>
   readonly commentOnIssue: (request: {
     readonly issueNumber: number
@@ -144,9 +148,11 @@ function implementerAnswer(prompt: string): AgentGenerationResult {
     : generated(finishedWork)
 }
 
-const openedPullRequest = {
+export const openedPullRequest = {
   worktreePath: '/worktrees/pull-request-549',
   branch: 'issue-455-add-a-review-cycle',
+  baseBranch: 'main',
+  isFromFork: false,
   commitSha: reviewedCommit,
   title: 'feat(factory): add a review cycle',
   body: '## Description',
@@ -166,10 +172,14 @@ function world(overrides: Partial<World>): World {
     installDependencies: async () => undefined,
     readRepoGuidance: () => 'REPO RULES',
     generate: helpfulModel,
+    readWorktreeState: async () => 'unchanged',
+    publishReviewFinding: async ({ comment }) => ({ commentId: comment.line }),
     checkWorkCommitted: async () => committedWork,
     pushBranch: async () => undefined,
+    requireCommitOnGithub: async () => undefined,
     openPullRequest: async () => ({ number: 549, url: 'https://github.test/pull/549' }),
-    readPullRequestDiff: async () => ({ diff: 'diff --git a/x b/x' }),
+    findMergeBase: async () => 'the-merge-base',
+    readPullRequestDiff: async () => ({ change: { kind: 'whole', diff: 'diff --git a/x b/x' } }),
     readConversation: async () => conversation(),
     commentOnIssue: async () => ({ commentId: 7000, createdAt: '2026-10-18T10:00:00Z' }),
     commentOnPullRequest: async () => ({ commentId: 7001 }),
@@ -183,12 +193,9 @@ function world(overrides: Partial<World>): World {
 }
 
 function inputFor(around: World): BuildWorkflowInput {
-  const agent = new RunAgent(around.generate, around.readRepoGuidance)
+  const agent = new RunAgent(around.generate, around.readRepoGuidance, around.readWorktreeState)
   const runAgent: ConstructorParameters<typeof DraftPlan>[0] = async (request) =>
     await agent.execute(request)
-  const publishReviewFinding = async (request: {
-    readonly comment: { readonly line: number }
-  }) => ({ commentId: request.comment.line })
   const { checkWorkCommitted, commentOnPullRequest, replyToReviewComment } = around
   return {
     ...around,
@@ -203,6 +210,7 @@ function inputFor(around: World): BuildWorkflowInput {
     publishPlan: async (request) => await new PublishPlan(around.commentOnIssue).execute(request),
     recordApprovedResponses: async (request) =>
       await new RecordApprovedResponses({
+        readConversation: around.readConversation,
         replyToReviewComment,
         commentOnPullRequest,
         resolveReviewThread: around.resolveReviewThread,
@@ -210,24 +218,38 @@ function inputFor(around: World): BuildWorkflowInput {
         replaceBody: around.replacePullRequestBody,
       }).execute(request),
     answerFeedback: async (request) =>
-      await new AnswerFeedback(replyToReviewComment, commentOnPullRequest).execute(request),
+      await new AnswerFeedback(
+        replyToReviewComment,
+        commentOnPullRequest,
+        around.readConversation,
+      ).execute(request),
     startReview: async (request) => await new StartReview(commentOnPullRequest).execute(request),
     reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
     closeReviewCycle: async (request) => new CloseReviewCycle().execute(request),
     publishReviewFindings: async (request) =>
-      await new PublishReviewFindings(publishReviewFinding, commentOnPullRequest).execute(request),
+      await new PublishReviewFindings(
+        around.publishReviewFinding,
+        commentOnPullRequest,
+        around.readConversation,
+      ).execute(request),
     waitForCodeRabbit: async (request) =>
-      await new WaitForCodeRabbit(around.readConversation, async () => undefined).execute(request),
+      await new WaitForCodeRabbit({
+        readConversation: around.readConversation,
+        readCommitStatuses: async () => [],
+        askForReview: async (pullRequestNumber) =>
+          await commentOnPullRequest({ pullRequestNumber, body: 'Please review.' }),
+        wait: async () => undefined,
+      }).execute(request),
     collectFeedback: async (request) =>
       await new CollectFeedback(around.readConversation).execute(request),
     adaptWorkflow: adaptWorkflowToMastra(),
   }
 }
 
-export async function factoryIn(overrides: Partial<World> = {}) {
+export async function factoryIn(overrides: Partial<World> = {}, storage = new InMemoryStore()) {
   const built = await new BuildWorkflow().execute(inputFor(world(overrides)))
   return new Mastra({
-    storage: new InMemoryStore(),
+    storage,
     workflows: {
       'start-implementation': built.startImplementation,
       'review-cycle': built.reviewCycle,

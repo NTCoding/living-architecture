@@ -3,7 +3,7 @@ import type {
   CommandOutput,
   CommandRequest,
 } from '../../../../infra/external-clients/process/run-command'
-import { gitOutput } from '../../../../infra/external-clients/git/git'
+import { pushGitHead } from '../../../../infra/external-clients/git/push'
 
 /**
  * @riviere-role domain-port-adapter
@@ -12,9 +12,6 @@ export function pushBranchWithGit(dependencies: {
   readonly runCommand: (request: CommandRequest) => Promise<CommandOutput>
 }): PushBranch {
   return async (request) => {
-    await gitOutput(dependencies.runCommand, {
-      worktreePath: request.worktreePath,
-      arguments: ['push', '--set-upstream', 'origin', request.branch],
-    })
+    await pushGitHead(dependencies.runCommand, request)
   }
 }

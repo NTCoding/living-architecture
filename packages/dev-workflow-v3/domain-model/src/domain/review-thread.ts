@@ -69,8 +69,22 @@ export class ReviewThread {
     return [...new Set([this.root, ...this.replies].map((comment) => comment.author()))]
   }
 
+  hasReplyOfFactory(text: string): boolean {
+    return this.replies.some((reply) => reply.isFromFactoryWith(text))
+  }
+
   latestComment(): PullRequestComment {
     return this.replies.at(-1) ?? this.root
+  }
+
+  /** The thread as the people who may direct the factory wrote it, or null when none of them did. */
+  withoutOutsiders(): ReviewThread | null {
+    if (this.root.writer() === 'outsider') return null
+    return new ReviewThread(
+      this.facts,
+      this.root,
+      this.replies.filter((reply) => reply.writer() !== 'outsider'),
+    )
   }
 
   /**

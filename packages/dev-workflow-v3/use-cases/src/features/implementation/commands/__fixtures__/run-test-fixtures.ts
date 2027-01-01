@@ -43,6 +43,13 @@ export function aroundARun(overrides: Partial<Collaborators> = {}) {
       kind: 'finished',
       result: finishedState,
     })),
+    restart: vi.fn<Collaborators['restart']>(async () => ({
+      kind: 'finished',
+      result: finishedState,
+    })),
+    readHeadBranch: async () => 'issue-455-add-a-review-cycle',
+    workAloneOnBranch: async <Result>(_subject: string, work: () => Promise<Result>) =>
+      await work(),
     announce: vi.fn<Collaborators['announce']>(),
     notifyPerson: vi.fn<Collaborators['notifyPerson']>(async () => undefined),
     askPerson: vi.fn<NonNullable<Collaborators['askPerson']>>(async () => null),

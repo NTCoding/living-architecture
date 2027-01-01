@@ -1,5 +1,6 @@
 import {
   CommentMarker,
+  PullRequestFeedback,
   ReviewFinding,
   Reviewer,
 } from '@living-architecture/dev-workflow-v3-domain-model'
@@ -39,17 +40,26 @@ export interface PublishReviewFindingsResult {
   readonly posted: readonly PostedReviewFindingResult[]
 }
 
-/** @riviere-role command-use-case */
+type PostedComment = { readonly commentId: number; readonly inThread: boolean }
+
+/**
+ * Posts every finding once. An earlier try that lost its process can have posted some of them.
+ *
+ * @riviere-role command-use-case
+ */
 export class PublishReviewFindings {
   constructor(
     private readonly publishReviewFinding: PublishReviewFinding,
     private readonly commentOnPullRequest: CommentOnPullRequest,
+    private readonly readConversation: (pullRequestNumber: number) => Promise<unknown>,
   ) {}
 
   async execute(input: PublishReviewFindingsInput): Promise<PublishReviewFindingsResult> {
+    if (input.findings.length === 0) return { posted: [] }
+    const before = PullRequestFeedback.parse(await this.readConversation(input.pullRequestNumber))
     const posted: PostedReviewFindingResult[] = []
     for (const reported of input.findings) {
-      posted.push({ ...reported, ...(await this.publish(input, reported)) })
+      posted.push({ ...reported, ...(await this.publish(input, reported, before)) })
     }
     return { posted }
   }
@@ -57,27 +67,43 @@ export class PublishReviewFindings {
   private async publish(
     input: PublishReviewFindingsInput,
     reported: ReviewFindingResult,
-  ): Promise<{ readonly commentId: number; readonly inThread: boolean }> {
+    before: PullRequestFeedback,
+  ): Promise<PostedComment> {
     const finding = ReviewFinding.parse({
       ...reported,
       reviewer: Reviewer.fromName(reported.reviewer),
     })
     const marker = CommentMarker.fromFinding(input.cycleNumber, finding.reviewer())
     const line = finding.commentLine()
+    const onLine = line === null ? null : { ...line, body: marker.before(finding.body()) }
+    const inConversation = marker.before(`${finding.place()}: ${finding.body()}`)
+    const earlier = postedEarlier(before, onLine, inConversation)
+    if (earlier !== null) return earlier
     const onTheLine =
-      line === null
+      onLine === null
         ? null
         : await this.publishReviewFinding({
             pullRequestNumber: input.pullRequestNumber,
-            comment: { ...line, body: marker.before(finding.body()) },
+            comment: onLine,
           })
     if (onTheLine !== null && onTheLine.commentId !== null) {
       return { commentId: onTheLine.commentId, inThread: true }
     }
     const { commentId } = await this.commentOnPullRequest({
       pullRequestNumber: input.pullRequestNumber,
-      body: marker.before(`${finding.place()}: ${finding.body()}`),
+      body: inConversation,
     })
     return { commentId, inThread: false }
   }
+}
+
+function postedEarlier(
+  before: PullRequestFeedback,
+  onLine: { readonly path: string; readonly line: number; readonly body: string } | null,
+  inConversation: string,
+): PostedComment | null {
+  const thread = onLine === null ? null : before.postedFinding(onLine)
+  if (thread !== null) return { commentId: thread.id(), inThread: true }
+  const comment = before.postedComment(inConversation)
+  return comment === null ? null : { commentId: comment.id(), inThread: false }
 }

@@ -10,6 +10,12 @@ export function formatWaitingRuns(waiting: Pick<FactoryRuns, 'runs'>): TextOutpu
 }
 
 function describe(run: WaitingRun): string {
+  if (run.status === 'stopped') {
+    return [
+      `${run.runId} stopped before it finished, because its process is gone. It started at ${run.startedAt}.`,
+      `  Continue it:  pnpm factory resume ${String(run.number)}`,
+    ].join('\n')
+  }
   if (run.waitsFor === null || run.number === null) {
     return `${run.runId} waits for something that this version of the factory can't continue. It started at ${run.startedAt}.`
   }

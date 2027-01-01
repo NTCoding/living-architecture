@@ -25,8 +25,8 @@ describe('ReviewVerdict', () => {
     expect(verdict.findings()[0]?.reviewer().name()).toBe('code-review')
   })
 
-  it('rejects a pending verdict', () => {
-    expect(() => ReviewVerdict.from(codeReviewer, ReviewerStatus.parse('PENDING'), [])).toThrow(
+  it.each(['PENDING', 'UNFINISHED'])('rejects a verdict with the status %s', (status) => {
+    expect(() => ReviewVerdict.from(codeReviewer, ReviewerStatus.parse(status), [])).toThrow(
       InconsistentReviewVerdict,
     )
   })

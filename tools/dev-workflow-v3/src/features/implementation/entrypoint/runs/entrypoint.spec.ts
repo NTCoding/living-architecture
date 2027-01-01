@@ -11,7 +11,7 @@ const run = {
 }
 
 async function shown(saved: Parameters<typeof FactoryRuns.from>[0]) {
-  const execute = vi.fn(async () => FactoryRuns.from(saved))
+  const execute = vi.fn(async () => FactoryRuns.from(saved, () => false))
   const writeTextOutput = vi.fn()
   await createRunsCommand({ listRuns: { execute }, formatRuns, writeTextOutput }).parseAsync([
     'node',

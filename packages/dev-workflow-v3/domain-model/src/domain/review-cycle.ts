@@ -2,7 +2,7 @@ import { ReviewCycleLimit } from './review-cycle-limit'
 import { ReviewCyclePlan } from './review-cycle-plan'
 import type { Reviewer } from './agents/reviewer'
 import { Reviewers } from './agents/reviewer'
-import type { ReviewerStatus } from './reviewer-status'
+import { ReviewerStatus } from './reviewer-status'
 import { ReviewerStatuses } from './reviewer-statuses'
 import type { ReviewVerdict } from './review-verdict'
 
@@ -63,6 +63,15 @@ export class ReviewCycle {
     return new ReviewCycle(
       this.number,
       this.reviewerStatuses.withReviewer(reviewer, verdict.status()),
+      this.reviewCycleLimit,
+    )
+  }
+
+  /** A reviewer that returned no verdict reviews the whole change again in the next cycle. */
+  recordUnfinished(reviewer: Reviewer): ReviewCycle {
+    return new ReviewCycle(
+      this.number,
+      this.reviewerStatuses.withReviewer(reviewer, ReviewerStatus.parse('UNFINISHED')),
       this.reviewCycleLimit,
     )
   }

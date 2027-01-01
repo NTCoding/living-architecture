@@ -14,12 +14,16 @@ function prepareFrom(
   const { clean = true, checkedOutAt = null } = state
   const prepared: PreparedWorktree[] = []
   const notices: string[] = []
+  const looked: unknown[] = []
   const command = new PrepareBranch(
-    async (branch) => ({
-      defaultBranch: 'main',
-      checkout: { clean, fromDefault: { ahead: 0, behind: 0 } },
-      target: { branch, fromDefault: null, checkedOutAt },
-    }),
+    async (wanted) => {
+      looked.push(wanted)
+      return {
+        defaultBranch: 'main',
+        checkout: { clean, fromDefault: { ahead: 0, behind: 0 } },
+        target: { branch: wanted.branch, fromDefault: null, checkedOutAt, isUnused: false },
+      }
+    },
     async (request) => {
       prepared.push(request)
     },
@@ -27,7 +31,7 @@ function prepareFrom(
       notices.push(notice)
     },
   )
-  return { command, prepared, notices }
+  return { command, prepared, notices, looked }
 }
 
 const worktree = {
@@ -40,6 +44,14 @@ describe('PrepareBranch', () => {
     const { command } = prepareFrom()
 
     expect(await command.execute({ ...issue, attempt: 1 })).toStrictEqual(worktree)
+  })
+
+  it('looks for the branch at the path of its worktree', async () => {
+    const { command, looked } = prepareFrom()
+
+    await command.execute({ ...issue, attempt: 1 })
+
+    expect(looked).toStrictEqual([worktree])
   })
 
   it('starts the branch at the default branch of the remote', async () => {

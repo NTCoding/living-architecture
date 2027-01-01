@@ -7,38 +7,40 @@ import {
 import { RunsLoader } from '../data-access/runs/runs-loader'
 import { ListRuns } from './list-runs'
 
-/** One run that waits for the approval of its plan and one that went straight through. */
-async function twoRuns(onlyWaiting: boolean) {
+/** An attempt that a newer one replaced, the newer one and a run that waits for its plan. */
+async function threeRuns(onlyWaiting: boolean) {
   const factory = await factoryIn()
   await startedIn(factory, 'issue-455', { ...startInput, approvals: true })
   await startedIn(factory, 'issue-455-2', startInput)
-  const loader = new RunsLoader([
-    factory.getWorkflow('start-implementation'),
-    factory.getWorkflow('review-pull-request'),
-  ])
+  await startedIn(factory, 'issue-456', { ...startInput, approvals: true })
+  const loader = new RunsLoader(
+    [factory.getWorkflow('start-implementation'), factory.getWorkflow('review-pull-request')],
+    () => false,
+  )
   return (await new ListRuns(loader).execute({ onlyWaiting })).runs
 }
 
 describe('ListRuns', () => {
   it('returns every run with its status', async () => {
-    const runs = await twoRuns(false)
+    const runs = await threeRuns(false)
 
     expect(runs.map(({ runId, status }) => [runId, status])).toStrictEqual([
       ['issue-455', 'suspended'],
       ['issue-455-2', 'success'],
+      ['issue-456', 'suspended'],
     ])
   })
 
   it('leaves out the runs that nobody has to continue', async () => {
-    const runs = await twoRuns(true)
+    const runs = await threeRuns(true)
 
-    expect(runs.map(({ runId }) => runId)).toStrictEqual(['issue-455'])
+    expect(runs.map(({ runId }) => runId)).toStrictEqual(['issue-456'])
   })
 
   it('returns what a run waits for', async () => {
-    const [run] = await twoRuns(true)
+    const [run] = await threeRuns(true)
 
-    expect(run).toMatchObject({ number: 455, waitsFor: 'plan' })
+    expect(run).toMatchObject({ number: 456, waitsFor: 'plan' })
   })
 
   it('returns no number for a run that somebody started outside the factory', async () => {
@@ -46,7 +48,7 @@ describe('ListRuns', () => {
     await startedIn(factory, '3f0c', startInput)
 
     const { runs } = await new ListRuns(
-      new RunsLoader([factory.getWorkflow('start-implementation')]),
+      new RunsLoader([factory.getWorkflow('start-implementation')], () => false),
     ).execute({ onlyWaiting: false })
 
     expect(runs[0]?.number).toBeNull()

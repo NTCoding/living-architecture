@@ -4,24 +4,37 @@ import type { PersonReply } from './person-reply'
 
 const TEXT_SCHEMA = z.string().trim().min(1)
 
+const EARLIER_WORDS_SCHEMA = z.array(TEXT_SCHEMA).default([])
+
+/** What an agent that asks or stops worked on, because its next prompt needs it again. */
+const UNFINISHED_WORK = {
+  plan: TEXT_SCHEMA.nullable().default(null),
+  responses: z.array(z.unknown()).default([]),
+  earlierWords: EARLIER_WORDS_SCHEMA,
+}
+
 const PERSON_REQUEST_SCHEMA = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('question'), question: TEXT_SCHEMA }),
-  z.object({ kind: z.literal('stopped'), reason: TEXT_SCHEMA }),
+  z.object({ kind: z.literal('question'), question: TEXT_SCHEMA, ...UNFINISHED_WORK }),
+  z.object({ kind: z.literal('stopped'), reason: TEXT_SCHEMA, ...UNFINISHED_WORK }),
   z.object({
     kind: z.literal('plan'),
     plan: TEXT_SCHEMA,
     question: TEXT_SCHEMA.nullable(),
     scopeChanges: z.array(TEXT_SCHEMA),
-    earlierWords: z.array(TEXT_SCHEMA),
+    earlierWords: EARLIER_WORDS_SCHEMA,
   }),
   z.object({
     kind: z.literal('responses'),
     responses: z.array(z.unknown()).min(1),
-    earlierWords: z.array(TEXT_SCHEMA),
+    earlierWords: EARLIER_WORDS_SCHEMA,
   }),
 ])
 
 type WrittenRequest = z.infer<typeof PERSON_REQUEST_SCHEMA>
+
+/** The FNV-1a hash of 32 bits. It only has to tell one request from the next one. */
+const HASH_START = 0x811c9dc5
+const HASH_PRIME = 0x01000193
 
 /** @riviere-role domain-error */
 export class InvalidPersonRequest extends Error {
@@ -85,7 +98,7 @@ export class PersonRequest {
       case 'question':
         return 'The run waits for an answer to a question.'
       case 'stopped':
-        return 'The run waits for a decision about an agent that stopped before it finished.'
+        return 'The run stopped. It waits until you continue it or answer it.'
       case 'plan':
         return this.written.question === null
           ? 'The run waits for a decision on the plan.'
@@ -113,26 +126,27 @@ export class PersonRequest {
     }
   }
 
-  /** What the person already told the agent about this plan or these responses. */
+  /** What the person already told the agent before this request, oldest first. */
   earlierWords(): readonly string[] {
+    return this.written.earlierWords
+  }
+
+  /** The newest responses, or no responses when nobody planned them yet. */
+  responses(): FeedbackResponses {
+    return FeedbackResponses.parse(this.written.kind === 'plan' ? [] : this.written.responses)
+  }
+
+  /** The scope changes that an approval of this request includes. */
+  scopeChanges(): readonly string[] {
     switch (this.written.kind) {
       case 'plan':
+        return this.written.scopeChanges
       case 'responses':
-        return this.written.earlierWords
+        return this.responses().scopeChanges()
       case 'question':
       case 'stopped':
         return []
     }
-  }
-
-  responses(): FeedbackResponses {
-    return FeedbackResponses.parse(this.written.kind === 'responses' ? this.written.responses : [])
-  }
-
-  scopeChanges(): readonly string[] {
-    return this.written.kind === 'plan'
-      ? this.written.scopeChanges
-      : this.responses().scopeChanges()
   }
 
   text(): string {
@@ -152,9 +166,18 @@ export class PersonRequest {
     }
   }
 
-  /** The plan on its own, or null when the run waits for something else. */
+  /** The newest plan on its own, or null when nobody wrote one yet. */
   plan(): string | null {
-    return this.written.kind === 'plan' ? this.written.plan : null
+    return this.written.kind === 'responses' ? null : this.written.plan
+  }
+
+  /** Differs for every request with other contents, so a reply can name the one that it is for. */
+  version(): string {
+    return new TextEncoder()
+      .encode(JSON.stringify(this.written))
+      .reduce((hash, byte) => Math.imul(hash ^ byte, HASH_PRIME) >>> 0, HASH_START)
+      .toString(16)
+      .padStart(8, '0')
   }
 
   /** What later agents have to respect once the person approves the plan, oldest first. */
@@ -166,9 +189,14 @@ export class PersonRequest {
     ]
   }
 
-  /** The text and the replies are for a reader that can't use this class. */
+  /** The text, the replies and the version are for a reader that can't use this class. */
   toJSON(): Readonly<Record<string, unknown>> {
-    return { ...this.written, text: this.text(), replies: this.replies() }
+    return {
+      ...this.written,
+      text: this.text(),
+      replies: this.replies(),
+      version: this.version(),
+    }
   }
 
   private undecided(): readonly string[] {

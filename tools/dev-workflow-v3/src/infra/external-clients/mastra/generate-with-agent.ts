@@ -5,6 +5,7 @@ import type { z } from 'zod'
 import type { RequestContext } from '@mastra/core/request-context'
 import type { OpenAICompatibleConfig } from '@mastra/core/llm'
 import type { AgentRequest } from './create-agent'
+import type { WorkspaceAccess } from './create-workspace'
 import { agentRequestContextOf, serializableGenerationModelOf } from './create-agent'
 
 /** @riviere-role external-client-model */
@@ -17,7 +18,7 @@ export interface AgentGenerationRequest {
   readonly workspacePath: string | null
   readonly threadId: string | null
   readonly useTools: boolean
-  readonly workspaceWritable: boolean
+  readonly workspaceAccess: WorkspaceAccess
   readonly responseSchema: z.ZodType<unknown> | null
   readonly maxSteps: number
   readonly timeBudgetMs: number
@@ -218,7 +219,7 @@ function agentRequestOf(request: AgentGenerationRequest): AgentRequest {
     workspacePath: request.workspacePath,
     threadId: request.threadId,
     useTools: request.useTools,
-    workspaceWritable: request.workspaceWritable,
+    workspaceAccess: request.workspaceAccess,
   }
 }
 

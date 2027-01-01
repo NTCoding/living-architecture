@@ -3,7 +3,7 @@ import { fakeCommands } from '../../../../infra/external-clients/process/__fixtu
 import { pushBranchWithGit } from './push-branch'
 
 describe('pushBranchWithGit', () => {
-  it('pushes the branch and sets the upstream', async () => {
+  it('pushes the commit of the worktree to the branch and sets the upstream', async () => {
     const runCommand = fakeCommands([{ stdout: '', stderr: '', exitCode: 0 }])
 
     await pushBranchWithGit({ runCommand })({
@@ -15,7 +15,7 @@ describe('pushBranchWithGit', () => {
       'push',
       '--set-upstream',
       'origin',
-      'issue-455-add-it',
+      'HEAD:refs/heads/issue-455-add-it',
     ])
   })
 

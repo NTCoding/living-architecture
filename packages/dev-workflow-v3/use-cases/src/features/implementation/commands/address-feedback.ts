@@ -4,6 +4,7 @@ import {
   FeedbackResponses,
   Implementer,
   PersonRequest,
+  PersonWords,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { CollectedFeedbackItem } from './collect-feedback'
 import type { PersonAnswer } from './implement-plan'
@@ -65,7 +66,10 @@ export class AddressFeedback {
 
   async execute(input: AddressFeedbackInput): Promise<AddressFeedbackResult> {
     const deadline = Date.now() + TIME_BUDGET_MS
-    const progress = { prompt: feedbackPrompt(input), roundsLeft: ROUNDS }
+    const before = CommittedWork.parse(
+      await this.checkWorkCommitted({ worktreePath: input.worktreePath, from: input.baseSha }),
+    )
+    const progress = { prompt: feedbackPrompt(input, before.reminder()), roundsLeft: ROUNDS }
     for (;;) {
       const { outcome: round } = await this.runAgent({
         agentId: 'implementer',
@@ -78,16 +82,20 @@ export class AddressFeedback {
             : Implementer.singleton().agreedFeedbackBrief(),
         prompt: progress.prompt,
         worktreePath: input.worktreePath,
-        writable: true,
+        access: 'write',
         answerSchema: FEEDBACK_SCHEMA,
         maxSteps: 1000,
         timeBudgetMs: Math.max(deadline - Date.now(), 1),
       })
       if (round.kind === 'waiting') return { outcome: round }
       const { resolutions } = round.answer
-      const work = CommittedWork.parse(
-        await this.checkWorkCommitted({ worktreePath: input.worktreePath, from: input.baseSha }),
-      )
+      const work = CommittedWork.parse({
+        ...(await this.checkWorkCommitted({
+          worktreePath: input.worktreePath,
+          from: input.baseSha,
+        })),
+        claimsChange: resolutions.some((resolution) => resolution.outcome !== 'not-addressed'),
+      })
       const answered = new Set(resolutions.map((resolution) => resolution.commentId))
       const missing = input.items
         .map((item) => item.commentId)
@@ -110,6 +118,7 @@ export class AddressFeedback {
         'You are not finished.',
         left,
         'Commit your changes and return a response for every finding.',
+        'A finding is only addressed when a commit of yours changes something for it.',
       ].join('\n')
     }
   }
@@ -121,7 +130,7 @@ function missingReport(missing: readonly number[]): string {
     : `These findings have no response: ${missing.join(', ')}.`
 }
 
-function feedbackPrompt(input: AddressFeedbackInput): string {
+function feedbackPrompt(input: AddressFeedbackInput, workBefore: readonly string[]): string {
   return [
     'Here is the feedback on the pull request.',
     '',
@@ -130,6 +139,7 @@ function feedbackPrompt(input: AddressFeedbackInput): string {
     'Return one response for every item passed in. The workflow will not accept the',
     'step until the number of responses matches the number of items.',
     '',
+    ...workBefore,
     ...answerPrompt(input.answer),
     'Feedback:',
     ...input.items.map((item) => itemPrompt(item)),
@@ -138,7 +148,8 @@ function feedbackPrompt(input: AddressFeedbackInput): string {
     'Your response:',
     '- resolutions: one per item.',
     '- each resolution has commentId, outcome (addressed, partly-addressed or not-addressed),',
-    '  and response: the text to post on that comment. Say why the feedback is valid, what',
+    '  and response. Use not-addressed when no commit of yours changes anything for the item.',
+    '- response: the text to post on that comment. Say why the feedback is valid, what',
     '  you changed, and how you verified it, or the technical reason for a rejection.',
   ].join('\n')
 }
@@ -164,13 +175,12 @@ function approvedPrompt(input: AddressFeedbackInput): readonly string[] {
 
 function answerPrompt(answer: PersonAnswer | null): readonly string[] {
   if (answer === null) return []
+  const earlier = PersonWords.from(answer.earlierWords).reminder()
   if (answer.words === null) {
-    return [
-      'You stopped before you finished. Your work is still in the workspace. Carry on from it.',
-      '',
-    ]
+    return [...earlier, 'You stopped before you finished. Carry on.', '']
   }
   return [
+    ...earlier,
     ...(answer.question === null ? [] : [`You asked: ${answer.question}`]),
     `The person answered: ${answer.words}`,
     '',
