@@ -237,6 +237,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
   ): ExecutionRunSummary {
     const work = this.workOn(run, issueNumber, pullRequestRuns)
     const { state, number, shownRun } = work
+    const runs = [run, ...work.laterRuns]
     return ExecutionRun.fromRecording({
       runId: run.runId,
       issueNumber,
@@ -251,9 +252,13 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       newestToolCall: this.newestToolCallOf(run, issueNumber, work),
       conversations: this.conversationsOf(run, work),
       worktree: this.recordings.worktreeOf(shownRun),
-      githubChecks: [run, ...work.laterRuns]
+      githubChecks: runs
         .map((each) => this.recordings.githubChecksOf(each))
         .findLast((checks) => checks !== undefined),
+      changesRequestedBy:
+        runs
+          .map((each) => this.recordings.changesRequestedBy(each))
+          .findLast((reviewers) => reviewers !== undefined) ?? [],
       waitsFor: this.conversations.waitOf(state, shownRun.runId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,

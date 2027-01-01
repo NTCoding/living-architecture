@@ -14,18 +14,14 @@ const RUN = {
   updatedAt: '2026-10-26T19:30:00.000Z',
 } as const
 
-const BUILT: RunSeed = {
-  ...RUN,
-  snapshot: {
+const OPENED_PULL_REQUEST = {
+  'open-pull-request': {
     status: 'success',
-    context: {
-      'open-pull-request': {
-        status: 'success',
-        output: { pullRequestNumber: 579, pullRequestUrl: 'https://github.test/pull/579' },
-      },
-    },
+    output: { pullRequestNumber: 579, pullRequestUrl: 'https://github.test/pull/579' },
   },
 }
+
+const BUILT: RunSeed = { ...RUN, snapshot: { status: 'success', context: OPENED_PULL_REQUEST } }
 
 const ADDRESSED: RunSeed & { readonly runId: string } = {
   workflowName: 'address-pull-request-feedback',
@@ -104,6 +100,53 @@ describe('the checks on GitHub in the summary of a run', () => {
 })
 
 describe('the verdicts in the summary of a run', () => {
+  it.each([
+    { atTheEnd: ['coderabbit'], status: 'findings' },
+    { atTheEnd: [], status: 'passed' },
+  ])(
+    'has $status for CodeRabbit when $atTheEnd asked for changes at the end of the newest run',
+    async ({ atTheEnd, status }) => {
+      const endedWith = (step: string, changesRequestedBy: readonly string[]) => ({
+        [step]: { status: 'success', output: { changesRequestedBy } },
+      })
+      const storage = storageWith({
+        runs: [
+          {
+            ...RUN,
+            snapshot: {
+              status: 'success',
+              context: {
+                ...OPENED_PULL_REQUEST,
+                ...endedWith('mark-ready-for-human', ['coderabbit']),
+              },
+            },
+          },
+          {
+            ...RUN,
+            workflowName: 'review-cycle',
+            runId: 'issue-501-35-review-1',
+            snapshot: {
+              context: {
+                'wait-for-coderabbit': {
+                  status: 'success',
+                  output: { coderabbitStatus: 'reviewed' },
+                },
+              },
+            },
+          },
+          {
+            ...ADDRESSED,
+            snapshot: { status: 'success', context: endedWith('report-feedback', atTheEnd) },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.verdicts.map((verdict) => verdict.status)).toStrictEqual([status])
+    },
+  )
+
   it('keeps the verdicts of the last review after a run that addresses feedback', async () => {
     const reviewed = { 'code-review': { status: 'success' } }
     const storage = storageWith({

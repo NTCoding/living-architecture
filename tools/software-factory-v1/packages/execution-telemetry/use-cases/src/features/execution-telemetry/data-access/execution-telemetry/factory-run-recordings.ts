@@ -15,6 +15,8 @@ const FEEDBACK_WORKFLOW = 'address-pull-request-feedback'
 
 const PULL_REQUEST_STEP = 'open-pull-request'
 const GITHUB_CHECKS_STEP = 'wait-for-github-checks'
+/** The steps that look at the pull request once more, at the end of a run. */
+const LAST_LOOK_STEPS = ['mark-ready-for-human', 'report-feedback']
 
 const pullRequestSchema = z
   .object({
@@ -29,6 +31,8 @@ const githubChecksSchema = z.object({
   githubChecks: z.enum(['passed', 'left-out']).nullable(),
   failedChecks: z.array(z.object({ name: z.string().min(1), url: z.string() })),
 })
+
+const lastLookSchema = z.object({ changesRequestedBy: z.array(z.string()) })
 
 /** @riviere-role data-access-model */
 export type OpenedPullRequest = z.infer<typeof pullRequestSchema>
@@ -125,6 +129,14 @@ export class FactoryRunRecordings {
     return seen === undefined
       ? { status: 'waiting', failed: [] }
       : { status: seen.githubChecks ?? 'failed', failed: seen.failedChecks }
+  }
+
+  /** Who asked for changes on GitHub at the end of the run, or undefined when it didn't look. */
+  changesRequestedBy(run: MastraWorkflowRunRecord): readonly string[] | undefined {
+    return this.client
+      .listStepOutputs(run, LAST_LOOK_STEPS)
+      .map(({ output }) => lastLookSchema.safeParse(output).data?.changesRequestedBy)
+      .find((reviewers) => reviewers !== undefined)
   }
 
   /** With the newest one first. */

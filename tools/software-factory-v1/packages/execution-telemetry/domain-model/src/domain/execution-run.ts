@@ -90,6 +90,8 @@ interface RunRecording {
   readonly conversations: readonly AgentConversation[]
   readonly worktree?: string | undefined
   readonly githubChecks?: GithubChecks | undefined
+  /** Who still asked for changes on GitHub when the newest run ended. */
+  readonly changesRequestedBy: readonly string[]
   readonly waitsFor?: RunWait | undefined
   readonly failureReason?: string | undefined
   readonly settings?: RunSettings | undefined
@@ -147,11 +149,17 @@ export class ExecutionRun {
     }))
   }
 
+  /** A reviewer on GitHub can ask for changes again after the last review round. */
   verdicts(): readonly ReviewerVerdict[] {
-    return (
+    const { status, changesRequestedBy } = this.recording
+    const verdicts =
       this.allRounds()
         .findLast((round) => round.hasReview())
         ?.verdicts() ?? []
+    return verdicts.map((verdict) =>
+      status === 'completed' && changesRequestedBy.includes(verdict.reviewer)
+        ? { reviewer: verdict.reviewer, status: 'findings' }
+        : verdict,
     )
   }
 

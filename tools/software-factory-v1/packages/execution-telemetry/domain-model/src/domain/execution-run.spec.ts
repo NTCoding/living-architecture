@@ -73,6 +73,7 @@ function runWith(recording: Partial<Recording>): ExecutionRun {
     buildSteps: [endedStep('load-issue')],
     rounds: [],
     laterRounds: [],
+    changesRequestedBy: [],
     conversations: [],
     ...recording,
   })
@@ -145,6 +146,29 @@ describe('ExecutionRun', () => {
         })
 
         expect(run.boardColumn()).toBe(column)
+      },
+    )
+  })
+
+  describe('verdicts', () => {
+    const reviews = [
+      { workflowStepName: 'code-review', result: 'APPROVED' },
+      { workflowStepName: 'wait-for-coderabbit', result: 'reviewed' },
+    ].map((review) => RecordedReview.fromRecording(review))
+
+    it.each([
+      { status: 'completed', changesRequestedBy: ['coderabbit'], codeRabbit: 'findings' },
+      { status: 'completed', changesRequestedBy: ['octocat'], codeRabbit: 'passed' },
+      { status: 'running', changesRequestedBy: ['coderabbit'], codeRabbit: 'passed' },
+    ] as const)(
+      'has $codeRabbit for CodeRabbit in a $status run when $changesRequestedBy asked for changes',
+      ({ status, changesRequestedBy, codeRabbit }) => {
+        const run = runWith({ status, changesRequestedBy, rounds: [roundWith({ reviews })] })
+
+        expect(run.verdicts().map((verdict) => verdict.status)).toStrictEqual([
+          'passed',
+          codeRabbit,
+        ])
       },
     )
   })
