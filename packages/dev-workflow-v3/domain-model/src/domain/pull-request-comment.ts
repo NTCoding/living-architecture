@@ -8,10 +8,18 @@ const TRUSTED_ASSOCIATIONS: readonly string[] = ['OWNER', 'MEMBER', 'COLLABORATO
 
 const HEADLINE_LENGTH = 160
 
-/** Code can contain something that looks like a tag, such as `Map<string>`. */
-const CODE_OR_TAG = /`[^`]*`|<[^<>]*>/g
+/** A title of CodeRabbit is a line with only bold text, in Markdown or in the HTML of a review. */
+const TITLES: readonly RegExp[] = [
+  /^\*\*([^*<][^*]*)\*\*$/,
+  /^(?:<li>)?<div><strong>(.+)<\/strong><\/div>$/,
+]
 
-const BOLD_LINE = /^\*\*([^*]+)\*\*$/
+/** A line that starts with HTML has the badges of CodeRabbit or something hidden. */
+const HTML_LINE = /^(?:\*\*)?</
+
+const HEADING_MARK = /^#{1,6} /
+
+const LINK = /\[([^[\]]*)\]\([^()]*\)/g
 
 const COMMENT_SCHEMA = z.object({
   id: z.number().int().positive(),
@@ -93,8 +101,12 @@ export class PullRequestComment {
 
   /** The title of a CodeRabbit comment or the first line that a reader sees, short enough for a list. */
   headline(): string {
-    const lines = visibleLinesOf(this.marker().textAfter(this.written.body))
-    const line = (this.isFromCodeRabbit() ? titleIn(lines) : undefined) ?? lines[0] ?? 'No text.'
+    const lines = this.marker()
+      .textAfter(this.written.body)
+      .split('\n')
+      .map((line) => line.trim())
+    const title = this.isFromCodeRabbit() ? titleIn(lines) : undefined
+    const line = title ?? firstVisibleLineIn(lines) ?? 'No text.'
     return line.length > HEADLINE_LENGTH ? `${line.slice(0, HEADLINE_LENGTH)}…` : line
   }
 
@@ -105,16 +117,16 @@ export class PullRequestComment {
   }
 }
 
-function visibleLinesOf(text: string): readonly string[] {
-  return text
-    .replaceAll(/<\/?strong>/g, '**')
-    .replaceAll(CODE_OR_TAG, (found) => (found.startsWith('`') ? found : ''))
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
+function titleIn(lines: readonly string[]): string | undefined {
+  return lines
+    .flatMap((line) => TITLES.map((title) => title.exec(line)?.[1]))
+    .find((title) => title !== undefined)
+    ?.replaceAll(/<\/?code>/g, '`')
 }
 
-/** CodeRabbit writes badges above its title. The title is the first line with only bold text. */
-function titleIn(lines: readonly string[]): string | undefined {
-  return lines.map((line) => BOLD_LINE.exec(line)?.[1]).find((title) => title !== undefined)
+function firstVisibleLineIn(lines: readonly string[]): string | undefined {
+  return lines
+    .find((line) => line !== '' && !HTML_LINE.test(line))
+    ?.replace(HEADING_MARK, '')
+    .replaceAll(LINK, '$1')
 }

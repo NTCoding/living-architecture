@@ -59,10 +59,14 @@ describe('PullRequestComment', () => {
     },
     {
       where: 'in the HTML of a review',
-      body: '#### Actionable comments posted: 1\n\n<li><div><strong>Calculate the padding.</strong></div>\n<div><code>a.ts</code> · <strong>Minor</strong></div>',
-      title: 'Calculate the padding.',
+      body: '#### Actionable comments posted: 1\n\n<li><div><strong>Call <code>padEnd</code> once.</strong></div>\n<div><code>a.ts</code> · <strong>Minor</strong></div>',
+      title: 'Call `padEnd` once.',
     },
-    { where: 'missing', body: 'Nothing to change.', title: 'Nothing to change.' },
+    {
+      where: 'missing',
+      body: '**<picture></picture> Trivial**\n\n#### Comments posted: [1](<https://review.test/a>)',
+      title: 'Comments posted: 1',
+    },
   ])('takes the title of a CodeRabbit comment when it is $where', ({ body, title }) => {
     expect(PullRequestComment.parse(codeRabbitComment({ body })).headline()).toBe(title)
   })
