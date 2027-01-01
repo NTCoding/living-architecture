@@ -4,7 +4,7 @@ import type {
   InboxSnapshot,
 } from '@software-factory/inbox-published-language'
 import { ATTENTION_ITEM_KINDS } from '@software-factory/inbox-published-language'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button,
@@ -15,6 +15,7 @@ import {
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useFactoryReading } from '../../runtime/use-factory-reading'
 
 const BADGE_LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
   'execution-suspended': 'WAITING FOR YOU',
@@ -69,14 +70,14 @@ function buildDeepLinkUrl(item: AttentionItem): string {
 }
 
 function renderInboxContent(
-  inbox: InboxSnapshot | null,
+  inbox: InboxSnapshot | undefined,
   errorMessage: string | undefined,
   visibleItems: readonly AttentionItem[],
   activeFilterLabel: string | undefined,
   onRetry: () => void,
   onSelect: (item: AttentionItem) => void,
 ): ReactElement {
-  if (errorMessage !== undefined && inbox === null) {
+  if (errorMessage !== undefined && inbox === undefined) {
     return (
       <ErrorNotice
         title="Director inbox failed to load"
@@ -89,7 +90,7 @@ function renderInboxContent(
       />
     )
   }
-  if (inbox === null) {
+  if (inbox === undefined) {
     return (
       <GlassPanel elevated padding="md">
         <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
@@ -137,34 +138,16 @@ function renderInboxContent(
 
 /** @riviere-role ui-page */
 export function InboxPage(): ReactElement {
-  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
+  const { client } = useFactoryRuntime()
   const navigate = useNavigate()
-  const [inbox, setInbox] = useState<InboxSnapshot | null>(null)
   const [kindFilter, setKindFilter] = useState<InboxKindFilter>(ALL_KINDS_FILTER)
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
-  const [reloadTick, setReloadTick] = useState(0)
 
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    void client
-      .getInbox()
-      .then((nextInbox) => {
-        if (!tracker.cancelled) {
-          setInbox(nextInbox)
-          setErrorMessage(undefined)
-          markServerOnline()
-        }
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setErrorMessage(error instanceof Error ? error.message : 'Unable to load director inbox.')
-          reportFailedRead(error)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [client, reportFailedRead, markServerOnline, refreshTick, reloadTick])
+  const read = useCallback(() => client.getInbox(), [client])
+  const {
+    value: inbox,
+    errorMessage,
+    retry,
+  } = useFactoryReading(read, 'Unable to load director inbox.')
 
   const kindCounts = countByKind(inbox?.items ?? [])
   const kindOptions = ATTENTION_ITEM_KINDS.filter((kind) => kindCounts.has(kind)).map((kind) => ({
@@ -173,7 +156,7 @@ export function InboxPage(): ReactElement {
     count: kindCounts.get(kind) ?? 0,
   }))
   const visibleItems =
-    inbox === null
+    inbox === undefined
       ? []
       : inbox.items.filter((item) => kindFilter === ALL_KINDS_FILTER || item.kind === kindFilter)
   const activeFilterLabel =
@@ -222,19 +205,9 @@ export function InboxPage(): ReactElement {
         </div>
       )}
 
-      {renderInboxContent(
-        inbox,
-        errorMessage,
-        visibleItems,
-        activeFilterLabel,
-        () => {
-          setErrorMessage(undefined)
-          setReloadTick((previous) => previous + 1)
-        },
-        (item) => {
-          void navigate(buildDeepLinkUrl(item))
-        },
-      )}
+      {renderInboxContent(inbox, errorMessage, visibleItems, activeFilterLabel, retry, (item) => {
+        void navigate(buildDeepLinkUrl(item))
+      })}
     </section>
   )
 }

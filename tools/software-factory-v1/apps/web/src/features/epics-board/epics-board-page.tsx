@@ -3,7 +3,7 @@ import type {
   AllEpicsCard,
 } from '@software-factory/kanban-boards-published-language'
 import type { PlanningStage } from '@software-factory/planning-published-language'
-import { useEffect, useState, type ReactElement, type SyntheticEvent } from 'react'
+import { useCallback, useState, type ReactElement, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button,
@@ -18,6 +18,7 @@ import {
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useFactoryReading } from '../../runtime/use-factory-reading'
 import { useRuntimeReport } from '../../runtime/use-runtime-report'
 
 const PLANNING_NODE_LABELS = [
@@ -152,12 +153,12 @@ function BoardColumn({
 }
 
 function renderBoardBody(
-  board: AllEpicsBoard | null,
+  board: AllEpicsBoard | undefined,
   loadError: string | undefined,
   onRetry: () => void,
   onSelectCard: (card: AllEpicsCard) => void,
 ): ReactElement {
-  if (loadError !== undefined && board === null) {
+  if (loadError !== undefined && board === undefined) {
     return (
       <ErrorNotice
         title="All Epics board failed to load"
@@ -170,7 +171,7 @@ function renderBoardBody(
       />
     )
   }
-  if (board === null) {
+  if (board === undefined) {
     return (
       <GlassPanel elevated padding="md">
         <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">Loading active epics…</span>
@@ -222,40 +223,21 @@ function renderBoardBody(
 
 /** @riviere-role ui-page */
 export function EpicsBoardPage(): ReactElement {
-  const { client, refreshTick, notifyMutation, reportFailedRead, markServerOnline } =
-    useFactoryRuntime()
+  const { client, notifyMutation } = useFactoryRuntime()
   const readOnly = useRuntimeReport()?.report.readOnly ?? false
   const navigate = useNavigate()
-  const [board, setBoard] = useState<AllEpicsBoard | null>(null)
-  const [loadError, setLoadError] = useState<string | undefined>(undefined)
-  const [reloadTick, setReloadTick] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    void client
-      .getAllEpicsBoard()
-      .then((nextBoard) => {
-        if (!tracker.cancelled) {
-          setBoard(nextBoard)
-          setLoadError(undefined)
-          markServerOnline()
-        }
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setLoadError(error instanceof Error ? error.message : 'Unable to load epics board.')
-          reportFailedRead(error)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [client, reportFailedRead, markServerOnline, refreshTick, reloadTick])
+  const read = useCallback(() => client.getAllEpicsBoard(), [client])
+  const {
+    value: board,
+    errorMessage: loadError,
+    retry,
+  } = useFactoryReading(read, 'Unable to load epics board.')
 
   async function handleCreateEpic(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -313,17 +295,9 @@ export function EpicsBoardPage(): ReactElement {
         </GlassPanel>
       </div>
 
-      {renderBoardBody(
-        board,
-        loadError,
-        () => {
-          setLoadError(undefined)
-          setReloadTick((previous) => previous + 1)
-        },
-        (card) => {
-          void navigate(card.column === 'in-progress' ? '/in-progress' : `/epics/${card.slug}`)
-        },
-      )}
+      {renderBoardBody(board, loadError, retry, (card) => {
+        void navigate(card.column === 'in-progress' ? '/in-progress' : `/epics/${card.slug}`)
+      })}
 
       <Modal
         open={modalOpen}

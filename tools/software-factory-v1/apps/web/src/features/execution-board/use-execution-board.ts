@@ -3,9 +3,10 @@ import type {
   RunSettings,
 } from '@software-factory/execution-telemetry-published-language'
 import type { ExecutionBoard } from '@software-factory/kanban-boards-published-language'
-import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { useFactoryRuntime } from '../../runtime/factory-context'
-import { useRunningTimeTick } from '../../runtime/use-running-time-tick'
+import { useFactoryReading } from '../../runtime/use-factory-reading'
+import { useReadWhileRunning } from '../../runtime/use-read-while-running'
 import { newestRunSettings } from './run-status-signal'
 
 /** @riviere-role ui-state-hook */
@@ -23,73 +24,36 @@ export interface LoadedExecutionBoard {
 
 /** @riviere-role ui-state-hook */
 export function useExecutionBoard(epicSlug: string | undefined): LoadedExecutionBoard {
-  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
-  const [board, setBoard] = useState<ExecutionBoard | undefined>(undefined)
-  const [allRuns, setAllRuns] = useState<readonly ExecutionRunSummary[]>([])
-  const [epicSlugs, setEpicSlugs] = useState<readonly string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [reloadTick, setReloadTick] = useState(0)
-  const runningTimeTick = useRunningTimeTick(allRuns.some((run) => run.status === 'running'))
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
-
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    setLoading(true)
-    void Promise.all([
+  const { client } = useFactoryRuntime()
+  const read = useCallback(async () => {
+    const [allRuns, board, epics] = await Promise.all([
       client.listExecutionRuns(),
       client.getExecutionBoard(epicSlug),
       client.getAllEpicsBoard(),
     ])
-      .then(([runs, loadedBoard, epics]) => {
-        if (tracker.cancelled) {
-          return
-        }
-        setAllRuns(runs)
-        setBoard(loadedBoard)
-        setEpicSlugs(
-          Array.from(
-            new Set([
-              ...[...epics.inProgress, ...epics.backlog].map((epic) => epic.slug),
-              ...runs.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug])),
-            ]),
-          ),
-        )
-        setErrorMessage(undefined)
-        markServerOnline()
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setErrorMessage(error instanceof Error ? error.message : 'Failed to load active runs.')
-          reportFailedRead(error)
-        }
-      })
-      .finally(() => {
-        if (!tracker.cancelled) {
-          setLoading(false)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [
-    client,
-    epicSlug,
-    reportFailedRead,
-    markServerOnline,
-    refreshTick,
-    reloadTick,
-    runningTimeTick,
-  ])
+    const epicSlugs = new Set([
+      ...[...epics.inProgress, ...epics.backlog].map((epic) => epic.slug),
+      ...allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug])),
+    ])
+    return { allRuns, board, epicSlugs: [...epicSlugs] }
+  }, [client, epicSlug])
+  const { value, loading, errorMessage, readAgain, retry } = useFactoryReading(
+    read,
+    'Failed to load active runs.',
+  )
+  const allRuns = value?.allRuns ?? []
+  useReadWhileRunning(
+    allRuns.some((run) => run.status === 'running'),
+    readAgain,
+  )
 
   return {
-    board,
+    board: value?.board,
     allRuns,
-    epicSlugs,
+    epicSlugs: value?.epicSlugs ?? [],
     settings: newestRunSettings(allRuns),
     loading,
     errorMessage,
-    retry: () => {
-      setReloadTick((previous) => previous + 1)
-    },
+    retry,
   }
 }

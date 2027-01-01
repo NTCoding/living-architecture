@@ -4,7 +4,7 @@ import {
   type PlanningBoardGrouping,
 } from '@software-factory/kanban-boards-published-language'
 import { PLANNING_STAGES, type PlanningStage } from '@software-factory/planning-published-language'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button,
@@ -16,6 +16,7 @@ import {
   StatusSignal,
 } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useFactoryReading } from '../../runtime/use-factory-reading'
 
 const STAGE_DESCRIPTIONS: Readonly<Record<PlanningStage, string>> = {
   'problem-definition': 'Stage 1 of 8: define the user problem and constraints.',
@@ -53,14 +54,14 @@ function resolveColumnDescription(grouping: string, columnId: string): string | 
 }
 
 function renderPlanningContent(
-  board: PlanningBoard | null,
+  board: PlanningBoard | undefined,
   grouping: PlanningBoardGrouping,
   errorMessage: string | undefined,
   gridClass: string,
   onRetry: () => void,
   onSelectEpic: (slug: string) => void,
 ): ReactElement {
-  if (errorMessage !== undefined && board === null) {
+  if (errorMessage !== undefined && board === undefined) {
     return (
       <ErrorNotice
         title="Planning board failed to load"
@@ -73,7 +74,7 @@ function renderPlanningContent(
       />
     )
   }
-  if (board === null) {
+  if (board === undefined) {
     return (
       <GlassPanel elevated padding="md">
         <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
@@ -141,34 +142,16 @@ function renderPlanningContent(
 
 /** @riviere-role ui-page */
 export function PlanningBoardPage(): ReactElement {
-  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
+  const { client } = useFactoryRuntime()
   const navigate = useNavigate()
   const [grouping, setGrouping] = useState<PlanningBoardGrouping>('5-grouped')
-  const [board, setBoard] = useState<PlanningBoard | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
-  const [reloadTick, setReloadTick] = useState(0)
 
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    void client
-      .getPlanningBoard(grouping)
-      .then((nextBoard) => {
-        if (!tracker.cancelled) {
-          setBoard(nextBoard)
-          setErrorMessage(undefined)
-          markServerOnline()
-        }
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setErrorMessage(error instanceof Error ? error.message : 'Unable to load planning board.')
-          reportFailedRead(error)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [client, grouping, reportFailedRead, markServerOnline, refreshTick, reloadTick])
+  const read = useCallback(() => client.getPlanningBoard(grouping), [client, grouping])
+  const {
+    value: board,
+    errorMessage,
+    retry,
+  } = useFactoryReading(read, 'Unable to load planning board.')
 
   const gridClass =
     grouping === '5-grouped'
@@ -198,19 +181,9 @@ export function PlanningBoardPage(): ReactElement {
         </GlassPanel>
       </div>
 
-      {renderPlanningContent(
-        board,
-        grouping,
-        errorMessage,
-        gridClass,
-        () => {
-          setErrorMessage(undefined)
-          setReloadTick((previous) => previous + 1)
-        },
-        (slug) => {
-          void navigate(`/epics/${slug}`)
-        },
-      )}
+      {renderPlanningContent(board, grouping, errorMessage, gridClass, retry, (slug) => {
+        void navigate(`/epics/${slug}`)
+      })}
     </section>
   )
 }

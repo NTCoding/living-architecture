@@ -1,14 +1,11 @@
-import {
-  RunId,
-  type ExecutionRunSummary,
-  type ReviewerVerdict,
-  type ReviewerVerdictStatus,
-  type RunSettings,
-  type StepTiming,
+import type {
+  ExecutionRunSummary,
+  ReviewerVerdict,
+  ReviewerVerdictStatus,
+  StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
-import type { AllEpicsBoard } from '@software-factory/kanban-boards-published-language'
-import { Fragment, useEffect, useState, type ReactElement } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Fragment, type ReactElement } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import {
   Button,
   EmptyState,
@@ -17,12 +14,11 @@ import {
   StatusSignal,
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
-import { useFactoryRuntime } from '../../runtime/factory-context'
-import { useRunningTimeTick } from '../../runtime/use-running-time-tick'
 import { RunNextStep } from './run-next-step'
-import { newestRunSettings, runStatusSignal } from './run-status-signal'
+import { runStatusSignal } from './run-status-signal'
 import { RunTelemetryTabs } from './run-telemetry-tabs'
 import { buildGanttSegments, buildTimeScaleTicks, formatDuration } from './timeline-scale'
+import { useRunDetails } from './use-run-details'
 
 const SEGMENT_TONE_CLASSES: Readonly<Record<SignalTone, string>> = {
   neutral: 'bg-[var(--cad-line)] text-[var(--cad-ink-2)]',
@@ -37,24 +33,6 @@ const VERDICT_MARKS: Readonly<Record<ReviewerVerdictStatus, string>> = {
   findings: '!',
   waiting: '…',
   pending: '·',
-}
-
-function resolveEpicLabel(board: AllEpicsBoard, epicSlug: string | undefined): string | undefined {
-  if (epicSlug === undefined) {
-    return undefined
-  }
-  const cards = [...board.planning, ...board.backlog, ...board.inProgress]
-  const card = cards.find((candidate) => candidate.slug === epicSlug)
-  return card === undefined ? undefined : `${card.code} · ${card.title}`
-}
-
-/** The factory lists only the newest run of an issue, so the address of an earlier run leads to it. */
-function newestRunForSameIssue(
-  runs: readonly ExecutionRunSummary[],
-  runId: string | undefined,
-): ExecutionRunSummary | undefined {
-  const issueNumber = runId === undefined ? undefined : RunId.parse(runId).issueNumber()
-  return runs.find((run) => run.issueNumber === issueNumber)
 }
 
 function resolveVerdictTone(verdict: ReviewerVerdict): SignalTone {
@@ -229,60 +207,7 @@ function RunDetailsHeader({
 /** @riviere-role ui-page */
 export function RunDetailsPage(): ReactElement {
   const { runId } = useParams<{ runId: string }>()
-  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
-  const navigate = useNavigate()
-  const [run, setRun] = useState<ExecutionRunSummary | undefined>(undefined)
-  const [settings, setSettings] = useState<RunSettings | undefined>(undefined)
-  const [epicLabel, setEpicLabel] = useState<string | undefined>(undefined)
-  const [loading, setLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
-  const [reloadTick, setReloadTick] = useState(0)
-  const runningTimeTick = useRunningTimeTick(run?.status === 'running')
-
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    setLoading(true)
-    void Promise.all([client.listExecutionRuns(), client.getAllEpicsBoard()])
-      .then(([runs, board]) => {
-        if (tracker.cancelled) {
-          return
-        }
-        const nextRun = runs.find((candidate) => candidate.runId === runId)
-        const newerRun = nextRun ?? newestRunForSameIssue(runs, runId)
-        if (nextRun === undefined && newerRun !== undefined) {
-          void navigate(`/in-progress/${encodeURIComponent(newerRun.runId)}`, { replace: true })
-          return
-        }
-        setRun(nextRun)
-        setSettings(newestRunSettings(runs))
-        setEpicLabel(resolveEpicLabel(board, nextRun?.epicSlug))
-        setErrorMessage(undefined)
-        markServerOnline()
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setErrorMessage(error instanceof Error ? error.message : 'Unable to load run details.')
-          reportFailedRead(error)
-        }
-      })
-      .finally(() => {
-        if (!tracker.cancelled) {
-          setLoading(false)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [
-    client,
-    reportFailedRead,
-    markServerOnline,
-    navigate,
-    refreshTick,
-    reloadTick,
-    runId,
-    runningTimeTick,
-  ])
+  const { run, settings, epicLabel, loading, errorMessage, retry } = useRunDetails(runId)
 
   if (loading && run === undefined) {
     return (
@@ -298,15 +223,7 @@ export function RunDetailsPage(): ReactElement {
         title="Run details failed to load"
         message={errorMessage}
         action={
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setErrorMessage(undefined)
-              setReloadTick((previous) => previous + 1)
-            }}
-          >
+          <Button type="button" size="sm" variant="secondary" onClick={retry}>
             Retry
           </Button>
         }

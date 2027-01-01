@@ -13,15 +13,8 @@ import type { FactoryRuntimeReport } from '../runtime/factory-client'
 import { useFactoryRuntime } from '../runtime/factory-context'
 import { useRuntimeReport } from '../runtime/use-runtime-report'
 import { resolveBrowserStorage } from '../runtime/local-factory-client'
-import { epicSlugInPath, epicToOpenIn, lastOpenedEpicMemoryIn, type RailEpic } from './epic-rail'
-
-interface ShellCounts {
-  readonly allEpicsCount: number
-  readonly planningCount: number
-  readonly inProgressCount: number
-  readonly shippedCount: number
-  readonly inboxUnreadCount: number
-}
+import { epicSlugInPath, epicToOpenIn, lastOpenedEpicMemoryIn } from './epic-rail'
+import { useShellCounts } from './use-shell-counts'
 
 const EPIC_WORKSPACE_ITEM_ID = 'epic-workspace'
 
@@ -124,56 +117,16 @@ function epicWorkspaceItemOf(
 
 /** @riviere-role ui-shell */
 export function FactoryShell(): ReactElement {
-  const { client, refreshTick, serverOffline, notifyMutation, reportFailedRead, markServerOnline } =
-    useFactoryRuntime()
+  const { client, serverOffline, notifyMutation } = useFactoryRuntime()
   const navigate = useNavigate()
   const location = useLocation()
   const lastOpenedEpic = useMemo(() => lastOpenedEpicMemoryIn(resolveBrowserStorage()), [])
   const [railCollapsed, setRailCollapsed] = useState(false)
-  const [counts, setCounts] = useState<ShellCounts | undefined>(undefined)
-  const [epics, setEpics] = useState<readonly RailEpic[]>([])
+  const counts = useShellCounts()
   const [lastOpenedSlug, setLastOpenedSlug] = useState<string | undefined>(() =>
     lastOpenedEpic.read(),
   )
   const runtimeReport = useRuntimeReport()?.report
-
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    async function loadCounts(): Promise<void> {
-      try {
-        const [allEpics, runs, shipped, inbox] = await Promise.all([
-          client.getAllEpicsBoard(),
-          client.listExecutionRuns(),
-          client.getShippedArchive(),
-          client.getInbox(),
-        ])
-        if (tracker.cancelled) {
-          return
-        }
-        const activeRuns = runs.filter(
-          (run) => run.status === 'running' || run.status === 'suspended',
-        )
-        const boardEpics = [...allEpics.planning, ...allEpics.backlog, ...allEpics.inProgress]
-        setCounts({
-          allEpicsCount: boardEpics.length,
-          planningCount: allEpics.planning.length,
-          inProgressCount: activeRuns.length,
-          shippedCount: shipped.epics.length,
-          inboxUnreadCount: inbox.unreadCount,
-        })
-        setEpics(boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })))
-        markServerOnline()
-      } catch (error) {
-        if (!tracker.cancelled) {
-          reportFailedRead(error)
-        }
-      }
-    }
-    void loadCounts()
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [client, reportFailedRead, markServerOnline, refreshTick])
 
   const openedEpicSlug = epicSlugInPath(location.pathname)
 
@@ -185,7 +138,7 @@ export function FactoryShell(): ReactElement {
     setLastOpenedSlug(openedEpicSlug)
   }, [lastOpenedEpic, openedEpicSlug])
 
-  const epicToOpen = epicToOpenIn(epics, lastOpenedSlug)
+  const epicToOpen = epicToOpenIn(counts?.epics ?? [], lastOpenedSlug)
 
   const workItems: readonly LayerRailNavItem[] = [
     {

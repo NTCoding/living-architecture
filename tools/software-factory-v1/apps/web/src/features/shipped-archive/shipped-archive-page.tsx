@@ -1,5 +1,5 @@
 import type { ShippedArchive } from '@software-factory/kanban-boards-published-language'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button,
@@ -10,14 +10,15 @@ import {
   StatusSignal,
 } from '../../design-system/primitives'
 import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useFactoryReading } from '../../runtime/use-factory-reading'
 
 function renderArchiveContent(
-  archive: ShippedArchive | null,
+  archive: ShippedArchive | undefined,
   errorMessage: string | undefined,
   onRetry: () => void,
   onSelect: (slug: string) => void,
 ): ReactElement {
-  if (errorMessage !== undefined && archive === null) {
+  if (errorMessage !== undefined && archive === undefined) {
     return (
       <ErrorNotice
         title="Shipped archive failed to load"
@@ -30,7 +31,7 @@ function renderArchiveContent(
       />
     )
   }
-  if (archive === null) {
+  if (archive === undefined) {
     return (
       <GlassPanel elevated padding="md">
         <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
@@ -89,35 +90,15 @@ function renderArchiveContent(
 
 /** @riviere-role ui-page */
 export function ShippedArchivePage(): ReactElement {
-  const { client, refreshTick, reportFailedRead, markServerOnline } = useFactoryRuntime()
+  const { client } = useFactoryRuntime()
   const navigate = useNavigate()
-  const [archive, setArchive] = useState<ShippedArchive | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined)
-  const [reloadTick, setReloadTick] = useState(0)
 
-  useEffect(() => {
-    const tracker = { cancelled: false }
-    void client
-      .getShippedArchive()
-      .then((nextArchive) => {
-        if (!tracker.cancelled) {
-          setArchive(nextArchive)
-          setErrorMessage(undefined)
-          markServerOnline()
-        }
-      })
-      .catch((error: unknown) => {
-        if (!tracker.cancelled) {
-          setErrorMessage(
-            error instanceof Error ? error.message : 'Unable to load shipped archive.',
-          )
-          reportFailedRead(error)
-        }
-      })
-    return () => {
-      tracker.cancelled = true
-    }
-  }, [client, reportFailedRead, markServerOnline, refreshTick, reloadTick])
+  const read = useCallback(() => client.getShippedArchive(), [client])
+  const {
+    value: archive,
+    errorMessage,
+    retry,
+  } = useFactoryReading(read, 'Unable to load shipped archive.')
 
   return (
     <section aria-label="Shipped Epics">
@@ -133,17 +114,9 @@ export function ShippedArchivePage(): ReactElement {
         </GlassPanel>
       </div>
 
-      {renderArchiveContent(
-        archive,
-        errorMessage,
-        () => {
-          setErrorMessage(undefined)
-          setReloadTick((previous) => previous + 1)
-        },
-        (slug) => {
-          void navigate(`/epics/${slug}`)
-        },
-      )}
+      {renderArchiveContent(archive, errorMessage, retry, (slug) => {
+        void navigate(`/epics/${slug}`)
+      })}
     </section>
   )
 }
