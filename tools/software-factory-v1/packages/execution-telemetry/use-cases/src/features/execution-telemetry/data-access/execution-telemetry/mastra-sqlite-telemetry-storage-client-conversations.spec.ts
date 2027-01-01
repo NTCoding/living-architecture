@@ -169,6 +169,29 @@ describe('the conversations in the summary of a run', () => {
       expect(conversations).toStrictEqual([conversationWith('The plan is ready', true)])
     })
 
+    it.each([
+      { said: 'after the reply', at: '2026-10-26T19:40:01.000Z', count: 1 },
+      { said: 'before the reply', at: '2026-10-26T19:20:00.000Z', count: 2 },
+    ])('are listed $count times when the review settled one $said', async ({ at, count }) => {
+      const settled = {
+        ...conversationWith('The review has 2 findings', true),
+        messages: [{ from: 'person', text: 'Approved.', at }] as const,
+      }
+
+      const conversations = await conversationsOf(
+        runningWith({ kind: 'approve' }, conversationWith('The review has 2 findings')),
+        {
+          ...RUN,
+          workflowName: 'review-cycle',
+          runId: `${RUN.runId}-review-1`,
+          snapshot: { context: { 'approve-responses': endedStep([settled]) } },
+        },
+      )
+
+      expect(conversations).toHaveLength(count)
+      expect(conversations).toContainEqual(settled)
+    })
+
     it('are left out when an older factory asked', async () => {
       const run = runningWith({ kind: 'approve' })
 

@@ -71,10 +71,20 @@ export class AgentConversationRecordings {
     return inReview.length > inRun.length ? inReview : inRun
   }
 
-  /** What the run talks about now. Only a run that waits can take a reply. */
-  openIn(state: MastraWorkflowRunState): readonly AgentConversation[] {
-    if (state.resumed !== null) {
-      return conversationsWithReply(state.resumed)
+  /**
+   * What the run talks about now. Only a run that waits can take a reply. A review settles
+   * a conversation before the run that started the review knows about it.
+   */
+  openIn(
+    state: MastraWorkflowRunState,
+    settled: readonly AgentConversation[],
+  ): readonly AgentConversation[] {
+    const { resumed } = state
+    if (resumed !== null) {
+      return conversationsWithReply(resumed).filter(
+        (conversation) =>
+          !settled.some((each) => isSettledSince(resumed.resumedAt, each, conversation)),
+      )
     }
     const wait = waitSchema.safeParse(state.suspendPayload).data
     return (wait?.conversations ?? []).map((conversation, position) =>
@@ -86,6 +96,18 @@ export class AgentConversationRecordings {
     const recorded = this.client.readNewestOutputField(run, 'conversations')
     return conversationsSchema.safeParse(recorded).data ?? []
   }
+}
+
+function isSettledSince(
+  resumedAt: number,
+  settled: AgentConversation,
+  { title, context }: AgentConversation,
+): boolean {
+  return (
+    settled.title === title &&
+    settled.context === context &&
+    settled.messages.some((message) => Date.parse(message.at) >= resumedAt)
+  )
 }
 
 /** The step writes the reply down when it is done with it, so until then the reply comes first. */

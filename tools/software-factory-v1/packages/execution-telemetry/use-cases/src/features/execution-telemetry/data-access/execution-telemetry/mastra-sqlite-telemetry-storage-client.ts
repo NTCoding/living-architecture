@@ -293,12 +293,10 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     run: MastraWorkflowRunRecord,
     work: WorkOnTicket,
   ): readonly AgentConversation[] {
-    return [
-      ...[run, ...work.laterRuns].flatMap((each) =>
-        this.conversations.settledIn(each, this.recordings.reviewCyclesOf(each).at(0)),
-      ),
-      ...this.conversations.openIn(work.state),
-    ]
+    const settled = [run, ...work.laterRuns].flatMap((each) =>
+      this.conversations.settledIn(each, this.recordings.reviewCyclesOf(each).at(0)),
+    )
+    return [...settled, ...this.conversations.openIn(work.state, settled)]
   }
 
   /** Mastra only records an activity when a step starts or ends, but a living process works until now. */
