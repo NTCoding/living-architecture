@@ -130,12 +130,13 @@ const RUN_STATUS_IN_WORKFLOW = {
 
 function stepsOf(run: ExecutionRunSummary, startedAt: Date): readonly RecordedStep[] {
   const isOpen = run.status === 'running' || run.status === 'suspended'
-  return run.steps.map((step, index) => {
-    const earlierSeconds = run.steps
+  const reachedSteps = run.steps.filter((step) => step.status !== 'pending')
+  return reachedSteps.map((step, index) => {
+    const earlierSeconds = reachedSteps
       .slice(0, index)
       .reduce((total, earlier) => total + earlier.durationSeconds, 0)
     const start = new Date(startedAt.getTime() + earlierSeconds * 1000)
-    const isNewest = index === run.steps.length - 1
+    const isNewest = index === reachedSteps.length - 1
     return {
       name: WORKFLOW_STEP_BY_EXECUTION_STEP[step.step],
       startedAt: start,

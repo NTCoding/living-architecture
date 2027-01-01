@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
@@ -22,6 +22,25 @@ describe('ExecutionBoardPage', () => {
     expect(
       screen.getAllByRole('region').map((column) => column.getAttribute('aria-label')),
     ).toStrictEqual(expect.arrayContaining(['Queued', 'Implementing', 'AI Review', 'Human Review']))
+  })
+
+  it('names the epic of a run by its short code', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
+
+    const implementing = await screen.findByRole('region', { name: 'Implementing' })
+    expect(within(implementing).getByText('#410 · EP-13')).toBeInTheDocument()
+  })
+
+  it('names the epic of a queued ticket by its short code', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+
+    render(<FactoryApp client={client} initialEntries={['/in-progress']} />)
+
+    const queued = await screen.findByRole('region', { name: 'Queued' })
+    const card = within(queued).getByRole('button', { name: /Hash the source files of a package/ })
+    expect(within(card).getByText('EP-14')).toBeInTheDocument()
   })
 
   it('reads no telemetry of a run while the board is open', async () => {

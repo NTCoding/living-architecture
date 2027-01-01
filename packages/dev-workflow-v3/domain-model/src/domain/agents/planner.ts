@@ -20,12 +20,14 @@ const PLANNER_BRIEF = [
   'difference and its reason in scopeChanges. Otherwise scopeChanges is empty.',
   'Your workspace is the repository under review, and it is read-only.',
   'If the plan cannot be implemented as prescribed, return needsInput true with the question.',
-  'The workflow posts your question on the issue and hands back to the person.',
+  'The workflow posts your question on the issue and hands back to the person. They see only your',
+  'question, so it explains the situation, the options with what each one leads to, and your',
+  'recommendation, in words for somebody who has not read the code.',
   'When the person asks for a change to your plan, write the whole plan again with their words in it.',
   'Reason and read only: do not write files, do not run commands that change anything, and',
   'do not open pull requests.',
   'Return exactly this shape and nothing else:',
-  '{ "items": [ { "name": "<short section title>", "description": "<the instructions>" } ], "needsInput": <true or false>, "question": "<your question, or null when needsInput is false>", "scopeChanges": [ "<a difference from the issue and its reason>" ] }',
+  '{ "items": [ { "name": "<short section title>", "description": "<the instructions>" } ], "needsInput": <true or false>, "question": <null when needsInput is false, otherwise { "question": "<the decision you need>", "situation": "<what you found and why you cannot decide alone>", "options": [ { "choice": "<what you would do>", "consequence": "<what it leads to>" } ], "recommendation": "<the option you would choose and why, or null>" }>, "scopeChanges": [ "<a difference from the issue and its reason>" ] }',
 ].join('\n')
 
 /** @riviere-role value-object */

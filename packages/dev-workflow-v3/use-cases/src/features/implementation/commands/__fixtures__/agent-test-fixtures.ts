@@ -17,6 +17,20 @@ export function stoppedBecause(
   return { object: undefined, text: '', finishReason, suspendPayload }
 }
 
+/** What an agent fills in when it asks. */
+export function askedQuestion(question: string) {
+  return { question, situation: 'Both would work.', options: [], recommendation: null }
+}
+
+export function agentAsks(question: string): AgentGenerationResult {
+  return stoppedBecause('suspended', askedQuestion(question))
+}
+
+/** How the person reads what the agent filled in. */
+export function questionText(question: string): string {
+  return `${question}\n\nBoth would work.`
+}
+
 export const plan = {
   items: [{ name: 'do the thing', description: 'Change the thing, then run its checks.' }],
   needsInput: false,

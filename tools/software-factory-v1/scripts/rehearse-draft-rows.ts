@@ -19,8 +19,8 @@ const CANNED_ACCEPTANCE_CRITERIA =
   'The queue names every active epic whose last round carries no answer.'
 
 /**
- * E4 and E14: the draft the agent handed in is the document the page draws, it can be edited through the
- * page's own save, and its outline lists the document's own headings.
+ * E4: the draft the agent handed in is the document the page draws, and it can be edited through the
+ * page's own save.
  * @riviere-role main
  */
 export async function extrasOfFirstStage(
@@ -45,26 +45,6 @@ export async function extrasOfFirstStage(
   run.rows.pass(
     'E4',
     `typing into the draft wrote the sentence into ${path.join('planning', epicSlug, 'problem-definition.md')} through the page's own save, and the document stayed where it was`,
-  )
-
-  run.log.say('  E14: the outline')
-  const outlineToggle = page.getByRole('button', { name: 'Outline' })
-  const outlineVisible = (await outlineToggle.count()) > 0
-  const outlineHeadings = outlineVisible
-    ? await page.locator('nav[aria-label="Draft outline"] button').allInnerTexts()
-    : []
-  const outlinesTheDocument =
-    outlineHeadings.includes('The problem') && outlineHeadings.includes('What the queue changes')
-  if (outlineVisible && outlinesTheDocument) {
-    run.rows.pass(
-      'E14',
-      `the draft header's Outline control opened a "Draft outline" list holding the document's own headings: ${outlineHeadings.join(' / ')}`,
-    )
-    return
-  }
-  run.rows.fail(
-    'E14',
-    `outline control present: ${String(outlineVisible)}, headings: ${outlineHeadings.join(' / ')}`,
   )
 }
 

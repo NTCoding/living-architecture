@@ -16,6 +16,8 @@ export interface LoadedExecutionBoard {
   readonly allRuns: readonly ExecutionRunSummary[]
   /** The epics that the board can show on their own. */
   readonly epicSlugs: readonly string[]
+  /** The short codes of the epics by their slugs, such as "EP-13". */
+  readonly epicCodes: ReadonlyMap<string, string>
   readonly settings: RunSettings | undefined
   readonly loading: boolean
   readonly errorMessage: string | undefined
@@ -31,11 +33,15 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
       client.getExecutionBoard(epicSlug),
       client.getAllEpicsBoard(),
     ])
+    const startedEpics = [...epics.inProgress, ...epics.backlog]
     const epicSlugs = new Set([
-      ...[...epics.inProgress, ...epics.backlog].map((epic) => epic.slug),
+      ...startedEpics.map((epic) => epic.slug),
       ...allRuns.flatMap((run) => (run.epicSlug === undefined ? [] : [run.epicSlug])),
     ])
-    return { allRuns, board, epicSlugs: [...epicSlugs] }
+    const epicCodes = new Map(
+      [...startedEpics, ...epics.planning].map((epic) => [epic.slug, epic.code]),
+    )
+    return { allRuns, board, epicSlugs: [...epicSlugs], epicCodes }
   }, [client, epicSlug])
   const { value, loading, errorMessage, readAgain, retry } = useFactoryReading(
     read,
@@ -51,6 +57,7 @@ export function useExecutionBoard(epicSlug: string | undefined): LoadedExecution
     board: value?.board,
     allRuns,
     epicSlugs: value?.epicSlugs ?? [],
+    epicCodes: value?.epicCodes ?? new Map(),
     settings: newestRunSettings(allRuns),
     loading,
     errorMessage,

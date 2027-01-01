@@ -86,14 +86,14 @@ describe('exitCodeOf', () => {
 })
 
 describe('tallyLineOf', () => {
-  it('states that 41 of 43 rows pass when two rows failed', () => {
+  it('states that 40 of 42 rows pass when two rows failed', () => {
     const tally = tallyOf(rowsWithOnlyFailures(['B4', 'F2']).recorded())
 
-    expect(tallyLineOf(tally)).toBe('41 of 43 rows pass')
+    expect(tallyLineOf(tally)).toBe('40 of 42 rows pass')
   })
 
-  it('states that 43 of 43 rows pass when no row failed', () => {
-    expect(tallyLineOf(tallyOf(rowsWithOnlyFailures([]).recorded()))).toBe('43 of 43 rows pass')
+  it('states that 42 of 42 rows pass when no row failed', () => {
+    expect(tallyLineOf(tallyOf(rowsWithOnlyFailures([]).recorded()))).toBe('42 of 42 rows pass')
   })
 })
 

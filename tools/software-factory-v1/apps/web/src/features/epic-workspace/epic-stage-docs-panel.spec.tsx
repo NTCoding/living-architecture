@@ -101,13 +101,24 @@ function prdRow(workspace: FactoryEpicWorkspaceData): PlanningStageRailRow {
   return row
 }
 
-function renderPanel(workspace: FactoryEpicWorkspaceData): void {
+function completionRow(workspace: FactoryEpicWorkspaceData): PlanningStageRailRow {
+  const row = workspace.stageRail.find((candidate) => candidate.stage === 'planning-complete')
+  if (row === undefined) {
+    throw new MissingPanelElementError('the Planning complete row of the stage rail')
+  }
+  return row
+}
+
+function renderPanel(
+  workspace: FactoryEpicWorkspaceData,
+  selectedRow: PlanningStageRailRow = prdRow(workspace),
+): void {
   const client = new LocalFactoryClient({ storage: createMemoryStorage() })
   render(
     <FactoryClientProvider client={client}>
       <EpicStageDocsPanel
         workspace={workspace}
-        selectedRailRow={prdRow(workspace)}
+        selectedRailRow={selectedRow}
         activeDocType="prd"
         activeDocument={workspace.documents.find((document) => document.docType === 'prd')}
         selectedThreadId={undefined}
@@ -290,5 +301,29 @@ describe('EpicStageDocsPanel responsive margin', () => {
       margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
       openState: marginOpenState(),
     }).toStrictEqual({ margin: true, openState: 'true' })
+  })
+
+  it('keeps the comments column empty in a wide row when the stage has no document', async () => {
+    const workspace = await WORKSPACE
+    renderPanel(workspace, completionRow(workspace))
+
+    reportRowWidth(WIDE_ROW_WIDTH)
+
+    expect({
+      text: rowSlot(2).textContent,
+      column: rowSlot(2).querySelector('.cad-comment-margin-column') !== null,
+    }).toStrictEqual({ text: '', column: true })
+  })
+
+  it('gives the comments column no room in a narrow row when the stage has no document', async () => {
+    const workspace = await WORKSPACE
+    renderPanel(workspace, completionRow(workspace))
+
+    reportRowWidth(NARROW_ROW_WIDTH)
+
+    expect({
+      column: rowSlot(2).querySelector('.cad-comment-margin-column') !== null,
+      openState: marginOpenState(),
+    }).toStrictEqual({ column: false, openState: 'false' })
   })
 })

@@ -1,15 +1,25 @@
 import { z } from 'zod'
 import {
+  BlockerQuestion,
   ImplementationPlan,
   PersonWords,
   Planner,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { RunAgentInput, RunAgentResult, WaitingForPerson } from './run-agent'
 
+const TEXT_SCHEMA = z.string().trim().min(1)
+
+const QUESTION_SCHEMA = z.object({
+  question: TEXT_SCHEMA,
+  situation: TEXT_SCHEMA,
+  options: z.array(z.object({ choice: TEXT_SCHEMA, consequence: TEXT_SCHEMA })),
+  recommendation: TEXT_SCHEMA.nullable(),
+})
+
 const PLAN_SCHEMA = z.object({
   items: z.array(z.object({ name: z.string().min(1), description: z.string().min(1) })).min(1),
   needsInput: z.boolean(),
-  question: z.string().nullable(),
+  question: QUESTION_SCHEMA.nullable(),
   scopeChanges: z.array(z.string().min(1)),
 })
 
@@ -72,13 +82,16 @@ export class DraftPlan {
         kind: 'drafted',
         items,
         markdown: ImplementationPlan.from(items).markdown(),
-        question: needsInput
-          ? (question ?? 'The planner needs input before the work can start.')
-          : null,
+        question: needsInput ? questionText(question) : null,
         scopeChanges,
       },
     }
   }
+}
+
+function questionText(question: z.infer<typeof QUESTION_SCHEMA> | null): string {
+  if (question === null) return 'The planner needs input before the work can start.'
+  return BlockerQuestion.parse(question).text()
 }
 
 function planPrompt(input: DraftPlanInput): string {
@@ -91,7 +104,7 @@ function planPrompt(input: DraftPlanInput): string {
     'Your response:',
     '- items: one per todo, in order. Each item has name, a short section title for the todo, and description, the instructions for that todo including the packages, files or checks it touches and how to verify it.',
     '- needsInput: true when a decision is needed before implementation, otherwise false.',
-    '- question: the question for the developer when needsInput is true, otherwise null.',
+    '- question: the question for the person when needsInput is true, otherwise null. They see only what you write in it, so it holds the question, the situation, the options with what each one leads to, and your recommendation.',
     '- scopeChanges: one entry per difference between the plan and the issue, with its reason. Otherwise empty.',
   ].join('\n')
 }

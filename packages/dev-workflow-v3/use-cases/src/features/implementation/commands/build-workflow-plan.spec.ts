@@ -6,7 +6,7 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { generated, plan, stoppedBecause } from './__fixtures__/agent-test-fixtures'
+import { agentAsks, generated, plan, questionText } from './__fixtures__/agent-test-fixtures'
 
 describe('the approval of the plan', () => {
   it('waits for a person after the plan is on the issue', async () => {
@@ -125,7 +125,7 @@ describe('the approval of the plan', () => {
       {
         generate: async (request) =>
           request.prompt.includes('Use the port.')
-            ? stoppedBecause('suspended', { question: 'Which port?' })
+            ? agentAsks('Which port?')
             : await helpfulModel(request),
       },
       { approvals: true },
@@ -134,7 +134,10 @@ describe('the approval of the plan', () => {
     const asked = await run.resume({ resumeData: { kind: 'change', changes: 'Use the port.' } })
 
     expect(asked).toStrictEqual(
-      suspended('wait-for-plan-approval', { kind: 'question', question: 'Which port?' }),
+      suspended('wait-for-plan-approval', {
+        kind: 'question',
+        question: questionText('Which port?'),
+      }),
     )
   })
 
@@ -144,9 +147,7 @@ describe('the approval of the plan', () => {
       {
         generate: async (request) => {
           prompts.push(request.prompt)
-          return prompts.length === 2
-            ? stoppedBecause('suspended', { question: 'Which port?' })
-            : await helpfulModel(request)
+          return prompts.length === 2 ? agentAsks('Which port?') : await helpfulModel(request)
         },
       },
       { approvals: true },
@@ -155,7 +156,9 @@ describe('the approval of the plan', () => {
 
     const again = await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-    expect(prompts[2]).toContain('Question: Which port?\nAnswer: The existing one.')
+    expect(prompts[2]).toContain(
+      `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
+    )
     expect(again).toStrictEqual(suspended('wait-for-plan-approval', { kind: 'plan' }))
   })
 
@@ -165,7 +168,7 @@ describe('the approval of the plan', () => {
       {
         generate: async (request) => {
           prompts.push(request.prompt)
-          if (prompts.length === 3) return stoppedBecause('suspended', { question: 'Which port?' })
+          if (prompts.length === 3) return agentAsks('Which port?')
           return prompts.length === 2
             ? generated({ ...plan, items: [{ name: 'the smaller thing', description: 'Do it.' }] })
             : await helpfulModel(request)

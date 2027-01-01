@@ -10,7 +10,7 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { generated, stoppedBecause } from './__fixtures__/agent-test-fixtures'
+import { agentAsks, generated, questionText } from './__fixtures__/agent-test-fixtures'
 import {
   conversation,
   reviewThread,
@@ -131,7 +131,7 @@ describe('the approval of the responses to feedback', () => {
         ...waitingFeedback,
         generate: async (request) =>
           request.prompt.includes('Use another port.')
-            ? stoppedBecause('suspended', { question: 'Which port?' })
+            ? agentAsks('Which port?')
             : await helpfulModel(request),
       },
       { approvals: true },
@@ -140,7 +140,10 @@ describe('the approval of the responses to feedback', () => {
     const asked = await run.resume({ resumeData: { kind: 'change', changes: 'Use another port.' } })
 
     expect(asked).toStrictEqual(
-      suspended('wait-for-responses-approval', { kind: 'question', question: 'Which port?' }),
+      suspended('wait-for-responses-approval', {
+        kind: 'question',
+        question: questionText('Which port?'),
+      }),
     )
   })
 
@@ -152,9 +155,7 @@ describe('the approval of the responses to feedback', () => {
         generate: async (request) => {
           if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
           plans.push(request.prompt)
-          return plans.length === 2
-            ? stoppedBecause('suspended', { question: 'Which port?' })
-            : proposalsFor(request.prompt)
+          return plans.length === 2 ? agentAsks('Which port?') : proposalsFor(request.prompt)
         },
       },
       { approvals: true },
@@ -163,7 +164,9 @@ describe('the approval of the responses to feedback', () => {
 
     const again = await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-    expect(plans[2]).toContain('Question: Which port?\nAnswer: The existing one.')
+    expect(plans[2]).toContain(
+      `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
+    )
     expect(again).toStrictEqual(suspended('wait-for-responses-approval', { kind: 'responses' }))
   })
 
@@ -175,7 +178,7 @@ describe('the approval of the responses to feedback', () => {
         generate: async (request) => {
           if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
           plans.push(request.prompt)
-          if (plans.length === 3) return stoppedBecause('suspended', { question: 'Which port?' })
+          if (plans.length === 3) return agentAsks('Which port?')
           return proposalsFor(request.prompt, plans.length === 2 ? 'discuss' : 'fix')
         },
       },
@@ -241,16 +244,16 @@ describe('the approval of the responses to feedback', () => {
       generate: async (request) => {
         if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
         plans.push(request.prompt)
-        return plans.length === 1
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : proposalsFor(request.prompt)
+        return plans.length === 1 ? agentAsks('Which port?') : proposalsFor(request.prompt)
       },
     })
 
     it('waits for an answer', async () => {
       const { started } = await startedReview(askingImplementer([]), { approvals: true })
 
-      expect(started).toStrictEqual(suspended('plan-responses', { question: 'Which port?' }))
+      expect(started).toStrictEqual(
+        suspended('plan-responses', { question: questionText('Which port?') }),
+      )
     })
 
     it('plans them with the answer', async () => {
@@ -259,7 +262,9 @@ describe('the approval of the responses to feedback', () => {
 
       await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-      expect(plans[1]).toContain('Question: Which port?\nAnswer: The existing one.')
+      expect(plans[1]).toContain(
+        `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
+      )
     })
 
     it('gives it every earlier answer when it asks again', async () => {
@@ -270,9 +275,7 @@ describe('the approval of the responses to feedback', () => {
           generate: async (request) => {
             if (!request.prompt.startsWith('Plan the responses')) return await helpfulModel(request)
             plans.push(request.prompt)
-            return plans.length < 3
-              ? stoppedBecause('suspended', { question: 'Which port?' })
-              : proposalsFor(request.prompt)
+            return plans.length < 3 ? agentAsks('Which port?') : proposalsFor(request.prompt)
           },
         },
         { approvals: true },
@@ -289,7 +292,9 @@ describe('the approval of the responses to feedback', () => {
 
       const again = await run.resume({ resumeData: { kind: 'approve' } })
 
-      expect(again).toStrictEqual(suspended('plan-responses', { question: 'Which port?' }))
+      expect(again).toStrictEqual(
+        suspended('plan-responses', { question: questionText('Which port?') }),
+      )
     })
   })
 })

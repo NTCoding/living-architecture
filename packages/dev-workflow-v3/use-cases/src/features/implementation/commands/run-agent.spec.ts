@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { RunAgent } from './run-agent'
 import type { AgentGenerationInput, AgentGenerationResult } from './run-agent'
-import { generated, stoppedBecause } from './__fixtures__/agent-test-fixtures'
+import {
+  agentAsks,
+  generated,
+  questionText,
+  stoppedBecause,
+} from './__fixtures__/agent-test-fixtures'
 
 const work = {
   agentId: 'planner',
@@ -64,10 +69,13 @@ describe('RunAgent', () => {
   })
 
   it('waits for an answer when the agent asks a question', async () => {
-    expect(await resultOf(stoppedBecause('suspended', { question: 'Which port?' }))).toStrictEqual({
+    expect(await resultOf(agentAsks('Which port?'))).toStrictEqual({
       outcome: {
         kind: 'waiting',
-        request: expect.objectContaining({ kind: 'question', question: 'Which port?' }),
+        request: expect.objectContaining({
+          kind: 'question',
+          question: questionText('Which port?'),
+        }),
       },
     })
   })

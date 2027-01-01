@@ -10,7 +10,12 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { committedWork, generated, stoppedBecause } from './__fixtures__/agent-test-fixtures'
+import {
+  agentAsks,
+  committedWork,
+  generated,
+  questionText,
+} from './__fixtures__/agent-test-fixtures'
 import { StubFailure } from './__fixtures__/command-test-fixtures'
 import {
   codeRabbitReview,
@@ -126,9 +131,7 @@ describe('the feedback in a run without approvals', () => {
       generate: async (request) => {
         if (!request.prompt.startsWith('Here is the feedback')) return await helpfulModel(request)
         prompts.push(request.prompt)
-        return prompts.length < 3
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : resolutionsFor(request.prompt)
+        return prompts.length < 3 ? agentAsks('Which port?') : resolutionsFor(request.prompt)
       },
     })
     await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })
@@ -143,13 +146,15 @@ describe('the feedback in a run without approvals', () => {
       readConversation: threadOfPerson,
       generate: async (request) =>
         request.prompt.startsWith('Here is the feedback')
-          ? stoppedBecause('suspended', { question: 'Which port?' })
+          ? agentAsks('Which port?')
           : await helpfulModel(request),
     })
 
     const again = await run.resume({ resumeData: { kind: 'approve' } })
 
-    expect(again).toStrictEqual(suspended('address-feedback', { question: 'Which port?' }))
+    expect(again).toStrictEqual(
+      suspended('address-feedback', { question: questionText('Which port?') }),
+    )
   })
 })
 

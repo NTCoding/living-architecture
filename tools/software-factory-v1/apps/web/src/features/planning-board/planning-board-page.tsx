@@ -155,7 +155,7 @@ export function PlanningBoardPage(): ReactElement {
 
   const gridClass =
     grouping === '5-grouped'
-      ? 'grid grid-cols-5 gap-2.5'
+      ? 'grid grid-cols-[repeat(5,minmax(195px,1fr))] gap-2.5'
       : 'grid min-w-max grid-cols-[repeat(10,230px)] gap-3'
 
   return (

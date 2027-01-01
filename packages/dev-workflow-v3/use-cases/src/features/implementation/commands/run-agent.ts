@@ -1,5 +1,9 @@
 import type { z } from 'zod'
-import { PersonRequest, ReadOnlyWorktree } from '@living-architecture/dev-workflow-v3-domain-model'
+import {
+  BlockerQuestion,
+  PersonRequest,
+  ReadOnlyWorktree,
+} from '@living-architecture/dev-workflow-v3-domain-model'
 
 const SHOWN_OF_THE_TEXT = 300
 
@@ -162,8 +166,5 @@ function stopped(agentId: string, how: string): string {
 }
 
 function questionFrom(payload: unknown): string {
-  if (typeof payload === 'object' && payload !== null && 'question' in payload) {
-    if (typeof payload.question === 'string') return payload.question
-  }
-  return 'The agent is waiting for an answer.'
+  return BlockerQuestion.parseIfKnown(payload)?.text() ?? 'The agent is waiting for an answer.'
 }

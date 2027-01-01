@@ -1,7 +1,20 @@
+import { BlockerQuestion } from '@living-architecture/dev-workflow-v3-domain-model'
 import { describe, expect, it } from 'vitest'
 import { answerOf, createAskUserTool } from './ask-user-tool'
 
-type SuspendPayload = { question: string; evidence: string | null }
+interface SuspendPayload {
+  readonly question: string
+  readonly situation: string
+  readonly options: readonly { readonly choice: string; readonly consequence: string }[]
+  readonly recommendation: string | null
+}
+
+const question = {
+  question: 'Which library should I use?',
+  situation: 'The repository has two that do the same.',
+  options: [{ choice: 'The newest one', consequence: 'Nothing else changes.' }],
+  recommendation: null,
+}
 
 function suspendCalledWith(called: SuspendPayload[]): (payload: SuspendPayload) => Promise<void> {
   return async (payload: SuspendPayload) => {
@@ -10,52 +23,72 @@ function suspendCalledWith(called: SuspendPayload[]): (payload: SuspendPayload) 
 }
 
 describe('createAskUserTool', () => {
-  it('suspends with the question and the evidence when there is no answer to resume', async () => {
+  it('suspends with everything the agent filled in when there is no answer to resume', async () => {
     const tool = createAskUserTool()
     const suspended: SuspendPayload[] = []
 
-    const outcome = await tool.execute?.(
-      { question: 'Which library should I use?', evidence: 'two candidates' },
-      {
-        agent: {
-          agentId: 'implementer',
-          toolCallId: 'call-1',
-          messages: [],
-          suspend: suspendCalledWith(suspended),
-        },
-        observe: {
-          span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
-          log: () => undefined,
-        },
+    const outcome = await tool.execute?.(question, {
+      agent: {
+        agentId: 'implementer',
+        toolCallId: 'call-1',
+        messages: [],
+        suspend: suspendCalledWith(suspended),
       },
-    )
+      observe: {
+        span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
+        log: () => undefined,
+      },
+    })
 
     expect(outcome).toBeUndefined()
-    expect(suspended).toStrictEqual([
-      { question: 'Which library should I use?', evidence: 'two candidates' },
-    ])
+    expect(suspended).toStrictEqual([question])
+  })
+
+  it('suspends with a question that the run knows how to show', async () => {
+    const tool = createAskUserTool()
+    const suspended: SuspendPayload[] = []
+
+    await tool.execute?.(question, {
+      agent: {
+        agentId: 'implementer',
+        toolCallId: 'call-1',
+        messages: [],
+        suspend: suspendCalledWith(suspended),
+      },
+      observe: {
+        span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
+        log: () => undefined,
+      },
+    })
+
+    expect(suspended.map((payload) => BlockerQuestion.parseIfKnown(payload)?.text())).toStrictEqual(
+      [
+        [
+          'Which library should I use?',
+          'The repository has two that do the same.',
+          '- **The newest one**: Nothing else changes.',
+        ].join('\n\n'),
+      ],
+    )
   })
 
   it('returns the resumed answer when the person has answered', async () => {
     const tool = createAskUserTool()
     const suspended: SuspendPayload[] = []
 
-    const outcome = await tool.execute?.(
-      { question: 'Which library should I use?', evidence: 'two candidates' },
-      {
-        agent: {
-          agentId: 'implementer',
-          toolCallId: 'call-1',
-          messages: [],
-          suspend: suspendCalledWith(suspended),
-          resumeData: { answer: 'the first one' },
-        },
-        observe: {
-          span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
-          log: () => undefined,
-        },
+    const outcome = await tool.execute?.(question, {
+      agent: {
+        agentId: 'implementer',
+        toolCallId: 'call-1',
+        messages: [],
+        suspend: suspendCalledWith(suspended),
+        resumeData: { answer: 'the first one' },
       },
-    )
+      observe: {
+        span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
+        log: () => undefined,
+      },
+    })
 
     expect(outcome).toStrictEqual({ answer: 'the first one' })
     expect(suspended).toHaveLength(0)

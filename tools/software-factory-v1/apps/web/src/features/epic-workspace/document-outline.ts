@@ -8,8 +8,8 @@ export interface DocumentHeading {
 
 /**
  * @riviere-role ui-state-hook
- * The headings a planning document holds, in the order it holds them. The outline reads them with
- * the tokenizer the draft is drawn from, so it cannot claim a heading the page does not draw. A
+ * The headings a planning document holds, in the order it holds them. They are read with
+ * the tokenizer the draft is drawn from, so a heading the page does not draw is never in the list. A
  * heading without any words has nothing to list.
  */
 export function readDocumentHeadings(markdown: string | undefined): readonly DocumentHeading[] {

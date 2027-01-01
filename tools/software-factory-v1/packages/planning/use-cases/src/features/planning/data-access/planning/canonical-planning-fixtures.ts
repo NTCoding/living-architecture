@@ -10,6 +10,9 @@ import {
   type PlanningDocumentType,
   type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
+import { canonicalDocumentsOfEpicsInPlanning } from './canonical-documents-of-epics-in-planning'
+import { canonicalDocumentsOfPlannedEpics } from './canonical-documents-of-planned-epics'
+import { canonicalDocumentsOfShippedEpics } from './canonical-documents-of-shipped-epics'
 
 /** @riviere-role data-access-model */
 export interface PlanningFixtureSeed {
@@ -48,115 +51,19 @@ function buildDoc(
   }
 }
 
-function buildStandardDocs(
-  epicSlug: string,
-  title: string,
-  summary: string,
-  status: DocumentStatus,
-  updatedAt: string,
-  overrides: Partial<Readonly<Record<PlanningDocumentType, string>>>,
+function documentsOf(
+  epics: readonly EpicSnapshot[],
+  markdownByEpic: Readonly<Record<string, Partial<Readonly<Record<PlanningDocumentType, string>>>>>,
 ): readonly PlanningDocumentSnapshot[] {
-  return PLANNING_DOCUMENT_TYPES.map((docType) => {
-    const markdown =
-      overrides[docType] ??
-      `# ${DOC_TITLES[docType]}: ${title}\n\n${summary}\n\n## Scope\n\nStructured living documentation for \`${epicSlug}\`.`
-    return buildDoc(epicSlug, docType, markdown, status, updatedAt)
-  })
+  return epics.flatMap((epic) =>
+    PLANNING_DOCUMENT_TYPES.flatMap((docType) => {
+      const markdown = markdownByEpic[epic.slug]?.[docType]
+      if (markdown === undefined) return []
+      const status = epic.stage === 'planning-complete' ? 'approved' : 'draft'
+      return [buildDoc(epic.slug, docType, markdown, status, epic.updatedAt)]
+    }),
+  )
 }
-
-const SOFTWARE_FACTORY_PRD = `# PRD: Software Factory UX
-
-## 1. Overview
-
-The Software Factory unifies collaborative planning documents, GitHub milestone delivery, and read-only Mastra execution telemetry in a single desktop workspace.
-
-## 2. Product Decision
-
-The Living Architecture Software Factory adopts **Living CAD — Navy Command Frame & X-Axis Ruler**: static precision drafting chrome paired with refractive frosted glass panels and connected flow-node topology.
-
-The milestone tickets for this epic are grouped at stage 8, Planning complete.`
-
-const SOFTWARE_FACTORY_DELIVERY = `# Delivery Plan: Software Factory UX
-
-### M1: Flow-First Shell & Boards
-
-#### D1.1: Living CAD shell, navy command bar, X-axis ruler, collapsible rails (#501)
-
-- Issue: #501
-
-#### D1.2: All Epics + 5/10-stage Planning Board backed by marker.yml (#502)
-
-- Issue: #502
-
-### M2: Collaborative PRD Editor & Mastra View
-
-#### D2.1: Hybrid Markdown canvas + inline agent thread margin (#503)
-
-- Issue: #503
-
-#### D2.2: Read-only Mastra timing ruler + progressive-disclosure span drawer (#504)
-
-- Issue: #504`
-
-const EXTRACTION_WORKFLOWS_DELIVERY = `# Delivery Plan: Riviere Extraction Workflows V1
-
-### M1: Retire ExtractionProject
-
-#### D1.1: Introduce the approved extraction model (#405)
-
-- Issue: #405
-
-#### D1.2: Replace old extraction aggregate path with RiviereProject (#407)
-
-- Issue: #407
-
-### M2: Workflow Loading & Run Logs
-
-#### D2.1: Load named workflow as RiviereProject (#409)
-
-- Issue: #409
-
-#### D2.2: Emit structured run logs (#410)
-
-- Issue: #410
-
-#### D2.3: Persist workflow snapshot checkpoints (#411)
-
-- Issue: #411
-
-#### D2.4: Reject invalid workflows (#412)
-
-- Issue: #412`
-
-const ROLE_CHECK_CACHE_DELIVERY = `# Delivery Plan: Role Check Incremental Cache
-
-### M1: Unchanged packages are skipped
-
-#### D1.1: Hash the source files of a package (#511)
-
-- Dependencies: None
-
-#### D1.2: Store the result of a role check by hash (#512)
-
-- Dependencies: D1.1
-
-#### D1.3: Skip a package whose hash did not change (#513)
-
-- Dependencies: D1.1 and D1.2
-
-### M2: The cache can be trusted
-
-#### D2.1: Drop stored results when the role configuration changes (#514)
-
-- Dependencies: D1.2
-
-#### D2.2: Report how many packages were skipped (#515)
-
-- Dependencies: D1.3
-
-#### D2.3: Run the cache in CI (#516)
-
-- Dependencies: D2.1 and D2.2`
 
 /** @riviere-role data-access-storage */
 export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
@@ -261,85 +168,11 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
     },
   ]
 
-  const documents: readonly PlanningDocumentSnapshot[] = [
-    ...buildStandardDocs(
-      'software-factory-ux',
-      'Software Factory UX',
-      'Collaborative PRD workspace, inline agent threads, and Mastra execution visibility.',
-      'draft',
-      '2026-11-28T10:15:00.000Z',
-      {
-        prd: SOFTWARE_FACTORY_PRD,
-        delivery: SOFTWARE_FACTORY_DELIVERY,
-      },
-    ),
-    ...buildStandardDocs(
-      'cross-repo-graph-linking',
-      'Cross-Repo Graph Linking',
-      'Connect extracted Rivière flows across separate repositories.',
-      'draft',
-      '2026-11-26T09:00:00.000Z',
-      {},
-    ),
-    ...buildStandardDocs(
-      'eclair-filters',
-      'Éclair Filters',
-      'Interactive flow filtering and subdomain slicing inside Éclair.',
-      'draft',
-      '2026-11-27T14:20:00.000Z',
-      {},
-    ).filter((document) => document.docType !== 'architecture'),
-    ...buildStandardDocs(
-      'role-check-incremental-cache',
-      'Role Check Incremental Cache',
-      'Cache AST role-enforcement analysis on unchanged workspace packages.',
-      'approved',
-      '2026-11-27T18:00:00.000Z',
-      { delivery: ROLE_CHECK_CACHE_DELIVERY },
-    ),
-    ...buildStandardDocs(
-      'riviere-extraction-workflows-v1',
-      'Extraction Workflows V1',
-      'Declarative extract → link → validate → write graph pipelines.',
-      'approved',
-      '2026-11-28T11:30:00.000Z',
-      {
-        delivery: EXTRACTION_WORKFLOWS_DELIVERY,
-      },
-    ),
-    ...buildStandardDocs(
-      'pr-architecture-diff-summaries',
-      'PR Architecture Diff Summaries',
-      'Automated PR comments showing flow-level changes.',
-      'approved',
-      '2026-11-28T09:45:00.000Z',
-      {},
-    ),
-    ...buildStandardDocs(
-      'phase-12-connection-detection',
-      'Phase 12 · Connection Detection',
-      'Static TypeScript call-graph connection detection across handlers and ports.',
-      'approved',
-      '2026-11-15T12:00:00.000Z',
-      {},
-    ),
-    ...buildStandardDocs(
-      'phase-11-metadata-extraction',
-      'Phase 11 · Metadata Extraction',
-      'Deterministic extraction of component metadata and custom properties.',
-      'approved',
-      '2026-11-05T12:00:00.000Z',
-      {},
-    ),
-    ...buildStandardDocs(
-      'phase-10-typescript-extraction',
-      'Phase 10 · TypeScript Extraction',
-      'Extract draft components from TypeScript ASTs via ts-morph.',
-      'approved',
-      '2026-10-20T12:00:00.000Z',
-      {},
-    ),
-  ]
+  const documents = documentsOf(epics, {
+    ...canonicalDocumentsOfEpicsInPlanning(),
+    ...canonicalDocumentsOfPlannedEpics(),
+    ...canonicalDocumentsOfShippedEpics(),
+  })
 
   const threads: readonly CommentThreadSnapshot[] = [
     {

@@ -42,11 +42,24 @@ interface OpenBoardItem {
   readonly onOpenTicket: (issueNumber: number) => void
 }
 
+function epicCodeOf(
+  epicSlug: string | undefined,
+  epicCodes: ReadonlyMap<string, string>,
+): string | undefined {
+  return epicSlug === undefined ? undefined : (epicCodes.get(epicSlug) ?? epicSlug)
+}
+
 function ExecutionBoardColumns({
   board,
+  epicCodes,
   onOpenRun,
   onOpenTicket,
-}: Readonly<OpenBoardItem & { readonly board: ExecutionBoard }>): ReactElement {
+}: Readonly<
+  OpenBoardItem & {
+    readonly board: ExecutionBoard
+    readonly epicCodes: ReadonlyMap<string, string>
+  }
+>): ReactElement {
   const columns = board.columns.map((column) => ({
     ...column,
     tickets: column.column === 'queued' ? board.ticketsToBuild : [],
@@ -74,7 +87,7 @@ function ExecutionBoardColumns({
               {column.runs.map((run) => (
                 <CadCard
                   key={run.runId}
-                  code={`#${String(run.issueNumber)} · ${run.epicSlug ?? 'no epic yet'}`}
+                  code={`#${String(run.issueNumber)} · ${epicCodeOf(run.epicSlug, epicCodes) ?? 'no epic yet'}`}
                   statusLabel={runStatusSignal(run).label}
                   statusTone={runStatusSignal(run).tone}
                   title={run.title ?? run.runId}
@@ -86,7 +99,12 @@ function ExecutionBoardColumns({
                 />
               ))}
               {column.tickets.map((ticket) => (
-                <TicketToBuildCard key={ticket.issueNumber} ticket={ticket} onOpen={onOpenTicket} />
+                <TicketToBuildCard
+                  key={ticket.issueNumber}
+                  ticket={ticket}
+                  epicCode={epicCodeOf(ticket.epicSlug, epicCodes)}
+                  onOpen={onOpenTicket}
+                />
               ))}
             </div>
           )}
@@ -179,13 +197,25 @@ function ExecutionBoardList({
 function ExecutionBoardItems({
   viewMode,
   board,
+  epicCodes,
   onOpenRun,
   onOpenTicket,
 }: Readonly<
-  OpenBoardItem & { readonly viewMode: ExecutionViewMode; readonly board: ExecutionBoard }
+  OpenBoardItem & {
+    readonly viewMode: ExecutionViewMode
+    readonly board: ExecutionBoard
+    readonly epicCodes: ReadonlyMap<string, string>
+  }
 >): ReactElement {
   if (viewMode === 'board') {
-    return <ExecutionBoardColumns board={board} onOpenRun={onOpenRun} onOpenTicket={onOpenTicket} />
+    return (
+      <ExecutionBoardColumns
+        board={board}
+        epicCodes={epicCodes}
+        onOpenRun={onOpenRun}
+        onOpenTicket={onOpenTicket}
+      />
+    )
   }
   return (
     <ExecutionBoardList
@@ -380,6 +410,7 @@ export function ExecutionBoardPage(): ReactElement {
         <ExecutionBoardItems
           viewMode={viewMode}
           board={shownBoard}
+          epicCodes={loaded.epicCodes}
           onOpenRun={openRunDetails}
           onOpenTicket={(issueNumber) => {
             changeParameter('issue', String(issueNumber))

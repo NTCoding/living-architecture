@@ -5,7 +5,7 @@ import type {
   PlanningStageRailRow,
   TextPassageAnchor,
 } from '@software-factory/planning-published-language'
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { useFactoryRuntime } from '../../runtime/factory-context'
 import { useRuntimeReport } from '../../runtime/use-runtime-report'
 import type {
@@ -297,7 +297,11 @@ export function EpicStageDocsPanel({
 
   function renderCommentMargin(): ReactElement {
     if (selectedRailRow?.documentType === undefined) {
-      return <div aria-hidden="true" className="cad-comment-margin-column" />
+      return threadsOpen ? (
+        <div aria-hidden="true" className="cad-comment-margin-column" />
+      ) : (
+        <Fragment />
+      )
     }
     if (!threadsOpen) {
       return (

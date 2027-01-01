@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
@@ -45,6 +45,76 @@ describe('FactoryApp epic workspace comments', () => {
 
     await screen.findByText(/T-01/)
     expect(screen.queryByRole('button', { name: 'Comment' })).not.toBeInTheDocument()
+  })
+
+  it('shows the comment chip while a passage is selected', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await screen.findByText(/T-01/)
+
+    selectFirstParagraphRange(0, SELECTED_PASSAGE.length)
+
+    expect(await screen.findByRole('button', { name: 'Comment' })).toBeInTheDocument()
+  })
+
+  it('takes the comment chip away when the reader clicks beside the document', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await screen.findByText(/T-01/)
+    selectFirstParagraphRange(0, SELECTED_PASSAGE.length)
+    await screen.findByRole('button', { name: 'Comment' })
+
+    await user.click(document.body)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Comment' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('takes the comment chip away when the reader presses Escape', async () => {
+    const user = userEvent.setup()
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await screen.findByText(/T-01/)
+    selectFirstParagraphRange(0, SELECTED_PASSAGE.length)
+    await screen.findByRole('button', { name: 'Comment' })
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('button', { name: 'Comment' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the comment chip while the reader moves to it with the keyboard', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await screen.findByText(/T-01/)
+    selectFirstParagraphRange(0, SELECTED_PASSAGE.length)
+    const chip = await screen.findByRole('button', { name: 'Comment' })
+
+    act(() => {
+      chip.focus()
+    })
+
+    expect(chip).toBeInTheDocument()
+    expect(chip).toHaveFocus()
+  })
+
+  it('takes the comment chip away when the reader leaves it with the keyboard', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await screen.findByText(/T-01/)
+    selectFirstParagraphRange(0, SELECTED_PASSAGE.length)
+    const chip = await screen.findByRole('button', { name: 'Comment' })
+    act(() => {
+      chip.focus()
+    })
+
+    act(() => {
+      chip.blur()
+    })
+
+    expect(chip).not.toBeInTheDocument()
   })
 
   it('opens a new thread that quotes the selected passage when the comment chip is pressed', async () => {

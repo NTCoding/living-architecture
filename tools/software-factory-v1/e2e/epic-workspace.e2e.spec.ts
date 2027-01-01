@@ -34,6 +34,16 @@ async function designTokenColour(token: string): Promise<string> {
   }, token)
 }
 
+async function coveredMenuItems(): Promise<readonly string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[role="menuitem"]')].flatMap((item) => {
+      const { left, top, width, height } = item.getBoundingClientRect()
+      const onTop = document.elementFromPoint(left + width / 2, top + height / 2)
+      return item.contains(onTop) ? [] : [item.textContent]
+    }),
+  )
+}
+
 async function documentSaved(): Promise<void> {
   await page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.status() === 200,
@@ -79,6 +89,16 @@ describe('Epic workspace', () => {
     expect(await page.getByRole('button', { name: 'EP-15' }).getAttribute('aria-haspopup')).toBe(
       'menu',
     )
+  })
+
+  it('opens the list of epics on top of the panels below it', async () => {
+    await open('/epics/role-check-incremental-cache')
+    await waitForText('Planning is complete')
+
+    await page.getByRole('button', { name: 'EP-14' }).click()
+    await page.getByRole('menuitem').first().waitFor()
+
+    expect(await coveredMenuItems()).toStrictEqual([])
   })
 
   it('says that the agent is synced', async () => {

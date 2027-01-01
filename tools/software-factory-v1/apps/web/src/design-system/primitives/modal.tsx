@@ -32,7 +32,7 @@ export function Modal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs" />
         <Dialog.Content
-          className={`fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-[var(--cad-paper-card)] p-5 shadow-xl focus:outline-none ${SIZE_CLASSES[size]}`}
+          className={`fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 rounded-cad border border-[var(--cad-line)] bg-white p-5 shadow-xl focus:outline-none ${SIZE_CLASSES[size]}`}
         >
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>

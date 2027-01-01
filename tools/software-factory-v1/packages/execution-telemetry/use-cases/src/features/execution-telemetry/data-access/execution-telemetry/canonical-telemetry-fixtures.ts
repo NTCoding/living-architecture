@@ -4,6 +4,7 @@ import type {
   RunToolCalls,
   RunTranscripts,
 } from '@software-factory/execution-telemetry-published-language'
+import { canonicalAgentActivity } from './canonical-agent-activity'
 
 /** @riviere-role data-access-model */
 export interface TelemetryFixtureSeed {
@@ -18,6 +19,15 @@ const DEMO_SETTINGS = {
   observerModel: 'opencode-go/deepseek-v4.1-flash',
   thinking: 'medium',
 } as const
+
+const SNAPSHOT_QUESTION = `Do the snapshots that already exist have to stay readable?
+
+A workflow saves a snapshot after each stage, so that it can continue after a failure. I am adding the name of the stage and the version of the configuration to that file. Snapshots that exist already don't have those 2 fields, so the new code can't read them.
+
+- **Throw the old snapshots away**: A workflow that is halfway starts again from the first stage.
+- **Convert them when they're read**: Nothing starts again. It needs about 60 more lines, which can go after one release.
+
+The agent recommends: Throw them away. This feature isn't released yet, so only test snapshots exist.`
 
 /** @riviere-role data-access-storage */
 export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
@@ -102,7 +112,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
       hasAnomaly: false,
       waitsFor: {
         kind: 'question',
-        text: 'Should the snapshot schema change in place, or should a migration keep the old checkpoints readable?',
+        text: SNAPSHOT_QUESTION,
         replies: ['answer'],
         number: 411,
         runId: 'run-411',
@@ -278,93 +288,5 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
     },
   ]
 
-  const spansByRun: Readonly<Record<string, RunSpansAndTokens>> = {
-    'run-409': {
-      runId: 'run-409',
-      totalTokens: 56000,
-      spans: [
-        {
-          spanId: 'sp-1',
-          name: 'waitForReviewer(coderabbit)',
-          durationSeconds: 1324,
-          tokensUsed: 0,
-          detail: '22m 04s (44 polls, rate-limit backoff)',
-        },
-        {
-          spanId: 'sp-2',
-          name: 'code-review.generate',
-          durationSeconds: 228,
-          tokensUsed: 24200,
-          detail: '3m 48s (24.2k tok)',
-        },
-        {
-          spanId: 'sp-3',
-          name: 'implementer.address-feedback',
-          durationSeconds: 260,
-          tokensUsed: 31800,
-          detail: '4m 20s (31.8k tok)',
-        },
-      ],
-    },
-    'run-411': {
-      runId: 'run-411',
-      totalTokens: 19400,
-      spans: [
-        {
-          spanId: 'sp-411-1',
-          name: 'implementer.checkpoint-design',
-          durationSeconds: 570,
-          tokensUsed: 19400,
-          detail: 'Suspended awaiting schema decision',
-        },
-      ],
-    },
-  }
-
-  const toolCallsByRun: Readonly<Record<string, RunToolCalls>> = {
-    'run-409': {
-      runId: 'run-409',
-      totalCalls: 47,
-      calls: [
-        {
-          index: 1,
-          toolName: 'read_file',
-          durationMs: 18,
-        },
-        {
-          index: 2,
-          toolName: 'run_command',
-          durationMs: 4100,
-        },
-        {
-          index: 3,
-          toolName: 'waitForReviewer',
-          durationMs: 1324000,
-        },
-      ],
-    },
-  }
-
-  const transcriptsByRun: Readonly<Record<string, RunTranscripts>> = {
-    'run-409': {
-      runId: 'run-409',
-      messages: [
-        {
-          agentId: 'code-review',
-          role: 'assistant',
-          content:
-            'riviere-project-repository.ts:84 — Reject workflow names starting with a hyphen.',
-          createdAt: '2026-11-28T11:20:00.000Z',
-        },
-        {
-          agentId: 'implementer',
-          role: 'assistant',
-          content: 'Updated regex to /^[a-z0-9][a-z0-9-]*$/ and added unit specs.',
-          createdAt: '2026-11-28T11:24:00.000Z',
-        },
-      ],
-    },
-  }
-
-  return { runs, spansByRun, toolCallsByRun, transcriptsByRun }
+  return { runs, ...canonicalAgentActivity() }
 }

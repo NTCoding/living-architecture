@@ -160,7 +160,7 @@ function implementationPrompt(input: ImplementPlanInput, workBefore: readonly st
     '',
     'Your response:',
     '- outcome: "complete" when the plan is done, or "blocked" when it is not.',
-    '- blockedReason: when outcome is "blocked", explain as clearly as you can why the work is not complete. Otherwise null.',
+    '- blockedReason: when outcome is "blocked", explain to a person who has not read the code what you were doing, what stops you, which options there are with what each one leads to, and which one you recommend. Otherwise null.',
     '- allWorkCommitted: true when you have committed your work.',
     '',
     ...workBefore,

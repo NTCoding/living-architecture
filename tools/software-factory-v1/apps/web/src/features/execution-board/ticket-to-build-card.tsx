@@ -58,7 +58,17 @@ export function runForTicket(ticket: TicketToBuild): RunToStart {
 }
 
 /** @riviere-role ui-component */
-export function TicketToBuildCard({ ticket, onOpen }: Readonly<TicketToBuildProps>): ReactElement {
+export interface TicketToBuildCardProps extends TicketToBuildProps {
+  /** Undefined when the ticket belongs to no epic. */
+  readonly epicCode: string | undefined
+}
+
+/** @riviere-role ui-component */
+export function TicketToBuildCard({
+  ticket,
+  epicCode,
+  onOpen,
+}: Readonly<TicketToBuildCardProps>): ReactElement {
   return (
     <CadCard
       code={placeOf(ticket)}
@@ -66,7 +76,7 @@ export function TicketToBuildCard({ ticket, onOpen }: Readonly<TicketToBuildProp
       statusTone={TONES[ticket.readiness]}
       title={ticket.title}
       summary={reasonToWait(ticket)}
-      footerLeft={ticket.epicSlug ?? 'No epic'}
+      footerLeft={epicCode ?? 'No epic'}
       footerRight="Start →"
       onClick={() => {
         onOpen(ticket.issueNumber)

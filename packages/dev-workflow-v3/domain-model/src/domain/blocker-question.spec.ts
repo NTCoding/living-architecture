@@ -1,24 +1,51 @@
 import { describe, expect, it } from 'vitest'
 import { BlockerQuestion } from './blocker-question'
 
+const asked = {
+  question: 'Do the old snapshots have to stay readable?',
+  situation: 'A snapshot needs 2 more fields. The files that exist already do not have them.',
+  options: [
+    { choice: 'Throw the old ones away', consequence: 'Workflows that are halfway start again.' },
+    { choice: 'Convert them', consequence: 'Nothing starts again, but it takes a day longer.' },
+  ],
+  recommendation: 'Throw the old ones away. Nobody has released this yet.',
+}
+
 describe('BlockerQuestion', () => {
-  it('keeps the question and the evidence', () => {
-    const question = BlockerQuestion.parse({
-      question: 'Reuse the existing port, or add a second one?',
-      evidence: 'configuration already exposes assertSchemaConforms',
-    })
-
-    expect(question.question()).toBe('Reuse the existing port, or add a second one?')
-    expect(question.evidence()).toBe('configuration already exposes assertSchemaConforms')
+  it('gives the person the situation, the options and the recommendation', () => {
+    expect(BlockerQuestion.parse(asked).text()).toBe(
+      [
+        'Do the old snapshots have to stay readable?',
+        '',
+        'A snapshot needs 2 more fields. The files that exist already do not have them.',
+        '',
+        '- **Throw the old ones away**: Workflows that are halfway start again.',
+        '- **Convert them**: Nothing starts again, but it takes a day longer.',
+        '',
+        'The agent recommends: Throw the old ones away. Nobody has released this yet.',
+      ].join('\n'),
+    )
   })
 
-  it('allows a question without evidence', () => {
-    expect(BlockerQuestion.parse({ question: 'Which name?', evidence: null }).evidence()).toBeNull()
+  it('leaves out the options and the recommendation when there are none', () => {
+    const question = BlockerQuestion.parse({ ...asked, options: [], recommendation: null })
+
+    expect(question.text()).toBe(
+      'Do the old snapshots have to stay readable?\n\nA snapshot needs 2 more fields. The files that exist already do not have them.',
+    )
   })
 
-  it('rejects an empty question', () => {
-    expect(() => BlockerQuestion.parse({ question: ' ', evidence: null })).toThrow(
+  it.each(['question', 'situation'])('rejects a question with an empty %s', (field) => {
+    expect(() => BlockerQuestion.parse({ ...asked, [field]: ' ' })).toThrow(
       'String must contain at least 1 character(s)',
     )
+  })
+
+  it('knows a question that an agent filled in', () => {
+    expect(BlockerQuestion.parseIfKnown(asked)?.text()).toContain('Do the old snapshots')
+  })
+
+  it('does not know a question without its situation', () => {
+    expect(BlockerQuestion.parseIfKnown({ question: 'Which port?' })).toBeNull()
   })
 })

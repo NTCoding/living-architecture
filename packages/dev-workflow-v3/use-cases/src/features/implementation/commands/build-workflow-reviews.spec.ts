@@ -14,7 +14,7 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { dirtyWork, generated, stoppedBecause } from './__fixtures__/agent-test-fixtures'
+import { agentAsks, dirtyWork, generated, questionText } from './__fixtures__/agent-test-fixtures'
 import {
   codeRabbitComment,
   codeRabbitReview,
@@ -288,12 +288,12 @@ describe('a review cycle', () => {
       readConversation: async () => conversation({ threads: [reviewThread()] }),
       generate: async (request) =>
         request.prompt.startsWith('Here is the feedback')
-          ? stoppedBecause('suspended', { question: 'Which port?' })
+          ? agentAsks('Which port?')
           : await helpfulModel(request),
     })
 
     expect(started).toStrictEqual(
-      suspended('review-cycle', { kind: 'question', question: 'Which port?' }),
+      suspended('review-cycle', { kind: 'question', question: questionText('Which port?') }),
     )
   })
 
@@ -305,9 +305,7 @@ describe('a review cycle', () => {
       generate: async (request) => {
         if (!request.prompt.includes('Here is the feedback')) return await helpfulModel(request)
         feedback.push(request.prompt)
-        return feedback.length === 1
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : resolutionsFor(request.prompt)
+        return feedback.length === 1 ? agentAsks('Which port?') : resolutionsFor(request.prompt)
       },
     })
 
@@ -315,7 +313,9 @@ describe('a review cycle', () => {
       resumeData: { kind: 'answer', answer: 'The existing one.' },
     })
 
-    expect(feedback[1]).toContain('You asked: Which port?\nThe person answered: The existing one.')
+    expect(feedback[1]).toContain(
+      `You asked: ${questionText('Which port?')}\nThe person answered: The existing one.`,
+    )
     expect(finished).toStrictEqual(succeeded({ readyForHuman: true }))
   })
 })

@@ -6,13 +6,21 @@ import {
   succeeded,
   suspended,
 } from './__fixtures__/build-workflow-expectation-fixtures'
-import { finishedWork, generated, plan, stoppedBecause } from './__fixtures__/agent-test-fixtures'
+import {
+  agentAsks,
+  askedQuestion,
+  finishedWork,
+  generated,
+  plan,
+  questionText,
+  stoppedBecause,
+} from './__fixtures__/agent-test-fixtures'
 
 describe('the question of a planner in a run without approvals', () => {
   const askingPlanner: Partial<World> = {
     generate: async (request) =>
       request.agentId === 'planner'
-        ? generated({ ...plan, needsInput: true, question: 'Bytes or lines?' })
+        ? generated({ ...plan, needsInput: true, question: askedQuestion('Bytes or lines?') })
         : await helpfulModel(request),
   }
 
@@ -20,7 +28,10 @@ describe('the question of a planner in a run without approvals', () => {
     const { started } = await startedRun(askingPlanner)
 
     expect(started).toStrictEqual(
-      suspended('wait-for-plan-approval', { kind: 'question', question: 'Bytes or lines?' }),
+      suspended('wait-for-plan-approval', {
+        kind: 'question',
+        question: questionText('Bytes or lines?'),
+      }),
     )
   })
 
@@ -30,7 +41,7 @@ describe('the question of a planner in a run without approvals', () => {
       generate: async (request) => {
         if (request.agentId === 'implementer') prompts.push(request.prompt)
         return request.agentId === 'planner'
-          ? generated({ ...plan, needsInput: true, question: 'Bytes or lines?' })
+          ? generated({ ...plan, needsInput: true, question: askedQuestion('Bytes or lines?') })
           : await helpfulModel(request)
       },
     })
@@ -38,7 +49,7 @@ describe('the question of a planner in a run without approvals', () => {
     await run.resume({ resumeData: { kind: 'answer', answer: 'Bytes.' } })
 
     expect(prompts[0]).toContain(
-      '<question>\nBytes or lines?\n</question>\n\n<answer>\nBytes.\n</answer>',
+      `<question>\n${questionText('Bytes or lines?')}\n</question>\n\n<answer>\nBytes.\n</answer>`,
     )
   })
 })
@@ -47,13 +58,15 @@ describe('the question of an implementer', () => {
   const askingOnce = (prompts: string[], question: string | null): Partial<World> => ({
     generate: async (request) => {
       if (request.agentId === 'planner') {
-        return generated({ ...plan, needsInput: question !== null, question })
+        return generated({
+          ...plan,
+          needsInput: question !== null,
+          question: question === null ? null : askedQuestion(question),
+        })
       }
       if (request.agentId !== 'implementer') return await helpfulModel(request)
       prompts.push(request.prompt)
-      return prompts.length === 1
-        ? stoppedBecause('suspended', { question: 'Which port?' })
-        : generated(finishedWork)
+      return prompts.length === 1 ? agentAsks('Which port?') : generated(finishedWork)
     },
   })
 
@@ -85,12 +98,12 @@ describe('an agent that stops before its work is done', () => {
   ])('makes the run wait in %s', async (step, agentId) => {
     const { started } = await startedRun({
       generate: async (request) =>
-        request.agentId === agentId
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : await helpfulModel(request),
+        request.agentId === agentId ? agentAsks('Which port?') : await helpfulModel(request),
     })
 
-    expect(started).toStrictEqual(suspended(step, { kind: 'question', question: 'Which port?' }))
+    expect(started).toStrictEqual(
+      suspended(step, { kind: 'question', question: questionText('Which port?') }),
+    )
   })
 
   it.each([
@@ -99,14 +112,14 @@ describe('an agent that stops before its work is done', () => {
   ])('keeps %s waiting when the reply does not fit', async (step, agentId) => {
     const { run } = await startedRun({
       generate: async (request) =>
-        request.agentId === agentId
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : await helpfulModel(request),
+        request.agentId === agentId ? agentAsks('Which port?') : await helpfulModel(request),
     })
 
     const again = await run.resume({ resumeData: { kind: 'approve' } })
 
-    expect(again).toStrictEqual(suspended(step, { kind: 'question', question: 'Which port?' }))
+    expect(again).toStrictEqual(
+      suspended(step, { kind: 'question', question: questionText('Which port?') }),
+    )
   })
 
   it('gives the answer of the person to the planner', async () => {
@@ -114,15 +127,15 @@ describe('an agent that stops before its work is done', () => {
     const { run } = await startedRun({
       generate: async (request) => {
         prompts.push(request.prompt)
-        return prompts.length === 1
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : await helpfulModel(request)
+        return prompts.length === 1 ? agentAsks('Which port?') : await helpfulModel(request)
       },
     })
 
     await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
-    expect(prompts[1]).toContain('Question: Which port?\nAnswer: The existing one.')
+    expect(prompts[1]).toContain(
+      `Question: ${questionText('Which port?')}\nAnswer: The existing one.`,
+    )
   })
 
   it.each(['planner', 'implementer'])(
@@ -134,7 +147,7 @@ describe('an agent that stops before its work is done', () => {
           if (request.agentId !== agentId) return await helpfulModel(request)
           prompts.push(request.prompt)
           return prompts.length < 3
-            ? stoppedBecause('suspended', { question: `Question ${String(prompts.length)}?` })
+            ? agentAsks(`Question ${String(prompts.length)}?`)
             : await helpfulModel(request)
         },
       })
@@ -142,7 +155,9 @@ describe('an agent that stops before its work is done', () => {
 
       await run.resume({ resumeData: { kind: 'answer', answer: 'The second answer.' } })
 
-      expect(prompts[2]).toMatch(/Question 1\?\nAnswer: The first answer\.[^]*The second answer\./)
+      expect(prompts[2]).toMatch(
+        /Question 1\?[^]*Answer: The first answer\.[^]*The second answer\./,
+      )
     },
   )
 
@@ -154,9 +169,7 @@ describe('an agent that stops before its work is done', () => {
         if (isReviewer(request.agentId)) reviews.push(request.prompt)
         if (request.agentId !== 'implementer') return await helpfulModel(request)
         implementations.push(request.prompt)
-        return implementations.length < 3
-          ? stoppedBecause('suspended', { question: 'Which port?' })
-          : generated(finishedWork)
+        return implementations.length < 3 ? agentAsks('Which port?') : generated(finishedWork)
       },
     })
     await run.resume({ resumeData: { kind: 'answer', answer: 'The first answer.' } })

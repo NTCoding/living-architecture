@@ -21,9 +21,8 @@ import type { AgentSyncState } from '../../design-system/primitives'
 import { copyDraftToClipboard } from './clipboard'
 import { DocumentCrownHeader, documentWidthClass } from './document-crown-header'
 import { extractCrownDocumentText } from './document-crown-text'
-import { readDocumentHeadings } from './document-outline'
 import { DraftConflictNotice } from './draft-conflict-notice'
-import { readPassageTops, revealInWorkspaceSeat } from './passage-alignment'
+import { readPassageTops } from './passage-alignment'
 import { PassageCommentChip, type PassageCommentChipPlacement } from './passage-comment-chip'
 import { planningDocumentFileName } from './planning-document-labels'
 import { planningEditorExtensions } from './planning-editor-extensions'
@@ -32,7 +31,8 @@ import { usePlanningDraft, type SavePlanningDraft } from './use-planning-draft'
 
 type TipTapEditor = NonNullable<ReturnType<typeof useEditor>>
 
-const CHIP_GAP_BELOW_SELECTION = 8
+const CHIP_GAP_BELOW_SELECTION = 4
+const CHIP_SELECTOR = '[data-passage-comment-chip]'
 
 /** @riviere-role ui-component */
 export type DocumentSaveState = 'saved' | 'dirty' | 'saving' | 'conflict'
@@ -71,7 +71,12 @@ export interface PassageCommentTarget {
 }
 
 const HIGHLIGHT_PLUGIN_KEY = new PluginKey('cadInlineThreadHighlights')
-const DRAWN_HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6'
+
+function movesToCommentChip(event: FocusEvent): boolean {
+  return (
+    event.relatedTarget instanceof Element && event.relatedTarget.closest(CHIP_SELECTOR) !== null
+  )
+}
 
 function highlightDecorations(doc: ProseMirrorNode, config: HighlightConfig): DecorationSet {
   const ranges = resolveInlineThreadRanges(doc, config.threads)
@@ -175,12 +180,6 @@ export function PlanningDocEditor({
   const { opened, save: saveDraft } = draft
   const [commentChip, setCommentChip] = useState<PassageCommentChipPlacement | undefined>(undefined)
   const [editorSurface, setEditorSurface] = useState<HTMLDivElement | null>(null)
-  // The outline reads the body markdown the editor is drawn from, so an entry can only name a
-  // heading the page actually holds.
-  const outline = useMemo(
-    () => readDocumentHeadings(crownText.bodyMarkdown),
-    [crownText.bodyMarkdown],
-  )
   const acknowledgedNoticeIdsRef = useRef(new Set<string>())
   const highlightConfigRef = useRef<HighlightConfig>({
     threads: inlineThreads,
@@ -195,7 +194,7 @@ export function PlanningDocEditor({
       to,
       editable: activeEditor.isEditable,
     })
-    if (target === undefined) {
+    if (target === undefined || !activeEditor.isFocused) {
       setCommentChip(undefined)
       return
     }
@@ -223,6 +222,14 @@ export function PlanningDocEditor({
     },
     onSelectionUpdate({ editor: updatedEditor }) {
       syncCommentChip(updatedEditor)
+    },
+    onFocus({ editor: focusedEditor }) {
+      syncCommentChip(focusedEditor)
+    },
+    onBlur({ event }) {
+      if (!movesToCommentChip(event)) {
+        setCommentChip(undefined)
+      }
     },
   })
 
@@ -297,16 +304,6 @@ export function PlanningDocEditor({
   const fileName = planningDocumentFileName(document.docType)
   const showDraftNotice = document.status === 'draft' || crownText.hadGeneratedNotice
 
-  function revealHeading(headingIndex: number): void {
-    const headings = editorSurface?.querySelectorAll<HTMLElement>(DRAWN_HEADING_SELECTOR) ?? []
-    const heading = Array.from(headings).filter(
-      (drawn) => String(drawn.textContent).trim().length > 0,
-    )[headingIndex]
-    if (heading !== undefined) {
-      revealInWorkspaceSeat(heading)
-    }
-  }
-
   async function handleCrownNotify(): Promise<void> {
     if (saveState === 'conflict') {
       return
@@ -340,17 +337,20 @@ export function PlanningDocEditor({
           showDraftNotice={showDraftNotice}
           syncState={syncState}
           wide={expanded}
-          outline={outline}
           onNotify={() => {
             void handleCrownNotify()
           }}
-          onRevealHeading={revealHeading}
         />
 
         <div className="px-8 py-7">
           <div
             ref={setEditorSurface}
             className={`cad-tiptap-editor relative ${documentWidthClass(expanded)}`}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setCommentChip(undefined)
+              }
+            }}
             onClick={(event) => {
               const target = event.target
               if (!(target instanceof HTMLElement)) {
@@ -369,6 +369,9 @@ export function PlanningDocEditor({
                 chip={commentChip}
                 onComment={(anchor) => {
                   onStartCommentThread(anchor)
+                  setCommentChip(undefined)
+                }}
+                onLeave={() => {
                   setCommentChip(undefined)
                 }}
               />

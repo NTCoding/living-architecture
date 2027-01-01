@@ -3,7 +3,9 @@ import { DraftPlan } from './draft-plan'
 import {
   agentThatAnswers,
   agentThatWaits,
+  askedQuestion,
   plan,
+  questionText,
   waitingForAnswer,
 } from './__fixtures__/agent-test-fixtures'
 import { agentWork } from './__fixtures__/feedback-test-fixtures'
@@ -40,7 +42,7 @@ describe('DraftPlan', () => {
   })
 
   it.each([
-    ['Bytes or lines?', 'Bytes or lines?'],
+    [askedQuestion('Bytes or lines?'), questionText('Bytes or lines?')],
     [null, 'The planner needs input before the work can start.'],
   ])('returns a question when the planner needs input with %j', async (question, expected) => {
     const { runAgent } = agentThatAnswers({ ...plan, needsInput: true, question })

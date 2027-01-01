@@ -13,21 +13,31 @@ export interface PassageCommentChipPlacement {
 export interface PassageCommentChipProps {
   readonly chip: PassageCommentChipPlacement
   readonly onComment: (anchor: TextPassageAnchor) => void
+  readonly onLeave: () => void
 }
 
-/** @riviere-role ui-component */
+/**
+ * The press keeps the focus in the document, so the passage stays selected until the comment opens.
+ * @riviere-role ui-component
+ */
 export function PassageCommentChip({
   chip,
   onComment,
+  onLeave,
 }: Readonly<PassageCommentChipProps>): ReactElement {
   return (
     <span
-      className="absolute z-10"
+      data-passage-comment-chip
+      className="absolute z-10 rounded-cad bg-white"
       style={{
         top: `${String(chip.top)}px`,
         left: `${String(chip.left)}px`,
         transform: 'translateX(-100%)',
       }}
+      onMouseDown={(event) => {
+        event.preventDefault()
+      }}
+      onBlur={onLeave}
     >
       <Button
         type="button"

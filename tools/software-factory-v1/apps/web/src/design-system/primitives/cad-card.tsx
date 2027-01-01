@@ -31,8 +31,8 @@ function CardBody({
   return (
     <>
       {hasHeader ? (
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--cad-line-soft)] px-3 py-1.5 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-          <span>{code}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-[var(--cad-line-soft)] px-3 py-1.5 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+          <span className="whitespace-nowrap">{code}</span>
           {statusLabel === undefined ? null : (
             <StatusSignal tone={statusTone} label={statusLabel} />
           )}
@@ -49,9 +49,9 @@ function CardBody({
         )}
         {children}
         {hasFooter ? (
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-dashed border-[var(--cad-line)] pt-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-            <span>{footerLeft}</span>
-            <span>{footerRight}</span>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-dashed border-[var(--cad-line)] pt-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
+            <span className="whitespace-nowrap">{footerLeft}</span>
+            <span className="whitespace-nowrap">{footerRight}</span>
           </div>
         ) : null}
       </div>

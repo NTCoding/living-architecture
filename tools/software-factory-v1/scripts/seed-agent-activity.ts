@@ -62,7 +62,7 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
     ]),
     ...activity.toolCalls.calls.map(
       (call): SeededSpan => ({
-        spanId: `tool-${String(call.index)}`,
+        spanId: `tool-${activity.runId}-${String(call.index)}`,
         name: `tool: '${call.toolName}'`,
         spanType: 'tool_call',
         durationMs: call.durationMs,
@@ -71,7 +71,7 @@ function spansOf(activity: AgentActivity): readonly SeededSpan[] {
     ),
     ...activity.transcripts.messages.map(
       (message, index): SeededSpan => ({
-        spanId: `memory-${String(index)}`,
+        spanId: `memory-${activity.runId}-${String(index)}`,
         name: 'memory',
         spanType: 'memory_operation',
         durationMs: 0,
@@ -114,7 +114,7 @@ export function seedAgentActivity(database: DatabaseSync, activity: AgentActivit
     database
       .prepare(INSERT_MESSAGE)
       .run(
-        `message-${String(index)}`,
+        `message-${activity.runId}-${String(index)}`,
         threadOf(message.agentId),
         message.content,
         message.role,
