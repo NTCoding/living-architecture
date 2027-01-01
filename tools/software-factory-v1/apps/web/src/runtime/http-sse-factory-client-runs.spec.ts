@@ -21,8 +21,8 @@ const REPLY = {
   reply: { kind: 'approve' },
 } as const
 
-describe('HttpSseFactoryClient runs', () => {
-  it('starts a run', async () => {
+describe('HttpSseFactoryClient.startRun', () => {
+  it('returns the notice of a run that started', async () => {
     const calls = stubFetch(() => jsonResponse({ notice: 'Assign the issue yourself.' }))
 
     const started = await new HttpSseFactoryClient().startRun(REQUEST)
@@ -32,7 +32,17 @@ describe('HttpSseFactoryClient runs', () => {
     expect(started).toStrictEqual({ notice: 'Assign the issue yourself.' })
   })
 
-  it('sends a reply to a run', async () => {
+  it('throws the reason when the factory refuses the run', async () => {
+    stubFetch(() => jsonResponse({ error: { code: 'conflict', message: REFUSAL } }, 409))
+
+    await expect(new HttpSseFactoryClient().startRun(REQUEST)).rejects.toThrow(
+      new FactoryHttpError(409, 'conflict', REFUSAL),
+    )
+  })
+})
+
+describe('HttpSseFactoryClient.replyToRun', () => {
+  it('sends the reply together with what the person saw', async () => {
     const calls = stubFetch(() => jsonResponse({}))
 
     await new HttpSseFactoryClient().replyToRun(REPLY)
@@ -41,16 +51,10 @@ describe('HttpSseFactoryClient runs', () => {
     expect(calls[0]?.init?.body).toBe(JSON.stringify(REPLY))
   })
 
-  it.each([
-    { command: 'a start', send: (client: HttpSseFactoryClient) => client.startRun(REQUEST) },
-    {
-      command: 'a reply',
-      send: (client: HttpSseFactoryClient) => client.replyToRun(REPLY),
-    },
-  ])('throws the reason when the factory refuses $command', async ({ send }) => {
+  it('throws the reason when the factory refuses the reply', async () => {
     stubFetch(() => jsonResponse({ error: { code: 'conflict', message: REFUSAL } }, 409))
 
-    await expect(send(new HttpSseFactoryClient())).rejects.toThrow(
+    await expect(new HttpSseFactoryClient().replyToRun(REPLY)).rejects.toThrow(
       new FactoryHttpError(409, 'conflict', REFUSAL),
     )
   })

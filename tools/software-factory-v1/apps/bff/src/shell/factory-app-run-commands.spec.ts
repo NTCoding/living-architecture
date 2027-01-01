@@ -51,7 +51,7 @@ function post(factory: FactoryFixture, address: string, body: unknown): Promise<
   )
 }
 
-describe('createFactoryApp starting a run', () => {
+describe('POST /api/runs', () => {
   it.each([
     { work: 'build-issue', approvals: true, command: 'start-implementation', extra: [] },
     {
@@ -152,7 +152,7 @@ describe('createFactoryApp starting a run', () => {
   })
 })
 
-describe('createFactoryApp replying to a run', () => {
+describe('POST /api/runs/replies', () => {
   it('passes on no version for a run whose process stopped', async () => {
     const factory = await factoryThatBuilds()
     const seen = { number: 503, runId: 'issue-503' }

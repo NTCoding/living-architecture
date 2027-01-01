@@ -2,8 +2,8 @@ import { z } from 'zod'
 import {
   ElapsedTime,
   ExecutionRun,
-  RecordedReview,
   RecordedWorkflowStep,
+  type RecordedReview,
 } from '@software-factory/execution-telemetry-domain-model'
 import {
   RUN_REPLY_KINDS,
@@ -35,13 +35,8 @@ import type {
   MastraWorkflowRunRecord,
   MastraWorkflowRunState,
 } from '../../../../infra/external-clients/mastra-sqlite/mastra-workflow-run'
+import { FactoryRunRecordings } from './factory-run-recordings'
 import type { TelemetryStorageClient } from './telemetry-storage-client'
-
-const IMPLEMENTATION_WORKFLOW_NAME = 'start-implementation'
-const PULL_REQUEST_WORKFLOW_NAMES = [
-  'review-pull-request',
-  'address-pull-request-feedback',
-] as const
 
 const STATUS_BY_MASTRA_STATUS: Readonly<
   Record<MastraRunStatus, Exclude<ExecutionRunStatus, 'queued'>>
@@ -59,11 +54,6 @@ const STATUS_BY_MASTRA_STATUS: Readonly<
   skipped: 'failed',
 }
 
-const pullRequestSchema = z.object({
-  pullRequestNumber: z.number().int().positive(),
-  pullRequestUrl: z.string().min(1),
-})
-
 const settingsSchema = z.object({
   model: z.string().min(1),
   observerModel: z.string().min(1),
@@ -79,23 +69,25 @@ const waitSchema = z.object({
 
 /** @riviere-role data-access-storage */
 export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClient {
+  private readonly recordings: FactoryRunRecordings
+
   constructor(
     private readonly client: MastraSqliteClient,
     /** Whether a living process works on the issue or the pull request with this number. */
     private readonly isWorkedOn: (number: number) => boolean,
-  ) {}
+  ) {
+    this.recordings = new FactoryRunRecordings(client)
+  }
 
   async listRunSummaries(): Promise<readonly ExecutionRunSummary[]> {
     const newestRunByIssue = new Map<number, MastraWorkflowRunRecord>()
-    this.client.listWorkflowRuns(IMPLEMENTATION_WORKFLOW_NAME).forEach((run) => {
+    this.recordings.listBuilds().forEach((run) => {
       const issueNumber = RunId.parse(run.runId).issueNumber()
       if (issueNumber !== undefined && !newestRunByIssue.has(issueNumber)) {
         newestRunByIssue.set(issueNumber, run)
       }
     })
-    const pullRequestRuns = PULL_REQUEST_WORKFLOW_NAMES.flatMap((workflowName) =>
-      this.client.listWorkflowRuns(workflowName),
-    )
+    const pullRequestRuns = this.recordings.listPullRequestRuns()
     return Array.from(newestRunByIssue, ([issueNumber, run]) =>
       this.summaryOf(run, issueNumber, pullRequestRuns),
     )
@@ -150,9 +142,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
   }
 
   private windowOf(runId: string): MastraSpanWindow | null {
-    const run = this.client
-      .listWorkflowRuns(IMPLEMENTATION_WORKFLOW_NAME)
-      .find((candidate) => candidate.runId === runId)
+    const run = this.recordings.listBuilds().find((candidate) => candidate.runId === runId)
     if (run === undefined) {
       return null
     }
@@ -164,18 +154,18 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     issueNumber: number,
     pullRequestRuns: readonly MastraWorkflowRunRecord[],
   ): ExecutionRunSummary {
-    const builtWith = this.client.readWorkflowRunState(run)
-    const pullRequest = pullRequestSchema.safeParse(builtWith.openedPullRequest).data
+    const builtWith = this.recordings.stateOf(run)
+    const pullRequest = this.recordings.pullRequestOf(run)
     const laterRuns = pullRequestRuns
       .filter(
         (candidate) =>
           pullRequest !== undefined &&
           candidate.startedAt > run.startedAt &&
-          RunId.parse(candidate.runId).pullRequestNumber() === pullRequest.pullRequestNumber,
+          RunId.parse(candidate.runId).pullRequestNumber() === pullRequest.number,
       )
       .toSorted((first, second) => first.startedAt.localeCompare(second.startedAt))
     const newest = laterRuns.at(-1) ?? run
-    const newestState = newest === run ? builtWith : this.client.readWorkflowRunState(newest)
+    const newestState = newest === run ? builtWith : this.recordings.stateOf(newest)
     const state = needsPersonFirst(builtWith, newestState) ? builtWith : newestState
     const shownRunId = state === builtWith ? run.runId : newest.runId
     const number = RunId.parse(shownRunId).pullRequestNumber() ?? issueNumber
@@ -205,10 +195,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       waitsFor: waitOf(state, shownRunId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,
-      pullRequest:
-        pullRequest === undefined
-          ? undefined
-          : { number: pullRequest.pullRequestNumber, url: pullRequest.pullRequestUrl },
+      pullRequest,
     }).toSummary()
   }
 
@@ -225,11 +212,9 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
 
   private newestReviewsOf(runs: readonly MastraWorkflowRunRecord[]): readonly RecordedReview[] {
     const newest = runs
-      .map((run) => this.client.listReviewSteps(run.runId))
-      .findLast((reviewSteps) => reviewSteps.length > 0)
-    return (newest ?? []).map(({ stepName, result }) =>
-      RecordedReview.fromRecording({ workflowStepName: stepName, result: result ?? undefined }),
-    )
+      .map((run) => this.recordings.reviewsOf(run))
+      .findLast((reviews) => reviews.length > 0)
+    return newest ?? []
   }
 }
 

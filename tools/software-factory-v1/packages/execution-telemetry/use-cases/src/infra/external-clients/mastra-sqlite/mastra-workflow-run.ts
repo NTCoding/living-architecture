@@ -24,7 +24,6 @@ export interface MastraWorkflowRunRecord {
   readonly workflowName: string
   readonly startedAt: string
   readonly endedAt: string | null
-  /** When the run, or a workflow that runs inside it, last recorded something. */
   readonly updatedAt: string
 }
 
@@ -38,14 +37,13 @@ export interface MastraWorkflowRunState {
   readonly input: unknown
   /** What the suspended step handed over, or null when no step is suspended. */
   readonly suspendPayload: unknown
-  readonly openedPullRequest: unknown
 }
 
 /** @riviere-role external-client-model */
-export interface MastraReviewStepRecord {
+export interface MastraStepOutputRecord {
   readonly stepName: string
-  /** The recorded result of the reviewer, or null while the reviewer works. */
-  readonly result: string | null
+  /** Null while the step works. */
+  readonly output: unknown
 }
 
 const workflowRunRowSchema = z.object({
@@ -66,12 +64,11 @@ const workflowRunStateRowSchema = z.object({
   errorMessage: z.string().min(1).nullable(),
   input: jsonColumnSchema,
   suspendPayload: jsonColumnSchema,
-  openedPullRequest: jsonColumnSchema,
 })
 
-const reviewStepRowSchema = z.object({
+const stepOutputRowSchema = z.object({
   stepName: z.string().min(1),
-  result: z.string().min(1).nullable(),
+  output: jsonColumnSchema,
 })
 
 /** @riviere-role external-client-service */
@@ -89,8 +86,8 @@ export function parseMastraWorkflowRunStates(
 }
 
 /** @riviere-role external-client-service */
-export function parseMastraReviewSteps(
+export function parseMastraStepOutputs(
   rows: readonly unknown[],
-): readonly MastraReviewStepRecord[] {
-  return parseMastraRows(reviewStepRowSchema, 'the reviews of a workflow run', rows)
+): readonly MastraStepOutputRecord[] {
+  return parseMastraRows(stepOutputRowSchema, 'the steps of a workflow run', rows)
 }

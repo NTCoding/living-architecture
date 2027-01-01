@@ -249,6 +249,27 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       expect(summary?.status).toBe('completed')
     })
 
+    it.each([
+      { review: 'issue-501-35-review-1', updatedAt: '2026-10-26T19:55:00.000Z' },
+      { review: 'issue-501-3-review-1', updatedAt: RUN.updatedAt },
+    ])('was updated at $updatedAt when $review was updated later', async (expected) => {
+      const storage = storageWith({
+        runs: [
+          BUILT,
+          {
+            ...RUN,
+            workflowName: 'review-cycle',
+            runId: expected.review,
+            updatedAt: '2026-10-26T19:55:00.000Z',
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.updatedAt).toBe(expected.updatedAt)
+    })
+
     it('contains the verdicts of the newest review', async () => {
       const storage = storageWith({
         runs: [

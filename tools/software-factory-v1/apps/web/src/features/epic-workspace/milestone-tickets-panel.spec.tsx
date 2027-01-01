@@ -69,6 +69,39 @@ describe('MilestoneTicketsPanel', () => {
     expect(screen.getByText('Orphan issue')).toBeInTheDocument()
   })
 
+  it('links the open ticket of a deliverable to its place on the board', () => {
+    render(
+      <MilestoneTicketsPanel
+        loading={false}
+        data={{
+          ...ticketsData({ status: 'available' }),
+          milestones: [
+            {
+              code: 'M1',
+              title: 'Foundations',
+              mergedCount: 0,
+              totalCount: 1,
+              deliverables: [
+                {
+                  code: 'D1.1',
+                  title: 'List the domains',
+                  ticketNumber: 501,
+                  ticket: TICKET_WITHOUT_MILESTONE,
+                  changeRequests: [],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByRole('link', { name: 'Open issue #501 on the board' })).toHaveAttribute(
+      'href',
+      '/in-progress?issue=501',
+    )
+  })
+
   it.each([
     { state: 'open', label: 'PR #99 · CHANGES REQUESTED' },
     { state: 'merged', label: 'PR #99 · MERGED' },

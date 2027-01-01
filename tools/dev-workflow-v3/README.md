@@ -8,6 +8,8 @@ Run every command from the root of the repository with `pnpm factory <command>`.
 
 The factory reads the API key of the model provider from the `.env` file in the root of the repository. It also uses `git`, `gh` and `pnpm`. Sign in with `gh auth login` before the first run.
 
+On Linux you should also install bubblewrap (`bwrap`). The factory uses it to keep the agents inside their worktree. macOS already has what the factory needs.
+
 ## Build an issue
 
 ```bash
@@ -42,6 +44,8 @@ These are the reviewers:
 - `bug-scanner`
 - `task-check`, which compares the pull request with the acceptance criteria of the linked issue
 
+If a reviewer doesn't finish its review, the run still posts the findings of the other reviewers. The pull request isn't approved in that review cycle. The report at the end explains why the reviewer didn't finish.
+
 ### Where a run can start
 
 The run starts from the newest commit of the default branch on GitHub. It works in its own worktree. You can start it from any branch, even with uncommitted changes in your checkout.
@@ -54,6 +58,14 @@ The run needs a new branch for its work. It stops with an explanation in these c
 - The branch for the issue exists and it's behind the default branch.
 - The branch for the issue is checked out in another worktree.
 
+### How long a run waits for CodeRabbit
+
+The run looks for the review of CodeRabbit for 30 minutes. It requests a review in a comment if nothing happens in the first 10 minutes.
+
+CodeRabbit sometimes skips a pull request because of its rate limit or the size of the change. That counts as an approval. The report at the end tells you that CodeRabbit didn't review the last commit.
+
+The run waits for you if CodeRabbit is still silent after 30 minutes. `resume` without a reply waits for another 30 minutes. `resume --answer "Go on without it."` continues without the review.
+
 ## When a run waits for you
 
 A run can wait for these things:
@@ -62,6 +74,7 @@ A run can wait for these things:
 - a decision on the responses to feedback
 - an answer to the question of an agent
 - a decision about an agent that stopped before its work was done
+- a decision about CodeRabbit when it's silent
 
 You can reply in the terminal. Type `approve` or describe what has to change. Press Enter to leave the run waiting. You also see a desktop notification on macOS.
 
@@ -76,15 +89,39 @@ pnpm factory resume 600 --answer "Use the existing port."
 pnpm factory resume 600
 ```
 
-`status` lists the runs that wait. `chat` shows what the run waits for. Then you can reply in the terminal. `resume` without a reply only continues an agent that stopped.
+`status` lists the runs that wait. `chat` shows what the run waits for. Then you can reply in the terminal. `resume` without a reply only continues an agent that stopped or a run whose process is gone.
 
 Use the number of the issue for a run that builds an issue. Use the number of the pull request for a run that reviews a pull request or addresses the feedback on it.
 
-After `--changes` the agent writes the whole plan or all the responses again. Then the run waits for your decision again.
+After `--changes` the agent writes the whole plan or all the responses again. Then the run waits for your decision again. The agent also sees everything that you asked for earlier.
 
 A plan with an open question can't be approved before you answer the question. Some feedback needs your decision, such as a review comment from a person that the implementer disagrees with. The responses can't be approved before you decide what happens with that feedback.
 
-Only one command at a time can work on the same number. A second command stops with an explanation.
+### Which run a command continues
+
+`chat` and `resume` always use the newest run for the number. An older run can't be continued.
+
+A script can make sure that it replies to what it read:
+
+```bash
+pnpm factory resume 600 --approve --seen-run issue-600-2 --seen-version 1a2b3c4d
+```
+
+The command refuses the reply if `issue-600-2` isn't the newest run or if the run waits for something newer.
+
+Only one command at a time can work on the same number. Only one command at a time can change a branch too. This also applies to a command for the issue and a command for its pull request. The second command stops with an explanation.
+
+### When the process of a run is gone
+
+A computer can restart while a run works. `runs` then shows the run as `stopped`. `status` shows the command that continues it:
+
+```bash
+pnpm factory resume 600
+```
+
+The run continues with the step that didn't finish. It doesn't repeat the steps before it. An agent that was working starts its task again in the same worktree. It learns that there can be earlier work in it.
+
+A failed run can't be continued. Start again on the same issue. The new run is a new attempt with its own branch and worktree.
 
 ## Work on any pull request
 
@@ -100,6 +137,14 @@ pnpm factory address-feedback 612 --model <model> --observer-model <model> --thi
 - `review-pull-request` runs the reviewers once. It posts the findings on the pull request. `task-check` only runs when an issue is linked.
 - `address-feedback` proposes a response to all the open feedback. You approve the responses before anything is posted. `--no-approvals` skips the approval.
 
+`address-feedback` works in its own worktree at the newest commit of the branch on GitHub. You can have the same branch checked out. The command shows a notice if your checkout has changes that aren't on GitHub. It never forces a push. If somebody pushed to the branch in the meantime, the run fails with an explanation.
+
+### Pull requests from a fork
+
+`review-pull-request` also works for a pull request from a fork. The agents follow the instructions on the default branch rather than the ones in the fork. The reviewers can read the files, but they can't run commands.
+
+`address-feedback` refuses a pull request from a fork because the factory can only push to the branches of this repository.
+
 ## Which feedback counts
 
 - the findings of the reviewers
@@ -107,9 +152,11 @@ pnpm factory address-feedback 612 --model <model> --observer-model <model> --thi
 - the unresolved threads of people
 - the text of a review that requests changes
 
-With `--no-approvals` the factory ignores what somebody outside the repository team wrote. You see that feedback when you approve the responses yourself.
+With `--no-approvals` the factory ignores everything that somebody outside the repository team wrote. This includes their replies in the thread of somebody else. You see that feedback when you approve the responses yourself.
 
 The factory resolves a thread in two cases. Either the feedback was addressed or you approved the rejection. All other threads stay open. The command lists them at the end.
+
+The factory only replies that it addressed the feedback after GitHub has the commit.
 
 You approve a response once. If a thread already contains an approved response that starts with "Confirmed with user:", the implementer makes that change without a new approval. A later comment from a person in the same thread needs a new response.
 
@@ -123,13 +170,19 @@ pnpm factory read-implementers-plan 600
 pnpm mastra-ui
 ```
 
-`runs` lists every run with its status. `read-implementers-plan` prints the plan of the newest run for an issue. `mastra-ui` starts the Mastra UI on `http://localhost:4111`.
-
-A failed run can't be continued. Start again on the same issue. The new run is a new attempt with its own branch and worktree.
+`runs` lists every run with its status. `read-implementers-plan` prints the plan of the newest run for an issue. `mastra-ui` starts the Mastra UI on `http://localhost:4111`. Only a browser on the same computer can open it.
 
 ## What a command prints
 
-The factory checks the options and the reply before the run works. After these checks the command prints `The run issue-600 has started.` or `The run issue-600 continues.` Then it prints a line for every step that ends.
+The factory checks the options and the reply before the run works. After these checks the command prints one of these lines:
+
+```text
+The run issue-600 has started. The process 4711 works on it from 2026-10-18T10:00:00.000Z.
+The run issue-600 continues. The process 4711 works on it from 2026-10-18T10:00:00.000Z.
+The run issue-600 continues after its process stopped. The process 4711 works on it from 2026-10-18T10:00:00.000Z.
+```
+
+Then it prints a line for every step that ends.
 
 | Exit code | Meaning |
 | --- | --- |

@@ -351,3 +351,23 @@ describe('HttpSseFactoryClient with 2 writes at the same moment', () => {
     ])
   })
 })
+
+describe('HttpSseFactoryClient.putPlanOnGitHub', () => {
+  it('requests a pull request for the plan of the epic', async () => {
+    const calls = stubFetch(() => jsonResponse({}))
+
+    await new HttpSseFactoryClient().putPlanOnGitHub('epic-a')
+
+    expect(calls[0]?.url).toBe('/api/epics/epic-a/plan-on-github')
+    expect(calls[0]?.init?.method).toBe('POST')
+  })
+
+  it('throws the reason when GitHub is not available', async () => {
+    const reason = 'Sign in with "gh auth login".'
+    stubFetch(() => jsonResponse({ error: { code: 'unavailable', message: reason } }, 503))
+
+    await expect(new HttpSseFactoryClient().putPlanOnGitHub('epic-a')).rejects.toThrow(
+      new FactoryHttpError(503, 'unavailable', reason),
+    )
+  })
+})
