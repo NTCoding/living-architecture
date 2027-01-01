@@ -9,6 +9,7 @@ const review = {
   approved: true,
   reviewers: ['code-review', 'task-check'],
   reviewerStatuses: { 'code-review': 'APPROVED' },
+  unfinishedReviews: [],
   coderabbitStatus: 'reviewed',
   openThreads: [],
   changesRequestedBy: [],
@@ -57,6 +58,17 @@ describe('ReportReview', () => {
       "CodeRabbit didn't review this pull request. Ask it for a review or decide without one.",
     )
   })
+
+  it.each(['ready', 'reviewed'] as const)(
+    'lists the reviews that were not finished in the report of kind %s',
+    async (kind) => {
+      const unfinishedReviews = [{ reviewer: 'task-check', reason: 'The model did not answer.' }]
+
+      expect(await reportFor({ kind, unfinishedReviews })).toContain(
+        'These reviewers did not finish their review:\n- task-check: The model did not answer.',
+      )
+    },
+  )
 
   it('lists the threads that are still open', async () => {
     expect(await reportFor({ openThreads: ['src/order.ts:3 [octocat] Use it.'] })).toContain(

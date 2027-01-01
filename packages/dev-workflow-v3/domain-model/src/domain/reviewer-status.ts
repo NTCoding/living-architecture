@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-const REVIEWER_STATUS_NAMES = ['PENDING', 'RATE_LIMITED', 'OPEN_FEEDBACK', 'APPROVED'] as const
+const REVIEWER_STATUS_NAMES = [
+  'PENDING',
+  'RATE_LIMITED',
+  'OPEN_FEEDBACK',
+  'APPROVED',
+  'UNFINISHED',
+] as const
 
 const REVIEWER_STATUS_SCHEMA = z.enum(REVIEWER_STATUS_NAMES)
 
@@ -36,6 +42,11 @@ export class ReviewerStatus {
 
   isPending(): boolean {
     return this.statusName === 'PENDING'
+  }
+
+  /** Whether the reviewer stopped before it returned a verdict. */
+  isUnfinished(): boolean {
+    return this.statusName === 'UNFINISHED'
   }
 
   isApproved(): boolean {

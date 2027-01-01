@@ -59,6 +59,8 @@ describe('OpenPullRequestBranch', () => {
       url: pullRequestDetails.url,
       linkedIssues: pullRequestDetails.linkedIssues,
       branch: 'issue-455-guard',
+      baseBranch: 'main',
+      isFromFork: false,
       commitSha: 'fedcba9876543210',
       worktreePath: '/worktrees/pull-request-600-2',
     })

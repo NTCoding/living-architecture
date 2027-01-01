@@ -1,38 +1,38 @@
+import { ReviewedChange } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { ReadPullRequestDiff as ReadPullRequestDiffPort } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/read-pull-request-diff'
-
-type ReadChangesSince = (request: {
-  readonly worktreePath: string
-  readonly commitSha: string
-}) => Promise<string>
 
 /** @riviere-role command-use-case-input */
 export interface ReadPullRequestDiffInput {
-  readonly pullRequestNumber: number
   readonly worktreePath: string
-  /** The commit that was reviewed before, or null for the whole pull request. */
-  readonly since: string | null
+  /** The commit before the first change that a reviewer has to see. */
+  readonly from: string
+  readonly to: string
 }
 
 /** @riviere-role command-use-case-result */
 export interface ReadPullRequestDiffResult {
-  readonly diff: string
+  readonly change:
+    | { readonly kind: 'whole'; readonly diff: string }
+    | { readonly kind: 'too-long'; readonly files: string }
 }
 
-/** @riviere-role command-use-case */
+/**
+ * Reads the changes that a reviewer has to see, or the list of the changed files when the changes
+ * are too long for one prompt.
+ *
+ * @riviere-role command-use-case
+ */
 export class ReadPullRequestDiff {
   constructor(
     private readonly readPullRequestDiff: ReadPullRequestDiffPort,
-    private readonly readChangesSince: ReadChangesSince,
+    private readonly readChangedFiles: (range: ReadPullRequestDiffInput) => Promise<unknown>,
   ) {}
 
   async execute(input: ReadPullRequestDiffInput): Promise<ReadPullRequestDiffResult> {
-    if (input.since !== null) {
-      const { worktreePath, since: commitSha } = input
-      return { diff: await this.readChangesSince({ worktreePath, commitSha }) }
-    }
-    const { diff } = await this.readPullRequestDiff({
-      pullRequestNumber: input.pullRequestNumber,
-    })
-    return { diff }
+    const change = ReviewedChange.parse(await this.readChangedFiles(input))
+    const tooLong = { change: { kind: 'too-long', files: change.listOfFiles() } } as const
+    if (!change.mayFitInAPrompt()) return tooLong
+    const { diff } = await this.readPullRequestDiff(input)
+    return change.fitsInAPrompt(diff) ? { change: { kind: 'whole', diff } } : tooLong
   }
 }

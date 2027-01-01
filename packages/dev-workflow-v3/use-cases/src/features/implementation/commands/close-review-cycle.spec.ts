@@ -3,7 +3,7 @@ import { CloseReviewCycle } from './close-review-cycle'
 import type { CloseReviewCycleInput } from './close-review-cycle'
 import { approvedVerdict, statuses } from './__fixtures__/command-test-fixtures'
 
-const cycle = { cycleNumber: 2, statuses, verdicts: [approvedVerdict] }
+const cycle = { cycleNumber: 2, statuses, verdicts: [approvedVerdict], unfinished: [] }
 
 function closed(overrides: Partial<CloseReviewCycleInput> = {}) {
   return new CloseReviewCycle().execute({ ...cycle, ...overrides })
@@ -16,6 +16,14 @@ describe('CloseReviewCycle', () => {
 
   it('runs the other reviewers again', () => {
     expect(closed().reviewersToRun).toStrictEqual(['code-review', 'bug-scanner', 'task-check'])
+  })
+
+  it('runs a reviewer again that did not finish', () => {
+    expect(closed({ unfinished: ['bug-scanner'] }).reviewersToRun).toContain('bug-scanner')
+  })
+
+  it('shows which reviewer did not finish', () => {
+    expect(closed({ unfinished: ['bug-scanner'] }).statuses['bug-scanner']).toBe('UNFINISHED')
   })
 
   it.each([

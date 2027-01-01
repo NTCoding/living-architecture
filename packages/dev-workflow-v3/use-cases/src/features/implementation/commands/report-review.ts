@@ -9,6 +9,7 @@ export interface ReportReviewInput {
   readonly approved: boolean
   readonly reviewers: readonly string[]
   readonly reviewerStatuses: Readonly<Record<string, string>>
+  readonly unfinishedReviews: readonly { readonly reviewer: string; readonly reason: string }[]
   readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'not-reviewed'
   readonly openThreads: readonly string[]
   readonly changesRequestedBy: readonly string[]
@@ -35,7 +36,12 @@ export class ReportReview {
 }
 
 function reviewedComment(input: ReportReviewInput): readonly string[] {
-  return ['[dev-workflow-v3] The review has finished.', '', ...verdicts(input)]
+  return [
+    '[dev-workflow-v3] The review has finished.',
+    '',
+    ...verdicts(input),
+    ...(input.unfinishedReviews.length === 0 ? [] : ['', ...unfinishedReviews(input)]),
+  ]
 }
 
 function readyComment(input: ReportReviewInput): readonly string[] {
@@ -62,8 +68,16 @@ function verdicts(input: ReportReviewInput): readonly string[] {
   ]
 }
 
+function unfinishedReviews(input: ReportReviewInput): readonly string[] {
+  return [
+    'These reviewers did not finish their review:',
+    ...input.unfinishedReviews.map(({ reviewer, reason }) => `- ${reviewer}: ${reason}`),
+  ]
+}
+
 function openWork(input: ReportReviewInput): readonly string[] {
   return [
+    ...(input.unfinishedReviews.length === 0 ? [] : [...unfinishedReviews(input), '']),
     ...(input.coderabbitStatus === 'not-reviewed'
       ? [
           "CodeRabbit didn't review this pull request. Ask it for a review or decide without one.",

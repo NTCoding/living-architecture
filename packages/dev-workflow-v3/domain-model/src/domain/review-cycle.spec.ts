@@ -92,6 +92,20 @@ describe('ReviewCycle', () => {
     expect(recorded.statusFor(architectureReviewer)?.name()).toBe('APPROVED')
   })
 
+  it('runs a reviewer again that did not finish its review', () => {
+    const cycle = cycleWith({ ...allPending, 'code-review': 'APPROVED' }).recordUnfinished(
+      bugScanner,
+    )
+
+    expect(cycle.reviewersToRun().included()).toContainEqual(bugScanner)
+  })
+
+  it('shows which reviewer did not finish its review', () => {
+    const cycle = cycleWith(allPending).recordUnfinished(bugScanner)
+
+    expect(cycle.statusFor(bugScanner)?.name()).toBe('UNFINISHED')
+  })
+
   it('counts the next cycle from the current one', () => {
     expect(cycleWith(allPending, 2).beginNextCycle().cycleNumber()).toBe(3)
   })

@@ -134,21 +134,6 @@ export async function addGitPullRequestWorktree(
   await addGitDetachedWorktree(runCommand, { ...request, from: request.commitSha })
 }
 
-/**
- * The changes on the branch since a commit.
- *
- * @riviere-role external-client-service
- */
-export async function readGitChangesSince(
-  runCommand: RunCommand,
-  request: { readonly worktreePath: string; readonly commitSha: string },
-): Promise<string> {
-  return await gitOutput(runCommand, {
-    worktreePath: request.worktreePath,
-    arguments: ['diff', `${request.commitSha}..HEAD`],
-  })
-}
-
 type Git = (...gitArguments: readonly string[]) => Promise<string>
 
 function gitIn(runCommand: RunCommand, worktreePath: string): Git {

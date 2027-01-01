@@ -33,22 +33,27 @@ import { checkWorkCommittedWithGit } from '@living-architecture/dev-workflow-v3-
 import { installDependenciesWithPnpm } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/install-dependencies'
 import { prepareWorktreeWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/prepare-worktree'
 import { pushBranchWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/push-branch'
+import { readPullRequestDiffWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/read-pull-request-diff'
 import { commentOnIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-issue'
 import { commentOnPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-pull-request'
 import { openPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/open-pull-request'
 import { publishReviewFindingWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/publish-review-finding'
-import { readPullRequestDiffWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/read-pull-request-diff'
 import { replyToReviewCommentWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/reply-to-review-comment'
 import { adaptWorkflowToMastra } from '@living-architecture/dev-workflow-v3-use-cases/adapters/mastra/adapt-workflow'
 import {
+  fetchGitDefaultBranch,
   readGitBranchCheckout,
   readGitBranchState,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/branch-state'
+import {
+  findGitMergeBase,
+  readGitChangedFiles,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/diff'
 import { requireGitCommitOnRemote } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/push'
+import { takeGitFiles } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/take-files'
 import {
   addGitDetachedWorktree,
   addGitPullRequestWorktree,
-  readGitChangesSince,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
 import { readGitWorktreeState } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree-state'
 import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
@@ -149,6 +154,10 @@ export async function buildFactory(workingDirectory: string) {
             repositoryPath: workingDirectory,
             ...worktree,
           }),
+        async (instructions) => {
+          const branch = await fetchGitDefaultBranch(runCommand, workingDirectory)
+          await takeGitFiles(runCommand, { from: `origin/${branch}`, ...instructions })
+        },
       ).execute(request),
     openPullRequestBranch: async (request) =>
       await new OpenPullRequestBranch(
@@ -202,9 +211,10 @@ export async function buildFactory(workingDirectory: string) {
     reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
     readPullRequestDiff: async (request) =>
       await new ReadPullRequestDiff(
-        readPullRequestDiffWithGithub(github),
-        async (since) => await readGitChangesSince(runCommand, since),
+        readPullRequestDiffWithGit({ runCommand }),
+        async (range) => await readGitChangedFiles(runCommand, range),
       ).execute(request),
+    findMergeBase: async (request) => await findGitMergeBase(runCommand, request),
     closeReviewCycle: async (request) => new CloseReviewCycle().execute(request),
     publishReviewFindings: async (request) =>
       await new PublishReviewFindings(

@@ -15,6 +15,7 @@ type PullRequestDetails = {
   readonly isOpen: boolean
   readonly isFromFork: boolean
   readonly headBranch: string
+  readonly baseBranch: string
   readonly linkedIssues: OpenPullRequestForReviewResult['linkedIssues']
 }
 
@@ -67,6 +68,8 @@ export class OpenPullRequestBranch {
       url: details.url,
       linkedIssues: details.linkedIssues,
       branch,
+      baseBranch: details.baseBranch,
+      isFromFork,
       commitSha: checkout.commitSha,
       worktreePath,
     }

@@ -7,7 +7,6 @@ import {
   addGitPullRequestWorktree,
   addGitWorktree,
   listGitWorktrees,
-  readGitChangesSince,
 } from './worktree'
 
 const branch = 'issue-455-guard'
@@ -261,19 +260,5 @@ describe('addGitPullRequestWorktree', () => {
     })
 
     expect(await git(worktreePath, 'rev-parse', 'HEAD')).toBe(commitSha)
-  })
-})
-
-describe('readGitChangesSince', () => {
-  it('returns only the changes after the commit', async () => {
-    const { checkout, firstCommit } = await clonedRepository()
-    await commitFile(checkout, 'second.txt')
-
-    const diff = await readGitChangesSince(runCommand, {
-      worktreePath: checkout,
-      commitSha: firstCommit,
-    })
-
-    expect(diff.match(/^diff --git .+$/gm)).toStrictEqual(['diff --git a/second.txt b/second.txt'])
   })
 })
