@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { z } from 'zod'
 import type { RequestContext } from '@mastra/core/request-context'
-import type { OpenAICompatibleConfig } from '@mastra/core/llm'
 import type { AgentRequest } from './create-agent'
 import type { WorkspaceAccess } from './create-workspace'
-import { agentRequestContextOf, serializableGenerationModelOf } from './create-agent'
+import { readAgentAnswer } from './agent-answer'
+import { agentRequestContextOf } from './create-agent'
 
 /** @riviere-role external-client-model */
 export interface AgentGenerationRequest {
@@ -34,13 +34,13 @@ export interface AgentGenerationOptions {
   readonly autoResumeSuspendedTools?: boolean
   readonly structuredOutput?: {
     readonly schema: z.ZodType<unknown>
-    readonly model: OpenAICompatibleConfig
+    readonly jsonPromptInjection: 'system'
+    readonly errorStrategy: 'warn'
   }
 }
 
 /** @riviere-role external-client-model */
 export interface AgentGenerationResult {
-  readonly object?: unknown
   readonly text: string
   readonly finishReason: unknown
   readonly suspendPayload?: unknown
@@ -97,10 +97,35 @@ export function createAgentGeneration(dependencies: {
     generateWithRetry(dependencies.workingDirectory, dependencies.agentFor, request, 0)
 }
 
-function isEmptyAnswer(response: AgentGeneration): boolean {
-  return (
-    response.finishReason === 'stop' && response.text.trim() === '' && response.object === undefined
-  )
+/**
+ * What to ask next when nobody can use the answer, or null when there is nothing to ask. Only an
+ * agent that remembers its last answer can correct it.
+ */
+function nextRequestAfter(
+  request: AgentGenerationRequest,
+  response: AgentGeneration,
+): AgentGenerationRequest | null {
+  if (response.finishReason !== 'stop') return null
+  if (response.text.trim() === '') return request
+  if (request.responseSchema === null || request.threadId === null) return null
+  const answer = readAgentAnswer(request.responseSchema, response.text)
+  return answer.kind === 'data' ? null : { ...request, prompt: correctionFor(answer.reason) }
+}
+
+function correctionFor(reason: string): string {
+  return [
+    'The workflow cannot read your last answer:',
+    reason,
+    '',
+    'Send the whole answer again as one JSON object that matches the schema, and nothing else.',
+    'Keep every detail of it. Do not shorten it and do not repeat the work.',
+  ].join('\n')
+}
+
+function dataOf(request: AgentGenerationRequest, text: string): unknown {
+  if (request.responseSchema === null) return undefined
+  const answer = readAgentAnswer(request.responseSchema, text)
+  return answer.kind === 'data' ? answer.data : undefined
 }
 
 async function generateWithRetry(
@@ -113,8 +138,9 @@ async function generateWithRetry(
     generateOnce(workingDirectory, agentFor, request),
     request,
   )
-  if (!isEmptyAnswer(response) || attempt >= 2) return response
-  return generateWithRetry(workingDirectory, agentFor, request, attempt + 1)
+  const next = attempt >= 2 ? null : nextRequestAfter(request, response)
+  if (next === null) return response
+  return generateWithRetry(workingDirectory, agentFor, next, attempt + 1)
 }
 
 /**
@@ -174,18 +200,20 @@ async function generateOnce(
   const timer = setTimeout(() => abort.abort(), request.timeBudgetMs)
   try {
     const options = { ...conversationOptions(request), abortSignal: abort.signal }
-    const response =
-      request.responseSchema === null
-        ? await agent.generate(request.prompt, options)
-        : await agent.generate(request.prompt, {
-            ...options,
+    const response = await agent.generate(request.prompt, {
+      ...options,
+      ...(request.responseSchema === null
+        ? {}
+        : {
             structuredOutput: {
               schema: request.responseSchema,
-              model: serializableGenerationModelOf(options.requestContext),
+              jsonPromptInjection: 'system',
+              errorStrategy: 'warn',
             },
-          })
+          }),
+    })
     return {
-      object: ownAnswerOf(request.responseSchema, response.text) ?? response.object,
+      object: dataOf(request, response.text),
       text: response.text,
       finishReason: String(response.finishReason),
       suspendPayload: response.suspendPayload,
@@ -202,23 +230,6 @@ async function generateOnce(
     return { object: undefined, text: '', finishReason: 'aborted', suspendPayload: null }
   } finally {
     clearTimeout(timer)
-  }
-}
-
-/**
- * The data that the agent wrote itself. Mastra lets a second model turn the text into data, and
- * that model shortens a long answer, so its version only counts when the text isn't the data yet.
- */
-function ownAnswerOf(schema: z.ZodType<unknown> | null, text: string): unknown {
-  const written = jsonObjectIn(text)
-  return schema?.safeParse(written).success === true ? written : undefined
-}
-
-function jsonObjectIn(text: string): unknown {
-  try {
-    return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
-  } catch {
-    return undefined
   }
 }
 

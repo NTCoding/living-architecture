@@ -68,12 +68,18 @@ class ProviderCrashed extends Error {
   }
 }
 
+const ANSWER_SCHEMA = z.object({ answer: z.string() })
+
+function answerWith(text: string): AgentGenerationResult {
+  return { text, finishReason: 'stop' }
+}
+
 function emptyAnswer(): AgentGenerationResult {
   return { text: '', finishReason: 'stop' }
 }
 
 function usefulAnswer(): AgentGenerationResult {
-  return { object: { done: true }, text: 'all done', finishReason: 'stop', suspendPayload: null }
+  return { text: 'all done', finishReason: 'stop', suspendPayload: null }
 }
 
 function recordedFailure(directory: string, agentId: string): Record<string, unknown> {
@@ -99,7 +105,7 @@ describe('createAgentGeneration', () => {
     })
 
     expect(await generate(aRequest())).toStrictEqual({
-      object: { done: true },
+      object: undefined,
       text: 'all done',
       finishReason: 'stop',
       suspendPayload: null,
@@ -156,58 +162,106 @@ describe('createAgentGeneration', () => {
     expect(calls[0]?.options.autoResumeSuspendedTools).toBe(true)
   })
 
-  it('passes the response schema and its model when a response schema is given', async () => {
-    const { agent, calls } = agentWithResponseQueue([
-      { object: { answer: 'yes' }, text: '', finishReason: 'stop' },
-    ])
+  it('tells the agent the shape of its answer without letting a second model rewrite it', async () => {
+    const { agent, calls } = agentWithResponseQueue([answerWith('{"answer":"yes"}')])
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
       agentFor: () => agent,
     })
-    const schema = z.object({ answer: z.string() })
 
-    await generate(aRequest({ responseSchema: schema }))
+    await generate(aRequest({ responseSchema: ANSWER_SCHEMA }))
 
-    expect(calls[0]?.options.structuredOutput?.model).toStrictEqual({
-      providerId: 'zai',
-      modelId: 'glm-5.3-flash',
+    expect(calls[0]?.options.structuredOutput).toStrictEqual({
+      schema: ANSWER_SCHEMA,
+      jsonPromptInjection: 'system',
+      errorStrategy: 'warn',
     })
-    expect(calls[0]?.options.structuredOutput?.schema).toBe(schema)
   })
 
-  it.each([
-    ['only the data', '{"answer":"the full answer"}'],
-    ['the data in a code block', '```json\n{"answer":"the full answer"}\n```'],
-    ['words around the data', 'This is my answer: {"answer":"the full answer"} Done.'],
-  ])('returns what the agent wrote itself when its text is %s', async (_case, text) => {
-    const { agent } = agentWithResponseQueue([
-      { object: { answer: 'short' }, text, finishReason: 'stop' },
-    ])
+  it('returns the data that the agent wrote', async () => {
+    const { agent } = agentWithResponseQueue([answerWith('{"answer":"yes"}')])
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
       agentFor: () => agent,
     })
 
-    const response = await generate(aRequest({ responseSchema: z.object({ answer: z.string() }) }))
-
-    expect(response.object).toStrictEqual({ answer: 'the full answer' })
-  })
-
-  it.each([
-    ['has no data', 'The answer is yes.'],
-    ['has other data than the schema asks for', '{"reply":"yes"}'],
-  ])('returns the structured answer of Mastra when the text %s', async (_case, text) => {
-    const { agent } = agentWithResponseQueue([
-      { object: { answer: 'yes' }, text, finishReason: 'stop' },
-    ])
-    const generate = createAgentGeneration({
-      workingDirectory: process.cwd(),
-      agentFor: () => agent,
-    })
-
-    const response = await generate(aRequest({ responseSchema: z.object({ answer: z.string() }) }))
+    const response = await generate(aRequest({ responseSchema: ANSWER_SCHEMA }))
 
     expect(response.object).toStrictEqual({ answer: 'yes' })
+  })
+
+  it('asks the agent to correct an answer that does not fit and returns the corrected one', async () => {
+    const { agent, calls } = agentWithResponseQueue([
+      answerWith('{"reply":"yes"}'),
+      answerWith('{"answer":"yes"}'),
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(
+      aRequest({ responseSchema: ANSWER_SCHEMA, threadId: 'issue-564' }),
+    )
+
+    expect(response.object).toStrictEqual({ answer: 'yes' })
+    expect(calls[1]?.prompt).toBe(
+      [
+        'The workflow cannot read your last answer:',
+        'answer: Required',
+        '',
+        'Send the whole answer again as one JSON object that matches the schema, and nothing else.',
+        'Keep every detail of it. Do not shorten it and do not repeat the work.',
+      ].join('\n'),
+    )
+  })
+
+  it('returns no data when the third answer does not fit either', async () => {
+    const { agent, calls } = agentWithResponseQueue([
+      answerWith('first'),
+      answerWith('second'),
+      answerWith('third'),
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(
+      aRequest({ responseSchema: ANSWER_SCHEMA, threadId: 'issue-564' }),
+    )
+
+    expect(response).toMatchObject({ object: undefined, text: 'third' })
+    expect(calls).toHaveLength(3)
+  })
+
+  it('does not ask for a correction when the agent has no memory of its answer', async () => {
+    const { agent, calls } = agentWithResponseQueue([answerWith('no data')])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    await generate(aRequest({ responseSchema: ANSWER_SCHEMA, threadId: null }))
+
+    expect(calls).toHaveLength(1)
+  })
+
+  it('does not ask for a correction when the agent waits for a person', async () => {
+    const { agent, calls } = agentWithResponseQueue([
+      { text: '', finishReason: 'suspended', suspendPayload: { question: 'Which one?' } },
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(
+      aRequest({ responseSchema: ANSWER_SCHEMA, threadId: 'issue-564' }),
+    )
+
+    expect(response.suspendPayload).toStrictEqual({ question: 'Which one?' })
+    expect(calls).toHaveLength(1)
   })
 
   it('retries when the first answer is empty and returns the next answer', async () => {
