@@ -107,20 +107,16 @@ describe('MastraSqliteTelemetryStorageClient', () => {
   })
 
   describe('listRunSummaries when a run opened a pull request', () => {
+    const OPENED_PULL_REQUEST = {
+      'open-pull-request': {
+        status: 'success',
+        output: { pullRequestNumber: 579, pullRequestUrl: 'https://github.com/o/r/pull/579' },
+      },
+    }
+
     const BUILT: RunSeed = {
       ...RUN,
-      snapshot: {
-        status: 'success',
-        context: {
-          'open-pull-request': {
-            status: 'success',
-            output: {
-              pullRequestNumber: 579,
-              pullRequestUrl: 'https://github.com/o/r/pull/579',
-            },
-          },
-        },
-      },
+      snapshot: { status: 'success', context: OPENED_PULL_REQUEST },
     }
 
     function laterRun(workflowName: string, attempt: number, status: string): RunSeed {
@@ -170,6 +166,45 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         waitsFor: { kind: 'responses', text: 'Rename it.', replies: ['approve'], number: 579 },
         updatedAt: '2026-10-26T22:05:00.000Z',
       })
+    })
+
+    it('keeps the wait of the run that built the ticket after a later review', async () => {
+      const waiting: RunSeed = {
+        ...BUILT,
+        snapshot: {
+          status: 'suspended',
+          context: {
+            ...OPENED_PULL_REQUEST,
+            'address-feedback': {
+              status: 'suspended',
+              suspendPayload: { kind: 'question', text: 'Which name?', replies: ['answer'] },
+            },
+          },
+        },
+      }
+      const storage = storageWith({
+        runs: [waiting, laterRun('review-pull-request', 1, 'success')],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary).toMatchObject({
+        status: 'suspended',
+        waitsFor: { kind: 'question', text: 'Which name?', replies: ['answer'], number: 501 },
+      })
+    })
+
+    it('ignores a pull request run without a number when the ticket has no pull request', async () => {
+      const storage = storageWith({
+        runs: [
+          { ...RUN, snapshot: { status: 'failed' } },
+          { ...laterRun('review-pull-request', 1, 'success'), runId: 'started-by-hand' },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.status).toBe('failed')
     })
 
     it('ignores a run on another pull request', async () => {

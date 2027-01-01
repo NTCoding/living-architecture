@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs'
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { DetachedProcessCommand, DetachedProcessStart } from './detached-process-model'
 
@@ -8,15 +8,16 @@ const DEFAULT_TIMEOUT_MILLISECONDS = 120_000
 
 /**
  * @riviere-role external-client-service
- * @riviere-role-justification Starts a process that keeps working after this one stops. The process counts as started once it prints a line, and as refused when it stops before that. Its last line on stderr is then the reason.
+ * @riviere-role-justification Starts a process that keeps working after this one stops. The process counts as started once it prints a line, and as refused when it stops before that. Its last line on stderr is then the reason. Each start writes to its own logs, so the line of an earlier process never counts for a later one.
  */
 export class DetachedProcessClient {
   constructor(private readonly timeoutMilliseconds: number = DEFAULT_TIMEOUT_MILLISECONDS) {}
 
   start(command: DetachedProcessCommand): Promise<DetachedProcessStart> {
     mkdirSync(command.logDirectory, { recursive: true })
-    const outputPath = path.join(command.logDirectory, `${command.logName}.out.log`)
-    const errorPath = path.join(command.logDirectory, `${command.logName}.err.log`)
+    const startDirectory = mkdtempSync(path.join(command.logDirectory, `${command.logName}-`))
+    const outputPath = path.join(startDirectory, 'out.log')
+    const errorPath = path.join(startDirectory, 'err.log')
     const files = [openSync(outputPath, 'w'), openSync(errorPath, 'w')]
     const child = spawn(command.executablePath, [...command.args], {
       detached: true,

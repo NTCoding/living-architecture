@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, onTestFinished } from 'vitest'
@@ -27,12 +27,33 @@ describe('DetachedProcessClient', () => {
     expect(await new DetachedProcessClient().start(command)).toStrictEqual({ status: 'started' })
   })
 
-  it('writes what the process prints to its log', async () => {
+  it('writes what the process prints to a log of that start', async () => {
     const command = commandRunning("console.log('works')")
 
     await new DetachedProcessClient().start(command)
 
-    expect(readFileSync(path.join(command.logDirectory, 'command.out.log'), 'utf8')).toBe('works\n')
+    const [startDirectory] = readdirSync(command.logDirectory)
+    expect(
+      readFileSync(path.join(command.logDirectory, String(startDirectory), 'out.log'), 'utf8'),
+    ).toBe('works\n')
+  })
+
+  it('refuses a second start of the same command while the first process still prints', async () => {
+    const first = commandRunning(
+      "console.log('first'); const print = setInterval(() => console.log('first'), 20); setTimeout(() => clearInterval(print), 1500)",
+    )
+    const client = new DetachedProcessClient()
+    await client.start(first)
+
+    const second = await client.start({
+      ...first,
+      args: [
+        '-e',
+        "setTimeout(() => { console.error('It is already running.'); process.exit(1) }, 500)",
+      ],
+    })
+
+    expect(second).toStrictEqual({ status: 'refused', reason: 'It is already running.' })
   })
 
   it.each([0, 3])(

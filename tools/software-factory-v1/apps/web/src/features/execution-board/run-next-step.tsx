@@ -16,6 +16,15 @@ export interface RunNextStepProps {
 
 const NO_REASON = 'The factory recorded no reason.'
 
+function ticketOf(run: ExecutionRunSummary): RunToStart {
+  return {
+    work: 'build-issue',
+    number: run.issueNumber,
+    title: run.title ?? run.runId,
+    url: run.issueUrl,
+  }
+}
+
 function PullRequestActions({
   run,
   prNumber,
@@ -49,6 +58,14 @@ function PullRequestActions({
           >
             Review it again
           </Button>
+          <Button
+            title="A new run starts from the main branch and opens another pull request."
+            onClick={() => {
+              onStart(ticketOf(run))
+            }}
+          >
+            Build the ticket again
+          </Button>
         </div>
       </div>
     </GlassPanel>
@@ -77,12 +94,7 @@ function StoppedRunNotice({
           <Button
             size="sm"
             onClick={() => {
-              onStart({
-                work: 'build-issue',
-                number: run.issueNumber,
-                title: run.title ?? run.runId,
-                url: run.issueUrl,
-              })
+              onStart(ticketOf(run))
             }}
           >
             Start again

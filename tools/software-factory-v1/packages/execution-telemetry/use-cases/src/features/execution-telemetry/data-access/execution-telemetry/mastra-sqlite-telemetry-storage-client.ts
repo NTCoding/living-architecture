@@ -167,12 +167,15 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     const laterRuns = pullRequestRuns
       .filter(
         (candidate) =>
+          pullRequest !== undefined &&
           candidate.startedAt > run.startedAt &&
-          RunId.parse(candidate.runId).pullRequestNumber() === pullRequest?.pullRequestNumber,
+          RunId.parse(candidate.runId).pullRequestNumber() === pullRequest.pullRequestNumber,
       )
       .toSorted((first, second) => first.startedAt.localeCompare(second.startedAt))
     const newest = laterRuns.at(-1) ?? run
-    const state = newest === run ? builtWith : this.client.readWorkflowRunState(newest)
+    const newestState = newest === run ? builtWith : this.client.readWorkflowRunState(newest)
+    const state = needsPersonFirst(builtWith, newestState) ? builtWith : newestState
+    const shown = state === builtWith ? run : newest
     return ExecutionRun.fromRecording({
       runId: run.runId,
       issueNumber,
@@ -191,7 +194,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
         ),
       ],
       reviews: this.newestReviewsOf([run, ...laterRuns]),
-      waitsFor: waitOf(state, RunId.parse(newest.runId).pullRequestNumber() ?? issueNumber),
+      waitsFor: waitOf(state, RunId.parse(shown.runId).pullRequestNumber() ?? issueNumber),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,
       pullRequest:
@@ -220,6 +223,14 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       RecordedReview.fromRecording({ workflowStepName: stepName, result: result ?? undefined }),
     )
   }
+}
+
+/** The run that built the ticket can still wait for a person after a later run on its pull request. */
+function needsPersonFirst(
+  builtWith: MastraWorkflowRunState,
+  newestState: MastraWorkflowRunState,
+): boolean {
+  return builtWith.status === 'suspended' && newestState.status !== 'suspended'
 }
 
 /** A run of an older factory waits in a way that no command can continue, so it has no wait. */

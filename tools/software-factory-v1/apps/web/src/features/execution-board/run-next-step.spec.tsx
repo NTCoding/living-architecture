@@ -48,9 +48,10 @@ describe('RunNextStep', () => {
   })
 
   it.each([
-    { button: 'Address the comments', work: 'address-feedback' },
-    { button: 'Review it again', work: 'review-pull-request' },
-  ])('starts $work after a click on "$button"', async ({ button, work }) => {
+    { button: 'Address the comments', work: 'address-feedback', number: 552 },
+    { button: 'Review it again', work: 'review-pull-request', number: 552 },
+    { button: 'Build the ticket again', work: 'build-issue', number: 511 },
+  ])('starts $work after a click on "$button"', async ({ button, work, number }) => {
     const user = userEvent.setup()
     const client = openRun({ status: 'completed', ...WITH_PULL_REQUEST })
     const startRun = vi.spyOn(client, 'startRun').mockResolvedValue({})
@@ -60,7 +61,7 @@ describe('RunNextStep', () => {
 
     expect(startRun).toHaveBeenCalledWith({
       work,
-      number: 552,
+      number,
       settings: SETTINGS,
       approvals: true,
     })
