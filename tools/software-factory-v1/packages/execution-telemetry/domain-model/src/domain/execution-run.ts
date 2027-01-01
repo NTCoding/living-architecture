@@ -125,7 +125,7 @@ export class ExecutionRun {
     if (this.hasLostItsProcess()) {
       return 'suspended'
     }
-    return this.stops().length === 0 ? 'queued' : 'running'
+    return this.isStarting() ? 'queued' : 'running'
   }
 
   boardColumn(): ExecutionBoardColumn {
@@ -230,6 +230,12 @@ export class ExecutionRun {
   /** A person already had the pull request, and the factory now reviews or changes it again. */
   private isBackInReview(): boolean {
     return this.recording.status !== 'completed' && this.recording.laterRounds.length > 0
+  }
+
+  /** The newest run has no step yet, so the newest step is still that of the run before it. */
+  private isStarting(): boolean {
+    const { laterRounds } = this.recording
+    return this.stops().length === 0 || laterRounds.at(-1)?.hasStarted() === false
   }
 
   private allRounds(): readonly RecordedRound[] {

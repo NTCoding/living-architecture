@@ -79,6 +79,17 @@ function runWith(recording: Partial<Recording>): ExecutionRun {
 
 describe('ExecutionRun', () => {
   describe('status', () => {
+    it('is queued while a later run has no steps', () => {
+      const summary = runWith({
+        buildSteps: [endedStep('implement'), endedStep('mark-ready-for-human')],
+        rounds: [roundWith({})],
+        laterRounds: [roundWith({ startsWith: 'comments', steps: [] })],
+      }).toSummary()
+
+      expect(summary).toMatchObject({ status: 'queued', boardColumn: 'ai-review' })
+      expect(summary).not.toHaveProperty('activity')
+    })
+
     it('is queued while a running run has no steps', () => {
       expect(runWith({ buildSteps: [] }).status()).toBe('queued')
     })

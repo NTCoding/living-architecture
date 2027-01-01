@@ -66,6 +66,10 @@ export class RecordedRound {
     return this.recording.startsWith === 'ai-review'
   }
 
+  hasStarted(): boolean {
+    return this.recording.steps.length > 0
+  }
+
   newestStep(): RecordedWorkflowStep | undefined {
     return this.recording.steps.at(-1)
   }
