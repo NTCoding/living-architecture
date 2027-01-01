@@ -186,6 +186,15 @@ function withSentMessage(
   }
 }
 
+/** A newer conversation can have the same title, and it always comes before the older ones. */
+function keyOf(
+  { raisedBy, title }: AgentConversation,
+  older: readonly AgentConversation[],
+): string {
+  const sameTitle = older.filter((each) => each.raisedBy === raisedBy && each.title === title)
+  return `${raisedBy}-${title}-${String(sameTitle.length)}`
+}
+
 /**
  * Everything that the agents raised about a ticket, and where the person talks with them.
  * @riviere-role ui-component
@@ -210,9 +219,9 @@ export function AgentConversations({ run }: Readonly<AgentConversationsProps>): 
         <p className="text-[13px] text-[var(--cad-ink-2)]">No agent has asked you anything.</p>
       ) : (
         <ul className="list-none p-0">
-          {run.conversations.map((conversation) => (
+          {run.conversations.map((conversation, position) => (
             <ConversationRow
-              key={`${conversation.raisedBy}-${conversation.title}`}
+              key={keyOf(conversation, run.conversations.slice(position + 1))}
               conversation={withSentMessage(conversation, sender.sent)}
               run={run}
               sender={sender}

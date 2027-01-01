@@ -308,7 +308,7 @@ describe('ExecutionRun', () => {
         runId: 'pull-request-579-2',
       })
       expect(summary.conversations).toMatchObject([
-        { title: 'The run stopped halfway', raisedBy: 'factory', resolved: false },
+        { title: 'The run stopped halfway', raisedBy: 'factory', resolved: false, number: 1 },
       ])
     })
   })

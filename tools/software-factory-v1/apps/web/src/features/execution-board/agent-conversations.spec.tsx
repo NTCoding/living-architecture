@@ -188,6 +188,19 @@ describe('AgentConversations', () => {
     expect(screen.getByText(words)).toBeInTheDocument()
   })
 
+  it('keeps the open conversation open when a newer one has the same title', async () => {
+    const user = userEvent.setup()
+    const older = conversationWith({ title: 'The plan changed', context: 'The first change.' })
+    const newer = { ...older, context: 'The second change.' }
+    const { showAgain } = renderConversations(stoppedRun([older]))
+    await openConversation(user, 'The plan changed')
+
+    showAgain(stoppedRun([newer, { ...older, resolved: true }]))
+
+    expect(screen.getByText('The first change.')).toBeInTheDocument()
+    expect(screen.queryByText('The second change.')).not.toBeInTheDocument()
+  })
+
   it('has no field for a message when the run takes only a decision', async () => {
     const user = userEvent.setup()
     renderConversations(stoppedRun([conversationWith({})], ['approve']))

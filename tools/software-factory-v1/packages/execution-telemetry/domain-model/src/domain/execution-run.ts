@@ -63,6 +63,7 @@ const LOST_ITS_PROCESS: AgentConversation = {
   needs: 'Continue, and the run carries on with the step it was in.',
   messages: [],
   resolved: false,
+  number: 1,
 }
 
 type Stop = Omit<StepTiming, 'status'>
