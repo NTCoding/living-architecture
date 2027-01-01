@@ -68,6 +68,22 @@ function headingAt(headings: readonly HTMLElement[], index: number): HTMLElement
   return heading
 }
 
+describe('PlanningDocEditor without text', () => {
+  it('says that the document is empty', async () => {
+    renderPlanningDocEditor({ ...PROBLEM_DEFINITION, markdown: '' })
+
+    expect(await screen.findByText('This document is empty.')).toBeVisible()
+  })
+
+  it('says nothing about a document that has text', async () => {
+    renderPlanningDocEditor(PROBLEM_DEFINITION)
+
+    await screen.findByText('The maintainer carries it first.')
+
+    expect(screen.queryByText('This document is empty.')).not.toBeInTheDocument()
+  })
+})
+
 describe('PlanningDocEditor contents', () => {
   it('lists the headings of the document in the order they are written', async () => {
     renderPlanningDocEditor(PROBLEM_DEFINITION)

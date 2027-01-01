@@ -12,6 +12,7 @@ export function resolveDocumentSyncState(input: {
   readonly hasUnnotifiedEdits: boolean
   readonly workspace: FactoryEpicWorkspaceData
   readonly selectedRailRow: PlanningStageRailRow | undefined
+  readonly agentIsAbsent: boolean
 }): AgentSyncState {
   if (input.hasUnnotifiedEdits) {
     return 'desynced'
@@ -23,7 +24,7 @@ export function resolveDocumentSyncState(input: {
       (request) => request.job === 'agent-notified' && request.stage === stage,
     )
   ) {
-    return 'notified'
+    return input.agentIsAbsent ? 'waiting-for-agent' : 'notified'
   }
   return 'synced'
 }

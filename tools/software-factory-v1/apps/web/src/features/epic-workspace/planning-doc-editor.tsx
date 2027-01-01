@@ -395,6 +395,11 @@ export function PlanningDocEditor({
             }
           }}
         >
+          {editor?.isEmpty === true ? (
+            <p className="pointer-events-none absolute text-body text-[var(--cad-ink-2)]">
+              This document is empty.
+            </p>
+          ) : null}
           <EditorContent editor={editor} />
           {commentChip === undefined ? null : (
             <PassageCommentChip

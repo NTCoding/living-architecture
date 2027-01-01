@@ -20,6 +20,12 @@ describe('AgentSyncControl', () => {
     expect(screen.getByText('The agent is reading your edits')).toBeVisible()
   })
 
+  it('says that the edits wait while no agent can read them', () => {
+    render(<AgentSyncControl state="waiting-for-agent" onNotify={vi.fn()} />)
+
+    expect(screen.getByText('Your edits wait for an agent')).toBeVisible()
+  })
+
   it('shows nothing while the agent knows every edit', () => {
     const view = render(<AgentSyncControl state="synced" onNotify={vi.fn()} />)
 

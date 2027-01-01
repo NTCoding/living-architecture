@@ -1,9 +1,9 @@
-import { LoaderCircle } from 'lucide-react'
+import { Clock, LoaderCircle } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { Button } from './button'
 
 /** @riviere-role ui-design-system-primitive */
-export type AgentSyncState = 'synced' | 'desynced' | 'notified'
+export type AgentSyncState = 'synced' | 'desynced' | 'waiting-for-agent' | 'notified'
 
 /** @riviere-role ui-design-system-primitive */
 export interface AgentSyncControlProps {
@@ -26,6 +26,13 @@ export function AgentSyncControl({
         <Button size="sm" title="The agent has not seen your edits yet." onClick={onNotify}>
           Send my edits to the agent
         </Button>
+      )
+    case 'waiting-for-agent':
+      return (
+        <span className="inline-flex h-8 items-center gap-1.5 text-body text-[var(--cad-navy-fg)]">
+          <Clock size={16} aria-hidden="true" />
+          Your edits wait for an agent
+        </span>
       )
     case 'notified':
       return (

@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryStorage } from '../../runtime/__fixtures__/memory-storage'
 import { LocalFactoryClient } from '../../runtime/local-factory-client'
+import { subscribedFactoryClient } from '../../shell/__fixtures__/subscribed-factory-client'
 import { FactoryApp } from '../../shell/app'
 import { proseEditorHost } from './__fixtures__/prose-editor-selection'
 
@@ -108,6 +109,30 @@ describe('FactoryApp document sync control', () => {
     await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
 
     expect(await screen.findByText(AGENT_IS_READING)).toBeInTheDocument()
+  })
+
+  it('says that the edits wait when no agent is connected', async () => {
+    const user = userEvent.setup()
+    const client = subscribedFactoryClient(
+      new LocalFactoryClient({ storage: createMemoryStorage() }),
+      () => () => undefined,
+      {
+        runtimeMode: 'bff',
+        runtimeReport: {
+          environment: 'repository',
+          readOnly: false,
+          agentMode: 'connected',
+          agentLastSeenAt: null,
+        },
+      },
+    )
+    render(<FactoryApp client={client} initialEntries={['/epics/software-factory-ux?doc=prd']} />)
+    await editTheDraft(user)
+
+    await user.click(await screen.findByRole('button', { name: SEND_MY_EDITS }))
+
+    expect(await screen.findByText('Your edits wait for an agent')).toBeInTheDocument()
+    expect(screen.queryByText(AGENT_IS_READING)).not.toBeInTheDocument()
   })
 
   it('offers to send the edits until the workspace reports the request', async () => {

@@ -126,6 +126,7 @@ export function EpicStageDocsPanel({
     hasUnnotifiedEdits,
     workspace,
     selectedRailRow,
+    agentIsAbsent,
   })
   useEffect(() => {
     setHasUnnotifiedEdits(false)
