@@ -113,7 +113,7 @@ describe('ProposeResponses', () => {
           kind: 'stopped',
           conversations: [
             expect.objectContaining({
-              context: "I didn't plan a response to these comments: 501.",
+              context: "I didn't say what I want to do about every finding of the review.",
             }),
           ],
         }),

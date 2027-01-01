@@ -230,7 +230,7 @@ describe('the checks that the implementer does not fix', () => {
     expect(waiting).toStrictEqual(
       suspended('review-cycle', {
         kind: 'stopped',
-        text: expect.stringContaining('has changes without a commit:  M src/order.ts'),
+        text: expect.stringContaining('has changes without a commit:\n\n```text\n M src/order.ts'),
       }),
     )
   })
@@ -302,7 +302,7 @@ describe('checks that never finish', () => {
     [
       'no checks',
       githubChecks({}),
-      `The commit ${reviewedCommit} of https://github.test/pull/549 has no check.`,
+      'The newest commit of [the pull request](https://github.test/pull/549) has no check.',
     ],
     [
       'a check that hangs',

@@ -342,7 +342,7 @@ describe('CodeRabbit in a review cycle', () => {
     expect(started).toStrictEqual(
       suspended('review-cycle', {
         kind: 'stopped',
-        text: expect.stringContaining("CodeRabbit didn't review the commit 4d83240f6"),
+        text: expect.stringContaining("CodeRabbit didn't review the newest commit of [the pull"),
       }),
     )
   })

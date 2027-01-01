@@ -712,8 +712,8 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
             PersonRequest.fromStop({
               raisedBy: 'factory',
               title: "CodeRabbit didn't review the pull request",
-              context: `CodeRabbit didn't review the commit ${state.commitSha} of ${state.pullRequestUrl} in half an hour.`,
-              request: 'Do I wait for it again?',
+              context: `CodeRabbit didn't review the newest commit of ${linkTo(state)} in half an hour.`,
+              request: 'Should I wait longer?',
               needs: 'Continue to wait again, or go on without its review.',
               canSkip: true,
             }).toJSON(),
@@ -746,7 +746,7 @@ function githubChecksStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       const person = heard.kind === 'settled' ? await commitsOfPerson(input, asked) : null
       if (person !== null && !person.clean) {
         return await behaviour.suspend(
-          waitAgain(stopForChecks(uncommittedWork(asked, person)).toJSON(), heard, {}),
+          waitAgain(stopForChecks(uncommittedWork(person)).toJSON(), heard, {}),
         )
       }
       const state = { ...asked, ...settledWith(asked, heard), ...person?.newest }
@@ -790,7 +790,7 @@ function stopForChecks(problem: ChecksProblem): PersonRequest {
   return PersonRequest.fromStop({
     ...problem,
     raisedBy: 'factory',
-    needs: 'Continue when it is time to look again, or go on without the checks.',
+    needs: 'Continue to look at the checks again, or go on without them.',
     canSkip: true,
   })
 }
@@ -844,12 +844,16 @@ async function commitsOfPerson(input: BuildWorkflowInput, state: ReviewState) {
   return { clean, status, newest: { commitSha: sha, changedFiles: [...changedFiles] } }
 }
 
-function uncommittedWork(state: ReviewState, work: { readonly status: string }): ChecksProblem {
+function uncommittedWork(work: { readonly status: string }): ChecksProblem {
   return {
     title: 'Some changes have no commit',
-    context: `The folder ${state.worktreePath} has changes without a commit: ${work.status}.`,
+    context: `The folder of this ticket has changes without a commit:\n\n\`\`\`text\n${work.status}\n\`\`\``,
     request: 'Can you commit them or undo them?',
   }
+}
+
+function linkTo(state: ReviewState): string {
+  return `[the pull request](${state.pullRequestUrl})`
 }
 
 /** Why a person has to look at the checks. */
@@ -859,38 +863,38 @@ function unsettledChecks(
     readonly status: Exclude<WaitForGithubChecksResult['status'], 'passed'>
   },
 ): ChecksProblem {
-  const place = `on GitHub or in the folder ${state.worktreePath}`
+  const place = 'on GitHub or in the folder of this ticket'
   switch (checks.status) {
     case 'conflicts':
       return {
         title: 'The pull request has conflicts',
-        context: `GitHub doesn't run the checks of ${state.pullRequestUrl}, because it has conflicts. You can solve them ${place}. Commit there.`,
+        context: `GitHub doesn't run the checks of ${linkTo(state)}, because it has conflicts. Solve them ${place}, and commit there.`,
         request: 'Can you solve the conflicts?',
       }
     case 'none':
       return {
         title: "GitHub didn't start any check",
-        context: `The commit ${state.commitSha} of ${state.pullRequestUrl} has no check.`,
-        request: 'Do I look again?',
+        context: `The newest commit of ${linkTo(state)} has no check.`,
+        request: 'Should I look again?',
       }
     case 'running':
       return {
         title: 'The checks on GitHub still run after an hour',
         context: [
-          `These checks of ${state.pullRequestUrl} still run:`,
+          `These checks of ${linkTo(state)} still run:`,
           checks.running.map((name) => `- ${name}`).join('\n'),
         ].join('\n\n'),
-        request: 'Do I wait for them again?',
+        request: 'Should I wait longer?',
       }
     case 'failed':
       return {
         title: 'The checks on GitHub still fail',
         context: [
-          `The agents worked on these checks of ${state.pullRequestUrl}, but they still fail:`,
+          `The agents worked on these checks of ${linkTo(state)}, but they still fail:`,
           checks.failed.map(({ name, url }) => `- [${name}](${url})`).join('\n'),
-          `You can fix them ${place}. Commit there.`,
+          `You can also fix them yourself, ${place}. Commit there.`,
         ].join('\n\n'),
-        request: 'Do I run them again?',
+        request: 'Should I run them again?',
       }
   }
 }

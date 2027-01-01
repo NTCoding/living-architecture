@@ -103,20 +103,20 @@ export class ImplementPlan {
         }
       }
       progress.roundsLeft -= 1
-      if (progress.roundsLeft === 0) return unfinished(work)
+      if (progress.roundsLeft === 0) return unfinished()
       progress.prompt = nudgePrompt(work)
     }
   }
 }
 
-function unfinished(work: CommittedWork): ImplementPlanResult {
+function unfinished(): ImplementPlanResult {
   return {
     outcome: {
       kind: 'waiting',
       request: PersonRequest.fromStop({
         raisedBy: 'implementer',
         title: 'My work is not committed',
-        context: `I said that the work is complete, but the worktree disagrees.\n\n${work.report()}`,
+        context: 'I said that my work is complete, but not all of it has a commit.',
         request: 'Can I try again?',
         needs: 'Continue, or tell me what to do differently.',
       }).toJSON(),

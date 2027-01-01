@@ -121,7 +121,7 @@ describe('ImplementPlan', () => {
           conversations: [
             expect.objectContaining({
               title: 'My work is not committed',
-              context: expect.stringContaining('the worktree disagrees'),
+              context: 'I said that my work is complete, but not all of it has a commit.',
             }),
           ],
         }),

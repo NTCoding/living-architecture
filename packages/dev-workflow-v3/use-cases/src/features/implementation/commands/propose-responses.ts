@@ -97,7 +97,7 @@ export class ProposeResponses {
             request: PersonRequest.fromStop({
               raisedBy: 'implementer',
               title: 'Some findings have no response',
-              context: `I didn't plan a response to these comments: ${ids}.`,
+              context: "I didn't say what I want to do about every finding of the review.",
               request: 'Can I try again?',
               needs: 'Continue, or tell me what to do differently.',
             }).toJSON(),
