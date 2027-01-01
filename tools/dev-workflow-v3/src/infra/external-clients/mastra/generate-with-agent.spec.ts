@@ -33,7 +33,7 @@ function aRequest(overrides?: Partial<AgentGenerationRequest>): AgentGenerationR
     workspacePath: null,
     threadId: null,
     useTools: false,
-    workspaceWritable: false,
+    workspaceAccess: 'read',
     responseSchema: null,
     maxSteps: 5,
     timeBudgetMs: 1_000,

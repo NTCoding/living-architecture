@@ -83,7 +83,7 @@ export class ImplementPlan {
         brief: Implementer.singleton().brief(),
         prompt: progress.prompt,
         worktreePath: input.worktreePath,
-        writable: true,
+        access: 'write',
         answerSchema: IMPLEMENTATION_SCHEMA,
         maxSteps: 1000,
         timeBudgetMs: Math.max(deadline - Date.now(), 1),

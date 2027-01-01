@@ -185,7 +185,7 @@ function world(overrides: Partial<World>): World {
 }
 
 function inputFor(around: World): BuildWorkflowInput {
-  const agent = new RunAgent(around.generate, around.readRepoGuidance)
+  const agent = new RunAgent(around.generate, around.readRepoGuidance, async () => 'unchanged')
   const runAgent: ConstructorParameters<typeof DraftPlan>[0] = async (request) =>
     await agent.execute(request)
   const publishReviewFinding = async (request: {

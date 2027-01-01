@@ -69,7 +69,7 @@ export class DraftPullRequest {
       brief: PullRequestWriter.singleton().brief(),
       prompt: pullRequestPrompt(input),
       worktreePath: input.worktreePath,
-      writable: false,
+      access: 'read',
       answerSchema: DRAFT_SCHEMA,
       maxSteps: 50,
       timeBudgetMs: TIME_BUDGET_MS,

@@ -78,7 +78,7 @@ export class AddressFeedback {
             : Implementer.singleton().agreedFeedbackBrief(),
         prompt: progress.prompt,
         worktreePath: input.worktreePath,
-        writable: true,
+        access: 'write',
         answerSchema: FEEDBACK_SCHEMA,
         maxSteps: 1000,
         timeBudgetMs: Math.max(deadline - Date.now(), 1),

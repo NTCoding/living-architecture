@@ -67,7 +67,7 @@ export class ProposeResponses {
         brief: Implementer.singleton().proposalBrief(),
         prompt: progress.prompt,
         worktreePath: input.worktreePath,
-        writable: false,
+        access: 'read',
         answerSchema: PROPOSALS_SCHEMA,
         maxSteps: 400,
         timeBudgetMs: TIME_BUDGET_MS,

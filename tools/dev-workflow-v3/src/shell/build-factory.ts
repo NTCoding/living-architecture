@@ -1,3 +1,5 @@
+import { homedir, tmpdir } from 'node:os'
+import { dirname } from 'node:path'
 import { AddressFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/address-feedback'
 import { AnswerFeedback } from '@living-architecture/dev-workflow-v3-use-cases/commands/answer-feedback'
 import { BuildWorkflow } from '@living-architecture/dev-workflow-v3-use-cases/commands/build-workflow'
@@ -48,6 +50,7 @@ import {
   addGitPullRequestWorktree,
   readGitChangesSince,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
+import { readGitWorktreeState } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree-state'
 import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
 import {
   readGithubPullRequestBody,
@@ -67,6 +70,7 @@ import {
   createMastraInstance,
   createMastraStorage,
 } from '../infra/external-clients/mastra/create-mastra'
+import { availableIsolation, createSandbox } from '../infra/external-clients/mastra/create-sandbox'
 import { createAgentGeneration } from '../infra/external-clients/mastra/generate-with-agent'
 import { runProcess } from '../infra/external-clients/process/run-process'
 
@@ -87,7 +91,21 @@ export async function buildFactory(workingDirectory: string) {
     memory: mastraStorage.memory,
     tools: { 'ask-user': createAskUserTool() },
     agentNames: new ListFactoryAgents().execute({ names: undefined }).agents,
-    refusalOf: (action) => new CheckAgentAction().execute(action).refusal,
+    workspaceRules: {
+      refusalOf: (action) => new CheckAgentAction().execute(action).refusal,
+      createSandbox: (request) =>
+        createSandbox(
+          {
+            isolation: availableIsolation(),
+            home: homedir(),
+            temporaryDirectory: tmpdir(),
+            nodeDirectory: dirname(dirname(process.execPath)),
+            profilesDirectory: `${state}/sandboxes`,
+            environment: process.env,
+          },
+          request,
+        ),
+    },
   })
   const runAgent = new RunAgent(
     createAgentGeneration({
@@ -95,6 +113,7 @@ export async function buildFactory(workingDirectory: string) {
       agentFor: (request) => agentFrom(agents, request.id),
     }),
     readRepoGuidance,
+    async (worktreePath) => await readGitWorktreeState(runCommand, worktreePath),
   )
   const letAgentWork: ConstructorParameters<typeof DraftPlan>[0] = async (request) =>
     await runAgent.execute(request)

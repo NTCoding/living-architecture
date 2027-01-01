@@ -53,7 +53,7 @@ export class DraftPlan {
       brief: Planner.singleton().brief(),
       prompt: planPrompt(input),
       worktreePath: input.worktreePath,
-      writable: false,
+      access: 'read',
       answerSchema: PLAN_SCHEMA,
       maxSteps: 200,
       timeBudgetMs: TIME_BUDGET_MS,

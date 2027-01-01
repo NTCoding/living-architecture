@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { AgentAction } from './agent-action'
 
 function refusalOfCommand(command: string): string | null {
-  return AgentAction.parse({ kind: 'command', command }).refusal()
+  return AgentAction.parse({
+    kind: 'command',
+    command,
+    workspacePath: '/shop/.factory/worktrees/issue-1',
+    directory: null,
+    readOnly: false,
+  }).refusal()
 }
 
 function refusalOfFileChange(path: string | null): string | null {
@@ -10,40 +16,17 @@ function refusalOfFileChange(path: string | null): string | null {
 }
 
 describe('AgentAction', () => {
-  it.each(['--no-verify', '--force', '--hard'])('refuses a command with the flag %s', (flag) => {
-    expect(refusalOfCommand(`git commit ${flag} -m "x"`)).toBe(
-      `Refused: the flag ${flag} is forbidden.`,
-    )
-  })
-
-  it.each([
-    'git push origin issue-564',
-    'git   push',
-    'pnpm nx build && git push',
-    'echo done;git push',
-    'gh pr create --title "issue 564"',
-    'gh api repos/x/y/issues/1/comments',
-  ])('refuses %s because the workflow does it', (command) => {
-    expect(refusalOfCommand(command)).toBe(
+  it('refuses a command that the rules forbid', () => {
+    expect(refusalOfCommand('git push')).toBe(
       'Refused: the workflow pushes the branch and opens the pull request, not you.',
     )
   })
 
-  it.each([
-    'pnpm nx role-check riviere-extract-ts-domain-model 2>&1 | tail -25',
-    'pnpm lint:md | tail -25',
-    'pnpm tsx packages/riviere-role-enforcement/role-enforcement-bin.ts | grep error',
-  ])('refuses the piped check %s', (command) => {
-    expect(refusalOfCommand(command)).toContain('Refused: never run checks through')
+  it('refuses a command that overwrites a protected file', () => {
+    expect(refusalOfCommand('echo {} > nx.json')).toContain('is a protected configuration file.')
   })
 
-  it.each([
-    'pnpm nx test dev-workflow-v3',
-    'rg -n test . | head',
-    'git log --oneline',
-    'git commit -m "feat: add the pusher"',
-    '',
-  ])('allows the command "%s"', (command) => {
+  it.each(['pnpm nx test cli', 'echo x > a.ts'])('allows the command "%s"', (command) => {
     expect(refusalOfCommand(command)).toBeNull()
   })
 
@@ -68,5 +51,19 @@ describe('AgentAction', () => {
     expect(refusalOfFileChange(null)).toBe(
       "Refused: the workflow can't tell which file this changes.",
     )
+  })
+
+  it('refuses a change to a file with secrets', () => {
+    expect(refusalOfFileChange('apps/cli/.env')).toBe('Refused: a .env file may contain secrets.')
+  })
+
+  it('refuses to read a file with secrets', () => {
+    expect(AgentAction.parse({ kind: 'file-read', path: '.env.local' }).refusal()).toBe(
+      'Refused: a .env file may contain secrets.',
+    )
+  })
+
+  it('allows to read any other file', () => {
+    expect(AgentAction.parse({ kind: 'file-read', path: 'nx.json' }).refusal()).toBeNull()
   })
 })

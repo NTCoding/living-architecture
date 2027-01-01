@@ -76,7 +76,7 @@ export class ReviewChange {
       brief: reviewer.brief(),
       prompt: reviewPrompt(input),
       worktreePath: input.worktreePath,
-      writable: false,
+      access: 'read',
       answerSchema: VERDICT_SCHEMA,
       maxSteps: 200,
       timeBudgetMs: TIME_BUDGET_MS,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { RunAgent } from './run-agent'
 import type { AgentGenerationInput, AgentGenerationResult } from './run-agent'
@@ -12,7 +12,7 @@ const work = {
   brief: 'You are the planner.',
   prompt: 'Plan it.',
   worktreePath: '/worktrees/issue-455',
-  writable: false,
+  access: 'read' as const,
   answerSchema: z.object({ ready: z.boolean() }),
   maxSteps: 20,
   timeBudgetMs: 1000,
@@ -22,6 +22,7 @@ async function resultOf(response: AgentGenerationResult) {
   return await new RunAgent(
     async () => response,
     () => 'REPO RULES',
+    async () => 'unchanged',
   ).execute(work)
 }
 
@@ -33,6 +34,7 @@ async function requestSent(): Promise<AgentGenerationInput | undefined> {
       return generated({ ready: true })
     },
     (path) => `RULES OF ${path}`,
+    async () => 'unchanged',
   ).execute(work)
   return requests[0]
 }
@@ -101,5 +103,54 @@ describe('RunAgent', () => {
     await expect(resultOf(generated({ ready: 'yes' }))).rejects.toThrow(
       'The planner did not return the expected data. finishReason=stop',
     )
+  })
+  it('fails when an agent that may only read changed the worktree', async () => {
+    const states = ['before', 'after']
+    const runAgent = new RunAgent(
+      async () => generated({ ready: true }),
+      () => 'REPO RULES',
+      async () => String(states.shift()),
+    )
+
+    await expect(runAgent.execute(work)).rejects.toThrow(
+      'The planner may only read, but the worktree /worktrees/issue-455 changed while it worked.',
+    )
+  })
+
+  it('does not start again while nobody undid the change', async () => {
+    const states = ['before', 'after', 'after']
+    const generate = vi.fn(async () => generated({ ready: true }))
+    const runAgent = new RunAgent(
+      generate,
+      () => 'REPO RULES',
+      async () => String(states.shift()),
+    )
+    await runAgent.execute(work).catch(() => undefined)
+    await runAgent.execute(work).catch(() => undefined)
+
+    expect(generate).toHaveBeenCalledTimes(1)
+  })
+
+  it('works again after somebody undid the change', async () => {
+    const states = ['before', 'after', 'before', 'before']
+    const runAgent = new RunAgent(
+      async () => generated({ ready: true }),
+      () => 'REPO RULES',
+      async () => String(states.shift()),
+    )
+    await runAgent.execute(work).catch(() => undefined)
+
+    expect((await runAgent.execute(work)).outcome.kind).toBe('answer')
+  })
+
+  it('lets an agent that may write change the worktree', async () => {
+    const states = ['before', 'after']
+    const runAgent = new RunAgent(
+      async () => generated({ ready: true }),
+      () => 'REPO RULES',
+      async () => String(states.shift()),
+    )
+
+    expect((await runAgent.execute({ ...work, access: 'write' })).outcome.kind).toBe('answer')
   })
 })
