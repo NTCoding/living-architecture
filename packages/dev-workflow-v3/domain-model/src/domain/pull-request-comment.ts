@@ -8,6 +8,11 @@ const TRUSTED_ASSOCIATIONS: readonly string[] = ['OWNER', 'MEMBER', 'COLLABORATO
 
 const HEADLINE_LENGTH = 160
 
+/** Code can contain something that looks like a tag, such as `Map<string>`. */
+const CODE_OR_TAG = /`[^`]*`|<[^<>]*>/g
+
+const BOLD_LINE = /^\*\*([^*]+)\*\*$/
+
 const COMMENT_SCHEMA = z.object({
   id: z.number().int().positive(),
   author: z.string().min(1).nullable(),
@@ -86,14 +91,11 @@ export class PullRequestComment {
     return this.written.author ?? 'a deleted account'
   }
 
-  /** The first line that a reader sees, short enough for a list. */
+  /** The title of a CodeRabbit comment or the first line that a reader sees, short enough for a list. */
   headline(): string {
-    const text = this.marker().textAfter(this.written.body)
-    const line =
-      text
-        .split('\n')
-        .find((candidate) => candidate.trim() !== '' && !candidate.startsWith('<!--')) ?? 'No text.'
-    return line.length > HEADLINE_LENGTH ? `${line.slice(0, HEADLINE_LENGTH)}…` : line.trim()
+    const lines = visibleLinesOf(this.marker().textAfter(this.written.body))
+    const line = (this.isFromCodeRabbit() ? titleIn(lines) : undefined) ?? lines[0] ?? 'No text.'
+    return line.length > HEADLINE_LENGTH ? `${line.slice(0, HEADLINE_LENGTH)}…` : line
   }
 
   private isTrusted(): boolean {
@@ -101,4 +103,18 @@ export class PullRequestComment {
       this.written.writtenByThisAccount || TRUSTED_ASSOCIATIONS.includes(this.written.association)
     )
   }
+}
+
+function visibleLinesOf(text: string): readonly string[] {
+  return text
+    .replaceAll(/<\/?strong>/g, '**')
+    .replaceAll(CODE_OR_TAG, (found) => (found.startsWith('`') ? found : ''))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+/** CodeRabbit writes badges above its title. The title is the first line with only bold text. */
+function titleIn(lines: readonly string[]): string | undefined {
+  return lines.map((line) => BOLD_LINE.exec(line)?.[1]).find((title) => title !== undefined)
 }

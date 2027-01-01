@@ -48,7 +48,23 @@ describe('PullRequestComment', () => {
       codeRabbitComment({ body: '<!-- hidden -->\n\n**Guard the empty list.**' }),
     )
 
-    expect(comment.headline()).toBe('**Guard the empty list.**')
+    expect(comment.headline()).toBe('Guard the empty list.')
+  })
+
+  it.each([
+    {
+      where: 'below its badges',
+      body: '**<picture><img src="https://icons.test/a.svg"></picture> Trivial** · **Quick win**\n\n**Return a `Map<string>` here.**\n\nIt is faster.',
+      title: 'Return a `Map<string>` here.',
+    },
+    {
+      where: 'in the HTML of a review',
+      body: '#### Actionable comments posted: 1\n\n<li><div><strong>Calculate the padding.</strong></div>\n<div><code>a.ts</code> · <strong>Minor</strong></div>',
+      title: 'Calculate the padding.',
+    },
+    { where: 'missing', body: 'Nothing to change.', title: 'Nothing to change.' },
+  ])('takes the title of a CodeRabbit comment when it is $where', ({ body, title }) => {
+    expect(PullRequestComment.parse(codeRabbitComment({ body })).headline()).toBe(title)
   })
 
   it('shortens a long headline', () => {

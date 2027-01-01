@@ -76,7 +76,7 @@ function RunGanttTimeline({
       </div>
       <ul
         aria-label={`Step timeline for issue #${String(issueNumber)}`}
-        className="flex h-[32px] w-full list-none gap-[3px] p-0"
+        className="flex w-full list-none gap-[3px] overflow-x-auto p-0"
       >
         {segments.map((segment) => (
           <li
@@ -85,7 +85,7 @@ function RunGanttTimeline({
             aria-label={`${segment.step.label} ${formatDuration(segment.step.durationSeconds)}`}
             title={`${segment.step.label} ${formatDuration(segment.step.durationSeconds)}`}
             style={{ flexGrow: segment.growFactor, flexBasis: 0 }}
-            className={`flex min-w-0 items-center overflow-hidden rounded-cad px-2 font-mono text-[10.5px] font-semibold whitespace-nowrap ${SEGMENT_TONE_CLASSES[segment.tone]}`}
+            className={`flex h-[32px] min-w-fit items-center rounded-cad px-2 font-mono text-[10.5px] font-semibold whitespace-nowrap ${SEGMENT_TONE_CLASSES[segment.tone]}`}
           >
             {segment.step.label} {formatDuration(segment.step.durationSeconds)}
           </li>
