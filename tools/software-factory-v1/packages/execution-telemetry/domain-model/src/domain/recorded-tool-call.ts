@@ -21,7 +21,10 @@ const WORDS_BY_TOOL: ReadonlyMap<string, ToolWords> = new Map([
 
 const TEST_WORDS: ToolWords = { now: 'Running the tests', before: 'ran the tests' }
 const OTHER_TOOL_WORDS: ToolWords = { now: 'Using a tool', before: 'used a tool' }
-const TEST_COMMAND_PATTERN = /\b(?:test|vitest)\b/
+
+/** Words like "test" are also in the message of a commit and in the names of files. */
+const TEST_COMMAND_PATTERN =
+  /(?:^|[;&|])\s*(?:pnpm|npm|npx)\s(?:[^;&|"']*[\s,=:])?(?:test|vitest)(?![\w/.-])/
 
 /**
  * One time that an agent used a tool.

@@ -18,6 +18,27 @@ describe('RecordedToolCall', () => {
     it.each([
       { toolName: 'execute_command', subject: 'git status', doing: 'Running a command' },
       { toolName: 'execute_command', subject: 'pnpm nx test cli', doing: 'Running the tests' },
+      { toolName: 'execute_command', subject: 'pnpm test', doing: 'Running the tests' },
+      {
+        toolName: 'execute_command',
+        subject: 'cd apps/cli && npx vitest run 2>&1 | tail -40',
+        doing: 'Running the tests',
+      },
+      {
+        toolName: 'execute_command',
+        subject: 'pnpm nx run-many -t lint,test -p cli',
+        doing: 'Running the tests',
+      },
+      {
+        toolName: 'execute_command',
+        subject: 'git add cli.spec.ts && git commit -m "test(cli): build the JSON"',
+        doing: 'Running a command',
+      },
+      {
+        toolName: 'execute_command',
+        subject: 'find apps/cli/test-output -name "*.json"',
+        doing: 'Running a command',
+      },
       { toolName: 'execute_command', subject: undefined, doing: 'Running a command' },
       { toolName: 'read_file', subject: 'src/query.ts', doing: 'Reading a file' },
       { toolName: 'grep', subject: 'parseQuery', doing: 'Searching the code' },
