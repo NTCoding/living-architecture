@@ -1,9 +1,8 @@
 import { z } from 'zod'
+import { CodeRabbitNotice } from './code-rabbit-notice'
 import { FeedbackItem } from './feedback-item'
 import { PullRequestComment } from './pull-request-comment'
 import { ReviewThread } from './review-thread'
-
-const RATE_LIMITED = /rate limit/i
 
 const REVIEW_SCHEMA = z.object({
   state: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING']),
@@ -50,10 +49,19 @@ export class PullRequestFeedback {
     )
   }
 
-  /** What CodeRabbit has done with this commit so far. */
-  codeRabbitReview(commitSha: string): {
-    readonly status: 'reviewed' | 'rate-limited' | 'not-reviewed'
+  /**
+   * What CodeRabbit has done with this commit so far. Its check on the commit counts before its last
+   * comment, which can be about another commit. A review that CodeRabbit refuses to do doesn't
+   * block anything.
+   */
+  codeRabbitReview(
+    commitSha: string,
+    check: CodeRabbitNotice | null,
+  ): {
+    readonly status: 'reviewed' | 'rate-limited' | 'skipped' | 'not-reviewed'
     readonly approves: boolean
+    /** Why it didn't review, in its own words, or null when it reviewed or said nothing. */
+    readonly reason: string | null
   } {
     const review = this.reviews.findLast(
       (candidate) =>
@@ -62,22 +70,28 @@ export class PullRequestFeedback {
         candidate.state !== 'PENDING',
     )
     if (review !== undefined) {
-      return { status: 'reviewed', approves: review.state !== 'CHANGES_REQUESTED' }
+      return {
+        status: 'reviewed',
+        approves: review.state !== 'CHANGES_REQUESTED',
+        reason: null,
+      }
     }
     const last = this.comments.findLast((comment) => comment.isFromCodeRabbit())
-    return last !== undefined && RATE_LIMITED.test(last.body())
-      ? { status: 'rate-limited', approves: false }
-      : { status: 'not-reviewed', approves: false }
+    const notice = check ?? (last === undefined ? null : CodeRabbitNotice.fromComment(last.body()))
+    return notice === null
+      ? { status: 'not-reviewed', approves: false, reason: null }
+      : { status: notice.status(), approves: notice.approves(), reason: notice.reason() }
   }
 
   /** The comments and reviews that nobody has dealt with yet. */
   items(from: { readonly outsiders: boolean }): readonly FeedbackItem[] {
-    const threads = this.threads
-      .filter((thread) => thread.needsWork())
-      .map((thread) => thread.item())
-    return [...threads, ...this.unansweredReviews()].filter(
-      (item) => from.outsiders || !item.isFromOutsider(),
-    )
+    const threads = from.outsiders
+      ? this.threads
+      : this.threads.flatMap((thread) => thread.withoutOutsiders() ?? [])
+    return [
+      ...threads.filter((thread) => thread.needsWork()).map((thread) => thread.item()),
+      ...this.unansweredReviews().filter((item) => from.outsiders || !item.isFromOutsider()),
+    ]
   }
 
   /** The reviewers whose last review still blocks the pull request. */

@@ -16,10 +16,10 @@ import {
 } from './__fixtures__/build-workflow-expectation-fixtures'
 import { dirtyWork, generated, stoppedBecause } from './__fixtures__/agent-test-fixtures'
 import {
+  codeRabbitComment,
   codeRabbitReview,
   conversation,
   reviewThread,
-  writtenComment,
 } from './__fixtures__/conversation-test-fixtures'
 
 describe('the reviews in a cycle', () => {
@@ -323,41 +323,59 @@ describe('a review cycle', () => {
 describe('CodeRabbit in a review cycle', () => {
   const silent = async () => conversation({ reviews: [] })
 
-  it('is asked for a review when it did not review', async () => {
-    const { written, world } = recordedWorld()
-    await startedReview({ ...world, readConversation: silent })
+  const refusing = (body: string) => async () =>
+    conversation({ reviews: [], comments: [codeRabbitComment({ body })] })
 
-    expect(written[0]).toBe(
-      'pull request: [dev-workflow-v3] @coderabbitai please review this pull request.',
+  it.each([
+    ['Review rate limited', 'rate-limited'],
+    ['Review skipped: 1528 files exceed the limit of 100', 'skipped'],
+  ])('does not block the approval with "%s"', async (body, coderabbitStatus) => {
+    const { started } = await startedReview({ readConversation: refusing(body) })
+
+    expect(started).toStrictEqual(succeeded({ approved: true, cycleNumber: 1, coderabbitStatus }))
+  })
+
+  it('makes the run wait for a person when it stays silent', async () => {
+    const { started } = await startedRun({ readConversation: silent })
+
+    expect(started).toStrictEqual(
+      suspended('review-cycle', {
+        kind: 'stopped',
+        text: expect.stringContaining('CodeRabbit did not review the commit 4d83240f6'),
+      }),
     )
   })
 
-  it('blocks the approval when it did not review', async () => {
-    const { started } = await startedReview({ readConversation: silent })
-
-    expect(started).toStrictEqual(succeeded({ approved: false, coderabbitStatus: 'not-reviewed' }))
-  })
-
-  it('does not fail the run when it never answers', async () => {
-    const { written, world } = recordedWorld()
-    const { started } = await startedRun({ ...world, readConversation: silent })
-
-    expect(started).toStrictEqual(succeeded({ readyForHuman: true }))
-    expect(written.at(-1)).toContain("CodeRabbit didn't review this pull request.")
-  })
-
-  it('blocks the approval when it is rate limited', async () => {
-    const { started } = await startedReview({
-      readConversation: async () =>
-        conversation({
-          reviews: [],
-          comments: [
-            writtenComment({ author: 'coderabbitai', isBot: true, body: 'Rate limit exceeded' }),
-          ],
-        }),
+  it('is waited for again when the person continues', async () => {
+    const looks: string[] = []
+    const { run } = await startedRun({
+      readConversation: async () => {
+        looks.push('looked')
+        return conversation(looks.length > 120 ? {} : { reviews: [] })
+      },
     })
 
-    expect(started).toStrictEqual(succeeded({ approved: false, coderabbitStatus: 'rate-limited' }))
+    const finished = await run.resume({ resumeData: { kind: 'continue' } })
+
+    expect(finished).toStrictEqual(succeeded({ coderabbitStatus: 'reviewed', approved: true }))
+  })
+
+  it('is left out when the person answers', async () => {
+    const { written, world } = recordedWorld()
+    const { run } = await startedRun({ ...world, readConversation: silent })
+
+    const finished = await run.resume({ resumeData: { kind: 'answer', answer: 'Go on.' } })
+
+    expect(finished).toStrictEqual(succeeded({ coderabbitStatus: 'not-reviewed', approved: true }))
+    expect(written.at(-1)).toContain("CodeRabbit didn't review the last commit.")
+  })
+
+  it('keeps the run waiting when the reply does not fit', async () => {
+    const { run } = await startedRun({ readConversation: silent })
+
+    expect(await run.resume({ resumeData: { kind: 'approve' } })).toStrictEqual(
+      suspended('review-cycle', { kind: 'stopped' }),
+    )
   })
 
   it('gives its change request to the implementer', async () => {

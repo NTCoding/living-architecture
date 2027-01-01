@@ -6,7 +6,7 @@ const FINISHED_RUN_SCHEMA = z.object({
   pullRequestUrl: z.string(),
   reviewerStatuses: z.record(z.string(), z.string()),
   limitReached: z.boolean(),
-  coderabbitStatus: z.enum(['reviewed', 'rate-limited', 'not-reviewed']),
+  coderabbitStatus: z.enum(['reviewed', 'rate-limited', 'skipped', 'not-reviewed']),
   openThreads: z.array(z.string()),
   changesRequestedBy: z.array(z.string()),
 })

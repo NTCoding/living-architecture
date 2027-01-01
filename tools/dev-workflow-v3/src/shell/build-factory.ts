@@ -56,6 +56,7 @@ import {
   addGitPullRequestWorktree,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
 import { readGitWorktreeState } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree-state'
+import { readGithubCommitStatuses } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/commit-status'
 import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
 import {
   readGithubPullRequestBody,
@@ -222,10 +223,17 @@ export async function buildFactory(workingDirectory: string) {
         commentOnPullRequest,
       ).execute(request),
     waitForCodeRabbit: async (request) =>
-      await new WaitForCodeRabbit(
+      await new WaitForCodeRabbit({
         readConversation,
-        (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * SECONDS)),
-      ).execute(request),
+        readCommitStatuses: async (commitSha) =>
+          await readGithubCommitStatuses(runCommand, { workingDirectory, commitSha }),
+        askForReview: async (pullRequestNumber) =>
+          await commentOnPullRequest({
+            pullRequestNumber,
+            body: '[dev-workflow-v3] @coderabbitai review',
+          }),
+        wait: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * SECONDS)),
+      }).execute(request),
     collectFeedback: async (request) =>
       await new CollectFeedback(readConversation).execute(request),
     resolveReviewThread,

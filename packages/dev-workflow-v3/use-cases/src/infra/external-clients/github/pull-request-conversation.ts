@@ -33,8 +33,8 @@ const THREAD_NODE_SCHEMA = z.object({
   path: z.string().nullable(),
   line: z.number().int().positive().nullable(),
   comments: z.object({
+    totalCount: z.number().int(),
     nodes: z.array(WRITTEN_COMMENT_SCHEMA),
-    pageInfo: z.object({ hasNextPage: z.boolean() }),
   }),
 })
 
@@ -153,7 +153,7 @@ export async function readGithubReviewThreads(
 ): Promise<readonly GithubReviewThread[]> {
   const threads = await readConnection(runCommand, request, {
     name: 'reviewThreads',
-    fields: `id isResolved isOutdated path line comments(first: 100) { nodes { ${COMMENT_FIELDS} createdAt } ${PAGE_INFO} }`,
+    fields: `id isResolved isOutdated path line comments(first: 100) { totalCount nodes { ${COMMENT_FIELDS} createdAt } }`,
     schema: THREAD_NODE_SCHEMA,
   })
   return await Promise.all(
@@ -163,7 +163,7 @@ export async function readGithubReviewThreads(
       isOutdated: thread.isOutdated,
       path: thread.path,
       line: thread.line,
-      comments: (thread.comments.pageInfo.hasNextPage
+      comments: (thread.comments.totalCount > thread.comments.nodes.length
         ? await readEveryComment(runCommand, request, thread.id)
         : thread.comments.nodes
       ).map((comment) => toWrittenComment(comment, comment.createdAt)),
@@ -235,7 +235,10 @@ function pagesOf<Schema extends z.ZodTypeAny>(connection: Schema) {
   return z.array(z.object({ data: connection }))
 }
 
-/** Reads every page of one connection of the pull request. */
+/**
+ * Reads every page of one connection of the pull request. The fields may not ask for a pageInfo of
+ * their own, because gh follows the first one that it finds in the answer.
+ */
 async function readConnection<Schema extends z.ZodTypeAny>(
   runCommand: RunCommand,
   request: Connection,

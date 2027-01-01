@@ -156,7 +156,11 @@ const reviewStateSchema = z.object({
   reviewedSha: z.string().default(''),
   changedFiles: z.array(z.string()).default([]),
   approved: z.boolean().default(false),
-  coderabbitStatus: z.enum(['reviewed', 'rate-limited', 'not-reviewed']).default('not-reviewed'),
+  coderabbitStatus: z
+    .enum(['reviewed', 'rate-limited', 'skipped', 'not-reviewed'])
+    .default('not-reviewed'),
+  /** Why CodeRabbit didn't review, in its own words, or null when it gave no reason. */
+  coderabbitReason: z.string().nullable().default(null),
   limitReached: z.boolean().default(false),
   openThreads: z.array(z.string()).default([]),
   changesRequestedBy: z.array(z.string()).default([]),
@@ -758,22 +762,37 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
   return {
     id: 'wait-for-coderabbit',
     ...OVER_THE_REVIEW,
-    run: async ({ data }) => {
-      const state = reviewStateSchema.parse(data)
+    ...WAITING_FOR_A_PERSON,
+    run: async (behaviour) => {
+      const state = reviewStateSchema.parse(behaviour.data)
+      const heard = heardFrom(behaviour)
+      if (heard.kind === 'refused') return await behaviour.suspend(heard.request.toJSON())
+      const words = heard.kind === 'reply' ? wordsOf(heard) : []
+      if (words.length > 0) {
+        return {
+          ...state,
+          coderabbitStatus: 'not-reviewed',
+          coderabbitReason: null,
+          decisions: [...state.decisions, ...words],
+        }
+      }
       const review = await input.waitForCodeRabbit({
         pullRequestNumber: state.pullRequestNumber,
         commitSha: state.commitSha,
       })
       if (review.status === 'not-reviewed') {
-        await input.commentOnPullRequest({
-          pullRequestNumber: state.pullRequestNumber,
-          body: '[dev-workflow-v3] @coderabbitai please review this pull request.',
-        })
+        return await behaviour.suspend(
+          PersonRequest.parse({
+            kind: 'stopped',
+            reason: `CodeRabbit did not review the commit ${state.commitSha} of ${state.pullRequestUrl} in half an hour. Continue to wait for it again. Answer with any words to go on without its review.`,
+          }).toJSON(),
+        )
       }
       return {
         ...state,
         approved: state.approved && review.approves,
         coderabbitStatus: review.status,
+        coderabbitReason: review.reason,
       }
     },
   }

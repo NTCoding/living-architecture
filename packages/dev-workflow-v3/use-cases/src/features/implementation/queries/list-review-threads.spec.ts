@@ -31,6 +31,7 @@ describe('ListReviewThreads', () => {
   it('returns what a reader needs to find a thread', async () => {
     const thread = threadNode({
       comments: {
+        totalCount: 2,
         nodes: [
           commentNode(),
           commentNode({
@@ -38,7 +39,6 @@ describe('ListReviewThreads', () => {
             body: 'To what?\n\nThe name is short.',
           }),
         ],
-        pageInfo: { hasNextPage: false },
       },
     })
 

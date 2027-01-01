@@ -85,7 +85,7 @@ export class PersonRequest {
       case 'question':
         return 'The run waits for an answer to a question.'
       case 'stopped':
-        return 'The run waits for a decision about an agent that stopped before it finished.'
+        return 'The run stopped. It waits until you continue it or answer it.'
       case 'plan':
         return this.written.question === null
           ? 'The run waits for a decision on the plan.'

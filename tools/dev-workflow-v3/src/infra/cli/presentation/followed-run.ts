@@ -13,7 +13,7 @@ type FinishedView = {
   readonly pullRequestUrl: string
   readonly reviewerStatuses: Readonly<Record<string, string>>
   readonly limitReached: boolean
-  readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'not-reviewed'
+  readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'skipped' | 'not-reviewed'
   readonly openThreads: readonly string[]
   readonly changesRequestedBy: readonly string[]
 }
@@ -98,6 +98,8 @@ function codeRabbitOf(finished: FinishedView): readonly string[] {
       return []
     case 'rate-limited':
       return ["CodeRabbit didn't review the pull request because it reached its rate limit."]
+    case 'skipped':
+      return ['CodeRabbit skipped the pull request. The report on GitHub shows its reason.']
     case 'not-reviewed':
       return [
         "CodeRabbit didn't review the pull request. Ask it for a review or decide without one.",

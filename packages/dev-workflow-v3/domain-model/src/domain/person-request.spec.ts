@@ -60,7 +60,7 @@ describe('PersonRequest', () => {
       'the approval of a stopped agent',
       stopped,
       approve,
-      'The run waits for a decision about an agent that stopped before it finished.',
+      'The run stopped. It waits until you continue it or answer it.',
     ],
     [
       'an answer to a plan without a question',

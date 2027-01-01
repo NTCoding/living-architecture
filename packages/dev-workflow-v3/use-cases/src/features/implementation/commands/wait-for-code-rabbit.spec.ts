@@ -8,49 +8,87 @@ import {
 
 const request = { pullRequestNumber: 549, commitSha: reviewedCommit }
 
-/** CodeRabbit reviews after it was asked this many times. */
-function reviewAfter(attempts: number) {
+const NEVER = 1_000
+
+/** CodeRabbit reviews after somebody looked this many times. */
+function reviewAfter(looks: number, statuses: readonly unknown[] = []) {
   const waits: number[] = []
-  const wait = async (seconds: number) => {
-    waits.push(seconds)
-  }
-  const read = async () =>
-    conversation({ reviews: waits.length < attempts ? [] : [codeRabbitReview()] })
-  return { waits, waitForCodeRabbit: new WaitForCodeRabbit(read, wait) }
+  const asked: string[] = []
+  const command = new WaitForCodeRabbit({
+    readConversation: async () =>
+      conversation({ reviews: waits.length < looks ? [] : [codeRabbitReview()] }),
+    readCommitStatuses: async () => statuses,
+    askForReview: async (pullRequestNumber) => {
+      asked.push(`asked on ${String(pullRequestNumber)} after ${String(waits.length)} waits`)
+    },
+    wait: async (seconds) => {
+      waits.push(seconds)
+    },
+  })
+  return { waits, asked, command }
+}
+
+function check(state: string, description: string) {
+  return { context: 'CodeRabbit', state, description }
 }
 
 describe('WaitForCodeRabbit', () => {
   it('returns the review', async () => {
-    const { waitForCodeRabbit } = reviewAfter(0)
-
-    expect(await waitForCodeRabbit.execute(request)).toStrictEqual({
+    expect(await reviewAfter(0).command.execute(request)).toStrictEqual({
       status: 'reviewed',
       approves: true,
+      reason: null,
+    })
+  })
+
+  it('returns what the check on the commit says', async () => {
+    const skipped = 'Review skipped: 1528 files exceed the limit of 100'
+    const { command } = reviewAfter(NEVER, [check('success', skipped)])
+
+    expect(await command.execute(request)).toStrictEqual({
+      status: 'skipped',
+      approves: true,
+      reason: skipped,
     })
   })
 
   it('waits fifteen seconds before it looks again', async () => {
-    const { waitForCodeRabbit, waits } = reviewAfter(2)
+    const { command, waits } = reviewAfter(2)
 
-    await waitForCodeRabbit.execute(request)
+    await command.execute(request)
 
     expect(waits).toStrictEqual([15, 15])
   })
 
-  it('gives up after ten minutes', async () => {
-    const { waitForCodeRabbit, waits } = reviewAfter(1000)
+  it('asks once for a review after ten minutes', async () => {
+    const { command, asked } = reviewAfter(NEVER)
 
-    await waitForCodeRabbit.execute(request)
+    await command.execute(request)
 
-    expect(waits).toHaveLength(39)
+    expect(asked).toStrictEqual(['asked on 549 after 39 waits'])
+  })
+
+  it('does not ask for a review that is in progress', async () => {
+    const { command, asked } = reviewAfter(NEVER, [check('pending', 'Review in progress')])
+
+    await command.execute(request)
+
+    expect(asked).toStrictEqual([])
+  })
+
+  it('gives up after half an hour', async () => {
+    const { command, waits } = reviewAfter(NEVER)
+
+    await command.execute(request)
+
+    expect(waits).toHaveLength(119)
   })
 
   it('reports that nobody reviewed when it gives up', async () => {
-    const { waitForCodeRabbit } = reviewAfter(1000)
-
-    expect(await waitForCodeRabbit.execute(request)).toStrictEqual({
+    expect(await reviewAfter(NEVER).command.execute(request)).toStrictEqual({
       status: 'not-reviewed',
       approves: false,
+      reason: null,
     })
   })
 })

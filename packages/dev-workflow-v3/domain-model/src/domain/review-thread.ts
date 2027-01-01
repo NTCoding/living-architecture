@@ -73,6 +73,16 @@ export class ReviewThread {
     return this.replies.at(-1) ?? this.root
   }
 
+  /** The thread as the people who may direct the factory wrote it, or null when none of them did. */
+  withoutOutsiders(): ReviewThread | null {
+    if (this.root.writer() === 'outsider') return null
+    return new ReviewThread(
+      this.facts,
+      this.root,
+      this.replies.filter((reply) => reply.writer() !== 'outsider'),
+    )
+  }
+
   /**
    * An answered thread waits for the person who raised it. A fix that was agreed but never
    * finished still needs its work.

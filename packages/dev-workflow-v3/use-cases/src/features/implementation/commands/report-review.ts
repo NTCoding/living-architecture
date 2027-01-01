@@ -10,7 +10,9 @@ export interface ReportReviewInput {
   readonly reviewers: readonly string[]
   readonly reviewerStatuses: Readonly<Record<string, string>>
   readonly unfinishedReviews: readonly { readonly reviewer: string; readonly reason: string }[]
-  readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'not-reviewed'
+  readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'skipped' | 'not-reviewed'
+  /** Why CodeRabbit didn't review, in its own words, or null when it gave no reason. */
+  readonly coderabbitReason: string | null
   readonly openThreads: readonly string[]
   readonly changesRequestedBy: readonly string[]
 }
@@ -78,12 +80,13 @@ function unfinishedReviews(input: ReportReviewInput): readonly string[] {
 function openWork(input: ReportReviewInput): readonly string[] {
   return [
     ...(input.unfinishedReviews.length === 0 ? [] : [...unfinishedReviews(input), '']),
-    ...(input.coderabbitStatus === 'not-reviewed'
-      ? [
-          "CodeRabbit didn't review this pull request. Ask it for a review or decide without one.",
+    ...(input.coderabbitStatus === 'reviewed'
+      ? []
+      : [
+          "CodeRabbit didn't review the last commit. Ask it for a review or decide without one.",
+          ...(input.coderabbitReason === null ? [] : [`Its reason: ${input.coderabbitReason}`]),
           '',
-        ]
-      : []),
+        ]),
     ...(input.openThreads.length === 0
       ? []
       : ['Threads that are still open:', ...input.openThreads.map((thread) => `- ${thread}`), '']),
@@ -99,6 +102,8 @@ function coderabbitVerdict(status: ReportReviewInput['coderabbitStatus']): strin
       return 'REVIEWED'
     case 'rate-limited':
       return 'SKIPPED - RATE LIMITED'
+    case 'skipped':
+      return 'SKIPPED'
     case 'not-reviewed':
       return 'DID NOT REVIEW'
   }

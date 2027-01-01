@@ -226,7 +226,13 @@ function inputFor(around: World): BuildWorkflowInput {
         request,
       ),
     waitForCodeRabbit: async (request) =>
-      await new WaitForCodeRabbit(around.readConversation, async () => undefined).execute(request),
+      await new WaitForCodeRabbit({
+        readConversation: around.readConversation,
+        readCommitStatuses: async () => [],
+        askForReview: async (pullRequestNumber) =>
+          await commentOnPullRequest({ pullRequestNumber, body: 'Please review.' }),
+        wait: async () => undefined,
+      }).execute(request),
     collectFeedback: async (request) =>
       await new CollectFeedback(around.readConversation).execute(request),
     adaptWorkflow: adaptWorkflowToMastra(),

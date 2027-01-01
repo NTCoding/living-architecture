@@ -96,6 +96,7 @@ describe('formatFollowedRun', () => {
     it.each([
       ['not-reviewed', "CodeRabbit didn't review the pull request. Ask it for a review"],
       ['rate-limited', 'because it reached its rate limit'],
+      ['skipped', 'The report on GitHub shows its reason'],
     ] as const)('explains a CodeRabbit status of %s', (coderabbitStatus, explanation) => {
       expect(shown({ ...finished, coderabbitStatus }).text).toContain(explanation)
     })
