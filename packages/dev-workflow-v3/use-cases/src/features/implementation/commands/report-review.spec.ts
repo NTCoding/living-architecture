@@ -75,10 +75,10 @@ describe('ReportReview', () => {
   it.each(['ready', 'reviewed'] as const)(
     'lists the reviews that were not finished in the report of kind %s',
     async (kind) => {
-      const unfinishedReviews = [{ reviewer: 'task-check', reason: 'The model did not answer.' }]
+      const unfinishedReviews = [{ reviewer: 'task-check' }]
 
       expect(await reportFor({ kind, unfinishedReviews })).toContain(
-        'These reviewers did not finish their review:\n- task-check: The model did not answer.',
+        'These reviewers did not finish their review. The page of the run in the Software Factory shows why:\n- task-check',
       )
     },
   )

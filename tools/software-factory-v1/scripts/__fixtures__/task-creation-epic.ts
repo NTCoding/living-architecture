@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
   createCanonicalIssueFixtures,
   type StandInGhIssueRecord,
+  type StandInGhRecords,
 } from '@software-factory/issue-tracking-use-cases'
 import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/node'
 import type {
@@ -168,8 +169,12 @@ export async function runTheAgentAt(
   })
 }
 
+export function gitHubRecords(seeded: SeededTaskCreationEpic): StandInGhRecords {
+  return new StandInGhJsonFile(seeded.issuesFilePath, createCanonicalIssueFixtures()).read()
+}
+
 export function openedIssues(seeded: SeededTaskCreationEpic): readonly StandInGhIssueRecord[] {
-  return new StandInGhJsonFile(seeded.issuesFilePath, createCanonicalIssueFixtures())
-    .read()
-    .issues.filter((issue) => issue.number > seeded.highestCanonicalNumber)
+  return gitHubRecords(seeded).issues.filter(
+    (issue) => issue.number > seeded.highestCanonicalNumber,
+  )
 }

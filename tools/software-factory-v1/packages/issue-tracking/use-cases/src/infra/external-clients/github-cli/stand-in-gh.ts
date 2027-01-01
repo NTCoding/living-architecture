@@ -15,6 +15,7 @@ const REFS = 'repos/{owner}/{repo}/git/refs'
 const DEFAULT_COMMIT = 'repos/{owner}/{repo}/commits/HEAD'
 const BRANCH_REF = 'ref=refs/heads/'
 const STAND_IN_PERSON = 'you'
+const STAND_IN_PERMISSION = 'ADMIN'
 
 /** @riviere-role external-client-model */
 export interface StandInGhIssueRecord extends GitHubIssueRecord, GitHubIssueBodyRecord {}
@@ -56,6 +57,10 @@ export class StandInGh implements GitHubCommandRunner {
     { starts: ['issue', 'edit'], run: (args) => this.assignIssue(args) },
     { starts: ['pr', 'list'], run: (args) => this.listPullRequests(args) },
     { starts: ['pr', 'create'], run: (args) => this.createPullRequest(args) },
+    {
+      starts: ['repo', 'view', '--json', 'viewerPermission'],
+      run: () => succeeded(`${STAND_IN_PERMISSION}\n`),
+    },
     { starts: ['repo', 'view'], run: () => succeeded(`${REPOSITORY}\n`) },
     { starts: ['label', 'list'], run: () => this.listLabels() },
     { starts: ['label', 'create'], run: (args) => this.createLabel(args) },

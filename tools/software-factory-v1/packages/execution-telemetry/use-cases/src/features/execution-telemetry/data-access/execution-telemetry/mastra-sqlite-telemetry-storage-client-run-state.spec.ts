@@ -297,6 +297,40 @@ describe('MastraSqliteTelemetryStorageClient', () => {
       expect(summary?.verdicts).toStrictEqual([{ reviewer: 'code-review', status: 'findings' }])
     })
 
+    it('contains the reason of a reviewer that did not finish', async () => {
+      const reason = 'The model is overloaded.'
+      const storage = storageWith({
+        runs: [
+          BUILT,
+          {
+            ...RUN,
+            workflowName: 'review-cycle',
+            runId: 'issue-501-35-review-1',
+            snapshot: {
+              context: {
+                'task-check': {
+                  status: 'success',
+                  output: {
+                    unfinished: { reviewer: 'task-check', reason, changedWorktree: false },
+                  },
+                },
+                'collect-verdicts': {
+                  status: 'success',
+                  output: { reviewerStatuses: { 'task-check': 'UNFINISHED' } },
+                },
+              },
+            },
+          },
+        ],
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary?.verdicts).toStrictEqual([
+        { reviewer: 'task-check', status: 'pending', detail: `did not finish: ${reason}` },
+      ])
+    })
+
     it('contains the verdicts of the review inside the run without a later review', async () => {
       const storage = storageWith({
         runs: [

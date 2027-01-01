@@ -30,6 +30,12 @@ Read these too before you write the implementation guidelines:
 
 When an approved document misses something that the issue needs, don't invent it. Answer with `BLOCK` instead. The section "When you can't write the issue" explains how.
 
+### When two approved documents contradict each other
+
+A later document can change a decision of an earlier one. Follow the later document when it explains that change. Mention the outdated statement in the issue, so that the implementer doesn't follow it by accident.
+
+Answer with `BLOCK` when nothing explains the difference.
+
 ### Refactoring or replacing
 
 An issue belongs to this category when it does one of these:
@@ -200,6 +206,12 @@ Never claim that the demo shows a capability that the product can't run yet.
 
 `### Code/config/flow from the architecture document`: copy at least one block from the architecture document as it is. Include every block that the implementer needs. Never replace a block with prose or with a simpler version.
 
+A copied block or table row can mislead somebody who only reads the issue. Keep it unchanged, then add a sentence beside it that explains the problem:
+
+- It contradicts a later decision.
+- It refers to something that the issue doesn't contain.
+- It shows a neighbouring component rather than the one that this deliverable builds.
+
 When the document doesn't contain any block for this deliverable, explain that its text is detailed enough. If it isn't, block the issue. For a dogfooding deliverable, copy the full content of its files from the dogfooding document as well.
 
 `### Role and location decisions`: when the deliverable touches a role-enforced package, copy the rows of the architecture's table that apply:
@@ -312,7 +324,7 @@ The sources are the non-goals of the PRD and the exclusions of the deliverable. 
 
 The source is `docs/architecture/domain-terminology/contextive/definitions.glossary.yml`, along with the terminology section of the PRD. Begin with a line about which of them you used.
 
-- Copy every term that the source defines and that the prose of the issue uses. Ignore the words in code samples.
+- Copy every term that the source defines and that the prose of the issue uses. Ignore the words in code samples. Ignore the words inside another definition too.
 - Copy the definition word for word.
 - Never write a definition of your own. When the issue needs a term that isn't defined anywhere, block it.
 
@@ -331,6 +343,7 @@ Block the issue in any of these cases:
 
 - The problem definition or the PRD doesn't contain enough detail for the problem or the solution.
 - The architecture doesn't contain the design that the deliverable needs.
+- Two approved documents contradict each other and nothing explains the difference.
 - The deliverable depends on a product, architecture or delivery decision that's still open.
 - The implementer would have to make a major design decision.
 - The dogfooding deliverable isn't specified in full.

@@ -9,7 +9,8 @@ export interface ReportReviewInput {
   readonly approved: boolean
   readonly reviewers: readonly string[]
   readonly reviewerStatuses: Readonly<Record<string, string>>
-  readonly unfinishedReviews: readonly { readonly reviewer: string; readonly reason: string }[]
+  /** The reasons stay out of the comment, because they can contain private details. */
+  readonly unfinishedReviews: readonly { readonly reviewer: string }[]
   readonly coderabbitStatus: 'reviewed' | 'rate-limited' | 'skipped' | 'not-reviewed'
   /** Why CodeRabbit didn't review, in its own words, or null when it gave no reason. */
   readonly coderabbitReason: string | null
@@ -72,8 +73,8 @@ function verdicts(input: ReportReviewInput): readonly string[] {
 
 function unfinishedReviews(input: ReportReviewInput): readonly string[] {
   return [
-    'These reviewers did not finish their review:',
-    ...input.unfinishedReviews.map(({ reviewer, reason }) => `- ${reviewer}: ${reason}`),
+    'These reviewers did not finish their review. The page of the run in the Software Factory shows why:',
+    ...input.unfinishedReviews.map(({ reviewer }) => `- ${reviewer}`),
   ]
 }
 

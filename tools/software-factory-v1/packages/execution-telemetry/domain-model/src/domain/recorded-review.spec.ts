@@ -24,6 +24,7 @@ describe('RecordedReview', () => {
     { result: 'reviewed', verdict: { status: 'passed', detail: 'reviewed' } },
     { result: 'rate-limited', verdict: { status: 'pending', detail: 'rate limited' } },
     { result: 'not-reviewed', verdict: { status: 'pending', detail: 'not reviewed' } },
+    { result: 'UNFINISHED', verdict: { status: 'pending', detail: 'did not finish' } },
     { result: 'SOMETHING_NEW', verdict: { status: 'pending', detail: 'SOMETHING_NEW' } },
   ])(
     'turns the recorded result $result into the verdict $verdict.status',
@@ -33,6 +34,20 @@ describe('RecordedReview', () => {
       expect(review.verdictOf('code-review')).toStrictEqual({ reviewer: 'code-review', ...verdict })
     },
   )
+
+  it('has the reason when the reviewer did not finish', () => {
+    const review = RecordedReview.fromRecording({
+      workflowStepName: 'bug-scanner',
+      result: 'UNFINISHED',
+      reasonItStopped: 'The model is overloaded.',
+    })
+
+    expect(review.verdictOf('bugs')).toStrictEqual({
+      reviewer: 'bugs',
+      status: 'pending',
+      detail: 'did not finish: The model is overloaded.',
+    })
+  })
 
   it('has no verdict of another reviewer', () => {
     const review = RecordedReview.fromRecording({

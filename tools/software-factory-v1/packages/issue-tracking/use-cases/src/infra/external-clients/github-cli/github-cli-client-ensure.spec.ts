@@ -54,6 +54,27 @@ function clientReading(stdout: string): GitHubCliClient {
   })
 }
 
+describe('GitHubCliClient.requireWriteAccess', () => {
+  it('accepts the person of the stand-in and creates nothing', async () => {
+    const { client, created } = recorded(StandInGh.fromRecords(EMPTY))
+
+    await client.requireWriteAccess()
+
+    expect(created()).toStrictEqual([])
+  })
+
+  it.each(['ADMIN', 'MAINTAIN', 'WRITE'])('accepts the permission %s', async (permission) => {
+    await expect(clientReading(`${permission}\n`).requireWriteAccess()).resolves.toBeUndefined()
+  })
+
+  it.each(['TRIAGE', 'READ', ''])('refuses the permission "%s"', async (permission) => {
+    await expect(clientReading(`${permission}\n`).requireWriteAccess()).rejects.toMatchObject({
+      name: 'GitHubCliUnavailableError',
+      message: expect.stringContaining(`Its permission is '${permission}'.`),
+    })
+  })
+})
+
 describe('GitHubCliClient.ensureMilestone', () => {
   it('creates a milestone the repository does not have', async () => {
     const { client, created } = recorded(StandInGh.fromRecords(EMPTY))

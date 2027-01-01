@@ -30,6 +30,8 @@ const pullRequestSchema = z
 
 const verdictsSchema = z.object({ reviewerStatuses: z.record(z.string(), z.string().min(1)) })
 
+const unfinishedReviewSchema = z.object({ unfinished: z.object({ reason: z.string().min(1) }) })
+
 const codeRabbitSchema = z.object({ coderabbitStatus: z.string().min(1) })
 
 /** @riviere-role data-access-model */
@@ -97,6 +99,7 @@ export class FactoryRunRecordings {
         RecordedReview.fromRecording({
           workflowStepName: stepName,
           result: verdicts?.[stepName] ?? codeRabbitSchema.safeParse(output).data?.coderabbitStatus,
+          reasonItStopped: unfinishedReviewSchema.safeParse(output).data?.unfinished.reason,
         }),
       )
   }

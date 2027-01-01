@@ -127,7 +127,7 @@ describe('FactoryApp epic completion stage', () => {
       await screen.findByRole('region', { name: 'Planning completion summary' }),
     )
     expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
-    expect(summary.getByText('Nothing else is needed from you.')).toBeInTheDocument()
+    expect(summary.getByText('Every stage is approved.')).toBeInTheDocument()
   })
 
   it('shows no document editor on an epic whose planning is complete', async () => {

@@ -23,10 +23,10 @@ describe('EpicCompletionSummary', () => {
     expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
   })
 
-  it('says nothing else is needed from the reader', () => {
+  it('says that every stage is approved', () => {
     const summary = renderSummary()
 
-    expect(summary.getByText('Nothing else is needed from you.')).toBeInTheDocument()
+    expect(summary.getByText('Every stage is approved.')).toBeInTheDocument()
   })
 
   it('draws a tick that assistive technology skips', () => {
@@ -47,6 +47,17 @@ describe('EpicCompletionSummary', () => {
     expect(
       summary.getByRole('link', { name: 'Look at the milestone tickets.' }),
     ).toBeInTheDocument()
+  })
+
+  it('offers the way of the plan to GitHub before the tickets to build', () => {
+    const summary = renderSummary({ planOnGitHub: <a href="/plan">Put the plan on GitHub.</a> })
+
+    expect(
+      summary
+        .getAllByRole('link')
+        .slice(0, 2)
+        .map((link) => link.textContent),
+    ).toStrictEqual(['Put the plan on GitHub.', 'Build the tickets.'])
   })
 
   it('links to the tickets of the epic on the board', () => {

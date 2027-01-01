@@ -20,6 +20,7 @@ const VERDICT_BY_RECORDED_RESULT: Readonly<
   reviewed: { status: 'passed', detail: 'reviewed' },
   'rate-limited': { status: 'pending', detail: 'rate limited' },
   'not-reviewed': { status: 'pending', detail: 'not reviewed' },
+  UNFINISHED: { status: 'pending', detail: 'did not finish' },
 }
 
 /**
@@ -32,13 +33,19 @@ export class RecordedReview {
   private constructor(
     private readonly workflowStepName: string,
     private readonly result: string | undefined,
+    private readonly reasonItStopped: string | undefined,
   ) {}
 
   static fromRecording(recording: {
     readonly workflowStepName: string
     readonly result: string | undefined
+    readonly reasonItStopped?: string | undefined
   }): RecordedReview {
-    return new RecordedReview(recording.workflowStepName, recording.result)
+    return new RecordedReview(
+      recording.workflowStepName,
+      recording.result,
+      recording.reasonItStopped,
+    )
   }
 
   verdictOf(reviewer: ReviewerName): ReviewerVerdict | undefined {
@@ -48,9 +55,12 @@ export class RecordedReview {
     if (this.result === undefined) {
       return { reviewer, status: 'waiting' }
     }
-    return {
-      reviewer,
-      ...(VERDICT_BY_RECORDED_RESULT[this.result] ?? { status: 'pending', detail: this.result }),
+    const verdict = VERDICT_BY_RECORDED_RESULT[this.result] ?? {
+      status: 'pending',
+      detail: this.result,
     }
+    return this.reasonItStopped === undefined
+      ? { reviewer, ...verdict }
+      : { reviewer, ...verdict, detail: `did not finish: ${this.reasonItStopped}` }
   }
 }

@@ -372,6 +372,7 @@ export class BuildWorkflow {
   }
 }
 
+/** The reason can contain private details, such as an account at the model provider. */
 async function sayTheRunFailed(
   input: BuildWorkflowInput,
   failure: { readonly workflowId: string; readonly runId: string; readonly message: string } & {
@@ -382,7 +383,7 @@ async function sayTheRunFailed(
   await input.recordRunOutcome({ ...stopped, status: 'failed' })
   await input.commentOnIssue({
     issueNumber: runStateSchema.parse(startedWith).issueNumber,
-    body: `[dev-workflow-v3] The run ${failure.runId} stopped.\n\n${failure.message}\n\nNothing was merged. Fix the cause. Then start again on the same issue. A new start is a new attempt on a new branch. The work of this attempt stays in its own worktree.`,
+    body: `[dev-workflow-v3] The run ${failure.runId} stopped. The page of the run in the Software Factory shows the reason.\n\nNothing was merged. Fix the cause. Then start again on the same issue. A new start is a new attempt on a new branch. The work of this attempt stays in its own worktree.`,
   })
 }
 

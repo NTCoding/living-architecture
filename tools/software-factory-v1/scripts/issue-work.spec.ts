@@ -6,6 +6,7 @@ import {
 } from '@software-factory/planning-use-cases'
 import {
   EPIC_SLUG,
+  gitHubRecords,
   loadWorkspace,
   openedIssues,
   seedTaskCreationEpic,
@@ -109,14 +110,15 @@ describe('writeIssue', () => {
     expect(openedIssues(seeded)).toHaveLength(1)
   })
 
-  it('opens nothing for an issue that misses a section', async () => {
+  it('leaves GitHub as it was for an issue that misses a section', async () => {
     const seeded = await seedTaskCreationEpic()
+    const before = gitHubRecords(seeded)
 
     await expect(writeWith(seeded, async () => '# Build the store')).rejects.toThrow(
       UnacceptableDeliverableIssue,
     )
 
-    expect(openedIssues(seeded)).toStrictEqual([])
+    expect(gitHubRecords(seeded)).toStrictEqual(before)
   })
 
   it('comments on the delivery plan when the agent answers BLOCK', async () => {
@@ -138,7 +140,9 @@ describe('writeIssue', () => {
       commands: {
         nowIso: NOW_ISO,
         gitHub: {
-          ensureMilestone: () => Promise.reject(new GitHubCliUnavailableError('gh is signed out')),
+          requireWriteAccess: () =>
+            Promise.reject(new GitHubCliUnavailableError('gh is signed out')),
+          ensureMilestone: seeded.gitHub.ensureMilestone,
           ensureLabel: seeded.gitHub.ensureLabel,
           ensureIssue: seeded.gitHub.ensureIssue,
         },
@@ -153,11 +157,12 @@ describe('writeIssue', () => {
     expect(threads[0]?.messages[0]?.body).toContain('gh is signed out')
   })
 
-  it('opens no issue when the agent answers BLOCK', async () => {
+  it('leaves GitHub as it was when the agent answers BLOCK', async () => {
     const seeded = await seedTaskCreationEpic()
+    const before = gitHubRecords(seeded)
 
     await writeWith(seeded, async () => 'BLOCK\n- Nobody decided where the store is.')
 
-    expect(openedIssues(seeded)).toStrictEqual([])
+    expect(gitHubRecords(seeded)).toStrictEqual(before)
   })
 })

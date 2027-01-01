@@ -40,12 +40,13 @@ export function EpicCompletionSummary({
             Planning is complete
           </h2>
           <p className="m-0 text-[13px] leading-[1.5] text-[var(--cad-ink)]">
-            Nothing else is needed from you.
+            Every stage is approved.
           </p>
           <div className="mt-2 flex w-full flex-col gap-1.5 border-t border-[var(--cad-line-soft)] pt-4">
             <span className="font-mono text-[10.5px] font-semibold tracking-tight text-[var(--cad-ink-2)]">
               WHAT YOU CAN DO NEXT
             </span>
+            {planOnGitHub}
             {shipped ? null : (
               <a
                 href={`/in-progress?epic=${epicSlug}`}
@@ -54,7 +55,6 @@ export function EpicCompletionSummary({
                 Build the tickets.
               </a>
             )}
-            {planOnGitHub}
             <span className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">
               Edit any document from the side rail.
             </span>

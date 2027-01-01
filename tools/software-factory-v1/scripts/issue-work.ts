@@ -39,7 +39,10 @@ export interface IssueWorkPending {
 /** @riviere-role main */
 export interface IssueWorkCommands {
   readonly nowIso: string
-  readonly gitHub: Pick<GitHubCliClient, 'ensureIssue' | 'ensureLabel' | 'ensureMilestone'>
+  readonly gitHub: Pick<
+    GitHubCliClient,
+    'ensureIssue' | 'ensureLabel' | 'ensureMilestone' | 'requireWriteAccess'
+  >
   readonly recordDeliverableIssue: Pick<RecordDeliverableIssue, 'execute'>
   readonly createCommentThread: Pick<CreateCommentThread, 'execute'>
 }
@@ -122,20 +125,14 @@ export async function writeIssue(input: IssueToWrite): Promise<string> {
 }
 
 /**
- * GitHub is asked for the milestone and the label first, so an agent never writes an issue that
- * GitHub can't take.
+ * The factory checks the access to GitHub first, so an agent never writes an issue that GitHub can't
+ * take. The milestone and the label only exist once there is an accepted issue to put in them.
  */
 async function openIssue(input: IssueToWrite): Promise<string> {
   const { briefing, githubMilestone, working } = input.pending
   const { gitHub, nowIso, recordDeliverableIssue } = input.commands
   const { code } = briefing.deliverable
-  const label = `prd:${githubMilestone}`
-  await gitHub.ensureMilestone(githubMilestone)
-  await gitHub.ensureLabel({
-    name: label,
-    description: `Tasks for ${githubMilestone}`,
-    color: LABEL_COLOR,
-  })
+  await gitHub.requireWriteAccess()
   const answer = (await input.stageWriting.deliverableIssue(briefing)).trim()
   if (BLOCKED_ANSWER.test(answer)) {
     const reasons = answer.replace(BLOCKED_ANSWER, '').trim()
@@ -145,8 +142,16 @@ async function openIssue(input: IssueToWrite): Promise<string> {
     )
   }
   const milestoneLine = milestoneLineOf(briefing)
+  const issue = acceptedIssue({ deliverableCode: code, milestoneLine, answer })
+  const label = `prd:${githubMilestone}`
+  await gitHub.ensureMilestone(githubMilestone)
+  await gitHub.ensureLabel({
+    name: label,
+    description: `Tasks for ${githubMilestone}`,
+    color: LABEL_COLOR,
+  })
   const opened = await gitHub.ensureIssue({
-    ...acceptedIssue({ deliverableCode: code, milestoneLine, answer }),
+    ...issue,
     identifyingLine: milestoneLine,
     milestoneTitle: githubMilestone,
     labels: [label],

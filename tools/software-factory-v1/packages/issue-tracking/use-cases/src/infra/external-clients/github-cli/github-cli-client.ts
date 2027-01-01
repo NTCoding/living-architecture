@@ -21,6 +21,7 @@ const PULL_REQUEST_FIELDS =
 const CREATED_ISSUE_NUMBER_PATTERN = /\/(\d+)\/*$/
 const NON_EMPTY_LINE_PATTERN = /\S/
 const REPOSITORY_MILESTONES = 'repos/{owner}/{repo}/milestones'
+const WRITE_PERMISSIONS = ['ADMIN', 'MAINTAIN', 'WRITE']
 
 interface CacheEntry {
   readonly expiresAt: number
@@ -143,6 +144,25 @@ export class GitHubCliClient {
   async ensureIssue(request: GitHubIssueEnsureRequest): Promise<GitHubIssueRecord> {
     const alreadyOpened = await this.findIssueNumber(request)
     return alreadyOpened === undefined ? this.createIssue(request) : this.getIssue(alreadyOpened)
+  }
+
+  /** Creates nothing, so it can run before there is anything to write. */
+  async requireWriteAccess(): Promise<void> {
+    const permission = (
+      await this.runStdout([
+        'repo',
+        'view',
+        '--json',
+        'viewerPermission',
+        '--jq',
+        '.viewerPermission',
+      ])
+    ).trim()
+    if (!WRITE_PERMISSIONS.includes(permission)) {
+      throw new GitHubCliUnavailableError(
+        `The account that 'gh' is signed in to can't write to this repository. Its permission is '${permission}'.`,
+      )
+    }
   }
 
   async ensureMilestone(title: string): Promise<void> {

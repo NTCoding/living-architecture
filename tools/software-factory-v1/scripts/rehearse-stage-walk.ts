@@ -402,7 +402,7 @@ export async function provePlanningEnd(
   ) {
     run.rows.pass(
       'E17',
-      'at planning-complete the document column was replaced by "Planning is complete", "Nothing else is needed from you." and "WHAT YOU CAN DO NEXT", and no editor was on the page',
+      'at planning-complete the document column was replaced by "Planning is complete", "Every stage is approved." and "WHAT YOU CAN DO NEXT", and no editor was on the page',
     )
   } else {
     run.rows.fail('E17', `the completion step showed: ${completionText.replaceAll('\n', ' | ')}`)

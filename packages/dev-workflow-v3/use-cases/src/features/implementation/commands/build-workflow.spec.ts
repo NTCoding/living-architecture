@@ -12,6 +12,7 @@ import {
   succeeded,
 } from './__fixtures__/build-workflow-expectation-fixtures'
 import { generated } from './__fixtures__/agent-test-fixtures'
+import { StubFailure } from './__fixtures__/command-test-fixtures'
 
 class NoGuidanceInWorktree extends Error {}
 
@@ -181,13 +182,25 @@ describe('a run that builds an issue', () => {
     ])
   })
 
+  it('keeps the reason of a failure out of the comment on the issue', async () => {
+    const { written, world } = recordedWorld()
+    await startedRun({
+      ...world,
+      generate: async () => {
+        throw new StubFailure('The key of the account wrk_42 has expired.')
+      },
+    })
+
+    expect(written).toStrictEqual([expect.not.stringContaining('wrk_42')])
+  })
+
   it('tells the person on the issue how to start again when it failed', async () => {
     const { written, world } = recordedWorld()
     await startedRun({ ...world, generate: async () => generated('prose') })
 
     expect(written).toStrictEqual([
       expect.stringMatching(
-        /^issue: \[dev-workflow-v3\] The run issue-455 stopped\.[^]*A new start is a new attempt on a new branch\./,
+        /^issue: \[dev-workflow-v3\] The run issue-455 stopped\. The page of the run in the Software Factory shows the reason\.[^]*A new start is a new attempt on a new branch\./,
       ),
     ])
   })

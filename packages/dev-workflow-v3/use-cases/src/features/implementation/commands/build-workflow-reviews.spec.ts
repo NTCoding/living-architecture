@@ -161,7 +161,7 @@ describe('a reviewer that does not return a verdict', () => {
     await startedRun({ ...world, generate: reviewersWhere(ALWAYS) })
 
     expect(written.at(-1)).toContain(
-      'These reviewers did not finish their review:\n- bug-scanner: The bug-scanner did not return the expected data.',
+      'These reviewers did not finish their review. The page of the run in the Software Factory shows why:\n- bug-scanner\n',
     )
   })
 
