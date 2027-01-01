@@ -87,9 +87,9 @@ function planPrompt(input: DraftPlanInput): string {
     '',
     ...revisionPrompt(input.revision),
     'Your response:',
-    '- summary: what the person who approves the plan has to know, in at most five short sentences.',
+    '- summary: what the person who approves the plan has to know, in at most 80 words.',
     '- items: one per todo, in order. Each item has name, a short section title for the todo, and description, the instructions for that todo including the packages, files or checks it touches and how to verify it.',
-    '- scopeChanges: one short sentence per difference between the plan and the issue, with its reason. Otherwise empty.',
+    '- scopeChanges: one entry of at most 25 words per difference between the plan and the issue, with its reason. Otherwise empty.',
   ].join('\n')
 }
 
