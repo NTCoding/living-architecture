@@ -24,6 +24,14 @@ describe('createGithubConversationComment', () => {
     })
   })
 
+  it('posts the comment in the conversation of that number', async () => {
+    const runCommand = createdComment()
+
+    await createGithubConversationComment(runCommand, request)
+
+    expect(runCommand.requests[0]?.arguments).toContain('repos/{owner}/{repo}/issues/600/comments')
+  })
+
   it('sends the body as text', async () => {
     const runCommand = createdComment()
 

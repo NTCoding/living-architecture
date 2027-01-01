@@ -4,8 +4,6 @@ import {
   ReviewFinding,
   Reviewer,
 } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
-import type { PublishReviewFinding } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/publish-review-finding'
 
 /** @riviere-role command-use-case-result-value */
 export interface ReviewFindingResult {
@@ -40,6 +38,17 @@ export interface PublishReviewFindingsResult {
   readonly posted: readonly PostedReviewFindingResult[]
 }
 
+/** The id of the comment, or null when GitHub refuses the line. */
+type CommentOnLine = (request: {
+  readonly pullRequestNumber: number
+  readonly comment: { readonly path: string; readonly line: number; readonly body: string }
+}) => Promise<number | null>
+
+type CommentOnPullRequest = (request: {
+  readonly pullRequestNumber: number
+  readonly body: string
+}) => Promise<{ readonly commentId: number }>
+
 type PostedComment = { readonly commentId: number; readonly inThread: boolean }
 
 /**
@@ -49,7 +58,7 @@ type PostedComment = { readonly commentId: number; readonly inThread: boolean }
  */
 export class PublishReviewFindings {
   constructor(
-    private readonly publishReviewFinding: PublishReviewFinding,
+    private readonly commentOnLine: CommentOnLine,
     private readonly commentOnPullRequest: CommentOnPullRequest,
     private readonly readConversation: (pullRequestNumber: number) => Promise<unknown>,
   ) {}
@@ -82,13 +91,11 @@ export class PublishReviewFindings {
     const onTheLine =
       onLine === null
         ? null
-        : await this.publishReviewFinding({
+        : await this.commentOnLine({
             pullRequestNumber: input.pullRequestNumber,
             comment: onLine,
           })
-    if (onTheLine !== null && onTheLine.commentId !== null) {
-      return { commentId: onTheLine.commentId, inThread: true }
-    }
+    if (onTheLine !== null) return { commentId: onTheLine, inThread: true }
     const { commentId } = await this.commentOnPullRequest({
       pullRequestNumber: input.pullRequestNumber,
       body: inConversation,

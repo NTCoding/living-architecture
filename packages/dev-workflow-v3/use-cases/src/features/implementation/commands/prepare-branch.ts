@@ -1,5 +1,4 @@
 import { BranchName, StartingPoint } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { PrepareWorktree } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/prepare-worktree'
 
 type BranchDistance = { readonly ahead: number; readonly behind: number }
 
@@ -19,6 +18,12 @@ type ReadBranchState = (request: {
     readonly isUnused: boolean
   }
 }>
+
+type PrepareWorktree = (request: {
+  readonly worktreePath: string
+  readonly branch: string
+  readonly from: string
+}) => Promise<void>
 
 /** @riviere-role command-use-case-input */
 export interface PrepareBranchInput {

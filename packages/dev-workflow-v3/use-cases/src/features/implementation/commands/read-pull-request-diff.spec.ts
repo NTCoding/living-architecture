@@ -5,7 +5,7 @@ const range = { worktreePath: '/worktrees/issue-455', from: 'aaa111', to: 'bbb22
 
 async function readWith(addedLines: number, diff: string) {
   return await new ReadPullRequestDiff(
-    async () => ({ diff }),
+    async () => diff,
     async () => [{ path: 'src/order.ts', addedLines, removedLines: 0 }],
   ).execute(range)
 }
@@ -16,7 +16,7 @@ describe('ReadPullRequestDiff', () => {
     const command = new ReadPullRequestDiff(
       async (request) => {
         asked.push(request)
-        return { diff: 'the diff' }
+        return 'the diff'
       },
       async () => [],
     )

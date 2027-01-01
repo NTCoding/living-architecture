@@ -32,32 +32,27 @@ import { RunAgent } from '@living-architecture/dev-workflow-v3-use-cases/command
 import { StartReview } from '@living-architecture/dev-workflow-v3-use-cases/commands/start-review'
 import { WaitForCodeRabbit } from '@living-architecture/dev-workflow-v3-use-cases/commands/wait-for-code-rabbit'
 import { WaitForGithubChecks } from '@living-architecture/dev-workflow-v3-use-cases/commands/wait-for-github-checks'
-import { checkWorkCommittedWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/check-work-committed'
-import { installDependenciesWithPnpm } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/install-dependencies'
-import { prepareWorktreeWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/prepare-worktree'
-import { pushBranchWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/push-branch'
-import { readPullRequestDiffWithGit } from '@living-architecture/dev-workflow-v3-use-cases/adapters/git/read-pull-request-diff'
-import { commentOnIssueWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-issue'
-import { commentOnPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/comment-on-pull-request'
-import { openPullRequestWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/open-pull-request'
-import { publishReviewFindingWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/publish-review-finding'
-import { replyToReviewCommentWithGithub } from '@living-architecture/dev-workflow-v3-use-cases/adapters/github/reply-to-review-comment'
-import { adaptWorkflowToMastra } from '@living-architecture/dev-workflow-v3-use-cases/adapters/mastra/adapt-workflow'
 import {
   fetchGitDefaultBranch,
   readGitBranchCheckout,
   readGitBranchState,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/branch-state'
+import { readGitCommittedWork } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/committed-work'
 import {
   findGitMergeBase,
   readGitChangedFiles,
+  readGitDiff,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/diff'
 import { pullGitBranch } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/pull'
-import { requireGitCommitOnRemote } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/push'
+import {
+  pushGitHead,
+  requireGitCommitOnRemote,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/push'
 import { takeGitFiles } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/take-files'
 import {
   addGitDetachedWorktree,
   addGitPullRequestWorktree,
+  addGitWorktree,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree'
 import { readGitWorktreeState } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/git/worktree-state'
 import {
@@ -66,8 +61,10 @@ import {
   rerunGithubFailedJobs,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/check'
 import { readGithubCommitStatuses } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/commit-status'
+import { createGithubConversationComment } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/conversation-comment'
 import { readGithubIssue } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/issue'
 import {
+  createGithubPullRequest,
   readGithubPullRequestBody,
   replaceGithubPullRequestBody,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/pull-request'
@@ -76,6 +73,12 @@ import {
   readGithubPullRequestDetails,
   resolveGithubReviewThread,
 } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/pull-request-conversation'
+import {
+  createGithubReviewComment,
+  replyToGithubReviewComment,
+} from '@living-architecture/dev-workflow-v3-use-cases/external-clients/github/review-comment'
+import { createPlannedMastraWorkflow } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/mastra/planned-workflow'
+import { installPnpmDependencies } from '@living-architecture/dev-workflow-v3-use-cases/external-clients/pnpm/install'
 import { writeTextOutput } from '../infra/cli/presentation/write-text-output'
 import { readRepoGuidance } from '../infra/external-clients/fs/read-repo-guidance'
 import { appendToRunLog } from '../infra/external-clients/fs/run-log'
@@ -99,8 +102,6 @@ const SECONDS = 1000
 export async function buildFactory(workingDirectory: string) {
   const state = `${workingDirectory}/.factory`
   const runCommand = runProcess
-  const github = { runCommand, workingDirectory }
-  const git = { runCommand, repositoryPath: workingDirectory }
   const mastraStorage = createMastraStorage(`file:${state}/mastra.db`)
   const agents = createAgents({
     memory: mastraStorage.memory,
@@ -132,10 +133,32 @@ export async function buildFactory(workingDirectory: string) {
   )
   const letAgentWork: ConstructorParameters<typeof DraftPlan>[0] = async (request) =>
     await runAgent.execute(request)
-  const checkWorkCommitted = checkWorkCommittedWithGit(git)
-  const commentOnIssue = commentOnIssueWithGithub(github)
-  const commentOnPullRequest = commentOnPullRequestWithGithub(github)
-  const replyToReviewComment = replyToReviewCommentWithGithub(github)
+  const checkWorkCommitted: ConstructorParameters<typeof CheckWorkCommitted>[0] = async (work) =>
+    await readGitCommittedWork(runCommand, { repositoryPath: workingDirectory, ...work })
+  const commentOnIssue = async ({
+    issueNumber,
+    body,
+  }: {
+    readonly issueNumber: number
+    readonly body: string
+  }) =>
+    await createGithubConversationComment(runCommand, {
+      workingDirectory,
+      number: issueNumber,
+      body,
+    })
+  const commentOnPullRequest: ConstructorParameters<typeof CommentOnPullRequest>[0] = async ({
+    pullRequestNumber,
+    body,
+  }) =>
+    await createGithubConversationComment(runCommand, {
+      workingDirectory,
+      number: pullRequestNumber,
+      body,
+    })
+  const replyToReviewComment: ConstructorParameters<typeof AnswerFeedback>[0] = async (reply) => {
+    await replyToGithubReviewComment(runCommand, { workingDirectory, ...reply })
+  }
   const readDetails = async (pullRequestNumber: number) =>
     await readGithubPullRequestDetails(runCommand, { workingDirectory, pullRequestNumber })
   const readConversation = async (pullRequestNumber: number) =>
@@ -149,14 +172,16 @@ export async function buildFactory(workingDirectory: string) {
   const wait = async (seconds: number): Promise<void> =>
     await new Promise((resolve) => setTimeout(resolve, seconds * SECONDS))
 
-  const built = await new BuildWorkflow().execute({
+  const built = new BuildWorkflow().execute({
     loadIssue: async (issueNumber) =>
       await readGithubIssue(runCommand, { workingDirectory, issueNumber }),
     prepareBranch: async (request) =>
       await new PrepareBranch(
         async (wanted) =>
           await readGitBranchState(runCommand, { repositoryPath: workingDirectory, ...wanted }),
-        prepareWorktreeWithGit(git),
+        async (worktree) => {
+          await addGitWorktree(runCommand, { repositoryPath: workingDirectory, ...worktree })
+        },
         tellPerson,
       ).execute(request),
     openPullRequestForReview: async (request) =>
@@ -185,7 +210,9 @@ export async function buildFactory(workingDirectory: string) {
         tellPerson,
       ).execute(request),
     installDependencies: async (request) => {
-      await new InstallDependencies(installDependenciesWithPnpm({ runCommand })).execute(request)
+      await new InstallDependencies(async ({ worktreePath }) => {
+        await installPnpmDependencies(runCommand, worktreePath)
+      }).execute(request)
     },
     readRepoGuidance,
     answerPerson: async (request) => await new AnswerPerson(letAgentWork).execute(request),
@@ -200,11 +227,19 @@ export async function buildFactory(workingDirectory: string) {
     checkWorkCommitted: async (request) =>
       await new CheckWorkCommitted(checkWorkCommitted).execute(request),
     pushBranch: async (request) => {
-      await new PushBranch(pushBranchWithGit({ runCommand })).execute(request)
+      await new PushBranch(async (branch) => {
+        await pushGitHead(runCommand, branch)
+      }).execute(request)
     },
     requireCommitOnGithub: async (request) => await requireGitCommitOnRemote(runCommand, request),
     openPullRequest: async (request) =>
-      await new OpenPullRequest(openPullRequestWithGithub({ runCommand })).execute(request),
+      await new OpenPullRequest(
+        async ({ worktreePath, ...pullRequest }) =>
+          await createGithubPullRequest(runCommand, {
+            workingDirectory: worktreePath,
+            ...pullRequest,
+          }),
+      ).execute(request),
     commentOnIssue: async (request) => await new CommentOnIssue(commentOnIssue).execute(request),
     commentOnPullRequest: async (request) =>
       await new CommentOnPullRequest(commentOnPullRequest).execute(request),
@@ -230,14 +265,15 @@ export async function buildFactory(workingDirectory: string) {
     reportReview: async (request) => await new ReportReview(commentOnPullRequest).execute(request),
     readPullRequestDiff: async (request) =>
       await new ReadPullRequestDiff(
-        readPullRequestDiffWithGit({ runCommand }),
+        async (range) => await readGitDiff(runCommand, range),
         async (range) => await readGitChangedFiles(runCommand, range),
       ).execute(request),
     findMergeBase: async (request) => await findGitMergeBase(runCommand, request),
     closeReviewCycle: async (request) => new CloseReviewCycle().execute(request),
     publishReviewFindings: async (request) =>
       await new PublishReviewFindings(
-        publishReviewFindingWithGithub(github),
+        async (finding) =>
+          await createGithubReviewComment(runCommand, { workingDirectory, ...finding }),
         commentOnPullRequest,
         readConversation,
       ).execute(request),
@@ -273,7 +309,7 @@ export async function buildFactory(workingDirectory: string) {
       await new CollectFeedback(readConversation).execute(request),
     resolveReviewThread,
     recordRunOutcome: async (outcome) => appendToRunLog(`${state}/logs`, outcome),
-    adaptWorkflow: adaptWorkflowToMastra(),
+    createWorkflow: (planned) => createPlannedMastraWorkflow(planned),
   })
   const runnable = {
     'start-implementation': built.startImplementation,

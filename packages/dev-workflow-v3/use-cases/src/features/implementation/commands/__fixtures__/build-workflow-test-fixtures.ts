@@ -1,11 +1,11 @@
 import { Mastra } from '@mastra/core'
 import { InMemoryStore } from '@mastra/core/storage'
-import { adaptWorkflowToMastra } from '../../adapters/mastra/adapt-workflow'
+import { createPlannedMastraWorkflow } from '../../../../infra/external-clients/mastra/planned-workflow'
 import { AddressFeedback } from '../address-feedback'
 import { AnswerFeedback } from '../answer-feedback'
 import { AnswerPerson } from '../answer-person'
 import { BuildWorkflow } from '../build-workflow'
-import type { BuildWorkflowInput } from '../build-workflow'
+import type { BuildWorkflowInput } from '../build-workflow-input'
 import { CloseReviewCycle } from '../close-review-cycle'
 import { CollectFeedback } from '../collect-feedback'
 import { DraftPlan } from '../draft-plan'
@@ -207,7 +207,7 @@ function world(overrides: Partial<World>): World {
     readRepoGuidance: () => 'REPO RULES',
     generate: helpfulModel,
     readWorktreeState: async () => 'unchanged',
-    publishReviewFinding: async ({ comment }) => ({ commentId: comment.line }),
+    publishReviewFinding: async ({ comment }) => comment.line,
     checkWorkCommitted: async () => committedWork,
     pushBranch: async () => undefined,
     pullBranch: async () => undefined,
@@ -296,12 +296,12 @@ function inputFor(around: World): BuildWorkflowInput {
       }).execute(request),
     collectFeedback: async (request) =>
       await new CollectFeedback(around.readConversation).execute(request),
-    adaptWorkflow: adaptWorkflowToMastra(),
+    createWorkflow: (planned) => createPlannedMastraWorkflow(planned),
   }
 }
 
 export async function factoryIn(overrides: Partial<World> = {}, storage = new InMemoryStore()) {
-  const built = await new BuildWorkflow().execute(inputFor(world(overrides)))
+  const built = new BuildWorkflow().execute(inputFor(world(overrides)))
   return new Mastra({
     storage,
     workflows: {

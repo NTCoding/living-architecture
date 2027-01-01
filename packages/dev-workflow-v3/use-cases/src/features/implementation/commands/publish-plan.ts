@@ -1,5 +1,3 @@
-import type { CommentOnIssue } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-issue'
-
 /** @riviere-role command-use-case-input */
 export interface PublishPlanInput {
   readonly issueNumber: number
@@ -21,7 +19,12 @@ export interface PublishPlanResult {
  * @riviere-role command-use-case
  */
 export class PublishPlan {
-  constructor(private readonly commentOnIssue: CommentOnIssue) {}
+  constructor(
+    private readonly commentOnIssue: (request: {
+      readonly issueNumber: number
+      readonly body: string
+    }) => Promise<PublishPlanResult>,
+  ) {}
 
   async execute(input: PublishPlanInput): Promise<PublishPlanResult> {
     const { createdAt, url } = await this.commentOnIssue({

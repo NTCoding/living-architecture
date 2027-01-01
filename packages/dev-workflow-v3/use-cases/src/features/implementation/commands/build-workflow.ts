@@ -12,39 +12,12 @@ import {
   SoftwareFactoryWorkflow,
   ThinkingLevel,
 } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { AdaptWorkflow } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/adapt-workflow'
-import type { AddressFeedbackInput, AddressFeedbackResult } from './address-feedback'
-import type { AnswerFeedbackInput, AnswerFeedbackResult } from './answer-feedback'
-import type { AnswerPersonInput, AnswerPersonResult } from './answer-person'
-import type { CheckWorkCommittedInput, CheckWorkCommittedResult } from './check-work-committed'
-import type { CloseReviewCycleInput, CloseReviewCycleResult } from './close-review-cycle'
-import type { CollectFeedbackInput, CollectFeedbackResult } from './collect-feedback'
-import type { DraftPlanInput, DraftPlanResult } from './draft-plan'
-import type { DraftPullRequestInput, DraftPullRequestResult } from './draft-pull-request'
-import type { ImplementPlanInput, ImplementPlanResult, PersonAnswer } from './implement-plan'
-import type {
-  OpenPullRequestForReviewInput,
-  OpenPullRequestForReviewResult,
-} from './open-pull-request-for-review'
-import type { OpenPullRequestInput, OpenPullRequestResult } from './open-pull-request'
-import type { PrepareBranchInput, PrepareBranchResult } from './prepare-branch'
-import type { ProposeResponsesInput, ProposeResponsesResult } from './propose-responses'
-import type {
-  PublishReviewFindingsInput,
-  PublishReviewFindingsResult,
-} from './publish-review-findings'
-import type { PublishFailedChecksInput, PublishFailedChecksResult } from './publish-failed-checks'
-import type { PublishPlanInput, PublishPlanResult } from './publish-plan'
-import type { ReadPullRequestDiffInput, ReadPullRequestDiffResult } from './read-pull-request-diff'
-import type {
-  RecordApprovedResponsesInput,
-  RecordApprovedResponsesResult,
-} from './record-approved-responses'
-import type { ReportReviewInput, ReportReviewResult } from './report-review'
-import type { ReviewChangeInput, ReviewChangeResult } from './review-change'
-import type { StartReviewInput, StartReviewResult } from './start-review'
-import type { WaitForCodeRabbitInput, WaitForCodeRabbitResult } from './wait-for-code-rabbit'
-import type { WaitForGithubChecksInput, WaitForGithubChecksResult } from './wait-for-github-checks'
+import type { AnswerPersonInput } from './answer-person'
+import type { DraftPlanInput } from './draft-plan'
+import type { PersonAnswer } from './implement-plan'
+import type { ProposeResponsesInput } from './propose-responses'
+import type { WaitForGithubChecksResult } from './wait-for-github-checks'
+import type { BuildWorkflowInput } from './build-workflow-input'
 
 const reviewedFindingSchema = z.object({
   file: z.string().nullable(),
@@ -250,96 +223,9 @@ type RunState = z.infer<typeof runStateSchema>
 
 type ReviewState = z.infer<typeof reviewStateSchema>
 
-type WorkflowStepDefinition = Parameters<AdaptWorkflow<Workflow>>[0]['steps'][number]
+type WorkflowStepDefinition = Parameters<BuildWorkflowInput['createWorkflow']>[0]['steps'][number]
 
 type StepBehaviour = Parameters<WorkflowStepDefinition['run']>[0]
-
-/** @riviere-role command-use-case-input */
-export interface BuildWorkflowInput {
-  readonly loadIssue: (issueNumber: number) => Promise<{
-    readonly title: string
-    readonly body: string
-  }>
-  readonly prepareBranch: (request: PrepareBranchInput) => Promise<PrepareBranchResult>
-  readonly openPullRequestForReview: (
-    request: OpenPullRequestForReviewInput,
-  ) => Promise<OpenPullRequestForReviewResult>
-  readonly openPullRequestBranch: (
-    request: OpenPullRequestForReviewInput,
-  ) => Promise<OpenPullRequestForReviewResult>
-  readonly installDependencies: (request: { readonly worktreePath: string }) => Promise<void>
-  readonly readRepoGuidance: (workspacePath: string) => string
-  readonly draftPlan: (request: DraftPlanInput) => Promise<DraftPlanResult>
-  readonly implementPlan: (request: ImplementPlanInput) => Promise<ImplementPlanResult>
-  readonly draftPullRequest: (request: DraftPullRequestInput) => Promise<DraftPullRequestResult>
-  readonly reviewChange: (request: ReviewChangeInput) => Promise<ReviewChangeResult>
-  readonly proposeResponses: (request: ProposeResponsesInput) => Promise<ProposeResponsesResult>
-  readonly addressFeedback: (request: AddressFeedbackInput) => Promise<AddressFeedbackResult>
-  readonly checkWorkCommitted: (
-    request: CheckWorkCommittedInput,
-  ) => Promise<CheckWorkCommittedResult>
-  readonly pushBranch: (request: {
-    readonly worktreePath: string
-    readonly branch: string
-  }) => Promise<void>
-  /** Rejects when the branch on GitHub doesn't contain the commit. */
-  readonly requireCommitOnGithub: (request: {
-    readonly worktreePath: string
-    readonly branch: string
-    readonly commitSha: string
-  }) => Promise<void>
-  readonly openPullRequest: (request: OpenPullRequestInput) => Promise<OpenPullRequestResult>
-  readonly commentOnIssue: (request: {
-    readonly issueNumber: number
-    readonly body: string
-  }) => Promise<unknown>
-  readonly commentOnPullRequest: (request: {
-    readonly pullRequestNumber: number
-    readonly body: string
-  }) => Promise<unknown>
-  readonly publishPlan: (request: PublishPlanInput) => Promise<PublishPlanResult>
-  readonly recordApprovedResponses: (
-    request: RecordApprovedResponsesInput,
-  ) => Promise<RecordApprovedResponsesResult>
-  readonly answerFeedback: (request: AnswerFeedbackInput) => Promise<AnswerFeedbackResult>
-  readonly answerPerson: (request: AnswerPersonInput) => Promise<AnswerPersonResult>
-  readonly startReview: (request: StartReviewInput) => Promise<StartReviewResult>
-  readonly reportReview: (request: ReportReviewInput) => Promise<ReportReviewResult>
-  /** Finds where the branch left its base branch. Null stands for the default branch. */
-  readonly findMergeBase: (request: {
-    readonly worktreePath: string
-    readonly commitSha: string
-    readonly baseBranch: string | null
-  }) => Promise<string>
-  readonly readPullRequestDiff: (
-    request: ReadPullRequestDiffInput,
-  ) => Promise<ReadPullRequestDiffResult>
-  readonly closeReviewCycle: (request: CloseReviewCycleInput) => Promise<CloseReviewCycleResult>
-  readonly publishReviewFindings: (
-    request: PublishReviewFindingsInput,
-  ) => Promise<PublishReviewFindingsResult>
-  readonly waitForCodeRabbit: (request: WaitForCodeRabbitInput) => Promise<WaitForCodeRabbitResult>
-  readonly waitForGithubChecks: (
-    request: WaitForGithubChecksInput,
-  ) => Promise<WaitForGithubChecksResult>
-  readonly publishFailedChecks: (
-    request: PublishFailedChecksInput,
-  ) => Promise<PublishFailedChecksResult>
-  /** Brings the worktree to the commits that a person pushed to the branch. */
-  readonly pullBranch: (request: {
-    readonly worktreePath: string
-    readonly branch: string
-  }) => Promise<void>
-  readonly collectFeedback: (request: CollectFeedbackInput) => Promise<CollectFeedbackResult>
-  readonly resolveReviewThread: (request: { readonly threadId: string }) => Promise<void>
-  readonly recordRunOutcome: (outcome: {
-    readonly workflowId: string
-    readonly runId: string
-    readonly status: string
-    readonly message: string
-  }) => Promise<void>
-  readonly adaptWorkflow: AdaptWorkflow<Workflow>
-}
 
 /** @riviere-role command-use-case-result */
 export interface BuildWorkflowResult {
@@ -351,7 +237,7 @@ export interface BuildWorkflowResult {
 
 /** @riviere-role command-use-case */
 export class BuildWorkflow {
-  async execute(input: BuildWorkflowInput): Promise<BuildWorkflowResult> {
+  execute(input: BuildWorkflowInput): BuildWorkflowResult {
     const workflow = SoftwareFactoryWorkflow.singleton()
     const onOutcome = async (outcome: {
       readonly workflowId: string
@@ -361,15 +247,15 @@ export class BuildWorkflow {
       // `onFailure` records a failed run with its reason.
       if (outcome.status !== 'failed') await input.recordRunOutcome({ ...outcome, message: '' })
     }
-    const startImplementation = await input.adaptWorkflow({
-      plan: workflow.startImplementation(),
+    const startImplementation = input.createWorkflow({
+      ...workflow.startImplementation().toJSON(),
       loopUntil: (state) => reviewIsComplete(reviewStateSchema.parse(state)),
       onFailure: (failure) => sayTheRunFailed(input, failure),
       onOutcome,
       steps: startImplementationSteps(input),
     })
-    const reviewCycle = await input.adaptWorkflow({
-      plan: workflow.reviewCycle(),
+    const reviewCycle = input.createWorkflow({
+      ...workflow.reviewCycle().toJSON(),
       loopUntil: null,
       onFailure: null,
       onOutcome: null,
@@ -391,15 +277,15 @@ export class BuildWorkflow {
         message: failure.message,
         status: 'failed',
       })
-    const reviewPullRequest = await input.adaptWorkflow({
-      plan: workflow.reviewPullRequest(),
+    const reviewPullRequest = input.createWorkflow({
+      ...workflow.reviewPullRequest().toJSON(),
       loopUntil: null,
       onFailure,
       onOutcome,
       steps: [openReviewStep(input), ...reviewSteps(input), reportReviewStep(input)],
     })
-    const addressPullRequestFeedback = await input.adaptWorkflow({
-      plan: workflow.addressPullRequestFeedback(),
+    const addressPullRequestFeedback = input.createWorkflow({
+      ...workflow.addressPullRequestFeedback().toJSON(),
       loopUntil: (state) => reviewIsComplete(reviewStateSchema.parse(state)),
       onFailure,
       onOutcome,
@@ -410,12 +296,7 @@ export class BuildWorkflow {
         reportFeedbackStep(input),
       ],
     })
-    return {
-      startImplementation: startImplementation.built,
-      reviewCycle: reviewCycle.built,
-      reviewPullRequest: reviewPullRequest.built,
-      addressPullRequestFeedback: addressPullRequestFeedback.built,
-    }
+    return { startImplementation, reviewCycle, reviewPullRequest, addressPullRequestFeedback }
   }
 }
 

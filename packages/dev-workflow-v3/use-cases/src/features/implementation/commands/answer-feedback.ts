@@ -2,9 +2,18 @@ import {
   CommentMarker,
   PullRequestFeedback,
 } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
-import type { ReplyToReviewComment } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/reply-to-review-comment'
 import type { FeedbackResolution } from './address-feedback'
+
+type ReplyToReviewComment = (request: {
+  readonly pullRequestNumber: number
+  readonly commentId: number
+  readonly body: string
+}) => Promise<void>
+
+type CommentOnPullRequest = (request: {
+  readonly pullRequestNumber: number
+  readonly body: string
+}) => Promise<unknown>
 
 /** @riviere-role command-use-case-result-value */
 export interface AnsweredFeedbackItem {

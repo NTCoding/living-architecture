@@ -55,6 +55,33 @@ export async function createGithubReviewComment(
   return CREATED_COMMENT_SCHEMA.parse(JSON.parse(requireSuccess(output, command))).id
 }
 
+/**
+ * Replies in the thread of a review comment.
+ *
+ * @riviere-role external-client-service
+ */
+export async function replyToGithubReviewComment(
+  runCommand: (request: CommandRequest) => Promise<CommandOutput>,
+  request: {
+    readonly workingDirectory: string
+    readonly pullRequestNumber: number
+    readonly commentId: number
+    readonly body: string
+  },
+): Promise<void> {
+  await ghOutput(runCommand, {
+    workingDirectory: request.workingDirectory,
+    arguments: [
+      'api',
+      '--method',
+      'POST',
+      `repos/{owner}/{repo}/pulls/${String(request.pullRequestNumber)}/comments/${String(request.commentId)}/replies`,
+      '--raw-field',
+      `body=${request.body}`,
+    ],
+  })
+}
+
 async function pullRequestHead(
   runCommand: (request: CommandRequest) => Promise<CommandOutput>,
   request: { readonly workingDirectory: string; readonly pullRequestNumber: number },

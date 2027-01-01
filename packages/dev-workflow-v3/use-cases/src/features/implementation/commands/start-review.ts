@@ -1,5 +1,9 @@
 import { Reviewers } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
+
+type CommentOnPullRequest = (request: {
+  readonly pullRequestNumber: number
+  readonly body: string
+}) => Promise<unknown>
 
 /** @riviere-role command-use-case-input */
 export interface StartReviewInput {

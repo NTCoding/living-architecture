@@ -2,7 +2,6 @@ import {
   PullRequestDraft,
   PullRequestReference,
 } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { OpenPullRequest as OpenPullRequestPort } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/open-pull-request'
 
 /** @riviere-role command-use-case-input */
 export interface OpenPullRequestInput {
@@ -20,7 +19,14 @@ export interface OpenPullRequestResult {
 
 /** @riviere-role command-use-case */
 export class OpenPullRequest {
-  constructor(private readonly openPullRequest: OpenPullRequestPort) {}
+  constructor(
+    private readonly openPullRequest: (request: {
+      readonly worktreePath: string
+      readonly branch: string
+      readonly title: string
+      readonly body: string
+    }) => Promise<OpenPullRequestResult>,
+  ) {}
 
   async execute(input: OpenPullRequestInput): Promise<OpenPullRequestResult> {
     const draft = PullRequestDraft.parse({ title: input.title, description: input.description })

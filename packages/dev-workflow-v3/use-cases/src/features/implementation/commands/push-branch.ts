@@ -1,5 +1,4 @@
 import { BranchName } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { PushBranch as PushBranchPort } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/push-branch'
 
 /** @riviere-role command-use-case-input */
 export interface PushBranchInput {
@@ -14,7 +13,7 @@ export interface PushBranchResult {
 
 /** @riviere-role command-use-case */
 export class PushBranch {
-  constructor(private readonly pushBranch: PushBranchPort) {}
+  constructor(private readonly pushBranch: (request: PushBranchInput) => Promise<void>) {}
 
   async execute(input: PushBranchInput): Promise<PushBranchResult> {
     const branch = BranchName.parse(input.branch)

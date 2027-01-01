@@ -62,6 +62,18 @@ export class WorkflowPlan {
     return this.planSteps.reduce<readonly Stage[]>((stages, step) => addToStages(stages, step), [])
   }
 
+  /** The order of the steps as plain values, for the engine that runs them. */
+  toJSON() {
+    return {
+      id: this.identifier,
+      stages: this.stages().map((stage) =>
+        stage.kind === 'one'
+          ? { kind: stage.kind, step: stage.step.toJSON() }
+          : { kind: stage.kind, steps: stage.steps.map((step) => step.toJSON()) },
+      ),
+    }
+  }
+
   loopedStep(): WorkflowStep | undefined {
     return this.planSteps.find((step) => step.isLooped())
   }

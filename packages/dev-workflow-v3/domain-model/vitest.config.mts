@@ -19,7 +19,6 @@ export default defineConfig({
       exclude: [
         'src/**/*.spec.ts',
         'src/**/__fixtures__/**',
-        'src/domain/ports/**',
         'src/index.ts',
         'src/domain/index.ts',
       ],

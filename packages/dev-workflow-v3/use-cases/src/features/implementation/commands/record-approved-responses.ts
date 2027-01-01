@@ -4,8 +4,6 @@ import {
   ScopeAmendment,
 } from '@living-architecture/dev-workflow-v3-domain-model'
 import type { FeedbackResponse } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
-import type { ReplyToReviewComment } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/reply-to-review-comment'
 import type { CollectedFeedbackItem } from './collect-feedback'
 
 /** @riviere-role command-use-case-input */
@@ -25,8 +23,15 @@ export interface RecordApprovedResponsesResult {
 
 type PullRequestWrites = {
   readonly readConversation: (pullRequestNumber: number) => Promise<unknown>
-  readonly replyToReviewComment: ReplyToReviewComment
-  readonly commentOnPullRequest: CommentOnPullRequest
+  readonly replyToReviewComment: (request: {
+    readonly pullRequestNumber: number
+    readonly commentId: number
+    readonly body: string
+  }) => Promise<void>
+  readonly commentOnPullRequest: (request: {
+    readonly pullRequestNumber: number
+    readonly body: string
+  }) => Promise<unknown>
   readonly resolveReviewThread: (request: { readonly threadId: string }) => Promise<void>
   readonly readBody: (pullRequestNumber: number) => Promise<string>
   readonly replaceBody: (request: {

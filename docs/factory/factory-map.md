@@ -81,7 +81,7 @@ The workflow takes an issue to a pull request that's ready for a person. The ord
 | The brief of each reviewer | `packages/dev-workflow-v3/domain-model/src/domain/agents/reviewer.ts` |
 | The brief of the pull request writer | `packages/dev-workflow-v3/domain-model/src/domain/agents/pull-request-writer.ts` |
 | The limit on review cycles | `packages/dev-workflow-v3/domain-model/src/domain/review-cycle-limit.ts` |
-| The adapters for Git, for GitHub or for the workflow engine | `packages/dev-workflow-v3/use-cases/src/features/implementation/adapters/` |
+| The clients for Git, for GitHub or for the workflow engine | `packages/dev-workflow-v3/use-cases/src/infra/external-clients/` |
 | The commands and the agents' workspace | `tools/dev-workflow-v3/` |
 
 The brief guides an agent. The planner and the reviewers can't write a file, because their workspace is read-only. The brief of the implementer forbids it to push or to open a pull request. The workflow does that.

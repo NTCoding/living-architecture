@@ -17,7 +17,7 @@ async function publishedWith(
   const publishReviewFindings = new PublishReviewFindings(
     async (request) => {
       written.push(request.comment)
-      return { commentId: commentOnLine }
+      return commentOnLine
     },
     async (request) => {
       written.push(request.body)

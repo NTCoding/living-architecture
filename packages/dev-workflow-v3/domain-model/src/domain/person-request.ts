@@ -176,7 +176,13 @@ export class PersonRequest {
             `[Read the findings on the pull request](${proposed.pullRequestUrl})`,
           ].join('\n\n'),
           ...(undecided === null
-            ? { request: 'Can I do this?', needs: 'Approve it, or tell me what to change.' }
+            ? {
+                request:
+                  responses.fixes().length === 0
+                    ? 'Can I leave the code as it is?'
+                    : 'Can I do this?',
+                needs: 'Approve it, or tell me what to change.',
+              }
             : {
                 request: `What should I do about ${undecided}?`,
                 needs: 'Tell me, and I show you the changed list to approve.',

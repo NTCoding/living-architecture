@@ -209,7 +209,7 @@ describe('a reviewer that does not return a verdict', () => {
       ...worldWhereTheBugScannerWrites(),
       publishReviewFinding: async ({ comment }) => {
         posted.push(comment.body)
-        return { commentId: 8000 }
+        return 8000
       },
     })
 

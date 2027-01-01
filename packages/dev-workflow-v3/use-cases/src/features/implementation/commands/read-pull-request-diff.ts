@@ -1,5 +1,4 @@
 import { ReviewedChange } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { ReadPullRequestDiff as ReadPullRequestDiffPort } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/read-pull-request-diff'
 
 /** @riviere-role command-use-case-input */
 export interface ReadPullRequestDiffInput {
@@ -24,7 +23,7 @@ export interface ReadPullRequestDiffResult {
  */
 export class ReadPullRequestDiff {
   constructor(
-    private readonly readPullRequestDiff: ReadPullRequestDiffPort,
+    private readonly readPullRequestDiff: (range: ReadPullRequestDiffInput) => Promise<string>,
     private readonly readChangedFiles: (range: ReadPullRequestDiffInput) => Promise<unknown>,
   ) {}
 
@@ -32,7 +31,7 @@ export class ReadPullRequestDiff {
     const change = ReviewedChange.parse(await this.readChangedFiles(input))
     const tooLong = { change: { kind: 'too-long', files: change.listOfFiles() } } as const
     if (!change.mayFitInAPrompt()) return tooLong
-    const { diff } = await this.readPullRequestDiff(input)
+    const diff = await this.readPullRequestDiff(input)
     return change.fitsInAPrompt(diff) ? { change: { kind: 'whole', diff } } : tooLong
   }
 }

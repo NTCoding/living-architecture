@@ -84,4 +84,9 @@ export class WorkflowStep {
   atOnce(): number | null {
     return this.itemsAtOnce
   }
+
+  /** When the step takes its turn, as plain values. */
+  toJSON() {
+    return { id: this.identifier, isLooped: this.looped, atOnce: this.itemsAtOnce }
+  }
 }

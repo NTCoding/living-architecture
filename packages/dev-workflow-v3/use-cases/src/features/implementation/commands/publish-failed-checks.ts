@@ -3,7 +3,6 @@ import {
   CommentMarker,
   PullRequestFeedback,
 } from '@living-architecture/dev-workflow-v3-domain-model'
-import type { CommentOnPullRequest } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
 
 /** @riviere-role command-use-case-input */
 export interface PublishFailedChecksInput {
@@ -28,7 +27,10 @@ type Collaborators = {
     readonly commitSha: string
     readonly check: { readonly name: string; readonly url: string }
   }) => Promise<string>
-  readonly commentOnPullRequest: CommentOnPullRequest
+  readonly commentOnPullRequest: (request: {
+    readonly pullRequestNumber: number
+    readonly body: string
+  }) => Promise<{ readonly commentId: number }>
   readonly readConversation: (pullRequestNumber: number) => Promise<unknown>
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@living-architecture/dev-workflow-v3-use-cases",
-  "description": "Commands, queries, ports and adapters that carry a GitHub issue through the software factory workflow to a pull request ready for a person.",
+  "description": "Commands, queries and external clients that carry a GitHub issue through the software factory workflow to a pull request ready for a person.",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -29,12 +29,6 @@
       "types": "./dist/features/implementation/data-access/*.d.ts",
       "import": "./dist/features/implementation/data-access/*.js",
       "default": "./dist/features/implementation/data-access/*.js"
-    },
-    "./adapters/*": {
-      "@living-architecture/source": "./src/features/implementation/adapters/*.ts",
-      "types": "./dist/features/implementation/adapters/*.d.ts",
-      "import": "./dist/features/implementation/adapters/*.js",
-      "default": "./dist/features/implementation/adapters/*.js"
     },
     "./external-clients/*": {
       "@living-architecture/source": "./src/infra/external-clients/*.ts",

@@ -201,6 +201,15 @@ describe('PersonRequest', () => {
     expect(responses.text()).toContain('(https://github.test/pull/600)\n\n**Can I do this?**')
   })
 
+  it('asks to leave the code alone when no finding needs a fix', () => {
+    const rejected = PersonRequest.fromResponses({
+      responses: [proposedResponse({ action: 'reject' })],
+      pullRequestUrl,
+    })
+
+    expect(rejected.text()).toContain('**Can I leave the code as it is?**')
+  })
+
   it('hands on the responses with their scope changes', () => {
     expect(responses.scopeChanges()).toStrictEqual(['Also renames the port.'])
     expect(responses.responses().all()).toHaveLength(1)
