@@ -18,6 +18,7 @@ import {
   presentExtractionWarnings,
 } from '../features/extract/entrypoint/extract/present-extraction-result'
 import { formatQueryGraphLoadFailure } from '../infra/cli/presentation/query-graph-load-failure-output'
+import { writeTextOutput } from '../infra/cli/presentation/write-text-output'
 import { toComponentOutput } from '../infra/cli/presentation/component-output'
 import { createRequire } from 'module'
 import { AddComponent } from '@living-architecture/riviere-extract-ts-use-cases/features/extract/commands/add-component'
@@ -87,6 +88,7 @@ import {
 } from '@living-architecture/riviere-builder-use-cases/features/query/data-access/graph/query-loaders'
 import { createComponentsCommand } from '../features/query/entrypoint/components/entrypoint'
 import { createDomainsCommand } from '../features/query/entrypoint/domains/entrypoint'
+import { formatDomains } from '../features/query/entrypoint/domains/format-domains'
 import { createEntryPointsCommand } from '../features/query/entrypoint/entry-points/entrypoint'
 import { createOrphansCommand } from '../features/query/entrypoint/orphans/entrypoint'
 import { createSearchCommand } from '../features/query/entrypoint/search/entrypoint'
@@ -315,8 +317,8 @@ export function createProgram(): Command {
     createDomainsCommand({
       listDomains: new ListDomains(new DomainListLoader()),
       getDefaultGraphPathDescription,
-      formatQueryGraphLoadFailure,
-      formatSuccess,
+      formatDomains,
+      writeTextOutput,
     }),
   )
   queryCmd.addCommand(

@@ -30,6 +30,7 @@ interface CommandInfo {
   options: OptionInfo[]
   arguments: ArgumentInfo[]
   examples: readonly string[]
+  exampleOutput: readonly string[]
 }
 
 interface CommandWithRegisteredArgs {
@@ -138,26 +139,32 @@ function hasEvents(cmd: Command): cmd is Command & CommandWithEvents {
   return '_events' in cmd && typeof cmd._events === 'object' && cmd._events !== null
 }
 
-function extractExamples(cmd: Command): readonly string[] {
+function readHelpText(cmd: Command): string {
   if (!hasEvents(cmd)) {
-    return []
+    return ''
   }
 
   const afterHelp = cmd._events?.afterHelp
   if (!afterHelp) {
-    return []
+    return ''
   }
 
   try {
-    const helpText = callAfterHelpHandler(afterHelp, cmd)
-    return helpText ? parseExamplesFromHelpText(helpText) : []
+    return callAfterHelpHandler(afterHelp, cmd)
   } catch {
-    return []
+    return ''
   }
+}
+
+function parseExampleOutput(helpText: string): readonly string[] {
+  const lines = helpText.trimEnd().split('\n')
+  const heading = lines.indexOf('Example output:')
+  return heading === -1 ? [] : lines.slice(heading + 1).map((line) => line.replace(/^ {2}/, ''))
 }
 
 function extractCommandInfo(cmd: Command, parentName: string): CommandInfo {
   const fullName = parentName ? `${parentName} ${cmd.name()}` : cmd.name()
+  const helpText = readHelpText(cmd)
 
   return {
     name: cmd.name(),
@@ -165,7 +172,8 @@ function extractCommandInfo(cmd: Command, parentName: string): CommandInfo {
     description: cmd.description() ?? '(no description)',
     options: [...extractOptions(cmd)],
     arguments: [...extractArguments(cmd)],
-    examples: extractExamples(cmd),
+    examples: parseExamplesFromHelpText(helpText),
+    exampleOutput: parseExampleOutput(helpText),
   }
 }
 
@@ -181,6 +189,27 @@ function collectCommands(cmd: Command, parentName: string): readonly CommandInfo
 
 function formatOption(opt: OptionInfo): string {
   return `| \`${opt.flags}\` | ${opt.description} |`
+}
+
+function formatExamples(examples: readonly string[]): readonly string[] {
+  if (examples.length === 0) {
+    return []
+  }
+
+  const lines = ['**Examples:**', '```bash']
+  for (const example of examples) {
+    lines.push(example.replace(/^\$\s*/, '').replace(/^#\s*/, '# '))
+  }
+  lines.push('```', '')
+  return lines
+}
+
+function formatExampleOutput(exampleOutput: readonly string[]): readonly string[] {
+  if (exampleOutput.length === 0) {
+    return []
+  }
+
+  return ['```text', ...exampleOutput, '```', '']
 }
 
 function generateCommandMarkdown(cmd: CommandInfo): string {
@@ -230,16 +259,8 @@ function generateCommandMarkdown(cmd: CommandInfo): string {
     lines.push('')
   }
 
-  if (cmd.examples.length > 0) {
-    lines.push('**Examples:**')
-    lines.push('```bash')
-    for (const example of cmd.examples) {
-      const cleaned = example.replace(/^\$\s*/, '').replace(/^#\s*/, '# ')
-      lines.push(cleaned)
-    }
-    lines.push('```')
-    lines.push('')
-  }
+  lines.push(...formatExamples(cmd.examples))
+  lines.push(...formatExampleOutput(cmd.exampleOutput))
 
   lines.push('---')
   lines.push('')
