@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type {
-  RunReply,
+  RunReplyRequest,
   RunRequest,
   RunWork,
 } from '@software-factory/execution-telemetry-published-language'
@@ -60,13 +60,8 @@ function composeBuildCommand(
         `${request.work}-${String(request.number)}`,
         argumentsOfRequest(request),
       ),
-    replyToRun: (number, reply) =>
-      runBuildCommand(options, `reply-${String(number)}`, [
-        'resume',
-        String(number),
-        ...argumentsOfReply(reply),
-        '--no-input',
-      ]),
+    replyToRun: (request) =>
+      runBuildCommand(options, `reply-${String(request.seen.number)}`, argumentsOfReply(request)),
   }
 }
 
@@ -103,7 +98,19 @@ function argumentsOfRequest(request: RunRequest): readonly string[] {
   ]
 }
 
-function argumentsOfReply(reply: RunReply): readonly string[] {
+/** The command refuses the reply when the run waits for something newer than what the person saw. */
+function argumentsOfReply({ seen, reply }: RunReplyRequest): readonly string[] {
+  return [
+    'resume',
+    String(seen.number),
+    ...wordsOfReply(reply),
+    `--seen-run=${seen.runId}`,
+    ...(seen.version === undefined ? [] : [`--seen-version=${seen.version}`]),
+    '--no-input',
+  ]
+}
+
+function wordsOfReply(reply: RunReplyRequest['reply']): readonly string[] {
   switch (reply.kind) {
     case 'approve':
       return ['--approve']

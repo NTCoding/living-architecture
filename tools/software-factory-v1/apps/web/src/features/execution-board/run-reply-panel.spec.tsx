@@ -11,7 +11,11 @@ const PLAN: RunWait = {
   text: '## Plan\n\n1. Hash the files.',
   replies: ['approve', 'change'],
   number: 511,
+  runId: 'issue-511',
+  version: '07b24d77',
 }
+
+const SEEN = { number: 511, runId: 'issue-511', version: '07b24d77' }
 
 function openRunThatWaits(wait: RunWait): LocalFactoryClient {
   const client = clientWithRun({ status: 'suspended', waitsFor: wait })
@@ -49,7 +53,7 @@ describe('RunReplyPanel', () => {
 
     await user.click(await screen.findByRole('button', { name: button }))
 
-    expect(replyToRun).toHaveBeenCalledWith(511, reply)
+    expect(replyToRun).toHaveBeenCalledWith({ seen: SEEN, reply })
     expect(await screen.findByText('The factory works with your reply')).toBeInTheDocument()
   })
 
@@ -65,7 +69,10 @@ describe('RunReplyPanel', () => {
     await user.type(screen.getByLabelText(label), 'Use SHA-256.')
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
-    expect(replyToRun).toHaveBeenCalledWith(511, { kind, text: 'Use SHA-256.' })
+    expect(replyToRun).toHaveBeenCalledWith({
+      seen: SEEN,
+      reply: { kind, text: 'Use SHA-256.' },
+    })
   })
 
   it('sends nothing while the text is empty', async () => {
@@ -87,16 +94,25 @@ describe('RunReplyPanel', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
   })
 
-  it('keeps the written text and shows the reason when the factory refuses it', async () => {
+  it('shows the reason when the factory refuses a reply', async () => {
+    const user = userEvent.setup()
+    openRunThatWaits(PLAN)
+
+    await user.click(await screen.findByRole('button', { name: 'Approve' }))
+
+    expect(await screen.findByText('Your reply was not sent')).toBeInTheDocument()
+    expect(screen.getByText(/The demo in the browser builds nothing/)).toBeInTheDocument()
+  })
+
+  it('keeps the written text when the factory refuses it', async () => {
     const user = userEvent.setup()
     openRunThatWaits(PLAN)
 
     await user.click(await screen.findByRole('button', { name: 'Request changes' }))
     await user.type(screen.getByLabelText('What has to change?'), 'Use SHA-256.')
     await user.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText('Your reply was not sent')
 
-    expect(await screen.findByText('Your reply was not sent')).toBeInTheDocument()
-    expect(screen.getByText(/The demo in the browser builds nothing/)).toBeInTheDocument()
     expect(screen.getByLabelText('What has to change?')).toHaveValue('Use SHA-256.')
   })
 })

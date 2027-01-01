@@ -43,12 +43,18 @@ export function readDirectoryFiles(directoryPath: string): readonly DirectoryFil
  * itself, because that is where git keeps the files.
  */
 export function repositoryPathOf(directoryPath: string): string {
-  const realPath = realpathSync(directoryPath)
-  const root = ancestorsOf(realPath).find((ancestor) => existsSync(path.join(ancestor, '.git')))
+  return slashed(path.relative(repositoryRootOf(directoryPath), realpathSync(directoryPath)))
+}
+
+/** @riviere-role external-client-service */
+export function repositoryRootOf(directoryPath: string): string {
+  const root = ancestorsOf(realpathSync(directoryPath)).find((ancestor) =>
+    existsSync(path.join(ancestor, '.git')),
+  )
   if (root === undefined) {
     throw new DirectoryOutsideRepositoryError(directoryPath)
   }
-  return slashed(path.relative(root, realPath))
+  return root
 }
 
 function ancestorsOf(directoryPath: string): readonly string[] {

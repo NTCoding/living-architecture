@@ -16,6 +16,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const REPLY = {
+  seen: { number: 511, runId: 'issue-511', version: '07b24d77' },
+  reply: { kind: 'approve' },
+} as const
+
 describe('HttpSseFactoryClient runs', () => {
   it('starts a run', async () => {
     const calls = stubFetch(() => jsonResponse({ notice: 'Assign the issue yourself.' }))
@@ -30,17 +35,17 @@ describe('HttpSseFactoryClient runs', () => {
   it('sends a reply to a run', async () => {
     const calls = stubFetch(() => jsonResponse({}))
 
-    await new HttpSseFactoryClient().replyToRun(511, { kind: 'approve' })
+    await new HttpSseFactoryClient().replyToRun(REPLY)
 
     expect(calls[0]?.url).toBe('/api/runs/replies')
-    expect(calls[0]?.init?.body).toBe(JSON.stringify({ number: 511, reply: { kind: 'approve' } }))
+    expect(calls[0]?.init?.body).toBe(JSON.stringify(REPLY))
   })
 
   it.each([
     { command: 'a start', send: (client: HttpSseFactoryClient) => client.startRun(REQUEST) },
     {
       command: 'a reply',
-      send: (client: HttpSseFactoryClient) => client.replyToRun(511, { kind: 'approve' }),
+      send: (client: HttpSseFactoryClient) => client.replyToRun(REPLY),
     },
   ])('throws the reason when the factory refuses $command', async ({ send }) => {
     stubFetch(() => jsonResponse({ error: { code: 'conflict', message: REFUSAL } }, 409))

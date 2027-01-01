@@ -19,6 +19,8 @@ export interface NodeFsWatcherOptions {
   readonly directoryPath: string
   /** Files that are replaced or written in place, such as a database and its write-ahead log. */
   readonly polledFilePaths: readonly string[]
+  /** What else counts as a change of the files, such as which of them another process has locked. */
+  readonly readPolledState?: (() => string) | undefined
   readonly pollIntervalMilliseconds?: number | undefined
 }
 
@@ -43,7 +45,7 @@ export class NodeFsWatcher {
   private directoryWatch: DirectoryWatchHandle | null = null
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private burstTimer: ReturnType<typeof setTimeout> | null = null
-  private polledFileStamps: readonly (number | null)[] = []
+  private polledFileStamps: readonly (number | string | null)[] = []
 
   constructor(
     private readonly options: NodeFsWatcherOptions,
@@ -103,8 +105,11 @@ export class NodeFsWatcher {
     }
   }
 
-  private readPolledFileStamps(): readonly (number | null)[] {
-    return this.options.polledFilePaths.map((filePath) => this.readModificationTime(filePath))
+  private readPolledFileStamps(): readonly (number | string | null)[] {
+    return [
+      ...this.options.polledFilePaths.map((filePath) => this.readModificationTime(filePath)),
+      this.options.readPolledState?.() ?? null,
+    ]
   }
 
   private publishDirectoryChangeAfterBurst(): void {

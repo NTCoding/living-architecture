@@ -27,6 +27,8 @@ export interface StandInRun {
 /** @riviere-role main */
 export interface SavedStandInRun extends StandInRun {
   readonly status: string
+  /** Tells what the run waits for apart from what it waited for earlier. */
+  readonly waitVersion: string | null
 }
 
 /** @riviere-role cli-error */
@@ -91,7 +93,15 @@ export function savedRunsOf(databasePath: string, number: number): readonly Save
     Object.values(WORKFLOWS).flatMap((workflow) =>
       database
         .prepare(
-          `select run_id, createdAt, json_extract(snapshot, '$.status') as status
+          `select
+             run_id,
+             createdAt,
+             json_extract(snapshot, '$.status') as status,
+             (
+               select json_extract(step.value, '$.suspendPayload.version')
+               from json_each(snapshot, '$.context') as step
+               where json_extract(step.value, '$.status') = 'suspended'
+             ) as waitVersion
            from mastra_workflow_snapshot
            where workflow_name = ? and (run_id in (?, ?) or run_id glob ? or run_id glob ?)
            order by createdAt`,
@@ -113,6 +123,7 @@ export function savedRunsOf(databasePath: string, number: number): readonly Save
             startedAt: new Date(String(row['createdAt'])),
             steps: stepsOf(database, runId),
             status: String(row['status']),
+            waitVersion: row['waitVersion'] === null ? null : String(row['waitVersion']),
           }
         }),
     ),

@@ -39,7 +39,7 @@ function storageWith(recording: {
 }): MastraSqliteTelemetryStorageClient {
   const sandbox = new SandboxDatabase()
   sandbox.seed(recording.runs ?? [], recording.spans ?? [], recording.messages ?? [])
-  return new MastraSqliteTelemetryStorageClient(sandbox.client, () => new Date(RUN.updatedAt))
+  return new MastraSqliteTelemetryStorageClient(sandbox.client, () => true)
 }
 
 describe('MastraSqliteTelemetryStorageClient', () => {

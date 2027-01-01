@@ -21,4 +21,8 @@ export interface RunWait {
   readonly replies: readonly RunReplyKind[]
   /** The number of the issue or the pull request that the reply goes to. */
   readonly number: number
+  /** The run that waits. A ticket can have more than one. */
+  readonly runId: string
+  /** Changes whenever the run waits for something else. A stopped run has none. */
+  readonly version?: string | undefined
 }

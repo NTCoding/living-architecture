@@ -25,7 +25,7 @@ async function seededTelemetry(): Promise<RecordedRunLoader> {
   return new RecordedRunLoader(
     new MastraSqliteTelemetryStorageClient(
       new MastraSqliteClient(telemetryDatabasePath),
-      () => new Date(),
+      () => true,
     ),
   )
 }

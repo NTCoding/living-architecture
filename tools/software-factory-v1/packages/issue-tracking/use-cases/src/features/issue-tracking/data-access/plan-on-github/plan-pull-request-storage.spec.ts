@@ -35,6 +35,28 @@ describe('PlanPullRequestStorage', () => {
     ])
   })
 
+  it('has the ideas that the plan puts off for later, and no other ideas', async () => {
+    checkout().write('prd.md', '- CSV files: `project-memory/ideas/csv-export/idea.md`.\n')
+    checkout().writeIdea('csv-export', '# CSV export\n')
+    checkout().writeIdea('dark-mode', '# Dark mode\n')
+
+    await checkout().storage().store(EPIC_SLUG)
+
+    expect(checkout().filesOnBranch(BRANCH)).toStrictEqual([
+      `${REPOSITORY_PATH_OF_PLAN}/prd.md`,
+      `${REPOSITORY_PATH_OF_PLAN}/questions/prd.yml`,
+      'project-memory/ideas/csv-export/idea.md',
+    ])
+  })
+
+  it('leaves out an idea that nobody wrote down', async () => {
+    checkout().write('prd.md', '- CSV files: `project-memory/ideas/csv-export/idea.md`.\n')
+
+    await checkout().storage().store(EPIC_SLUG)
+
+    expect(checkout().filesOnBranch(BRANCH)).toHaveLength(2)
+  })
+
   it("leaves out the files in which an agent keeps an answer that it didn't hand in", async () => {
     checkout().write('.agent-answer.md', 'unfinished')
 

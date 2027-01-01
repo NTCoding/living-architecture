@@ -34,6 +34,8 @@ interface FactoryServerOptions {
   readonly issuesFilePath?: string | undefined
   /** The script that builds tickets. A factory with fixture tickets has none unless it is given. */
   readonly factoryScriptPath?: string | undefined
+  /** Where "pnpm factory" locks a number while it works on it. Another script locks nothing. */
+  readonly runLocksDirectory?: string | undefined
   readonly readOnly: boolean
 }
 
@@ -123,7 +125,12 @@ export function parseFactoryServerOptions(argv: readonly string[]): ParsedOption
         workingDirectory: process.cwd(),
         artifactsDirectory: values.artifactsDirectory,
       }),
-      ...(usesDefaultFactoryScript ? { factoryScriptPath: DEFAULT_FACTORY_SCRIPT } : {}),
+      ...(usesDefaultFactoryScript
+        ? {
+            factoryScriptPath: DEFAULT_FACTORY_SCRIPT,
+            runLocksDirectory: path.join(path.dirname(values.telemetryDatabasePath), 'locks'),
+          }
+        : {}),
     },
   }
 }

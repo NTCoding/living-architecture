@@ -145,7 +145,8 @@ export function RunReplyPanel({ run, wait }: Readonly<RunReplyPanelProps>): Reac
     setSending(true)
     setRefusal(undefined)
     try {
-      await client.replyToRun(wait.number, reply)
+      const { number, runId, version } = wait
+      await client.replyToRun({ seen: { number, runId, version }, reply })
       setRepliedAt(run.updatedAt)
       setWriting(undefined)
       notifyMutation()

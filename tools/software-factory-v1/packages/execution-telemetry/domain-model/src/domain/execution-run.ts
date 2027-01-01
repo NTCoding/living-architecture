@@ -11,7 +11,6 @@ import {
   type RunWait,
   type StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
-import { ElapsedTime } from './elapsed-time'
 import type { RecordedReview } from './recorded-review'
 import type { RecordedWorkflowStep } from './recorded-workflow-step'
 
@@ -24,15 +23,20 @@ const STEP_LABELS: Readonly<Record<ExecutionStepName, string>> = {
   'human-review': 'Human',
 }
 
-/** No agent may work longer than this without a result, so a longer silence means it is gone. */
-const LONGEST_SILENCE_SECONDS = 90 * 60
+const STOPPED_TEXT =
+  'The process that worked on this run is gone. Continue, and the run carries on with the step it was in.'
 
 interface RunRecording {
   readonly runId: string
   readonly issueNumber: number
   readonly status: Exclude<ExecutionRunStatus, 'queued'>
   readonly updatedAt: string
-  readonly readAt: string
+  /** The run that is the newest one on the issue or on its pull request. */
+  readonly newestRun: {
+    readonly runId: string
+    readonly number: number
+    readonly hasProcess: boolean
+  }
   readonly recordedSteps: readonly RecordedWorkflowStep[]
   readonly reviews: readonly RecordedReview[]
   readonly waitsFor?: RunWait | undefined
@@ -60,8 +64,8 @@ export class ExecutionRun {
     if (status !== 'running') {
       return status
     }
-    if (this.hasGoneSilent()) {
-      return 'failed'
+    if (this.hasLostItsProcess()) {
+      return 'suspended'
     }
     return recordedSteps.length === 0 ? 'queued' : 'running'
   }
@@ -93,7 +97,8 @@ export class ExecutionRun {
 
   toSummary(): ExecutionRunSummary {
     const steps = this.steps()
-    const { runId, issueNumber, updatedAt, waitsFor, settings, pullRequest } = this.recording
+    const { runId, issueNumber, updatedAt, settings, pullRequest } = this.recording
+    const waitsFor = this.waitsFor()
     const failureReason = this.failureReason()
     return {
       runId,
@@ -115,21 +120,23 @@ export class ExecutionRun {
   }
 
   private failureReason(): string | undefined {
-    if (this.status() !== 'failed') {
-      return undefined
-    }
-    if (this.hasGoneSilent()) {
-      return 'The run stopped without a result. It recorded nothing for more than 90 minutes.'
-    }
-    return this.recording.failureReason ?? 'The run failed without a reason.'
+    return this.status() === 'failed'
+      ? (this.recording.failureReason ?? 'The run failed without a reason.')
+      : undefined
   }
 
-  private hasGoneSilent(): boolean {
-    const { status, updatedAt, readAt } = this.recording
-    return (
-      status === 'running' &&
-      ElapsedTime.fromTimestamps(updatedAt, readAt).inSeconds() > LONGEST_SILENCE_SECONDS
-    )
+  private waitsFor(): RunWait | undefined {
+    if (!this.hasLostItsProcess()) {
+      return this.recording.waitsFor
+    }
+    const { runId, number } = this.recording.newestRun
+    return { kind: 'stopped', text: STOPPED_TEXT, replies: ['continue'], number, runId }
+  }
+
+  /** The process records the end of its run, so a run without either was cut off. */
+  private hasLostItsProcess(): boolean {
+    const { status, newestRun } = this.recording
+    return status === 'running' && !newestRun.hasProcess
   }
 
   /** A person already had the pull request, and the factory now reviews or changes it again. */
@@ -160,7 +167,7 @@ export class ExecutionRun {
     recorded: readonly RecordedWorkflowStep[],
   ): ExecutionStepStatus {
     const isLatest = this.recording.recordedSteps.at(-1)?.isPartOf(executionStep) === true
-    if (isLatest && this.recording.status === 'suspended') {
+    if (isLatest && this.status() === 'suspended') {
       return 'suspended'
     }
     return recorded.every((step) => step.hasEnded()) ? 'completed' : 'running'

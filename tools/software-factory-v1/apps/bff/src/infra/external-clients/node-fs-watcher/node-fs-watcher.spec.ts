@@ -127,6 +127,24 @@ describe('NodeFsWatcher', () => {
     },
   )
 
+  it('reports a file change when the polled state changes', () => {
+    const changes: string[] = []
+    const readPolledState = vi.fn<() => string>().mockReturnValueOnce('501')
+    const watcher = new NodeFsWatcher({
+      directoryPath: createDirectory(),
+      polledFilePaths: [],
+      readPolledState,
+    })
+    watcher.subscribe((event) => changes.push(event))
+    watcher.start()
+
+    readPolledState.mockReturnValue('')
+    watcher.checkPolledFiles()
+
+    expect(changes).toStrictEqual(['file-changed'])
+    watcher.stop()
+  })
+
   it('reports nothing when the polled file modification time is unchanged', () => {
     const subject = createFakeWatcher([7])
     subject.watcher.start()

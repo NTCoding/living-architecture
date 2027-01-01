@@ -83,6 +83,7 @@ describe('DirectorInboxItem', () => {
         text: 'Confirm the migration key?\n\nIt is used twice.',
         replies: ['answer'],
         number: 501,
+        runId: 'issue-501',
       },
     }
 
@@ -119,7 +120,13 @@ describe('DirectorInboxItem', () => {
     ] as const)('has the title "$title" for a wait of kind $kind', ({ kind, title, subtitle }) => {
       const item = DirectorInboxItem.fromSuspendedRun({
         ...SUSPENDED,
-        waitsFor: { kind, text: 'No access.', replies: ['change'], number: 501 },
+        waitsFor: {
+          kind,
+          text: 'No access.',
+          replies: ['change'],
+          number: 501,
+          runId: 'issue-501',
+        },
       })
 
       expect(item?.toSnapshot()).toMatchObject({ title, subtitle })

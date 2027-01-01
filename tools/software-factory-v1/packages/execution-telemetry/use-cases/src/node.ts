@@ -2,3 +2,4 @@ export { MastraSqliteTelemetryStorageClient } from './features/execution-telemet
 export { MastraRowParseError } from './infra/external-clients/mastra-sqlite/mastra-rows'
 export { MastraSqliteClient } from './infra/external-clients/mastra-sqlite/mastra-sqlite-client'
 export { MastraSqliteReadError } from './infra/external-clients/mastra-sqlite/mastra-sqlite-read-error'
+export { SqliteFileLocks } from './infra/external-clients/sqlite-file-lock/sqlite-file-locks'

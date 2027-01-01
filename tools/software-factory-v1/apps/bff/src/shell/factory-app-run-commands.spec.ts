@@ -25,6 +25,8 @@ const REQUEST = {
   approvals: true,
 }
 
+const SEEN = { number: 503, runId: 'issue-503', version: '07b24d77' }
+
 interface FactoryWithRecording extends FactoryFixture {
   readonly recordedCommands: () => unknown
 }
@@ -151,6 +153,17 @@ describe('createFactoryApp starting a run', () => {
 })
 
 describe('createFactoryApp replying to a run', () => {
+  it('passes on no version for a run whose process stopped', async () => {
+    const factory = await factoryThatBuilds()
+    const seen = { number: 503, runId: 'issue-503' }
+
+    await post(factory, '/api/runs/replies', { seen, reply: { kind: 'continue' } })
+
+    expect(factory.recordedCommands()).toStrictEqual([
+      ['resume', '503', '--seen-run=issue-503', '--no-input'],
+    ])
+  })
+
   it.each([
     { reply: { kind: 'approve' }, args: ['--approve'] },
     { reply: { kind: 'change', text: '- Use SHA-256.' }, args: ['--changes=- Use SHA-256.'] },
@@ -159,17 +172,22 @@ describe('createFactoryApp replying to a run', () => {
   ])('passes on the reply $reply.kind', async ({ reply, args }) => {
     const factory = await factoryThatBuilds()
 
-    const response = await post(factory, '/api/runs/replies', { number: 503, reply })
+    const response = await post(factory, '/api/runs/replies', { seen: SEEN, reply })
 
     expect(response.status).toBe(200)
-    expect(factory.recordedCommands()).toStrictEqual([['resume', '503', ...args, '--no-input']])
+    expect(factory.recordedCommands()).toStrictEqual([
+      ['resume', '503', ...args, '--seen-run=issue-503', '--seen-version=07b24d77', '--no-input'],
+    ])
   })
 
   it('answers with the reason when the command refuses', async () => {
     const factory = await factoryThatBuilds()
     const reply = { kind: 'approve' }
 
-    const response = await post(factory, '/api/runs/replies', { number: 404, reply })
+    const response = await post(factory, '/api/runs/replies', {
+      seen: { ...SEEN, number: 404 },
+      reply,
+    })
 
     expect(response.status).toBe(409)
   })
@@ -178,13 +196,13 @@ describe('createFactoryApp replying to a run', () => {
     const factory = await openFactoryFixture()
     const reply = { kind: 'answer', text: ' ' }
 
-    expect((await post(factory, '/api/runs/replies', { number: 503, reply })).status).toBe(400)
+    expect((await post(factory, '/api/runs/replies', { seen: SEEN, reply })).status).toBe(400)
   })
 
   it('refuses in read only mode', async () => {
     const factory = await openFactoryFixture(true, BUILD_COMMAND)
     const reply = { kind: 'approve' }
 
-    expect((await post(factory, '/api/runs/replies', { number: 503, reply })).status).toBe(409)
+    expect((await post(factory, '/api/runs/replies', { seen: SEEN, reply })).status).toBe(409)
   })
 })

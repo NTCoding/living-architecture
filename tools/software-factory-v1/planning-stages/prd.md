@@ -29,6 +29,14 @@ When the PRD needs something that isn't in those sources, there are 2 cases:
 - The concept is still right and only a detail is missing. Use a question for the detail.
 - The concept itself is unclear or isn't supported by the research. The same applies when the review of the 4 risks is missing or the feasibility isn't settled. Tell the person to return to Solution exploration.
 
+### Try what the product does today
+
+A requirement that can't be true costs the person a return to this stage later. Find it before the person approves the PRD:
+
+1. Run every existing command that a requirement or a criterion mentions. Compare what it prints with what the PRD expects.
+2. Read the schema or the type of the data that a requirement mentions. A case that the schema forbids can't happen, so it doesn't need a requirement.
+3. When something isn't as the sources describe it, use a question for it. Without a question left, put it under the open product questions along with what you saw.
+
 ### Content
 
 - Every requirement and every success criterion must be observable. A person has to be able to see whether it's true.
@@ -100,7 +108,7 @@ The 2 follow-ups go to the answers that would change a requirement or a success 
 
 ## 3. Terminology
 
-- **<term>:** <the definition. Leave the section out when there aren't any new terms>
+- **<term>:** <the definition. Without new terms, write "There aren't any new terms.">
 
 ## 4. Users and use cases
 
@@ -144,6 +152,7 @@ Correct the draft until all of these are true:
 - Every decision, requirement, non-goal or success criterion can be traced to the solution exploration or to an answer.
 - The users and the use cases are explicit enough to design an architecture for.
 - Every success criterion is observable.
+- You ran every existing command that the PRD mentions. What it prints today fits the PRD.
 - Every architecture question is still a question.
 - There aren't any architecture decisions, milestones or task breakdowns in it.
 - Every term is defined once and used the same way everywhere.

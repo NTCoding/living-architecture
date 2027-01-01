@@ -74,13 +74,15 @@ const waitSchema = z.object({
   kind: z.enum(RUN_WAIT_KINDS),
   text: z.string().min(1),
   replies: z.array(z.enum(RUN_REPLY_KINDS)).min(1),
+  version: z.string().min(1).optional(),
 })
 
 /** @riviere-role data-access-storage */
 export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClient {
   constructor(
     private readonly client: MastraSqliteClient,
-    private readonly now: () => Date,
+    /** Whether a living process works on the issue or the pull request with this number. */
+    private readonly isWorkedOn: (number: number) => boolean,
   ) {}
 
   async listRunSummaries(): Promise<readonly ExecutionRunSummary[]> {
@@ -175,13 +177,19 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     const newest = laterRuns.at(-1) ?? run
     const newestState = newest === run ? builtWith : this.client.readWorkflowRunState(newest)
     const state = needsPersonFirst(builtWith, newestState) ? builtWith : newestState
-    const shown = state === builtWith ? run : newest
+    const shownRunId = state === builtWith ? run.runId : newest.runId
+    const number = RunId.parse(shownRunId).pullRequestNumber() ?? issueNumber
+    const status = STATUS_BY_MASTRA_STATUS[state.status]
     return ExecutionRun.fromRecording({
       runId: run.runId,
       issueNumber,
-      status: STATUS_BY_MASTRA_STATUS[state.status],
+      status,
       updatedAt: newest.updatedAt,
-      readAt: this.now().toISOString(),
+      newestRun: {
+        runId: shownRunId,
+        number,
+        hasProcess: status === 'running' && this.isWorkedOn(number),
+      },
       recordedSteps: [
         ...this.stepsOf(run),
         ...laterRuns.map((later) =>
@@ -194,7 +202,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
         ),
       ],
       reviews: this.newestReviewsOf([run, ...laterRuns]),
-      waitsFor: waitOf(state, RunId.parse(shown.runId).pullRequestNumber() ?? issueNumber),
+      waitsFor: waitOf(state, shownRunId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,
       pullRequest:
@@ -234,9 +242,9 @@ function needsPersonFirst(
 }
 
 /** A run of an older factory waits in a way that no command can continue, so it has no wait. */
-function waitOf(state: MastraWorkflowRunState, number: number): RunWait | undefined {
+function waitOf(state: MastraWorkflowRunState, runId: string, number: number): RunWait | undefined {
   const wait = waitSchema.safeParse(state.suspendPayload).data
-  return wait === undefined ? undefined : { ...wait, number }
+  return wait === undefined ? undefined : { ...wait, number, runId }
 }
 
 function lastActiveAt(run: MastraWorkflowRunRecord): string {

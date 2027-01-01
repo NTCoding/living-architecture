@@ -33,6 +33,7 @@ describe('parseFactoryServerOptions', () => {
       ),
     },
     { option: 'factoryScriptPath', value: 'tools/dev-workflow-v3/src/shell/main.ts' },
+    { option: 'runLocksDirectory', value: '.factory/locks' },
   ])('sets $option to $value when no flag is given', ({ option, value }) => {
     expect(optionsOf([])[option]).toBe(value)
   })
@@ -86,6 +87,10 @@ describe('parseFactoryServerOptions', () => {
 
   it('has no script that builds tickets when the tickets are fixtures', () => {
     expect(optionsOf(['--issue-tracker', 'fixture'])).not.toHaveProperty('factoryScriptPath')
+  })
+
+  it('knows no locks of another script that builds tickets', () => {
+    expect(optionsOf(['--factory-script', 'stand-in.ts'])).not.toHaveProperty('runLocksDirectory')
   })
 
   it('builds tickets with the script that --factory-script names', () => {

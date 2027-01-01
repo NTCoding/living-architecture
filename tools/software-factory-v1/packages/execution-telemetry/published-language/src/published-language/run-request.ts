@@ -1,4 +1,5 @@
 import type { RunSettings } from './run-settings'
+import type { RunWait } from './run-wait'
 
 /** @riviere-role published-language-enumeration */
 export const RUN_WORKS = ['build-issue', 'review-pull-request', 'address-feedback'] as const
@@ -28,3 +29,12 @@ export type RunReply =
   | { readonly kind: 'change'; readonly text: string }
   | { readonly kind: 'answer'; readonly text: string }
   | { readonly kind: 'continue' }
+
+/**
+ * A reply together with the wait that the person looked at when they wrote it.
+ * @riviere-role published-language-data-structure
+ */
+export interface RunReplyRequest {
+  readonly seen: Pick<RunWait, 'number' | 'runId' | 'version'>
+  readonly reply: RunReply
+}

@@ -1,10 +1,14 @@
+import type { IssueBriefing } from './stage-writing'
+
 /** GitHub refuses an issue body that is longer than this. */
 const GITHUB_ISSUE_BODY_LIMIT = 65_536
 const TITLE_LINE = /^# (\S.*)$/u
 const CODE_FENCE = /^\s*(?:`{3,}|~{3,})/u
 const HEADING = /^#{2,3} \S/u
 
-const HEADER_LINES = ['**PRD:**', '**Architecture:**', '**Delivery plan:**'] as const
+const MILESTONE_LABEL = '**Milestone:**'
+const DELIVERY_PLAN_LABEL = '**Delivery plan:**'
+const HEADER_LINES = ['**PRD:**', '**Architecture:**', DELIVERY_PLAN_LABEL] as const
 
 /**
  * The headings every issue has, in this order. The rules in `task-creation.md` say what goes under
@@ -45,6 +49,15 @@ export class UnacceptableDeliverableIssue extends Error {
   }
 }
 
+/**
+ * The line that says which deliverable an issue is for. The factory looks for it before it opens an
+ * issue, so an answer handed in twice opens one issue.
+ * @riviere-role main
+ */
+export function milestoneLineOf(briefing: IssueBriefing): string {
+  return `${MILESTONE_LABEL} ${briefing.planTitle} — ${briefing.deliverable.milestoneCode} (${briefing.deliverable.code})`
+}
+
 /** @riviere-role main */
 export interface AcceptedIssue {
   readonly title: string
@@ -53,8 +66,8 @@ export interface AcceptedIssue {
 
 /**
  * The issue as GitHub gets it, once it has the shape `task-creation.md` asks for: its title on the
- * first line, the line that says which deliverable it is for, the sources it was written from and
- * every section in order.
+ * first line, the sources it was written from and every section in order. The factory writes the line
+ * with the milestone itself, because it has to find that exact line again.
  * @riviere-role main
  */
 export function acceptedIssue(input: {
@@ -70,11 +83,9 @@ export function acceptedIssue(input: {
   if (title === null) {
     return refuse('its first line has to be the issue title, written as "# <title>".')
   }
-  const body = otherLines.join('\n').trim()
-  if (body.split('\n')[0]?.trim() !== input.milestoneLine) {
-    return refuse(`the first line under the title has to be exactly "${input.milestoneLine}".`)
-  }
-  const missing = missingPartOf(body)
+  const written = withoutMilestoneLine(otherLines.join('\n').trim())
+  const body = `${input.milestoneLine}\n${written}`
+  const missing = missingPartOf(body, input.deliverableCode)
   if (missing !== undefined) {
     return refuse(missing)
   }
@@ -86,11 +97,22 @@ export function acceptedIssue(input: {
   return { title: String(title[1]).trim(), body }
 }
 
-function missingPartOf(body: string): string | undefined {
-  const header = body.split(/^## /mu)[0]
-  const missingHeaderLine = HEADER_LINES.find((label) => !String(header).includes(label))
+function withoutMilestoneLine(text: string): string {
+  const [firstLine, ...otherLines] = text.split('\n')
+  return String(firstLine).startsWith(MILESTONE_LABEL) ? otherLines.join('\n').trim() : text
+}
+
+function missingPartOf(body: string, deliverableCode: string): string | undefined {
+  const header = String(body.split(/^## /mu)[0]).split('\n')
+  const missingHeaderLine = HEADER_LINES.find(
+    (label) => !header.some((line) => line.startsWith(label)),
+  )
   if (missingHeaderLine !== undefined) {
     return `the lines above "## Problem" don't have "${missingHeaderLine}" with the file it was written from.`
+  }
+  const planLine = header.find((line) => line.startsWith(DELIVERY_PLAN_LABEL))
+  if (!String(planLine).includes(deliverableCode)) {
+    return `the line "${DELIVERY_PLAN_LABEL}" has to contain ${deliverableCode}.`
   }
   const headings = headingsOf(body)
   const missingHeading = ISSUE_HEADINGS.find((heading) => !headings.includes(heading))

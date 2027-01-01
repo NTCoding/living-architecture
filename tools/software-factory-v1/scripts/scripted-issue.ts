@@ -1,5 +1,4 @@
 import type { PlanningDocumentType } from '@software-factory/planning-published-language'
-import { milestoneLineOf } from './issue-prompt'
 import type { IssueBriefing } from './stage-writing'
 
 /**
@@ -15,7 +14,6 @@ export function scriptedIssue(briefing: IssueBriefing): string {
   return [
     `# ${deliverable.title}`,
     '',
-    milestoneLineOf(briefing),
     `**PRD:** ${fileOf('prd')}`,
     `**Architecture:** ${fileOf('architecture')}`,
     `**Delivery plan:** ${fileOf('delivery')} ${deliverable.code}`,

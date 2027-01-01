@@ -14,6 +14,8 @@ The person controls the factory from its page. The factory does the simple work 
 
 You get one piece of work at a time as a prompt. The prompt contains the approved documents and every rule that applies to that work. This skill explains how to do the work around the prompt.
 
+The person can plan several epics at the same time. Each prompt is about one epic, so the next one can be about another epic.
+
 ## Rules
 
 There's no choice about these.
@@ -21,23 +23,24 @@ There's no choice about these.
 - **Do the work through the command.** The next section describes it. Never change a planning document, a comment or an approval in another way.
 - **Let the person decide.** You never approve a document. You never move an epic to another stage. You never start or continue an implementation. The person does all of that on the page.
 - **Print nothing in the console.** The person doesn't read it. Never explain what you're doing there. Never put a question there either. Everything the person has to know goes into your answer.
-- **Read the whole prompt before you write.** The rules in it come before anything you remember from an earlier prompt.
-- **Never create a GitHub issue, a milestone or a label.** The factory does that from your answer.
+- **Read the whole prompt before you write.** The rules in it come before anything you remember from an earlier prompt. Your tool may cut off a long prompt. Write the prompt to a file in that case. Then read the file in parts.
+- **Never create a GitHub issue, a milestone or a label yourself.** The command does that from your answer as soon as you hand it in. For a real epic, it does so on GitHub with the account that `gh` is signed in to. The person agreed to that when they approved the delivery plan.
+- **Never commit or push.** The person puts the finished plan on GitHub from the page. That includes the idea files that the documents mention.
 - **Never drop something that's out of scope.** When the person puts something off, sort it into needed later or not needed. The section "When something is out of scope" in the prompt explains how. An item that's needed later gets an idea file in `project-memory/ideas/`.
 
 ## The command
 
-The factory prints a line that starts with `Agent:` when it starts. That line contains the command. Copy it exactly from there, along with every option it has. Run it from the root of the worktree.
+The factory prints a line that starts with `Agent:` when it starts. That line contains the command. Copy it exactly from there, along with every option it has. Run it from the root of the worktree. When you can't see that line, use the command for the real planning folder.
 
 - For the real planning folder, it's `pnpm --silent agent-connect`.
 - The command for a sandbox is longer, because it has the options that point at the sandbox. Without those options, you'd write to the real epics.
 
 Then repeat these steps until the person stops you:
 
-1. Run the command. It waits without printing anything until there's work. When your tool stops it because it took too long, run it again.
+1. Run the command. It waits without printing anything until there's work. When your tool stops it because it took too long, run it again. When your tool moves it to the background, wait for that run instead of starting a second one.
 2. Read the prompt that it prints. The last line is `Answer file: <path>`.
 3. Do the work and write your answer to that file.
-4. Run the command again. It hands your answer in. After that, it prints the next prompt when there's more work. It ends without printing anything when it's the person's turn, so go back to step 1.
+4. Run the command again. It hands your answer in. After that, it prints the next prompt when there's more work. It ends without printing anything when it's the person's turn, so go back to step 1. The answer file is gone once the factory has accepted it.
 
 ## The answer file
 
@@ -51,6 +54,7 @@ Then repeat these steps until the person stops you:
 
 - A JSON file contains only JSON, without a code fence.
 - A Markdown file contains only the document or the issue. Never put a code fence or JSON around it.
+- Put your own temporary files in `.factory/`. Git ignores that folder.
 
 A reply can change the document that the comment is on:
 
@@ -70,7 +74,7 @@ A reply can change the document that the comment is on:
 
 ## Each kind of work
 
-The files with the full rules are in `tools/software-factory-v1/planning-stages/`. The prompt already contains the ones you need.
+The files with the full rules are in `tools/software-factory-v1/planning-stages/`. The prompt already contains the ones you need, except for a prompt about comments.
 
 ### The opening questions of a stage
 
@@ -129,13 +133,14 @@ Guidelines:
 Rules:
 
 - Reply to every thread that waits on you, but to no other thread.
-- Read the stage file of the document before you change the document.
+- Open the stage file of the document before you change the document. The prompt doesn't contain it.
 - An approved document can't be changed. Explain in your reply which stage to return to.
 
 Guidelines:
 
 - Decide for each comment whether it needs an answer, a change or both.
 - Disagree when you have a reason. Your view helps the person, but they decide.
+- The person can resolve a thread without another reply. Don't rely on getting an answer to a question that you put at the end of yours.
 
 ## Subagents and other skills
 
@@ -170,7 +175,7 @@ These are the usual reasons:
 - The problem definition, the solution exploration or the PRD mentions a file that doesn't exist.
 - A document claims that it's approved.
 - A delivery plan uses the same code twice, or has a criterion in the first person.
-- An issue misses a heading, or its milestone line isn't an exact copy.
+- An issue misses a heading, or its header misses a source.
 - A reply is for a thread that's closed or that wasn't in the prompt.
 - The text after `replace` isn't in the document exactly once.
 
@@ -194,7 +199,7 @@ Describe what you couldn't do and why. Then describe what the person can do abou
 - The questions appear on the card of the stage. The person answers them there.
 - The document appears as a draft. The person can edit it, comment on it or approve it.
 - A reply appears beside the passage that the comment is on. The person resolves the thread.
-- An issue number appears beside its deliverable in the delivery plan.
+- An issue number appears beside its deliverable in the delivery plan. The planning of the epic is finished when every deliverable has one. You don't get more work for that epic.
 
 The next prompt comes when the person has sent their answers, written a comment or approved a document. When they've edited a draft and press the sync button, you get its comments again.
 

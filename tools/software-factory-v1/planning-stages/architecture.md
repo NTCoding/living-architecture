@@ -59,9 +59,13 @@ Do this between the answers to the opening round and the follow-ups:
 1. Write one design brief. The list of what belongs in it is below.
 2. Start 3 fresh subagents at the same time from `tools/software-factory-v1/agents/component-design-architect.md`. Give each of them the same brief and a different file to write: `.factory/component-designs/<epic folder>/option-<n>.md`. The epic folder is the folder that contains the epic's documents.
 3. Never tell a subagent about the other options. They have to be independent, or the later ones only copy the first.
-4. When an option is written, start a fresh subagent from `tools/software-factory-v1/agents/component-design-review.md` to review it.
-5. When the review fails, send its findings back to the subagent that wrote the option. Then have it reviewed again.
-6. Stop after 2 reviews. Write the findings that are left at the end of the option's file. A design has to be solid rather than perfect.
+4. Compare the 3 options yourself before anybody reviews them. Options that have the same components with the same responsibilities count as one option.
+5. When 2 options count as one, send the later one back. Tell its subagent which way of splitting the work is already taken. That's the only thing it may learn about another option.
+6. Start a fresh subagent for each option from `tools/software-factory-v1/agents/component-design-review.md` to review it.
+7. When the review fails, send its findings back to the subagent that wrote the option. Then have it reviewed again.
+8. Stop after 2 reviews of an option. Write the findings that are left at the end of the option's file. A design has to be solid rather than perfect.
+
+When one review finds a gap that the other options have too, send that finding to the subagents of those options as well.
 
 The brief contains:
 
@@ -74,8 +78,6 @@ The brief contains:
 Never add a constraint to steer the design towards your favourite.
 
 Your tools may not list those 2 agents. Start a general subagent in that case and tell it to follow the file. If you can't start subagents at all, use a follow-up question to tell the person. They can connect an agent that can.
-
-Options that have the same components with the same responsibilities count as one option. Send the second one back.
 
 ### The person's choice
 
@@ -132,7 +134,7 @@ Phrases like "materialise the state", "load the stage" or "wire up the service" 
 Every new or changed declaration in an enforced package needs a role. That applies to a class, a function, an interface or a type alias. Read these files first:
 
 - `.riviere/role-selection-guide.md`
-- `.riviere/role-enforcement.config.ts`
+- `.riviere/role-enforcement.config.ts`, then the file in `.riviere/configurations/` for the kind of package that changes. That file contains the allowed locations.
 - `.riviere/roles.ts`
 - `.riviere/role-definitions/index.md`, then the definition of each role you consider
 - `.riviere/canonical-role-configurations.md`

@@ -73,6 +73,8 @@ const executionRunSummarySchema = z.object({
       text: z.string().min(1),
       replies: z.array(z.enum(RUN_REPLY_KINDS)).min(1),
       number: z.number().int().positive(),
+      runId: z.string().min(1),
+      version: z.string().min(1).optional(),
     })
     .optional(),
   failureReason: z.string().optional(),

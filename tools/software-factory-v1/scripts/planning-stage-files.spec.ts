@@ -118,7 +118,7 @@ describe('the templates of the planning files', () => {
   it('show a GitHub issue that the factory accepts', () => {
     const issue = acceptedIssue({
       deliverableCode: 'D1.1',
-      milestoneLine: '**Milestone:** <copied exactly from the end of the prompt>',
+      milestoneLine: '**Milestone:** M1 (D1.1)',
       answer: firstTemplateIn('task-creation.md'),
     })
 

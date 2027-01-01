@@ -24,6 +24,7 @@ export { InvalidRunIdError, RunId } from './published-language/run-id'
 export {
   RUN_WORKS,
   type RunReply,
+  type RunReplyRequest,
   type RunRequest,
   type RunWork,
 } from './published-language/run-request'

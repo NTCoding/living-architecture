@@ -2,6 +2,7 @@ import { PlanFiles } from '@software-factory/issue-tracking-domain-model'
 import type { GitHubCliFilesClient } from '../../../../infra/external-clients/github-cli/github-cli-files-client'
 import { findPlanPullRequest, planBranchPrefixOf } from './plan-branches'
 import type { PlanDirectory } from './plan-directory'
+import { listPlanFileIds } from './plan-files-on-github'
 import { withIssueTracker } from './plan-tracker-unavailable'
 
 /** @riviere-role data-access-error */
@@ -40,15 +41,14 @@ export class PlanPullRequestStorage {
   }
 
   private async putInPullRequest(epicSlug: string): Promise<void> {
-    const files = await this.plans.readPlan(epicSlug)
+    const { directories, files } = await this.plans.readPlan(epicSlug)
     const current = PlanFiles.fromIds(new Map(files.map((file) => [file.path, file.id])))
     if (!current.hasDocuments()) {
       throw new PlanWithoutDocumentsError(epicSlug)
     }
-    const directory = this.plans.repositoryPathOfPlan(epicSlug)
     const pullRequest = await findPlanPullRequest(this.github, epicSlug)
     const { written, removed } = current.changesSince(
-      PlanFiles.fromIds(await this.github.listFileIds({ directory, commit: pullRequest?.head })),
+      PlanFiles.fromIds(await listPlanFileIds(this.github, directories, pullRequest?.head)),
     )
     if (written.length + removed.length === 0) {
       return
@@ -61,14 +61,14 @@ export class PlanPullRequestStorage {
       headline,
       written: files
         .filter((file) => written.includes(file.path))
-        .map((file) => ({ path: `${directory}/${file.path}`, contents: file.contents })),
-      removed: removed.map((filePath) => `${directory}/${filePath}`),
+        .map((file) => ({ path: file.path, contents: file.contents })),
+      removed,
     })
     if (pullRequest === undefined) {
       await this.github.createPullRequest({
         branch,
         title: headline,
-        body: bodyFor(epicSlug, directory),
+        body: bodyFor(epicSlug, directories),
       })
     }
   }
@@ -84,10 +84,10 @@ export class PlanPullRequestStorage {
   }
 }
 
-function bodyFor(epicSlug: string, directory: string): string {
+function bodyFor(epicSlug: string, directories: readonly string[]): string {
   return [
     `This is the plan of the epic "${epicSlug}" as it is in the factory.`,
     'The agents that build its tickets read the plan on the main branch.',
-    `After the merge, \`git pull\` can refuse because the factory already has these files. Run \`git add ${directory}\` first and pull again.`,
+    `After the merge, \`git pull\` can refuse because the factory already has these files. Run \`git add ${directories.join(' ')}\` first and pull again.`,
   ].join('\n\n')
 }

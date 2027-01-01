@@ -81,16 +81,15 @@ Use your judgement for these.
 
 ## The issue
 
-The factory checks the header and the order of the headings. It refuses an issue that misses one of them.
+The factory checks the header and the order of the headings. It refuses an issue that misses one of them. It writes the line with the milestone above the header itself, so leave that line out.
 
 ````markdown
 # <the title>
 
-**Milestone:** <copied exactly from the end of the prompt>
 **PRD:** <file path and sections>
 **Architecture:** <file path and sections>
 **Dogfooding:** <file path and sections, for a dogfooding deliverable>
-**Delivery plan:** <file path and the code of the deliverable>
+**Delivery plan:** <file path>, <the code of the deliverable, such as D1.1>
 
 ## Problem
 
@@ -313,7 +312,7 @@ The sources are the non-goals of the PRD and the exclusions of the deliverable. 
 
 The source is `docs/architecture/domain-terminology/contextive/definitions.glossary.yml`, along with the terminology section of the PRD. Begin with a line about which of them you used.
 
-- Copy every term that the source defines and that appears in the issue.
+- Copy every term that the source defines and that the prose of the issue uses. Ignore the words in code samples.
 - Copy the definition word for word.
 - Never write a definition of your own. When the issue needs a term that isn't defined anywhere, block it.
 
@@ -342,7 +341,7 @@ Block the issue in any of these cases:
 
 Correct the issue until all of these are true:
 
-- The header has every line. The milestone line is an exact copy.
+- The header has every line. The line with the delivery plan contains the code of the deliverable.
 - Every mandatory heading is there in the right order.
 - The problem describes the user's difficulty and its consequence. It doesn't mention the plan.
 - The solution begins with the purpose and explains why it matters.
@@ -352,7 +351,7 @@ Correct the issue until all of these are true:
 - An issue that replaces something describes both sides.
 - Every rule from the repository has its source.
 - Every verification step has a command or an action, along with the expected result.
-- Every glossary term in the text is under `## Glossary`.
+- Every glossary term in the prose is under `## Glossary`.
 
 ## After your answer
 

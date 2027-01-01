@@ -16,15 +16,24 @@ const RUN = {
 
 function storageWith(recording: {
   readonly runs: readonly RunSeed[]
+  readonly isWorkedOn?: (number: number) => boolean
 }): MastraSqliteTelemetryStorageClient {
   const sandbox = new SandboxDatabase()
   sandbox.seed(recording.runs, [], [])
-  return new MastraSqliteTelemetryStorageClient(sandbox.client, () => new Date(RUN.updatedAt))
+  return new MastraSqliteTelemetryStorageClient(
+    sandbox.client,
+    recording.isWorkedOn ?? (() => true),
+  )
 }
 
 describe('MastraSqliteTelemetryStorageClient', () => {
   describe('listRunSummaries when a run needs a person', () => {
-    const PLAN_WAIT = { kind: 'plan', text: '# Plan', replies: ['approve', 'change'] }
+    const PLAN_WAIT = {
+      kind: 'plan',
+      text: '# Plan',
+      replies: ['approve', 'change'],
+      version: '07b24d77',
+    }
 
     it('contains the plan that a suspended run waits for', async () => {
       const storage = storageWith({
@@ -46,7 +55,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
 
       const [summary] = await storage.listRunSummaries()
 
-      expect(summary?.waitsFor).toStrictEqual({ ...PLAN_WAIT, number: 501 })
+      expect(summary?.waitsFor).toStrictEqual({ ...PLAN_WAIT, number: 501, runId: RUN.runId })
     })
 
     it('contains no wait when an older factory suspended the run', async () => {
@@ -163,7 +172,13 @@ describe('MastraSqliteTelemetryStorageClient', () => {
         runId: 'issue-501-35',
         status: 'suspended',
         boardColumn: 'ai-review',
-        waitsFor: { kind: 'responses', text: 'Rename it.', replies: ['approve'], number: 579 },
+        waitsFor: {
+          kind: 'responses',
+          text: 'Rename it.',
+          replies: ['approve'],
+          number: 579,
+          runId: 'pull-request-579-2',
+        },
         updatedAt: '2026-10-26T22:05:00.000Z',
       })
     })
@@ -190,7 +205,21 @@ describe('MastraSqliteTelemetryStorageClient', () => {
 
       expect(summary).toMatchObject({
         status: 'suspended',
-        waitsFor: { kind: 'question', text: 'Which name?', replies: ['answer'], number: 501 },
+        waitsFor: { kind: 'question', number: 501, runId: 'issue-501-35' },
+      })
+    })
+
+    it('can continue a later run on the pull request when its process is gone', async () => {
+      const storage = storageWith({
+        runs: [BUILT, laterRun('review-pull-request', 1, 'running')],
+        isWorkedOn: (number) => number !== 579,
+      })
+
+      const [summary] = await storage.listRunSummaries()
+
+      expect(summary).toMatchObject({
+        status: 'suspended',
+        waitsFor: { kind: 'stopped', number: 579, runId: 'pull-request-579-1' },
       })
     })
 

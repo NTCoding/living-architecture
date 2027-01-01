@@ -1,6 +1,6 @@
 import type {
   ExecutionRunSummary,
-  RunReply,
+  RunReplyRequest,
   RunRequest,
 } from '@software-factory/execution-telemetry-published-language'
 import {
@@ -219,8 +219,8 @@ export class HttpSseFactoryClient implements FactoryClient {
     return startedRunSchema.parse(await this.sendRunCommand('/api/runs', request))
   }
 
-  async replyToRun(number: number, reply: RunReply): Promise<void> {
-    await this.sendRunCommand('/api/runs/replies', { number, reply })
+  async replyToRun(request: RunReplyRequest): Promise<void> {
+    await this.sendRunCommand('/api/runs/replies', request)
   }
 
   async createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot> {

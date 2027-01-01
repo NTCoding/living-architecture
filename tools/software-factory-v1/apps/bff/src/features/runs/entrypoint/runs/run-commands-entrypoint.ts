@@ -1,7 +1,7 @@
 import {
   RUN_WORKS,
   THINKING_LEVELS,
-  type RunReply,
+  type RunReplyRequest,
   type RunRequest,
 } from '@software-factory/execution-telemetry-published-language'
 import type { Context } from 'hono'
@@ -22,8 +22,7 @@ export interface RunCommandsEntrypointInput {
     readonly notice?: string | undefined
   }>
   readonly replyToRun: (
-    number: number,
-    reply: RunReply,
+    request: RunReplyRequest,
   ) => Promise<{ readonly refusal?: string | undefined }>
   readonly readOnly: boolean
 }
@@ -46,8 +45,12 @@ const runRequestSchema: z.ZodType<RunRequest> = z.object({
   approvals: z.boolean(),
 })
 
-const replySchema: z.ZodType<{ readonly number: number; readonly reply: RunReply }> = z.object({
-  number: numberSchema,
+const replySchema: z.ZodType<RunReplyRequest> = z.object({
+  seen: z.object({
+    number: numberSchema,
+    runId: z.string().min(1),
+    version: z.string().min(1).optional(),
+  }),
   reply: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('approve') }),
     z.object({ kind: z.literal('change'), text: textSchema }),
@@ -87,12 +90,12 @@ export function createReplyToRunEntrypoint(
     if (input.readOnly) {
       return readOnlyResponse(context)
     }
-    const body = await readValidatedBody(context, replySchema)
-    if (!body.valid) {
-      return body.response
+    const request = await readValidatedBody(context, replySchema)
+    if (!request.valid) {
+      return request.response
     }
     try {
-      const { refusal } = await input.replyToRun(body.value.number, body.value.reply)
+      const { refusal } = await input.replyToRun(request.value)
       return refusal === undefined ? okResponse(context, {}) : conflictResponse(context, refusal)
     } catch (error) {
       return unexpectedErrorResponse(context, error)

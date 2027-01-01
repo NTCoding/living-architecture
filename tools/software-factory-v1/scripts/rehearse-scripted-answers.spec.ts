@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { issueBriefing } from './__fixtures__/issue-briefing'
-import { acceptedIssue } from './issue-acceptance'
-import { issuePrompt, milestoneLineOf } from './issue-prompt'
+import { acceptedIssue, milestoneLineOf } from './issue-acceptance'
+import { issuePrompt } from './issue-prompt'
 import { issueFor } from './rehearse-scripted-answers'
 
 describe('issueFor', () => {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -71,12 +72,18 @@ export async function runStandInFactory(
       approve: { type: 'boolean', default: false },
       changes: { type: 'string' },
       answer: { type: 'string' },
+      'seen-run': { type: 'string' },
+      'seen-version': { type: 'string' },
     },
   })
   const [command, typedNumber] = positionals
   const number = Number(typedNumber)
   if (command === 'resume') {
-    return resume(options, number, { approve: values.approve, changes: values.changes })
+    return resume(options, number, {
+      changes: values.changes,
+      seenRun: values['seen-run'],
+      seenVersion: values['seen-version'],
+    })
   }
   if (
     command !== 'start-implementation' &&
@@ -141,13 +148,27 @@ async function start(
 async function resume(
   options: StandInFactoryOptions,
   number: number,
-  reply: { readonly approve: boolean; readonly changes: string | undefined },
+  reply: {
+    readonly changes: string | undefined
+    readonly seenRun: string | undefined
+    readonly seenVersion: string | undefined
+  },
 ): Promise<ExitCode> {
   const run = savedRunsOf(options.databasePath, number).findLast(
     (run) => run.status === 'suspended',
   )
   if (run === undefined) {
     throw new StandInFactoryError(`Nothing waits for you on ${String(number)}.`)
+  }
+  if (reply.seenRun !== undefined && reply.seenRun !== run.runId) {
+    throw new StandInFactoryError(
+      `The newest run for ${String(number)} is ${run.runId} now. Look at it before you reply.`,
+    )
+  }
+  if (reply.seenVersion !== undefined && reply.seenVersion !== run.waitVersion) {
+    throw new StandInFactoryError(
+      `The run ${run.runId} waits for something else now. Look at it before you reply.`,
+    )
   }
   options.print(`The run ${run.runId} continues.`)
   const waitedForPlan = run.workflow === 'start-implementation'
@@ -233,7 +254,11 @@ function waitForPerson(
         ...run.steps,
         {
           ...openStep(stepName),
-          suspendPayload: { ...wait, replies: ['approve', 'change'] },
+          suspendPayload: {
+            ...wait,
+            replies: ['approve', 'change'],
+            version: createHash('sha256').update(wait.text).digest('hex').slice(0, 8),
+          },
         },
       ],
     },

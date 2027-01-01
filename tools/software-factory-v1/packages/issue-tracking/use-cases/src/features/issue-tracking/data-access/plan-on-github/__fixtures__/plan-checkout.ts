@@ -15,6 +15,7 @@ import {
 } from '../../../../../node'
 
 const PLANS_PATH = 'planning/PRDs'
+const IDEAS_PATH = 'project-memory/ideas'
 const FIRST_STORED_AT = Date.parse('2026-12-31T10:15:30.000Z')
 
 export const EPIC_SLUG = 'invoice-export'
@@ -46,6 +47,12 @@ export class PlanCheckout {
 
   write(fileName: string, contents: string): void {
     const filePath = path.join(this.plansDirectory(), EPIC_SLUG, fileName)
+    mkdirSync(path.dirname(filePath), { recursive: true })
+    writeFileSync(filePath, contents)
+  }
+
+  writeIdea(slug: string, contents: string): void {
+    const filePath = path.join(this.root, IDEAS_PATH, slug, 'idea.md')
     mkdirSync(path.dirname(filePath), { recursive: true })
     writeFileSync(filePath, contents)
   }

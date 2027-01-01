@@ -1,6 +1,6 @@
 import type {
   ExecutionRunSummary,
-  RunReply,
+  RunReplyRequest,
   RunRequest,
   RunSpansAndTokens,
   RunToolCalls,
@@ -136,7 +136,7 @@ export interface FactoryClient {
   getRunToolCalls(runId: string): Promise<RunToolCalls | null>
   getRunTranscripts(runId: string, agentId?: string): Promise<RunTranscripts | null>
   startRun(request: RunRequest): Promise<FactoryStartedRun>
-  replyToRun(number: number, reply: RunReply): Promise<void>
+  replyToRun(request: RunReplyRequest): Promise<void>
   createEpic(payload: FactoryCreateEpicPayload): Promise<EpicSnapshot>
   writeDocument(payload: FactoryWriteDocumentPayload): Promise<FactoryDocumentWriteOutcome>
   transitionEpicStage(payload: FactoryTransitionStagePayload): Promise<EpicSnapshot>

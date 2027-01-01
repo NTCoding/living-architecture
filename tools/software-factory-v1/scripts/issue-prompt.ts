@@ -3,15 +3,6 @@ import { approvedDocumentLines, rulesLines } from './planning-prompt-lines'
 import type { IssueBriefing } from './stage-writing'
 
 /**
- * The line that says which deliverable an issue is for. The factory looks for it before it opens an
- * issue, so an answer handed in twice opens one issue.
- * @riviere-role main
- */
-export function milestoneLineOf(briefing: IssueBriefing): string {
-  return `**Milestone:** ${briefing.planTitle} — ${briefing.deliverable.milestoneCode} (${briefing.deliverable.code})`
-}
-
-/**
  * What the agent writes one deliverable's issue from: the rules for an issue, every approved document
  * whole, and the deliverable.
  * @riviere-role main
@@ -38,9 +29,9 @@ export function issuePrompt(briefing: IssueBriefing): string {
     '',
     '# <the title of the issue>',
     '',
-    milestoneLineOf(briefing),
-    '',
     '<the rest of the issue, as the rules say>',
+    '',
+    'The issue is opened as soon as you hand it in, on GitHub for a real epic and in a file for a sandbox. The person agreed to that when they approved the delivery plan. The factory adds the line with the milestone above your text.',
     '',
     'When the rules say that you have to block the issue, answer with this instead. The person reads it as your comment on the delivery plan:',
     '',

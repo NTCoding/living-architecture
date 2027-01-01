@@ -17,8 +17,7 @@ import type {
   EpicWorkspaceQueryModel,
   RecordDeliverableIssue,
 } from '@software-factory/planning-use-cases'
-import { acceptedIssue } from './issue-acceptance'
-import { milestoneLineOf } from './issue-prompt'
+import { acceptedIssue, milestoneLineOf } from './issue-acceptance'
 import type { PlanningPath } from './planning-paths'
 import { approvedArtefactsBefore } from './stage-approved-artefacts'
 import { issueRulesOf } from './stage-instructions'

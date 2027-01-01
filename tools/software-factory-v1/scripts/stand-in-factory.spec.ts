@@ -28,7 +28,7 @@ async function standInFactory(): Promise<StandInFactoryUnderTest> {
   const printed: string[] = []
   const telemetry = new MastraSqliteTelemetryStorageClient(
     new MastraSqliteClient(telemetryDatabasePath),
-    () => new Date(),
+    () => true,
   )
   return {
     printed,
@@ -54,7 +54,7 @@ describe('runStandInFactory', () => {
     expect(factory.printed[0]).toBe('The run issue-511 has started.')
     expect(await factory.runOf(511)).toMatchObject({
       status: 'suspended',
-      waitsFor: { kind: 'plan', replies: ['approve', 'change'], number: 511 },
+      waitsFor: { kind: 'plan', replies: ['approve', 'change'], number: 511, runId: 'issue-511' },
       settings: { model: 'demo/model', observerModel: 'demo/observer', thinking: 'low' },
     })
   })
@@ -81,6 +81,40 @@ describe('runStandInFactory', () => {
     await factory.run('resume', '511', '--changes=Use SHA-256.')
 
     expect((await factory.runOf(511))?.waitsFor?.text).toContain('Use SHA-256.')
+  })
+
+  it('accepts a reply to the plan that the person saw', async () => {
+    const factory = await standInFactory()
+    await factory.run('start-implementation', '511', ...SETTINGS)
+    const version = (await factory.runOf(511))?.waitsFor?.version
+
+    expect(
+      await factory.run(
+        'resume',
+        '511',
+        '--approve',
+        '--seen-run=issue-511',
+        `--seen-version=${String(version)}`,
+      ),
+    ).toBe(0)
+  })
+
+  it.each([
+    {
+      seen: '--seen-run=issue-511-0',
+      refusal: 'The newest run for 511 is issue-511 now. Look at it before you reply.',
+    },
+    {
+      seen: '--seen-version=older',
+      refusal: 'The run issue-511 waits for something else now. Look at it before you reply.',
+    },
+  ])('refuses a reply that was written after $seen', async ({ seen, refusal }) => {
+    const factory = await standInFactory()
+    await factory.run('start-implementation', '511', ...SETTINGS)
+
+    await expect(factory.run('resume', '511', '--approve', seen)).rejects.toThrow(
+      new StandInFactoryError(refusal),
+    )
   })
 
   it('builds straight through without approvals', async () => {

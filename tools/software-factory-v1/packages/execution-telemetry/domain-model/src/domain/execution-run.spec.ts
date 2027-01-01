@@ -5,6 +5,8 @@ import { RecordedWorkflowStep } from './recorded-workflow-step'
 
 const LAST_ACTIVE_AT = '2026-10-26T20:00:00.000Z'
 
+const NEWEST_RUN = { runId: 'issue-501-35', number: 501, hasProcess: true }
+
 type Recording = Parameters<typeof ExecutionRun.fromRecording>[0]
 
 function endedStep(workflowStepName: string, minutes = 1): RecordedWorkflowStep {
@@ -31,7 +33,7 @@ function runWith(recording: Partial<Recording>): ExecutionRun {
     issueNumber: 501,
     status: 'running',
     updatedAt: LAST_ACTIVE_AT,
-    readAt: LAST_ACTIVE_AT,
+    newestRun: NEWEST_RUN,
     recordedSteps: [endedStep('load-issue')],
     reviews: [],
     ...recording,
@@ -51,17 +53,16 @@ describe('ExecutionRun', () => {
       },
     )
 
-    it.each([
-      { readAt: '2026-10-26T21:30:00.000Z', status: 'running' },
-      { readAt: '2026-10-26T21:30:01.000Z', status: 'failed' },
-    ])('is $status at $readAt when the last activity was at 20:00', ({ readAt, status }) => {
-      expect(runWith({ readAt }).status()).toBe(status)
+    it('is suspended when the process of a running run is gone', () => {
+      expect(runWith({ newestRun: { ...NEWEST_RUN, hasProcess: false } }).status()).toBe(
+        'suspended',
+      )
     })
 
-    it('stays suspended however long the person needs', () => {
-      const run = runWith({ status: 'suspended', readAt: '2026-11-26T20:00:00.000Z' })
+    it.each(['completed', 'failed'] as const)('stays %s without a process', (status) => {
+      const run = runWith({ status, newestRun: { ...NEWEST_RUN, hasProcess: false } })
 
-      expect(run.status()).toBe('suspended')
+      expect(run.status()).toBe(status)
     })
   })
 
@@ -207,6 +208,7 @@ describe('ExecutionRun', () => {
         text: 'Which port?',
         replies: ['answer'],
         number: 501,
+        runId: 'issue-501-35',
       } as const
       const settings = { model: 'a/b', observerModel: 'c/d', thinking: 'low' } as const
       const pullRequest = { number: 579, url: 'https://github.com/o/r/pull/579' }
@@ -219,12 +221,22 @@ describe('ExecutionRun', () => {
     it.each([
       { recording: { failureReason: 'No access.' }, reason: 'No access.' },
       { recording: {}, reason: 'The run failed without a reason.' },
-      {
-        recording: { status: 'running', readAt: '2026-10-27T20:00:00.000Z' },
-        reason: 'The run stopped without a result. It recorded nothing for more than 90 minutes.',
-      },
     ] as const)('contains the failure reason "$reason"', ({ recording, reason }) => {
       expect(runWith({ status: 'failed', ...recording }).toSummary().failureReason).toBe(reason)
+    })
+
+    it('waits for the person to continue a run whose process is gone', () => {
+      const newestRun = { runId: 'pull-request-579-2', number: 579, hasProcess: false }
+
+      expect(runWith({ newestRun }).toSummary()).toMatchObject({
+        status: 'suspended',
+        waitsFor: {
+          kind: 'stopped',
+          replies: ['continue'],
+          number: 579,
+          runId: 'pull-request-579-2',
+        },
+      })
     })
 
     it('contains no failure reason while the run has not failed', () => {

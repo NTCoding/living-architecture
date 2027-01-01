@@ -2,7 +2,6 @@ import { ISSUE_HEADINGS } from './issue-acceptance'
 
 const STAGE_OPENING = /^You are the planning agent for one epic, and the epic has reached (.+)\.$/mu
 const DELIVERABLE_HEADING = /^#### (D\d+\.\d+): (.+)$/mu
-const MILESTONE_LINE = /^\*\*Milestone:\*\* .+$/mu
 const THREAD_HEADING = /^### (T-\d+), on the ([\w-]+) document, quoted under /gmu
 
 /**
@@ -193,14 +192,12 @@ export class IssuePromptWithoutDeliverable extends Error {
 export function issueFor(prompt: string): string {
   const [ruled, deliverable] = prompt.split('The deliverable this issue is for,')
   const heading = DELIVERABLE_HEADING.exec(String(deliverable))
-  const milestoneLine = MILESTONE_LINE.exec(String(deliverable))
-  if (ruled === undefined || heading === null || milestoneLine === null) {
+  if (ruled === undefined || heading === null) {
     throw new IssuePromptWithoutDeliverable(prompt)
   }
   return [
     `# ${String(heading[2])}`,
     '',
-    milestoneLine[0],
     '**PRD:** `prd.md`',
     '**Architecture:** `architecture.md`',
     `**Delivery plan:** \`delivery.md\` ${String(heading[1])}`,

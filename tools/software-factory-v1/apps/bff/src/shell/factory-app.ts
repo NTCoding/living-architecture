@@ -39,6 +39,7 @@ import { RecordedRunLoader } from '@software-factory/execution-telemetry-use-cas
 import {
   MastraSqliteClient,
   MastraSqliteTelemetryStorageClient,
+  SqliteFileLocks,
 } from '@software-factory/execution-telemetry-use-cases/node'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { createAcknowledgeAgentEditEntrypoint } from '../features/agent-edits/entrypoint/agent-edits/entrypoint'
@@ -123,15 +124,20 @@ export function createFactoryApp(options: FactoryServerOptions): RunningFactory 
   const listEpics = new ListEpics(epicListLoader)
   const { issueTracker, closeMilestone, assignIssueToMe, plansOnGitHub, githubCli } =
     composeIssueTracker(options)
+  const runLocks =
+    options.runLocksDirectory === undefined
+      ? undefined
+      : new SqliteFileLocks(options.runLocksDirectory)
   const telemetry = new RecordedRunLoader(
     new MastraSqliteTelemetryStorageClient(
       new MastraSqliteClient(options.telemetryDatabasePath),
-      () => new Date(),
+      (number) => runLocks?.isTaken(String(number)) ?? true,
     ),
   )
   const watcher = new NodeFsWatcher({
     directoryPath: options.artifactsDirectory,
     polledFilePaths: [options.telemetryDatabasePath, `${options.telemetryDatabasePath}-wal`],
+    readPolledState: () => (runLocks?.listTaken() ?? []).join(),
   })
   const boards = {
     listEpics,

@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commentOnDeliverable, issueBriefing } from './__fixtures__/issue-briefing'
-import { issuePrompt, milestoneLineOf } from './issue-prompt'
-
-describe('milestoneLineOf', () => {
-  it('has the title of the plan, the milestone and the deliverable', () => {
-    expect(milestoneLineOf(issueBriefing())).toBe(
-      '**Milestone:** Delivery Plan: Role Cache — M1 (D1.1)',
-    )
-  })
-})
+import { issuePrompt } from './issue-prompt'
 
 describe('issuePrompt', () => {
   it.each([
@@ -19,7 +11,7 @@ describe('issuePrompt', () => {
       text: '<document type="prd" file="planning/role-cache/PRD.md">',
     },
     { part: 'the last line of a long document', text: 'The last line.' },
-    { part: 'the milestone line', text: milestoneLineOf(issueBriefing()) },
+    { part: 'where the issue is opened', text: 'on GitHub for a real epic and in a file' },
   ])('has $part', ({ text }) => {
     expect(issuePrompt(issueBriefing())).toContain(text)
   })

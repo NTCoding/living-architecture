@@ -53,6 +53,8 @@ describe('parseExecutionRunSummary', () => {
       text: '# Plan',
       replies: ['approve', 'change'],
       number: 409,
+      runId: 'issue-409-1',
+      version: '07b24d77',
     } as const
     const parsed = parseExecutionRunSummary({
       runId: 'issue-409-1',

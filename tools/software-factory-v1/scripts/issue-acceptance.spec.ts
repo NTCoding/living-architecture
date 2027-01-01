@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { issueBriefing } from './__fixtures__/issue-briefing'
-import { acceptedIssue, ISSUE_HEADINGS, UnacceptableDeliverableIssue } from './issue-acceptance'
-import { milestoneLineOf } from './issue-prompt'
+import {
+  acceptedIssue,
+  ISSUE_HEADINGS,
+  milestoneLineOf,
+  UnacceptableDeliverableIssue,
+} from './issue-acceptance'
 import { scriptedIssue } from './scripted-issue'
 
 const ISSUE = scriptedIssue(issueBriefing())
@@ -14,13 +18,29 @@ function accept(answer: string) {
   })
 }
 
+describe('milestoneLineOf', () => {
+  it('has the title of the plan, the milestone and the deliverable', () => {
+    expect(milestoneLineOf(issueBriefing())).toBe(
+      '**Milestone:** Delivery Plan: Role Cache — M1 (D1.1)',
+    )
+  })
+})
+
 describe('acceptedIssue', () => {
   it('returns the first line as the title of the issue', () => {
     expect(accept(ISSUE).title).toBe('Build the store')
   })
 
-  it('returns everything under the title as the body', () => {
-    expect(accept(ISSUE).body).toBe(ISSUE.split('\n').slice(1).join('\n').trim())
+  it('puts the milestone line above everything that is under the title', () => {
+    const written = ISSUE.split('\n').slice(1).join('\n').trim()
+
+    expect(accept(ISSUE).body).toBe(`${milestoneLineOf(issueBriefing())}\n${written}`)
+  })
+
+  it('replaces a milestone line that the agent wrote', () => {
+    const answer = ISSUE.replace('**PRD:**', '**Milestone:** Role Cache. M1 (D1.1)\n**PRD:**')
+
+    expect(accept(answer)).toStrictEqual(accept(ISSUE))
   })
 
   it.each(ISSUE_HEADINGS)('refuses an issue without “%s”', (heading) => {
@@ -40,9 +60,9 @@ describe('acceptedIssue', () => {
       reason: 'its first line has to be the issue title',
     },
     {
-      why: 'the milestone line is for another deliverable',
-      answer: ISSUE.replace('(D1.1)', '(D1.2)'),
-      reason: 'the first line under the title has to be exactly',
+      why: 'it is for another deliverable',
+      answer: ISSUE.replace(/^(\*\*Delivery plan:\*\*.*)D1\.1$/mu, '$1D1.2'),
+      reason: 'the line "**Delivery plan:**" has to contain D1.1.',
     },
     {
       why: 'the PRD line is missing',

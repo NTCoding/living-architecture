@@ -105,6 +105,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         text: 'Should the snapshot schema change in place, or should a migration keep the old checkpoints readable?',
         replies: ['answer'],
         number: 411,
+        runId: 'run-411',
       },
       steps: [
         {
