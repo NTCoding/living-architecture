@@ -262,12 +262,19 @@ describe('riviere query entry-points', () => {
     })
 
     it('prints the same success JSON as before when --json is provided', async () => {
+      const entryPoints = exampleGraph.components.filter(
+        (component) => component.type !== 'UseCase',
+      )
       await createGraph(ctx.testDir, exampleGraph)
 
       await createProgram().parseAsync(['node', 'riviere', 'query', 'entry-points', '--json'])
 
       expect(ctx.consoleOutput).toStrictEqual([
-        '{"success":true,"data":{"entryPoints":[{"id":"ui:checkout:ui:place-order-form","type":"UI","name":"Place Order Form","domain":"ui","module":"checkout","sourceLocation":{"repository":"https://github.com/org/repo","filePath":"src/orders/handler.ts"},"route":"/checkout"},{"id":"orders:checkout:api:cancel-order","type":"API","name":"POST /orders/:id/cancel","domain":"orders","module":"checkout","sourceLocation":{"repository":"https://github.com/org/repo","filePath":"src/orders/handler.ts"},"apiType":"REST","httpMethod":"POST","path":"/orders/:id/cancel"},{"id":"shipping:tracking:custom:update-tracking-cron","type":"Custom","name":"Update Tracking Cron","domain":"shipping","module":"tracking","sourceLocation":{"repository":"https://github.com/org/repo","filePath":"src/orders/handler.ts"},"customTypeName":"cronJob"}]},"warnings":[]}',
+        JSON.stringify({
+          success: true,
+          data: { entryPoints },
+          warnings: [],
+        }),
       ])
     })
 
