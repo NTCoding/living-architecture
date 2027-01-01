@@ -33,6 +33,48 @@ const exampleGraph = {
   links: [],
 }
 
+const unorderedDomainsGraph = {
+  version: '1.0',
+  metadata: {
+    sources: [{ repository: 'https://github.com/org/repo' }],
+    domains: {
+      payments: {
+        description: 'Payment processing',
+        systemType: 'bff',
+      },
+      orders: {
+        description: 'Order management',
+        systemType: 'domain',
+      },
+    },
+  },
+  components: [
+    {
+      id: 'orders:checkout:api:place-order',
+      type: 'API',
+      name: 'place-order',
+      domain: 'orders',
+      module: 'checkout',
+      sourceLocation,
+      apiType: 'REST',
+      httpMethod: 'POST',
+      path: '/orders',
+    },
+    {
+      id: 'payments:billing:api:process-payment',
+      type: 'API',
+      name: 'process-payment',
+      domain: 'payments',
+      module: 'billing',
+      sourceLocation,
+      apiType: 'REST',
+      httpMethod: 'POST',
+      path: '/payments',
+    },
+  ],
+  links: [],
+}
+
 interface ComponentCounts {
   UI: number
   API: number
@@ -154,51 +196,20 @@ describe('riviere query domains', () => {
     })
 
     it('returns all domains from graph metadata in graph order', async () => {
-      await createGraph(ctx.testDir, {
-        version: '1.0',
-        metadata: {
-          sources: [{ repository: 'https://github.com/org/repo' }],
-          domains: {
-            orders: {
-              description: 'Order management',
-              systemType: 'domain',
-            },
-            payments: {
-              description: 'Payment processing',
-              systemType: 'bff',
-            },
-          },
-        },
-        components: [
-          {
-            id: 'orders:checkout:api:place-order',
-            type: 'API',
-            name: 'place-order',
-            domain: 'orders',
-            module: 'checkout',
-            sourceLocation,
-            apiType: 'REST',
-            httpMethod: 'POST',
-            path: '/orders',
-          },
-          {
-            id: 'payments:billing:api:process-payment',
-            type: 'API',
-            name: 'process-payment',
-            domain: 'payments',
-            module: 'billing',
-            sourceLocation,
-            apiType: 'REST',
-            httpMethod: 'POST',
-            path: '/payments',
-          },
-        ],
-        links: [],
-      })
+      await createGraph(ctx.testDir, unorderedDomainsGraph)
 
       await createProgram().parseAsync(['node', 'riviere', 'query', 'domains', '--json'])
       const output = parseOutput(ctx.consoleOutput)
-      expect(output.data.domains.map((domain) => domain.name)).toStrictEqual(['orders', 'payments'])
+      expect(output.data.domains.map((domain) => domain.name)).toStrictEqual(['payments', 'orders'])
+    })
+
+    it('prints domains in graph order when --json is not provided', async () => {
+      await createGraph(ctx.testDir, unorderedDomainsGraph)
+      await createProgram().parseAsync(['node', 'riviere', 'query', 'domains'])
+
+      expect(ctx.consoleOutput).toStrictEqual([
+        '2 domains\n\npayments  1 component\norders    1 component',
+      ])
     })
 
     it('prints the number of domains in the graph when --json is not provided', async () => {
