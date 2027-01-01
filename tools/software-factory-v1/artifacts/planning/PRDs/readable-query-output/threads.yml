@@ -1,0 +1,383 @@
+threads:
+  - id: T-01
+    epicSlug: readable-query-output
+    docType: problem-definition
+    anchor:
+      quote: somebody requires to know whether their configuration found
+      prefix: " That's the moment when "
+      suffix: " all the domains or entr"
+      headingPath: Where and when the problem occurs
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-2-2026-12-31T23:30:51.214Z
+    messages:
+      - id: m-2026-12-31T23:30:40.282Z-1
+        author: human
+        body: This reads oddly. Write "when somebody needs to know".
+        createdAt: 2026-12-31T23:30:40.282Z
+      - id: m-2-2026-12-31T23:30:51.214Z
+        author: agent
+        body: I've changed it to "when somebody needs to know". That was the only sentence in the document with this wording.
+        createdAt: 2026-12-31T23:30:51.214Z
+    createdAt: 2026-12-31T23:30:40.282Z
+    updatedAt: 2026-12-31T23:31:47.917Z
+  - id: T-02
+    epicSlug: readable-query-output
+    docType: problem-definition
+    anchor:
+      quote: What should somebody be able to conclude when a graph really doesn't contain any domains or entry points?
+      prefix: "l. Open questions "
+      suffix: " Today, that looks the s"
+      headingPath: Open questions
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-2026-12-31T23:31:03.488Z-2
+    messages:
+      - id: m-2026-12-31T23:31:03.488Z-2
+        author: human
+        body: The command should say it in a sentence, for example "No domains found." Move this into the document as a requirement, so it's no longer an open question.
+        createdAt: 2026-12-31T23:31:03.488Z
+      - id: m-2-2026-12-31T23:31:16.871Z
+        author: agent
+        body: I've moved it into the document as a requirement and removed the open question. It's now under "What happens today", beside the sentence that an empty graph looks the same as a full one. The exact words for each command belong in the PRD, so I'll use your "No domains found." as the example there.
+        createdAt: 2026-12-31T23:31:16.871Z
+    createdAt: 2026-12-31T23:31:03.488Z
+    updatedAt: 2026-12-31T23:32:00.769Z
+  - id: T-03
+    epicSlug: readable-query-output
+    docType: solution-exploration
+    anchor:
+      quote: What should a person see when the graph file is missing or can't be read?
+      prefix: " discovery questions "
+      suffix: " The proposal is a reada"
+      headingPath: Open discovery questions
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-4-2026-12-31T23:40:38.844Z
+    messages:
+      - id: m-2026-12-31T23:39:17.461Z-3
+        author: human
+        body: Leave that message as it is. It's not part of this epic. Remove the open question and add this to the no-gos.
+        createdAt: 2026-12-31T23:39:17.461Z
+      - id: m-2-2026-12-31T23:39:33.720Z
+        author: agent
+        body: |-
+          I've added it to the no-gos and removed the open question. The unhappy path now describes that the message stays as it is.
+
+          Is a readable version of that message “needed later” or “not needed”? If it's needed later, I'll put it in the idea about the other query commands, because they print the same message.
+        createdAt: 2026-12-31T23:39:33.720Z
+      - id: m-3-2026-12-31T23:40:19.167Z
+        author: human
+        body: Needed later. Put it in that idea.
+        createdAt: 2026-12-31T23:40:19.167Z
+      - id: m-4-2026-12-31T23:40:38.844Z
+        author: agent
+        body: It's in that idea now, as something that's needed later for every query command. I've added the path of the idea to the no-go.
+        createdAt: 2026-12-31T23:40:38.844Z
+    createdAt: 2026-12-31T23:39:17.461Z
+    updatedAt: 2026-12-31T23:40:58.140Z
+  - id: T-04
+    epicSlug: readable-query-output
+    docType: prd
+    anchor:
+      quote: start or end at the same position
+      prefix: "The values of a column "
+      suffix: " in every row. A coun"
+      headingPath: 5. Product requirements
+    anchorState: attached
+    status: resolved
+    lastReadMessageId: m-2-2027-01-01T00:27:53.607Z
+    messages:
+      - id: m-2027-01-01T00:27:30.619Z-4
+        author: human
+        body: "The architecture found an exception that I accept: a row with characters that a terminal shows wider than others, such as Japanese text or some emojis, can move the next column. Please add that exception to this requirement."
+        createdAt: 2027-01-01T00:27:30.619Z
+      - id: m-2-2027-01-01T00:27:53.607Z
+        author: agent
+        body: "I added the exception to this requirement, with your 2 examples. The architecture needs 3 changes after this: the section “Return to PRD” at the top goes, the first sentence of the feasibility check no longer mentions an exception and the product impact notes only say that nothing changes. Comment on that document when it's open again. Then I'll make those changes there."
+        createdAt: 2027-01-01T00:27:53.607Z
+    createdAt: 2027-01-01T00:27:30.619Z
+    updatedAt: 2027-01-01T00:29:29.058Z
+  - id: T-05
+    epicSlug: readable-query-output
+    docType: architecture
+    anchor:
+      quote: A requirement in the PRD is stricter than the product you chose.
+      prefix: "Return to PRD "
+      suffix: " Stage to return to: "
+      headingPath: Return to PRD
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-2-2027-01-01T00:30:35.706Z
+    messages:
+      - id: m-2027-01-01T00:30:15.384Z-5
+        author: human
+        body: I returned to the PRD and it now contains the exception. Please remove this section and bring section 5 up to date.
+        createdAt: 2027-01-01T00:30:15.384Z
+      - id: m-2-2027-01-01T00:30:35.706Z
+        author: agent
+        body: |-
+          I removed the section, and section 5 now only mentions that the architecture doesn't change the product. The feasibility check and the last risk no longer refer to an open exception either.
+
+          While I read the demo app, I found another sentence in the PRD that isn't correct. Success criteria 1 and 2 begin with “After an extraction of the demo app” and “After the same extraction”. The command `riviere extract` writes a list of components, whereas both query commands read a graph. I ran `riviere extract` on a small project and queried its output, which printed “Graph file contains invalid JSON”. The docs also describe that the graph is built in the steps after the extraction.
+
+          I'd return to PRD and begin the first criterion with “With the graph of the demo app, `riviere query domains` prints”. The second one would begin with “With the same graph”. If new users really run these commands before there is a graph, the readable list doesn't help them. They need the readable message about a missing graph file, which is planned for later. Which of the 2 is it?
+        createdAt: 2027-01-01T00:30:35.706Z
+    createdAt: 2027-01-01T00:30:15.384Z
+    updatedAt: 2027-01-01T00:31:13.470Z
+  - id: T-06
+    epicSlug: readable-query-output
+    docType: prd
+    anchor:
+      quote: After an extraction of the demo app
+      prefix: " check all of these: "
+      suffix: ", riviere query domains "
+      headingPath: 7. Success criteria
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-2-2027-01-01T00:32:22.383Z
+    messages:
+      - id: m-2027-01-01T00:32:01.689Z-6
+        author: human
+        body: You're right that a query needs a graph and not the result of an extraction. Please let success criteria 1 and 2 begin with the graph of the demo app, and correct every other sentence in this document that says the same.
+        createdAt: 2027-01-01T00:32:01.689Z
+      - id: m-2-2027-01-01T00:32:22.383Z
+        author: agent
+        body: |-
+          Success criteria 1 and 2 now begin with the graph of the demo app. I also corrected the problem summary and the first 2 use cases, because they described the list as the result of an extraction. The architecture doesn't need this change.
+
+          The problem definition and the solution exploration also mention “after an extraction”. I'd leave them as they are, because they use the word for the whole way from code to graph and nobody has to follow those sentences as a test.
+        createdAt: 2027-01-01T00:32:22.383Z
+    createdAt: 2027-01-01T00:32:01.689Z
+    updatedAt: 2027-01-01T00:33:01.127Z
+  - id: T-07
+    epicSlug: readable-query-output
+    docType: prd
+    anchor:
+      quote: When the graph doesn't contain any domains, the command only prints
+      prefix: "creen and in a file. "
+      suffix: ' "No domains found." Whe'
+      headingPath: 5. Product requirements
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-2-2027-01-01T00:40:22.559Z
+    messages:
+      - id: m-2027-01-01T00:40:09.792Z-7
+        author: human
+        body: You found out that a graph without domains isn't valid. Please use your sentence that only mentions the entry points, and correct the success criterion with the same mistake.
+        createdAt: 2027-01-01T00:40:09.792Z
+      - id: m-2-2027-01-01T00:40:22.559Z
+        author: agent
+        body: |-
+          The requirement and the success criterion now only mention the entry points. I added that a graph always contains at least 1 domain, which explains why the list of domains doesn't have such a sentence.
+
+          These later documents need the same change, so please comment on them when they're open again:
+
+          - Architecture, “Code shape”: the test of “the sentence for an empty graph” only belongs in the spec of the entry points.
+          - Dogfooding: number 4 in the first section and the test of “the sentence for a graph without domains”.
+          - Delivery planning: the section “Return to PRD” and the open blocker.
+        createdAt: 2027-01-01T00:40:22.559Z
+    createdAt: 2027-01-01T00:40:09.792Z
+    updatedAt: 2027-01-01T00:40:48.210Z
+  - id: T-08
+    epicSlug: readable-query-output
+    docType: delivery
+    anchor:
+      quote: The PRD requires something that can't happen.
+      prefix: "Return to PRD "
+      suffix: " Stage to return to: "
+      headingPath: Return to PRD
+    anchorState: detached
+    status: resolved
+    lastReadMessageId: m-2-2027-01-01T00:41:41.625Z
+    messages:
+      - id: m-2027-01-01T00:41:25.327Z-8
+        author: human
+        body: The PRD is corrected now. Please remove this section and the open blocker about it.
+        createdAt: 2027-01-01T00:41:25.327Z
+      - id: m-2-2027-01-01T00:41:41.625Z
+        author: agent
+        body: |-
+          I removed the section, and there aren't any open blockers now.
+
+          The architecture and the dogfooding document still ask for a test of a graph without domains, which can't be written with a valid graph. So that nobody tries, I added a line under “Out of scope” of D1.1. It explains that the spec of the shared list tests that sentence instead. If you'd rather correct the sources, return to Architecture: “the sentence for an empty graph” under “Code shape” only belongs to the entry points. In Dogfooding, it's number 4 of the first section and “the sentence for a graph without domains”.
+        createdAt: 2027-01-01T00:41:41.625Z
+    createdAt: 2027-01-01T00:41:25.327Z
+    updatedAt: 2027-01-01T00:43:00.191Z
+agentEdits:
+  - id: E-01
+    epicSlug: readable-query-output
+    docType: problem-definition
+    kind: applied
+    summary: The agent changed this document for comment T-01.
+    threadId: T-01
+    createdAt: 2026-12-31T23:30:51.214Z
+    acknowledged: true
+  - id: E-02
+    epicSlug: readable-query-output
+    docType: problem-definition
+    kind: applied
+    summary: The agent changed this document for comment T-02.
+    threadId: T-02
+    createdAt: 2026-12-31T23:31:16.871Z
+    acknowledged: true
+  - id: E-03
+    epicSlug: readable-query-output
+    docType: problem-definition
+    kind: applied
+    summary: The agent changed this document for comment T-02.
+    threadId: T-02
+    createdAt: 2026-12-31T23:31:16.871Z
+    acknowledged: true
+  - id: E-04
+    epicSlug: readable-query-output
+    docType: solution-exploration
+    kind: applied
+    summary: The agent changed this document for comment T-03.
+    threadId: T-03
+    createdAt: 2026-12-31T23:39:33.720Z
+    acknowledged: true
+  - id: E-05
+    epicSlug: readable-query-output
+    docType: solution-exploration
+    kind: applied
+    summary: The agent changed this document for comment T-03.
+    threadId: T-03
+    createdAt: 2026-12-31T23:39:33.720Z
+    acknowledged: true
+  - id: E-06
+    epicSlug: readable-query-output
+    docType: solution-exploration
+    kind: applied
+    summary: The agent changed this document for comment T-03.
+    threadId: T-03
+    createdAt: 2026-12-31T23:39:33.720Z
+    acknowledged: true
+  - id: E-07
+    epicSlug: readable-query-output
+    docType: solution-exploration
+    kind: applied
+    summary: The agent changed this document for comment T-03.
+    threadId: T-03
+    createdAt: 2026-12-31T23:40:38.844Z
+    acknowledged: true
+  - id: E-08
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-04.
+    threadId: T-04
+    createdAt: 2027-01-01T00:27:53.607Z
+    acknowledged: true
+  - id: E-09
+    epicSlug: readable-query-output
+    docType: architecture
+    kind: applied
+    summary: The agent changed this document for comment T-05.
+    threadId: T-05
+    createdAt: 2027-01-01T00:30:35.706Z
+    acknowledged: true
+  - id: E-10
+    epicSlug: readable-query-output
+    docType: architecture
+    kind: applied
+    summary: The agent changed this document for comment T-05.
+    threadId: T-05
+    createdAt: 2027-01-01T00:30:35.706Z
+    acknowledged: true
+  - id: E-11
+    epicSlug: readable-query-output
+    docType: architecture
+    kind: applied
+    summary: The agent changed this document for comment T-05.
+    threadId: T-05
+    createdAt: 2027-01-01T00:30:35.706Z
+    acknowledged: true
+  - id: E-12
+    epicSlug: readable-query-output
+    docType: architecture
+    kind: applied
+    summary: The agent changed this document for comment T-05.
+    threadId: T-05
+    createdAt: 2027-01-01T00:30:35.706Z
+    acknowledged: true
+  - id: E-13
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-06.
+    threadId: T-06
+    createdAt: 2027-01-01T00:32:22.383Z
+    acknowledged: true
+  - id: E-14
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-06.
+    threadId: T-06
+    createdAt: 2027-01-01T00:32:22.383Z
+    acknowledged: true
+  - id: E-15
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-06.
+    threadId: T-06
+    createdAt: 2027-01-01T00:32:22.383Z
+    acknowledged: true
+  - id: E-16
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-06.
+    threadId: T-06
+    createdAt: 2027-01-01T00:32:22.383Z
+    acknowledged: true
+  - id: E-17
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-06.
+    threadId: T-06
+    createdAt: 2027-01-01T00:32:22.383Z
+    acknowledged: true
+  - id: E-18
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-07.
+    threadId: T-07
+    createdAt: 2027-01-01T00:40:22.559Z
+    acknowledged: true
+  - id: E-19
+    epicSlug: readable-query-output
+    docType: prd
+    kind: applied
+    summary: The agent changed this document for comment T-07.
+    threadId: T-07
+    createdAt: 2027-01-01T00:40:22.559Z
+    acknowledged: true
+  - id: E-20
+    epicSlug: readable-query-output
+    docType: delivery
+    kind: applied
+    summary: The agent changed this document for comment T-08.
+    threadId: T-08
+    createdAt: 2027-01-01T00:41:41.625Z
+    acknowledged: true
+  - id: E-21
+    epicSlug: readable-query-output
+    docType: delivery
+    kind: applied
+    summary: The agent changed this document for comment T-08.
+    threadId: T-08
+    createdAt: 2027-01-01T00:41:41.625Z
+    acknowledged: true
+  - id: E-22
+    epicSlug: readable-query-output
+    docType: delivery
+    kind: applied
+    summary: The agent changed this document for comment T-08.
+    threadId: T-08
+    createdAt: 2027-01-01T00:41:41.625Z
+    acknowledged: true
