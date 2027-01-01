@@ -20,7 +20,7 @@ import { useFactoryReading } from '../../runtime/use-factory-reading'
 const BADGE_LABEL_BY_KIND: Readonly<Record<AttentionItemKind, string>> = {
   'execution-suspended': 'WAITING FOR YOU',
   'execution-failed': 'FAILED RUN',
-  'execution-anomaly': '30m ANOMALY',
+  'execution-anomaly': 'ANOMALY',
   'prd-agent-reply': 'AGENT REPLY / EDIT',
   'stage-approval-ready': 'READY FOR SIGN-OFF',
   'change-request-ready-for-review': 'READY FOR HUMAN REVIEW',
