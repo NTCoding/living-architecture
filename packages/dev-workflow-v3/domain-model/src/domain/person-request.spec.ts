@@ -210,6 +210,16 @@ describe('PersonRequest', () => {
     expect(rejected.text()).toContain('**Can I leave the code as it is?**')
   })
 
+  it('knows which checks failed when the run stopped', () => {
+    const failedChecks = [{ name: 'main', url: 'https://github.test/checks/main' }]
+
+    expect(PersonRequest.fromStop({ ...stop, failedChecks }).failedChecks()).toStrictEqual(
+      failedChecks,
+    )
+    expect(stopped.failedChecks()).toStrictEqual([])
+    expect(plan.failedChecks()).toStrictEqual([])
+  })
+
   it('hands on the responses with their scope changes', () => {
     expect(responses.scopeChanges()).toStrictEqual(['Also renames the port.'])
     expect(responses.responses().all()).toHaveLength(1)

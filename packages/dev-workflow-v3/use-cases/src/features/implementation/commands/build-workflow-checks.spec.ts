@@ -256,6 +256,33 @@ describe('the checks that the implementer does not fix', () => {
     )
   })
 
+  it.each([
+    { commits: 'no fix', personCommits: false, stillFail: ['lint'] },
+    { commits: 'a fix', personCommits: true, stillFail: [] },
+  ])(
+    'are recorded as they were at the stop when the person leaves them out with $commits',
+    async ({ personCommits, stillFail }) => {
+      const { world } = branchWithChecks([githubChecks({ main: 'failed', lint: 'failed' })], {
+        agentsChangeNothing: true,
+        afterRunningAgain: githubChecks({ main: 'passed', lint: 'failed' }),
+        personCommits,
+      })
+      const { run } = await startedRun(world)
+
+      const finished = await run.resume({ resumeData: { kind: 'skip' } })
+
+      expect(finished).toStrictEqual(
+        succeeded({
+          githubChecks: 'left-out',
+          failedChecks: stillFail.map((name) => ({
+            name,
+            url: `https://github.test/checks/${name}`,
+          })),
+        }),
+      )
+    },
+  )
+
   it('keep the run waiting after a reply that does not fit', async () => {
     const { world } = branchWithChecks([RED], { agentsChangeNothing: true })
     const { run } = await startedRun(world)

@@ -743,7 +743,8 @@ function githubChecksStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       const asked = reviewStateSchema.parse(behaviour.data)
       const heard = await hear(input, asked, behaviour)
       if (heard.kind === 'waits') return await behaviour.suspend(heard.request.toJSON())
-      const person = heard.kind === 'settled' ? await commitsOfPerson(input, asked) : null
+      const person =
+        heard.kind === 'settled' ? await commitsOfPerson(input, asked, heard.request) : null
       if (person !== null && !person.clean) {
         return await behaviour.suspend(
           waitAgain(stopForChecks(uncommittedWork(person)).toJSON(), heard, {}),
@@ -774,8 +775,11 @@ function githubChecksStep(input: BuildWorkflowInput): WorkflowStepDefinition {
       if (checks.status === 'failed' && !agentsTried && !isLastCycle) {
         return await withFailedChecks(input, state, checks.failed)
       }
-      const unsettled = unsettledChecks(state, { ...checks, status: checks.status })
-      return await behaviour.suspend(waitAgain(stopForChecks(unsettled).toJSON(), heard, {}))
+      const problem = {
+        ...unsettledChecks(state, { ...checks, status: checks.status }),
+        failedChecks: checks.failed,
+      }
+      return await behaviour.suspend(waitAgain(stopForChecks(problem).toJSON(), heard, {}))
     },
   }
 }
@@ -784,6 +788,7 @@ type ChecksProblem = {
   readonly title: string
   readonly context: string
   readonly request: string
+  readonly failedChecks: WaitForGithubChecksResult['failed']
 }
 
 function stopForChecks(problem: ChecksProblem): PersonRequest {
@@ -831,21 +836,38 @@ async function withFailedChecks(
   }
 }
 
-/** Brings the commits that a person made while the run waited to GitHub. */
-async function commitsOfPerson(input: BuildWorkflowInput, state: ReviewState) {
+/**
+ * Brings the commits that a person made while the run waited to GitHub. The checks that failed
+ * when the run stopped say nothing about a newer commit.
+ */
+async function commitsOfPerson(
+  input: BuildWorkflowInput,
+  state: ReviewState,
+  request: PersonRequest,
+) {
   const { worktreePath, branch } = state
   await input.pullBranch({ worktreePath, branch })
   const { clean, status, hasCommit, sha, changedFiles } = await input.checkWorkCommitted({
     worktreePath,
     from: state.commitSha,
   })
-  if (!clean || !hasCommit) return { clean, status, newest: {} }
+  const failedChecks = [...request.failedChecks()]
+  if (!clean || !hasCommit) return { clean, status, failedChecks, newest: { failedChecks } }
   await input.pushBranch({ worktreePath, branch })
-  return { clean, status, newest: { commitSha: sha, changedFiles: [...changedFiles] } }
+  return {
+    clean,
+    status,
+    failedChecks,
+    newest: { commitSha: sha, changedFiles: [...changedFiles], failedChecks: [] },
+  }
 }
 
-function uncommittedWork(work: { readonly status: string }): ChecksProblem {
+function uncommittedWork(work: {
+  readonly status: string
+  readonly failedChecks: ChecksProblem['failedChecks']
+}): ChecksProblem {
   return {
+    failedChecks: work.failedChecks,
     title: 'Some changes have no commit',
     context: `The folder of this ticket has changes without a commit:\n\n\`\`\`text\n${work.status}\n\`\`\``,
     request: 'Can you commit them or undo them?',
@@ -862,7 +884,7 @@ function unsettledChecks(
   checks: WaitForGithubChecksResult & {
     readonly status: Exclude<WaitForGithubChecksResult['status'], 'passed'>
   },
-): ChecksProblem {
+): Omit<ChecksProblem, 'failedChecks'> {
   const place = 'on GitHub or in the folder of this ticket'
   switch (checks.status) {
     case 'conflicts':

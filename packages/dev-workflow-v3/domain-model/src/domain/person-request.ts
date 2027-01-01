@@ -13,6 +13,8 @@ const UNFINISHED_WORK = {
   responses: z.array(z.unknown()).default([]),
 }
 
+const FAILED_CHECKS_SCHEMA = z.array(z.object({ name: z.string(), url: z.string() }))
+
 const PERSON_REQUEST_SCHEMA = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('question'),
@@ -24,6 +26,8 @@ const PERSON_REQUEST_SCHEMA = z.discriminatedUnion('kind', [
     conversations: CONVERSATIONS_SCHEMA,
     /** Whether the run can go on without what it stopped for. */
     canSkip: z.boolean().default(false),
+    /** The checks on GitHub that failed when the run stopped. */
+    failedChecks: FAILED_CHECKS_SCHEMA.default([]),
     ...UNFINISHED_WORK,
   }),
   z.object({
@@ -41,6 +45,8 @@ const PERSON_REQUEST_SCHEMA = z.discriminatedUnion('kind', [
 
 type WrittenRequest = z.infer<typeof PERSON_REQUEST_SCHEMA>
 
+type FailedChecks = readonly { readonly name: string; readonly url: string }[]
+
 type Stop = {
   readonly raisedBy: string
   readonly title: string
@@ -48,6 +54,7 @@ type Stop = {
   readonly request: string
   readonly needs: string
   readonly canSkip?: boolean
+  readonly failedChecks?: FailedChecks
 }
 
 /** The FNV-1a hash of 32 bits. It only has to tell one request from the next one. */
@@ -108,11 +115,12 @@ export class PersonRequest {
     })
   }
 
-  static fromStop({ canSkip = false, ...problem }: Stop): PersonRequest {
+  static fromStop({ canSkip = false, failedChecks = [], ...problem }: Stop): PersonRequest {
     return PersonRequest.parse({
       kind: 'stopped',
       conversations: [{ kind: 'problem', ...problem }],
       canSkip,
+      failedChecks,
     })
   }
 
@@ -328,6 +336,11 @@ export class PersonRequest {
       each.isResolved() ? [] : [{ each, number: index + 1 }],
     )
     return open.map(({ each, number }) => each.text(open.length === 1 ? null : number)).join('\n\n')
+  }
+
+  /** The checks on GitHub that failed when the run stopped. */
+  failedChecks(): FailedChecks {
+    return this.written.kind === 'stopped' ? this.written.failedChecks : []
   }
 
   /** The newest plan on its own, or null when nobody wrote one yet. */
