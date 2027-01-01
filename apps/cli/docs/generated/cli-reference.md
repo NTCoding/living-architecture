@@ -488,7 +488,7 @@ Commands for analyzing and querying graphs.
 
 ### `entry-points`
 
-Prints the number of entry points, then a row per entry point with its type, name and domain.
+Prints the number of entry points, then a row per entry point with its type, name and domain; prints "No entry points found." instead when there are none.
 
 ```bash
 riviere query entry-points [options]

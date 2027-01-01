@@ -23,9 +23,9 @@ export function formatEntryPoints(
     noun: { singular: 'entry point', plural: 'entry points' },
     whenEmpty: 'No entry points found.',
     columns: [
-      { kind: 'text', textOf: (entryPoint: EntryPointComponent) => entryPoint.type },
-      { kind: 'text', textOf: (entryPoint: EntryPointComponent) => entryPoint.name },
-      { kind: 'text', textOf: (entryPoint: EntryPointComponent) => entryPoint.domain },
+      { textOf: (entryPoint: EntryPointComponent) => entryPoint.type },
+      { textOf: (entryPoint: EntryPointComponent) => entryPoint.name },
+      { textOf: (entryPoint: EntryPointComponent) => entryPoint.domain },
     ],
   })
 }

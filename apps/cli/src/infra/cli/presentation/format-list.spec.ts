@@ -10,8 +10,8 @@ const widgetLayout = {
   noun: { singular: 'widget', plural: 'widgets' },
   whenEmpty: 'No widgets found.',
   columns: [
-    { kind: 'text' as const, textOf: (widget: Widget) => widget.type },
-    { kind: 'text' as const, textOf: (widget: Widget) => widget.name },
+    { textOf: (widget: Widget) => widget.type },
+    { textOf: (widget: Widget) => widget.name },
   ],
 }
 
@@ -42,9 +42,31 @@ describe('formatList', () => {
     })
   })
 
-  it('trims trailing whitespace from a row whose last cell is empty', () => {
-    const result = formatList([{ type: 'UI', name: '' }], widgetLayout)
+  it('trims trailing whitespace from a row with a shorter last cell', () => {
+    const result = formatList(
+      [
+        { type: 'API', name: 'GET /orders' },
+        { type: 'Custom', name: 'Cron' },
+      ],
+      widgetLayout,
+    )
 
-    expect(result).toStrictEqual({ text: '1 widget\n\nUI' })
+    expect(result).toStrictEqual({
+      text: ['2 widgets', '', 'API     GET /orders', 'Custom  Cron'].join('\n'),
+    })
+  })
+
+  it('escapes line breaks in cell text so each item stays on one row', () => {
+    const result = formatList(
+      [
+        { type: 'UI', name: 'Checkout\nPayment' },
+        { type: 'API', name: 'Cart\r\nOrder' },
+      ],
+      widgetLayout,
+    )
+
+    expect(result).toStrictEqual({
+      text: ['2 widgets', '', 'UI   Checkout\\nPayment', 'API  Cart\\r\\nOrder'].join('\n'),
+    })
   })
 })

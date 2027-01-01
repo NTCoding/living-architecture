@@ -8,7 +8,6 @@ interface CountedNoun {
 }
 
 interface ListColumn<Item> {
-  readonly kind: 'text'
   readonly textOf: (item: Item) => string
 }
 
@@ -23,19 +22,23 @@ interface MeasuredColumn<Item> {
   readonly width: number
 }
 
+function cellText<Item>(column: ListColumn<Item>, item: Item): string {
+  return column.textOf(item).replaceAll('\r', '\\r').replaceAll('\n', '\\n')
+}
+
 function measureColumn<Item>(
   column: ListColumn<Item>,
   items: readonly Item[],
 ): MeasuredColumn<Item> {
   return {
     column,
-    width: Math.max(...items.map((item) => column.textOf(item).length)),
+    width: items.reduce((widest, item) => Math.max(widest, cellText(column, item).length), 0),
   }
 }
 
 function formatRow<Item>(item: Item, measuredColumns: readonly MeasuredColumn<Item>[]): string {
   return measuredColumns
-    .map(({ column, width }) => column.textOf(item).padEnd(width))
+    .map(({ column, width }) => cellText(column, item).padEnd(width))
     .join(COLUMN_SEPARATOR)
     .trimEnd()
 }

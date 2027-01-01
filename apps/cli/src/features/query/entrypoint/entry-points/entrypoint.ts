@@ -24,12 +24,12 @@ export function createEntryPointsCommand(
   const { listEntryPoints } = dependencies
   return new Command('entry-points')
     .description(
-      'Prints the number of entry points, then a row per entry point with its type, name and domain.',
+      'Prints the number of entry points, then a row per entry point with its type, name and domain; prints "No entry points found." instead when there are none.',
     )
     .addHelpText(
       'after',
       `
-Prints the number of entry points, then a row per entry point with its type, name and domain.
+Prints the number of entry points, then a row per entry point with its type, name and domain; prints "No entry points found." instead when there are none.
 
 Examples:
   $ riviere query entry-points
