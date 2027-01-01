@@ -122,6 +122,7 @@ export function proposalsFor(prompt: string, action = 'fix'): AgentGenerationRes
   return generated({
     responses: commentsIn(prompt).map((commentId) => ({
       commentId,
+      problem: 'The client is in the way.',
       action,
       response: 'The port replaces the client.',
       scopeChange: null,

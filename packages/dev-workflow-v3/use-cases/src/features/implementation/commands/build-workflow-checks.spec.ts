@@ -149,7 +149,7 @@ describe('the checks on GitHub', () => {
     expect([started, feedback]).toStrictEqual([
       suspended('wait-for-responses-approval', {
         kind: 'responses',
-        text: expect.stringContaining('Failed checks on GitHub: main'),
+        responses: [expect.objectContaining({ summary: 'Failed checks on GitHub: main' })],
       }),
       [],
     ])

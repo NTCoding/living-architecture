@@ -15,6 +15,7 @@ const PROPOSALS_SCHEMA = z.object({
   responses: z.array(
     z.object({
       commentId: z.number().int().min(1),
+      problem: z.string().min(1),
       action: z.enum(['fix', 'reject', 'discuss']),
       response: z.string().min(1),
       scopeChange: z.string().nullable(),
@@ -141,7 +142,7 @@ function proposalPrompt(input: ProposeResponsesInput): string {
     '',
     ...revisionPrompt(input.revision),
     'Your response:',
-    '- responses: one per item, with commentId, action (fix, reject or discuss), response and scopeChange.',
+    '- responses: one per item, with commentId, problem, action (fix, reject or discuss), response and scopeChange.',
   ].join('\n')
 }
 
@@ -163,7 +164,7 @@ function revisionPrompt(revision: ProposeResponsesInput['revision']): readonly s
       : [
           'You already planned these responses. The person sees them with these numbers, but did not approve them yet:',
           '<responses>',
-          FeedbackResponses.parse(revision.responses).text(),
+          FeedbackResponses.parse(revision.responses).agreements(),
           '</responses>',
           '',
         ]),

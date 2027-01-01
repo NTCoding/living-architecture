@@ -93,6 +93,8 @@ export function waitForFixes(): StandInWait {
         context: [
           '1. **The name `hash` is vague.** I will call it `hashOfPackage`.',
           '2. **An empty package has no test.** I will add one.',
+          '',
+          '[Read the findings on the pull request](https://github.com/NTCoding/living-architecture/pulls)',
         ].join('\n'),
         request: 'Can I do this?',
         needs: 'Approve it, or tell me what to change.',

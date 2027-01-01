@@ -27,6 +27,7 @@ export function approvedResponse(overrides: Readonly<Record<string, unknown>> = 
     raisedBy: 'code-review',
     place: 'src/order.ts:12',
     summary: 'A domain decision sits in the adapter.',
+    problem: 'The adapter decides too much.',
     action: 'fix',
     response: 'The rule moves to the value object.',
     scopeChange: null,

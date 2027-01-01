@@ -1063,7 +1063,7 @@ function feedbackSteps(input: BuildWorkflowInput): readonly WorkflowStepDefiniti
           case 'nothing':
             return state.responses.length === 0
               ? state
-              : await behaviour.suspend(PersonRequest.fromResponses(state.responses).toJSON())
+              : await behaviour.suspend(PersonRequest.fromResponses(state).toJSON())
           case 'waits':
             return await behaviour.suspend(heard.request.toJSON())
           case 'settled':
@@ -1240,7 +1240,9 @@ async function decideOnResponses(
     return await behaviour.suspend(waitAgain(planned.request, heard, { responses: shown }))
   }
   return await behaviour.suspend(
-    PersonRequest.fromResponses(planned.responses).after(request, {}).toJSON(),
+    PersonRequest.fromResponses({ ...state, responses: planned.responses })
+      .after(request, {})
+      .toJSON(),
   )
 }
 

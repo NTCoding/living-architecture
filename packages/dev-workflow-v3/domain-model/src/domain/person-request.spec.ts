@@ -43,13 +43,19 @@ const drafted = {
   isChanged: false,
 }
 const plan = PersonRequest.fromPlan(drafted)
-const responses = PersonRequest.fromResponses([
-  proposedResponse({ scopeChange: 'Also renames the port.' }),
-])
-const openResponses = PersonRequest.fromResponses([
-  proposedResponse({ action: 'discuss' }),
-  proposedResponse({ action: 'discuss' }),
-])
+const pullRequestUrl = 'https://github.test/pull/600'
+const responses = PersonRequest.fromResponses({
+  responses: [proposedResponse({ scopeChange: 'Also renames the port.' })],
+  pullRequestUrl,
+})
+const openResponses = PersonRequest.fromResponses({
+  responses: [
+    proposedResponse(),
+    proposedResponse({ action: 'discuss' }),
+    proposedResponse({ action: 'discuss' }),
+  ],
+  pullRequestUrl,
+})
 
 describe('PersonRequest', () => {
   it.each([
@@ -95,7 +101,7 @@ describe('PersonRequest', () => {
       'the approval of undecided responses',
       openResponses,
       approve,
-      "The responses can't be approved before you decide about response 1 and response 2.",
+      "The responses can't be approved before you decide about 1 and 2.",
     ],
     [
       'an answer to a conversation that does not exist',
@@ -190,8 +196,9 @@ describe('PersonRequest', () => {
 
   it('has the responses, their number and their scope changes', () => {
     expect(responses.text()).toContain('## The review has 1 finding\n')
-    expect(openResponses.text()).toContain('## The review has 2 findings\n')
-    expect(openResponses.text()).toContain('I need your decision about response 1 and response 2')
+    expect(openResponses.text()).toContain('## The review has 3 findings\n')
+    expect(openResponses.text()).toContain('**What should I do about 1 and 2?**')
+    expect(responses.text()).toContain('(https://github.test/pull/600)\n\n**Can I do this?**')
   })
 
   it('hands on the responses with their scope changes', () => {

@@ -33,7 +33,9 @@ describe('Implementer', () => {
   })
 
   it('keeps every planned response short for the person who reads it', () => {
-    expect(Implementer.singleton().proposalBrief()).toContain('in one to three short sentences')
+    expect(Implementer.singleton().proposalBrief()).toContain(
+      'problem: what is wrong, in one sentence of at most 15 words.',
+    )
   })
 
   it('keeps to what the person agreed', () => {

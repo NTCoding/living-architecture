@@ -9,20 +9,34 @@ const responses = FeedbackResponses.parse([
 ])
 
 describe('FeedbackResponses', () => {
-  it('groups the responses in Markdown for the person who approves them', () => {
+  it('has one line for every response, and the decisions of the person come first', () => {
     expect(responses.text()).toBe(
       [
-        '### Fixes',
-        '#### 1. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
-        'Response: The rule moves to the value object.',
-        'Scope change: Also renames the port.',
-        '### Rejections',
-        '#### 3. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
-        'Reason: The rule needs both.',
         '### Needs your decision',
-        '#### 2. src/order.ts:12 [code-review] A domain decision sits in the adapter.',
-        'Question: Bytes or lines?',
+        '1. **The adapter decides too much.** Bytes or lines?',
+        '### I will fix',
+        '2. **The adapter decides too much.** The rule moves to the value object. This goes beyond the issue: Also renames the port.',
+        "### I won't change",
+        '3. **The adapter decides too much.** The rule needs both.',
       ].join('\n\n'),
+    )
+  })
+
+  it('has only the lines when the agent fixes everything', () => {
+    const fixes = [proposedResponse(), proposedResponse({ response: 'I add:\n- a test' })]
+
+    expect(FeedbackResponses.parse(fixes).text()).toBe(
+      [
+        '1. **The adapter decides too much.** The rule moves to the value object.',
+        '2. **The adapter decides too much.** I add:',
+        '   - a test',
+      ].join('\n'),
+    )
+  })
+
+  it('tells an agent which comment has which number', () => {
+    expect(responses.agreements()).toMatch(
+      /^1\. comment 502 src[^]*discuss: Bytes or lines\?\n2\. comment 501 [^]*\n3\. comment 503 /,
     )
   })
 
@@ -45,6 +59,7 @@ describe('FeedbackResponses', () => {
       raisedBy: 'octocat',
       place: 'src/order.ts:12',
       summary: 'Please rename this.',
+      problem: 'The name is hard to read.',
       response: 'The name is a domain term.',
       scopeChange: null,
       action: 'reject' as const,

@@ -6,6 +6,8 @@ const RESPONSE_SCHEMA = z.object({
   raisedBy: z.string().min(1),
   place: z.string().min(1),
   summary: z.string().min(1),
+  /** What is wrong, in the plain words of the agent that read the feedback. */
+  problem: z.string().trim().min(1),
   action: z.enum(['fix', 'reject', 'discuss']),
   response: z.string().trim().min(1),
   scopeChange: z.string().trim().min(1).nullable(),
@@ -39,6 +41,13 @@ export class FeedbackResponse {
 
   scopeChange(): string | null {
     return this.proposed.scopeChange
+  }
+
+  /** One item of a list in Markdown, for the person who decides about it. */
+  inShort(): string {
+    const { problem, response, scopeChange } = this.proposed
+    const beyondTheIssue = scopeChange === null ? '' : ` This goes beyond the issue: ${scopeChange}`
+    return `**${problem}** ${response}${beyondTheIssue}`.replaceAll('\n', '\n   ')
   }
 
   /** The agreed text for the implementer and for the decision history. */
@@ -121,35 +130,42 @@ export class FeedbackResponses {
 
   /** The number that the person knows a response by. */
   numberOf(response: FeedbackResponse): number {
-    return this.responses.indexOf(response) + 1
+    return this.asShown().indexOf(response) + 1
   }
 
-  /** The responses in Markdown. Their numbers are part of the headings, so nothing renumbers them. */
+  /** One line for every response in Markdown. What the person has to decide comes first. */
   text(): string {
-    return [
-      ['Fixes', 'Response', this.fixes()] as const,
-      ['Rejections', 'Reason', this.rejections()] as const,
-      ['Needs your decision', 'Question', this.undecided()] as const,
+    const groups = [
+      { title: 'Needs your decision', responses: this.undecided() },
+      { title: 'I will fix', responses: this.fixes() },
+      { title: "I won't change", responses: this.rejections() },
     ]
-      .filter(([, , responses]) => responses.length > 0)
-      .flatMap(([title, label, responses]) => [
-        `### ${title}`,
-        ...responses.map((response) => this.entry(response, label)),
+    const hasOnlyFixes = this.fixes().length === this.responses.length
+    return groups
+      .filter(({ responses }) => responses.length > 0)
+      .flatMap(({ title, responses }) => [
+        ...(hasOnlyFixes ? [] : [`### ${title}`]),
+        responses.map((each) => `${String(this.numberOf(each))}. ${each.inShort()}`).join('\n'),
       ])
       .join('\n\n')
+  }
+
+  /** The responses with the numbers of the person and the comments that they belong to. */
+  agreements(): string {
+    return this.asShown()
+      .map(
+        (each) =>
+          `${String(this.numberOf(each))}. comment ${String(each.commentId())} ${each.agreement()}`,
+      )
+      .join('\n')
   }
 
   toJSON(): readonly ProposedResponse[] {
     return this.responses.map((response) => response.toJSON())
   }
 
-  private entry(response: FeedbackResponse, label: string): string {
-    const { response: text, scopeChange } = response.toJSON()
-    return [
-      `#### ${String(this.numberOf(response))}. ${response.heading()}`,
-      `${label}: ${text}`,
-      ...(scopeChange === null ? [] : [`Scope change: ${scopeChange}`]),
-    ].join('\n\n')
+  private asShown(): readonly FeedbackResponse[] {
+    return [...this.undecided(), ...this.fixes(), ...this.rejections()]
   }
 
   private withAction(action: ResponseAction): readonly FeedbackResponse[] {

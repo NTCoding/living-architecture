@@ -153,8 +153,12 @@ export class PersonRequest {
     })
   }
 
-  static fromResponses(proposed: readonly unknown[]): PersonRequest {
-    const responses = FeedbackResponses.parse(proposed)
+  static fromResponses(proposed: {
+    readonly responses: readonly unknown[]
+    /** Where the person can read everything that the reviewers wrote. */
+    readonly pullRequestUrl: string
+  }): PersonRequest {
+    const responses = FeedbackResponses.parse(proposed.responses)
     const undecided = undecidedIn(responses)
     return PersonRequest.parse({
       kind: 'responses',
@@ -167,12 +171,16 @@ export class PersonRequest {
             responses.all().length === 1
               ? 'The review has 1 finding'
               : `The review has ${String(responses.all().length)} findings`,
-          context: responses.text(),
-          request: 'Can I do this?',
-          needs:
-            undecided.length === 0
-              ? 'Approve it, or tell me what to change.'
-              : `I need your decision about ${undecided.join(' and ')} first.`,
+          context: [
+            responses.text(),
+            `[Read the findings on the pull request](${proposed.pullRequestUrl})`,
+          ].join('\n\n'),
+          ...(undecided === null
+            ? { request: 'Can I do this?', needs: 'Approve it, or tell me what to change.' }
+            : {
+                request: `What should I do about ${undecided}?`,
+                needs: 'Tell me, and I show you the changed list to approve.',
+              }),
         },
       ],
     })
@@ -195,7 +203,7 @@ export class PersonRequest {
       case 'plan':
         return ['approve', 'answer']
       case 'responses':
-        return undecidedIn(this.responses()).length === 0 ? ['approve', 'answer'] : ['answer']
+        return undecidedIn(this.responses()) === null ? ['approve', 'answer'] : ['answer']
     }
   }
 
@@ -215,9 +223,9 @@ export class PersonRequest {
         return 'The run waits for a decision on the plan.'
       case 'responses': {
         const undecided = undecidedIn(this.responses())
-        return undecided.length === 0
+        return undecided === null
           ? 'The run waits for a decision on the responses.'
-          : `The responses can't be approved before you decide about ${undecided.join(' and ')}.`
+          : `The responses can't be approved before you decide about ${undecided}.`
       }
     }
   }
@@ -357,6 +365,8 @@ export class PersonRequest {
   }
 }
 
-function undecidedIn(responses: FeedbackResponses): readonly string[] {
-  return responses.undecided().map((response) => `response ${String(responses.numberOf(response))}`)
+/** The numbers of the responses that the person has to decide about, or null without any. */
+function undecidedIn(responses: FeedbackResponses): string | null {
+  const numbers = responses.undecided().map((response) => String(responses.numberOf(response)))
+  return numbers.length === 0 ? null : new Intl.ListFormat('en-GB').format(numbers)
 }

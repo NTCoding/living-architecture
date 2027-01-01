@@ -200,7 +200,7 @@ describe('the approval of the responses to feedback', () => {
     await run.resume({ resumeData: { kind: 'answer', answer: 'The existing one.' } })
 
     expect(plans[3]).toMatch(
-      /### Needs your decision[^]*Ask me about 1\.[^]*Use another port\.[^]*The existing one\./,
+      /1\. comment 4306 [^]*discuss: [^]*Ask me about 1\.[^]*Use another port\.[^]*The existing one\./,
     )
   })
 
@@ -230,6 +230,7 @@ describe('the approval of the responses to feedback', () => {
                 responses: [
                   {
                     commentId: 4306,
+                    problem: 'The client is in the way.',
                     action: 'fix',
                     response: 'The port replaces the client.',
                     scopeChange: 'The client is deleted too.',

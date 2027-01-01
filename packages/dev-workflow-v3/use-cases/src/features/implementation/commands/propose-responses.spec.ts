@@ -16,6 +16,7 @@ const work = {
 
 const proposal = {
   commentId: 501,
+  problem: 'The adapter decides too much.',
   action: 'fix',
   response: 'The rule moves to the value object.',
   scopeChange: null,
@@ -80,7 +81,7 @@ describe('ProposeResponses', () => {
     })
 
     expect(prompt).toMatch(
-      /1\. src\/order\.ts:12 \[code-review\][^]*<person>\nReject 1\.\n<\/person>/,
+      /1\. comment 501 src\/order\.ts:12 \[code-review\][^]*<person>\nReject 1\.\n<\/person>/,
     )
   })
 
