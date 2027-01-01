@@ -1,3 +1,12 @@
+/**
+ * Whether the person still has to approve the plan before the agents write code.
+ * @riviere-role published-language-enumeration
+ */
+export const PLAN_APPROVALS = ['needed', 'given'] as const
+
+/** @riviere-role published-language-enumeration-type */
+export type PlanApproval = (typeof PLAN_APPROVALS)[number]
+
 /** @riviere-role published-language-enumeration */
 export const RUN_WAIT_KINDS = ['question', 'stopped', 'plan', 'responses'] as const
 

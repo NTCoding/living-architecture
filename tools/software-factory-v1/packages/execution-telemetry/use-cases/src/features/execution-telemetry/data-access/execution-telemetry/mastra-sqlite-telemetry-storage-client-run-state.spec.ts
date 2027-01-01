@@ -131,20 +131,30 @@ describe('MastraSqliteTelemetryStorageClient', () => {
     })
 
     it.each([
-      { planApproval: true, planNeedsApproval: true },
-      { planApproval: false, planNeedsApproval: false },
-      { planApproval: undefined, planNeedsApproval: undefined },
+      { started: true, reply: undefined, planApproval: 'needed' },
+      { started: true, reply: { kind: 'answer', answer: 'Why?' }, planApproval: 'needed' },
+      { started: true, reply: { kind: 'approve' }, planApproval: 'given' },
+      { started: false, reply: undefined, planApproval: undefined },
     ])(
-      'has planNeedsApproval $planNeedsApproval when the run started with $planApproval',
-      async ({ planApproval, planNeedsApproval }) => {
-        const input = { issueNumber: 501, planApproval }
+      'has the plan approval $planApproval when the run started with $started and the reply is $reply',
+      async ({ started, reply, planApproval }) => {
+        const waiting = {
+          status: 'running',
+          suspendPayload: {},
+          resumePayload: reply,
+          resumedAt: Date.parse('2026-10-26T19:40:00.000Z'),
+        }
+        const context = {
+          input: { issueNumber: 501, planApproval: started },
+          ...(reply === undefined ? {} : { 'wait-for-plan-approval': waiting }),
+        }
         const storage = storageWith({
-          runs: [{ ...RUN, snapshot: { status: 'running', context: { input } } }],
+          runs: [{ ...RUN, snapshot: { status: 'running', context } }],
         })
 
         const [summary] = await storage.listRunSummaries()
 
-        expect(summary?.planNeedsApproval).toBe(planNeedsApproval)
+        expect(summary?.planApproval).toBe(planApproval)
       },
     )
   })

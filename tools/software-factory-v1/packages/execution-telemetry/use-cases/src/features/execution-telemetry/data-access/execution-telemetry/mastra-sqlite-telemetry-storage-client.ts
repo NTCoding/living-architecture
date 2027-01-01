@@ -11,6 +11,7 @@ import {
   type AgentConversation,
   type ExecutionRunStatus,
   type ExecutionRunSummary,
+  type PlanApproval,
   type RunSpansAndTokens,
   type RunToolCalls,
   type RunTranscripts,
@@ -62,7 +63,9 @@ const settingsSchema = z.object({
   thinking: z.enum(THINKING_LEVELS),
 })
 
-const planApprovalSchema = z.object({ planApproval: z.boolean() })
+const needsPlanApprovalSchema = z.object({ planApproval: z.literal(true) })
+
+const approvalSchema = z.object({ kind: z.literal('approve') })
 
 /** The run that builds a ticket together with the later runs on its pull request. */
 interface WorkOnTicket {
@@ -251,7 +254,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
       waitsFor: this.conversations.waitOf(state, shownRun.runId, number),
       failureReason: state.errorMessage ?? undefined,
       settings: settingsSchema.safeParse(state.input).data,
-      planNeedsApproval: planApprovalSchema.safeParse(state.input).data?.planApproval,
+      planApproval: planApprovalOf(state),
       pullRequest: work.pullRequest,
     }).toSummary()
   }
@@ -302,6 +305,14 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
     }
     return run.endedAt !== null && run.endedAt > run.updatedAt ? run.endedAt : run.updatedAt
   }
+}
+
+/** The run carries on some seconds after the person approved, because it has to start first. */
+function planApprovalOf({ input, resumed }: MastraWorkflowRunState): PlanApproval | undefined {
+  if (!needsPlanApprovalSchema.safeParse(input).success) {
+    return undefined
+  }
+  return approvalSchema.safeParse(resumed?.resumePayload).success ? 'given' : 'needed'
 }
 
 /** The run that built the ticket can still wait for a person after a later run on its pull request. */

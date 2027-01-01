@@ -64,8 +64,10 @@ export {
   type TranscriptMessage,
 } from './published-language/run-transcripts'
 export {
+  PLAN_APPROVALS,
   RUN_REPLY_KINDS,
   RUN_WAIT_KINDS,
+  type PlanApproval,
   type RunReplyKind,
   type RunWait,
   type RunWaitKind,

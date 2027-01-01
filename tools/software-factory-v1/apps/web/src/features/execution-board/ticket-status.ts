@@ -143,10 +143,21 @@ function stoppedStatus(run: ExecutionRunSummary, wait: RunWait): TicketStatus {
   }
 }
 
+function workingStatus(run: ExecutionRunSummary): TicketStatus {
+  if (run.planApproval === 'given' && run.steps.at(-1)?.step === 'plan') {
+    return { heading: 'The implementer agent is starting', yourPart: REVIEW_LATER }
+  }
+  return {
+    heading: workingHeading(run.steps),
+    rightNow: activityOf(run),
+    yourPart: nextPartOf(run),
+  }
+}
+
 /** What the person does next while the agents still work. */
-function nextPartOf({ steps, planNeedsApproval }: ExecutionRunSummary): string {
+function nextPartOf({ steps, planApproval }: ExecutionRunSummary): string {
   const hasPlan = steps.some(({ step }) => step !== 'setup' && step !== 'plan')
-  return planNeedsApproval === true && !hasPlan ? APPROVE_PLAN_LATER : REVIEW_LATER
+  return planApproval === 'needed' && !hasPlan ? APPROVE_PLAN_LATER : REVIEW_LATER
 }
 
 /** @riviere-role ui-state-hook */
@@ -158,11 +169,7 @@ export function statusOfTicket(run: ExecutionRunSummary): TicketStatus {
     case 'queued':
       return { heading: 'The agents are starting', yourPart: nextPartOf(run) }
     case 'running':
-      return {
-        heading: workingHeading(run.steps),
-        rightNow: activityOf(run),
-        yourPart: nextPartOf(run),
-      }
+      return workingStatus(run)
     case 'suspended':
       return run.waitsFor === undefined
         ? {

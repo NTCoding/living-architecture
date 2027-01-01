@@ -3,6 +3,7 @@ import type {
   ExecutionBoardColumn,
   ExecutionRunStatus,
   ExecutionRunSummary,
+  PlanApproval,
   ExecutionStepName,
   GithubChecks,
   ReviewerVerdict,
@@ -91,7 +92,7 @@ interface RunRecording {
   readonly waitsFor?: RunWait | undefined
   readonly failureReason?: string | undefined
   readonly settings?: RunSettings | undefined
-  readonly planNeedsApproval?: boolean | undefined
+  readonly planApproval?: PlanApproval | undefined
   readonly pullRequest?: { readonly number: number; readonly url: string } | undefined
 }
 
@@ -157,7 +158,7 @@ export class ExecutionRun {
     const steps = this.steps()
     const { runId, issueNumber, updatedAt, settings, pullRequest, githubChecks, worktree } =
       this.recording
-    const { planNeedsApproval } = this.recording
+    const { planApproval } = this.recording
     const waitsFor = this.waitsFor()
     const failureReason = this.failureReason()
     const activity = this.activity()
@@ -176,7 +177,7 @@ export class ExecutionRun {
       ...(worktree === undefined ? {} : { worktree }),
       ...(failureReason === undefined ? {} : { failureReason }),
       ...(settings === undefined ? {} : { settings }),
-      ...(planNeedsApproval === undefined ? {} : { planNeedsApproval }),
+      ...(planApproval === undefined ? {} : { planApproval }),
       steps,
       verdicts: this.verdicts(),
       ...(githubChecks === undefined ? {} : { githubChecks }),

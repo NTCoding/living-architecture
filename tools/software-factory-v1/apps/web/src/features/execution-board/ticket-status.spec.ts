@@ -65,17 +65,24 @@ describe('statusOfTicket', () => {
     })
 
     it.each([
-      { planNeedsApproval: true, step: 'plan', yourPart: /approve the plan/ },
-      { planNeedsApproval: false, step: 'plan', yourPart: /review the pull request/ },
-      { planNeedsApproval: true, step: 'implement', yourPart: /review the pull request/ },
+      { planApproval: 'needed', step: 'plan', yourPart: /approve the plan/ },
+      { planApproval: 'given', step: 'plan', yourPart: /review the pull request/ },
+      { planApproval: undefined, step: 'plan', yourPart: /review the pull request/ },
+      { planApproval: 'needed', step: 'implement', yourPart: /review the pull request/ },
     ] as const)(
-      'has $yourPart as the part of the person at $step when planNeedsApproval is $planNeedsApproval',
-      ({ planNeedsApproval, step, yourPart }) => {
-        const run = runWith({ planNeedsApproval, steps: [stepAt('setup'), stepAt(step)] })
+      'has $yourPart as the part of the person at $step when the plan approval is $planApproval',
+      ({ planApproval, step, yourPart }) => {
+        const run = runWith({ planApproval, steps: [stepAt('setup'), stepAt(step)] })
 
         expect(statusOfTicket(run).yourPart).toMatch(yourPart)
       },
     )
+
+    it('says that the implementer starts as soon as the plan is approved', () => {
+      const run = runWith({ planApproval: 'given', steps: [stepAt('setup'), stepAt('plan')] })
+
+      expect(statusOfTicket(run).heading).toBe('The implementer agent is starting')
+    })
 
     it('has the command that the agent runs', () => {
       const activity = { doing: 'Running the tests', subject: 'pnpm nx test riviere-cli' }

@@ -8,7 +8,13 @@ import { EXECUTION_STEP_NAMES, EXECUTION_STEP_STATUSES, type StepTiming } from '
 import { GITHUB_CHECKS_STATUSES, type GithubChecks } from './github-checks'
 import { REVIEWER_NAMES, REVIEWER_VERDICT_STATUSES, type ReviewerVerdict } from './reviewer-verdict'
 import { THINKING_LEVELS, type RunSettings } from './run-settings'
-import { RUN_REPLY_KINDS, RUN_WAIT_KINDS, type RunWait } from './run-wait'
+import {
+  PLAN_APPROVALS,
+  RUN_REPLY_KINDS,
+  RUN_WAIT_KINDS,
+  type PlanApproval,
+  type RunWait,
+} from './run-wait'
 
 /** @riviere-role published-language-enumeration */
 export const EXECUTION_RUN_STATUSES = [
@@ -68,8 +74,8 @@ export interface ExecutionRunSummary {
   /** Only a failed run has it. */
   readonly failureReason?: string | undefined
   readonly settings?: RunSettings | undefined
-  /** Whether a person approves the plan before the agents write code. */
-  readonly planNeedsApproval?: boolean | undefined
+  /** Missing when the agents write code without an approved plan. */
+  readonly planApproval?: PlanApproval | undefined
   readonly steps: readonly StepTiming[]
   readonly verdicts: readonly ReviewerVerdict[]
   /** Missing until the run has a pull request that GitHub checks. */
@@ -120,7 +126,7 @@ const executionRunSummarySchema = z.object({
   activity: z.object({ doing: z.string().min(1), subject: z.string().optional() }).optional(),
   worktree: z.string().min(1).optional(),
   failureReason: z.string().optional(),
-  planNeedsApproval: z.boolean().optional(),
+  planApproval: z.enum(PLAN_APPROVALS).optional(),
   settings: z
     .object({
       model: z.string().min(1),

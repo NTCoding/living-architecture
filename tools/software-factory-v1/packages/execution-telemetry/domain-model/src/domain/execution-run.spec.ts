@@ -250,7 +250,7 @@ describe('ExecutionRun', () => {
       const recorded = {
         waitsFor: { kind: 'question', replies: ['answer'], number: 501, runId: 'issue-501-35' },
         settings: { model: 'a/b', observerModel: 'c/d', thinking: 'low' },
-        planNeedsApproval: true,
+        planApproval: 'needed',
         worktree: '/repo/.factory/worktrees/issue-501-35',
         githubChecks: {
           status: 'failed',
