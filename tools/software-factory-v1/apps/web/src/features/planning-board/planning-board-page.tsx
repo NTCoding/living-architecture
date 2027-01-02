@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Button,
   CadCard,
+  countedLabel,
   EmptyState,
   ErrorNotice,
   GlassPanel,
@@ -111,14 +112,14 @@ function renderPlanningContent(
                     footerLeft={
                       <StatusSignal
                         tone="cobalt"
-                        label={`${String(card.openThreadCount)} threads`}
+                        label={countedLabel(card.openThreadCount, 'thread', 'threads')}
                       />
                     }
                     footerRight={
                       card.unreadAgentEditCount > 0 ? (
                         <StatusSignal
                           tone="teal"
-                          label={`${String(card.unreadAgentEditCount)} edits`}
+                          label={countedLabel(card.unreadAgentEditCount, 'edit', 'edits')}
                         />
                       ) : (
                         <span

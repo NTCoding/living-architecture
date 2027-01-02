@@ -12,6 +12,7 @@ import {
   ErrorNotice,
   GlassPanel,
   StatusSignal,
+  countedLabel,
 } from '../../design-system/primitives'
 import type { SignalTone } from '../../design-system/tokens/living-cad-tokens'
 import type { FactoryMilestoneTicketsData } from '../../runtime/factory-client'
@@ -230,8 +231,10 @@ export function MilestoneTicketsPanel({
             tone={isTrackerAvailable ? 'teal' : 'amber'}
           />{' '}
           <span>
-            {String(data.milestones.length)} milestones
-            {isTrackerAvailable ? ` · ${String(data.changeRequests.length)} PRs` : null}
+            {countedLabel(data.milestones.length, 'milestone', 'milestones')}
+            {isTrackerAvailable
+              ? ` · ${countedLabel(data.changeRequests.length, 'PR', 'PRs')}`
+              : null}
           </span>
         </div>
       </GlassPanel>
@@ -269,7 +272,7 @@ export function MilestoneTicketsPanel({
       ) : (
         <DataTable
           headerLeft="Tickets without a milestone"
-          headerRight={`${String(data.unassignedTickets.length)} issues`}
+          headerRight={countedLabel(data.unassignedTickets.length, 'issue', 'issues')}
           rows={buildUnassignedRows(data.unassignedTickets)}
         />
       )}

@@ -47,4 +47,25 @@ describe('PlanningBoardPage', () => {
 
     expect(await screen.findByText('Discovery')).toBeInTheDocument()
   })
+
+  it('uses the singular on a card with 1 thread and 1 edit', async () => {
+    const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+    const board = await client.getPlanningBoard('5-grouped')
+    vi.spyOn(client, 'getPlanningBoard').mockResolvedValue({
+      ...board,
+      columns: board.columns.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) => ({
+          ...card,
+          openThreadCount: 1,
+          unreadAgentEditCount: 1,
+        })),
+      })),
+    })
+
+    render(<FactoryApp client={client} initialEntries={['/planning']} />)
+
+    expect(await screen.findAllByText('1 thread')).not.toHaveLength(0)
+    expect(screen.getAllByText('1 edit')).not.toHaveLength(0)
+  })
 })

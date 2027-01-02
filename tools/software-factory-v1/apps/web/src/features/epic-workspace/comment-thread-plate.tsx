@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type SyntheticEvent,
 } from 'react'
-import { Button, Modal } from '../../design-system/primitives'
+import { Button, countedLabel, Modal } from '../../design-system/primitives'
 import { CalloutPlateFrame } from './callout-plate'
 import { ThreadUnreadChip } from './thread-unread-chip'
 
@@ -34,7 +34,7 @@ const COMPOSER_BUTTON_CLASS =
   'mt-0.5 cursor-pointer border-0 bg-transparent p-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-blue-ink)] uppercase hover:underline'
 
 function messageCountLabel(count: number): string {
-  return count === 1 ? '1 message' : `${String(count)} messages`
+  return countedLabel(count, 'message', 'messages')
 }
 
 function authorLabel(author: CommentMessageSnapshot['author']): string {
