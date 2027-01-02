@@ -76,11 +76,20 @@ function documentsOfStage(
   return documents.filter((document) => document.docType === docType)
 }
 
+/**
+ * Whether the first time is after the second one. Some documents have a time without milliseconds, so
+ * the times are compared as moments and not as text.
+ * @riviere-role main
+ */
+export function isLater(time: string, otherTime: string): boolean {
+  return Date.parse(time) > Date.parse(otherTime)
+}
+
 function newestChangeIn({ epic, documents, threads }: EpicWorkspaceQueryModel): string {
   return [
     ...documents.map(({ updatedAt }) => updatedAt),
     ...threads.flatMap(({ messages }) => messages.map(({ createdAt }) => createdAt)),
-  ].reduce((newest, changedAt) => (changedAt > newest ? changedAt : newest), epic.updatedAt)
+  ].reduce((newest, changedAt) => (isLater(changedAt, newest) ? changedAt : newest), epic.updatedAt)
 }
 
 /**

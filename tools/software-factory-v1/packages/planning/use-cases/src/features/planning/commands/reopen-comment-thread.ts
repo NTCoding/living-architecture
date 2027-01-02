@@ -13,7 +13,10 @@ export interface ReopenCommentThreadResult {
   readonly thread: CommentThreadSnapshot
 }
 
-/** @riviere-role command-use-case */
+/**
+ * Opens a resolved thread again. When the person wrote last in it, the agent still has to reply.
+ * @riviere-role command-use-case
+ */
 export class ReopenCommentThread {
   constructor(private readonly epics: EpicRepository) {}
 
@@ -23,6 +26,9 @@ export class ReopenCommentThread {
       threadId: input.threadId,
       nowIso: input.nowIso ?? new Date().toISOString(),
     })
+    if (thread.messages.at(-1)?.author === 'human') {
+      epic.requestAgentWork({ job: 'comment-raised', stage: epic.toSnapshot().stage })
+    }
     await this.epics.save(epic)
     return { thread }
   }

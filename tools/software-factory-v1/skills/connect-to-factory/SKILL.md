@@ -185,6 +185,8 @@ The command prints the reason. Nothing has been saved and the answer file is sti
 1. Correct what the reason describes. Leave the rest of the answer as it is.
 2. Run the command again.
 
+For an answer about comments, the command also prints the prompt again below the reason. The person may have written something new in the meantime. Read that prompt before you correct your answer. Take the new `readUntil` from it.
+
 These are the usual reasons:
 
 - The number of questions isn't 4 or 2.
@@ -194,7 +196,8 @@ These are the usual reasons:
 - A delivery plan uses the same code twice, or has a criterion in the first person.
 - An issue misses a heading, or its header misses a source.
 - A reply is for a thread that's closed or that wasn't in the prompt.
-- The person wrote again in a thread while you were writing your reply. The reason contains their new message and the new `readUntil`.
+- The person wrote again in a thread while you were writing your reply. Your reply has to fit their newest message.
+- `readUntil` is missing, or it isn't the one from the prompt.
 - A reply or a comment has more than 400 characters.
 - The text after `replace` or `passage` isn't in the document exactly once.
 

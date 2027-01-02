@@ -11,6 +11,16 @@ function lettersAndDigitsOf(text: string): string {
   return text.replaceAll(NEITHER_LETTER_NOR_DIGIT, '')
 }
 
+function shownLettersAndDigitsOf(markdown: string): string {
+  return lettersAndDigitsOf(
+    markdown.replaceAll(LINK_TARGET, ']').replaceAll(ORDERED_LIST_MARKER, ''),
+  )
+}
+
+function timesIn(text: string, passage: string): number {
+  return passage === '' ? 0 : text.split(passage).length - 1
+}
+
 /**
  * The passage a comment thread was written on. The page quotes a passage as it is shown, so the
  * quote has no markdown syntax and is compared with the document by its letters and digits.
@@ -30,9 +40,15 @@ export class PassageAnchor {
       return 'attached'
     }
     const quoted = lettersAndDigitsOf(this.quote)
-    const written = lettersAndDigitsOf(
-      markdown.replaceAll(LINK_TARGET, ']').replaceAll(ORDERED_LIST_MARKER, ''),
+    return timesIn(shownLettersAndDigitsOf(markdown), quoted) > 0 ? 'attached' : 'detached'
+  }
+
+  /** Whether the document has the passage in one place only, so that it's clear which one is meant. */
+  isInOnePlaceOf(markdown: string): boolean {
+    const quoted = lettersAndDigitsOf(this.quote)
+    return (
+      timesIn(markdown, this.quote) === 1 ||
+      timesIn(shownLettersAndDigitsOf(markdown), quoted) === 1
     )
-    return quoted.length > 0 && written.includes(quoted) ? 'attached' : 'detached'
   }
 }

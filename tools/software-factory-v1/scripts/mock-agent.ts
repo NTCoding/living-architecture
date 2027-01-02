@@ -17,7 +17,11 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { agentOptionsOf, type AgentOptions } from './agent-options'
-import { writeCommentReplies, type CommentRoundCommands } from './comment-replies'
+import {
+  CommentAnswerIsOutdated,
+  writeCommentReplies,
+  type CommentRoundCommands,
+} from './comment-replies'
 import { commentWorkPromptOf, pendingCommentWorkOf } from './comment-work'
 import { agentPresenceBeaconIn } from './agent-presence-beacon'
 import { gitHubCliOf } from './issue-tracker-cli'
@@ -67,7 +71,8 @@ async function acknowledgeNotifiedRequests(input: {
 
 /**
  * Answers the comments the person wants answered. The scripted stand-in can't read a comment, so it
- * leaves them for the agent somebody connects.
+ * leaves them for the agent somebody connects. A model needs minutes for its replies, so they are
+ * checked against the epic as it is by then.
  */
 async function answerComments(input: {
   readonly epicSlug: string
@@ -76,6 +81,7 @@ async function answerComments(input: {
 }): Promise<string | undefined> {
   const { stageInstructionsDirectory, stageWriting } = input.deps
   const { commentReplies } = stageWriting
+  const { epicSlug } = input
   const pending = pendingCommentWorkOf(input)
   if (commentReplies === undefined || pending === undefined) {
     return undefined
@@ -84,12 +90,14 @@ async function answerComments(input: {
     sharedRules: sharedRulesOf(stageInstructionsDirectory),
     commentRules: commentRulesOf(stageInstructionsDirectory),
   })
-  await writeCommentReplies({
-    pending,
-    commands: input.deps,
-    answer: await commentReplies(prompt),
-  })
-  return `answered the comments on ${input.epicSlug}`
+  const answer = await commentReplies(prompt)
+  const workspace = await input.deps.getEpicWorkspace.execute({ epicSlug })
+  const stillPending = pendingCommentWorkOf({ epicSlug, workspace })
+  if (stillPending === undefined) {
+    return `left the comments on ${epicSlug}, because nobody waits for a reply any more`
+  }
+  await writeCommentReplies({ pending: stillPending, commands: input.deps, answer })
+  return `answered the comments on ${epicSlug}`
 }
 
 async function nextMoveFor(
@@ -174,8 +182,11 @@ export async function runMockAgentOnce(input: {
  * money.
  */
 export function pauseAfterFailure(error: unknown): number {
-  const changedMeanwhile =
-    error instanceof EpicRevisionConflictError || error instanceof DocumentRevisionConflictError
+  const changedMeanwhile = [
+    CommentAnswerIsOutdated,
+    DocumentRevisionConflictError,
+    EpicRevisionConflictError,
+  ].some((change) => error instanceof change)
   return changedMeanwhile ? POLL_INTERVAL_MS : PAUSE_AFTER_FAILURE_MS
 }
 

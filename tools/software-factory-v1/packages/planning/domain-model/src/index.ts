@@ -24,4 +24,5 @@ export {
   StageQuestions,
 } from './domain/stage-questions'
 export { PlanningStageQuestionsNotFoundError } from './domain/stage-questions-collection'
+export { PassageAnchor } from './domain/passage-anchor'
 export { InvalidStageTransitionError, PlanningProgress } from './domain/planning-progress'

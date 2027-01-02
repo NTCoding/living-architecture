@@ -192,7 +192,8 @@ function takeAnswer(answerPath: string): void {
  * The answer written into the epic, whichever kind of work it answers. It goes through the same
  * commands the stand-in writes with, so an answer the agent wrote by hand lands exactly as one written
  * inside the run. An answer that is refused writes nothing and stays where the agent left it, so the
- * agent reads the refusal and writes the answer again.
+ * agent reads the refusal and writes the answer again. The person can write at any
+ * moment, so the refusal of a reply has every comment as it is now.
  */
 async function writtenAnswerPassOf(
   awaiting: AwaitingAnswer,
@@ -204,7 +205,11 @@ async function writtenAnswerPassOf(
     if (!isWrittenAnswerRefusal(error) && !isCommentReplyRefusal(error)) {
       throw error
     }
-    return { lines: [error.message], exitCode: 1 }
+    const currentWork =
+      awaiting.work.kind === 'comment'
+        ? promptLinesOf([awaiting.work], options.artifactsDirectory)
+        : []
+    return { lines: [error.message, ...currentWork], exitCode: 1 }
   }
   takeAnswer(awaiting.answerPath)
   return undefined

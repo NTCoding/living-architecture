@@ -9,9 +9,13 @@ import {
   CreateCommentThread,
   CreateEpic,
   EpicRepository,
+  EpicRevisionConflictError,
   InMemoryPlanningStorageClient,
+  ReplyToCommentThread,
   ResolveCommentThread,
   WritePlanningDocument,
+  type AnswerCommentRoundInput,
+  type AnswerCommentRoundResult,
 } from '../../../index'
 
 const EPIC_SLUG = 'role-cache-engine'
@@ -56,11 +60,49 @@ async function problemDefinitionIn(epics: EpicRepository): Promise<string | unde
   return documents.find((document) => document.docType === 'problem-definition')?.markdown
 }
 
+async function stateOf(epics: EpicRepository): Promise<AnswerCommentRoundInput['checkedAgainst']> {
+  const epic = await epics.loadBySlug(EPIC_SLUG)
+  return { documents: epic.toDocumentSnapshots(), threads: epic.toThreadSnapshots() }
+}
+
+async function answerRound(
+  epics: EpicRepository,
+  input: Omit<AnswerCommentRoundInput, 'checkedAgainst'>,
+): Promise<AnswerCommentRoundResult> {
+  const checkedAgainst = await stateOf(epics)
+  return new AnswerCommentRound(epics).execute({ ...input, checkedAgainst })
+}
+
 describe('AnswerCommentRound', () => {
+  it('saves nothing when the person wrote a comment after the replies were checked', async () => {
+    const epics = await epicWithTwoComments()
+    const checkedAgainst = await stateOf(epics)
+    await new ReplyToCommentThread(epics).execute({
+      epicSlug: EPIC_SLUG,
+      threadId: 'T-01',
+      body: 'I mean the key of the file.',
+      author: 'human',
+    })
+
+    await expect(
+      new AnswerCommentRound(epics).execute({
+        epicSlug: EPIC_SLUG,
+        checkedAgainst,
+        replies: [{ threadId: 'T-01', body: 'It is a SHA-256.' }],
+        servedRequests: [COMMENT_RAISED],
+        nowIso: '2026-11-29T10:03:00.000Z',
+      }),
+    ).rejects.toThrow(EpicRevisionConflictError)
+
+    expect((await epics.loadBySlug(EPIC_SLUG)).toAgentRequestSnapshots()).toContainEqual(
+      COMMENT_RAISED,
+    )
+  })
+
   it('saves the change a reply makes in the document', async () => {
     const epics = await epicWithCommentedDraft()
 
-    await new AnswerCommentRound(epics).execute({
+    await answerRound(epics, {
       epicSlug: EPIC_SLUG,
       replies: [
         {
@@ -80,7 +122,7 @@ describe('AnswerCommentRound', () => {
     const epics = await epicWithCommentedDraft()
 
     await expect(
-      new AnswerCommentRound(epics).execute({
+      answerRound(epics, {
         epicSlug: EPIC_SLUG,
         replies: [
           { threadId: 'T-01', body: 'It is a SHA-256.' },
@@ -102,7 +144,7 @@ describe('AnswerCommentRound', () => {
   it('saves every reply as the agent’s', async () => {
     const epics = await epicWithTwoComments()
 
-    await new AnswerCommentRound(epics).execute({
+    await answerRound(epics, {
       epicSlug: EPIC_SLUG,
       replies: [
         { threadId: 'T-01', body: 'It is a SHA-256.' },
@@ -122,7 +164,7 @@ describe('AnswerCommentRound', () => {
   it('saves a comment that the agent wrote itself', async () => {
     const epics = await epicWithTwoComments()
 
-    await new AnswerCommentRound(epics).execute({
+    await answerRound(epics, {
       epicSlug: EPIC_SLUG,
       replies: [],
       comments: [
@@ -149,7 +191,7 @@ describe('AnswerCommentRound', () => {
     epic.requestAgentWork(COMMENT_RAISED)
     await epics.save(epic)
 
-    await new AnswerCommentRound(epics).execute({
+    await answerRound(epics, {
       epicSlug: EPIC_SLUG,
       replies: [{ threadId: 'T-01', body: 'It is a SHA-256.' }],
       servedRequests: [COMMENT_RAISED],
@@ -166,7 +208,7 @@ describe('AnswerCommentRound', () => {
     await new ResolveCommentThread(epics).execute({ epicSlug: EPIC_SLUG, threadId: 'T-02' })
 
     await expect(
-      new AnswerCommentRound(epics).execute({
+      answerRound(epics, {
         epicSlug: EPIC_SLUG,
         replies: [
           { threadId: 'T-01', body: 'It is a SHA-256.' },
@@ -185,7 +227,7 @@ describe('AnswerCommentRound', () => {
     const epics = await epicWithTwoComments()
 
     await expect(
-      new AnswerCommentRound(epics).execute({
+      answerRound(epics, {
         epicSlug: EPIC_SLUG,
         replies: [
           { threadId: 'T-01', body: 'It is a SHA-256.' },

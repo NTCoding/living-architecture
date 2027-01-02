@@ -1,5 +1,9 @@
 import { existsSync } from 'node:fs'
-import { CreateCommentThread, EpicRepository } from '@software-factory/planning-use-cases'
+import {
+  CreateCommentThread,
+  EpicRepository,
+  ReplyToCommentThread,
+} from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentConnectPass } from './agent-connect'
@@ -49,7 +53,10 @@ interface AnsweredComment {
 async function replyTo(threadId: string, body: string): Promise<AnsweredComment> {
   const seeded = await epicThatOnlyWaitsForAReply()
   const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
-  writeAnswer(answerPath, { replies: [{ threadId, body }] })
+  writeAnswer(answerPath, {
+    readUntil: PERSON_WROTE.createdAt,
+    replies: [{ threadId, body }],
+  })
   return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
 }
 
@@ -67,6 +74,38 @@ function epicWithAStageAndACommentThatWait(): Promise<SeededEpic> {
     job: 'comment-raised',
     threads: [commentThreadOf({ id: THREAD_ID, messages: [PERSON_WROTE] })],
   })
+}
+
+function epicsOf({ artifactsDirectory }: SeededEpic): EpicRepository {
+  return new EpicRepository(new GitFilesystemPlanningStorageClient({ artifactsDirectory }))
+}
+
+async function writeNewComment(seeded: SeededEpic): Promise<void> {
+  await new CreateCommentThread(epicsOf(seeded)).execute({
+    epicSlug: EPIC_SLUG,
+    docType: 'problem-definition',
+    anchor: { quote: 'Maintainers', prefix: '', suffix: '', headingPath: 'The problem' },
+    body: 'Which maintainers?',
+    threadId: 'th-new',
+  })
+}
+
+/** The person writes in the thread of the agent's reply and starts another one, before it is saved. */
+async function replyThatCrossesTwoNewMessages(): Promise<AnsweredComment> {
+  const seeded = await epicThatOnlyWaitsForAReply()
+  const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+  await new ReplyToCommentThread(epicsOf(seeded)).execute({
+    epicSlug: EPIC_SLUG,
+    threadId: THREAD_ID,
+    body: 'I mean the agent of the stage.',
+    author: 'human',
+  })
+  await writeNewComment(seeded)
+  writeAnswer(answerPath, {
+    readUntil: PERSON_WROTE.createdAt,
+    replies: [{ threadId: THREAD_ID, body: 'Changed.' }],
+  })
+  return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
 }
 
 describe('runAgentConnect comment rounds', () => {
@@ -136,10 +175,16 @@ describe('runAgentConnect comment rounds', () => {
   it('exits 1 when the answer replies to a resolved thread', async () => {
     const { pass } = await replyToTheResolvedThread()
 
-    expect(pass).toStrictEqual({
-      lines: ["Comment thread 'th-settled' is resolved, so the agent can't answer it any more."],
-      exitCode: 1,
-    })
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toBe(
+      "Comment thread 'th-settled' is resolved, so the agent can't answer it any more.",
+    )
+  })
+
+  it('prints the comments that wait when the answer replies to a resolved thread', async () => {
+    const { pass } = await replyToTheResolvedThread()
+
+    expect(pass.lines[1]).toContain(`### ${THREAD_ID}, on the problem-definition document`)
   })
 
   it('keeps the answer file that replies to a resolved thread', async () => {
@@ -183,17 +228,7 @@ describe('runAgentConnect comment rounds', () => {
   it('prints a comment that the person wrote while the agent was writing a reply', async () => {
     const seeded = await epicThatOnlyWaitsForAReply()
     const first = await runInDirectory(seeded.artifactsDirectory)
-    await new CreateCommentThread(
-      new EpicRepository(
-        new GitFilesystemPlanningStorageClient({ artifactsDirectory: seeded.artifactsDirectory }),
-      ),
-    ).execute({
-      epicSlug: EPIC_SLUG,
-      docType: 'problem-definition',
-      anchor: { quote: 'Maintainers', prefix: '', suffix: '', headingPath: 'The problem' },
-      body: 'Which maintainers?',
-      threadId: 'th-new',
-    })
+    await writeNewComment(seeded)
     writeAnswer(answerPathPrintedIn(first.lines), {
       readUntil: PERSON_WROTE.createdAt,
       replies: [{ threadId: THREAD_ID, body: 'Changed.' }],
@@ -203,5 +238,24 @@ describe('runAgentConnect comment rounds', () => {
 
     expect(second.lines[0]).toContain('### th-new, on the problem-definition document')
     expect((await workspaceOf(seeded)).agentRequests).toStrictEqual([COMMENT_RAISED_SEED])
+  })
+
+  it('prints every new message when the person wrote again in the same thread', async () => {
+    const { seeded, pass } = await replyThatCrossesTwoNewMessages()
+
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toContain(`The person wrote again in ${THREAD_ID}`)
+    expect(pass.lines[1]).toMatch(/I mean the agent of the stage\.[\s\S]*Which maintainers\?/u)
+    expect(pass.lines.at(-1)).toBe(answerFileLineOf(seeded.artifactsDirectory, EPIC_SLUG))
+  })
+
+  it('saves nothing of a reply to an older message', async () => {
+    const { seeded } = await replyThatCrossesTwoNewMessages()
+
+    const { threads, agentRequests } = await workspaceOf(seeded)
+    expect(threads.flatMap(({ messages }) => messages.map(({ author }) => author))).not.toContain(
+      'agent',
+    )
+    expect(agentRequests).toStrictEqual([COMMENT_RAISED_SEED])
   })
 })

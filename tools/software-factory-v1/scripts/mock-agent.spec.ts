@@ -1,6 +1,11 @@
 import { DocumentRevisionConflictError } from '@software-factory/planning-domain-model'
 import type { CommentThreadSnapshot } from '@software-factory/planning-published-language'
-import { EpicRevisionConflictError } from '@software-factory/planning-use-cases'
+import {
+  EpicRepository,
+  EpicRevisionConflictError,
+  ReplyToCommentThread,
+  ResolveCommentThread,
+} from '@software-factory/planning-use-cases'
 import { describe, expect, it } from 'vitest'
 import {
   EPIC_SLUG,
@@ -11,6 +16,7 @@ import {
   seedTaskCreationEpic,
   type SeededTaskCreationEpic,
 } from './__fixtures__/task-creation-epic'
+import { CommentAnswerIsOutdated } from './comment-replies'
 import { pauseAfterFailure } from './mock-agent'
 import { scriptedStageWriting } from './scripted-stage-writing'
 import type { StageWriting } from './stage-writing'
@@ -106,10 +112,20 @@ describe('runMockAgentOnce at task-creation', () => {
 })
 
 describe('runMockAgentOnce for an epic with a comment', () => {
-  const answering: StageWriting = {
-    ...scriptedStageWriting(),
-    commentReplies: async () => ({ replies: [{ threadId: 'T-01', body: 'The maintainer.' }] }),
+  function answeringAfter(whileWriting: () => Promise<unknown>): StageWriting {
+    return {
+      ...scriptedStageWriting(),
+      commentReplies: async (prompt) => {
+        await whileWriting()
+        return {
+          readUntil: /"readUntil":"([^"]+)"/u.exec(prompt)?.[1],
+          replies: [{ threadId: 'T-01', body: 'The maintainer.' }],
+        }
+      },
+    }
   }
+
+  const answering = answeringAfter(async () => undefined)
 
   async function commentedEpic(): Promise<SeededTaskCreationEpic> {
     return seedTaskCreationEpic({
@@ -130,6 +146,39 @@ describe('runMockAgentOnce for an epic with a comment', () => {
     })
   })
 
+  it('saves no reply when the person writes again while the agent is writing', async () => {
+    const seeded = await commentedEpic()
+    const interrupted = answeringAfter(() =>
+      new ReplyToCommentThread(new EpicRepository(seeded.storage)).execute({
+        epicSlug: EPIC_SLUG,
+        threadId: 'T-01',
+        body: 'I mean the other one.',
+        author: 'human',
+      }),
+    )
+
+    await expect(runTheAgentAt(seeded, FIRST_PASS, interrupted)).rejects.toThrow(
+      CommentAnswerIsOutdated,
+    )
+
+    const { threads } = await loadWorkspace(seeded.storage)
+    expect(threads[0]?.messages.at(-1)?.body).toBe('I mean the other one.')
+  })
+
+  it('drops the reply when the person resolves the comment while the agent is writing', async () => {
+    const seeded = await commentedEpic()
+    const interrupted = answeringAfter(() =>
+      new ResolveCommentThread(new EpicRepository(seeded.storage)).execute({
+        epicSlug: EPIC_SLUG,
+        threadId: 'T-01',
+      }),
+    )
+
+    expect(await runTheAgentAt(seeded, FIRST_PASS, interrupted)).toStrictEqual([
+      `left the comments on ${EPIC_SLUG}, because nobody waits for a reply any more`,
+    ])
+  })
+
   it('keeps the request when the agent is the scripted stand-in', async () => {
     const seeded = await commentedEpic()
 
@@ -145,6 +194,7 @@ describe('pauseAfterFailure', () => {
   it.each([
     { error: new EpicRevisionConflictError('one', 'two') },
     { error: new DocumentRevisionConflictError('one', 'two') },
+    { error: new CommentAnswerIsOutdated('The person wrote again.') },
   ])('tries again at once after $error.name', ({ error }) => {
     expect(pauseAfterFailure(error)).toBeLessThan(1000)
   })

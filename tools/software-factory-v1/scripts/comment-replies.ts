@@ -1,17 +1,19 @@
 import {
   CommentThreadResolvedError,
+  PassageAnchor,
   PassageNotReplaceableError,
 } from '@software-factory/planning-domain-model'
 import type {
   AgentRequestSnapshot,
   CommentThreadSnapshot,
   PlanningDocumentSnapshot,
+  TextPassageAnchor,
 } from '@software-factory/planning-published-language'
 import type {
   AnswerCommentRound,
   AnswerCommentRoundInput,
 } from '@software-factory/planning-use-cases'
-import { openThreadsOf, waitsOnAgent, type CommentWorkPending } from './comment-work'
+import { isLater, openThreadsOf, waitsOnAgent, type CommentWorkPending } from './comment-work'
 
 /**
  * The command one comment round writes with. It saves every reply and completes the requests the
@@ -59,20 +61,16 @@ export class CommentThreadNotInPrompt extends Error {
 }
 
 /**
- * The person wrote again in a thread while the agent wrote its reply. The agent reads that first,
- * because a reply that ignores the newest message looks like the person wasn't heard.
+ * The answer is about an earlier version of the work. The agent reads the work as it is now before it
+ * answers again, because a reply that ignores the newest message looks like the person wasn't heard.
  * @riviere-role cli-error
  */
-export class CommentThreadHasNewMessage extends Error {
-  constructor(input: {
-    readonly threadId: string
-    readonly newMessage: string
-    readonly readUntil: string
-  }) {
+export class CommentAnswerIsOutdated extends Error {
+  constructor(reason: string) {
     super(
-      `The person wrote again in ${input.threadId} while you were writing: "${input.newMessage}" Write a reply to all of it, with "readUntil":"${input.readUntil}".`,
+      `${reason} Nothing was saved. This is the work as it is now. Read it and write the whole answer again.`,
     )
-    this.name = 'CommentThreadHasNewMessage'
+    this.name = 'CommentAnswerIsOutdated'
   }
 }
 
@@ -110,10 +108,10 @@ export class CommentMessageTooLong extends Error {
  */
 export function isCommentReplyRefusal(error: unknown): error is Error {
   return [
+    CommentAnswerIsOutdated,
     CommentMessageTooLong,
     CommentPassageNotFound,
     CommentRepliesAreEmpty,
-    CommentThreadHasNewMessage,
     CommentThreadNotInPrompt,
     CommentThreadResolvedError,
     PassageNotReplaceableError,
@@ -145,7 +143,7 @@ interface AgentComment {
 }
 
 interface CommentRoundAnswer {
-  /** An answer that leaves it out counts as one to everything that is there now. */
+  /** When the newest change was made that the agent has read. */
   readonly readUntil: string
   readonly replies: readonly CommentReply[]
   readonly comments: readonly AgentComment[]
@@ -162,11 +160,13 @@ export async function writeCommentReplies(input: {
   readonly answer: unknown
 }): Promise<void> {
   const { pending, commands } = input
-  const answer = roundAnswerOf(input.answer, pending)
+  const answer = roundAnswerOf(input.answer)
+  requireCurrentAnswer(pending, answer)
   requireReplies(pending, answer)
-  answer.replies.forEach((reply) => requireWritableReply(pending, reply, answer.readUntil))
+  answer.replies.forEach((reply) => requireWritableReply(pending, reply))
   await commands.answerCommentRound.execute({
     epicSlug: pending.working.epicSlug,
+    checkedAgainst: { documents: pending.documents, threads: pending.threads },
     replies: answer.replies,
     comments: answer.comments.map((comment) => commentOnDocument(pending, comment)),
     servedRequests: servedRequestsOf(pending, answer),
@@ -187,7 +187,7 @@ function servedRequestsOf(
     .filter(waitsOnAgent)
     .every(({ id }) => repliedTo.includes(id))
   const readNewestVersion = pending.changedDocuments.every(
-    ({ updatedAt }) => updatedAt <= readUntil,
+    ({ updatedAt }) => !isLater(updatedAt, readUntil),
   )
   return pending.requests.filter(({ job }) =>
     job === 'agent-notified' ? readNewestVersion : everyCommentHasReply,
@@ -200,40 +200,45 @@ function requireReplies(
 ): void {
   const waitedWhenRead = openThreadsOf(pending.threads).some(
     ({ messages }) =>
-      messages.filter(({ createdAt }) => createdAt <= readUntil).at(-1)?.author === 'human',
+      messages.filter(({ createdAt }) => !isLater(createdAt, readUntil)).at(-1)?.author === 'human',
   )
   if (replies.length === 0 && waitedWhenRead) {
     throw new CommentRepliesAreEmpty()
   }
 }
 
-function requireWritableReply(
+/**
+ * An answer counts for what the agent has read. A time that isn't from the prompt tells nothing about
+ * that, and a reply to a thread with a newer message would hide that message.
+ */
+function requireCurrentAnswer(
   pending: CommentWorkPending,
-  reply: CommentReply,
-  readUntil: string,
+  { replies, readUntil }: CommentRoundAnswer,
 ): void {
-  const thread = pending.threads.find(({ id }) => id === reply.threadId)
-  if (thread === undefined) {
-    throw new CommentThreadNotInPrompt(reply.threadId)
+  if (Number.isNaN(Date.parse(readUntil)) || isLater(readUntil, pending.readUntil)) {
+    throw new CommentAnswerIsOutdated('The answer needs the "readUntil" of the prompt.')
   }
-  requireShort(`The reply to ${reply.threadId}`, reply.body)
-  const newMessages = messagesAfter(thread, readUntil)
-  if (newMessages.length > 0) {
-    throw new CommentThreadHasNewMessage({
-      threadId: thread.id,
-      newMessage: newMessages.map(({ body }) => body).join(' '),
-      readUntil: pending.readUntil,
-    })
+  const changed = pending.threads
+    .filter(({ id }) => replies.some(({ threadId }) => threadId === id))
+    .filter((thread) => hasNewMessage(thread, readUntil))
+  if (changed.length > 0) {
+    throw new CommentAnswerIsOutdated(
+      `The person wrote again in ${changed.map(({ id }) => id).join(' and ')} while you were writing.`,
+    )
   }
 }
 
-function messagesAfter(
-  thread: CommentThreadSnapshot,
-  readUntil: string,
-): CommentThreadSnapshot['messages'] {
-  return thread.messages.filter(
-    ({ author, createdAt }) => author === 'human' && createdAt > readUntil,
+function hasNewMessage({ messages }: CommentThreadSnapshot, readUntil: string): boolean {
+  return messages.some(
+    ({ author, createdAt }) => author === 'human' && isLater(createdAt, readUntil),
   )
+}
+
+function requireWritableReply(pending: CommentWorkPending, { threadId, body }: CommentReply): void {
+  if (!pending.threads.some(({ id }) => id === threadId)) {
+    throw new CommentThreadNotInPrompt(threadId)
+  }
+  requireShort(`The reply to ${threadId}`, body)
 }
 
 function requireShort(message: string, body: string): void {
@@ -247,33 +252,37 @@ function commentOnDocument(
   { passage, body }: AgentComment,
 ): NonNullable<AnswerCommentRoundInput['comments']>[number] {
   requireShort(`The comment on "${passage}"`, body)
-  const document = pending.changedDocuments.find(
-    ({ markdown }) => markdown.split(passage).length === 2,
-  )
-  if (document === undefined) {
+  const anchored = pending.changedDocuments
+    .map((document) => ({ document, anchor: anchorIn(document, passage) }))
+    .find(({ document, anchor }) =>
+      PassageAnchor.fromSnapshot(anchor).isInOnePlaceOf(document.markdown),
+    )
+  if (anchored === undefined) {
     throw new CommentPassageNotFound(passage)
   }
-  return {
-    docType: document.docType,
-    anchor: {
-      quote: passage,
-      prefix: '',
-      suffix: '',
-      headingPath: headingAbove(document, passage),
-    },
-    body,
-  }
+  return { docType: anchored.document.docType, anchor: anchored.anchor, body }
 }
 
-function headingAbove({ markdown, title }: PlanningDocumentSnapshot, passage: string): string {
-  const heading = markdown
-    .slice(0, markdown.indexOf(passage))
-    .split('\n')
-    .findLast((line) => line.startsWith('#'))
-  return heading === undefined ? title : heading.replace(/^#+/u, '').trim()
+/** The passage under the last heading that it comes after. */
+function anchorIn(
+  { markdown, title }: PlanningDocumentSnapshot,
+  passage: string,
+): TextPassageAnchor {
+  const anchor = { quote: passage, prefix: '', suffix: '', headingPath: title }
+  const lines = markdown.split('\n')
+  const headingLine = lines.findLastIndex(
+    (line, position) =>
+      line.startsWith('#') &&
+      PassageAnchor.fromSnapshot(anchor).stateIn(lines.slice(position + 1).join('\n')) ===
+        'attached',
+  )
+  const heading = lines[headingLine]
+  return heading === undefined
+    ? anchor
+    : { ...anchor, headingPath: heading.replace(/^#+/u, '').trim() }
 }
 
-function roundAnswerOf(answer: unknown, pending: CommentWorkPending): CommentRoundAnswer {
+function roundAnswerOf(answer: unknown): CommentRoundAnswer {
   if (!isRecord(answer)) {
     throw new UnreadableCommentReplies(['the answer is not a JSON object.'])
   }
@@ -285,7 +294,7 @@ function roundAnswerOf(answer: unknown, pending: CommentWorkPending): CommentRou
     throw new UnreadableCommentReplies(['"comments" is not a list.'])
   }
   return {
-    readUntil: typeof readUntil === 'string' ? readUntil : pending.readUntil,
+    readUntil: String(readUntil),
     replies: replies.map(replyOf),
     comments: comments.map(agentCommentOf),
   }

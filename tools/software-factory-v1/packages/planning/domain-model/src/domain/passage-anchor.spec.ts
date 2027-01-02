@@ -23,4 +23,17 @@ describe('PassageAnchor', () => {
   it('is detached when a quote without letters or digits is gone', () => {
     expect(anchorOn('→').stateIn('Plan, then build')).toBe('detached')
   })
+
+  it.each([
+    { markdown: 'Reads **the queue** once.', isInOnePlace: true },
+    { markdown: 'Reads the queue once. It reads the queue once more.', isInOnePlace: true },
+    { markdown: 'Reads the queue once. Reads the queue once.', isInOnePlace: false },
+    { markdown: 'Reads the list once.', isInOnePlace: false },
+  ])('knows whether "$markdown" has the words in one place', ({ markdown, isInOnePlace }) => {
+    expect(anchorOn('Reads the queue once').isInOnePlaceOf(markdown)).toBe(isInOnePlace)
+  })
+
+  it('is in no place when neither the quote nor its letters are there', () => {
+    expect(anchorOn('→').isInOnePlaceOf('Plan, then build')).toBe(false)
+  })
 })
