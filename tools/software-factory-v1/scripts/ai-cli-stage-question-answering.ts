@@ -48,7 +48,7 @@ export class UnreadableModelAnswer extends Error {
 
 /**
  * The real answering: the assistant the run configured as a command and its arguments, asked once
- * per stage with the prompt on stdin. No tickets knows which assistant it is or where its
+ * per stage with the prompt on stdin. Nothing here knows which assistant it is or where its
  * credentials live, so the factory asks whichever one the person running it is signed in to. A
  * question is answered as the JSON its prompt shapes, and a draft as the markdown its prompt asks for.
  */

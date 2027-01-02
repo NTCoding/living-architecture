@@ -6,6 +6,9 @@ import {
 } from '@living-architecture/dev-workflow-v3-domain-model'
 
 const SHOWN_OF_THE_TEXT = 300
+/** The longest step of a real run took 80 seconds, and a full check of the repository 5 minutes. */
+const STEP_LIMIT_MINUTES = 15
+const WORK_IS_KEPT = 'Everything that I did so far is kept.'
 
 /** @riviere-role command-use-case-input */
 export interface AgentGenerationInput {
@@ -22,6 +25,8 @@ export interface AgentGenerationInput {
   readonly responseSchema: z.ZodType<unknown> | null
   readonly maxSteps: number
   readonly timeBudgetMs: number
+  /** An agent that works longer than this on one step is stuck. */
+  readonly stepLimitMs: number
 }
 
 /** @riviere-role command-use-case-result-value */
@@ -122,6 +127,7 @@ export class RunAgent {
       responseSchema: input.answerSchema,
       maxSteps: input.maxSteps,
       timeBudgetMs: input.timeBudgetMs,
+      stepLimitMs: STEP_LIMIT_MINUTES * 60_000,
     })
   }
 
@@ -154,6 +160,13 @@ function outcomeOf<Answer>(
     return waiting(PersonRequest.fromQuestions(raised))
   }
   if (response.finishReason === 'aborted') return stopped(input.agentId, 'I ran out of time')
+  if (response.finishReason === 'stuck') {
+    return stopped(
+      input.agentId,
+      `I was stuck for ${String(STEP_LIMIT_MINUTES)} minutes`,
+      `The model or a command didn't respond. ${WORK_IS_KEPT}`,
+    )
+  }
   if (response.finishReason === 'tool-calls') return stopped(input.agentId, 'I used all my steps')
   const answer = input.answerSchema.safeParse(response.object)
   if (!answer.success) throw new AgentAnswerUnusable(input.agentId, response)
@@ -164,12 +177,16 @@ function waiting(request: PersonRequest): RunAgentResult<never> {
   return { outcome: { kind: 'waiting', request: request.toJSON() } }
 }
 
-function stopped(agentId: string, title: string): RunAgentResult<never> {
+function stopped(
+  agentId: string,
+  title: string,
+  context = `My work is not finished. ${WORK_IS_KEPT}`,
+): RunAgentResult<never> {
   return waiting(
     PersonRequest.fromStop({
       raisedBy: agentId,
       title,
-      context: 'My work is not finished. Everything that I did so far is kept.',
+      context,
       request: 'Should I continue from there?',
       needs: 'Continue, or tell me what to do differently.',
     }),

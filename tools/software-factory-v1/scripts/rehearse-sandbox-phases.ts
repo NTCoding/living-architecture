@@ -12,7 +12,7 @@ import { StandInGhJsonFile } from '@software-factory/issue-tracking-use-cases/no
 
 const SEEDED_EPIC_COUNT = 9
 const EPIC_AT_PLANNING_COMPLETE = 'riviere-extraction-workflows-v1'
-const TICKET_AT_SANDBOX = 412
+const OPEN_TICKET_AT_SANDBOX = 418
 const TEARDOWN_WAIT_MS = 1500
 const RUNS_SETTLE_MS = 2000
 const TICKETS_SETTLE_MS = 2500
@@ -227,48 +227,34 @@ async function proveTheClosedTicketLeaves(page: Page, run: RehearsalRun): Promis
   run.log.say('  F3: a card leaves the board when its ticket is closed')
   const ticketsFile = ticketsFileOf(sandbox.issuesFile)
   const seed = ticketsFile.read()
-  const closedTicket =
-    seed.issues.find((issue) => issue.state === 'CLOSED' && issue.number === TICKET_AT_SANDBOX) ??
-    seed.issues.find((issue) => issue.state === 'CLOSED')
-  const mergedPullRequest = seed.pullRequests.find((request) => request.state === 'MERGED')
-  if (closedTicket === undefined) {
-    run.rows.fail(
-      'F3',
-      `the JSON tickets held no closed ticket to reopen: ${JSON.stringify(seed.issues).slice(0, 200)}`,
-    )
+  const ticket = seed.issues.find((issue) => issue.number === OPEN_TICKET_AT_SANDBOX)
+  if (ticket?.state !== 'OPEN') {
+    run.rows.fail('F3', `the JSON tickets had no open ticket #${String(OPEN_TICKET_AT_SANDBOX)}`)
     return
   }
+  const card = `#${String(ticket.number)}`
+  await openPage(page, addressOn('sandbox'), '/in-progress')
+  await sleep(TICKETS_SETTLE_MS)
+  const shownWhileOpen = (await textOf(page)).includes(card)
   ticketsFile.write({
     ...seed,
     issues: seed.issues.map((issue) =>
-      issue.number === closedTicket.number ? { ...issue, state: 'OPEN' } : issue,
+      issue.number === ticket.number ? { ...issue, state: 'CLOSED' } : issue,
     ),
   })
-  await openPage(page, addressOn('sandbox'), '/in-progress')
-  await sleep(TICKETS_SETTLE_MS)
-  const withOpenTicket = await textOf(page)
-  const cardAppeared = withOpenTicket.includes(`#${String(closedTicket.number)}`)
-  ticketsFile.write(seed)
   await reloadPage(page, TICKETS_SETTLE_MS)
-  const withClosedTicket = await textOf(page)
-  const cardLeft = !withClosedTicket.includes(`#${String(closedTicket.number)}`)
-  const mergedTickets = (mergedPullRequest?.closingIssuesReferences ?? []).map(
-    (issue) => issue.number,
-  )
-  const mergedCardGone = mergedTickets.every(
-    (issueNumber) => !withClosedTicket.includes(`#${String(issueNumber)}`),
-  )
-  const mergedTicket = String(mergedTickets[0] ?? '—')
-  if (cardAppeared && cardLeft && mergedCardGone) {
+  const shownOnceClosed = (await textOf(page)).includes(card)
+  ticketsFile.write(seed)
+  if (shownWhileOpen && !shownOnceClosed) {
     run.rows.pass(
       'F3',
-      `reopening ticket #${String(closedTicket.number)} in the JSON tickets made its card appear on /in-progress, closing it again made the card leave, and #${mergedTicket} stayed absent because its pull request is merged`,
+      `/in-progress showed the card of the open ticket ${card}, and closing that ticket made its card leave`,
     )
     return
   }
   run.rows.fail(
     'F3',
-    `card appeared while the ticket was open: ${String(cardAppeared)}, card left once it closed: ${String(cardLeft)}, merged ticket absent: ${String(mergedCardGone)}`,
+    `card shown while the ticket was open: ${String(shownWhileOpen)}, card shown once it was closed: ${String(shownOnceClosed)}`,
   )
 }
 

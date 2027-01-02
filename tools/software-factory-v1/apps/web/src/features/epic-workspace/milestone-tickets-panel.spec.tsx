@@ -94,6 +94,41 @@ describe('MilestoneTicketsPanel', () => {
     expect(screen.getByText('Orphan issue')).toBeInTheDocument()
   })
 
+  it('says when an agent creates the tickets while there are none', () => {
+    renderPanel({ status: 'available' })
+
+    expect(
+      screen.getByText('An agent creates them after you approve the delivery plan.'),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    { ticketNumber: undefined, label: 'NO TICKET YET' },
+    { ticketNumber: 501, label: 'STATUS UNKNOWN' },
+  ])('labels a deliverable as "$label" without its ticket', ({ ticketNumber, label }) => {
+    render(
+      <MilestoneTicketsPanel
+        loading={false}
+        data={{
+          ...ticketsData({ status: 'available' }),
+          milestones: [
+            {
+              code: 'M1',
+              title: 'Foundations',
+              mergedCount: 0,
+              totalCount: 1,
+              deliverables: [
+                { code: 'D1.1', title: 'List the domains', ticketNumber, changeRequests: [] },
+              ],
+            },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
   it('links the open ticket of a deliverable to its place on the board', () => {
     render(
       <MilestoneTicketsPanel
@@ -121,9 +156,10 @@ describe('MilestoneTicketsPanel', () => {
       />,
     )
 
-    expect(
-      screen.getByRole('link', { name: 'Show issue #501 on the In Progress page' }),
-    ).toHaveAttribute('href', '/in-progress?issue=501')
+    expect(screen.getByRole('link', { name: 'Show issue #501 on the board' })).toHaveAttribute(
+      'href',
+      '/in-progress?issue=501',
+    )
   })
 
   it.each([

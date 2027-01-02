@@ -89,6 +89,7 @@ describe('RunAgent', () => {
 
   it.each([
     ['aborted', 'I ran out of time'],
+    ['stuck', 'I was stuck for 15 minutes'],
     ['tool-calls', 'I used all my steps'],
   ])('waits for the person when the generation ends as %s', async (finishReason, title) => {
     expect(await resultOf(stoppedBecause(finishReason))).toStrictEqual({

@@ -8,6 +8,7 @@ import { Fragment, type ReactElement } from 'react'
 import {
   DataTable,
   type DataTableRow,
+  EmptyState,
   ErrorNotice,
   GlassPanel,
   StatusSignal,
@@ -49,9 +50,9 @@ function resolveTicketLabel(
     return ticket.state.toUpperCase()
   }
   if (ticketNumber === undefined) {
-    return 'UNLINKED'
+    return 'NO TICKET YET'
   }
-  return 'PENDING'
+  return 'STATUS UNKNOWN'
 }
 
 function pullRequestTone(pullRequest: ChangeRequest): SignalTone {
@@ -94,10 +95,10 @@ function renderBoardLink(ticket: TrackedTicket): ReactElement {
   return (
     <a
       href={`/in-progress?issue=${String(ticket.number)}`}
-      aria-label={`Show issue #${String(ticket.number)} on the In Progress page`}
+      aria-label={`Show issue #${String(ticket.number)} on the board`}
       className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
     >
-      In Progress →
+      Show on the board →
     </a>
   )
 }
@@ -244,6 +245,13 @@ export function MilestoneTicketsPanel({
           message={unavailableReason}
         />
       )}
+
+      {data.milestones.length === 0 && data.unassignedTickets.length === 0 ? (
+        <EmptyState
+          title="No tickets yet"
+          description="An agent creates them after you approve the delivery plan."
+        />
+      ) : null}
 
       {data.milestones.map((group) => (
         <DataTable

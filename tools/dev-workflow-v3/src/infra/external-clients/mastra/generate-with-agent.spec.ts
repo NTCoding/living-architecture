@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
@@ -37,6 +38,7 @@ function aRequest(overrides?: Partial<AgentGenerationRequest>): AgentGenerationR
     responseSchema: null,
     maxSteps: 5,
     timeBudgetMs: 1_000,
+    stepLimitMs: 1_000,
     ...overrides,
   }
 }
@@ -94,6 +96,10 @@ const agentThatStopsAtTheAbort: GeneratingAgent = {
         reject(new ProviderCrashed('The provider answered after the abort.')),
       )
     }),
+}
+
+const agentThatNeverSettles: GeneratingAgent = {
+  generate: () => new Promise<AgentGenerationResult>(() => undefined),
 }
 
 describe('createAgentGeneration', () => {
@@ -296,12 +302,9 @@ describe('createAgentGeneration', () => {
   })
 
   it('resolves an aborted generation when the generation never settles', async () => {
-    const agent: GeneratingAgent = {
-      generate: () => new Promise<AgentGenerationResult>(() => undefined),
-    }
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
-      agentFor: () => agent,
+      agentFor: () => agentThatNeverSettles,
     })
 
     const response = await generate(aRequest({ timeBudgetMs: 100 }))
@@ -326,6 +329,41 @@ describe('createAgentGeneration', () => {
       finishReason: 'aborted',
       suspendPayload: null,
     })
+  })
+
+  it.each([
+    { how: 'ends after the abort', agent: agentThatStopsAtTheAbort },
+    { how: 'never settles', agent: agentThatNeverSettles },
+  ])('stops an agent that is stuck in a step when its generation $how', async ({ agent }) => {
+    const generate = createAgentGeneration({
+      workingDirectory: mkdtempSync(join(tmpdir(), 'factory-stuck-')),
+      agentFor: () => agent,
+    })
+
+    expect(await generate(aRequest({ stepLimitMs: 20 }))).toStrictEqual({
+      object: undefined,
+      text: '',
+      finishReason: 'stuck',
+      suspendPayload: null,
+    })
+  })
+
+  it('lets an agent work for longer than the limit of a step while it finishes steps', async () => {
+    const agent: GeneratingAgent = {
+      generate: async (_prompt, options) => {
+        for (const stepDurationMs of [60, 60, 60, 60]) {
+          await pause(stepDurationMs)
+          options.onStepFinish()
+        }
+        return usefulAnswer()
+      },
+    }
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    expect(await generate(aRequest({ stepLimitMs: 150 }))).toMatchObject({ text: 'all done' })
   })
 
   it('writes no failure file when the time budget ran out', async () => {
