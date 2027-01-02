@@ -14,7 +14,7 @@ const layerTestRoles = [
   }),
   enforcementBuilder.role('command-use-case', {
     targets: ['function'],
-    forbiddenDependencies: ['domain-port-adapter'],
+    forbiddenDependencies: ['domain-port-adapter', 'domain-port'],
   }),
   enforcementBuilder.role('external-client-service', { targets: ['function'] }),
 ] as const
@@ -252,6 +252,68 @@ export function consume(port: DomainPort): string {
   })
 })
 
+it('rejects workspace package imports when command-use-case forbids domain-port', () => {
+  fixtureWorkspace.withWorkspaceFixture(layerTestBootstrap, (workspaceDir) => {
+    const packageManifest = {
+      name: '@generic/pkg-domain',
+      exports: {
+        '.': { '@living-architecture/source': './src/index.ts' },
+        './package.json': './package.json',
+      },
+    }
+    fixtureWorkspace.writeFixtureFile(
+      workspaceDir,
+      'packages/pkg-domain/package.json',
+      JSON.stringify(packageManifest),
+    )
+    fixtureWorkspace.writeFixtureFile(
+      workspaceDir,
+      'packages/pkg-domain/src/index.ts',
+      `export type { DomainPort } from './domain/domain-port'
+`,
+    )
+    fixtureWorkspace.writeFixtureFile(
+      workspaceDir,
+      'packages/pkg-domain/src/domain/domain-port.ts',
+      `/** @riviere-role domain-port */
+export interface DomainPort {
+  value(): string
+}
+`,
+    )
+    fixtureWorkspace.writeFixtureFile(
+      workspaceDir,
+      'packages/pkg-a/src/commands/run.ts',
+      `import type { DomainPort } from '@generic/pkg-domain'
+
+/** @riviere-role command-use-case */
+export function run(port: DomainPort): string {
+  return port.value()
+}
+`,
+    )
+    const packageScopeDir = path.join(workspaceDir, 'node_modules/@generic')
+    fs.mkdirSync(packageScopeDir, { recursive: true })
+    fs.symlinkSync(
+      path.join(workspaceDir, 'packages/pkg-domain'),
+      path.join(packageScopeDir, 'pkg-domain'),
+      'dir',
+    )
+
+    const result = fixtureWorkspace.runTestRoleEnforcement(
+      createCrossPackageCommandConfig(),
+      workspaceDir,
+    )
+
+    assert.equal(result.exitCode, 1)
+    assert.equal(result.stderr, '')
+    assert.match(
+      result.stdout,
+      /Forbidden dependency: this file \(command-use-case\) cannot import from a file exporting 'domain-port'/,
+    )
+  })
+})
+
 function runLayerEnforcement(workspaceDir: string) {
   return fixtureWorkspace.runTestRoleEnforcement(layerTestConfig, workspaceDir)
 }
@@ -299,6 +361,40 @@ function createCrossPackageLayerConfig() {
     configurations: {
       'packages/pkg-a': {
         locations: layerTestLocations,
+      },
+      'packages/pkg-domain': {
+        locations: enforcementBuilder.locationConfiguration(
+          enforcementBuilder.location<(typeof layerTestRoles)[number]['name']>(
+            '/domain',
+            ['domain-port'],
+            { allowAnySubLocations: true },
+          ),
+        ),
+      },
+    },
+    ignorePatterns: [],
+    roleDefinitionsDir: '.riviere/role-definitions',
+    roles: layerTestRoles,
+  })
+}
+
+function createCrossPackageCommandConfig() {
+  return enforcementBuilder.RoleEnforcementConfiguration.parse({
+    configurations: {
+      'packages/pkg-a': {
+        locations: enforcementBuilder.locationConfiguration(
+          enforcementBuilder.location<(typeof layerTestRoles)[number]['name']>(
+            '/commands',
+            ['command-use-case'],
+            {
+              importRules: {
+                allow: {
+                  anySubdomain: ['domain'],
+                },
+              },
+            },
+          ),
+        ),
       },
       'packages/pkg-domain': {
         locations: enforcementBuilder.locationConfiguration(

@@ -1,35 +1,40 @@
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 
+const TEXT_SCHEMA = z.string().trim().min(1)
+
+const RAISED_SCHEMA = z.object({
+  conversations: z
+    .array(
+      z.object({
+        kind: z
+          .enum(['problem', 'idea', 'improvement'])
+          .describe(
+            'A problem stops your work. An idea or an improvement needs a decision of the person.',
+          ),
+        title: TEXT_SCHEMA.describe('What it is about, in a few words.'),
+        context: TEXT_SCHEMA.describe(
+          'What the person has to know to decide, in Markdown: what you found, why it matters and, when there are options, what each one leads to. Explain every name that you use. Show the code or the data when that makes it clearer.',
+        ),
+        request: TEXT_SCHEMA.describe('The one thing that you ask the person, as a question.'),
+        needs: TEXT_SCHEMA.describe(
+          'What you need from the person to carry on, such as a yes, one of the options or a file.',
+        ),
+      }),
+    )
+    .min(1),
+})
+
 /**
  * @riviere-role external-client-service
  */
 export function createAskUserTool() {
   return createTool({
     id: 'ask-user',
-    description: 'Ask the developer when you cannot decide alone.',
-    inputSchema: z.object({ question: z.string(), evidence: z.string().nullable() }),
-    outputSchema: z.object({ answer: z.string() }),
-    suspendSchema: z.object({ question: z.string(), evidence: z.string().nullable() }),
-    resumeSchema: z.object({ answer: z.string() }),
-    execute: async ({ question, evidence }, context) => {
-      const agentContext = context?.agent
-      const answer = answerOf(agentContext?.resumeData)
-      if (answer === null) return await agentContext?.suspend({ question, evidence })
-      return answer
-    },
+    description:
+      'Raise a problem, an idea or an improvement with the person when you cannot decide alone. They can ask you questions about it before they decide.',
+    inputSchema: RAISED_SCHEMA,
+    suspendSchema: RAISED_SCHEMA,
+    execute: async (raised, context) => await context?.agent?.suspend(raised),
   })
-}
-
-/**
- * Reads the answer the person gave when the run resumed.
- *
- * @riviere-role external-client-service
- */
-export function answerOf(resumeData: unknown): { readonly answer: string } | null {
-  if (typeof resumeData === 'object' && resumeData !== null && 'answer' in resumeData) {
-    const answer: unknown = resumeData['answer']
-    if (typeof answer === 'string') return { answer }
-  }
-  return null
 }

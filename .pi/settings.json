@@ -1,11 +1,11 @@
 {
   "packages": [
-    "../tools/dev-workflow-v2",
+    "../tools/software-factory-v1",
     "npm:pi-subagents"
   ],
   "subagents": {
     "agentScanDirs": [
-      "tools/dev-workflow-v2/agents"
+      "tools/software-factory-v1/agents"
     ],
     "defaultSubagentContext": "fresh"
   }

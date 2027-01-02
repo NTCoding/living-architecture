@@ -1,0 +1,26 @@
+{
+  "name": "@software-factory/cli",
+  "description": "Standalone factory-plan CLI for AI agents and operators working in the Software Factory.",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/shell/main.js",
+  "types": "./dist/shell/main.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@living-architecture/source": "./src/shell/main.ts",
+      "types": "./dist/shell/main.d.ts",
+      "import": "./dist/shell/main.js",
+      "default": "./dist/shell/main.js"
+    }
+  },
+  "bin": {
+    "factory-plan": "./dist/shell/main.js"
+  },
+  "dependencies": {
+    "@software-factory/planning-published-language": "workspace:*",
+    "@software-factory/planning-use-cases": "workspace:*",
+    "commander": "^14.0.2"
+  }
+}

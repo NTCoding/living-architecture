@@ -3,7 +3,7 @@ import { z } from 'zod'
 const CONVENTIONAL_TITLE =
   /^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]{1,20}\))?: \S/
 
-const MAXIMUM_TITLE_LENGTH = 72
+const MAXIMUM_TITLE_LENGTH = 100
 const MINIMUM_DESCRIPTION_LENGTH = 100
 
 const TITLE_SCHEMA = z.string()

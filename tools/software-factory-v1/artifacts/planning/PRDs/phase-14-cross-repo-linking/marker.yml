@@ -1,0 +1,39 @@
+planningId: phase-14-cross-repo-linking
+code: EP-5
+title: Phase 14 — Cross-Repo Linking
+summary: Merge the graphs of several repositories into one view and resolve the references between them, also when the repositories use different languages. An earlier draft of the PRD is in earlier-prd-draft.md, in the folder of this epic.
+stage: problem-definition
+archiveState: active
+updatedAt: 2026-12-31T22:47:58.802Z
+githubIssueNumbers: []
+documents:
+  problem-definition:
+    file: problem-definition.md
+    title: Problem Definition
+    status: missing
+    updatedAt: 2026-12-31T22:47:58.802Z
+  solution-exploration:
+    file: solution-exploration.md
+    title: Solution Exploration
+    status: missing
+    updatedAt: 2026-12-31T22:47:58.802Z
+  prd:
+    file: prd.md
+    title: Product Requirements Document
+    status: missing
+    updatedAt: 2026-12-31T22:47:58.802Z
+  architecture:
+    file: architecture.md
+    title: Technical Architecture
+    status: missing
+    updatedAt: 2026-12-31T22:47:58.802Z
+  dogfooding:
+    file: dogfooding.md
+    title: Dogfooding Plan
+    status: missing
+    updatedAt: 2026-12-31T22:47:58.802Z
+  delivery:
+    file: delivery.md
+    title: Delivery Plan
+    status: missing
+    updatedAt: 2026-12-31T22:47:58.802Z

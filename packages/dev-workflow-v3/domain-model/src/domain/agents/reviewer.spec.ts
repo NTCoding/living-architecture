@@ -2,10 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { InvalidReviewerName, Reviewer, Reviewers } from './reviewer'
 
 describe('Reviewer', () => {
-  it('carries the brief that says what it looks for', () => {
-    expect(Reviewer.fromName('architecture-review').brief()).toContain('architecture gatekeeper')
-    expect(Reviewer.fromName('code-review').brief()).toContain('coding standards enforcer')
-    expect(Reviewer.fromName('bug-scanner').brief()).toContain('bug hunter')
+  it.each([
+    ['architecture-review', 'architecture gatekeeper'],
+    ['code-review', 'coding standards enforcer'],
+    ['bug-scanner', 'bug hunter'],
+    ['task-check', 'completion gatekeeper'],
+  ])('briefs the %s reviewer as the %s', (name, persona) => {
+    expect(Reviewer.fromName(name).brief()).toContain(persona)
+  })
+
+  it('tells the task check to match every listed edge case with a test', () => {
+    expect(Reviewer.fromName('task-check').brief()).toContain('perform **literal 1:1 matching**')
+  })
+
+  it('tells the task check to accept an approved scope amendment', () => {
+    expect(Reviewer.fromName('task-check').brief()).toContain(
+      'Treat an explicit scope amendment recorded in that body as authoritative',
+    )
   })
 
   it('accepts a known reviewer name', () => {
@@ -23,12 +36,24 @@ describe('Reviewer', () => {
 })
 
 describe('Reviewers', () => {
-  it('lists the three reviewers the workflow runs', () => {
+  it('lists every reviewer the workflow runs', () => {
     expect(
       Reviewers.singleton()
         .all()
         .map((reviewer) => reviewer.name()),
-    ).toStrictEqual(['architecture-review', 'code-review', 'bug-scanner'])
+    ).toStrictEqual(['architecture-review', 'code-review', 'bug-scanner', 'task-check'])
+  })
+
+  it('leaves the task check out when no issue is linked', () => {
+    expect(Reviewers.singleton().ableToReview(0).includes(Reviewer.fromName('task-check'))).toBe(
+      false,
+    )
+  })
+
+  it('runs the task check when an issue is linked', () => {
+    expect(Reviewers.singleton().ableToReview(1).includes(Reviewer.fromName('task-check'))).toBe(
+      true,
+    )
   })
 
   it('parses a list of reviewer names', () => {

@@ -254,6 +254,35 @@ describe('architecture source edge cases', () => {
     ])
   })
 
+  it('leaves out a tool that has its own packages folder', () => {
+    const workspace = createWorkspace()
+    writeWorkspaceFile(
+      workspace,
+      'packages/orders/use-cases/package.json',
+      JSON.stringify({ name: '@example/orders-use-cases' }),
+    )
+    writeWorkspaceFile(
+      workspace,
+      'packages/orders/use-cases/src/place-order.ts',
+      '/** @riviere-role command-use-case */ export class PlaceOrder {}',
+    )
+    writeWorkspaceFile(
+      workspace,
+      'tools/factory/packages/planning/use-cases/src/create-epic.ts',
+      '/** @riviere-role command-use-case */ export class CreateEpic {}',
+    )
+    writeWorkspaceFile(
+      workspace,
+      'tools/factory/apps/server/src/entrypoint/entrypoint.ts',
+      '/** @riviere-role http-entrypoint */ export function createEpicEntrypoint(): void {}',
+    )
+
+    const { subdomains } = inspectArchitecture(workspace)
+
+    expect(subdomains.map((subdomain) => subdomain.name)).toStrictEqual(['orders'])
+    expect(subdomains[0]?.layers.entrypoints.items).toStrictEqual([])
+  })
+
   it('rejects an entrypoint with no single subdomain owner', () => {
     const workspace = createWorkspace()
     for (const subdomain of ['orders', 'payments']) {

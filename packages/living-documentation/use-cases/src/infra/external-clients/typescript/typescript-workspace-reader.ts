@@ -306,10 +306,17 @@ function oneSubdomain(subdomains: ReadonlySet<string>): string | undefined {
 }
 
 function entrypointRoots(workspaceRoot: string): readonly string[] {
-  return [path.join(workspaceRoot, 'apps'), path.join(workspaceRoot, 'tools')].flatMap(
-    (applicationsRoot) =>
-      existsSync(applicationsRoot) ? findNamedDirectories(applicationsRoot, 'entrypoint') : [],
-  )
+  return [path.join(workspaceRoot, 'apps'), path.join(workspaceRoot, 'tools')]
+    .flatMap(applicationsWithoutOwnPackages)
+    .flatMap((application) => findNamedDirectories(application, 'entrypoint'))
+}
+
+function applicationsWithoutOwnPackages(applicationsRoot: string): readonly string[] {
+  if (!existsSync(applicationsRoot)) return []
+  return readdirSync(applicationsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !isTypescriptNonProductionDirectory(entry.name))
+    .map((entry) => path.join(applicationsRoot, entry.name))
+    .filter((application) => !existsSync(path.join(application, 'packages')))
 }
 
 function findNamedDirectories(directory: string, name: string): readonly string[] {

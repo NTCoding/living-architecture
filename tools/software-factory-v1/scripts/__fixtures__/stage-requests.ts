@@ -1,0 +1,245 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { onTestFinished } from 'vitest'
+import {
+  EpicRepository,
+  EpicWorkspaceLoader,
+  GetEpicWorkspace,
+  SendPlanningStageAnswers,
+  createCanonicalPlanningFixtures,
+  type EpicWorkspaceQueryModel,
+} from '@software-factory/planning-use-cases'
+import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import {
+  DocumentRevision,
+  type AgentRequestSnapshot,
+  type EpicSnapshot,
+  type PlanningDocumentSnapshot,
+  type PlanningQuestion,
+  type PlanningQuestionAnswer,
+  type PlanningStage,
+  type PlanningStageQuestions,
+} from '@software-factory/planning-published-language'
+import { gitHubCliOf } from '../issue-tracker-cli'
+import { runMockAgentOnce } from '../mock-agent'
+import { scriptedStageWriting } from '../scripted-stage-writing'
+
+const CANONICAL_PROBLEM_DEFINITION_SLUG = 'cross-repo-graph-linking'
+const PROBLEM_DEFINITION: PlanningStage = 'problem-definition'
+const ANSWERED_AT = '2026-12-04T08:00:00.000Z'
+
+export const STAGE_MOVED: AgentRequestSnapshot = { job: 'stage-moved', stage: PROBLEM_DEFINITION }
+export const ANSWERS_SENT: AgentRequestSnapshot = { job: 'answers-sent', stage: PROBLEM_DEFINITION }
+
+export const OPENING_ANSWERS: readonly PlanningQuestionAnswer[] = [
+  { questionId: 'q-what', answer: 'I can’t see which epic waits on me' },
+  { questionId: 'q-who', answer: 'The maintainer who owns the board' },
+  { questionId: 'q-when', answer: 'Every morning' },
+  { questionId: 'q-why', answer: 'I lose ten minutes a day' },
+]
+
+export const FOLLOW_UP_ANSWERS: readonly PlanningQuestionAnswer[] = [
+  { questionId: 'q-what-last-time', answer: 'I opened every epic' },
+  { questionId: 'q-who-else', answer: 'Nobody else' },
+]
+
+class MissingCanonicalEpicError extends Error {
+  constructor() {
+    super('The canonical planning fixtures hold no epic to build the test epic from.')
+    this.name = 'MissingCanonicalEpicError'
+  }
+}
+
+interface StageEpicSeed {
+  readonly slug: string
+  readonly code: string
+  readonly agentRequests: readonly AgentRequestSnapshot[]
+  readonly questions?: readonly PlanningStageQuestions[]
+}
+
+export interface SeededStageWorkspace {
+  readonly artifactsDirectory: string
+  readonly storage: GitFilesystemPlanningStorageClient
+  readonly gitHub: ReturnType<typeof gitHubCliOf>
+}
+
+interface AgentStep {
+  readonly moves: readonly string[]
+  readonly requests: readonly AgentRequestSnapshot[]
+}
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix))
+  onTestFinished(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  return dir
+}
+
+function canonicalProblemDefinitionEpic(): EpicSnapshot {
+  const epic = createCanonicalPlanningFixtures().epics.find(
+    (candidate) => candidate.slug === CANONICAL_PROBLEM_DEFINITION_SLUG,
+  )
+  if (epic === undefined) {
+    throw new MissingCanonicalEpicError()
+  }
+  return epic
+}
+
+function unwritten(document: PlanningDocumentSnapshot): PlanningDocumentSnapshot {
+  const markdown = ''
+  return {
+    ...document,
+    markdown,
+    revision: DocumentRevision.fromContent(markdown).toString(),
+    status: 'missing',
+  }
+}
+
+export async function seedStageWorkspace(
+  seeds: readonly StageEpicSeed[],
+): Promise<SeededStageWorkspace> {
+  const root = makeTempDir('sf-mock-agent-requests-')
+  const artifactsDirectory = path.join(root, 'PRDs')
+  const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
+  const fixture = createCanonicalPlanningFixtures()
+  const template = canonicalProblemDefinitionEpic()
+  for (const seed of seeds) {
+    await storage.saveEpicRecord(
+      {
+        epic: {
+          ...template,
+          slug: seed.slug,
+          code: seed.code,
+          title: `Request completion ${seed.code}`,
+          stage: PROBLEM_DEFINITION,
+          githubMilestone: undefined,
+          githubIssueNumbers: [],
+        },
+        documents: fixture.documents
+          .filter((document) => document.epicSlug === template.slug)
+          .map((document) => ({ ...unwritten(document), epicSlug: seed.slug })),
+        threads: [],
+        agentEdits: [],
+        questions: seed.questions ?? [],
+        agentRequests: seed.agentRequests,
+      },
+      { kind: 'create-new' },
+    )
+  }
+  return {
+    artifactsDirectory,
+    storage,
+    gitHub: gitHubCliOf(path.join(root, 'issues.json')),
+  }
+}
+
+export async function requestsAwaiting(
+  seeded: SeededStageWorkspace,
+  epicSlug: string,
+): Promise<readonly AgentRequestSnapshot[]> {
+  const workspace: EpicWorkspaceQueryModel = await new GetEpicWorkspace(
+    new EpicWorkspaceLoader(seeded.storage),
+  ).execute({ epicSlug })
+  return workspace.agentRequests
+}
+
+export async function agentStepAt(input: {
+  readonly seeded: SeededStageWorkspace
+  readonly epicSlug: string
+  readonly nowIso: string
+}): Promise<AgentStep> {
+  const moves = await runMockAgentOnce({
+    artifactsDirectory: input.seeded.artifactsDirectory,
+    gitHub: input.seeded.gitHub,
+    nowIso: input.nowIso,
+    stageWriting: scriptedStageWriting(),
+  })
+  return { moves, requests: await requestsAwaiting(input.seeded, input.epicSlug) }
+}
+
+export async function personAnswers(input: {
+  readonly seeded: SeededStageWorkspace
+  readonly epicSlug: string
+  readonly answers: readonly PlanningQuestionAnswer[]
+  readonly nowIso: string
+}): Promise<void> {
+  await new SendPlanningStageAnswers(new EpicRepository(input.seeded.storage)).execute({
+    epicSlug: input.epicSlug,
+    stage: PROBLEM_DEFINITION,
+    answers: input.answers,
+    nowIso: input.nowIso,
+  })
+}
+
+function answeredQuestion(input: {
+  readonly id: string
+  readonly round: number
+  readonly question: string
+  readonly answer: string
+}): PlanningQuestion {
+  return {
+    id: input.id,
+    round: input.round,
+    question: input.question,
+    answer: input.answer,
+    answeredAt: ANSWERED_AT,
+  }
+}
+
+export function openingRoundOf(epicSlug: string): PlanningStageQuestions {
+  return {
+    epicSlug,
+    stage: PROBLEM_DEFINITION,
+    updatedAt: ANSWERED_AT,
+    questions: [
+      answeredQuestion({
+        id: 'q-what',
+        round: 1,
+        question: 'What goes wrong today?',
+        answer: 'I can’t see which epic waits on me',
+      }),
+      answeredQuestion({
+        id: 'q-who',
+        round: 1,
+        question: 'Who is affected by the problem?',
+        answer: 'The maintainer who owns the board',
+      }),
+      answeredQuestion({
+        id: 'q-when',
+        round: 1,
+        question: 'When does it happen, and how often?',
+        answer: 'Every morning',
+      }),
+      answeredQuestion({
+        id: 'q-why',
+        round: 1,
+        question: 'What does it cost you, for example lost time or mistakes?',
+        answer: 'I lose ten minutes a day',
+      }),
+    ],
+  }
+}
+
+export function followedUpRoundOf(epicSlug: string): PlanningStageQuestions {
+  const opening = openingRoundOf(epicSlug)
+  return {
+    ...opening,
+    questions: [
+      ...opening.questions,
+      answeredQuestion({
+        id: 'q-what-last-time',
+        round: 2,
+        question: 'What did you do the last time this happened?',
+        answer: 'I opened every epic, and that took ten minutes.',
+      }),
+      answeredQuestion({
+        id: 'q-who-else',
+        round: 2,
+        question: 'Does anybody else have extra work because of the problem?',
+        answer: 'Nobody else',
+      }),
+    ],
+  }
+}

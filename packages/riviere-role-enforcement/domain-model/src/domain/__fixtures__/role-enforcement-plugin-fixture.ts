@@ -9,11 +9,17 @@ const commandInputFactory = role('command-input-factory', {
 })
 
 const cliInputParser = role('entrypoint-cli-input-parser', {
+  allowedDependencyRoles: [],
   allowedInputs: ['entrypoint-cli-input-parser-input'],
   allowsUnclassifiedInputs: true,
   forbiddenImportedFunctionCalls: true,
   nameMatches: '^parse',
   targets: ['function'],
+})
+
+const publishedLanguageEnumeration = role('published-language-enumeration', {
+  nameMatches: '^[A-Z][A-Z0-9_]*$',
+  targets: ['variable'],
 })
 
 const cliInputParserInput = role('entrypoint-cli-input-parser-input', {
@@ -81,6 +87,7 @@ const config = RoleEnforcementConfiguration.parse({
           'value-object',
           'domain-port',
           'domain-port-adapter',
+          'published-language-enumeration',
         ]),
       ),
     },
@@ -99,12 +106,13 @@ const config = RoleEnforcementConfiguration.parse({
     valueObject,
     domainPort,
     domainPortAdapter,
+    publishedLanguageEnumeration,
   ],
 })
 
 export function enforce(
   source: string,
-  options: { configDir?: string; filename?: string } = {},
+  options: { configDir?: string; filename?: string; roles?: typeof config.roles } = {},
 ): ReturnType<Linter['verify']> {
   return enforceWithRule(plugin.rules['enforce-roles'], source, options)
 }
@@ -113,10 +121,13 @@ export function enforceWithoutPluginRule(): ReturnType<Linter['verify']> {
   return enforceWithRule(undefined, '', {})
 }
 
+export { config as pluginFixtureConfig }
+export { role as createPluginFixtureRole } from '../../index'
+
 function enforceWithRule(
   enforceRolesRule: Parameters<Linter['defineRule']>[1] | undefined,
   source: string,
-  options: { configDir?: string; filename?: string },
+  options: { configDir?: string; filename?: string; roles?: typeof config.roles },
 ): ReturnType<Linter['verify']> {
   const configDir = options.configDir ?? '/workspace'
   const linter = new Linter({ configType: 'eslintrc' })
@@ -142,7 +153,7 @@ function enforceWithRule(
             configDisplayPath: '.riviere/roles.ts',
             locationHierarchy: config.locationHierarchy,
             roleDefinitionsDir: config.roleDefinitionsDir,
-            roles: config.roles,
+            roles: options.roles ?? config.roles,
           },
         ],
       },

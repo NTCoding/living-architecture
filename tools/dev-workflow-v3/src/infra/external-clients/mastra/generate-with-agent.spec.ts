@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
@@ -33,10 +34,11 @@ function aRequest(overrides?: Partial<AgentGenerationRequest>): AgentGenerationR
     workspacePath: null,
     threadId: null,
     useTools: false,
-    workspaceWritable: false,
+    workspaceAccess: 'read',
     responseSchema: null,
     maxSteps: 5,
     timeBudgetMs: 1_000,
+    stepLimitMs: 1_000,
     ...overrides,
   }
 }
@@ -68,12 +70,18 @@ class ProviderCrashed extends Error {
   }
 }
 
+const ANSWER_SCHEMA = z.object({ answer: z.string() })
+
+function answerWith(text: string): AgentGenerationResult {
+  return { text, finishReason: 'stop' }
+}
+
 function emptyAnswer(): AgentGenerationResult {
   return { text: '', finishReason: 'stop' }
 }
 
 function usefulAnswer(): AgentGenerationResult {
-  return { object: { done: true }, text: 'all done', finishReason: 'stop', suspendPayload: null }
+  return { text: 'all done', finishReason: 'stop', suspendPayload: null }
 }
 
 function recordedFailure(directory: string, agentId: string): Record<string, unknown> {
@@ -81,22 +89,44 @@ function recordedFailure(directory: string, agentId: string): Record<string, unk
   return z.record(z.string(), z.unknown()).parse(JSON.parse(text))
 }
 
+const agentThatStopsAtTheAbort: GeneratingAgent = {
+  generate: async (_prompt, options) =>
+    await new Promise((_resolve, reject) => {
+      options.abortSignal.addEventListener('abort', () =>
+        reject(new ProviderCrashed('The provider answered after the abort.')),
+      )
+    }),
+}
+
+const agentThatNeverSettles: GeneratingAgent = {
+  generate: () => new Promise<AgentGenerationResult>(() => undefined),
+}
+
 describe('createAgentGeneration', () => {
-  it('passes the thinking level as a Mastra reasoning model setting and builds no providerOptions', async () => {
+  it('returns the answer of the agent', async () => {
+    const { agent } = agentWithResponseQueue([usefulAnswer()])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    expect(await generate(aRequest())).toStrictEqual({
+      object: undefined,
+      text: 'all done',
+      finishReason: 'stop',
+      suspendPayload: null,
+    })
+  })
+
+  it('passes the thinking level only as the reasoning setting of the model', async () => {
     const { agent, calls } = agentWithResponseQueue([usefulAnswer()])
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
       agentFor: () => agent,
     })
 
-    const response = await generate(aRequest({ thinking: 'high' }))
+    await generate(aRequest({ thinking: 'high' }))
 
-    expect(response).toStrictEqual({
-      object: { done: true },
-      text: 'all done',
-      finishReason: 'stop',
-      suspendPayload: null,
-    })
     expect(calls[0]?.options.modelSettings).toStrictEqual({ reasoning: 'high' })
     expect(calls[0]?.options).not.toHaveProperty('providerOptions')
   })
@@ -138,23 +168,106 @@ describe('createAgentGeneration', () => {
     expect(calls[0]?.options.autoResumeSuspendedTools).toBe(true)
   })
 
-  it('passes the response schema and its model when a response schema is given', async () => {
+  it('tells the agent the shape of its answer without letting a second model rewrite it', async () => {
+    const { agent, calls } = agentWithResponseQueue([answerWith('{"answer":"yes"}')])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    await generate(aRequest({ responseSchema: ANSWER_SCHEMA }))
+
+    expect(calls[0]?.options.structuredOutput).toStrictEqual({
+      schema: ANSWER_SCHEMA,
+      jsonPromptInjection: 'system',
+      errorStrategy: 'warn',
+    })
+  })
+
+  it('returns the data that the agent wrote', async () => {
+    const { agent } = agentWithResponseQueue([answerWith('{"answer":"yes"}')])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(aRequest({ responseSchema: ANSWER_SCHEMA }))
+
+    expect(response.object).toStrictEqual({ answer: 'yes' })
+  })
+
+  it('asks the agent to correct an answer that does not fit and returns the corrected one', async () => {
     const { agent, calls } = agentWithResponseQueue([
-      { object: { answer: 'yes' }, text: '', finishReason: 'stop' },
+      answerWith('{"reply":"yes"}'),
+      answerWith('{"answer":"yes"}'),
     ])
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
       agentFor: () => agent,
     })
-    const schema = z.object({ answer: z.string() })
 
-    await generate(aRequest({ responseSchema: schema }))
+    const response = await generate(
+      aRequest({ responseSchema: ANSWER_SCHEMA, threadId: 'issue-564' }),
+    )
 
-    expect(calls[0]?.options.structuredOutput?.model).toStrictEqual({
-      providerId: 'zai',
-      modelId: 'glm-5.3-flash',
+    expect(response.object).toStrictEqual({ answer: 'yes' })
+    expect(calls[1]?.prompt).toBe(
+      [
+        'The workflow cannot read your last answer:',
+        'answer: Required',
+        '',
+        'Send the whole answer again as one JSON object that matches the schema, and nothing else.',
+        'Keep every detail of it. Do not shorten it and do not repeat the work.',
+      ].join('\n'),
+    )
+  })
+
+  it('returns no data when the third answer does not fit either', async () => {
+    const { agent, calls } = agentWithResponseQueue([
+      answerWith('first'),
+      answerWith('second'),
+      answerWith('third'),
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
     })
-    expect(calls[0]?.options.structuredOutput?.schema).toBe(schema)
+
+    const response = await generate(
+      aRequest({ responseSchema: ANSWER_SCHEMA, threadId: 'issue-564' }),
+    )
+
+    expect(response).toMatchObject({ object: undefined, text: 'third' })
+    expect(calls).toHaveLength(3)
+  })
+
+  it('does not ask for a correction when the agent has no memory of its answer', async () => {
+    const { agent, calls } = agentWithResponseQueue([answerWith('no data')])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    await generate(aRequest({ responseSchema: ANSWER_SCHEMA, threadId: null }))
+
+    expect(calls).toHaveLength(1)
+  })
+
+  it('does not ask for a correction when the agent waits for a person', async () => {
+    const { agent, calls } = agentWithResponseQueue([
+      { text: '', finishReason: 'suspended', suspendPayload: { question: 'Which one?' } },
+    ])
+    const generate = createAgentGeneration({
+      workingDirectory: process.cwd(),
+      agentFor: () => agent,
+    })
+
+    const response = await generate(
+      aRequest({ responseSchema: ANSWER_SCHEMA, threadId: 'issue-564' }),
+    )
+
+    expect(response.suspendPayload).toStrictEqual({ question: 'Which one?' })
+    expect(calls).toHaveLength(1)
   })
 
   it('retries when the first answer is empty and returns the next answer', async () => {
@@ -189,12 +302,9 @@ describe('createAgentGeneration', () => {
   })
 
   it('resolves an aborted generation when the generation never settles', async () => {
-    const agent: GeneratingAgent = {
-      generate: () => new Promise<AgentGenerationResult>(() => undefined),
-    }
     const generate = createAgentGeneration({
       workingDirectory: process.cwd(),
-      agentFor: () => agent,
+      agentFor: () => agentThatNeverSettles,
     })
 
     const response = await generate(aRequest({ timeBudgetMs: 100 }))
@@ -207,17 +317,45 @@ describe('createAgentGeneration', () => {
     })
   })
 
-  it('returns an aborted generation and captures nothing when the time budget ran out', async () => {
-    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-abort-'))
-    process.chdir(workingDirectory)
+  it('returns an aborted generation when the time budget ran out', async () => {
+    const generate = createAgentGeneration({
+      workingDirectory: mkdtempSync(join(tmpdir(), 'factory-abort-')),
+      agentFor: () => agentThatStopsAtTheAbort,
+    })
+
+    expect(await generate(aRequest({ timeBudgetMs: 1 }))).toStrictEqual({
+      object: undefined,
+      text: '',
+      finishReason: 'aborted',
+      suspendPayload: null,
+    })
+  })
+
+  it.each([
+    { how: 'ends after the abort', agent: agentThatStopsAtTheAbort },
+    { how: 'never settles', agent: agentThatNeverSettles },
+  ])('stops an agent that is stuck in a step when its generation $how', async ({ agent }) => {
+    const generate = createAgentGeneration({
+      workingDirectory: mkdtempSync(join(tmpdir(), 'factory-stuck-')),
+      agentFor: () => agent,
+    })
+
+    expect(await generate(aRequest({ stepLimitMs: 20 }))).toStrictEqual({
+      object: undefined,
+      text: '',
+      finishReason: 'stuck',
+      suspendPayload: null,
+    })
+  })
+
+  it('lets an agent work for longer than the limit of a step while it finishes steps', async () => {
     const agent: GeneratingAgent = {
       generate: async (_prompt, options) => {
-        await new Promise((_resolve, reject) => {
-          options.abortSignal.addEventListener('abort', () =>
-            reject(new ProviderCrashed('The provider answered after the abort.')),
-          )
-        })
-        throw new ProviderCrashed('The provider answered after the abort.')
+        for (const stepDurationMs of [60, 60, 60, 60]) {
+          await pause(stepDurationMs)
+          options.onStepFinish()
+        }
+        return usefulAnswer()
       },
     }
     const generate = createAgentGeneration({
@@ -225,36 +363,47 @@ describe('createAgentGeneration', () => {
       agentFor: () => agent,
     })
 
-    const response = await generate(aRequest({ timeBudgetMs: 1 }))
+    expect(await generate(aRequest({ stepLimitMs: 150 }))).toMatchObject({ text: 'all done' })
+  })
 
-    expect(response).toStrictEqual({
-      object: undefined,
-      text: '',
-      finishReason: 'aborted',
-      suspendPayload: null,
+  it('writes no failure file when the time budget ran out', async () => {
+    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-abort-'))
+    const generate = createAgentGeneration({
+      workingDirectory,
+      agentFor: () => agentThatStopsAtTheAbort,
     })
+
+    await generate(aRequest({ timeBudgetMs: 1 }))
+
     expect(existsSync(`${workingDirectory}/.factory/logs/implementer-failed-request.json`)).toBe(
       false,
     )
   })
 
-  it('captures the failed provider request to disk and rethrows the original error unchanged', async () => {
-    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-capture-'))
-    process.chdir(workingDirectory)
-    const rejection = new RejectedProviderRequest('The messages parameter is illegal', {
-      messages: [{ role: 'user', content: 'please implement' }],
-    })
+  it('throws the error of the provider unchanged', async () => {
+    const rejection = new RejectedProviderRequest('The messages parameter is illegal')
     const { agent } = agentWithResponseQueue([rejection])
     const generate = createAgentGeneration({
-      workingDirectory: process.cwd(),
+      workingDirectory: mkdtempSync(join(tmpdir(), 'factory-capture-')),
       agentFor: () => agent,
     })
 
     await expect(generate(aRequest())).rejects.toBe(rejection)
+  })
 
-    const recorded = recordedFailure(workingDirectory, 'implementer')
-    expect(recorded['agentId']).toBe('implementer')
-    expect(recorded['model']).toBe('zai/glm-5.3-flash')
+  it('writes the agent and the model of a rejected request to the failure file', async () => {
+    const workingDirectory = mkdtempSync(join(tmpdir(), 'factory-capture-'))
+    const { agent } = agentWithResponseQueue([
+      new RejectedProviderRequest('The messages parameter is illegal'),
+    ])
+    const generate = createAgentGeneration({ workingDirectory, agentFor: () => agent })
+
+    await expect(generate(aRequest())).rejects.toThrow('The messages parameter is illegal')
+
+    expect(recordedFailure(workingDirectory, 'implementer')).toMatchObject({
+      agentId: 'implementer',
+      model: 'zai/glm-5.3-flash',
+    })
   })
 
   it('records the timestamp, thinking level and rejected request body in the failure file', async () => {

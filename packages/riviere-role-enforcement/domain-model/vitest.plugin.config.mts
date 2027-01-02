@@ -13,6 +13,7 @@ export default defineConfig(() => ({
     environment: 'node',
     include: [
       'src/domain/role-enforcement-plugin.spec.ts',
+      'src/domain/role-enforcement-plugin-barrel-reexport.spec.ts',
       'src/domain/role-enforcement-plugin-forbidden-supertypes.spec.ts',
       'src/domain/role-enforcement-plugin-aggregate-repository.spec.ts',
       'src/domain/role-enforcement-plugin-domain-port.spec.ts',

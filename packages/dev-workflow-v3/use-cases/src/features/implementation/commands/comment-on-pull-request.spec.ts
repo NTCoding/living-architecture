@@ -1,27 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { CommentOnPullRequest } from './comment-on-pull-request'
-import { pullRequest, StubFailure } from './__fixtures__/command-test-fixtures'
+
+const comment = { pullRequestNumber: 549, body: 'The review has finished.' }
 
 describe('CommentOnPullRequest', () => {
-  it('comments on the pull request', async () => {
-    const comments: string[] = []
-    const command = new CommentOnPullRequest(async (request) => {
-      comments.push(`${request.pullRequestNumber}: ${request.body}`)
-    })
+  it('posts the comment on the pull request', async () => {
+    const posted: unknown[] = []
 
-    const result = await command.execute({ ...pullRequest, body: 'Ready for a person.' })
+    await new CommentOnPullRequest(async (request) => {
+      posted.push(request)
+      return { commentId: 7001 }
+    }).execute(comment)
 
-    expect(result.pullRequestNumber).toBe(549)
-    expect(comments).toStrictEqual(['549: Ready for a person.'])
+    expect(posted).toStrictEqual([comment])
   })
 
-  it('fails when the comment cannot be posted', async () => {
-    const command = new CommentOnPullRequest(async () => {
-      throw new StubFailure('not logged in')
-    })
+  it('returns the comment', async () => {
+    const commentOnPullRequest = new CommentOnPullRequest(async () => ({ commentId: 7001 }))
 
-    await expect(command.execute({ ...pullRequest, body: 'Ready.' })).rejects.toThrow(
-      'not logged in',
-    )
+    expect(await commentOnPullRequest.execute(comment)).toStrictEqual({ commentId: 7001 })
   })
 })

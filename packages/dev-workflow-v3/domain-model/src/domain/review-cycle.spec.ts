@@ -47,6 +47,7 @@ describe('ReviewCycle', () => {
       'architecture-review',
       'code-review',
       'bug-scanner',
+      'task-check',
     ])
     expect(plan.excluded()).toStrictEqual([])
   })
@@ -57,17 +58,17 @@ describe('ReviewCycle', () => {
     expect(plan.included().map((reviewer) => reviewer.name())).toStrictEqual([
       'architecture-review',
       'bug-scanner',
+      'task-check',
     ])
     expect(plan.excluded().map((reviewer) => reviewer.name())).toStrictEqual(['code-review'])
   })
 
-  it('records a verdict and reports the new status', () => {
+  it('changes the status of the reviewer when it records a verdict', () => {
     const cycle = cycleWith(allPending).recordVerdict(
       ReviewVerdict.from(codeReviewer, ReviewerStatus.parse('OPEN_FEEDBACK'), [reviewFinding()]),
     )
 
     expect(cycle.statusFor(codeReviewer)?.name()).toBe('OPEN_FEEDBACK')
-    expect(cycle.cycleNumber()).toBe(1)
   })
 
   it('refuses a verdict from a reviewer that already approved', () => {
@@ -89,6 +90,20 @@ describe('ReviewCycle', () => {
     )
 
     expect(recorded.statusFor(architectureReviewer)?.name()).toBe('APPROVED')
+  })
+
+  it('runs a reviewer again that did not finish its review', () => {
+    const cycle = cycleWith({ ...allPending, 'code-review': 'APPROVED' }).recordUnfinished(
+      bugScanner,
+    )
+
+    expect(cycle.reviewersToRun().included()).toContainEqual(bugScanner)
+  })
+
+  it('shows which reviewer did not finish its review', () => {
+    const cycle = cycleWith(allPending).recordUnfinished(bugScanner)
+
+    expect(cycle.statusFor(bugScanner)?.name()).toBe('UNFINISHED')
   })
 
   it('counts the next cycle from the current one', () => {

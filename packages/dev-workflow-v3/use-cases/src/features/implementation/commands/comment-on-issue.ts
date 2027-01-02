@@ -1,5 +1,3 @@
-import type { CommentOnIssue as CommentOnIssuePort } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-issue'
-
 /** @riviere-role command-use-case-input */
 export interface CommentOnIssueInput {
   readonly issueNumber: number
@@ -15,7 +13,11 @@ export interface CommentOnIssueResult {
 
 /** @riviere-role command-use-case */
 export class CommentOnIssue {
-  constructor(private readonly commentOnIssue: CommentOnIssuePort) {}
+  constructor(
+    private readonly commentOnIssue: (
+      request: CommentOnIssueInput,
+    ) => Promise<{ readonly commentId: number; readonly createdAt: string }>,
+  ) {}
 
   async execute(input: CommentOnIssueInput): Promise<CommentOnIssueResult> {
     const posted = await this.commentOnIssue({ issueNumber: input.issueNumber, body: input.body })

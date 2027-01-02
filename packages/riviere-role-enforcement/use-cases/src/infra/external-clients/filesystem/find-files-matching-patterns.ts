@@ -22,8 +22,15 @@ export function findFilesMatchingPatterns(
   readDirectory: ReadDirectory,
 ): string[] {
   const scanDirectories = includePatterns.map((pattern) => extractScanDirectory(pattern))
+  const canContainMatches = (directoryPath: string): boolean =>
+    includePatterns.some((pattern) =>
+      minimatch(directoryPath, pattern, { dot: true, partial: true }),
+    )
   const files = scanDirectories.flatMap((scanDirectory) =>
-    walkFiles(rootDir, scanDirectory, readDirectory),
+    walkDirectory(path.join(rootDir, scanDirectory), scanDirectory, {
+      canContainMatches,
+      readDirectory,
+    }),
   )
   return files
     .filter((filePath) => matchesAny(filePath, includePatterns))
@@ -42,24 +49,24 @@ function extractScanDirectory(includePattern: string): string {
   return staticSegments.join('/')
 }
 
-function walkFiles(rootDir: string, scanDirectory: string, readDirectory: ReadDirectory): string[] {
-  const absoluteScanDirectory = path.join(rootDir, scanDirectory)
-  return walkDirectory(absoluteScanDirectory, scanDirectory, readDirectory)
+interface DirectoryWalk {
+  readonly canContainMatches: (directoryPath: string) => boolean
+  readonly readDirectory: ReadDirectory
 }
 
 function walkDirectory(
   absoluteDirectory: string,
   relativeDirectory: string,
-  readDirectory: ReadDirectory,
+  walk: DirectoryWalk,
 ): string[] {
-  return readDirectory(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
+  return walk.readDirectory(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
     const absolutePath = path.join(absoluteDirectory, entry.name)
     const relativePath = normalizePath(path.join(relativeDirectory, entry.name))
     if (entry.isFile()) {
       return [relativePath]
     }
-    if (entry.isDirectory() && !entry.isSymbolicLink()) {
-      return walkDirectory(absolutePath, relativePath, readDirectory)
+    if (entry.isDirectory() && !entry.isSymbolicLink() && walk.canContainMatches(relativePath)) {
+      return walkDirectory(absolutePath, relativePath, walk)
     }
     return []
   })

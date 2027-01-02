@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { InvalidRoleDefinitionError } from './role-configuration-errors'
 import { ApprovedInstance, RoleConstraints, RoleTarget } from './role-constraints'
+import { role } from './role-enforcement-builder'
 
 describe('role constraint value objects', () => {
   it('represents a permitted role target', () => {
@@ -47,5 +48,14 @@ describe('role constraint value objects', () => {
     expect(() => RoleConstraints.parse({ outputMethodNameMatches: '^load$' })).toThrowError(
       InvalidRoleDefinitionError,
     )
+  })
+
+  it('preserves requiresDomainConsumer on role definitions', () => {
+    const built = role('domain-port', {
+      targets: ['interface'],
+      requiresDomainConsumer: true,
+    })
+
+    expect(built.requiresDomainConsumer).toBe(true)
   })
 })

@@ -1,0 +1,122 @@
+import type { ShippedArchive } from '@software-factory/kanban-boards-published-language'
+import { useCallback, type ReactElement } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorNotice,
+  GlassPanel,
+  StatusSignal,
+} from '../../design-system/primitives'
+import { useFactoryRuntime } from '../../runtime/factory-context'
+import { useFactoryReading } from '../../runtime/use-factory-reading'
+
+function renderArchiveContent(
+  archive: ShippedArchive | undefined,
+  errorMessage: string | undefined,
+  onRetry: () => void,
+  onSelect: (slug: string) => void,
+): ReactElement {
+  if (errorMessage !== undefined && archive === undefined) {
+    return (
+      <ErrorNotice
+        title="Shipped archive failed to load"
+        message={errorMessage}
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+  if (archive === undefined) {
+    return (
+      <GlassPanel elevated padding="md">
+        <span className="font-mono text-[11px] text-[var(--cad-ink-2)]">
+          Loading shipped archive…
+        </span>
+      </GlassPanel>
+    )
+  }
+  if (archive.epics.length === 0) {
+    return (
+      <EmptyState
+        title="No shipped epics yet"
+        description="An epic moves here when you mark it as shipped."
+      />
+    )
+  }
+  const unavailableReason = archive.issueTrackerUnavailableReason
+  return (
+    <>
+      {unavailableReason === undefined ? null : (
+        <div className="mb-3">
+          <ErrorNotice
+            severity="warning"
+            title="Can’t connect to GitHub"
+            message={`The ticket counts are missing. ${unavailableReason}`}
+          />
+        </div>
+      )}
+      <DataTable
+        headerLeft="SHIPPED EPICS"
+        headerRight="ARCHIVED PRDS"
+        rows={archive.epics.map((entry) => ({
+          key: entry.slug,
+          primary: (
+            <span>
+              <span className="mr-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
+                {entry.code}
+              </span>
+              <strong className="text-[var(--cad-ink)]">{entry.title}</strong>
+              {entry.totalTicketCount === 0 || unavailableReason !== undefined ? null : (
+                <span className="ml-2 font-mono text-[11px] text-[var(--cad-ink-2)]">
+                  {`${String(entry.mergedTicketCount)}/${String(entry.totalTicketCount)} tickets merged`}
+                </span>
+              )}
+            </span>
+          ),
+          secondary: <StatusSignal tone="teal" label="SHIPPED · PRD.md" />,
+          onClick: () => {
+            onSelect(entry.slug)
+          },
+        }))}
+      />
+    </>
+  )
+}
+
+/** @riviere-role ui-page */
+export function ShippedArchivePage(): ReactElement {
+  const { client } = useFactoryRuntime()
+  const navigate = useNavigate()
+
+  const read = useCallback(() => client.getShippedArchive(), [client])
+  const {
+    value: archive,
+    errorMessage,
+    retry,
+  } = useFactoryReading(read, 'Unable to load shipped archive.')
+
+  return (
+    <section aria-label="Shipped Epics">
+      <div className="mb-3.5">
+        <GlassPanel padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-head text-[20px] font-bold tracking-tight text-[var(--cad-ink)]">
+                Shipped Epics
+              </h1>
+            </div>
+          </div>
+        </GlassPanel>
+      </div>
+
+      {renderArchiveContent(archive, errorMessage, retry, (slug) => {
+        void navigate(`/epics/${slug}`)
+      })}
+    </section>
+  )
+}

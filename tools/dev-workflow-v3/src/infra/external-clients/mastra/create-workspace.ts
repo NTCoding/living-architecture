@@ -1,77 +1,105 @@
-import { LocalFilesystem, LocalSandbox, Workspace, WORKSPACE_TOOLS } from '@mastra/core/workspace'
+import { LocalFilesystem, Workspace, WORKSPACE_TOOLS } from '@mastra/core/workspace'
+import type { WorkspaceSandbox } from '@mastra/core/workspace'
+import { z } from 'zod'
+import type { SandboxRequest } from './create-sandbox'
+
+const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS
+
+/** Every tool that changes a file or a folder. */
+const CHANGING_TOOLS: readonly string[] = [
+  FILESYSTEM.WRITE_FILE,
+  FILESYSTEM.EDIT_FILE,
+  FILESYSTEM.AST_EDIT,
+  FILESYSTEM.DELETE,
+  FILESYSTEM.MKDIR,
+]
+
+const commandInputSchema = z.object({ command: z.string(), cwd: z.string().nullish() })
+
+const pathInputSchema = z.object({ path: z.string() })
+
+/** @riviere-role external-client-model */
+export type WorkspaceAccess = 'write' | 'read' | 'read-without-shell'
+
+/** @riviere-role external-client-model */
+export type WorkspaceAction =
+  | ({
+      readonly kind: 'command'
+      readonly command: string
+      /** The folder that the agent asked for, or null for the workspace itself. */
+      readonly directory: string | null
+    } & SandboxRequest)
+  | { readonly kind: 'file-change'; readonly path: string | null }
+  | { readonly kind: 'file-read'; readonly path: string }
 
 /**
+ * Says why an agent may not do something, or null when it may.
+ *
+ * @riviere-role external-client-model
+ */
+export type RefusalOf = (action: WorkspaceAction) => string | null
+
+/** @riviere-role external-client-model */
+export interface WorkspaceRules {
+  readonly refusalOf: RefusalOf
+  readonly createSandbox: (request: SandboxRequest) => WorkspaceSandbox
+}
+
+/**
+ * The folder that an agent works in. An agent that reads the work of an outsider doesn't get a
+ * shell, so it can't run anything and can't send anything.
+ *
  * @riviere-role external-client-service
  */
 export function createWorkspace(
-  worktreePath: string,
-  options: { readonly readOnly: boolean },
+  workspacePath: string,
+  access: WorkspaceAccess,
+  rules: WorkspaceRules,
 ): Workspace {
+  const request = { workspacePath, readOnly: access !== 'write' }
   return new Workspace({
-    filesystem: new LocalFilesystem({ basePath: worktreePath, readOnly: options.readOnly }),
-    sandbox: new LocalSandbox({ workingDirectory: worktreePath }),
+    filesystem: new LocalFilesystem({ basePath: workspacePath, readOnly: request.readOnly }),
+    ...(access === 'read-without-shell' ? {} : { sandbox: rules.createSandbox(request) }),
     tools: {
-      [WORKSPACE_TOOLS.FILESYSTEM.READ_FILE]: { maxOutputTokens: 16_000 },
+      [FILESYSTEM.READ_FILE]: { maxOutputTokens: 16_000 },
       hooks: {
-        beforeToolCall: guardWorkspaceCommand,
+        beforeToolCall: (context) => guardWorkspace(context, request, rules.refusalOf),
       },
     },
   })
 }
 
-function commandOf(input: unknown): string {
-  if (typeof input === 'object' && input !== null && 'command' in input) {
-    const command = input['command']
-    if (typeof command === 'string') return command
-  }
-  return ''
-}
-
 /**
- * Stops the agent from running the commands that belong to the workflow itself. The workflow
- * pushes the branch and opens the pull request, so the agent must never do those steps itself.
+ * Stops a tool call before it happens when the action behind it is refused.
  *
  * @riviere-role external-client-service
  */
-export function guardWorkspaceCommand(context: {
-  readonly toolName: string
-  readonly input: unknown
-}): { readonly proceed: false; readonly output: string } | undefined {
-  if (context.toolName !== WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND) return undefined
-  const command = commandOf(context.input)
-  if (isVerificationCommand(command) && command.includes('|')) {
+export function guardWorkspace(
+  call: { readonly toolName: string; readonly input: unknown },
+  request: SandboxRequest,
+  refusalOf: RefusalOf,
+): { readonly proceed: false; readonly output: string } | undefined {
+  const action = actionOf(call, request)
+  const refusal = action === null ? null : refusalOf(action)
+  return refusal === null ? undefined : { proceed: false, output: refusal }
+}
+
+function actionOf(
+  call: { readonly toolName: string; readonly input: unknown },
+  request: SandboxRequest,
+): WorkspaceAction | null {
+  if (call.toolName === SANDBOX.EXECUTE_COMMAND) {
+    const input = commandInputSchema.safeParse(call.input)
+    if (!input.success) return null
     return {
-      proceed: false,
-      output:
-        'Refused: never run checks through `tail` or `grep`, you will not see the exact failure reason and will waste time reading files. Run the command bare.',
+      kind: 'command',
+      command: input.data.command,
+      directory: input.data.cwd ?? null,
+      ...request,
     }
   }
-  if (isAgentCommandAllowed(command)) return undefined
-  return {
-    proceed: false,
-    output: 'Refused: the workflow pushes the branch and opens the pull request, not you.',
-  }
-}
-
-/**
- * Verification commands whose output must reach the agent complete. A pipe through `tail` or
- * `grep` hides the exact failure reason and the true exit code, so the agent wastes turns
- * reconstructing what the command already knew.
- */
-const VERIFICATION_TARGETS = ['lint', 'role-check', 'verify', 'test', 'role-enforcement-bin']
-
-function isVerificationCommand(command: string): boolean {
-  const invocation = /(?:nx|pnpm|npm|yarn)\s+([^|]*)/.exec(command)
-  if (invocation?.[1] === undefined) return false
-  const invoked = invocation[1].toLowerCase()
-  return VERIFICATION_TARGETS.some((target) => invoked.includes(target))
-}
-
-function isAgentCommandAllowed(command: string): boolean {
-  return (
-    !command.includes('git push') &&
-    !command.includes('gh pr') &&
-    !command.includes('gh api') &&
-    !command.includes('--no-verify')
-  )
+  const input = pathInputSchema.safeParse(call.input)
+  const path = input.success ? input.data.path : null
+  if (CHANGING_TOOLS.includes(call.toolName)) return { kind: 'file-change', path }
+  return path === null ? null : { kind: 'file-read', path }
 }

@@ -76,6 +76,31 @@ describe('WorkflowPlan', () => {
     ])
   })
 
+  it('returns the order of the steps as plain values', () => {
+    const plan = WorkflowPlan.parse({
+      id: 'review-cycle',
+      steps: [
+        { id: 'code-review', group: 'reviews' },
+        { id: 'bug-scanner', group: 'reviews' },
+        { id: 'answer-feedback', atOnce: 4 },
+      ],
+    })
+
+    expect(plan.toJSON()).toStrictEqual({
+      id: 'review-cycle',
+      stages: [
+        {
+          kind: 'together',
+          steps: [
+            { id: 'code-review', isLooped: false, atOnce: null },
+            { id: 'bug-scanner', isLooped: false, atOnce: null },
+          ],
+        },
+        { kind: 'one', step: { id: 'answer-feedback', isLooped: false, atOnce: 4 } },
+      ],
+    })
+  })
+
   it('rejects a workflow with no steps', () => {
     expect(() => WorkflowPlan.parse({ id: 'review-cycle', steps: [] })).toThrow(
       'The workflow review-cycle has no steps.',

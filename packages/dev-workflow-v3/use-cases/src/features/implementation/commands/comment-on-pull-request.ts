@@ -1,5 +1,3 @@
-import type { CommentOnPullRequest as CommentOnPullRequestPort } from '@living-architecture/dev-workflow-v3-domain-model/domain/ports/comment-on-pull-request'
-
 /** @riviere-role command-use-case-input */
 export interface CommentOnPullRequestInput {
   readonly pullRequestNumber: number
@@ -8,18 +6,22 @@ export interface CommentOnPullRequestInput {
 
 /** @riviere-role command-use-case-result */
 export interface CommentOnPullRequestResult {
-  readonly pullRequestNumber: number
+  readonly commentId: number
 }
 
 /** @riviere-role command-use-case */
 export class CommentOnPullRequest {
-  constructor(private readonly commentOnPullRequest: CommentOnPullRequestPort) {}
+  constructor(
+    private readonly commentOnPullRequest: (
+      request: CommentOnPullRequestInput,
+    ) => Promise<CommentOnPullRequestResult>,
+  ) {}
 
   async execute(input: CommentOnPullRequestInput): Promise<CommentOnPullRequestResult> {
-    await this.commentOnPullRequest({
+    const { commentId } = await this.commentOnPullRequest({
       pullRequestNumber: input.pullRequestNumber,
       body: input.body,
     })
-    return { pullRequestNumber: input.pullRequestNumber }
+    return { commentId }
   }
 }

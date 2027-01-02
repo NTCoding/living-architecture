@@ -1,0 +1,38 @@
+{
+  "name": "@software-factory/bff",
+  "description": "Local HTTP and SSE backend-for-frontend that serves the Software Factory web app over planning, issue, board, inbox, and telemetry subdomains.",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/shell/main.js",
+  "types": "./dist/shell/main.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@living-architecture/source": "./src/shell/main.ts",
+      "types": "./dist/shell/main.d.ts",
+      "import": "./dist/shell/main.js",
+      "default": "./dist/shell/main.js"
+    }
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.17",
+    "@software-factory/execution-telemetry-domain-model": "workspace:*",
+    "@software-factory/execution-telemetry-published-language": "workspace:*",
+    "@software-factory/execution-telemetry-use-cases": "workspace:*",
+    "@software-factory/inbox-published-language": "workspace:*",
+    "@software-factory/inbox-use-cases": "workspace:*",
+    "@software-factory/issue-tracking-published-language": "workspace:*",
+    "@software-factory/issue-tracking-use-cases": "workspace:*",
+    "@software-factory/kanban-boards-published-language": "workspace:*",
+    "@software-factory/kanban-boards-use-cases": "workspace:*",
+    "@software-factory/planning-published-language": "workspace:*",
+    "@software-factory/planning-use-cases": "workspace:*",
+    "hono": "^4.13.13",
+    "zod": "^4.1.13",
+    "@software-factory/planning-domain-model": "workspace:*",
+    "@software-factory/kanban-boards-domain-model": "workspace:*",
+    "@software-factory/issue-tracking-domain-model": "workspace:*",
+    "@software-factory/inbox-domain-model": "workspace:*"
+  }
+}

@@ -1,171 +1,137 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { Workspace, WORKSPACE_TOOLS } from '@mastra/core/workspace'
-import { createWorkspace, guardWorkspaceCommand } from './create-workspace'
+import { describe, expect, it, vi } from 'vitest'
+import { LocalSandbox, WORKSPACE_TOOLS } from '@mastra/core/workspace'
+import { createWorkspace, guardWorkspace } from './create-workspace'
+import type { RefusalOf, WorkspaceAccess } from './create-workspace'
+
+const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS
+
+const allowsEverything: RefusalOf = () => null
+const refusesEverything: RefusalOf = () => 'Refused: not yours.'
+const request = { workspacePath: '/worktree', readOnly: false }
+
+function workspaceWith(access: WorkspaceAccess, refusalOf = allowsEverything) {
+  const workspacePath = mkdtempSync(join(tmpdir(), 'factory-workspace-'))
+  const createSandbox = vi.fn(
+    () => new LocalSandbox({ workingDirectory: workspacePath, isolation: 'none' }),
+  )
+  return {
+    workspacePath,
+    createSandbox,
+    workspace: createWorkspace(workspacePath, access, { refusalOf, createSandbox }),
+  }
+}
 
 describe('createWorkspace', () => {
-  it('creates a writable workspace over the worktree', () => {
-    const worktree = mkdtempSync(join(tmpdir(), 'factory-workspace-'))
-
-    const workspace = createWorkspace(worktree, { readOnly: false })
-
-    expect(workspace).toBeInstanceOf(Workspace)
-    expect(workspace.hasFilesystemConfig()).toBe(true)
+  it('lets a writing agent change files', () => {
+    expect(workspaceWith('write').workspace.filesystem?.readOnly).toBe(false)
   })
 
-  it('creates a read-only workspace over the worktree', () => {
-    const worktree = mkdtempSync(join(tmpdir(), 'factory-workspace-'))
+  it.each(['read', 'read-without-shell'] as const)(
+    'keeps an agent with the access "%s" from changing files',
+    (access) => {
+      expect(workspaceWith(access).workspace.filesystem?.readOnly).toBe(true)
+    },
+  )
 
-    const workspace = createWorkspace(worktree, { readOnly: true })
+  it('gives a reading agent a shell that only reads', () => {
+    const { workspacePath, createSandbox } = workspaceWith('read')
 
-    expect(workspace).toBeInstanceOf(Workspace)
-    expect(workspace.hasSandboxConfig()).toBe(true)
+    expect(createSandbox).toHaveBeenCalledWith({ workspacePath, readOnly: true })
+  })
+
+  it('gives an agent without a shell no sandbox', () => {
+    expect(workspaceWith('read-without-shell').workspace.sandbox).toBeUndefined()
+  })
+
+  it('puts the guard before every tool call', async () => {
+    const hooks = workspaceWith('write', refusesEverything).workspace.getToolsConfig()?.hooks
+
+    const decision = await hooks?.beforeToolCall?.({
+      toolName: SANDBOX.EXECUTE_COMMAND,
+      workspaceToolName: SANDBOX.EXECUTE_COMMAND,
+      input: { command: 'git push' },
+      context: {},
+    })
+
+    expect(decision).toStrictEqual({ proceed: false, output: 'Refused: not yours.' })
   })
 })
 
-describe('guardWorkspaceCommand', () => {
-  it('allows sandbox commands that are not workflow steps', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'pnpm nx test dev-workflow-v3' },
-    })
+describe('guardWorkspace', () => {
+  it('lets a tool call through when nothing refuses it', () => {
+    const call = { toolName: SANDBOX.EXECUTE_COMMAND, input: { command: 'pnpm verify' } }
 
-    expect(decision).toBeUndefined()
+    expect(guardWorkspace(call, request, allowsEverything)).toBeUndefined()
   })
 
-  it('allows non-sandbox tools whatever they carry', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.GET_PROCESS_OUTPUT,
-      input: { command: 'git push --force' },
-    })
+  it('answers a refused tool call with the reason', () => {
+    const call = { toolName: SANDBOX.EXECUTE_COMMAND, input: { command: 'git push' } }
 
-    expect(decision).toBeUndefined()
-  })
-
-  it('refuses a piped verification command because the pipe hides the failure reason', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'pnpm nx role-check riviere-extract-ts-domain-model 2>&1 | tail -25' },
-    })
-
-    expect(decision).toStrictEqual({
+    expect(guardWorkspace(call, request, refusesEverything)).toStrictEqual({
       proceed: false,
-      output:
-        'Refused: never run checks through `tail` or `grep`, you will not see the exact failure reason and will waste time reading files. Run the command bare.',
+      output: 'Refused: not yours.',
     })
   })
 
-  it('refuses a piped lint command that does not use nx', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'pnpm lint:md | tail -25' },
-    })
+  it.each([
+    [{ command: 'ls' }, null],
+    [{ command: 'ls', cwd: null }, null],
+    [{ command: 'ls', cwd: 'src' }, 'src'],
+  ])('judges the command and the folder of the shell call %j', (input, directory) => {
+    const refusalOf = vi.fn(allowsEverything)
 
-    expect(decision?.proceed).toBe(false)
-  })
+    guardWorkspace({ toolName: SANDBOX.EXECUTE_COMMAND, input }, request, refusalOf)
 
-  it('refuses the role check executable run directly through a pipe', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: {
-        command:
-          'pnpm exec tsx apps/cli/src/shell/role-enforcement-bin.ts .riviere/role-enforcement.config.ts --package x | tail -25',
-      },
-    })
-
-    expect(decision?.proceed).toBe(false)
-  })
-
-  it('allows a piped search command that only mentions a verification word', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'rg -n test . | head' },
-    })
-
-    expect(decision).toBeUndefined()
-  })
-
-  it('allows a bare verification command', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'pnpm nx role-check riviere-extract-ts-domain-model' },
-    })
-
-    expect(decision).toBeUndefined()
-  })
-
-  it('refuses a git push because the workflow pushes the branch', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'git push origin issue-564' },
-    })
-
-    expect(decision).toStrictEqual({
-      proceed: false,
-      output: 'Refused: the workflow pushes the branch and opens the pull request, not you.',
+    expect(refusalOf).toHaveBeenCalledWith({
+      kind: 'command',
+      command: 'ls',
+      directory,
+      ...request,
     })
   })
 
-  it('refuses opening a pull request because the workflow opens it', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'gh pr create --title "issue 564"' },
-    })
+  it.each([
+    FILESYSTEM.WRITE_FILE,
+    FILESYSTEM.EDIT_FILE,
+    FILESYSTEM.AST_EDIT,
+    FILESYSTEM.DELETE,
+    FILESYSTEM.MKDIR,
+  ])('judges the path that %s changes', (toolName) => {
+    const refusalOf = vi.fn(allowsEverything)
 
-    expect(decision?.['proceed']).toBe(false)
+    guardWorkspace({ toolName, input: { path: 'nx.json' } }, request, refusalOf)
+
+    expect(refusalOf).toHaveBeenCalledWith({ kind: 'file-change', path: 'nx.json' })
   })
 
-  it('refuses a pull request comment because the workflow comments on the pull request', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: {
-        command: 'gh api repos/NTCoding/living-architecture/issues/1/comments -f body=nope',
-      },
-    })
+  it('judges a change without a path as a change to an unknown file', () => {
+    const refusalOf = vi.fn(allowsEverything)
 
-    expect(decision?.['proceed']).toBe(false)
+    guardWorkspace({ toolName: FILESYSTEM.WRITE_FILE, input: {} }, request, refusalOf)
+
+    expect(refusalOf).toHaveBeenCalledWith({ kind: 'file-change', path: null })
   })
 
-  it('refuses committing with hooks skipped because the verify gate must always run', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 'git commit --no-verify -m "skip the gate"' },
-    })
+  it('judges the path that a tool reads', () => {
+    const refusalOf = vi.fn(allowsEverything)
 
-    expect(decision?.['proceed']).toBe(false)
+    guardWorkspace({ toolName: FILESYSTEM.READ_FILE, input: { path: '.env' } }, request, refusalOf)
+
+    expect(refusalOf).toHaveBeenCalledWith({ kind: 'file-read', path: '.env' })
   })
 
-  it('treats input without a command as an allowed empty command', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { other: 'x' },
-    })
+  it('leaves a tool without a path alone', () => {
+    const call = { toolName: SANDBOX.GET_PROCESS_OUTPUT, input: { pid: 7 } }
 
-    expect(decision).toBeUndefined()
+    expect(guardWorkspace(call, request, refusesEverything)).toBeUndefined()
   })
 
-  it('treats a non-string command as an allowed empty command', () => {
-    const decision = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: { command: 42 },
-    })
+  it('leaves a shell call without a command to the tool', () => {
+    const call = { toolName: SANDBOX.EXECUTE_COMMAND, input: {} }
 
-    expect(decision).toBeUndefined()
-  })
-
-  it('treats non-object input as an allowed empty command', () => {
-    const text = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: 'just text',
-    })
-    const nothing = guardWorkspaceCommand({
-      toolName: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND,
-      input: null,
-    })
-
-    expect(text).toBeUndefined()
-    expect(nothing).toBeUndefined()
+    expect(guardWorkspace(call, request, refusesEverything)).toBeUndefined()
   })
 })

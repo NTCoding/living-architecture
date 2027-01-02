@@ -1,80 +1,54 @@
+import { AgentConversation } from '@living-architecture/dev-workflow-v3-domain-model'
 import { describe, expect, it } from 'vitest'
-import { answerOf, createAskUserTool } from './ask-user-tool'
+import { createAskUserTool } from './ask-user-tool'
 
-type SuspendPayload = { question: string; evidence: string | null }
+const raised = {
+  conversations: [
+    {
+      kind: 'problem' as const,
+      title: 'The repository has two libraries',
+      context: 'Both do the same. Only the newest one is maintained.',
+      request: 'Which library do I use?',
+      needs: 'I need one of them.',
+    },
+  ],
+}
 
-function suspendCalledWith(called: SuspendPayload[]): (payload: SuspendPayload) => Promise<void> {
-  return async (payload: SuspendPayload) => {
-    called.push(payload)
-  }
+async function suspendedWith(): Promise<unknown[]> {
+  const suspended: unknown[] = []
+  await createAskUserTool().execute?.(raised, {
+    agent: {
+      agentId: 'implementer',
+      toolCallId: 'call-1',
+      messages: [],
+      suspend: async (payload) => {
+        suspended.push(payload)
+      },
+    },
+    observe: {
+      span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
+      log: () => undefined,
+    },
+  })
+  return suspended
 }
 
 describe('createAskUserTool', () => {
-  it('suspends with the question and the evidence when there is no answer to resume', async () => {
-    const tool = createAskUserTool()
-    const suspended: SuspendPayload[] = []
+  it('stops the agent with everything that it raised', async () => {
+    expect(await suspendedWith()).toStrictEqual([raised])
+  })
 
-    const outcome = await tool.execute?.(
-      { question: 'Which library should I use?', evidence: 'two candidates' },
-      {
-        agent: {
-          agentId: 'implementer',
-          toolCallId: 'call-1',
-          messages: [],
-          suspend: suspendCalledWith(suspended),
-        },
-        observe: {
-          span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
-          log: () => undefined,
-        },
-      },
-    )
+  it('stops with what the run knows how to show', async () => {
+    const [payload] = await suspendedWith()
 
-    expect(outcome).toBeUndefined()
-    expect(suspended).toStrictEqual([
-      { question: 'Which library should I use?', evidence: 'two candidates' },
+    expect(
+      AgentConversation.parseRaised(payload, 'implementer')?.map((each) => each.text(null)),
+    ).toStrictEqual([
+      [
+        '## The repository has two libraries',
+        'Both do the same. Only the newest one is maintained.',
+        '**Which library do I use?** I need one of them.',
+      ].join('\n\n'),
     ])
-  })
-
-  it('returns the resumed answer when the person has answered', async () => {
-    const tool = createAskUserTool()
-    const suspended: SuspendPayload[] = []
-
-    const outcome = await tool.execute?.(
-      { question: 'Which library should I use?', evidence: 'two candidates' },
-      {
-        agent: {
-          agentId: 'implementer',
-          toolCallId: 'call-1',
-          messages: [],
-          suspend: suspendCalledWith(suspended),
-          resumeData: { answer: 'the first one' },
-        },
-        observe: {
-          span: async <T>(_name: string, fn: () => Promise<T> | T) => await fn(),
-          log: () => undefined,
-        },
-      },
-    )
-
-    expect(outcome).toStrictEqual({ answer: 'the first one' })
-    expect(suspended).toHaveLength(0)
-  })
-})
-
-describe('answerOf', () => {
-  it('carries the answer when the resume data has a string answer', () => {
-    expect(answerOf({ answer: 'reuse the port' })).toStrictEqual({ answer: 'reuse the port' })
-  })
-
-  it('carries no answer when the resume data is not an object with a string answer', () => {
-    expect(answerOf('the person refused')).toBeNull()
-    expect(answerOf({ answer: 42 })).toBeNull()
-  })
-
-  it('carries no answer when the resume data is missing or empty', () => {
-    expect(answerOf(undefined)).toBeNull()
-    expect(answerOf(null)).toBeNull()
-    expect(answerOf({})).toBeNull()
   })
 })

@@ -1,22 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { ModelIdentifier } from './model-identifier'
+import { ModelIdentifier, ModelWithoutProvider } from './model-identifier'
 
 describe('ModelIdentifier', () => {
-  it('accepts a provider and a model name', () => {
-    expect(ModelIdentifier.parse('anthropic/claude-sonnet-4-6').value()).toBe(
-      'anthropic/claude-sonnet-4-6',
-    )
+  it.each([
+    'anthropic/claude-sonnet-4-6',
+    'deepseek/deepseek-v4.1-flash',
+    'openrouter/anthropic/claude-sonnet-4-6',
+    'ollama/llama3:8b',
+  ])('accepts %s', (model) => {
+    expect(ModelIdentifier.parse(model).value()).toBe(model)
   })
 
-  it('accepts a model name with dots', () => {
-    expect(ModelIdentifier.parse('deepseek/deepseek-v4.1-flash').value()).toBe(
-      'deepseek/deepseek-v4.1-flash',
-    )
-  })
+  it.each(['claude-sonnet-4-6', '/claude-sonnet-4-6', 'anthropic/', 'anthropic/claude sonnet', ''])(
+    'rejects "%s"',
+    (model) => {
+      expect(() => ModelIdentifier.parse(model)).toThrow(new ModelWithoutProvider(model))
+    },
+  )
 
-  it('rejects a value without a provider', () => {
-    expect(() => ModelIdentifier.parse('claude-sonnet-4-6')).toThrow(
-      'A model identifier is provider/model',
+  it('explains what a model looks like', () => {
+    expect(new ModelWithoutProvider('nonsense').message).toBe(
+      '"nonsense" isn\'t a model of a provider. Write the provider first, such as anthropic/claude-sonnet-4-6.',
     )
   })
 })

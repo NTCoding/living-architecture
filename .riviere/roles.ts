@@ -40,7 +40,7 @@ export const allRoles = [
     targets: ['class', 'function'],
     allowedInputs: ['command-use-case-input'],
     allowedOutputs: ['command-use-case-result'],
-    forbiddenDependencies: ['command-use-case', 'domain-port-adapter'],
+    forbiddenDependencies: ['command-use-case', 'domain-port-adapter', 'query-model-loader'],
     minPublicMethods: 1,
     maxPublicMethods: 1,
   }),
@@ -127,10 +127,6 @@ export const allRoles = [
         userHasApproved: true,
       },
       {
-        name: 'MaintainerWorkflow',
-        userHasApproved: true,
-      },
-      {
         name: 'ReviewCycle',
         userHasApproved: true,
       },
@@ -206,7 +202,12 @@ export const allRoles = [
     targets: ['class'],
     allowedInputs: ['query-model-use-case-input'],
     allowedOutputs: ['query-model', 'query-model-value'],
-    forbiddenDependencies: ['query-model-use-case'],
+    forbiddenDependencies: [
+      'query-model-use-case',
+      'domain-port',
+      'domain-port-adapter',
+      'aggregate-repository',
+    ],
     minPublicMethods: 1,
     maxPublicMethods: 1,
   }),
