@@ -307,8 +307,8 @@ async function shellBridgeProof(agentLog: AgentLog, run: RehearsalRun): Promise<
 }
 
 /**
- * B4: an answer in a shape the bridge refuses is refused with one sentence, and the file stays for the
- * agent to rewrite.
+ * B4: for an answer in a shape the bridge refuses, it prints the reason and then the prompt again. The
+ * file stays for the agent to rewrite.
  * @riviere-role main
  */
 async function refusedAnswerProof(agentLog: AgentLog, run: RehearsalRun): Promise<void> {
@@ -323,10 +323,20 @@ async function refusedAnswerProof(agentLog: AgentLog, run: RehearsalRun): Promis
   )
   const lines = refused.stdout.split('\n').filter((line) => line.trim().length > 0)
   const kept = existsSync(target) && readFileSync(target, 'utf8').includes('wrong shape')
-  if (refused.status === 1 && lines.length === 1 && kept) {
+  const reason = String(lines[0])
+  const printedPromptAgain =
+    lines.length > 2 && lines[1]?.startsWith('You are the planning agent') === true
+  const printedAnswerFile = lines.at(-1) === `Answer file: ${target}`
+  if (
+    refused.status === 1 &&
+    reason.includes('is JSON, and a draft is the document itself as markdown') &&
+    printedPromptAgain &&
+    printedAnswerFile &&
+    kept
+  ) {
     run.rows.pass(
       'B4',
-      `handing in a draft as JSON made \`pnpm --silent agent-connect\` exit 1 and print one line, "${String(lines[0])}", and the answer file it refused was still there to rewrite`,
+      `handing in a draft as JSON made \`pnpm --silent agent-connect\` exit 1 and print "${reason}", then the prompt and "Answer file: ${target}" again, and the answer file it refused was still there to rewrite`,
     )
   } else {
     run.rows.fail(
