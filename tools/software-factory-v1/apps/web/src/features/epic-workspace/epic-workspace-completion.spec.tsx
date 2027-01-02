@@ -127,7 +127,10 @@ describe('FactoryApp epic completion stage', () => {
       await screen.findByRole('region', { name: 'Planning completion summary' }),
     )
     expect(summary.getByRole('heading', { name: 'Planning is complete' })).toBeInTheDocument()
-    expect(summary.getByRole('button', { name: 'Mark as shipped' })).toBeInTheDocument()
+    expect(summary.getByRole('link', { name: 'Go to the tickets' })).toBeInTheDocument()
+    expect(
+      summary.queryByRole('button', { name: 'Mark this epic as shipped' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows no document editor on an epic whose planning is complete', async () => {
@@ -199,7 +202,7 @@ describe('FactoryApp epic completion stage', () => {
       render(
         <FactoryApp
           client={client}
-          initialEntries={[`/epics/software-factory-ux?stage=${stage}`]}
+          initialEntries={[`/epics/role-check-incremental-cache?stage=${stage}`]}
         />,
       )
 

@@ -20,6 +20,7 @@ const RUN: ExecutionRunSummary = {
   boardColumn: 'implementing',
   totalDurationSeconds: 120,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T10:00:00.000Z',
@@ -179,6 +180,7 @@ describe('DirectorInboxItem', () => {
         title: undefined,
         waitsFor: undefined,
         conversations: [],
+        reviewFindings: [],
       })
 
       expect(item?.toSnapshot()).toMatchObject({

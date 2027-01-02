@@ -20,18 +20,26 @@ export class FactoryE2eError extends Error {
   }
 }
 
+export interface FactorySandboxOptions {
+  /** The PRD of this epic gets 25 comments. */
+  readonly epicWithManyComments?: string
+}
+
 export interface FactoryServer {
   readonly url: string
   readonly startStandInAgent: () => { readonly stop: () => void }
   readonly replyThroughFactoryPlan: (threadId: string, epicSlug: string, reply: string) => void
   /** Merges the pull request with the plan of an epic, as the person does on GitHub. */
   readonly mergePlan: (epicSlug: string) => void
+  /** Closes every ticket of an epic, as GitHub does once their pull requests are merged. */
+  readonly closeTickets: (milestone: string) => void
   readonly stop: () => void
 }
 
 export async function startFactoryServer(
   sandboxName: string,
   port: number,
+  { epicWithManyComments }: FactorySandboxOptions = {},
 ): Promise<FactoryServer> {
   const url = `http://127.0.0.1:${String(port)}`
   const sandbox = path.join(FACTORY_ROOT, '.test-sandbox', 'e2e', sandboxName)
@@ -49,6 +57,18 @@ export async function startFactoryServer(
     [TSX_CLI, path.join(FACTORY_ROOT, 'scripts/seed-sandbox.ts'), '--sandbox', sandbox],
     { env: environment, stdio: 'ignore' },
   )
+  if (epicWithManyComments !== undefined) {
+    execFileSync(
+      process.execPath,
+      [
+        TSX_CLI,
+        path.join(FACTORY_ROOT, 'e2e/support/fill-the-comment-margin.ts'),
+        artifacts,
+        epicWithManyComments,
+      ],
+      { env: environment, stdio: ['ignore', 'ignore', 'inherit'] },
+    )
+  }
   const server = spawn(
     process.execPath,
     [
@@ -116,6 +136,13 @@ export async function startFactoryServer(
       execFileSync(
         process.execPath,
         [TSX_CLI, path.join(FACTORY_ROOT, 'scripts/merge-stand-in-plan.ts'), issues, epicSlug],
+        { env: environment, stdio: ['ignore', 'ignore', 'inherit'] },
+      )
+    },
+    closeTickets: (milestone) => {
+      execFileSync(
+        process.execPath,
+        [TSX_CLI, path.join(FACTORY_ROOT, 'scripts/close-stand-in-tickets.ts'), issues, milestone],
         { env: environment, stdio: ['ignore', 'ignore', 'inherit'] },
       )
     },

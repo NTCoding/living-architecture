@@ -110,8 +110,8 @@ export function QuestionnairePanel({
   }
 
   const eyebrow = questionnaire.needsAnotherRound
-    ? 'Follow-up questions from agent'
-    : 'Stage interview · reply inline'
+    ? 'More questions about this stage'
+    : 'Questions about this stage'
 
   return (
     <div className="cad-read-crown-sheet">

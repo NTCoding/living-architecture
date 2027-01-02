@@ -147,26 +147,6 @@ export function canonicalAgentActivity(): AgentActivityFixtures {
         },
       ],
     },
-    'run-503': {
-      runId: 'run-503',
-      totalTokens: 1793100,
-      spans: [
-        {
-          spanId: 'sp-503-1',
-          name: 'planner.draft-plan',
-          durationSeconds: 95,
-          tokensUsed: 104900,
-          detail: '1m 35s (104.9k tok)',
-        },
-        {
-          spanId: 'sp-503-2',
-          name: 'implementer.implement-plan',
-          durationSeconds: 340,
-          tokensUsed: 1688200,
-          detail: '5m 40s (1.7m tok)',
-        },
-      ],
-    },
   }
 
   const toolCallsByRun: AgentActivityFixtures['toolCallsByRun'] = {
@@ -246,13 +226,6 @@ export function canonicalAgentActivity(): AgentActivityFixtures {
         'git commit -m "refactor(riviere-extract-ts): retire ExtractionProject"',
       ],
     ]),
-    'run-503': toolCallsOf('run-503', [
-      ['10:08:10', 'read_file', 16, 'apps/web/src/features/epic-workspace/epic-workspace-page.tsx'],
-      ['10:08:30', 'read_file', 12, 'apps/web/src/features/epic-workspace/comment-margin.tsx'],
-      ['10:10:10', 'write_file', 7, 'apps/web/src/features/epic-workspace/markdown-canvas.tsx'],
-      ['10:12:00', 'execute_command', 14300, 'pnpm nx test @software-factory/web'],
-      ['10:13:40', 'edit_file', 5, 'apps/web/src/features/epic-workspace/markdown-canvas.tsx'],
-    ]),
   }
 
   const transcriptsByRun: AgentActivityFixtures['transcriptsByRun'] = {
@@ -265,7 +238,7 @@ export function canonicalAgentActivity(): AgentActivityFixtures {
       [
         '11:18:00',
         'task-check',
-        'Two acceptance criteria have no test: an unknown name, and a file that is not valid JSON.',
+        'Two acceptance criteria have no test: an unknown name, and a file that is not valid YAML.',
       ],
       ['11:25:00', 'implementer', 'The 3 findings are fixed, and all tests pass.'],
       ['11:28:00', 'bug-scanner', 'Approved. The fixes add no new problem.'],
@@ -327,18 +300,6 @@ export function canonicalAgentActivity(): AgentActivityFixtures {
         'I removed the last import of ExtractionProject, in the demo application.',
       ],
       ['10:49:00', 'code-review', 'Approved. Every caller uses RiviereProject.'],
-    ]),
-    'run-503': transcriptsOf('run-503', [
-      [
-        '10:06:00',
-        'planner',
-        'The editor comes first. The comments beside it need the positions that the editor gives them.',
-      ],
-      [
-        '10:13:00',
-        'implementer',
-        'The editor saves Markdown without changing it. I am adding the comments beside the text now.',
-      ],
     ]),
   }
 

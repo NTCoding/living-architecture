@@ -33,12 +33,17 @@ function resolveRowClasses(row: PlanningStageRailRow, isSelected: boolean): stri
   return 'text-[var(--cad-ink-2)] hover:bg-[var(--cad-paper)]/60'
 }
 
+/** The last stage is the end of the planning, so an epic that reached it has nothing left to do there. */
+function isFinished(row: PlanningStageRailRow): boolean {
+  return row.state === 'complete' || (row.state === 'current' && row.stage === 'planning-complete')
+}
+
 function resolveRowMarker(row: PlanningStageRailRow): string {
   const phaseLabel = stagePhaseLabel(row)
   if (phaseLabel !== undefined) {
     return phaseLabel
   }
-  if (row.state === 'complete') {
+  if (isFinished(row)) {
     return '✓'
   }
   return '·'
@@ -109,9 +114,7 @@ export function EpicStageRail({
                       places the stage says what it is doing, and the count is said beside it. */}
                   <span
                     className={
-                      row.state === 'complete'
-                        ? 'text-[var(--cad-teal-ink)]'
-                        : 'text-[var(--cad-ink-2)]'
+                      isFinished(row) ? 'text-[var(--cad-teal-ink)]' : 'text-[var(--cad-ink-2)]'
                     }
                   >
                     {resolveRowMarker(row)}

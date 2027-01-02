@@ -10,7 +10,7 @@ async function answerEveryQuestion(page: Page, expectedCount: number): Promise<v
     { fields: ANSWER_FIELDS, count: expectedCount },
   )
   for (const answer of await page.locator(ANSWER_FIELDS).all()) {
-    await answer.fill('The maintainer, every morning, before any other work starts.')
+    await answer.fill('I open every epic before I start, and that takes ten minutes.')
   }
   await page.getByRole('button', { name: 'Send the answers' }).click()
 }
@@ -18,7 +18,7 @@ async function answerEveryQuestion(page: Page, expectedCount: number): Promise<v
 export async function createEpic(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: '+ New Epic' }).click()
   await page.locator('#new-epic-title').fill(title)
-  await page.locator('#new-epic-summary').fill('One queue that shows what waits on me.')
+  await page.locator('#new-epic-summary').fill('I can’t see which epic waits on me.')
   await page.getByRole('button', { name: 'Create Epic' }).click()
 }
 

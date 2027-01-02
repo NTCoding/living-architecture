@@ -10,7 +10,8 @@ import { FactoryRun } from './rehearse-factory-run'
 import { EPIC_TITLE } from './rehearse-plan'
 import { httpText, portIsListening, runCommand, sleep } from './rehearse-processes'
 import { ScriptedAgentProcess } from './rehearse-scripted-agent-process'
-import { provePlanningEnd, walkEveryStage } from './rehearse-stage-walk'
+import { provePlanningEnd } from './rehearse-planning-end'
+import { walkEveryStage } from './rehearse-stage-walk'
 
 const BUNDLE_SCRIPT = /<script[^>]+src="\/assets\/index-[^"]+\.js"/u
 const BUILD_LINE = 'Successfully ran target build for project @software-factory/web'
@@ -126,13 +127,13 @@ async function proveTheEmptyBoard(page: Page, run: RehearsalRun): Promise<void> 
   if (
     emptyBoard.includes('All Epics') &&
     emptyStateCount === 3 &&
-    emptyBoard.includes('Start a new epic from planning.') &&
-    emptyBoard.includes('Epics with completed specs appear here.') &&
-    emptyBoard.includes('No active Mastra execution runs.')
+    emptyBoard.includes('Click “+ New Epic” to plan an epic.') &&
+    emptyBoard.includes('An epic moves here when its planning is finished.') &&
+    emptyBoard.includes('No agents are working right now.')
   ) {
     run.rows.pass(
       'C4',
-      'the empty folder paints three columns, each saying "No epics" with its own sentence ("Start a new epic from planning." / "Epics with completed specs appear here." / "No active Mastra execution runs.")',
+      'the empty folder paints three columns, each saying "No epics" with its own sentence ("Click “+ New Epic” to plan an epic." / "An epic moves here when its planning is finished." / "No agents are working right now.")',
     )
     return
   }

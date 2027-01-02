@@ -44,7 +44,7 @@ function renderArchiveContent(
     return (
       <EmptyState
         title="No shipped epics yet"
-        description="Completed initiatives move into this permanent archive once marked shipped."
+        description="An epic moves here when you mark it as shipped."
       />
     )
   }
@@ -55,13 +55,13 @@ function renderArchiveContent(
         <div className="mb-3">
           <ErrorNotice
             severity="warning"
-            title="GitHub gives no answer"
-            message={`The numbers of merged tickets are missing. ${unavailableReason}`}
+            title="Can’t connect to GitHub"
+            message={`The ticket counts are missing. ${unavailableReason}`}
           />
         </div>
       )}
       <DataTable
-        headerLeft="COMPLETED INITIATIVES"
+        headerLeft="SHIPPED EPICS"
         headerRight="ARCHIVED PRDS"
         rows={archive.epics.map((entry) => ({
           key: entry.slug,

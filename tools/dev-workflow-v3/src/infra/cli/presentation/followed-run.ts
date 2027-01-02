@@ -58,8 +58,8 @@ function nextStepAfterFailure(run: FollowedRunView): string {
     `The run ${run.runId} failed.`,
     '',
     run.workflow === 'start-implementation'
-      ? 'Nothing was merged. Fix the cause. Then start again on the same issue. A new start is a new attempt on a new branch. The work of this attempt stays in its own worktree.'
-      : 'Fix the cause. Then run the command again.',
+      ? 'Nothing was merged. Solve the problem first. Then run the command again. The agents start again on a new branch. The code they wrote until now stays in its own folder.'
+      : 'Solve the problem first. Then run the command again.',
   ].join('\n')
 }
 

@@ -93,15 +93,28 @@ function workToStart(
   if (run.issueClosed === true || working || run.waitsFor !== undefined) {
     return []
   }
-  const again = { label: 'Implement the ticket again', run: ticketOf(run) }
-  if (run.prNumber === undefined) {
-    return [again]
-  }
-  const pullRequest = { number: run.prNumber, title: run.title ?? run.runId }
+  const { prNumber } = run
   return [
-    { label: 'Address the comments', run: { work: 'address-feedback', ...pullRequest } },
-    { label: 'Run the AI review again', run: { work: 'review-pull-request', ...pullRequest } },
-    again,
+    ...(prNumber === undefined
+      ? []
+      : [
+          {
+            label: 'Let the agents fix my review comments',
+            run: {
+              work: 'address-feedback' as const,
+              number: prNumber,
+              title: run.title ?? run.runId,
+            },
+          },
+        ]),
+    ...(run.status === 'completed'
+      ? []
+      : [
+          {
+            label: 'Restart implementation',
+            run: { ...ticketOf(run), failedTry: { folder: run.worktree, pullRequest: prNumber } },
+          },
+        ]),
   ]
 }
 
@@ -117,7 +130,7 @@ function NextActions({
     <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--cad-line-soft)] pt-3">
       {run.prUrl === undefined ? null : (
         <ButtonLink href={run.prUrl} variant="primary">
-          Open the pull request ↗
+          View pull request on GitHub ↗
         </ButtonLink>
       )}
       {works.map(({ label, run: toStart }) => (
@@ -150,7 +163,7 @@ export function TicketStatusPanel({
   return (
     <>
       {notice === undefined ? null : (
-        <ErrorNotice severity="warning" title="The run started" message={notice} />
+        <ErrorNotice severity="warning" title="The agents have started" message={notice} />
       )}
       <GlassPanel elevated>
         <section aria-label="Status of the ticket">

@@ -60,7 +60,7 @@ function ExecutionBoardColumns({
           </div>
           {column.runs.length + column.tickets.length === 0 ? (
             <div className="rounded-cad border border-dashed border-[var(--cad-line)] p-3 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
-              Nothing here
+              No tickets
             </div>
           ) : (
             <div className="space-y-2">
@@ -229,8 +229,8 @@ function BoardLoadStatus({
     return (
       <ErrorNotice
         severity="warning"
-        title="GitHub gives no answer"
-        message={`Your open tickets are missing, and a finished ticket can still be here. ${loaded.board.issueTrackerUnavailableReason}`}
+        title="Can’t connect to GitHub"
+        message={`This page may be out of date. ${loaded.board.issueTrackerUnavailableReason}`}
         action={
           <Button type="button" size="sm" variant="secondary" onClick={loaded.retry}>
             Retry
@@ -253,8 +253,8 @@ function BoardLoadStatus({
   }
   return (
     <EmptyState
-      title="No tickets to build"
-      description="Finish the planning of an epic or clear the epic filter to see tickets here."
+      title="No tickets"
+      description="The tickets of an epic appear here when its planning is complete."
     />
   )
 }

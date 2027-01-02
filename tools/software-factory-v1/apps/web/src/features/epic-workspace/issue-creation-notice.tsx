@@ -36,13 +36,13 @@ export function IssueCreationNotice({
   if (waiting.length === 0) {
     return null
   }
-  const opened = `${String(deliverables.length - waiting.length)} of ${String(deliverables.length)} deliverables have their GitHub issue.`
+  const opened = `${String(deliverables.length - waiting.length)} of ${String(deliverables.length)} GitHub issues created.`
   if (threads.some((thread) => thread.docType === 'delivery' && thread.status === 'open')) {
     return (
       <ErrorNotice
         severity="warning"
-        title="The agent waits for you"
-        message={`${opened} The delivery plan has an open comment. Resolve it, and the agent opens the next issue.`}
+        title="The delivery plan has an open comment"
+        message={`${opened} Resolve the comment, so that the agent can create the others.`}
         action={
           <a
             href="?stage=delivery-planning"
@@ -54,13 +54,13 @@ export function IssueCreationNotice({
       />
     )
   }
-  const progress = `${opened} Still waiting: ${waiting.map((deliverable) => deliverable.code).join(', ')}.`
+  const progress = `${opened} Not created yet: ${waiting.map((deliverable) => deliverable.code).join(', ')}.`
   if (absentAgent !== undefined) {
     return <AbsentAgentNotice absentAgent={absentAgent} waitingWork={progress} />
   }
   return (
     <GlassPanel elevated padding="md">
-      <WorkingIndicator label="Opening the GitHub issues" />
+      <WorkingIndicator label="Creating the GitHub issues" />
       <p className="mt-2 mb-0 text-[12.5px] text-[var(--cad-ink)]">{progress}</p>
     </GlassPanel>
   )

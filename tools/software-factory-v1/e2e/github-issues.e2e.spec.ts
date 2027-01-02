@@ -9,7 +9,7 @@ const NEW_DELIVERABLES = [
 ]
 
 const { factory, page, pageErrors, open, close } = await openFactoryPage('github-issues', 4855)
-const seen = { returned: '', withoutAgent: '', withAgent: '', shipped: '' }
+const seen = { returned: '', withoutAgent: '', withAgent: '', completed: '', shipped: '' }
 
 function stageLabel(stageNumber: number) {
   return page.getByText(`STAGE ${String(stageNumber)} OF 8`).first()
@@ -41,16 +41,23 @@ beforeAll(async () => {
   await returnToDeliveryPlanning()
   await addTheDeliverables()
   await page.getByRole('button', { name: 'APPROVE' }).click()
-  const notice = page.getByText('deliverables have their GitHub issue.')
+  const notice = page.getByText('GitHub issues created.')
   await notice.waitFor()
   seen.withoutAgent = await notice.innerText()
   factory.startStandInAgent()
   await notice.waitFor({ state: 'detached' })
-  await page.getByText('#554').first().waitFor()
+  await page.getByText('#518').first().waitFor()
   seen.withAgent = await page.locator('main').innerText()
   await page.getByRole('button', { name: 'APPROVE' }).click()
-  await page.getByRole('button', { name: 'Mark as shipped' }).click()
-  await page.getByRole('button', { name: 'Mark as shipped' }).waitFor({ state: 'detached' })
+  const completion = page.getByRole('region', { name: 'Planning completion summary' })
+  await completion.getByText('tickets are finished').waitFor()
+  seen.completed = await completion.innerText()
+  factory.closeTickets('role-check-incremental-cache')
+  await page.reload()
+  await page.getByRole('button', { name: 'Mark this epic as shipped' }).click()
+  await page
+    .getByRole('button', { name: 'Mark this epic as shipped' })
+    .waitFor({ state: 'detached' })
   await open('/shipped')
   await page.getByText('Role Check Incremental Cache').first().waitFor()
   seen.shipped = await page.locator('main').innerText()
@@ -67,15 +74,20 @@ describe('GitHub issues of an epic', () => {
 
   it('lists the deliverables that wait for an issue while no agent runs', () => {
     expect(seen.withoutAgent).toBe(
-      '6 of 8 deliverables have their GitHub issue. Still waiting: D3.1, D3.2. Start your agent in this repository and tell it to connect to the factory. It begins by itself.',
+      '6 of 8 GitHub issues created. Not created yet: D3.1, D3.2. Start your agent in this repository and tell it to connect to the factory.',
     )
   })
 
-  it.each(['#553', '#554'])('shows issue %s once the agent has opened it', (issue) => {
+  it.each(['#517', '#518'])('shows issue %s once the agent has opened it', (issue) => {
     expect(seen.withAgent).toContain(issue)
   })
 
-  it('moves the epic to the archive after a click on “Mark as shipped”', () => {
+  it('doesn’t offer to ship the epic while it has open tickets', () => {
+    expect(seen.completed).toContain('Go to the tickets')
+    expect(seen.completed).not.toContain('Mark this epic as shipped')
+  })
+
+  it('moves the epic to the archive after a click on “Mark this epic as shipped”', () => {
     expect(seen.shipped).toContain('Role Check Incremental Cache')
   })
 

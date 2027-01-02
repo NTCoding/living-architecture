@@ -15,6 +15,13 @@ describe('EmptyState', () => {
     expect(screen.getByText('Nothing queued')).toBeInTheDocument()
   })
 
+  it('has no surface of its own, so it can’t be taken for a card', () => {
+    const { container } = render(<EmptyState title="No epics" />)
+
+    expect(container.querySelector('.cad-glass-panel')).toBeNull()
+    expect(container.firstElementChild).toHaveClass('border-dashed')
+  })
+
   it('offers the action it is given', () => {
     render(
       <EmptyState title="Empty" description="Nothing queued" action={<Button>Retry</Button>} />,

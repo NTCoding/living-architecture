@@ -152,7 +152,7 @@ describe('statusOfTicket', () => {
     it.each([
       { kind: 'plan' as const, heading: 'The plan needs your approval' },
       { kind: 'responses' as const, heading: 'The fixes need your approval' },
-      { kind: 'stopped' as const, heading: 'The run stopped halfway' },
+      { kind: 'stopped' as const, heading: 'The agents stopped before they finished' },
       { kind: 'question' as const, heading: 'The implementer agent stopped' },
     ])('has the heading "$heading" when it needs a reply to a $kind', ({ kind, heading }) => {
       expect(statusOfTicket(stoppedRun(kind)).heading).toBe(heading)
@@ -174,7 +174,7 @@ describe('statusOfTicket', () => {
 
     it('has a reason when an older factory started the run', () => {
       expect(statusOfTicket(runWith({ status: 'suspended' })).reason).toBe(
-        'An older version of the factory started it. Implement the ticket again.',
+        'They were started by an older version of the factory.',
       )
     })
   })
@@ -182,17 +182,17 @@ describe('statusOfTicket', () => {
   describe('after the run', () => {
     it.each([
       { failureReason: 'The model gave no answer.', reason: 'The model gave no answer.' },
-      { failureReason: undefined, reason: 'The factory recorded no reason.' },
+      { failureReason: undefined, reason: 'No error message was recorded.' },
     ])('has the reason "$reason" when it failed', ({ failureReason, reason }) => {
       expect(statusOfTicket(runWith({ status: 'failed', failureReason }))).toStrictEqual({
-        heading: 'The run failed',
+        heading: 'The agents failed',
         reason,
       })
     })
 
     it.each([
       { prNumber: 552, heading: 'Pull request #552 is ready for your review' },
-      { prNumber: undefined, heading: 'The run is done' },
+      { prNumber: undefined, heading: 'The agents are done' },
     ])('has the heading "$heading" when it is completed', ({ prNumber, heading }) => {
       expect(statusOfTicket(runWith({ status: 'completed', prNumber })).heading).toBe(heading)
     })

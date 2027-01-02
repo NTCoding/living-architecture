@@ -125,10 +125,7 @@ function renderInboxContent(
   }
   if (inbox.items.length === 0) {
     return (
-      <EmptyState
-        title="Inbox is clear"
-        description="No waiting or failed runs, unread agent replies, or pending approvals require action."
-      />
+      <EmptyState title="Inbox is clear" description="There’s nothing you have to do right now." />
     )
   }
   if (visibleItems.length === 0) {
@@ -212,8 +209,8 @@ export function InboxPage(): ReactElement {
         <div className="mb-3">
           <ErrorNotice
             severity="warning"
-            title="GitHub gives no answer"
-            message={`Pull requests that are ready for your review are missing. ${inbox.issueTrackerUnavailableReason}`}
+            title="Can’t connect to GitHub"
+            message={`Pull requests may be missing. ${inbox.issueTrackerUnavailableReason}`}
           />
         </div>
       )}

@@ -112,7 +112,7 @@ describe('nextStageMove', () => {
     expect(line).toContain(`drafted ${STAGE_DIRECTORY} of ${EPIC_SLUG}`)
   })
 
-  it('returns a line about the wording it proposed for the draft', async () => {
+  it('returns a line about its comment on a long sentence', async () => {
     const seeded = await seedStage(STAGE_DIRECTORY, [followedUpQuestions()], 'answers-sent')
 
     const line = await moveOf(seeded, {
@@ -120,7 +120,7 @@ describe('nextStageMove', () => {
       stageWriting: writingDrafting(DRAFT_TO_COMMENT_ON),
     })
 
-    expect(line).toBe(`drafted ${STAGE_DIRECTORY} of ${EPIC_SLUG} and proposed a wording`)
+    expect(line).toBe(`drafted ${STAGE_DIRECTORY} of ${EPIC_SLUG} and commented on a long sentence`)
   })
 
   it('writes one agent comment on the sentence it proposes a wording for', async () => {

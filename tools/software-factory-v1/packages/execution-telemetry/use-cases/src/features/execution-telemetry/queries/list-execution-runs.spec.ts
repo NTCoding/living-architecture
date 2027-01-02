@@ -19,8 +19,15 @@ describe('ListExecutionRuns', () => {
   })
 
   it('returns only the runs of the requested epic', async () => {
-    const { runs } = await createQuery().execute({ epicSlug: 'software-factory-ux' })
+    const ofAnotherEpic = FIXTURES.runs.map((run) => ({ ...run, epicSlug: 'eclair-filters' }))
+    const query = new ListExecutionRuns(
+      new ExecutionTelemetryLoader({
+        listRunSummaries: async () => [...FIXTURES.runs, ...ofAnotherEpic],
+      }),
+    )
 
-    expect(runs.map((run) => run.epicSlug)).toStrictEqual(['software-factory-ux'])
+    const { runs } = await query.execute({ epicSlug: 'eclair-filters' })
+
+    expect(runs).toStrictEqual(ofAnotherEpic)
   })
 })

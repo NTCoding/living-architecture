@@ -140,6 +140,18 @@ describe('EpicStageRail', () => {
     expect(completed.map((row) => within(row).getByText('✓'))).toHaveLength(2)
   })
 
+  it('ticks the last stage once the planning is complete', () => {
+    const finished = ROWS.map((row) => ({
+      ...row,
+      state: row.stage === 'planning-complete' ? ('current' as const) : ('complete' as const),
+      phase: undefined,
+    }))
+
+    renderRail(finished, 'planning-complete')
+
+    expect(screen.getAllByText('✓')).toHaveLength(8)
+  })
+
   it('counts the open threads of a stage beside it', () => {
     render(
       <EpicStageRail

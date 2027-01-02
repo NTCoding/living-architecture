@@ -26,6 +26,9 @@ interface ProseScan {
 const HEADING_MARKER = /^#{1,6}[ \t]+/u
 const CODE_FENCE_MARKER = '```'
 const SENTENCE_BREAK = /(?<=[.!?])\s+/u
+const LIST_MARKER = /^- /u
+const JOINED_CLAUSES = /, (?:and|but|so) /u
+const FEWEST_WORDS_OF_A_SENTENCE = 3
 
 function headingTextOf(trimmed: string): string | undefined {
   if (!HEADING_MARKER.test(trimmed)) {
@@ -46,7 +49,8 @@ function scanProseLine(scan: ProseScan, rawLine: string): ProseScan {
   if (heading !== undefined) {
     return { ...scan, heading }
   }
-  return { ...scan, prose: [...scan.prose, { heading: scan.heading, line: trimmed }] }
+  const line = trimmed.replace(LIST_MARKER, '')
+  return { ...scan, prose: [...scan.prose, { heading: scan.heading, line }] }
 }
 
 /**
@@ -73,20 +77,13 @@ function sentenceOfProse(prose: readonly DraftProse[]): readonly DraftSentence[]
   )
 }
 
-function withoutLeadingConnective(clause: string): string {
-  return clause.replace(/^(and|but|so|because)\s+/iu, '')
+function couldBeASentence(clause: string | undefined): clause is string {
+  return clause !== undefined && clause.split(' ').length >= FEWEST_WORDS_OF_A_SENTENCE
 }
 
 function proposedWordings(sentence: string): readonly [string, string] | undefined {
-  const commaIndex = sentence.indexOf(',')
-  if (commaIndex === -1) {
-    return undefined
-  }
-  const opening = withoutTrailingPunctuation(sentence.slice(0, commaIndex)).trim()
-  const closing = withoutLeadingConnective(
-    withoutTrailingPunctuation(sentence.slice(commaIndex + 1)).trim(),
-  )
-  if (opening.length === 0 || closing.length === 0) {
+  const [opening, closing, ...others] = withoutTrailingPunctuation(sentence).split(JOINED_CLAUSES)
+  if (others.length > 0 || !couldBeASentence(opening) || !couldBeASentence(closing)) {
     return undefined
   }
   return [asSentence(opening), asSentence(closing)]
@@ -127,12 +124,8 @@ export interface MockProposal {
 }
 
 /**
- * The agent's one proposal per draft. It quotes a sentence the draft really says and names the
- * heading the draft really puts that sentence under, so the margin finds both where the draft has
- * them. The sentence it prefers is one that carries an answer the person wrote, because then both
- * alternatives are the person's own words; a draft that says the answers in its own words instead
- * gets the first sentence of its prose that can be said in two, and a draft with no such sentence
- * gets no proposal, because there is no pair of alternatives to offer.
+ * The one comment of the scripted agent on its own draft: a long sentence that could be two. It
+ * prefers a sentence with an answer of the person. Without a sentence like that, there is no comment.
  */
 export function proposalForDraft(input: {
   readonly questions: readonly PlanningQuestion[]
@@ -151,12 +144,9 @@ export function proposalForDraft(input: {
     quote: passage.quote,
     heading: passage.heading,
     body: [
-      'I can say that sentence in two shorter ones instead, and both say less than it does:',
+      'I’d make this two sentences, because it’s easier to read:',
       '',
-      `1. “${passage.wordings[0]}.”`,
-      `2. “${passage.wordings[1]}.”`,
-      '',
-      'Take either of them, or tell me what I cannot do instead.',
+      `“${passage.wordings[0]}. ${passage.wordings[1]}.”`,
     ].join('\n'),
   }
 }

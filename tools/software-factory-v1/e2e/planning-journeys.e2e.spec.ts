@@ -75,7 +75,7 @@ describe('Comments on a document', () => {
     const plate = await commentOnTheSecondParagraph('Which reader has the least time?')
 
     await plate.getByRole('button', { name: 'Resolve' }).click()
-    await page.getByRole('button', { name: 'Show resolved (9)' }).waitFor()
+    await page.getByRole('button', { name: 'Show resolved (2)' }).waitFor()
 
     expect(await plate.count()).toBe(0)
   })
@@ -85,9 +85,9 @@ describe('Comments on a document', () => {
     await page.getByRole('button', { name: 'Show thread T-02' }).click()
 
     const plate = page.getByTestId('thread-card-T-02')
-    await plate.getByText('amber pulsing badge in the left rail').waitFor()
+    await plate.getByText('The app also sends an email for every question.').waitFor()
 
-    expect((await plate.innerText()).toLowerCase()).toContain('passage changed')
+    expect((await plate.innerText()).toLowerCase()).toContain('text changed')
   })
 
   it('shows a factory-plan reply in the open page without a reload', async () => {

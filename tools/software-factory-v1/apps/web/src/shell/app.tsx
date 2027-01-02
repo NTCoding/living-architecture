@@ -38,7 +38,7 @@ function AppRouteTree(): ReactElement {
           element={
             <EmptyState
               title="Page not found"
-              description="Nothing lives at this address. Choose a page from the menu on the left."
+              description="There is no page at this address. Choose one from the menu on the left."
             />
           }
         />

@@ -1,3 +1,7 @@
+import {
+  createCanonicalIssueFixtures,
+  type StandInGhRecords,
+} from '@software-factory/issue-tracking-use-cases'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -8,8 +12,16 @@ import { FactoryApp } from '../../shell/app'
 const EPIC_AT_THE_PRD = 'software-factory-ux'
 const EPIC_WITH_PLANNING_COMPLETE = 'role-check-incremental-cache'
 
-function openPage(address: string): LocalFactoryClient {
-  const client = new LocalFactoryClient({ storage: createMemoryStorage() })
+function gitHubWithEveryIssueClosed(): StandInGhRecords {
+  const records = createCanonicalIssueFixtures()
+  return {
+    ...records,
+    issues: records.issues.map((issue) => ({ ...issue, state: 'CLOSED' })),
+  }
+}
+
+function openPage(address: string, issueSeed?: StandInGhRecords): LocalFactoryClient {
+  const client = new LocalFactoryClient({ storage: createMemoryStorage(), issueSeed })
   render(<FactoryApp client={client} initialEntries={[address]} />)
   return client
 }
@@ -59,9 +71,9 @@ describe('returning to an earlier stage from the page', () => {
 
 describe('marking an epic as shipped from the page', () => {
   it('stores the epic as shipped', async () => {
-    const client = openPage(`/epics/${EPIC_WITH_PLANNING_COMPLETE}`)
+    const client = openPage(`/epics/${EPIC_WITH_PLANNING_COMPLETE}`, gitHubWithEveryIssueClosed())
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark as shipped' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark this epic as shipped' }))
 
     await waitFor(async () => {
       const { epic } = await client.getEpicWorkspace(EPIC_WITH_PLANNING_COMPLETE)

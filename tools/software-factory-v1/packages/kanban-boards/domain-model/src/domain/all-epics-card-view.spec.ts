@@ -32,6 +32,7 @@ const RUN: ExecutionRunSummary = {
   boardColumn: 'ai-review',
   totalDurationSeconds: 2000,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-28T10:00:00.000Z',

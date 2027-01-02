@@ -12,7 +12,7 @@ export interface PlanOnGitHubState {
 }
 
 function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'The factory gave no reason.'
+  return error instanceof Error ? error.message : 'Unknown error.'
 }
 
 /** @riviere-role ui-state-hook */

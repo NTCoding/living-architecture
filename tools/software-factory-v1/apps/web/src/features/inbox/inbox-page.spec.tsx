@@ -177,13 +177,13 @@ describe('InboxPage', () => {
     expect(await screen.findByText('The PRD is ready for your approval')).toBeInTheDocument()
   })
 
-  it('shows the items with a notice when GitHub gives no answer', async () => {
+  it('shows the items with a notice when Can’t connect to GitHub', async () => {
     openInbox({
       ...INBOX,
       issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
     })
 
-    expect(await screen.findByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(await screen.findByText('Can’t connect to GitHub')).toBeInTheDocument()
     expect(screen.getByText('The implementer agent needs an answer')).toBeInTheDocument()
   })
 })

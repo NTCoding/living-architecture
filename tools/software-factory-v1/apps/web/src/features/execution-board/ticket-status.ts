@@ -142,7 +142,7 @@ function stoppedStatus(run: ExecutionRunSummary, wait: RunWait): TicketStatus {
       }
     case 'stopped':
       return {
-        heading: 'The run stopped halfway',
+        heading: 'The agents stopped before they finished',
         rightNow: { doing: 'Nothing is running. The factory needs an answer from you.' },
       }
     case 'question':
@@ -185,20 +185,20 @@ export function statusOfTicket(run: ExecutionRunSummary): TicketStatus {
     case 'suspended':
       return run.waitsFor === undefined
         ? {
-            heading: 'This run can’t continue',
-            reason: 'An older version of the factory started it. Implement the ticket again.',
+            heading: 'The agents can’t continue',
+            reason: 'They were started by an older version of the factory.',
           }
         : stoppedStatus(run, run.waitsFor)
     case 'failed':
       return {
-        heading: 'The run failed',
-        reason: run.failureReason ?? 'The factory recorded no reason.',
+        heading: 'The agents failed',
+        reason: run.failureReason ?? 'No error message was recorded.',
       }
     case 'completed':
       return {
         heading:
           run.prNumber === undefined
-            ? 'The run is done'
+            ? 'The agents are done'
             : `Pull request #${String(run.prNumber)} is ready for your review`,
       }
   }

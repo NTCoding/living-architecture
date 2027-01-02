@@ -39,6 +39,25 @@ function reasonToWait(ticket: TicketToBuild): string | undefined {
   }
 }
 
+function warningAbout(ticket: TicketToBuild): RunToStart['warning'] {
+  switch (ticket.readiness) {
+    case 'ready':
+      return undefined
+    case 'blocked': {
+      const has = ticket.blockedBy.length === 1 ? 'has' : 'have'
+      return {
+        title: 'This ticket is blocked',
+        message: `${listed(ticket.blockedBy.map(nameOfBlockingTicket))} ${has} to be finished first.`,
+      }
+    }
+    case 'taken':
+      return {
+        title: 'This ticket is already taken',
+        message: `Taken by ${listed(ticket.takenBy)}.`,
+      }
+  }
+}
+
 function placeOf(ticket: TicketToBuild): string {
   return `#${String(ticket.issueNumber)} · ${ticket.epicCode ?? 'no epic'}`
 }
@@ -54,7 +73,7 @@ export function runForTicket(ticket: TicketToBuild): RunToStart {
     number: ticket.issueNumber,
     title: ticket.title,
     epicSlug: ticket.epicSlug,
-    warning: reasonToWait(ticket),
+    warning: warningAbout(ticket),
   }
 }
 

@@ -85,8 +85,11 @@ export function makeTempDir(prefix: string): string {
   return dir
 }
 
-export function firstCanonicalEpic(): EpicSnapshot {
-  const epic = createCanonicalPlanningFixtures().epics[0]
+/** An epic with a document for every stage. */
+export function completelyPlannedEpic(): EpicSnapshot {
+  const epic = createCanonicalPlanningFixtures().epics.find(
+    (candidate) => candidate.slug === 'role-check-incremental-cache',
+  )
   if (epic === undefined) {
     throw new MissingCanonicalEpicError()
   }
@@ -102,7 +105,7 @@ export async function seedTaskCreationEpic(
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
 
   const fixture = createCanonicalPlanningFixtures()
-  const templateEpic = firstCanonicalEpic()
+  const templateEpic = completelyPlannedEpic()
   const baseDocs = fixture.documents.filter((document) => document.epicSlug === templateEpic.slug)
   await storage.saveEpicRecord(
     {

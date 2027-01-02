@@ -64,9 +64,9 @@ describe('formatFollowedRun', () => {
       expect(shown(failed).text).toContain('The run issue-600 failed.')
     })
 
-    it('explains that a new start is a new attempt', () => {
+    it('explains that the agents start again on a new branch', () => {
       expect(shown(failed).text).toContain(
-        'Then start again on the same issue. A new start is a new attempt on a new branch.',
+        'Then run the command again. The agents start again on a new branch.',
       )
     })
 

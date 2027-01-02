@@ -61,9 +61,9 @@ export class PersonReply {
       case 'answer':
         return this.written.answer
       case 'continue':
-        return 'Carry on.'
+        return 'Continue.'
       case 'skip':
-        return 'Go on without it.'
+        return 'Skip this.'
     }
   }
 

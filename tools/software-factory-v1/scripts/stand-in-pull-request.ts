@@ -25,7 +25,7 @@ export function openStandInPullRequest(
       ...records.issues.map((candidate) => candidate.number),
       ...records.pullRequests.map((candidate) => candidate.number),
     ) + 1
-  const url = `https://github.com/living-architecture/living-architecture/pull/${String(pullRequestNumber)}`
+  const url = `https://github.com/NTCoding/living-architecture/pull/${String(pullRequestNumber)}`
   store.write({
     ...records,
     pullRequests: [

@@ -1,13 +1,13 @@
 import type { PlanningStage } from '@software-factory/planning-published-language'
 import type { RuntimeReportReading } from '../../runtime/use-runtime-report'
 
-const DESIGN_WORK = '3 designers write an option each first. That can take half an hour.'
+const DESIGN_WORK = 'Three agents are each designing an option. This can take up to 30 minutes.'
 
 function lastSeenDetail(reading: RuntimeReportReading | undefined): string | undefined {
   const lastSeenAt = reading?.report.agentLastSeenAt
   return lastSeenAt === undefined || lastSeenAt === null
     ? undefined
-    : `The agent was last here at ${new Date(lastSeenAt).toTimeString().slice(0, 5)} and comes back when it's done.`
+    : `The agent started at ${new Date(lastSeenAt).toTimeString().slice(0, 5)}.`
 }
 
 /**

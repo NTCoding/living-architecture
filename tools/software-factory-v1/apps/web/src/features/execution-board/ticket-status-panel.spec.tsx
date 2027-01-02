@@ -66,34 +66,36 @@ describe('TicketStatusPanel', () => {
   it('opens the pull request on GitHub', () => {
     renderPanel(REVIEWED)
 
-    expect(screen.getByRole('link', { name: 'Open the pull request ↗' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'View pull request on GitHub ↗' })).toHaveAttribute(
       'href',
       'https://github.com/pull/552',
     )
   })
 
+  it('offers only to fix the review comments once the agents are done', () => {
+    renderPanel(REVIEWED)
+
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+      'Let the agents fix my review comments',
+    ])
+  })
+
   it.each([
     {
-      button: 'Address the comments',
-      start: 'Address the comments',
+      button: 'Let the agents fix my review comments',
+      start: 'Fix the comments',
       work: 'address-feedback',
       number: 552,
     },
     {
-      button: 'Run the AI review again',
-      start: 'Run the AI review',
-      work: 'review-pull-request',
-      number: 552,
-    },
-    {
-      button: 'Implement the ticket again',
-      start: 'Implement',
+      button: 'Restart implementation',
+      start: 'Restart implementation',
       work: 'build-issue',
       number: 511,
     },
   ])('starts $work after a click on "$button"', async ({ button, start, work, number }) => {
     const user = userEvent.setup()
-    const client = renderPanel(REVIEWED)
+    const client = renderPanel({ ...REVIEWED, status: 'failed' })
     const startRun = vi.spyOn(client, 'startRun').mockResolvedValue({})
 
     await user.click(screen.getByRole('button', { name: button }))
@@ -107,11 +109,11 @@ describe('TicketStatusPanel', () => {
     })
   })
 
-  it('offers only to implement the ticket again when there is no pull request', () => {
+  it('offers only to restart when the agents failed without a pull request', () => {
     renderPanel({ status: 'failed' })
 
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
-      'Implement the ticket again',
+      'Restart implementation',
     ])
   })
 
@@ -120,8 +122,10 @@ describe('TicketStatusPanel', () => {
     const client = renderPanel({ status: 'failed' })
     vi.spyOn(client, 'startRun').mockResolvedValue({ notice: 'Assign the issue yourself.' })
 
-    await user.click(screen.getByRole('button', { name: 'Implement the ticket again' }))
-    await user.click(screen.getByRole('button', { name: 'Implement' }))
+    await user.click(screen.getByRole('button', { name: 'Restart implementation' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Restart implementation' }),
+    )
 
     expect(await screen.findByText('Assign the issue yourself.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -131,7 +135,7 @@ describe('TicketStatusPanel', () => {
     const user = userEvent.setup()
     renderPanel({ status: 'failed' })
 
-    await user.click(screen.getByRole('button', { name: 'Implement the ticket again' }))
+    await user.click(screen.getByRole('button', { name: 'Restart implementation' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -158,12 +162,12 @@ describe('TicketStatusPanel', () => {
       })
 
       expect(resultsOfReview()).toStrictEqual([
-        '! Findings are left from architecture-review and CodeRabbit',
+        '! architecture-review and CodeRabbit still have open findings',
       ])
     })
 
     it.each([
-      { status: 'waiting' as const, result: '! GitHub is still checking it' },
+      { status: 'waiting' as const, result: '! Checks on GitHub are still running' },
       { status: 'left-out' as const, result: '! Not all checks on GitHub passed' },
     ])('contain "$result"', ({ status, result }) => {
       renderPanel({ ...REVIEWED, verdicts: [], githubChecks: { status, failed: [] } })

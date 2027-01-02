@@ -41,7 +41,7 @@ function resolveStatusPill(
   if (runtimeReport?.readOnly === true) {
     return {
       label: runtimeReport.environment === 'sandbox' ? 'SANDBOX · READ ONLY' : 'READ ONLY',
-      tooltip: 'The factory was started with --read-only, so it refuses every change.',
+      tooltip: 'The factory was started with --read-only. You can’t change anything.',
       tone: 'amber',
     }
   }
@@ -64,7 +64,7 @@ function resolveAgentPill(
   if (runtimeReport.agentMode === 'pi') {
     return {
       label: 'AGENT: pi',
-      tooltip: 'This run started pi to answer each stage. Attach no agent of your own.',
+      tooltip: 'The factory started pi as its agent, so you don’t have to connect one.',
       tone: 'teal',
     }
   }
@@ -72,13 +72,13 @@ function resolveAgentPill(
     return {
       label: 'AGENT: not seen yet',
       tooltip:
-        'No agent has looked for work yet. Start your agent in this repository and tell it to connect to the factory.',
+        'No agent has connected yet. Start your agent in this repository and tell it to connect to the factory.',
       tone: 'amber',
     }
   }
   return {
     label: `AGENT: last seen ${seenTimeOf(runtimeReport.agentLastSeenAt)}`,
-    tooltip: 'The last time an agent looked for work. The bridge ends when it prints a prompt.',
+    tooltip: 'This is when an agent last checked for work.',
     tone: 'teal',
   }
 }

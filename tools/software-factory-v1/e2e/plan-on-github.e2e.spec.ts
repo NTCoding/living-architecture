@@ -19,9 +19,9 @@ async function capture(name: string): Promise<void> {
 
 beforeAll(async () => {
   await open(`/epics/${EPIC}`)
-  seen.missing = await summaryWith('The agents can’t read this plan yet.')
+  seen.missing = await summaryWith('This plan isn’t there yet.')
   await capture('missing')
-  await page.getByRole('button', { name: 'Open a pull request' }).click()
+  await page.getByRole('button', { name: 'Open a pull request with the plan' }).click()
   seen.inPullRequest = await summaryWith('pull request #')
   await capture('pull-request')
   factory.mergePlan(EPIC)
@@ -39,15 +39,17 @@ afterAll(async () => {
 
 describe('The plan of an epic on GitHub', () => {
   it('offers a pull request for a plan that is not on GitHub', () => {
-    expect(seen.missing).toContain('Open a pull request')
+    expect(seen.missing).toContain('Open a pull request with the plan')
   })
 
   it('links to the pull request after the click', () => {
-    expect(seen.inPullRequest).toMatch(/Merge pull request #\d+ with the plan/)
+    expect(seen.inPullRequest).toMatch(
+      /Merge pull request #\d+ so that the agents can read the plan/,
+    )
   })
 
   it('offers no other pull request once the plan is merged', () => {
-    expect(seen.onMain).not.toContain('Open a pull request')
+    expect(seen.onMain).not.toContain('Open a pull request with the plan')
   })
 
   it('opens the board with the tickets of the epic', () => {

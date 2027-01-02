@@ -29,7 +29,7 @@ import type { StageWriting } from '../stage-writing'
 export const EPIC_SLUG = 'stage-work-check'
 export const STAGE_DIRECTORY = 'problem-definition'
 export const PROPOSED_SENTENCE =
-  'Maintainers wait on every stage, and nothing says what to write next.'
+  'The maintainer opens every epic, and that takes ten minutes a day.'
 export const DRAFT_TO_COMMENT_ON = [
   '# Problem Definition: Stage Work Check',
   '',
@@ -124,10 +124,10 @@ export function openedQuestions(): PlanningStageQuestions {
     stage: STAGE_DIRECTORY,
     updatedAt: '2026-12-04T09:01:00.000Z',
     questions: [
-      answeredQuestion('q-who', 1, 'Who has the problem?', 'Maintainers who wait on every stage.'),
-      answeredQuestion('q-what', 1, 'What goes wrong?', 'Nothing says what to write next.'),
-      answeredQuestion('q-where', 1, 'Where does it happen?', 'In the planning run.'),
-      answeredQuestion('q-why', 1, 'Why does it matter?', 'The wait is invisible.'),
+      answeredQuestion('q-who', 1, 'Who has the problem?', 'The maintainer.'),
+      answeredQuestion('q-what', 1, 'What goes wrong?', 'I can’t see which epic waits on me.'),
+      answeredQuestion('q-where', 1, 'Where does it happen?', 'On the board.'),
+      answeredQuestion('q-why', 1, 'Why does it matter?', 'I lose ten minutes a day.'),
     ],
   }
 }
@@ -139,8 +139,8 @@ export function followedUpQuestions(): PlanningStageQuestions {
     updatedAt: '2026-12-04T09:03:00.000Z',
     questions: [
       ...opening.questions,
-      answeredQuestion('q-signs-off', 2, 'Who signs off on that?', 'The maintainer who owns it.'),
-      answeredQuestion('q-noticed', 2, 'When did you notice it?', 'On the first lonely epic.'),
+      answeredQuestion('q-who-else', 2, 'Does anybody else have extra work?', 'Nobody else.'),
+      answeredQuestion('q-last-time', 2, 'What did you do last time?', 'I opened every epic.'),
     ],
   }
 }

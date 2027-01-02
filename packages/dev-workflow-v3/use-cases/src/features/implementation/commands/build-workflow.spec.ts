@@ -200,7 +200,7 @@ describe('a run that implements an issue', () => {
 
     expect(written).toStrictEqual([
       expect.stringMatching(
-        /^issue: \[dev-workflow-v3\] The run issue-455 stopped\. The page of the run in the Software Factory shows the reason\.[^]*A new start is a new attempt on a new branch\./,
+        /^issue: \[dev-workflow-v3\] The agents stopped because of an error\.[^]*click "Restart implementation"[^]*the run issue-455\./,
       ),
     ])
   })

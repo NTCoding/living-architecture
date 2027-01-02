@@ -74,7 +74,7 @@ describe('RunDetailsPage', () => {
 
     await user.click(details)
 
-    expect(await screen.findByText('No agent said anything yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No messages yet.')).toBeInTheDocument()
     expect(transcripts).toHaveBeenCalledTimes(1)
   })
 

@@ -35,7 +35,7 @@ async function openEpicWith(plan: PlanOnGitHub) {
 describe('PlanOnGitHubOption', () => {
   it('opens a pull request with a plan that is not on GitHub', async () => {
     const { summary, readPlan, putPlan } = await openEpicWith({ status: 'missing' })
-    const button = await summary.findByRole('button', { name: 'Open a pull request' })
+    const button = await summary.findByRole('button', { name: 'Open a pull request with the plan' })
     readPlan.mockResolvedValue(inPullRequest(false))
 
     await userEvent.click(button)
@@ -52,7 +52,7 @@ describe('PlanOnGitHubOption', () => {
 
     expect(
       await summary.findByText(
-        'The agents can’t read this plan yet. Put it on the main branch with a pull request.',
+        'The agents read the plan of an epic from the main branch. This plan isn’t there yet.',
       ),
     ).toBeInTheDocument()
   })
@@ -60,13 +60,13 @@ describe('PlanOnGitHubOption', () => {
   it.each<{ plan: PlanOnGitHub; sentence: RegExp; button: string }>([
     {
       plan: { status: 'outdated' },
-      sentence: /GitHub has an older plan/,
-      button: 'Open a pull request',
+      sentence: /The main branch has an older version of this plan/,
+      button: 'Open a pull request with the new version',
     },
     {
       plan: inPullRequest(true),
-      sentence: /It doesn’t have your latest changes yet/,
-      button: 'Update the pull request',
+      sentence: /Your latest changes aren’t in it yet/,
+      button: 'Add my latest changes to the pull request',
     },
   ])('offers “$button” for a plan with later changes', async ({ plan, sentence, button }) => {
     const { summary } = await openEpicWith(plan)
@@ -80,7 +80,7 @@ describe('PlanOnGitHubOption', () => {
       plan: { status: 'on-main' },
       sentence: /The plan is on the main branch, so the agents can read it/,
     },
-    { plan: inPullRequest(false), sentence: /with the plan, so that the agents can read it/ },
+    { plan: inPullRequest(false), sentence: /so that the agents can read the plan/ },
   ])('offers no pull request for a plan that is $plan.status', async ({ plan, sentence }) => {
     const { summary } = await openEpicWith(plan)
 
@@ -93,10 +93,12 @@ describe('PlanOnGitHubOption', () => {
     const { summary, putPlan } = await openEpicWith({ status: 'missing' })
     putPlan.mockRejectedValue(new GitHubRefusal('gh auth login'))
 
-    await userEvent.click(await summary.findByRole('button', { name: 'Open a pull request' }))
+    await userEvent.click(
+      await summary.findByRole('button', { name: 'Open a pull request with the plan' }),
+    )
 
     expect(await summary.findByRole('alert')).toHaveTextContent('gh auth login')
-    expect(summary.getByRole('button', { name: 'Open a pull request' })).toBeEnabled()
+    expect(summary.getByRole('button', { name: 'Open a pull request with the plan' })).toBeEnabled()
   })
 
   it('shows why the plan could not be read from GitHub', async () => {

@@ -313,7 +313,7 @@ export class MastraSqliteTelemetryStorageClient implements TelemetryStorageClien
   }
 }
 
-/** The run carries on some seconds after the person approved, because it has to start first. */
+/** The agents are continuing some seconds after the person approved, because it has to start first. */
 function planApprovalOf({ input, resumed }: MastraWorkflowRunState): PlanApproval | undefined {
   if (!needsPlanApprovalSchema.safeParse(input).success) {
     return undefined

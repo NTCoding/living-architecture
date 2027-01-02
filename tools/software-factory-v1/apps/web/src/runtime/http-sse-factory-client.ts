@@ -403,7 +403,7 @@ export class HttpSseFactoryClient implements FactoryClient {
       })
     } catch (error) {
       throw new FactoryUnreachableError(
-        error instanceof Error ? error.message : 'the request never left the browser',
+        error instanceof Error ? error.message : 'the browser couldn’t send the request',
       )
     }
   }

@@ -267,35 +267,35 @@ CI runs a workflow with a broken link stage. The graph on disk mustn't change.
 
 The demo application needs the CLI that this epic releases.`
 
-const RIVIERE_EXTRACTION_WORKFLOWS_V1_DELIVERY = `# Delivery Plan: Riviere Extraction Workflows V1
+const RIVIERE_EXTRACTION_WORKFLOWS_V1_DELIVERY = `# Delivery Plan: Extraction Workflows V1
 
 ### M1: Retire ExtractionProject
 
 #### D1.1: Introduce the approved extraction model (#405)
 
-- Issue: #405
+- Dependencies: None
 
-#### D1.2: Replace old extraction aggregate path with RiviereProject (#407)
+#### D1.2: Replace ExtractionProject with RiviereProject (#407)
 
-- Issue: #407
+- Dependencies: D1.1
 
-### M2: Workflow Loading & Run Logs
+### M2: One command runs a workflow
 
-#### D2.1: Load named workflow as RiviereProject (#409)
+#### D2.1: Load a named workflow as RiviereProject (#409)
 
-- Issue: #409
+- Dependencies: D1.1
 
 #### D2.2: Emit structured run logs (#410)
 
-- Issue: #410
+- Dependencies: D1.1
 
 #### D2.3: Persist workflow snapshot checkpoints (#411)
 
-- Issue: #411
+- Dependencies: D1.1
 
 #### D2.4: Reject invalid workflows (#412)
 
-- Issue: #412`
+- Dependencies: D1.1`
 
 const PR_ARCHITECTURE_DIFF_SUMMARIES_PROBLEM_DEFINITION = `# Problem Definition: PR Architecture Diff Summaries
 
@@ -394,7 +394,7 @@ const PR_ARCHITECTURE_DIFF_SUMMARIES_DELIVERY = `# Delivery Plan: PR Architectur
 
 #### D1.1: Automated PR comments showing flow-level changes (#425)
 
-- Issue: #425`
+- Dependencies: None`
 
 /** @riviere-role data-access-storage */
 export function canonicalDocumentsOfPlannedEpics(): Readonly<

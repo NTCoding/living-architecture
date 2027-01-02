@@ -2,11 +2,8 @@ import { proposalForDraft } from './draft-proposal'
 import type { StageWorkPending, StageWorkCommands, WrittenStageDraft } from './stage-work'
 
 /**
- * The one comment the stand-in had to make about the draft it wrote itself: a passage it can say in
- * two shorter sentences gets a comment on the margin and an agent edit that names it, so the person
- * can take either wording. Only the stand-in proposes a wording, because only the stand-in is
- * imitating an agent reading back prose it wrote; a draft handed in through the bridge is written as
- * the agent wrote it, and nothing is said about it.
+ * Writes the comment of the scripted agent beside its own draft, when it has one. An agent that
+ * somebody connects writes its own comments, so only the scripted agent does this.
  * @riviere-role main
  */
 export async function standInProposalOfDraft(input: {
@@ -39,9 +36,9 @@ export async function standInProposalOfDraft(input: {
     epicSlug,
     docType,
     kind: 'proposed',
-    summary: `Proposed two other wordings for “${proposal.quote}” in comment ${thread.id}.`,
+    summary: `Suggested in ${thread.id} to split “${proposal.quote}” into two sentences.`,
     threadId: thread.id,
     nowIso: input.commands.nowIso,
   })
-  return `${input.draft.line} and proposed a wording`
+  return `${input.draft.line} and commented on a long sentence`
 }

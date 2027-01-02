@@ -79,7 +79,7 @@ export function useUsableModels(): LoadedModels {
       })
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
-          const failure = error instanceof Error ? error.message : 'The factory gave no reason.'
+          const failure = error instanceof Error ? error.message : 'Unknown error.'
           setLoaded({ models: undefined, failure })
         }
       })

@@ -170,7 +170,7 @@ function stopped(agentId: string, title: string): RunAgentResult<never> {
       raisedBy: agentId,
       title,
       context: 'My work is not finished. Everything that I did so far is kept.',
-      request: 'Can I carry on from there?',
+      request: 'Should I continue from there?',
       needs: 'Continue, or tell me what to do differently.',
     }),
   )

@@ -9,6 +9,7 @@ import {
 import { EPIC_SLUG } from './agent-connect-fixtures'
 import {
   CommentRepliesAreEmpty,
+  CommentReplyTooLong,
   CommentThreadNotInPrompt,
   UnreadableCommentReplies,
   writeCommentReplies,
@@ -138,6 +139,35 @@ describe('writeCommentReplies', () => {
     )
 
     expect(error).toStrictEqual(new CommentThreadNotInPrompt('th-elsewhere'))
+  })
+
+  it('writes a reply of 400 characters', async () => {
+    const { commands, rounds } = recordingCommands()
+    const body = 'a'.repeat(400)
+
+    await writeCommentReplies({
+      pending: pendingWith([openThread('th-wrong')]),
+      commands,
+      answer: { replies: [{ threadId: 'th-wrong', body }] },
+    })
+
+    expect(rounds.flatMap((round) => round.replies).map((reply) => reply.body)).toStrictEqual([
+      body,
+    ])
+  })
+
+  it('throws CommentReplyTooLong for a reply of 401 characters', async () => {
+    const body = 'a'.repeat(401)
+    const { error, rounds } = await refusalOf(
+      { replies: [{ threadId: 'th-wrong', body }] },
+      pendingWith([openThread('th-wrong')]),
+    )
+
+    expect(error).toStrictEqual(new CommentReplyTooLong({ threadId: 'th-wrong', body, edits: [] }))
+    expect(error.message).toBe(
+      'The reply to th-wrong has 401 characters. Write at most 400. Put the details into the document with an edit.',
+    )
+    expect(rounds).toStrictEqual([])
   })
 
   it('completes no request when it refuses a reply', async () => {

@@ -235,11 +235,11 @@ describe('StageGateBar', () => {
   it.each([
     {
       openCommentCount: 1,
-      reason: '1 open comment must be resolved before this draft can be approved.',
+      reason: 'Resolve the open comment before you approve this draft.',
     },
     {
       openCommentCount: 2,
-      reason: '2 open comments must be resolved before this draft can be approved.',
+      reason: 'Resolve the 2 open comments before you approve this draft.',
     },
   ])('explains the disabled APPROVE button with “$reason”', ({ openCommentCount, reason }) => {
     renderGateBar(railRow({ phase: DRAFTING, documentType: 'prd' }), { openCommentCount })
@@ -252,7 +252,7 @@ describe('StageGateBar', () => {
 
     const approve = screen.getByRole('button', { name: 'APPROVE' })
     expect(approve).toBeDisabled()
-    expect(approve).toHaveAttribute('title', 'A stage transition is already running.')
+    expect(approve).toHaveAttribute('title', 'The epic is already moving to another stage.')
   })
 
   it('shows why a stage transition failed', () => {

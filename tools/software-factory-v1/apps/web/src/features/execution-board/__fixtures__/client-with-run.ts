@@ -13,6 +13,7 @@ const RUN: ExecutionRunSummary = {
   boardColumn: 'implementing',
   totalDurationSeconds: 60,
   conversations: [],
+  reviewFindings: [],
   settings: { model: 'demo/model', observerModel: 'demo/observer', thinking: 'high' },
   steps: [],
   verdicts: [],

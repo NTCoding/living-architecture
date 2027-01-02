@@ -48,7 +48,7 @@ function ThreadStatusWord({
   if (isDetached) {
     return (
       <span className="shrink-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--cad-amber-ink)] uppercase">
-        PASSAGE CHANGED
+        TEXT CHANGED
       </span>
     )
   }
@@ -365,7 +365,7 @@ export function CommentThreadPlate({
             <ReplyComposer
               label={`Reply to ${thread.id}`}
               value={replyBody}
-              placeholder="Reply. This box grows and you can paste into it."
+              placeholder="Write a reply."
               onSubmit={submitReply}
               onValueChange={setReplyBody}
             />
@@ -401,7 +401,7 @@ export function CommentThreadPlate({
           <ReplyComposer
             label={`Reply to ${thread.id} full size`}
             value={replyBody}
-            placeholder="Reply. This box grows and you can paste into it."
+            placeholder="Write a reply."
             onSubmit={submitReply}
             onValueChange={setReplyBody}
           />

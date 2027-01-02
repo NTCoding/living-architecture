@@ -26,7 +26,7 @@ function recordRunningRun(databasePath: string): void {
       id text, thread_id text, content text, role text, type text, createdAt text
     );
     insert into mastra_workflow_snapshot values (
-      'start-implementation', 'issue-503', '{"status":"running","context":{}}',
+      'start-implementation', 'issue-513', '{"status":"running","context":{}}',
       '2026-11-29T10:00:00.000Z', '2026-11-29T10:05:00.000Z'
     );
   `)
@@ -38,7 +38,7 @@ async function runWithLock(lock: 'taken' | 'released'): Promise<unknown> {
   const runLocksDirectory = path.join(fixture.directory, 'locks')
   mkdirSync(runLocksDirectory)
   recordRunningRun(fixture.telemetryDatabasePath)
-  const worker = new DatabaseSync(path.join(runLocksDirectory, '503.lock'))
+  const worker = new DatabaseSync(path.join(runLocksDirectory, '513.lock'))
   worker.exec('begin exclusive')
   if (lock === 'released') {
     worker.close()
@@ -54,13 +54,13 @@ async function runWithLock(lock: 'taken' | 'released'): Promise<unknown> {
 
 describe('createFactoryApp runs whose process may be gone', () => {
   it('shows a run as queued while a process works on it', async () => {
-    expect(await runWithLock('taken')).toStrictEqual({ runId: 'issue-503', status: 'queued' })
+    expect(await runWithLock('taken')).toStrictEqual({ runId: 'issue-513', status: 'queued' })
   })
 
   it('lets the person continue a run whose process is gone', async () => {
     expect(await runWithLock('released')).toMatchObject({
       status: 'suspended',
-      waitsFor: { kind: 'stopped', replies: ['continue'], number: 503, runId: 'issue-503' },
+      waitsFor: { kind: 'stopped', replies: ['continue'], number: 513, runId: 'issue-513' },
     })
   })
 })

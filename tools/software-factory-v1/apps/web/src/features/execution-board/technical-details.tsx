@@ -19,9 +19,9 @@ const TABS: readonly { readonly kind: DetailsKind; readonly label: string }[] = 
 ]
 
 const EMPTY_CAPTIONS: Readonly<Record<DetailsKind, string>> = {
-  transcripts: 'No agent said anything yet.',
-  tools: 'No agent used a tool yet.',
-  spans: 'No agent finished any work yet.',
+  transcripts: 'No messages yet.',
+  tools: 'No tool calls yet.',
+  spans: 'Nothing recorded yet.',
 }
 
 type Details =
@@ -192,7 +192,7 @@ export function TechnicalDetails({ run }: Readonly<TechnicalDetailsProps>): Reac
       })
       .catch((error: unknown) => {
         if (!tracker.cancelled) {
-          setFailure(error instanceof Error ? error.message : 'The factory gave no reason.')
+          setFailure(error instanceof Error ? error.message : 'Unknown error.')
         }
       })
     return () => {

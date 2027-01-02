@@ -314,7 +314,7 @@ async function sayTheRunFailed(
   await input.recordRunOutcome({ ...stopped, status: 'failed' })
   await input.commentOnIssue({
     issueNumber: runStateSchema.parse(startedWith).issueNumber,
-    body: `[dev-workflow-v3] The run ${failure.runId} stopped. The page of the run in the Software Factory shows the reason.\n\nNothing was merged. Fix the cause. Then start again on the same issue. A new start is a new attempt on a new branch. The work of this attempt stays in its own worktree.`,
+    body: `[dev-workflow-v3] The agents stopped because of an error. The page of this ticket in the Software Factory shows the error.\n\nNothing was merged. Solve the problem first. Then click "Restart implementation" on that page. The agents start again on a new branch. The code they wrote until now stays in the folder of the run ${failure.runId}.`,
   })
 }
 
@@ -717,7 +717,8 @@ function codeRabbitStep(input: BuildWorkflowInput): WorkflowStepDefinition {
               title: "CodeRabbit didn't review the pull request",
               context: `CodeRabbit didn't review the newest commit of ${linkTo(state)} in half an hour.`,
               request: 'Should I wait longer?',
-              needs: 'Continue to wait again, or go on without its review.',
+              needs:
+                'Choose "Continue" to wait another half an hour, or "Skip this" to finish without its review.',
               canSkip: true,
             }).toJSON(),
             heard,
@@ -798,7 +799,7 @@ function stopForChecks(problem: ChecksProblem): PersonRequest {
   return PersonRequest.fromStop({
     ...problem,
     raisedBy: 'factory',
-    needs: 'Continue to look at the checks again, or go on without them.',
+    needs: 'Choose "Continue" to look at the checks again, or "Skip this" to finish without them.',
     canSkip: true,
   })
 }

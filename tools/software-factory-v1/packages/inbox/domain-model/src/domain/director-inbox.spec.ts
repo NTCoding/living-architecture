@@ -26,6 +26,7 @@ const SUSPENDED_RUN: ExecutionRunSummary = {
   boardColumn: 'implementing',
   totalDurationSeconds: 120,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T08:00:00.000Z',

@@ -7,7 +7,7 @@ import { FactoryApp } from '../../shell/app'
 import { proseEditorHost, selectFirstParagraphRange } from './__fixtures__/prose-editor-selection'
 import { requiredElement } from './__fixtures__/workspace-dom-fixtures'
 
-const SELECTED_PASSAGE = 'The Software Factory uni'
+const SELECTED_PASSAGE = 'A maintainer plans an epic'
 const NEW_THREAD_BODY = 'Check CAD ruler ticks.'
 
 async function startThreadFromSelectedPassage(user: UserEvent): Promise<void> {
@@ -126,7 +126,7 @@ describe('FactoryApp epic workspace comments', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Comment' }))
 
-    expect(screen.getByText('NEW THREAD · § 1. Overview')).toBeInTheDocument()
+    expect(screen.getByText('NEW THREAD · § 1. Problem summary')).toBeInTheDocument()
     expect(screen.getByText(`“${SELECTED_PASSAGE}”`)).toBeInTheDocument()
   })
 
@@ -144,7 +144,7 @@ describe('FactoryApp epic workspace comments', () => {
       thread.messages.some((message) => message.body === NEW_THREAD_BODY),
     )
     expect(createdThread?.anchor.quote).toBe(SELECTED_PASSAGE)
-    expect(createdThread?.anchor.headingPath).toBe('1. Overview')
+    expect(createdThread?.anchor.headingPath).toBe('1. Problem summary')
   })
 
   it('marks no passage as active until the reader clicks one', async () => {
@@ -191,7 +191,7 @@ describe('FactoryApp epic workspace comments', () => {
       'data-comment-surface',
       'callout-plate-thread',
     )
-    expect(screen.getAllByTestId(/^thread-card-/)).toHaveLength(3)
+    expect(screen.getAllByTestId(/^thread-card-/)).toHaveLength(4)
   })
 
   it('shows a sent reply in the thread it was written in', async () => {

@@ -70,15 +70,46 @@ function minuteOf(runId: string, workflowStep: string, minute: number): SpanSeed
   )
 }
 
+const PULL_REQUEST = 'https://github.test/pull/579'
+
+interface FindingSeed {
+  readonly commentId: number
+  readonly file?: string
+  readonly line?: number
+  readonly headline?: string
+  readonly inThread?: boolean
+}
+
+function findingsWith(...findings: readonly FindingSeed[]): Readonly<Record<string, unknown>> {
+  return {
+    status: 'success',
+    output: {
+      pullRequestUrl: PULL_REQUEST,
+      findings: findings.map((finding) => ({
+        reviewer: 'code-review',
+        file: null,
+        line: null,
+        summary: `Problem ${String(finding.commentId)}`,
+        inThread: true,
+        ...finding,
+      })),
+    },
+  }
+}
+
 const SOLVED_2_OF_3 = {
-  'collect-feedback': { status: 'success', output: { findings: [{}, {}, {}] } },
+  'collect-feedback': findingsWith(
+    { commentId: 1, file: 'src/hash.ts', line: 27, headline: 'The order of the files differs.' },
+    { commentId: 2, file: 'src/hash.spec.ts' },
+    { commentId: 3, inThread: false },
+  ),
   'address-feedback': {
     status: 'success',
     output: {
       resolutions: [
-        { outcome: 'addressed' },
-        { outcome: 'addressed' },
-        { outcome: 'not-addressed' },
+        { commentId: 1, outcome: 'addressed', response: 'The files are sorted first.' },
+        { commentId: 2, outcome: 'addressed', response: 'A new test covers it.' },
+        { commentId: 3, outcome: 'not-addressed', response: 'The type already covers this.' },
       ],
     },
   },
@@ -141,7 +172,7 @@ describe('the review rounds in the summary of a run', () => {
       [
         { ...RUN, snapshot: { status: 'success', context: OPENED_PULL_REQUEST } },
         later('review-pull-request', 1, {
-          'publish-review-findings': { status: 'success', output: { findings: [{}] } },
+          'publish-review-findings': findingsWith({ commentId: 9 }),
         }),
         later('address-pull-request-feedback', 2, SOLVED_2_OF_3),
         reviewCycle(2, { input: { cyclesReview: false } }, 'pull-request-579-2'),
@@ -177,6 +208,84 @@ describe('the review rounds in the summary of a run', () => {
     expect(summary?.verdicts).toStrictEqual([
       { reviewer: 'code-review', status: 'passed' },
       { reviewer: 'bugs', status: 'waiting' },
+    ])
+  })
+})
+
+describe('the review findings in the summary of a run', () => {
+  async function findingsOf(
+    context: Readonly<Record<string, unknown>>,
+  ): Promise<ExecutionRunSummary['reviewFindings'] | undefined> {
+    const summary = await summaryOf([runningWith({}), reviewCycle(1, context)], [])
+    return summary?.reviewFindings
+  }
+
+  it('say where each problem is and how it was fixed', async () => {
+    expect(await findingsOf(SOLVED_2_OF_3)).toStrictEqual([
+      {
+        foundIn: 'AI review 1',
+        reviewer: 'code-review',
+        place: 'src/hash.ts:27',
+        problem: 'The order of the files differs.',
+        status: 'fixed',
+        fix: 'The files are sorted first.',
+        url: `${PULL_REQUEST}#discussion_r1`,
+      },
+      {
+        foundIn: 'AI review 1',
+        reviewer: 'code-review',
+        place: 'src/hash.spec.ts',
+        problem: 'Problem 2',
+        status: 'fixed',
+        fix: 'A new test covers it.',
+        url: `${PULL_REQUEST}#discussion_r2`,
+      },
+      {
+        foundIn: 'AI review 1',
+        reviewer: 'code-review',
+        problem: 'Problem 3',
+        status: 'not-fixed',
+        fix: 'The type already covers this.',
+        url: `${PULL_REQUEST}#issuecomment-3`,
+      },
+    ])
+  })
+
+  it('are open until the agents worked on them', async () => {
+    const findings = await findingsOf({ 'collect-feedback': findingsWith({ commentId: 1 }) })
+
+    expect(findings?.map(({ status, fix }) => ({ status, fix }))).toStrictEqual([
+      { status: 'open', fix: undefined },
+    ])
+  })
+
+  it('have the words and the decision of the responses that the person approved', async () => {
+    const response = { commentId: 1, problem: 'The name is vague.', response: 'I rename it.' }
+    const findings = await findingsOf({
+      'collect-feedback': findingsWith({ commentId: 1 }, { commentId: 2 }),
+      'record-approved-responses': {
+        status: 'success',
+        output: {
+          responses: [
+            { ...response, action: 'fix' },
+            {
+              commentId: 2,
+              action: 'reject',
+              problem: 'The function is long.',
+              response: 'It has one job, so I leave it.',
+            },
+          ],
+        },
+      },
+    })
+
+    expect(findings?.map(({ problem, status, fix }) => ({ problem, status, fix }))).toStrictEqual([
+      { problem: 'The name is vague.', status: 'open', fix: undefined },
+      {
+        problem: 'The function is long.',
+        status: 'not-fixed',
+        fix: 'It has one job, so I leave it.',
+      },
     ])
   })
 })

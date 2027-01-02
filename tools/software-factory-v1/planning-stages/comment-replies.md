@@ -12,6 +12,16 @@ There's no choice about these.
 - Never reply to a thread that you wrote in last.
 - Only the person resolves a thread. Never write that something is resolved.
 
+### How long a reply is
+
+- Write 1 to 3 short sentences. The factory refuses a reply with more than 400 characters, because the person reads it in a narrow box.
+- Begin with the answer or the change.
+- Put the details into the document with an edit. Mention in your reply where they are.
+
+  Bad: a reply that explains the background again and repeats what the document already contains.
+
+  Good: "Yes, 10 seconds is only a target. I've moved it to the success criteria."
+
 ### What to do with a comment
 
 - **The person requests a change and you agree:** change the document with an edit. Describe the change in your reply.
@@ -39,7 +49,6 @@ There's no choice about these.
 
 Use your judgement for these.
 
-- Begin with the answer or the change. A reply is usually 1 to 3 sentences.
 - Keep an edit as small as possible, so that the person can see what's different.
 - Quote the person when it isn't obvious which part of a long comment you're answering.
 - When several comments are about the same thing, solve them together. Each thread still needs its own reply.

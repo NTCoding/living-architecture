@@ -23,7 +23,12 @@ describe('GET /api/epics/:slug', () => {
     expect(response.status).toBe(200)
     const workspace = await parseJsonBody(workspaceSchema, response)
     expect(workspace.epic.slug).toBe(EPIC)
-    expect(workspace.threads.map((thread) => thread.id)).toStrictEqual(['T-01', 'T-02'])
+    expect(workspace.threads.map((thread) => thread.id)).toStrictEqual([
+      'T-01',
+      'T-02',
+      'T-03',
+      'T-04',
+    ])
     expect(workspace.agentEdits.map((notice) => notice.id)).toStrictEqual(['E-01'])
   })
 

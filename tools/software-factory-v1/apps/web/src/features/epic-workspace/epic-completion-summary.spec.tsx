@@ -34,10 +34,12 @@ describe('EpicCompletionSummary', () => {
   })
 
   it('shows the way of the plan to GitHub before the tickets', () => {
-    const summary = renderSummary({ planOnGitHub: <a href="/plan">Open a pull request</a> })
+    const summary = renderSummary({
+      planOnGitHub: <a href="/plan">Open a pull request with the plan</a>,
+    })
 
     expect(summary.getAllByRole('link').map((link) => link.textContent)).toStrictEqual([
-      'Open a pull request',
+      'Open a pull request with the plan',
       'Go to the tickets',
     ])
   })
@@ -72,7 +74,7 @@ describe('EpicCompletionSummary', () => {
   }>([
     { situation: 'GitHub has not answered yet', milestoneTickets: undefined },
     {
-      situation: 'GitHub gives no answer',
+      situation: 'Can’t connect to GitHub',
       milestoneTickets: {
         availability: { status: 'unavailable', reason: 'no network' },
         milestones: [milestoneWith(0, 6)],
@@ -108,25 +110,43 @@ describe('EpicCompletionSummary', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('calls onShip when the reader presses “Mark as shipped”', async () => {
+  it('calls onShip when the reader presses “Mark this epic as shipped”', async () => {
     const onShip = vi.fn()
     const summary = renderSummary({ onShip })
 
-    await userEvent.click(summary.getByRole('button', { name: 'Mark as shipped' }))
+    await userEvent.click(summary.getByRole('button', { name: 'Mark this epic as shipped' }))
 
     expect(onShip).toHaveBeenCalledTimes(1)
   })
 
-  it('disables “Mark as shipped” while a stage transition is running', () => {
-    const summary = renderSummary({ busy: true })
+  it.each([
+    { finished: 5, offers: 0 },
+    { finished: 6, offers: 1 },
+  ])('offers to ship an epic $offers times with $finished of 6 tickets finished', (example) => {
+    const summary = renderSummary({
+      milestoneTickets: {
+        availability: { status: 'available' },
+        milestones: [milestoneWith(example.finished, 6)],
+      },
+    })
 
-    expect(summary.getByRole('button', { name: 'Mark as shipped' })).toBeDisabled()
+    expect(summary.queryAllByRole('button', { name: 'Mark this epic as shipped' })).toHaveLength(
+      example.offers,
+    )
   })
 
-  it('shows no “Mark as shipped” button on a shipped epic', () => {
+  it('disables “Mark this epic as shipped” while a stage transition is running', () => {
+    const summary = renderSummary({ busy: true })
+
+    expect(summary.getByRole('button', { name: 'Mark this epic as shipped' })).toBeDisabled()
+  })
+
+  it('shows no “Mark this epic as shipped” button on a shipped epic', () => {
     const summary = renderSummary({ shipped: true })
 
-    expect(summary.queryByRole('button', { name: 'Mark as shipped' })).not.toBeInTheDocument()
+    expect(
+      summary.queryByRole('button', { name: 'Mark this epic as shipped' }),
+    ).not.toBeInTheDocument()
   })
 
   it('offers nothing to edit', () => {

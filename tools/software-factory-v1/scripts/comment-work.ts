@@ -83,6 +83,21 @@ export class CommentThreadNotInPrompt extends Error {
   }
 }
 
+const LONGEST_REPLY = 400
+
+/**
+ * The person reads a reply in a narrow box beside the document, so a long reply isn't accepted.
+ * @riviere-role cli-error
+ */
+export class CommentReplyTooLong extends Error {
+  constructor(reply: CommentReply) {
+    super(
+      `The reply to ${reply.threadId} has ${String(reply.body.length)} characters. Write at most ${String(LONGEST_REPLY)}. Put the details into the document with an edit.`,
+    )
+    this.name = 'CommentReplyTooLong'
+  }
+}
+
 /**
  * Whether the bridge models the failure as a reply the agent can rewrite, rather than one nobody
  * expected. A reply the bridge refuses is printed as the one sentence it is.
@@ -91,6 +106,7 @@ export class CommentThreadNotInPrompt extends Error {
 export function isCommentReplyRefusal(error: unknown): error is Error {
   return [
     CommentRepliesAreEmpty,
+    CommentReplyTooLong,
     CommentThreadNotInPrompt,
     CommentThreadResolvedError,
     PassageNotReplaceableError,
@@ -218,6 +234,7 @@ function repliesCheckedAgainstPrompt(
 ): readonly CommentReply[] {
   for (const reply of replies) {
     requireThreadInPrompt(pending, reply.threadId)
+    requireShortReply(reply)
   }
   return replies
 }
@@ -225,6 +242,12 @@ function repliesCheckedAgainstPrompt(
 function requireThreadInPrompt(pending: CommentWorkPending, threadId: string): void {
   if (!pending.threads.some((candidate) => candidate.id === threadId)) {
     throw new CommentThreadNotInPrompt(threadId)
+  }
+}
+
+function requireShortReply(reply: CommentReply): void {
+  if (reply.body.length > LONGEST_REPLY) {
+    throw new CommentReplyTooLong(reply)
   }
 }
 

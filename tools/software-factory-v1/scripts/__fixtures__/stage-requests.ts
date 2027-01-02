@@ -33,15 +33,15 @@ export const STAGE_MOVED: AgentRequestSnapshot = { job: 'stage-moved', stage: PR
 export const ANSWERS_SENT: AgentRequestSnapshot = { job: 'answers-sent', stage: PROBLEM_DEFINITION }
 
 export const OPENING_ANSWERS: readonly PlanningQuestionAnswer[] = [
+  { questionId: 'q-what', answer: 'I can’t see which epic waits on me' },
   { questionId: 'q-who', answer: 'The maintainer who owns the board' },
-  { questionId: 'q-what', answer: 'The epics waiting on a person are never written down' },
-  { questionId: 'q-when', answer: 'Every standup' },
-  { questionId: 'q-why', answer: 'Nobody can say what is stuck' },
+  { questionId: 'q-when', answer: 'Every morning' },
+  { questionId: 'q-why', answer: 'I lose ten minutes a day' },
 ]
 
 export const FOLLOW_UP_ANSWERS: readonly PlanningQuestionAnswer[] = [
-  { questionId: 'q-who-signs-off', answer: 'The maintainer signs the change off' },
-  { questionId: 'q-what-worst', answer: 'The board is read as the plan when it is not' },
+  { questionId: 'q-what-last-time', answer: 'I opened every epic' },
+  { questionId: 'q-who-else', answer: 'Nobody else' },
 ]
 
 class MissingCanonicalEpicError extends Error {
@@ -195,28 +195,28 @@ export function openingRoundOf(epicSlug: string): PlanningStageQuestions {
     updatedAt: ANSWERED_AT,
     questions: [
       answeredQuestion({
-        id: 'q-who',
-        round: 1,
-        question: 'Who has this problem, and what do they do today instead?',
-        answer: 'The maintainer who owns the board',
-      }),
-      answeredQuestion({
         id: 'q-what',
         round: 1,
-        question: 'What exactly goes wrong, in the words of the person it happens to?',
-        answer: 'The epics waiting on a person are never written down',
+        question: 'What goes wrong today?',
+        answer: 'I can’t see which epic waits on me',
+      }),
+      answeredQuestion({
+        id: 'q-who',
+        round: 1,
+        question: 'Who is affected by the problem?',
+        answer: 'The maintainer who owns the board',
       }),
       answeredQuestion({
         id: 'q-when',
         round: 1,
         question: 'When does it happen, and how often?',
-        answer: 'Every standup',
+        answer: 'Every morning',
       }),
       answeredQuestion({
         id: 'q-why',
         round: 1,
-        question: 'Why does it matter enough to spend a stage of planning on it?',
-        answer: 'Nobody can say what is stuck',
+        question: 'What does it cost you, for example lost time or mistakes?',
+        answer: 'I lose ten minutes a day',
       }),
     ],
   }
@@ -229,16 +229,16 @@ export function followedUpRoundOf(epicSlug: string): PlanningStageQuestions {
     questions: [
       ...opening.questions,
       answeredQuestion({
-        id: 'q-who-signs-off',
+        id: 'q-what-last-time',
         round: 2,
-        question: 'Who signs off on a change that person asks for?',
-        answer: 'Feasibility, because nothing writes that state yet.',
+        question: 'What did you do the last time this happened?',
+        answer: 'I opened every epic, and that took ten minutes.',
       }),
       answeredQuestion({
-        id: 'q-what-worst',
+        id: 'q-who-else',
         round: 2,
-        question: 'What is the worst thing that happens when it goes wrong?',
-        answer: 'The board is read as the plan when it is not',
+        question: 'Does anybody else have extra work because of the problem?',
+        answer: 'Nobody else',
       }),
     ],
   }

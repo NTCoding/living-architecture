@@ -55,7 +55,9 @@ pnpm factory:sandbox:serve     # http://127.0.0.1:4848
 pnpm factory:sandbox:teardown  # deletes the sandbox and fails if anything is left behind
 ```
 
-The sandbox has its own epics and its own issues. A practice agent writes the documents. You can also implement an issue there. The practice agents behave like the real ones, but they don't use a model.
+The sandbox has its own epics and its own issues. A practice agent writes the documents. You can also implement an issue there.
+
+The practice agents don't use a model. Their questions are the same for every epic. Your answers become the text of the document.
 
 To try your own agent on the sandbox, choose each part of the run yourself:
 
@@ -119,11 +121,11 @@ The factory replaces `dev-workflow-v2`, which is deleted.
 | `planning-status` | The planning board and the page of the epic |
 | `choose-next-task` | The page In Progress, which marks the issue to start next |
 | `start-implementation` | "Implement this ticket" on the page of the issue, or `pnpm factory start-implementation` |
-| `review-pull-request` | "Run the AI review again" on the page of the issue, or `pnpm factory review-pull-request` |
-| `address-pull-request-feedback` | "Address the comments" on the page of the issue, or `pnpm factory address-feedback` |
+| `review-pull-request` | The agents review every change themselves. For one more review, run `pnpm factory review-pull-request` |
+| `address-pull-request-feedback` | "Let the agents fix my review comments" on the page of the issue, or `pnpm factory address-feedback` |
 | `list-review-threads` | `pnpm factory list-review-threads` |
 | `optimize-factory` | The skill [`optimize-factory`](skills/optimize-factory/SKILL.md) |
-| `archive-prd.sh` | "Mark as shipped" on the page of the epic |
+| `archive-prd.sh` | "Mark this epic as shipped" on the page of the epic |
 | `create-task.sh` | The last planning stage, which creates an issue for each deliverable |
 
 ## What is in here

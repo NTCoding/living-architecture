@@ -35,7 +35,7 @@ export function ReturnToStageControl({
         open={asking}
         onOpenChange={setAsking}
         title={`Return to ${stageLabel}?`}
-        description="You approve this document and every document after it again. No document is deleted."
+        description="You will have to approve this document and all later ones again. Nothing is deleted."
       >
         <div className="flex justify-end gap-2">
           <Button

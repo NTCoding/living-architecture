@@ -171,8 +171,8 @@ describe('runMockAgentOnce request completion', () => {
     })
   })
 
-  it('completes the answers-sent request when the draft has a proposed wording', async () => {
-    const epicSlug = 'proposed-wording-check'
+  it('completes the answers-sent request when it comments on a long sentence', async () => {
+    const epicSlug = 'long-sentence-check'
     const seeded = await seedStageWorkspace([
       {
         slug: epicSlug,
@@ -184,7 +184,7 @@ describe('runMockAgentOnce request completion', () => {
     await agentStepAt({ seeded, epicSlug, nowIso: FIRST_LOOK })
 
     expect(await agentStepAt({ seeded, epicSlug, nowIso: FIVE_SECONDS_LATER })).toStrictEqual({
-      moves: [`drafted problem-definition of ${epicSlug} and proposed a wording`],
+      moves: [`drafted problem-definition of ${epicSlug} and commented on a long sentence`],
       requests: [],
     })
   })

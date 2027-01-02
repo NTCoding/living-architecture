@@ -292,7 +292,7 @@ export function EpicStageDocsPanel({
         await client.markCommentThreadRead({ epicSlug, threadId })
       })
     } catch (error) {
-      console.info('The comment stays unread.', threadId, error)
+      console.info('The comment could not be marked as read.', threadId, error)
     }
   }
 

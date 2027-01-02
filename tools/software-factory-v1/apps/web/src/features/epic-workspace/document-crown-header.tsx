@@ -44,8 +44,7 @@ export function DocumentCrownHeader({
         </p>
         {showDraftNotice ? (
           <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-[var(--cad-navy-muted-hi)]">
-            This draft was composed by an agent based on the responses you provided in the
-            questionnaire.
+            An agent wrote this draft from your answers.
           </p>
         ) : null}
       </div>

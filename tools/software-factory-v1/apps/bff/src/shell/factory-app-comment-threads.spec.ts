@@ -14,7 +14,7 @@ describe('GET /api/epics/:slug/threads', () => {
     const response = await running.app.request(`/api/epics/${EPIC}/threads`)
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toHaveLength(2)
+    expect(await response.json()).toHaveLength(4)
   })
 
   it('returns only the threads of the document type in the query', async () => {

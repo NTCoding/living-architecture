@@ -16,7 +16,7 @@ const errorResponseSchema = z.object({
  */
 export class FactoryUnreachableError extends Error {
   constructor(reason: string) {
-    super(`The factory could not be reached: ${reason}`)
+    super(`Can’t connect to the factory: ${reason}`)
     this.name = 'FactoryUnreachableError'
   }
 }
@@ -83,7 +83,7 @@ export async function readFailure(response: Response): Promise<FactoryHttpError>
     return new FactoryHttpError(
       response.status,
       UNREADABLE_FAILURE_CODE,
-      `The factory answered ${String(response.status)} without a failure it could read.`,
+      `The factory reported an error without a reason (status ${String(response.status)}).`,
     )
   }
   return new FactoryHttpError(response.status, parsed.data.error.code, parsed.data.error.message)

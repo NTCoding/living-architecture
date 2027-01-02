@@ -6,6 +6,7 @@ import {
 } from './agent-conversation'
 import { EXECUTION_STEP_NAMES, EXECUTION_STEP_STATUSES, type StepTiming } from './execution-step'
 import { GITHUB_CHECKS_STATUSES, type GithubChecks } from './github-checks'
+import { FINDING_STATUSES, type ReviewFinding } from './review-finding'
 import { REVIEWER_NAMES, REVIEWER_VERDICT_STATUSES, type ReviewerVerdict } from './reviewer-verdict'
 import { THINKING_LEVELS, type RunSettings } from './run-settings'
 import {
@@ -67,6 +68,8 @@ export interface ExecutionRunSummary {
   readonly waitsFor?: RunWait | undefined
   /** Everything that the agents raised, with the unresolved conversations first. */
   readonly conversations: readonly AgentConversation[]
+  /** Everything that the reviewers found, with the oldest review first. */
+  readonly reviewFindings: readonly ReviewFinding[]
   /** Only a run that works has it. */
   readonly activity?: RunActivity | undefined
   /** The folder that the agents work in. */
@@ -121,6 +124,17 @@ const executionRunSummarySchema = z.object({
       ),
       resolved: z.boolean(),
       number: z.number().int().positive().optional(),
+    }),
+  ),
+  reviewFindings: z.array(
+    z.object({
+      foundIn: z.string().min(1),
+      reviewer: z.string().min(1),
+      place: z.string().min(1).optional(),
+      problem: z.string().min(1),
+      status: z.enum(FINDING_STATUSES),
+      fix: z.string().min(1).optional(),
+      url: z.string().min(1),
     }),
   ),
   activity: z.object({ doing: z.string().min(1), subject: z.string().optional() }).optional(),

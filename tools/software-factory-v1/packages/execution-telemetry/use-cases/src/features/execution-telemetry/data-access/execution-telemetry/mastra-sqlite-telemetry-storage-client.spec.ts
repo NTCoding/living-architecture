@@ -102,6 +102,7 @@ describe('MastraSqliteTelemetryStorageClient', () => {
           boardColumn: 'implementing',
           totalDurationSeconds: 180,
           conversations: [],
+          reviewFindings: [],
           steps: [
             {
               step: 'implement',

@@ -5,7 +5,7 @@ import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { FactoryApp } from '../../shell/app'
 
 describe('FactoryApp epic workspace agent work', () => {
-  it('shows the agent composing your questions while it prepares the stage', async () => {
+  it('shows the agent writing your questions while it prepares the stage', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
 
     render(
@@ -15,8 +15,8 @@ describe('FactoryApp epic workspace agent work', () => {
     const sheet = await screen.findByRole('status')
 
     expect(within(sheet).getByRole('heading', { name: 'Architecture' })).toBeInTheDocument()
-    expect(within(sheet).getByText('Composing your questions')).toBeInTheDocument()
-    expect(within(sheet).getByText('The agent is composing your questions.')).toBeInTheDocument()
+    expect(within(sheet).getByText('Writing your questions')).toBeInTheDocument()
+    expect(within(sheet).getByText('The agent is writing your questions.')).toBeInTheDocument()
   })
 
   it('reads PREPARING in the stage strip while the agent prepares the stage', async () => {
@@ -49,7 +49,7 @@ describe('FactoryApp epic workspace agent work', () => {
     )
 
     const sheet = await screen.findByRole('status')
-    expect(within(sheet).getByText('Composing your questions')).toBeInTheDocument()
+    expect(within(sheet).getByText('Writing your questions')).toBeInTheDocument()
     expect(screen.queryByText('THE AGENT IS WORKING')).not.toBeInTheDocument()
     expect(document.querySelector('.cad-work-cube-body')).toBeNull()
   })

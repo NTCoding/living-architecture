@@ -217,12 +217,12 @@ Options are usually different in one of these ways:
 
 ## What the questions must find out
 
-You've read the code before you write the opening round, so the person only has to decide. The 4 opening questions:
+You've read the code before you write the opening round, so the person only has to decide. The design is your work. The 4 opening questions:
 
 - who should own the main responsibility. Describe the realistic places in one short phrase each and recommend one
 - whether anything in the code changes the product. Use this one when the feasibility check found a problem
 - which quality matters most when 2 of them conflict, such as a small change or a clean model
-- which part of the system must stay as it is, or which direction the person already has in mind
+- which part of the system must stay as it is
 
 Between the rounds, produce the 3 options. The 2 follow-ups:
 

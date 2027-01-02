@@ -5,12 +5,12 @@ import { proposalForDraft, type MockProposal } from './draft-proposal'
 const QUESTION: PlanningQuestion = {
   id: 'q-risk',
   round: 1,
-  question: 'Which of these would sink it?',
+  question: 'What goes wrong today?',
 }
 
 class ExpectedProposalError extends Error {
   constructor() {
-    super('The agent proposed no wording for a sentence it can split into two.')
+    super('The agent has no comment on a sentence that could be two.')
     this.name = 'ExpectedProposalError'
   }
 }
@@ -35,14 +35,12 @@ function proposalFor(input: {
 }
 
 function wordingsOffered(body: string): readonly string[] {
-  return [...body.matchAll(/^\d\. “(.+)”$/gmu)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]],
-  )
+  return body.slice(body.indexOf('“') + 1, body.indexOf('”')).split(/(?<=\.) /u)
 }
 
 describe('proposalForDraft', () => {
   it('quotes the sentence of the person that it can split', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
       markdown: draftHolding(answer),
@@ -50,34 +48,34 @@ describe('proposalForDraft', () => {
     expect(proposal.quote).toBe(answer)
   })
 
-  it('offers the two clauses of a sentence as two wordings', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+  it('writes the two clauses of a sentence as two sentences', () => {
+    const answer = 'I open every epic, and that takes ten minutes.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
       markdown: draftHolding(answer),
     })
     expect(wordingsOffered(proposal.body)).toStrictEqual([
-      'Feasibility.',
-      'Nothing writes that state yet.',
+      'I open every epic.',
+      'That takes ten minutes.',
     ])
   })
 
   it('offers no wording when no sentence of the draft can be split', () => {
-    const answer = 'Feasibility worries me most.'
+    const answer = 'I open every epic.'
     expect(
       proposalForDraft({ questions: [questionWith(answer)], markdown: draftHolding(answer) }),
     ).toBeUndefined()
   })
 
-  it('offers no wording when the sentence splits into an empty clause', () => {
-    const answer = ', and then nothing is written at all.'
+  it('offers no wording when a part of the sentence is too short for a sentence', () => {
+    const answer = 'Every morning, and every evening too.'
     expect(
       proposalForDraft({ questions: [questionWith(answer)], markdown: draftHolding(answer) }),
     ).toBeUndefined()
   })
 
   it('offers no wording for a draft of one short sentence that is not the answer', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     expect(
       proposalForDraft({
         questions: [questionWith(answer)],
@@ -87,11 +85,13 @@ describe('proposalForDraft', () => {
   })
 
   it('quotes the sentence of the draft that says the answer in other words', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
-    const written = 'The risk is feasibility, and nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
+    const written = 'The maintainer opens every epic, and that takes ten minutes.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
-      markdown: ['# Draft', '', '## Risk review', '', `${written} It stays unproven.`].join('\n'),
+      markdown: ['# Draft', '', '## Risk review', '', `${written} It happens every morning.`].join(
+        '\n',
+      ),
     })
 
     expect(proposal.quote).toBe(written)
@@ -99,7 +99,7 @@ describe('proposalForDraft', () => {
   })
 
   it('quotes the sentence with the answer when an earlier sentence can be split too', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
       markdown: [
@@ -126,19 +126,19 @@ describe('proposalForDraft', () => {
   })
 
   it('anchors the proposal to the heading of the section with the sentence', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
       markdown: [
-        '# A queue that names the waiting epic',
+        '# Find the epic that waits on me',
         '',
         '## Risk review',
         '',
-        `${answer} Nothing here is proven yet.`,
+        `${answer} It happens every morning.`,
         '',
         '## Rejected options',
         '',
-        'A second list, and a second panel.',
+        'A second list beside the board, and a second panel below it.',
       ].join('\n'),
     })
 
@@ -147,25 +147,42 @@ describe('proposalForDraft', () => {
   })
 
   it('anchors the proposal to the nearest heading above the sentence', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     const proposal = proposalFor({
       questions: [questionWith(answer)],
       markdown: [
-        '# A queue that names the waiting epic',
+        '# Find the epic that waits on me',
         '',
         '## Risky assumptions',
         '',
-        '### The board can be read in one pass',
+        '### The board is crowded',
         '',
         answer,
       ].join('\n'),
     })
 
-    expect(proposal.heading).toBe('The board can be read in one pass')
+    expect(proposal.heading).toBe('The board is crowded')
+  })
+
+  it('quotes a list item without its list marker', () => {
+    const answer = 'I open every epic, and that takes ten minutes.'
+    const proposal = proposalFor({
+      questions: [questionWith(answer)],
+      markdown: draftHolding(`- ${answer}`).replace('# Draft', '# Draft\n\n## Today'),
+    })
+
+    expect(proposal.quote).toBe(answer)
+  })
+
+  it('offers no wording for a sentence with three clauses', () => {
+    const answer = 'I open every epic, and I read its page, so that takes ten minutes.'
+    expect(
+      proposalForDraft({ questions: [questionWith(answer)], markdown: draftHolding(answer) }),
+    ).toBeUndefined()
   })
 
   it('offers no wording for a sentence that is only in a code sample', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     expect(
       proposalForDraft({
         questions: [questionWith(answer)],
@@ -175,14 +192,14 @@ describe('proposalForDraft', () => {
   })
 
   it('offers no wording for a sentence without a heading above it', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     expect(
       proposalForDraft({ questions: [questionWith(answer)], markdown: `${answer}\n` }),
     ).toBeUndefined()
   })
 
   it('offers no wording for a sentence that is only a heading', () => {
-    const answer = 'Feasibility, because nothing writes that state yet.'
+    const answer = 'I open every epic, and that takes ten minutes.'
     expect(
       proposalForDraft({
         questions: [questionWith(answer)],

@@ -20,12 +20,12 @@ const issuesFileSchema = z.object({
 
 const REQUEST = {
   work: 'build-issue',
-  number: 503,
+  number: 513,
   settings: { model: 'demo/model', observerModel: 'demo/observer', thinking: 'medium' },
   approvals: { plan: true, fixes: true },
 }
 
-const SEEN = { number: 503, runId: 'issue-503', version: '07b24d77' }
+const SEEN = { number: 513, runId: 'issue-513', version: '07b24d77' }
 
 interface FactoryWithRecording extends FactoryFixture {
   readonly recordedCommands: () => unknown
@@ -67,12 +67,6 @@ describe('POST /api/runs', () => {
       options: ['--no-plan-approval'],
     },
     {
-      work: 'review-pull-request',
-      skipped: ['plan', 'fixes'],
-      command: 'review-pull-request',
-      options: [],
-    },
-    {
       work: 'address-feedback',
       skipped: ['plan', 'fixes'],
       command: 'address-feedback',
@@ -90,7 +84,7 @@ describe('POST /api/runs', () => {
       expect(factory.recordedCommands()).toStrictEqual([
         [
           command,
-          '503',
+          '513',
           '--model=demo/model',
           '--observer-model=demo/observer',
           '--thinking=medium',
@@ -109,7 +103,7 @@ describe('POST /api/runs', () => {
     const { issues } = issuesFileSchema.parse(
       JSON.parse(readFileSync(factory.issuesFilePath, 'utf8')),
     )
-    expect(issues.find((issue) => issue.number === 503)?.assignees).toStrictEqual([
+    expect(issues.find((issue) => issue.number === 513)?.assignees).toStrictEqual([
       { login: 'you' },
     ])
   })
@@ -122,7 +116,7 @@ describe('POST /api/runs', () => {
 
     expect(response.status).toBe(200)
     expect((await parseJsonBody(startedSchema, response)).notice).toContain(
-      "The run started, but issue #503 isn't assigned to you on GitHub.",
+      "The agents have started, but issue #513 isn't assigned to you on GitHub.",
     )
   })
 
@@ -144,7 +138,7 @@ describe('POST /api/runs', () => {
 
     expect(response.status).toBe(409)
     expect((await parseJsonBody(errorSchema, response)).error.message).toBe(
-      'This factory was started without a command that builds tickets.',
+      'This factory was started without the command that implements tickets.',
     )
   })
 
@@ -167,12 +161,12 @@ describe('POST /api/runs', () => {
 describe('POST /api/runs/replies', () => {
   it('passes on no version for a run whose process stopped', async () => {
     const factory = await factoryThatBuilds()
-    const seen = { number: 503, runId: 'issue-503' }
+    const seen = { number: 513, runId: 'issue-513' }
 
     await post(factory, '/api/runs/replies', { seen, reply: { kind: 'continue' } })
 
     expect(factory.recordedCommands()).toStrictEqual([
-      ['resume', '503', '--seen-run=issue-503', '--no-input'],
+      ['resume', '513', '--seen-run=issue-513', '--no-input'],
     ])
   })
 
@@ -191,7 +185,7 @@ describe('POST /api/runs/replies', () => {
 
     expect(response.status).toBe(200)
     expect(factory.recordedCommands()).toStrictEqual([
-      ['resume', '503', ...args, '--seen-run=issue-503', '--seen-version=07b24d77', '--no-input'],
+      ['resume', '513', ...args, '--seen-run=issue-513', '--seen-version=07b24d77', '--no-input'],
     ])
   })
 
@@ -242,7 +236,7 @@ describe('GET /api/models', () => {
 
     expect(response.status).toBe(409)
     expect((await parseJsonBody(errorSchema, response)).error.message).toBe(
-      'This factory was started without a command that builds tickets.',
+      'This factory was started without the command that implements tickets.',
     )
   })
 })

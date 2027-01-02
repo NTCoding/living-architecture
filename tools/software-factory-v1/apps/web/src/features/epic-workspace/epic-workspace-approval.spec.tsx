@@ -22,10 +22,16 @@ async function resolveEveryThread(user: UserEvent): Promise<void> {
   await user.click(
     requiredElement(screen.getAllByRole('button', { name: 'Resolve' })[0], 'a Resolve button'),
   )
-  await user.click(await screen.findByRole('button', { name: 'Resolve' }))
-  await waitFor(() => {
-    expect(screen.queryAllByRole('button', { name: 'Resolve' })).toHaveLength(0)
-  })
+  for (const openThreads of [2, 1]) {
+    const [resolve] = await screen.findAllByRole('button', { name: 'Resolve' })
+    if (resolve === undefined) {
+      throw new RangeError('No thread can be resolved.')
+    }
+    await user.click(resolve)
+    await waitFor(() => {
+      expect(screen.queryAllByRole('button', { name: 'Resolve' })).toHaveLength(openThreads - 1)
+    })
+  }
 }
 
 async function clientWithoutOpenThreads(): Promise<LocalFactoryClient> {
@@ -48,7 +54,7 @@ describe('FactoryApp epic workspace approval', () => {
     expect(approve).toBeDisabled()
     expect(approve).toHaveAttribute(
       'title',
-      expect.stringMatching(/open comments? must be resolved before this draft can be approved/),
+      expect.stringMatching(/Resolve the .*open comments? before you approve this draft/),
     )
   })
 

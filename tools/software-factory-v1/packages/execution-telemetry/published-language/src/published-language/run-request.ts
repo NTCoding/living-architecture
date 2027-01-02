@@ -2,7 +2,7 @@ import type { RunSettings } from './run-settings'
 import type { RunWait } from './run-wait'
 
 /** @riviere-role published-language-enumeration */
-export const RUN_WORKS = ['build-issue', 'review-pull-request', 'address-feedback'] as const
+export const RUN_WORKS = ['build-issue', 'address-feedback'] as const
 
 /** @riviere-role published-language-enumeration-type */
 export type RunWork = (typeof RUN_WORKS)[number]

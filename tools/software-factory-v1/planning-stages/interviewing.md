@@ -11,6 +11,17 @@ Your next work after the follow-up round is the draft. Everything you need from 
 
 ## Rules
 
+- You work out the solution. The person never has to come up with it. They know what happens to them and what matters to them. Everything else is your work.
+- There's often more than one way to do something. Describe the options in the question and recommend one. Then the person only has to choose.
+
+  Bad: "Which solution do you have in mind already? What might be incorrect with it?"
+
+  Good: "I could show the epics that wait on you at the top of the board, or send you an email. I recommend the board, because you open it every morning. Which one do you prefer?"
+- Write a question the way you'd say it to a colleague. Use short sentences and common words.
+
+  Bad: "What does the shape of the code have to make obvious to the next reader?"
+
+  Good: "What matters more to you: a small change now or code that's easy to extend?"
 - When the approved documents already contain the answer, don't use a question on it.
 - When a rule in the stage file requires a decision from the person, one of the questions must be about that decision.
 - When you quote the person, copy their exact words into quotation marks.
@@ -24,7 +35,11 @@ Your next work after the follow-up round is the draft. Everything you need from 
 ## How the page shows a question
 
 - `question` is shown as a heading in plain text. Write 1 to 3 sentences without any Markdown or line breaks, because the page doesn't render them there.
-- `why` is shown in small letters above the question. Write one short sentence about what the answer decides.
+- `why` is shown in small letters above the question. Write one short sentence that tells the person what you'll do with the answer. Leave it out when that's obvious. Never write a saying or a lesson there.
+
+  Bad: "A concept that ignores its constraint is a wish, not a concept."
+
+  Good: "I leave out every solution that would change it."
 - `documents` is shown as buttons below the question. Each button opens the text of one Markdown file. Use it when the person has to read more than 3 sentences before they can answer.
 - The person has a text box for each answer. When you offer options, describe each one in a short phrase so that the person can answer with that phrase.
 
@@ -68,6 +83,7 @@ Use your judgement for these. They usually lead to better answers, but the epic 
 Before you answer, check that:
 
 - the person can answer each question from their own knowledge
+- none of the questions needs the person to work out a solution or a design
 - each question would change the document, whichever way it's answered
 - each follow-up quotes the answer it's about
 - none of the questions repeats something that's already answered

@@ -11,14 +11,13 @@ import { FinishedProcessClient } from '../infra/external-clients/node-process/fi
 
 const COMMAND_BY_WORK: Readonly<Record<RunWork, string>> = {
   'build-issue': 'start-implementation',
-  'review-pull-request': 'review-pull-request',
   'address-feedback': 'address-feedback',
 }
 
 /** The command stops with 0 when a run ends, and with 3 when a run waits for a person. */
 const SUCCESSFUL_EXIT_CODES = [0, 3]
 
-const NO_BUILD_COMMAND = 'This factory was started without a command that builds tickets.'
+const NO_BUILD_COMMAND = 'This factory was started without the command that implements tickets.'
 
 interface BuildCommandOptions {
   /** The script behind "pnpm factory", or undefined when nothing may be built. */
@@ -43,7 +42,7 @@ export function composeRunCommands(
         return start
       } catch (error) {
         return {
-          notice: `The run started, but issue #${String(request.number)} isn't assigned to you on GitHub. ${String(error)}`,
+          notice: `The agents have started, but issue #${String(request.number)} isn't assigned to you on GitHub. ${String(error)}`,
         }
       }
     },
@@ -135,7 +134,7 @@ function argumentsOfRequest(request: RunRequest): readonly string[] {
   ]
 }
 
-/** A review of a pull request changes nothing, so nobody approves anything in it. */
+/** Nobody writes a plan for the fixes of review comments, so there is no plan to approve. */
 function skippedApprovalsOf({ work, approvals }: RunRequest): readonly string[] {
   const withoutPlan = approvals.plan ? [] : ['--no-plan-approval']
   const withoutFixes = approvals.fixes ? [] : ['--no-fix-approval']
@@ -144,8 +143,6 @@ function skippedApprovalsOf({ work, approvals }: RunRequest): readonly string[] 
       return [...withoutPlan, ...withoutFixes]
     case 'address-feedback':
       return withoutFixes
-    case 'review-pull-request':
-      return []
   }
 }
 

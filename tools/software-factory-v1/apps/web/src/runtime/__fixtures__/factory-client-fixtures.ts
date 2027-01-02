@@ -7,6 +7,7 @@ export const RUN = {
   boardColumn: 'implementing',
   totalDurationSeconds: 60,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T09:00:00.000Z',

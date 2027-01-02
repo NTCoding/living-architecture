@@ -1,114 +1,158 @@
 import type { PlanningQuestion, PlanningStage } from '@software-factory/planning-published-language'
 import { asSentence, firstSentenceOf, withoutTrailingPunctuation } from './sentence-text'
+import { shortenedQuote } from './shortened-quote'
 import { answerTo } from './stand-in-follow-up-questions'
 
-const MILESTONE_ANSWERS_QUESTION_ID = 'q-milestones'
-const DELIVERABLE_QUESTION_IDS = ['q-acceptance', 'q-order', 'q-cut'] as const
-const MILESTONE_COUNT_CLAUSE = /^(one|two|three|four|five|\d+)\s+milestones?$/iu
-// A name is split on its comma or on the word joining two names. One space either side of that
-// word is enough, because every clause is trimmed before it is named.
-const NAME_SEPARATOR = /,|\sand\s/u
+const MAX_TITLE_LENGTH = 80
 
-function clauseTitles(answer: string): readonly string[] {
-  return answer
-    .split(NAME_SEPARATOR)
-    .map(withoutTrailingPunctuation)
-    .filter((clause) => clause.length > 0)
+interface ScriptedSection {
+  readonly heading: string
+  readonly questionIds: readonly string[]
 }
 
-function milestoneTitles(questions: readonly PlanningQuestion[]): readonly string[] {
-  const answer = answerTo(questions, MILESTONE_ANSWERS_QUESTION_ID)
-  if (answer === undefined) {
-    return []
-  }
-  const clauses = clauseTitles(answer)
-  const first = clauses[0]
-  const named =
-    first !== undefined && MILESTONE_COUNT_CLAUSE.test(first) ? clauses.slice(1) : clauses
-  return named.map(asSentence)
+/**
+ * The sections of each document. They have the headings that the stage files in `planning-stages/`
+ * prescribe. The script only has the answers, so it leaves out the sections that need research.
+ */
+const DOCUMENT_SECTIONS: Readonly<Partial<Record<PlanningStage, readonly ScriptedSection[]>>> = {
+  'problem-definition': [
+    { heading: 'Problem statement', questionIds: ['q-what'] },
+    { heading: 'Who is affected', questionIds: ['q-who', 'q-who-else'] },
+    { heading: 'What happens today', questionIds: ['q-what-last-time'] },
+    { heading: 'Where and when the problem occurs', questionIds: ['q-when'] },
+    { heading: 'Why the problem matters', questionIds: ['q-why'] },
+  ],
+  'solution-exploration': [
+    { heading: 'Problem anchor', questionIds: ['q-better'] },
+    { heading: 'Existing solutions', questionIds: ['q-research'] },
+    { heading: 'Selected product concept', questionIds: ['q-better-option'] },
+    { heading: 'Unhappy paths and edge cases', questionIds: ['q-failure', 'q-failure-response'] },
+    { heading: 'No-gos and exclusions', questionIds: ['q-limits'] },
+  ],
+  prd: [
+    { heading: 'Users and use cases', questionIds: ['q-users'] },
+    { heading: 'Product requirements', questionIds: ['q-essential'] },
+    { heading: 'Non-goals', questionIds: ['q-later', 'q-later-or-never'] },
+    { heading: 'Success criteria', questionIds: ['q-success', 'q-success-example'] },
+  ],
+  architecture: [
+    { heading: 'Ownership and boundaries', questionIds: ['q-priority', 'q-priority-place'] },
+    { heading: 'Component design', questionIds: ['q-stored', 'q-error', 'q-error-retry'] },
+    { heading: 'Task generation consequences', questionIds: ['q-untouched'] },
+  ],
+  dogfooding: [
+    {
+      heading: 'New functionality added in this PRD to verify',
+      questionIds: ['q-first', 'q-first-steps'],
+    },
+    { heading: 'What dogfooding exists today', questionIds: ['q-trusted', 'q-worst-noticed'] },
+    { heading: 'What new dogfooding to add', questionIds: ['q-worst', 'q-seen'] },
+  ],
 }
 
-interface DeliveryDeliverable {
-  readonly title: string
-  readonly acceptance: string
-}
-
-function deliverablesOf(questions: readonly PlanningQuestion[]): readonly DeliveryDeliverable[] {
-  return DELIVERABLE_QUESTION_IDS.flatMap((questionId) => {
+function answersTo(
+  questions: readonly PlanningQuestion[],
+  questionIds: readonly string[],
+): readonly string[] {
+  return questionIds.flatMap((questionId) => {
     const answer = answerTo(questions, questionId)
-    if (answer === undefined) {
-      return []
-    }
-    const title = clauseTitles(firstSentenceOf(answer))[0]
-    return title === undefined ? [] : [{ title: asSentence(title), acceptance: answer }]
+    return answer === undefined ? [] : [answer.trim()]
   })
 }
 
-interface PlannedDeliverable extends DeliveryDeliverable {
-  readonly milestoneIndex: number
-  readonly code: string
+function sectionMarkdown(
+  section: ScriptedSection,
+  questions: readonly PlanningQuestion[],
+): readonly string[] {
+  const answers = answersTo(questions, section.questionIds)
+  return answers.length === 0 ? [] : [`## ${section.heading}`, ...answers]
 }
 
-function planned(
-  deliverables: readonly DeliveryDeliverable[],
-  milestoneCount: number,
-): readonly PlannedDeliverable[] {
-  const milestoneIndexes = deliverables.map((_deliverable, position) =>
-    Math.floor((position * milestoneCount) / deliverables.length),
+interface ScriptedDeliverable {
+  readonly milestone: 1 | 2
+  readonly titleQuestionId: string
+  readonly checkQuestionIds: readonly string[]
+}
+
+const DELIVERABLES: readonly ScriptedDeliverable[] = [
+  {
+    milestone: 1,
+    titleQuestionId: 'q-first-result',
+    checkQuestionIds: ['q-first-result-check', 'q-check'],
+  },
+  {
+    milestone: 2,
+    titleQuestionId: 'q-next-result',
+    checkQuestionIds: ['q-next-result-check', 'q-check'],
+  },
+  { milestone: 2, titleQuestionId: 'q-last-result', checkQuestionIds: ['q-check'] },
+]
+
+interface PlannedDeliverable {
+  readonly milestone: number
+  readonly title: string
+  readonly criteria: readonly string[]
+}
+
+function titleOf(answer: string): string {
+  return asSentence(
+    shortenedQuote(withoutTrailingPunctuation(firstSentenceOf(answer)), MAX_TITLE_LENGTH),
   )
+}
+
+function plannedDeliverables(
+  questions: readonly PlanningQuestion[],
+): readonly PlannedDeliverable[] {
+  return DELIVERABLES.flatMap((deliverable) => {
+    const answer = answerTo(questions, deliverable.titleQuestionId)
+    return answer === undefined
+      ? []
+      : [
+          {
+            milestone: deliverable.milestone,
+            title: titleOf(answer),
+            criteria: answersTo(questions, deliverable.checkQuestionIds),
+          },
+        ]
+  })
+}
+
+function codedDeliverables(
+  deliverables: readonly PlannedDeliverable[],
+): readonly (PlannedDeliverable & { readonly code: string })[] {
   return deliverables.map((deliverable, position) => {
-    const milestoneIndex = Number(milestoneIndexes[position])
-    const ordinal = position - milestoneIndexes.indexOf(milestoneIndex) + 1
+    const before = deliverables
+      .slice(0, position)
+      .filter((earlier) => earlier.milestone === deliverable.milestone)
     return {
       ...deliverable,
-      milestoneIndex,
-      code: `D${String(milestoneIndex + 1)}.${String(ordinal)}`,
+      code: `D${String(deliverable.milestone)}.${String(before.length + 1)}`,
     }
   })
 }
 
-/** The stand-in plan is serial, so each deliverable waits for the one before it. */
-function deliverableMarkdown(
-  deliverable: PlannedDeliverable,
-  previous: PlannedDeliverable | undefined,
-): readonly string[] {
-  return [
-    `#### ${deliverable.code}: ${deliverable.title}`,
-    '',
-    '- Acceptance criteria:',
-    `  - ${deliverable.acceptance}`,
-    '- Dependencies:',
-    previous === undefined ? '  - None' : `  - ${previous.code}, because it comes first`,
-    '',
-  ]
-}
-
+/** The agents build one deliverable at a time, so each one waits for the one before it. */
 function deliveryPlanMarkdown(input: {
   readonly title: string
   readonly questions: readonly PlanningQuestion[]
 }): string {
-  const milestones = milestoneTitles(input.questions)
-  const deliverables = planned(deliverablesOf(input.questions), milestones.length)
-  const sections = milestones.flatMap((milestone, milestoneIndex) => [
-    `### M${String(milestoneIndex + 1)}: ${milestone}`,
-    '',
-    ...deliverables.flatMap((deliverable, position) =>
-      deliverable.milestoneIndex === milestoneIndex
-        ? deliverableMarkdown(deliverable, deliverables[position - 1])
-        : [],
-    ),
-  ])
+  const deliverables = codedDeliverables(plannedDeliverables(input.questions))
+  const sections = deliverables.flatMap((deliverable, position) => {
+    const previous = deliverables[position - 1]
+    return [
+      ...(previous?.milestone === deliverable.milestone
+        ? []
+        : [`### M${String(deliverable.milestone)}: ${deliverable.title}`, '']),
+      `#### ${deliverable.code}: ${deliverable.title}`,
+      '',
+      '- Acceptance criteria:',
+      ...deliverable.criteria.map((criterion) => `  - ${criterion}`),
+      '- Dependencies:',
+      previous === undefined ? '  - None' : `  - ${previous.code}, because it comes first`,
+      '',
+    ]
+  })
   return [`# ${input.title}`, '', '## Milestones and deliverables', '', ...sections].join('\n')
-}
-
-function answersMarkdown(input: {
-  readonly title: string
-  readonly questions: readonly PlanningQuestion[]
-}): string {
-  const sections = input.questions.flatMap((question) =>
-    question.answer === undefined ? [] : [`## ${question.question}\n\n${question.answer}\n`],
-  )
-  return sections.length === 0 ? `# ${input.title}\n` : `# ${input.title}\n\n${sections.join('\n')}`
 }
 
 export function draftMarkdown(input: {
@@ -119,5 +163,11 @@ export function draftMarkdown(input: {
   if (input.stage === 'delivery-planning') {
     return deliveryPlanMarkdown(input)
   }
-  return answersMarkdown(input)
+  const sections = DOCUMENT_SECTIONS[input.stage] ?? []
+  return [
+    `# ${input.title}`,
+    ...sections.flatMap((section) => sectionMarkdown(section, input.questions)),
+  ]
+    .join('\n\n')
+    .concat('\n')
 }

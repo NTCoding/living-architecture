@@ -60,7 +60,7 @@ describe('ShippedArchivePage', () => {
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
   })
 
-  it('lists the epics with a notice when GitHub gives no answer', async () => {
+  it('lists the epics with a notice when Can’t connect to GitHub', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const archive = await client.getShippedArchive()
     vi.spyOn(client, 'getShippedArchive').mockResolvedValue({
@@ -71,7 +71,7 @@ describe('ShippedArchivePage', () => {
     render(<FactoryApp client={client} initialEntries={['/shipped']} />)
 
     expect(await screen.findByText(/Phase 12/)).toBeInTheDocument()
-    expect(screen.getByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(screen.getByText('Can’t connect to GitHub')).toBeInTheDocument()
     expect(screen.queryByText(/tickets merged/)).not.toBeInTheDocument()
   })
 })

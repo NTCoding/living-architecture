@@ -27,7 +27,9 @@ function describeApproveBlocker(input: {
 }): string | undefined {
   const { openCommentCount, busy, saveState } = input
   if (openCommentCount > 0) {
-    return `${String(openCommentCount)} open comment${openCommentCount === 1 ? '' : 's'} must be resolved before this draft can be approved.`
+    const comments =
+      openCommentCount === 1 ? 'open comment' : `${String(openCommentCount)} open comments`
+    return `Resolve the ${comments} before you approve this draft.`
   }
   if (saveState === 'conflict') {
     return 'Your edits are not saved, because somebody else changed this document. Reload the latest version first.'
@@ -36,7 +38,7 @@ function describeApproveBlocker(input: {
     return 'Your edits are still being saved.'
   }
   if (busy) {
-    return 'A stage transition is already running.'
+    return 'The epic is already moving to another stage.'
   }
   return undefined
 }

@@ -28,6 +28,11 @@ export {
   type GithubChecksStatus,
 } from './published-language/github-checks'
 export {
+  FINDING_STATUSES,
+  type FindingStatus,
+  type ReviewFinding,
+} from './published-language/review-finding'
+export {
   REVIEWER_NAMES,
   REVIEWER_VERDICT_STATUSES,
   type ReviewerName,

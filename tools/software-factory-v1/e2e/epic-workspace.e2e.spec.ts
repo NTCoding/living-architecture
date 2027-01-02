@@ -75,7 +75,7 @@ describe('Epic workspace', () => {
   })
 
   it('shows the milestone tickets after a click on the Task creation stage', async () => {
-    await open(`/epics/${EPIC}`)
+    await open('/epics/role-check-incremental-cache')
     await waitForText('Stages (8)')
 
     await page.getByRole('listitem').filter({ hasText: 'Task creation' }).click()

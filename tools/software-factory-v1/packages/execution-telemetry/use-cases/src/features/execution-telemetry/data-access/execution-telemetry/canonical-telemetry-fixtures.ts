@@ -8,6 +8,7 @@ import type {
 } from '@software-factory/execution-telemetry-published-language'
 import { canonicalAgentActivity } from './canonical-agent-activity'
 import { canonicalAgentConversations } from './canonical-agent-conversations'
+import { findingsOfAggregateRemoval, findingsOfWorkflowLoading } from './canonical-review-findings'
 
 /** @riviere-role data-access-model */
 export interface TelemetryFixtureSeed {
@@ -49,6 +50,7 @@ function ticketOf(
     issueUrl: `${ISSUES_URL}/${String(issueNumber)}`,
     totalDurationSeconds: ticket.steps.reduce((total, step) => total + step.durationSeconds, 0),
     conversations: [],
+    reviewFindings: [],
     verdicts: [],
     ...ticket,
   }
@@ -82,6 +84,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         { reviewer: 'bugs', status: 'passed' },
         { reviewer: 'task-check', status: 'waiting' },
       ],
+      reviewFindings: findingsOfWorkflowLoading(),
       updatedAt: '2026-11-28T11:30:00.000Z',
     }),
     ticketOf(411, {
@@ -118,12 +121,12 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
       updatedAt: '2026-11-28T11:22:00.000Z',
     }),
     ticketOf(407, {
-      title: 'Retire old aggregate',
+      title: 'Replace ExtractionProject with RiviereProject',
       status: 'completed',
       boardColumn: 'human-review',
       prNumber: 429,
       prUrl: `${PULL_REQUESTS_URL}/429`,
-      worktree: '.factory/worktrees/issue-407-retire-old-aggregate',
+      worktree: '.factory/worktrees/issue-407-replace-extraction-project',
       steps: [
         stepOf('setup', 'Setup', 50),
         stepOf('plan', 'Plan', 110),
@@ -143,6 +146,7 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
         { reviewer: 'coderabbit', status: 'passed' },
       ],
       githubChecks: { status: 'passed', failed: [] },
+      reviewFindings: findingsOfAggregateRemoval(),
       updatedAt: '2026-11-28T10:50:00.000Z',
     }),
     ticketOf(412, {
@@ -151,23 +155,6 @@ export function createCanonicalTelemetryFixtures(): TelemetryFixtureSeed {
       boardColumn: 'queued',
       steps: [],
       updatedAt: '2026-11-28T11:25:00.000Z',
-    }),
-    ticketOf(503, {
-      title: 'Hybrid Markdown canvas + inline agent thread margin',
-      epicSlug: 'software-factory-ux',
-      status: 'running',
-      boardColumn: 'implementing',
-      activity: {
-        doing: 'Editing a file',
-        subject: 'apps/web/src/features/epic-workspace/markdown-canvas.tsx',
-      },
-      worktree: '.factory/worktrees/issue-503-hybrid-markdown-canvas',
-      steps: [
-        stepOf('setup', 'Setup', 45),
-        stepOf('plan', 'Plan', 95),
-        stepOf('implement', 'Implement', 340, { status: 'running' }),
-      ],
-      updatedAt: '2026-11-28T10:14:00.000Z',
     }),
   ]
 

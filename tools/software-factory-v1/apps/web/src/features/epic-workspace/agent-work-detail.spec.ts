@@ -12,19 +12,19 @@ function readingWith(agentLastSeenAt: string | null): RuntimeReportReading {
 }
 
 describe('agentWorkDetail', () => {
-  it('returns when the agent was last here', () => {
+  it('returns when the agent took the work', () => {
     expect(
       agentWorkDetail({
         reading: readingWith(LAST_SEEN.toISOString()),
         stage: 'prd',
         answersSent: true,
       }),
-    ).toBe("The agent was last here at 23:44 and comes back when it's done.")
+    ).toBe('The agent started at 23:44.')
   })
 
   it('explains the long wait once the answers of the architecture stage are sent', () => {
     expect(agentWorkDetail({ reading: undefined, stage: 'architecture', answersSent: true })).toBe(
-      '3 designers write an option each first. That can take half an hour.',
+      'Three agents are each designing an option. This can take up to 30 minutes.',
     )
   })
 

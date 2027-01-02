@@ -104,38 +104,6 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   ...ROLE_CHECK_ISSUES,
   ...SHIPPED_ISSUES,
   fixtureIssue({
-    number: 501,
-    title: 'Living CAD shell, navy command bar, X-axis ruler, collapsible rails',
-    state: 'CLOSED',
-    milestone: 'software-factory-ux',
-    label: 'software-factory',
-    updatedAt: '2026-11-28T09:00:00.000Z',
-  }),
-  fixtureIssue({
-    number: 502,
-    title: 'All Epics + 5/10-stage Planning Board backed by marker.yml',
-    state: 'CLOSED',
-    milestone: 'software-factory-ux',
-    label: 'software-factory',
-    updatedAt: '2026-11-28T09:30:00.000Z',
-  }),
-  fixtureIssue({
-    number: 503,
-    title: 'Hybrid Markdown canvas + inline agent thread margin',
-    state: 'OPEN',
-    milestone: 'software-factory-ux',
-    label: 'software-factory',
-    updatedAt: '2026-11-28T10:00:00.000Z',
-  }),
-  fixtureIssue({
-    number: 504,
-    title: 'Read-only Mastra timing ruler + progressive-disclosure span drawer',
-    state: 'OPEN',
-    milestone: 'software-factory-ux',
-    label: 'software-factory',
-    updatedAt: '2026-11-28T10:10:00.000Z',
-  }),
-  fixtureIssue({
     number: 405,
     title: 'Introduce the approved extraction model',
     state: 'CLOSED',
@@ -145,7 +113,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   }),
   fixtureIssue({
     number: 407,
-    title: 'Retire old aggregate',
+    title: 'Replace ExtractionProject with RiviereProject',
     state: 'OPEN',
     milestone: 'riviere-extraction-workflows-v1',
     label: 'extraction',
@@ -178,7 +146,7 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
   fixtureIssue({
     number: 412,
     title: 'Reject invalid workflows',
-    state: 'CLOSED',
+    state: 'OPEN',
     milestone: 'riviere-extraction-workflows-v1',
     label: 'extraction',
     updatedAt: '2026-11-28T11:15:00.000Z',
@@ -211,20 +179,12 @@ const ISSUES: readonly StandInGhIssueRecord[] = [
 
 const PULL_REQUESTS: readonly GitHubPullRequestRecord[] = [
   fixturePullRequest({
-    number: 551,
-    title: 'feat(web): Living CAD shell',
+    number: 406,
+    title: 'feat(extract-ts): introduce the approved extraction model',
     state: 'MERGED',
-    closes: 501,
+    closes: 405,
     reviewDecision: 'APPROVED',
-    updatedAt: '2026-11-28T09:00:00.000Z',
-  }),
-  fixturePullRequest({
-    number: 552,
-    title: 'feat(web): All Epics & Planning Board',
-    state: 'MERGED',
-    closes: 502,
-    reviewDecision: 'APPROVED',
-    updatedAt: '2026-11-28T09:30:00.000Z',
+    updatedAt: '2026-11-20T15:00:00.000Z',
   }),
   fixturePullRequest({
     number: 431,
@@ -243,7 +203,7 @@ const PULL_REQUESTS: readonly GitHubPullRequestRecord[] = [
     updatedAt: '2026-11-28T10:50:00.000Z',
   }),
   fixturePullRequest({
-    number: 425,
+    number: 433,
     title: 'feat(living-docs): PR architecture diff summary comment',
     state: 'OPEN',
     closes: 425,
@@ -262,7 +222,6 @@ export function createCanonicalIssueFixtures(): StandInGhRecords {
     pullRequests: PULL_REQUESTS,
     closedMilestones: [],
     milestones: [
-      'software-factory-ux',
       'riviere-extraction-workflows-v1',
       'pr-architecture-diff-summaries',
       'role-check-incremental-cache',
@@ -271,6 +230,6 @@ export function createCanonicalIssueFixtures(): StandInGhRecords {
       'phase-10-typescript-extraction',
     ],
     branches: [{ name: 'main', head: 'main-1', files: [] }],
-    labels: ['software-factory', 'extraction', 'living-docs', 'role-enforcement', 'bug', 'idea'],
+    labels: ['extraction', 'living-docs', 'role-enforcement', 'bug', 'idea'],
   }
 }

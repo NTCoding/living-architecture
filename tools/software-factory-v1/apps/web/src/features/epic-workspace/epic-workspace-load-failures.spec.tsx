@@ -38,7 +38,7 @@ describe('EpicWorkspacePage when the factory cannot answer', () => {
     render(<FactoryApp client={client} initialEntries={[`/epics/${EPIC_SLUG}`]} />)
 
     const alert = await screen.findByRole('alert', {}, { timeout: 15_000 })
-    expect(alert).toHaveTextContent('The factory did not answer the epic workspace after 4 tries')
+    expect(alert).toHaveTextContent('The epic didn’t load after 4 tries')
     expect(alert).toHaveTextContent('The factory is still starting.')
   }, 20_000)
 
@@ -95,7 +95,7 @@ describe('EpicWorkspacePage when the factory cannot answer', () => {
     render(<FactoryApp client={client} initialEntries={[`/epics/${EPIC_SLUG}`]} />)
 
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('The factory did not answer the epic workspace after 4 tries.')
+    expect(alert).toHaveTextContent('The epic didn’t load after 4 tries.')
     expect(screen.queryByRole('heading', { name: 'Epic not found' })).toBeNull()
   })
 })

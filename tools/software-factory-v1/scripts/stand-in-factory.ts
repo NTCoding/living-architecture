@@ -2,7 +2,12 @@ import { setTimeout as pause } from 'node:timers/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import type { RecordedStep, ReviewRoundRecording } from './run-recording'
+import {
+  findingsOutputOf,
+  resolutionsOutputOf,
+  type RecordedStep,
+  type ReviewRoundRecording,
+} from './run-recording'
 import {
   afterReply,
   isSettled,
@@ -25,14 +30,15 @@ import {
   type StandInRun,
   type Workflow,
 } from './stand-in-factory-runs'
+import { finish, waitForPerson, work, type ExitCode } from './stand-in-progress'
 import { openStandInPullRequest } from './stand-in-pull-request'
 import {
   EVERYBODY_APPROVES,
-  FINDINGS,
   reviewRound,
   saveRound,
   type StandInFactoryOptions,
 } from './stand-in-review'
+import { recordedFindings, reviewComments, workOnTicket } from './stand-in-ticket-work'
 
 const APPROVAL_OF_PLAN = 'wait-for-plan-approval'
 const APPROVAL_OF_RESPONSES = 'wait-for-responses-approval'
@@ -56,8 +62,6 @@ const MODELS = [
   'zai/glm-5.3',
   'zai/glm-5.3-air',
 ]
-
-type ExitCode = 0 | 3
 
 interface SeenRun {
   readonly runId: string | undefined
@@ -176,23 +180,35 @@ async function start(
       })
       const planned = await work(options, prepared, 'draft-plan')
       return settings.planApproval
-        ? waitForPerson(options, planned, openStep(APPROVAL_OF_PLAN), waitForPlan(number))
+        ? waitForPerson(
+            options,
+            planned,
+            openStep(APPROVAL_OF_PLAN),
+            waitForPlan(number, workOnTicket(number)),
+          )
         : implement(options, planned)
     }
     case 'review-pull-request':
       return reviewAgain(options, run)
     case 'address-pull-request-feedback': {
       const opened = await work(options, run, 'open-pull-request-branch')
-      const collected = await work(options, opened, 'collect-feedback', findingsOf(FINDINGS))
+      const pullRequestUrl = `https://github.com/NTCoding/living-architecture/pull/${String(number)}`
+      const collected = await work(
+        options,
+        opened,
+        'collect-feedback',
+        findingsOutputOf(pullRequestUrl, recordedFindings(reviewComments())),
+      )
       return settings.fixApproval
-        ? waitForPerson(options, collected, openStep(APPROVAL_OF_RESPONSES), waitForFixes())
+        ? waitForPerson(
+            options,
+            collected,
+            openStep(APPROVAL_OF_RESPONSES),
+            waitForFixes(reviewComments(), pullRequestUrl),
+          )
         : addressComments(options, collected)
     }
   }
-}
-
-function findingsOf(count: number): Readonly<Record<string, unknown>> {
-  return { findings: Array.from({ length: count }, () => ({})) }
 }
 
 function runThatWaits(
@@ -288,20 +304,34 @@ async function openPullRequest(options: StandInFactoryOptions, run: StandInRun):
   const opened = openStandInPullRequest(options.issuesFilePath, run.number)
   const inReview = { ...run, steps: [...run.steps, endedStep('open-pull-request', opened)] }
   const review = openStep(REVIEW)
-  const round: Omit<ReviewRoundRecording, 'reviewedAt'> = {
-    runId: run.runId,
-    round: 1,
-    startedAt: review.startedAt,
-    results: { ...EVERYBODY_APPROVES, 'code-review': 'OPEN_FEEDBACK' },
-    findings: FINDINGS,
-  }
+  const round = firstRoundOf(inReview, review)
   await reviewRound(options, inReview, review, round)
   if (run.input['fixApproval'] === true) {
-    const wait = waitForFixes()
+    const wait = waitForFixes(workOnTicket(run.number).findings, round.pullRequestUrl)
     saveRound(options, { ...round, reviewedAt: new Date(), suspendPayload: { ...wait } })
     return waitForPerson(options, inReview, review, wait)
   }
   return fixAndReviewAgain(options, inReview, review)
+}
+
+/** Every reviewer with a finding asks for changes in the first round. */
+function firstRoundOf(
+  run: StandInRun,
+  review: RecordedStep,
+): Omit<ReviewRoundRecording, 'reviewedAt'> {
+  const { findings } = workOnTicket(run.number)
+  const opened = run.steps.find((step) => step.name === 'open-pull-request')
+  return {
+    runId: run.runId,
+    round: 1,
+    startedAt: review.startedAt,
+    results: {
+      ...EVERYBODY_APPROVES,
+      ...Object.fromEntries(findings.map(({ reviewer }) => [reviewer, 'OPEN_FEEDBACK'])),
+    },
+    pullRequestUrl: String(opened?.output?.['pullRequestUrl']),
+    findings: recordedFindings(findings),
+  }
 }
 
 async function fixAndReviewAgain(
@@ -311,17 +341,13 @@ async function fixAndReviewAgain(
 ): Promise<ExitCode> {
   const fixed: RecordedStep = { ...review, endedAt: null }
   const first: ReviewRoundRecording = {
-    runId: run.runId,
-    round: 1,
-    startedAt: review.startedAt,
+    ...firstRoundOf(run, review),
     reviewedAt: new Date(review.startedAt.getTime() + options.stepMilliseconds),
-    results: { ...EVERYBODY_APPROVES, 'code-review': 'OPEN_FEEDBACK' },
-    findings: FINDINGS,
   }
   saveRun(options.databasePath, { ...run, steps: [...run.steps, fixed] }, 'running')
-  saveRound(options, { ...first, fix: { fixed: FINDINGS, endedAt: null } })
+  saveRound(options, { ...first, fix: { endedAt: null } })
   await pause(options.stepMilliseconds)
-  saveRound(options, { ...first, fix: { fixed: FINDINGS, endedAt: new Date() } })
+  saveRound(options, { ...first, fix: { endedAt: new Date() } })
   await reviewRound(options, run, fixed, {
     runId: run.runId,
     round: 2,
@@ -329,7 +355,8 @@ async function fixAndReviewAgain(
     results: EVERYBODY_APPROVES,
     codeRabbitStatus: 'reviewed',
     githubChecks: 'passed',
-    findings: 0,
+    pullRequestUrl: first.pullRequestUrl,
+    findings: [],
   })
   options.print('Every reviewer approved the pull request.')
   return finish(options, { ...run, steps: [...run.steps, { ...review, endedAt: new Date() }] })
@@ -346,52 +373,14 @@ async function reviewAgain(options: StandInFactoryOptions, run: StandInRun): Pro
     steps: [
       ...reviewed.steps,
       endedStep('collect-verdicts', { reviewerStatuses: EVERYBODY_APPROVES }),
-      endedStep('publish-review-findings', findingsOf(0)),
+      endedStep('publish-review-findings', findingsOutputOf('', [])),
     ],
   })
 }
 
 async function addressComments(options: StandInFactoryOptions, run: StandInRun): Promise<ExitCode> {
-  const resolutions = Array.from({ length: FINDINGS }, () => ({ outcome: 'addressed' }))
-  return finish(options, await work(options, run, 'address-feedback', { resolutions }))
-}
-
-function finish(options: StandInFactoryOptions, run: StandInRun): ExitCode {
-  const last = run.workflow === 'start-implementation' ? [endedStep('mark-ready-for-human')] : []
-  saveRun(options.databasePath, { ...run, steps: [...run.steps, ...last] }, 'success')
-  options.print(`The run ${run.runId} has finished.`)
-  return 0
-}
-
-function waitForPerson(
-  options: StandInFactoryOptions,
-  run: StandInRun,
-  waiting: RecordedStep,
-  wait: StandInWait,
-): ExitCode {
-  const { name, startedAt } = waiting
-  saveRun(
-    options.databasePath,
-    { ...run, steps: [...run.steps, { name, startedAt, endedAt: null, suspendPayload: wait }] },
-    'suspended',
-  )
-  options.print(`The run ${run.runId} waits for you.`)
-  return 3
-}
-
-/** Records the step when it starts and again when it ends. */
-async function work(
-  options: StandInFactoryOptions,
-  run: StandInRun,
-  stepName: string,
-  output?: Readonly<Record<string, unknown>>,
-): Promise<StandInRun> {
-  const step = openStep(stepName)
-  saveRun(options.databasePath, { ...run, steps: [...run.steps, step] }, 'running')
-  await pause(options.stepMilliseconds)
-  const worked = { ...run, steps: [...run.steps, { ...step, endedAt: new Date(), output }] }
-  saveRun(options.databasePath, worked, 'running')
-  return worked
+  const resolutions = resolutionsOutputOf(recordedFindings(reviewComments()))
+  return finish(options, await work(options, run, 'address-feedback', resolutions))
 }
 
 async function runFromCommandLine(): Promise<void> {

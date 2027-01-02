@@ -24,7 +24,7 @@ export function PlanNotOnMainNotice({
         }
       })
       .catch((error: unknown) => {
-        console.info('GitHub did not say where the plan is.', epicSlug, error)
+        console.info('Could not look up the plan on GitHub.', epicSlug, error)
       })
     return () => {
       tracker.cancelled = true
@@ -37,8 +37,8 @@ export function PlanNotOnMainNotice({
   return (
     <ErrorNotice
       severity="warning"
-      title="The plan is not on the main branch"
-      message="The agents can read this ticket, but not your latest planning documents."
+      title="The plan isn’t on the main branch"
+      message="The agents will see this ticket, but not your latest plan."
       action={
         <a
           href={`/epics/${epicSlug}`}

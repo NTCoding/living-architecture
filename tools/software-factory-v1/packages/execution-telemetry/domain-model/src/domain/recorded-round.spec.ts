@@ -4,6 +4,17 @@ import { RecordedRound } from './recorded-round'
 import { RecordedWorkflowStep } from './recorded-workflow-step'
 
 type Recording = Parameters<typeof RecordedRound.fromRecording>[0]
+type Finding = NonNullable<Recording['findings']>[number]
+
+const PROBLEM: Finding = {
+  reviewer: 'bug-scanner',
+  place: 'src/hash.ts:27',
+  problem: 'The order of the files differs between macOS and Linux.',
+  status: 'fixed',
+  fix: 'The files are sorted by their path first.',
+  url: 'https://github.com/NTCoding/living-architecture/pull/609#discussion_r1',
+}
+const THREE_PROBLEMS = [PROBLEM, PROBLEM, PROBLEM]
 
 function stepAt(
   workflowStepName: string,
@@ -30,7 +41,7 @@ function roundWith(recording: Partial<Recording>): RecordedRound {
     startsWith: 'ai-review',
     steps: [...REVIEW, ...FIX],
     reviews: [],
-    findings: 3,
+    findings: THREE_PROBLEMS,
     failedChecks: undefined,
     fixed: 2,
     ...recording,
@@ -47,7 +58,7 @@ describe('RecordedRound', () => {
     })
 
     it('has no fix when it found nothing', () => {
-      const stops = roundWith({ findings: 0, fixed: 0 }).stops(1)
+      const stops = roundWith({ findings: [], fixed: 0 }).stops(1)
 
       expect(stops.map((stop) => stop.step)).toStrictEqual(['ai-review'])
     })
@@ -63,7 +74,7 @@ describe('RecordedRound', () => {
     it('is about the checks on GitHub when no agent reviews', () => {
       const round = roundWith({
         startsWith: 'github-checks',
-        findings: 1,
+        findings: [PROBLEM],
         failedChecks: 3,
         fixed: 1,
       })
@@ -87,6 +98,22 @@ describe('RecordedRound', () => {
 
     it('has no stops before its first step', () => {
       expect(roundWith({ steps: [] }).stops(1)).toStrictEqual([])
+    })
+  })
+
+  describe('reviewFindings', () => {
+    it.each([
+      { startsWith: 'ai-review' as const, foundIn: 'AI review 2' },
+      { startsWith: 'github-checks' as const, foundIn: 'GitHub checks' },
+      { startsWith: 'comments' as const, foundIn: 'Review comments' },
+    ])('says that $foundIn found the problem', ({ startsWith, foundIn }) => {
+      const round = roundWith({ startsWith, findings: [PROBLEM] })
+
+      expect(round.reviewFindings(2)).toStrictEqual([{ foundIn, ...PROBLEM }])
+    })
+
+    it('is empty while a reviewer still reads', () => {
+      expect(roundWith({ findings: undefined }).reviewFindings(1)).toStrictEqual([])
     })
   })
 

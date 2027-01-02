@@ -58,7 +58,7 @@ export function useEpicWorkspaceState(slug: string | undefined): UseEpicWorkspac
 
   const loadWorkspace = useCallback(async () => {
     if (!slug) {
-      setErrorMessage('Missing epic slug in route.')
+      setErrorMessage('This address doesn’t say which epic to open.')
       setLoading(false)
       return
     }

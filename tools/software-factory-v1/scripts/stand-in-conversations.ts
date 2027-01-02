@@ -6,6 +6,7 @@ import type {
   RunWaitKind,
 } from '@software-factory/execution-telemetry-published-language'
 import { StandInFactoryError } from './stand-in-factory-runs'
+import type { StandInFinding, StandInTicketWork } from './stand-in-ticket-work'
 
 /**
  * What a run waits for, as the real factory writes it down.
@@ -25,8 +26,8 @@ export type StandInReply =
 
 const WORDS_OF_DECISION: Readonly<Record<Exclude<RunReplyKind, 'answer'>, string>> = {
   approve: 'Approved.',
-  continue: 'Carry on.',
-  skip: 'Go on without it.',
+  continue: 'Continue.',
+  skip: 'Skip this.',
 }
 
 function waitWith(wait: Omit<StandInWait, 'version'>): StandInWait {
@@ -57,7 +58,7 @@ export function parseWait(suspendPayload: unknown): StandInWait {
 }
 
 /** @riviere-role main */
-export function waitForPlan(issueNumber: number): StandInWait {
+export function waitForPlan(issueNumber: number, { plan }: StandInTicketWork): StandInWait {
   return waitWith({
     kind: 'plan',
     replies: ['approve', 'answer'],
@@ -67,8 +68,7 @@ export function waitForPlan(issueNumber: number): StandInWait {
         title: 'The plan is ready',
         raisedBy: 'planner',
         context: [
-          'The command gets the new behaviour. Everything that it does today stays the same.',
-          'The issue leaves open where the rule goes. I put it in the domain model, so the other commands can use it later.',
+          ...plan,
           `[Read the whole plan](https://github.com/NTCoding/living-architecture/issues/${String(issueNumber)})`,
         ].join('\n\n'),
         request: 'Can I implement this plan?',
@@ -81,20 +81,24 @@ export function waitForPlan(issueNumber: number): StandInWait {
 }
 
 /** @riviere-role main */
-export function waitForFixes(): StandInWait {
+export function waitForFixes(
+  findings: readonly StandInFinding[],
+  pullRequestUrl: string,
+): StandInWait {
   return waitWith({
     kind: 'responses',
     replies: ['approve', 'answer'],
     conversations: [
       {
         kind: 'approval',
-        title: 'The review has 2 findings',
+        title: `The review has ${String(findings.length)} findings`,
         raisedBy: 'implementer',
         context: [
-          '1. **The name `hash` is vague.** I will call it `hashOfPackage`.',
-          '2. **An empty package has no test.** I will add one.',
+          ...findings.map(
+            ({ summary, offer }, position) => `${String(position + 1)}. **${summary}** ${offer}`,
+          ),
           '',
-          '[Read the findings on the pull request](https://github.com/NTCoding/living-architecture/pulls)',
+          `[Read the findings on the pull request](${pullRequestUrl})`,
         ].join('\n'),
         request: 'Can I do this?',
         needs: 'Approve it, or tell me what to change.',
@@ -135,7 +139,7 @@ function wordsBack(
 ): { readonly text: string; readonly resolved: boolean } {
   if (answer.trim().endsWith('?')) {
     return {
-      text: "This is a test ticket, so no agent looks that up. Tell me what to do, and I'll carry on.",
+      text: "This is a test ticket, so no agent can look that up. Tell me what to do, and I'll continue.",
       resolved: false,
     }
   }

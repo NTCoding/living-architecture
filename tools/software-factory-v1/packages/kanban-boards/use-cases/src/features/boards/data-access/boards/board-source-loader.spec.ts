@@ -38,6 +38,7 @@ const RUN: ExecutionRunSummary = {
   boardColumn: 'queued',
   totalDurationSeconds: 10,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-30T09:00:00.000Z',

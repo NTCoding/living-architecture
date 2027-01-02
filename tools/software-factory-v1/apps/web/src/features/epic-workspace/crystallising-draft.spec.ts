@@ -66,7 +66,7 @@ const AGENT_WRITING_FIRST_DRAFT = railRow('current', {
 })
 
 describe('resolveCrystallisingDraft', () => {
-  it('says the agent is composing your questions while it prepares the questionnaire', () => {
+  it('says the agent is writing your questions while it prepares the questionnaire', () => {
     const draft = resolveCrystallisingDraft({
       row: AGENT_WRITING_ANSWERS,
       activeDocument: ARCHITECTURE_DOCUMENT,
@@ -74,11 +74,11 @@ describe('resolveCrystallisingDraft', () => {
 
     expect(draft).toStrictEqual({
       heading: 'Technical Architecture',
-      subLabel: 'Composing your questions',
+      subLabel: 'Writing your questions',
       signalLabel: 'PREPARING',
       sectionTitles: ['Scope', 'Ownership and boundaries', 'Confirmations', 'Consequences'],
-      message: 'The agent is composing your questions.',
-      waitingWork: 'The agent writes your questions next.',
+      message: 'The agent is writing your questions.',
+      waitingWork: 'The agent will write your questions next.',
     })
   })
 
@@ -90,11 +90,11 @@ describe('resolveCrystallisingDraft', () => {
 
     expect(draft).toStrictEqual({
       heading: 'Architecture',
-      subLabel: 'Composing the first draft',
+      subLabel: 'Writing the first draft',
       signalLabel: 'DRAFTING',
       sectionTitles: [],
       message: 'The agent is writing the draft.',
-      waitingWork: 'The agent writes the draft next.',
+      waitingWork: 'The agent will write the draft next.',
     })
   })
 

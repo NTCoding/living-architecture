@@ -42,7 +42,7 @@ export function useStageMoves(input: {
         setRefusal(undefined)
         input.onMoved()
       } catch (error) {
-        setRefusal(error instanceof Error ? error.message : 'The factory gave no reason.')
+        setRefusal(error instanceof Error ? error.message : 'Unknown error.')
       }
     })
   }

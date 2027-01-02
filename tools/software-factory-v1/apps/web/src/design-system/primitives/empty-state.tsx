@@ -1,26 +1,28 @@
 import type { ReactElement, ReactNode } from 'react'
-import { GlassPanel } from './glass-panel'
 
 /** @riviere-role ui-design-system-primitive */
 export interface EmptyStateProps {
   readonly title: string
-  readonly description: string
+  readonly description?: string | undefined
   readonly action?: ReactNode | undefined
 }
 
-/** @riviere-role ui-design-system-primitive */
+/**
+ * Says that there is nothing to list. Its dashed outline without a surface sets it apart from a card.
+ * @riviere-role ui-design-system-primitive
+ */
 export function EmptyState({
   title,
   description,
   action,
 }: Readonly<EmptyStateProps>): ReactElement {
   return (
-    <GlassPanel elevated padding="md">
-      <div className="flex flex-col items-start gap-2 py-4">
-        <h3 className="font-head text-[14px] font-bold text-[var(--cad-ink)]">{title}</h3>
+    <div className="flex flex-col items-center gap-1 rounded-cad border border-dashed border-[var(--cad-ink-2)] px-4 py-5 text-center">
+      <h3 className="text-[13px] font-semibold text-[var(--cad-ink)]">{title}</h3>
+      {description === undefined ? null : (
         <p className="text-[12.5px] text-[var(--cad-ink)]">{description}</p>
-        {action === undefined ? null : <div className="pt-1">{action}</div>}
-      </div>
-    </GlassPanel>
+      )}
+      {action === undefined ? null : <div className="pt-2">{action}</div>}
+    </div>
   )
 }

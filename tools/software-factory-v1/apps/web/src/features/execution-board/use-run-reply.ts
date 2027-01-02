@@ -31,9 +31,9 @@ function wordsOf(reply: RunReply): string {
     case 'approve':
       return 'Approved.'
     case 'continue':
-      return 'Carry on.'
+      return 'Continue.'
     case 'skip':
-      return 'Go on without it.'
+      return 'Skip this.'
   }
 }
 
@@ -63,7 +63,7 @@ export function useRunReply(run: ExecutionRunSummary): RunReplySender {
       notifyMutation()
       return true
     } catch (error) {
-      setRefusal(error instanceof Error ? error.message : 'The factory gave no reason.')
+      setRefusal(error instanceof Error ? error.message : 'Unknown error.')
       return false
     } finally {
       setSending(false)

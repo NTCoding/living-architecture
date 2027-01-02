@@ -78,7 +78,7 @@ describe('runStandInFactory', () => {
 
     const run = await factory.runOf(511)
     expect(exitCode).toBe(3)
-    expect(run?.prNumber).toBeGreaterThan(552)
+    expect(run?.prNumber).toBeGreaterThan(516)
     expect(run?.waitsFor?.kind).toBe('responses')
     expect(run?.conversations.map(({ title, resolved }) => ({ title, resolved }))).toStrictEqual([
       { title: 'The review has 2 findings', resolved: false },

@@ -36,7 +36,7 @@ function ReviewersResult({
   if (withFindings.length > 0) {
     return (
       <Result passed={false}>
-        {`Findings are left from ${listed(withFindings.map(({ reviewer }) => agentOfReviewer(reviewer)))}`}
+        {`${listed(withFindings.map(({ reviewer }) => agentOfReviewer(reviewer)))} still ${withFindings.length === 1 ? 'has' : 'have'} open findings`}
       </Result>
     )
   }
@@ -50,7 +50,7 @@ function ChecksResult({ checks }: Readonly<{ readonly checks: GithubChecks }>): 
     case 'passed':
       return <Result passed>All checks on GitHub passed</Result>
     case 'waiting':
-      return <Result passed={false}>GitHub is still checking it</Result>
+      return <Result passed={false}>Checks on GitHub are still running</Result>
     case 'failed':
     case 'left-out':
       return (

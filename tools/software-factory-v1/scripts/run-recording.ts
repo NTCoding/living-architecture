@@ -170,6 +170,26 @@ export function recordRun(database: DatabaseSync, run: RunRecording): void {
 export type ReviewerResult = 'APPROVED' | 'OPEN_FEEDBACK' | undefined
 
 /**
+ * A finding as the workflow writes it down.
+ * @riviere-role main
+ */
+export interface RecordedFinding {
+  readonly reviewer: string
+  readonly file: string | null
+  readonly line: number | null
+  readonly summary: string
+  readonly commentId: number
+  readonly inThread: boolean
+  /** Missing until the agents worked on it. */
+  readonly fix?:
+    | {
+        readonly outcome: 'addressed' | 'partly-addressed' | 'not-addressed'
+        readonly response: string
+      }
+    | undefined
+}
+
+/**
  * One round of a review that ran inside a run.
  * @riviere-role main
  */
@@ -183,10 +203,11 @@ export interface ReviewRoundRecording {
   readonly results: Readonly<Record<string, ReviewerResult>>
   readonly codeRabbitStatus?: string | undefined
   readonly githubChecks?: 'passed' | undefined
-  /** How many problems the round found. Undefined while a reviewer still reads. */
-  readonly findings?: number | undefined
-  /** What the agents fixed. Its end is null while they still work on it. */
-  readonly fix?: { readonly fixed: number; readonly endedAt: Date | null } | undefined
+  readonly pullRequestUrl: string
+  /** What the round found. Undefined while a reviewer still reads. */
+  readonly findings?: readonly RecordedFinding[] | undefined
+  /** When the agents fixed the findings. Its end is null while they still work on them. */
+  readonly fix?: { readonly endedAt: Date | null } | undefined
   /** What the round waits for before the agents fix what it found. */
   readonly suspendPayload?: Readonly<Record<string, unknown>> | undefined
 }
@@ -199,6 +220,35 @@ function reviewerStepsOf(round: ReviewRoundRecording): readonly RecordedStep[] {
     endedAt: result === undefined ? null : (reviewedAt ?? startedAt),
     ...(result === undefined ? {} : { output: { verdicts: [{ status: result }] } }),
   }))
+}
+
+/** @riviere-role main */
+export function findingsOutputOf(
+  pullRequestUrl: string,
+  findings: readonly RecordedFinding[],
+): Readonly<Record<string, unknown>> {
+  return {
+    pullRequestUrl,
+    findings: findings.map(({ reviewer, file, line, summary, commentId, inThread }) => ({
+      reviewer,
+      file,
+      line,
+      summary,
+      commentId,
+      inThread,
+    })),
+  }
+}
+
+/** @riviere-role main */
+export function resolutionsOutputOf(
+  findings: readonly RecordedFinding[],
+): Readonly<Record<string, unknown>> {
+  return {
+    resolutions: findings.flatMap(({ commentId, fix }) =>
+      fix === undefined ? [] : [{ commentId, ...fix }],
+    ),
+  }
 }
 
 function stepsAfterReviewOf(
@@ -229,7 +279,7 @@ function stepsAfterReviewOf(
           {
             name: 'collect-feedback',
             ...atOnce,
-            output: { findings: Array.from({ length: findings }, () => ({})) },
+            output: findingsOutputOf(round.pullRequestUrl, findings),
           },
         ]),
     ...(suspendPayload === undefined
@@ -249,15 +299,7 @@ function stepsAfterReviewOf(
             name: 'address-feedback',
             startedAt: reviewedAt,
             endedAt: fix.endedAt,
-            ...(fix.endedAt === null
-              ? {}
-              : {
-                  output: {
-                    resolutions: Array.from({ length: fix.fixed }, () => ({
-                      outcome: 'addressed',
-                    })),
-                  },
-                }),
+            ...(fix.endedAt === null ? {} : { output: resolutionsOutputOf(findings ?? []) }),
           },
         ]),
   ]

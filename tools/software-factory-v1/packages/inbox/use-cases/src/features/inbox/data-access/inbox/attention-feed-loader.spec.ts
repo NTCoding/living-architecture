@@ -31,6 +31,7 @@ const FINISHED_RUN: ExecutionRunSummary = {
   prUrl: 'https://github.com/NTCoding/living-architecture/pull/599',
   totalDurationSeconds: 60,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T09:00:00.000Z',

@@ -8,7 +8,7 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { describe, expect, it } from 'vitest'
-import { firstCanonicalEpic, makeTempDir } from './__fixtures__/task-creation-epic'
+import { completelyPlannedEpic, makeTempDir } from './__fixtures__/task-creation-epic'
 import { gitHubCliOf } from './issue-tracker-cli'
 import { runMockAgentOnce } from './mock-agent'
 import { scriptedStageWriting } from './scripted-stage-writing'
@@ -20,7 +20,7 @@ async function seedEpicWithNotifiedEdits(slug: string) {
   const root = makeTempDir('sf-mock-agent-sync-')
   const artifactsDirectory = path.join(root, 'PRDs')
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
-  const template = firstCanonicalEpic()
+  const template = completelyPlannedEpic()
   await storage.saveEpicRecord(
     {
       epic: { ...template, slug },

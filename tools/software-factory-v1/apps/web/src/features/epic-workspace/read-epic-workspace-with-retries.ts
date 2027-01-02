@@ -51,7 +51,7 @@ export function describeEpicWorkspaceReadFailure(error: unknown): string {
     return error.message
   }
   if (!(error instanceof Error)) {
-    return `The factory did not answer the epic workspace after ${String(READ_ATTEMPTS)} tries.`
+    return `The epic didn’t load after ${String(READ_ATTEMPTS)} tries.`
   }
-  return `The factory did not answer the epic workspace after ${String(READ_ATTEMPTS)} tries. Last failure: ${error.message}`
+  return `The epic didn’t load after ${String(READ_ATTEMPTS)} tries. ${error.message}`
 }

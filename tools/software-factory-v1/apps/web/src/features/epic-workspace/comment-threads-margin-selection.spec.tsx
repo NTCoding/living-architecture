@@ -45,7 +45,7 @@ describe('CommentThreadsMargin selected thread', () => {
     renderMargin({ threads: [thread({ anchorState: 'detached' })] })
 
     expect(screen.queryByRole('button', { name: 'Show the passage for T-01' })).toBeNull()
-    expect(screen.getByText('PASSAGE CHANGED')).toBeInTheDocument()
+    expect(screen.getByText('TEXT CHANGED')).toBeInTheDocument()
   })
 
   it('keeps a thread folded once the reader folded it while it stays selected', async () => {

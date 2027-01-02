@@ -261,7 +261,7 @@ describe('EpicStageDocsPanel responsive margin', () => {
       margin: screen.queryByRole('complementary', { name: 'Document margin threads' }) !== null,
       openState: marginOpenState(),
       plates: document.querySelectorAll('[data-plate-id]').length,
-    }).toStrictEqual({ margin: true, openState: 'true', plates: 2 })
+    }).toStrictEqual({ margin: true, openState: 'true', plates: 3 })
   })
 
   it('hides the comments when the row becomes too narrow for them', async () => {

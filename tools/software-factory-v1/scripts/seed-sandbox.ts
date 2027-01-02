@@ -7,6 +7,7 @@ import type {
   ExecutionRunSummary,
   ReviewerName,
   ReviewerVerdict,
+  ReviewFinding,
   StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
 import { createCanonicalIssueFixtures } from '@software-factory/issue-tracking-use-cases'
@@ -16,11 +17,11 @@ import {
   agentPresenceFilePathOf,
   GitFilesystemPlanningStorageClient,
 } from '@software-factory/planning-use-cases/node'
-import { DEMO_EPIC_COMMENT_THREADS, DEMO_EPIC_SLUG } from './demo-comment-threads'
 import {
   RUN_DATABASE_SCHEMA,
   recordReviewRound,
   recordRun,
+  type RecordedFinding,
   type RecordedStep,
   type ReviewerResult,
   type ReviewRoundRecording,
@@ -91,12 +92,11 @@ async function seedPlanningArtifacts(artifactsDirectory: string): Promise<void> 
   const storage = new GitFilesystemPlanningStorageClient({ artifactsDirectory })
   const seed = createCanonicalPlanningFixtures()
   for (const epic of seed.epics) {
-    const canonicalThreads = seed.threads.filter((thread) => thread.epicSlug === epic.slug)
     await storage.saveEpicRecord(
       {
         epic,
         documents: seed.documents.filter((document) => document.epicSlug === epic.slug),
-        threads: epic.slug === DEMO_EPIC_SLUG ? DEMO_EPIC_COMMENT_THREADS : canonicalThreads,
+        threads: seed.threads.filter((thread) => thread.epicSlug === epic.slug),
         agentEdits: seed.agentEdits.filter((notice) => notice.epicSlug === epic.slug),
         questions: seed.questions.filter((questions) => questions.epicSlug === epic.slug),
         agentRequests: seed.agentRequests[epic.slug] ?? [],
@@ -235,6 +235,29 @@ function resultsOf(run: ExecutionRunSummary): ReviewRoundRecording['results'] {
   )
 }
 
+/** The workflow has its own words for how a finding ended. */
+const OUTCOME_BY_STATUS = {
+  fixed: 'addressed',
+  'partly-fixed': 'partly-addressed',
+  'not-fixed': 'not-addressed',
+} as const
+
+function recordedFindingOf(finding: ReviewFinding): RecordedFinding {
+  const { reviewer, place, problem, status, fix, url } = finding
+  const [file, line] = place?.split(':') ?? []
+  return {
+    reviewer,
+    file: file ?? null,
+    line: line === undefined ? null : Number(line),
+    summary: problem,
+    commentId: Number(url.split(/\D+/u).at(-1)),
+    inThread: url.includes('#discussion_r'),
+    ...(status === 'open' || fix === undefined
+      ? {}
+      : { fix: { outcome: OUTCOME_BY_STATUS[status], response: fix } }),
+  }
+}
+
 function reviewRoundsOf(
   run: ExecutionRunSummary,
   runId: string,
@@ -252,10 +275,14 @@ function reviewRoundsOf(
       results: isNewest
         ? resultsOf(run)
         : { ...EVERYBODY_APPROVED, 'code-review': 'OPEN_FEEDBACK' },
-      findings: review.timing.findings,
-      ...(next?.timing.step === 'fix'
-        ? { fix: { fixed: next.timing.fixed ?? 0, endedAt: next.endedAt } }
-        : {}),
+      pullRequestUrl: String(run.prUrl),
+      findings:
+        review.endedAt === null
+          ? undefined
+          : run.reviewFindings
+              .filter(({ foundIn }) => foundIn === review.timing.label)
+              .map(recordedFindingOf),
+      ...(next?.timing.step === 'fix' ? { fix: { endedAt: next.endedAt } } : {}),
       ...(isNewest && run.githubChecks?.status === 'passed'
         ? { codeRabbitStatus: 'reviewed', githubChecks: 'passed' }
         : {}),

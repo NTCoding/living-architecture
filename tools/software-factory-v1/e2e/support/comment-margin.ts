@@ -98,7 +98,8 @@ export async function plateOffsetsFromPassages(page: Page): Promise<readonly num
         return []
       }
       const offset = plate.getBoundingClientRect().top - passage.getBoundingClientRect().top
-      return [Math.round(offset)]
+      // Math.round turns a small negative offset into -0, which is not the same as 0 in a test.
+      return [Math.round(offset) + 0]
     }),
   )
 }

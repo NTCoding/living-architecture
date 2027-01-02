@@ -15,7 +15,11 @@ const RESOLVED_THREAD_IDS = ['T-03', 'T-06', 'T-09', 'T-12', 'T-15', 'T-18', 'T-
 const UNBROKEN_WORD = /\S{200}/
 const TWENTY_LINES = Array.from({ length: 20 }, (_, line) => `line ${String(line + 1)}`).join('\n')
 
-const { page, pageErrors, open, waitForText, close } = await openFactoryPage('comment-margin', 4853)
+const { page, pageErrors, open, waitForText, close } = await openFactoryPage(
+  'comment-margin',
+  4853,
+  { epicWithManyComments: EPIC },
+)
 
 async function resolvedPlateCounts(): Promise<readonly number[]> {
   return Promise.all(

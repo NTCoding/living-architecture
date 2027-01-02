@@ -103,11 +103,11 @@ function planBriefing(overrides: Partial<StageDraftBriefing> = {}): StageDraftBr
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [
       {
-        id: 'q-milestones',
+        id: 'q-first-result',
         round: 1,
-        question: 'Which milestones end at a point you could show somebody?',
-        why: 'The delivery plan is a set of milestones with one outcome each.',
-        answer: 'Two milestones, the waiting state and the badge.',
+        question: 'Which result do you want to see first?',
+        why: 'It becomes the first milestone.',
+        answer: 'The list of epics that wait on me.',
         answeredAt: '2026-11-29T09:00:00.000Z',
       },
     ],
@@ -129,8 +129,8 @@ function followUpBriefing(overrides: Partial<StageFollowUpBriefing> = {}): Stage
       {
         id: 'q-who',
         round: 1,
-        question: 'Who has this problem?',
-        why: 'The draft names them.',
+        question: 'Who is affected by the problem?',
+        why: 'So I know who the epic is for.',
         answer: 'The maintainer, and nobody else.',
         answeredAt: '2026-11-29T09:00:00.000Z',
       },
@@ -174,8 +174,8 @@ describe('stageWritingOf without an assistant in the environment', () => {
     const questions = await writing.openingQuestions(briefing())
 
     expect(questions.map((question) => question.id)).toStrictEqual([
-      'q-who',
       'q-what',
+      'q-who',
       'q-when',
       'q-why',
     ])
@@ -198,7 +198,7 @@ describe('stageWritingOf without an assistant in the environment', () => {
 
     const questions = await writing.followUpQuestions(followUpBriefing())
 
-    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-signs-off'])
+    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-else'])
   })
 
   it('returns the scripted draft', async () => {
@@ -206,7 +206,9 @@ describe('stageWritingOf without an assistant in the environment', () => {
       environment: {},
     })
 
-    expect(await writing.stageDraft(planBriefing())).toContain('### M1: The waiting state')
+    expect(await writing.stageDraft(planBriefing())).toContain(
+      '### M1: The list of epics that wait on me',
+    )
   })
 })
 
@@ -342,10 +344,9 @@ describe('stageWritingOf with the assistant pi for a stage without a stage file'
   it('returns the scripted draft for task-creation', async () => {
     const { writing } = writingWithAssistant(answeringDocumentWith('# nothing'))
 
-    const written = await writing.stageDraft(planBriefing({ stage: 'task-creation' }))
-
-    expect(written).toContain('# A board nobody can read')
-    expect(written).toContain('Two milestones, the waiting state and the badge.')
+    expect(await writing.stageDraft(planBriefing({ stage: 'task-creation' }))).toBe(
+      '# A board nobody can read\n',
+    )
   })
 
   it('does not return the draft of the assistant for task-creation', async () => {
@@ -367,8 +368,8 @@ describe('stageWritingFromEnvironment', () => {
     const questions = await stageWritingFromEnvironment().openingQuestions(briefing())
 
     expect(questions.map((question) => question.id)).toStrictEqual([
-      'q-who',
       'q-what',
+      'q-who',
       'q-when',
       'q-why',
     ])

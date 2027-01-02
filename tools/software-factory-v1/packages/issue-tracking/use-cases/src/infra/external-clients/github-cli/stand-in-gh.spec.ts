@@ -29,7 +29,7 @@ describe('StandInGh', () => {
     const numbers = await numbersPrintedBy(sandboxGh(), ['issue', 'list', '--state', 'open'])
 
     expect(numbers).toContain(419)
-    expect(numbers).not.toContain(501)
+    expect(numbers).not.toContain(405)
   })
 
   it('assigns an issue', async () => {
@@ -62,8 +62,8 @@ describe('StandInGh', () => {
   })
 
   it.each([
-    { state: 'open', numbers: [431, 429, 425] },
-    { state: 'all', numbers: [551, 552, 431, 429, 425] },
+    { state: 'open', numbers: [431, 429, 433] },
+    { state: 'all', numbers: [406, 431, 429, 433] },
   ])('lists $state pull requests', async ({ state, numbers }) => {
     expect(await numbersPrintedBy(sandboxGh(), ['pr', 'list', '--state', state])).toStrictEqual(
       numbers,
@@ -90,18 +90,18 @@ describe('StandInGh', () => {
       '--body',
       '## Problem',
       '--milestone',
-      'software-factory-ux',
+      'role-check-incremental-cache',
     ])
 
     expect(held.records.issues.at(-1)).toStrictEqual({
-      number: 553,
+      number: 517,
       title: 'Store role facts',
       body: '## Problem',
       state: 'OPEN',
-      url: 'https://github.com/living-architecture/living-architecture/issues/553',
+      url: 'https://github.com/living-architecture/living-architecture/issues/517',
       labels: [],
       assignees: [],
-      milestone: { title: 'software-factory-ux' },
+      milestone: { title: 'role-check-incremental-cache' },
       updatedAt: '2026-12-31T10:00:00.000Z',
     })
   })
@@ -111,7 +111,7 @@ describe('StandInGh', () => {
     { missing: 'milestone flag', args: [] },
     {
       missing: 'label',
-      args: ['--milestone', 'software-factory-ux', '--label', 'nobody-made-this'],
+      args: ['--milestone', 'role-check-incremental-cache', '--label', 'nobody-made-this'],
     },
   ])('refuses an issue whose $missing does not exist, as gh does', async ({ args }) => {
     const output = await sandboxGh().runGhCommand(['issue', 'create', '--title', 'x', ...args])

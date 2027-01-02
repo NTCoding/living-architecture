@@ -17,18 +17,24 @@ export interface EpicCompletionSummaryProps {
   readonly planOnGitHub?: ReactElement | undefined
 }
 
+interface TicketCounts {
+  readonly finished: number
+  readonly total: number
+}
+
 /** Undefined while nobody knows how many tickets are finished. */
-function finishedTicketsSentence(
+function ticketCountsOf(
   data: EpicCompletionSummaryProps['milestoneTickets'],
-): string | undefined {
+): TicketCounts | undefined {
   if (data?.availability.status !== 'available') {
     return undefined
   }
   const total = data.milestones.reduce((sum, { totalCount }) => sum + totalCount, 0)
   const finished = data.milestones.reduce((sum, { mergedCount }) => sum + mergedCount, 0)
-  if (total === 0) {
-    return undefined
-  }
+  return total === 0 ? undefined : { finished, total }
+}
+
+function sentenceOf({ finished, total }: TicketCounts): string {
   return `${String(finished)} of ${String(total)} tickets ${finished === 1 ? 'is' : 'are'} finished.`
 }
 
@@ -41,7 +47,8 @@ export function EpicCompletionSummary({
   milestoneTickets,
   planOnGitHub,
 }: Readonly<EpicCompletionSummaryProps>): ReactElement {
-  const finishedTickets = finishedTicketsSentence(milestoneTickets)
+  const tickets = ticketCountsOf(milestoneTickets)
+  const hasOpenTickets = tickets !== undefined && tickets.finished < tickets.total
   return (
     // The card takes the prose measure, the width a document's own text column keeps on every step
     // before this one, and adds no padding or vertical centring, so the confirmation starts on the
@@ -66,8 +73,10 @@ export function EpicCompletionSummary({
           )}
           {shipped ? null : (
             <div className="flex w-full flex-col gap-2.5 border-t border-[var(--cad-line-soft)] pt-4">
-              {finishedTickets === undefined ? null : (
-                <p className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">{finishedTickets}</p>
+              {tickets === undefined ? null : (
+                <p className="text-[13px] leading-[1.5] text-[var(--cad-ink)]">
+                  {sentenceOf(tickets)}
+                </p>
               )}
               <div className="flex flex-wrap gap-2">
                 <a
@@ -76,9 +85,11 @@ export function EpicCompletionSummary({
                 >
                   Go to the tickets
                 </a>
-                <Button disabled={busy} onClick={onShip}>
-                  Mark as shipped
-                </Button>
+                {hasOpenTickets ? null : (
+                  <Button disabled={busy} onClick={onShip}>
+                    Mark this epic as shipped
+                  </Button>
+                )}
               </div>
             </div>
           )}

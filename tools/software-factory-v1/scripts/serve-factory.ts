@@ -5,7 +5,6 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isGitPrdLegacyDirectoryName } from '@software-factory/planning-use-cases/node'
 import { agentCommandOf, trackerArgumentsOf } from './agent-command'
-import { DEMO_EPIC_SLUG } from './demo-comment-threads'
 import { factoryFullPlanOf, type FactoryFullPlan } from './factory-full-plan'
 import { launchedProcessOf, type LaunchedFactoryProcess } from './launched-factory-process'
 import { requireReadablePlanningDirectoryOf } from './planning-directory'
@@ -26,6 +25,8 @@ const VITE_ENTRYPOINT = path.join(
   'vite.js',
 )
 const WEB_APP_PROJECT = '@software-factory/web'
+/** The example epic with the most to look at. */
+const EXAMPLE_EPIC = 'software-factory-ux'
 const LOOPBACK_HOST = '127.0.0.1'
 const NODE_SOURCE_CONDITION = '--conditions=@living-architecture/source'
 const BFF_ORIGIN_VARIABLE = 'FACTORY_BFF_ORIGIN'
@@ -330,7 +331,7 @@ async function seedSandboxOf(plan: FactoryFullPlan, runtime: FactoryFullRuntime)
 }
 
 function epicToOpenOf(epicSlugs: readonly string[]): string | undefined {
-  return epicSlugs.includes(DEMO_EPIC_SLUG) ? DEMO_EPIC_SLUG : epicSlugs[0]
+  return epicSlugs.includes(EXAMPLE_EPIC) ? EXAMPLE_EPIC : epicSlugs[0]
 }
 
 function epicLineOf(plan: FactoryFullPlan, epicSlug: string | undefined): string {

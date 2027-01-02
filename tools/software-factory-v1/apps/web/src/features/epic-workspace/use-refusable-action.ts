@@ -22,7 +22,7 @@ export function useRefusableAction(
       setRefusal(undefined)
       return true
     } catch (error) {
-      setRefusal(error instanceof Error ? error.message : 'The factory gave no reason.')
+      setRefusal(error instanceof Error ? error.message : 'Unknown error.')
       return false
     }
   }

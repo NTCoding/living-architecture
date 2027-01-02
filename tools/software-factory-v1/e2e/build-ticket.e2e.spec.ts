@@ -10,6 +10,7 @@ const seen = {
   plan: '',
   changedPlan: '',
   findings: '',
+  fixes: '',
   finished: '',
   question: '',
   answered: '',
@@ -40,7 +41,7 @@ async function say(words: string): Promise<void> {
 
 async function lookAtQueuedTickets(): Promise<void> {
   await open('/in-progress/queued/512')
-  seen.blocked = await pageWith('Blocked by')
+  seen.blocked = await pageWith('has to be finished first')
   await open('/in-progress')
   await page.getByRole('button', { name: /Hash the source files/u }).click()
   seen.notStarted = await pageWith('Not started')
@@ -75,13 +76,16 @@ async function approveFixes(): Promise<void> {
   await page.getByRole('button', { name: 'Approve' }).click()
   seen.finished = await pageWith('is ready for your review')
   await capture('finished')
+  await page.getByRole('button', { name: /^Review findings/u }).click()
+  seen.fixes = await pageWith('How it was fixed')
+  await capture('fixes')
 }
 
 async function talkWithAgent(): Promise<void> {
   await open('/in-progress/issue-411-1')
   await openConversation('3 old snapshot files')
   await say('How big are these files?')
-  seen.question = await pageWith('no agent looks that up')
+  seen.question = await pageWith('no agent can look that up')
   await capture('question')
   await say('Delete them.')
   await pageWith("Thanks. I'll do that.")
@@ -106,7 +110,7 @@ afterAll(async () => {
 describe('Implementing a ticket from the page', () => {
   it('shows what blocks a ticket', () => {
     expect(seen.blocked).toContain('Hash the source files of a package')
-    expect(seen.blocked).toContain('Implement it anyway')
+    expect(seen.blocked).toContain('has to be finished first')
   })
 
   it('shows what the factory does with a ticket before it starts', () => {
@@ -134,6 +138,13 @@ describe('Implementing a ticket from the page', () => {
       /AI review 1[\s\S]+Fix[\s\S]+2 fixed[\s\S]+AI review 2[\s\S]+approved/u,
     )
     expect(seen.finished).toContain('All 4 AI reviewers approved it')
+  })
+
+  it('shows what the review found and how the agents fixed it', () => {
+    expect(seen.fixes).toContain(
+      'The order of the files differs between macOS and Linux, and so does the hash.',
+    )
+    expect(seen.fixes).toContain('The files are sorted by their path before the hash is made.')
   })
 
   it('answers a question of the person and keeps the conversation open', () => {

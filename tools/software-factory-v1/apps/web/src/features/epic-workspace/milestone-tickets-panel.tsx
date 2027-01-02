@@ -94,10 +94,10 @@ function renderBoardLink(ticket: TrackedTicket): ReactElement {
   return (
     <a
       href={`/in-progress?issue=${String(ticket.number)}`}
-      aria-label={`Open issue #${String(ticket.number)} on the board`}
+      aria-label={`Show issue #${String(ticket.number)} on the In Progress page`}
       className="font-mono text-[11px] font-semibold text-[var(--cad-blue-ink)] no-underline hover:underline"
     >
-      Board →
+      In Progress →
     </a>
   )
 }
@@ -223,7 +223,9 @@ export function MilestoneTicketsPanel({
       <GlassPanel elevated padding="md">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--cad-ink-2)]">
           <StatusSignal
-            label={isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · DEGRADED'}
+            label={
+              isTrackerAvailable ? 'GITHUB ISSUE TRACKER · CONNECTED' : 'GITHUB · NOT CONNECTED'
+            }
             tone={isTrackerAvailable ? 'teal' : 'amber'}
           />{' '}
           <span>
@@ -238,7 +240,7 @@ export function MilestoneTicketsPanel({
       ) : (
         <ErrorNotice
           severity="warning"
-          title="GitHub gives no answer"
+          title="Can’t connect to GitHub"
           message={unavailableReason}
         />
       )}

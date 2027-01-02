@@ -121,10 +121,9 @@ describe('MilestoneTicketsPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('link', { name: 'Open issue #501 on the board' })).toHaveAttribute(
-      'href',
-      '/in-progress?issue=501',
-    )
+    expect(
+      screen.getByRole('link', { name: 'Show issue #501 on the In Progress page' }),
+    ).toHaveAttribute('href', '/in-progress?issue=501')
   })
 
   it.each([
@@ -185,9 +184,9 @@ describe('MilestoneTicketsPanel', () => {
   it('reads the degraded tracker status in one line with its counts', () => {
     renderPanel({ status: 'unavailable', reason: 'gh auth required' })
 
-    const status = screen.getByText('GITHUB · DEGRADED')
+    const status = screen.getByText('GITHUB · NOT CONNECTED')
 
     expect(status.closest('.cad-glass-panel')).not.toBeNull()
-    expect(status.parentElement?.textContent).toBe('GITHUB · DEGRADED 0 milestones')
+    expect(status.parentElement?.textContent).toBe('GITHUB · NOT CONNECTED 0 milestones')
   })
 })

@@ -54,81 +54,69 @@ Option B. It is the only option that shows planning, tickets and agents together
 
 const SOFTWARE_FACTORY_UX_PRD = `# PRD: Software Factory UX
 
-## 1. Overview
+## 1. Problem summary
 
-The Software Factory unifies collaborative planning documents, GitHub milestone delivery, and read-only Mastra execution telemetry in a single desktop workspace.
+A maintainer plans an epic in Markdown files, tracks it on GitHub and follows the agents in a terminal. Nobody can see in one place what an epic needs next. In October, two epics stood still for a week because nobody saw an open question.
 
-## 2. Product Decision
+## 2. Product decision
 
-The Living Architecture Software Factory adopts **Living CAD — Navy Command Frame & X-Axis Ruler**: static precision drafting chrome paired with refractive frosted glass panels and connected flow-node topology.
+One local web app shows the documents, the tickets and the agents of every epic. It reads the documents from the repository, the tickets from GitHub and the runs from Mastra.
 
-The milestone tickets for this epic are grouped at stage 8, Planning complete.`
+## 3. Terminology
 
-const SOFTWARE_FACTORY_UX_ARCHITECTURE = `# Technical Architecture: Software Factory UX
+There aren't any new terms.
 
-## Ownership and boundaries
+## 4. Users and use cases
 
-- \`planning\` owns the stages, the documents and the comments.
-- \`issue-tracking\` reads the tickets and the pull requests from GitHub.
-- \`execution-telemetry\` reads the runs from \`.factory/mastra.db\`. It never writes to it.
-- \`kanban-boards\` combines the three for the boards.
+- The maintainer sees which epic needs an answer.
+- The maintainer comments on a sentence of a document, and the agent answers next to it.
+- The maintainer starts a ticket and approves the plan before an agent writes code.
 
-## Component design
+## 5. Product requirements
 
-\`\`\`text
-web app
-  └─ backend for the web app
-       ├─ planning            → Markdown and YAML files
-       ├─ issue-tracking      → the gh command
-       └─ execution-telemetry → SQLite, read-only
-\`\`\`
+### Planning
 
-## Decisions
+- Every epic shows the stage that it's in and the documents of that stage.
+- A comment stays next to its text, also when the text above it changes.
+- An approved document can't be changed until the maintainer returns to its stage.
 
-- The Markdown files are the source of truth. There is no second database.
-- The page hears about a change through server-sent events, so nobody has to reload.`
+### Tickets
 
-const SOFTWARE_FACTORY_UX_DOGFOODING = `# Dogfooding Plan: Software Factory UX
+- Every ticket has a link to its issue on GitHub.
+- A blocked ticket shows which ticket has to be finished first.
 
-## What dogfooding exists today
+### Agents
 
-The planning files of this repository already have the format that the app reads.
+- A question from an agent is in the inbox within 10 seconds.
+- The page of a ticket shows what the agent is doing right now.
+- The page of a failed ticket shows the error message.
 
-## What new dogfooding to add
+## 6. Non-goals
 
-### Plan the next epic in the app
+- Accounts. One person uses the app on one computer.
+- Phones and tablets. The maintainer works at a desk.
+- Editing issues. GitHub already does that.
 
-EP-16 goes through all 8 stages in the app. Nobody edits its files by hand.
+## 7. Success criteria
 
-### Answer an agent from the inbox
+- The maintainer plans the next epic without opening a file or a terminal.
+- No question from an agent stays open for more than a day.
+- The maintainer opens the app and sees within 10 seconds which epic needs an answer.
 
-A run stops with a question. The maintainer answers it from the inbox, and the run continues.
+## 8. Open product questions
 
-## Blockers
+Should a resolved comment stay visible next to the document, or only in its history?
 
-There aren't any.`
+## 9. Architecture questions
 
-const SOFTWARE_FACTORY_UX_DELIVERY = `# Delivery Plan: Software Factory UX
+- How does an open page notice that a file has changed?
+- How many requests to GitHub do 4 epics need in an hour?
 
-### M1: Flow-First Shell & Boards
+## 10. Source traceability
 
-#### D1.1: Living CAD shell, navy command bar, X-axis ruler, collapsible rails (#501)
-
-- Issue: #501
-
-#### D1.2: All Epics + 5/10-stage Planning Board backed by marker.yml (#502)
-
-- Issue: #502
-
-### M2: Collaborative PRD Editor & Mastra View
-
-#### D2.1: Hybrid Markdown canvas + inline agent thread margin (#503)
-
-- Issue: #503
-
-#### D2.2: Read-only Mastra timing ruler + progressive-disclosure span drawer (#504)
-
-- Issue: #504`
+- Problem definition: the problem statement, what happens today and what is out of scope.
+- Solution exploration: option B and its risky assumptions.
+- Answers in this stage: the 10 seconds for the inbox and the first success criterion.`
 
 const ECLAIR_FILTERS_PROBLEM_DEFINITION = `# Problem Definition: Éclair Filters
 
@@ -221,9 +209,6 @@ export function canonicalDocumentsOfEpicsInPlanning(): Readonly<
       'problem-definition': SOFTWARE_FACTORY_UX_PROBLEM_DEFINITION,
       'solution-exploration': SOFTWARE_FACTORY_UX_SOLUTION_EXPLORATION,
       prd: SOFTWARE_FACTORY_UX_PRD,
-      architecture: SOFTWARE_FACTORY_UX_ARCHITECTURE,
-      dogfooding: SOFTWARE_FACTORY_UX_DOGFOODING,
-      delivery: SOFTWARE_FACTORY_UX_DELIVERY,
     },
     'eclair-filters': {
       'problem-definition': ECLAIR_FILTERS_PROBLEM_DEFINITION,

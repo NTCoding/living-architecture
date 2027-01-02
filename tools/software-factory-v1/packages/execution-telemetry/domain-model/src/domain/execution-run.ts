@@ -6,6 +6,7 @@ import type {
   PlanApproval,
   ExecutionStepName,
   GithubChecks,
+  ReviewFinding,
   ReviewerVerdict,
   RunActivity,
   RunSettings,
@@ -55,12 +56,12 @@ const YOUR_REVIEW: Stage = {
 
 const LOST_ITS_PROCESS: AgentConversation = {
   kind: 'problem',
-  title: 'The run stopped halfway',
+  title: 'The agents stopped before they finished',
   raisedBy: 'factory',
   context:
     'The process that worked on this ticket is gone, for example because the computer restarted. The work that was finished is still there.',
-  request: 'Can the run continue?',
-  needs: 'Continue, and the run carries on with the step it was in.',
+  request: 'Should the agents continue?',
+  needs: 'If you continue, they go on with the step that they were in.',
   messages: [],
   resolved: false,
   number: 1,
@@ -182,6 +183,7 @@ export class ExecutionRun {
       totalDurationSeconds: steps.reduce((total, step) => total + step.durationSeconds, 0),
       ...(waitsFor === undefined ? {} : { waitsFor }),
       conversations: this.conversations(),
+      reviewFindings: this.reviewFindings(),
       ...(activity === undefined ? {} : { activity }),
       ...(worktree === undefined ? {} : { worktree }),
       ...(failureReason === undefined ? {} : { failureReason }),
@@ -196,7 +198,7 @@ export class ExecutionRun {
 
   private failureReason(): string | undefined {
     return this.status() === 'failed'
-      ? (this.recording.failureReason ?? 'The run failed without a reason.')
+      ? (this.recording.failureReason ?? 'The agents failed without a reason.')
       : undefined
   }
 
@@ -277,10 +279,29 @@ export class ExecutionRun {
   }
 
   private stopsOfRounds(): readonly Stop[] {
-    return this.allRounds().flatMap((round, position, rounds) => {
-      const reviewNumber = rounds.slice(0, position + 1).filter((each) => each.hasReview()).length
+    return this.numberedRounds().flatMap(({ round, reviewNumber }, position, rounds) => {
       const isNewest = position === rounds.length - 1
       return (isNewest ? round : round.followedByAnotherRound()).stops(reviewNumber)
     })
+  }
+
+  /** A finding that isn't fixed comes back in the next round, which then says how it ended. */
+  private reviewFindings(): readonly ReviewFinding[] {
+    const findings = this.numberedRounds().flatMap(({ round, reviewNumber }) =>
+      round.reviewFindings(reviewNumber),
+    )
+    return findings.filter(
+      ({ url }, position) => !findings.slice(position + 1).some((later) => later.url === url),
+    )
+  }
+
+  private numberedRounds(): readonly {
+    readonly round: RecordedRound
+    readonly reviewNumber: number
+  }[] {
+    return this.allRounds().map((round, position, rounds) => ({
+      round,
+      reviewNumber: rounds.slice(0, position + 1).filter((each) => each.hasReview()).length,
+    }))
   }
 }

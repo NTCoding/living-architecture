@@ -3,10 +3,12 @@ import { z } from 'zod'
 import {
   openFactoryFixture,
   parseJsonBody,
+  saveCanonicalEpic,
   type FactoryFixture,
 } from './__fixtures__/factory-fixture'
 
 const EPIC = 'software-factory-ux'
+const PLANNED_EPIC = 'role-check-incremental-cache'
 
 const documentSchema = z.object({
   docType: z.string(),
@@ -20,10 +22,11 @@ const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.st
 async function readDocument(
   { running }: FactoryFixture,
   docType: string,
+  epic = EPIC,
 ): Promise<z.infer<typeof documentSchema>> {
   return parseJsonBody(
     documentSchema,
-    await running.app.request(`/api/epics/${EPIC}/docs/${docType}`),
+    await running.app.request(`/api/epics/${epic}/docs/${docType}`),
   )
 }
 
@@ -38,7 +41,7 @@ async function approveThePrd(
   { running }: FactoryFixture,
   read: z.infer<typeof documentSchema>,
 ): Promise<void> {
-  for (const threadId of ['T-01', 'T-02']) {
+  for (const threadId of ['T-01', 'T-02', 'T-04']) {
     await running.app.request(`/api/epics/${EPIC}/threads/${threadId}/resolve`, {
       method: 'POST',
       body: JSON.stringify({}),
@@ -117,9 +120,10 @@ describe('PUT /api/epics/:slug/docs/:docType', () => {
 
   it('stores a ticket reference added to an approved delivery document', async () => {
     const fixture = await openFactoryFixture()
+    await saveCanonicalEpic(fixture.artifactsDirectory, PLANNED_EPIC)
     const { running } = fixture
-    const read = await readDocument(fixture, 'delivery')
-    const approval = await running.app.request(`/api/epics/${EPIC}/docs/delivery`, {
+    const read = await readDocument(fixture, 'delivery', PLANNED_EPIC)
+    const approval = await running.app.request(`/api/epics/${PLANNED_EPIC}/docs/delivery`, {
       method: 'PUT',
       body: JSON.stringify({
         markdown: read.markdown,
@@ -128,20 +132,20 @@ describe('PUT /api/epics/:slug/docs/:docType', () => {
       }),
     })
     expect(approval.status).toBe(200)
-    const approved = await readDocument(fixture, 'delivery')
+    const approved = await readDocument(fixture, 'delivery', PLANNED_EPIC)
 
-    const response = await running.app.request(`/api/epics/${EPIC}/docs/delivery`, {
+    const response = await running.app.request(`/api/epics/${PLANNED_EPIC}/docs/delivery`, {
       method: 'PUT',
       body: JSON.stringify({
-        markdown: `${approved.markdown}\n\n- Delivery issue: #501`,
+        markdown: `${approved.markdown}\n\n- Delivery issue: #517`,
         expectedRevision: approved.revision,
         status: 'approved',
       }),
     })
 
     expect(response.status).toBe(200)
-    const stored = await readDocument(fixture, 'delivery')
-    expect({ status: stored.status, refers: stored.markdown.includes('#501') }).toStrictEqual({
+    const stored = await readDocument(fixture, 'delivery', PLANNED_EPIC)
+    expect({ status: stored.status, refers: stored.markdown.includes('#517') }).toStrictEqual({
       status: 'approved',
       refers: true,
     })

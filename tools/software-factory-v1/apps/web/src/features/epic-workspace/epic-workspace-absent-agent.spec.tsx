@@ -28,19 +28,19 @@ describe('a stage that waits for the agent', () => {
     openStageThatWaitsForTheAgent({ agentMode: 'connected', agentLastSeenAt: null })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No agent is connectedThe agent writes your questions next. Start your agent in this repository and tell it to connect to the factory. It begins by itself.',
+      'No agent is connectedThe agent will write your questions next. Start your agent in this repository and tell it to connect to the factory.',
     )
-    expect(screen.queryByText('The agent is composing your questions.')).not.toBeInTheDocument()
+    expect(screen.queryByText('The agent is writing your questions.')).not.toBeInTheDocument()
   })
 
-  it('shows when the agent was last here once it has been away for long', async () => {
+  it('shows since when the agent is offline once it has been away for long', async () => {
     openStageThatWaitsForTheAgent({
       agentMode: 'connected',
       agentLastSeenAt: '2026-01-05T09:12:00.000Z',
     })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /The agent was last here at \d\d:12/u,
+      /The agent has been offline since \d\d:12/u,
     )
   })
 
@@ -65,7 +65,7 @@ describe('a stage that waits for the agent', () => {
     await vi.advanceTimersByTimeAsync(12_000)
     vi.useRealTimers()
 
-    expect(await screen.findByText('The agent is composing your questions.')).toBeInTheDocument()
+    expect(await screen.findByText('The agent is writing your questions.')).toBeInTheDocument()
   })
 
   it('shows the work of an agent that looked for work a moment ago', async () => {
@@ -74,7 +74,7 @@ describe('a stage that waits for the agent', () => {
       agentLastSeenAt: new Date().toISOString(),
     })
 
-    expect(await screen.findByText('The agent is composing your questions.')).toBeInTheDocument()
+    expect(await screen.findByText('The agent is writing your questions.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

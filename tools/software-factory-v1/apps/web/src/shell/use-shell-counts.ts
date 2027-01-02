@@ -38,5 +38,5 @@ export function useShellCounts(): ShellCounts | undefined {
       epics: boardEpics.map((epic) => ({ slug: epic.slug, updatedAt: epic.updatedAt })),
     }
   }, [client])
-  return useFactoryReading(read, 'Unable to load the numbers of the menu.').value
+  return useFactoryReading(read, 'Unable to load the counts in the menu.').value
 }

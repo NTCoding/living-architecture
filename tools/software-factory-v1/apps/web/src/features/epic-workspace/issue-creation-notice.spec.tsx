@@ -81,7 +81,7 @@ describe('IssueCreationNotice', () => {
     renderNotice({})
 
     expect(
-      screen.getByText('1 of 3 deliverables have their GitHub issue. Still waiting: D1.2, D1.3.'),
+      screen.getByText('1 of 3 GitHub issues created. Not created yet: D1.2, D1.3.'),
     ).toBeInTheDocument()
   })
 
@@ -89,7 +89,7 @@ describe('IssueCreationNotice', () => {
     renderNotice({ absentAgent: { kind: 'never-seen' } })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'No agent is connected1 of 3 deliverables have their GitHub issue. Still waiting: D1.2, D1.3. Start your agent',
+      'No agent is connected1 of 3 GitHub issues created. Not created yet: D1.2, D1.3. Start your agent',
     )
   })
 
@@ -111,7 +111,7 @@ describe('IssueCreationNotice', () => {
   ])('does not wait for the reader because of $comment', ({ thread }) => {
     renderNotice({ threads: [thread] })
 
-    expect(screen.queryByText('The agent waits for you')).not.toBeInTheDocument()
+    expect(screen.queryByText('The delivery plan has an open comment')).not.toBeInTheDocument()
   })
 
   it('shows nothing once every deliverable has its GitHub issue', () => {

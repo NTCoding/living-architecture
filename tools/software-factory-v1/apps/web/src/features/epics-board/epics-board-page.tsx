@@ -205,8 +205,8 @@ function renderBoardBody(
         <div className="mb-3">
           <ErrorNotice
             severity="warning"
-            title="GitHub gives no answer"
-            message={`The merged tickets are missing, and an epic with an open pull request can be in the backlog. ${unavailableReason}`}
+            title="Can’t connect to GitHub"
+            message={`This page may be out of date. ${unavailableReason}`}
           />
         </div>
       )}
@@ -215,7 +215,7 @@ function renderBoardBody(
           title="01 · Planning"
           accentClass="border-b-[var(--cad-navy)]"
           cards={board.planning}
-          emptyMessage="Start a new epic from planning."
+          emptyMessage="Click “+ New Epic” to plan an epic."
           ticketsKnown={ticketsKnown}
           onSelectCard={onSelectCard}
         />
@@ -223,7 +223,7 @@ function renderBoardBody(
           title="02 · Backlog"
           accentClass="border-b-[var(--cad-blue)]"
           cards={board.backlog}
-          emptyMessage="Epics with completed specs appear here."
+          emptyMessage="An epic moves here when its planning is finished."
           ticketsKnown={ticketsKnown}
           onSelectCard={onSelectCard}
         />
@@ -231,7 +231,7 @@ function renderBoardBody(
           title="03 · In Progress"
           accentClass="border-b-[var(--cad-teal)]"
           cards={board.inProgress}
-          emptyMessage="No active Mastra execution runs."
+          emptyMessage="No agents are working right now."
           ticketsKnown={ticketsKnown}
           onSelectCard={onSelectCard}
         />
@@ -299,9 +299,7 @@ export function EpicsBoardPage(): ReactElement {
               <Button
                 variant="primary"
                 disabled={readOnly}
-                title={
-                  readOnly ? 'The factory is read-only, so it refuses every change.' : undefined
-                }
+                title={readOnly ? 'The factory was started in read-only mode.' : undefined}
                 onClick={() => {
                   setFormError(null)
                   setModalOpen(true)
@@ -322,7 +320,7 @@ export function EpicsBoardPage(): ReactElement {
         open={modalOpen}
         onOpenChange={setModalOpen}
         title="New Planning Epic"
-        description="Creates an epic scaffold with all six living planning documents."
+        description="This creates a folder with six planning documents."
       >
         <form onSubmit={(event) => void handleCreateEpic(event)} className="space-y-3">
           <div>
@@ -356,7 +354,7 @@ export function EpicsBoardPage(): ReactElement {
               onChange={(event) => {
                 setSummary(event.target.value)
               }}
-              placeholder="Concise statement of scope and outcome."
+              placeholder="What is this epic for? One sentence is enough."
               className="w-full rounded-cad border border-[var(--cad-line)] bg-white px-3 py-2 text-[13px] text-[var(--cad-ink)]"
             />
           </div>

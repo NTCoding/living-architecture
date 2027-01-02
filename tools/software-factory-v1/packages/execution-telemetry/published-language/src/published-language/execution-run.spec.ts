@@ -34,11 +34,12 @@ describe('parseExecutionRunSummary', () => {
       runId: 'run-409',
       issueNumber: 409,
       epicSlug: 'riviere-extraction-workflows-v1',
-      title: 'Load named workflow',
+      title: 'Load a named workflow',
       status: 'running',
       boardColumn: 'ai-review',
       totalDurationSeconds: 2622,
       conversations: [],
+      reviewFindings: [],
       steps: [],
       verdicts: [],
       updatedAt: '2026-11-28T11:30:00.000Z',
@@ -61,6 +62,7 @@ describe('parseExecutionRunSummary', () => {
         boardColumn: 'ai-review',
         totalDurationSeconds: 2622,
         conversations: [],
+        reviewFindings: [],
         steps: [],
         verdicts: [],
         githubChecks,
@@ -86,6 +88,7 @@ describe('parseExecutionRunSummary', () => {
       settings: { model: 'provider/model', observerModel: 'provider/observer', thinking: 'medium' },
       totalDurationSeconds: 60,
       conversations: [],
+      reviewFindings: [],
       steps: [],
       verdicts: [],
       updatedAt: '2026-11-28T11:30:00.000Z',
@@ -110,6 +113,15 @@ describe('parseExecutionRunSummary', () => {
       conversations: [conversation],
       activity: { doing: 'Running', subject: 'pnpm nx test' },
       worktree: '.factory/worktrees/issue-409-1',
+      reviewFindings: [
+        {
+          foundIn: 'AI review 1',
+          reviewer: 'code-review',
+          problem: 'The name is vague.',
+          status: 'open',
+          url: 'https://github.com/NTCoding/living-architecture/pull/431#discussion_r1',
+        },
+      ],
     }
 
     expect(

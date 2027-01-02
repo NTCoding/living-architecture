@@ -1,4 +1,7 @@
-import type { AgentConversation } from '@software-factory/execution-telemetry-published-language'
+import type {
+  AgentConversation,
+  FindingStatus,
+} from '@software-factory/execution-telemetry-published-language'
 import { describe, expect, it } from 'vitest'
 import { ExecutionRun } from './execution-run'
 import { RecordedReview } from './recorded-review'
@@ -47,6 +50,18 @@ function roundWith(
     fixed: undefined,
     ...recording,
   })
+}
+
+function findingOf(
+  status: FindingStatus,
+  comment = 1,
+): NonNullable<Parameters<typeof RecordedRound.fromRecording>[0]['findings']>[number] {
+  return {
+    reviewer: 'code-review',
+    problem: 'The name is vague.',
+    status,
+    url: `https://github.test/pull/579#discussion_r${String(comment)}`,
+  }
 }
 
 function conversationWith(changes: Partial<AgentConversation>): AgentConversation {
@@ -173,6 +188,33 @@ describe('ExecutionRun', () => {
     )
   })
 
+  describe('reviewFindings', () => {
+    it('has the findings of every round with the review that they are from', () => {
+      const run = runWith({
+        rounds: [roundWith({ findings: [findingOf('fixed')] })],
+        laterRounds: [roundWith({ findings: [findingOf('open', 2)] })],
+      })
+
+      expect(
+        run.toSummary().reviewFindings.map(({ foundIn, status }) => ({ foundIn, status })),
+      ).toStrictEqual([
+        { foundIn: 'AI review 1', status: 'fixed' },
+        { foundIn: 'AI review 2', status: 'open' },
+      ])
+    })
+
+    it('has a finding once when a later round works on it again', () => {
+      const run = runWith({
+        rounds: [
+          roundWith({ findings: [findingOf('not-fixed')] }),
+          roundWith({ findings: [findingOf('fixed')] }),
+        ],
+      })
+
+      expect(run.toSummary().reviewFindings.map(({ status }) => status)).toStrictEqual(['fixed'])
+    })
+  })
+
   describe('steps', () => {
     it('has every stage, every review and every fix in their order', () => {
       const steps = [endedStep('code-review'), endedStep('address-feedback')]
@@ -182,9 +224,9 @@ describe('ExecutionRun', () => {
           (name) => endedStep(name),
         ),
         rounds: [
-          roundWith({ steps, findings: 3, fixed: 3 }),
-          roundWith({ startsWith: 'github-checks', findings: 0 }),
-          roundWith({ findings: 0 }),
+          roundWith({ steps, findings: [findingOf('open')], fixed: 1 }),
+          roundWith({ startsWith: 'github-checks', findings: [] }),
+          roundWith({ findings: [] }),
         ],
       })
 
@@ -276,6 +318,7 @@ describe('ExecutionRun', () => {
         boardColumn: 'implementing',
         totalDurationSeconds: 660,
         conversations: [],
+        reviewFindings: [],
         steps: run.steps(),
         verdicts: [],
         updatedAt: LAST_ACTIVE_AT,
@@ -304,7 +347,7 @@ describe('ExecutionRun', () => {
 
     it.each([
       { recording: { failureReason: 'No access.' }, reason: 'No access.' },
-      { recording: {}, reason: 'The run failed without a reason.' },
+      { recording: {}, reason: 'The agents failed without a reason.' },
     ] as const)('contains the failure reason "$reason"', ({ recording, reason }) => {
       expect(runWith({ status: 'failed', ...recording }).toSummary().failureReason).toBe(reason)
     })
@@ -344,7 +387,12 @@ describe('ExecutionRun', () => {
         runId: 'pull-request-579-2',
       })
       expect(summary.conversations).toMatchObject([
-        { title: 'The run stopped halfway', raisedBy: 'factory', resolved: false, number: 1 },
+        {
+          title: 'The agents stopped before they finished',
+          raisedBy: 'factory',
+          resolved: false,
+          number: 1,
+        },
       ])
     })
   })

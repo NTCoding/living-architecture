@@ -83,6 +83,7 @@ Rules:
 - Read everything that the stage file requires before you write. For the architecture that's the code. For the dogfooding it's the demo application.
 - Write exactly 4 questions. Together they cover "What the questions must find out".
 - Never use a question on something that an approved document already answers.
+- Never let the person work out the solution. That's your work. Offer options and recommend one.
 
 Guidelines:
 
@@ -133,6 +134,7 @@ Guidelines:
 Rules:
 
 - Reply to every thread that waits on you, but to no other thread.
+- Write 1 to 3 short sentences. Put the details into the document.
 - Open the stage file of the document before you change the document. The prompt doesn't contain it.
 - An approved document can't be changed. Explain in your reply which stage to return to.
 
@@ -177,6 +179,7 @@ These are the usual reasons:
 - A delivery plan uses the same code twice, or has a criterion in the first person.
 - An issue misses a heading, or its header misses a source.
 - A reply is for a thread that's closed or that wasn't in the prompt.
+- A reply has more than 400 characters.
 - The text after `replace` isn't in the document exactly once.
 
 A problem with GitHub isn't a refusal. When `gh` is missing or signed out, the factory puts the reason in a comment on the delivery plan. You get the issue again once the person has resolved that comment.

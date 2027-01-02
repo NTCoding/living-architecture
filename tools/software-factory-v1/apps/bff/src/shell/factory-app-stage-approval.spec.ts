@@ -18,7 +18,7 @@ const documentSchema = z.object({ revision: z.string(), markdown: z.string() })
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
 async function resolveEveryThread(running: FactoryFixture['running']): Promise<void> {
-  for (const threadId of ['T-01', 'T-02']) {
+  for (const threadId of ['T-01', 'T-02', 'T-04']) {
     await running.app.request(`/api/epics/${EPIC}/threads/${threadId}/resolve`, {
       method: 'POST',
       body: JSON.stringify({}),

@@ -5,8 +5,8 @@ describe('PersonReply', () => {
   it.each([
     [{ kind: 'approve' }, 'Approved.'],
     [{ kind: 'answer', answer: 'Bytes.' }, 'Bytes.'],
-    [{ kind: 'continue' }, 'Carry on.'],
-    [{ kind: 'skip' }, 'Go on without it.'],
+    [{ kind: 'continue' }, 'Continue.'],
+    [{ kind: 'skip' }, 'Skip this.'],
   ])('reads %j as the message "%s"', (reply, message) => {
     expect(PersonReply.parse(reply).message()).toBe(message)
   })

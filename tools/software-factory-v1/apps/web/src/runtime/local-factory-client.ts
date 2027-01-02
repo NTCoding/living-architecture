@@ -94,16 +94,14 @@ export interface LocalFactoryClientOptions {
 
 class DemoWithoutRunsError extends Error {
   constructor() {
-    super('The demo in the browser builds nothing. Start the factory on your computer to build.')
+    super('This demo can’t implement tickets. Run the factory on your computer to do that.')
     this.name = 'DemoWithoutRunsError'
   }
 }
 
 class DemoWithoutPullRequestsError extends Error {
   constructor() {
-    super(
-      'The demo in the browser opens no pull requests. Start the factory on your computer to open one.',
-    )
+    super('This demo can’t open pull requests. Run the factory on your computer to do that.')
     this.name = 'DemoWithoutPullRequestsError'
   }
 }

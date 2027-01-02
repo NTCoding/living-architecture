@@ -10,6 +10,7 @@ import {
   type PlanningDocumentType,
   type PlanningStageQuestions,
 } from '@software-factory/planning-published-language'
+import { canonicalCommentThreads } from './canonical-comment-threads'
 import { canonicalDocumentsOfEpicsInPlanning } from './canonical-documents-of-epics-in-planning'
 import { canonicalDocumentsOfPlannedEpics } from './canonical-documents-of-planned-epics'
 import { canonicalDocumentsOfShippedEpics } from './canonical-documents-of-shipped-epics'
@@ -59,7 +60,7 @@ function documentsOf(
     PLANNING_DOCUMENT_TYPES.flatMap((docType) => {
       const markdown = markdownByEpic[epic.slug]?.[docType]
       if (markdown === undefined) return []
-      const status = epic.stage === 'planning-complete' ? 'approved' : 'draft'
+      const status = docType === epic.stage ? 'draft' : 'approved'
       return [buildDoc(epic.slug, docType, markdown, status, epic.updatedAt)]
     }),
   )
@@ -72,12 +73,10 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       slug: 'software-factory-ux',
       code: 'EP-15',
       title: 'Software Factory UX',
-      summary:
-        'Collaborative PRD workspace, inline agent threads, and Mastra execution visibility.',
+      summary: 'One place for the documents, the tickets and the agents of every epic.',
       stage: 'prd',
       archiveState: 'active',
-      githubMilestone: 'software-factory-ux',
-      githubIssueNumbers: [501, 502, 503, 504],
+      githubIssueNumbers: [],
       updatedAt: '2026-11-28T10:15:00.000Z',
     },
     {
@@ -174,60 +173,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
     ...canonicalDocumentsOfShippedEpics(),
   })
 
-  const threads: readonly CommentThreadSnapshot[] = [
-    {
-      id: 'T-01',
-      epicSlug: 'software-factory-ux',
-      docType: 'prd',
-      anchor: {
-        quote: 'refractive frosted glass panels and connected flow-node topology',
-        prefix: 'paired with ',
-        suffix: '.',
-        headingPath: '2. Product Decision',
-      },
-      anchorState: 'attached',
-      status: 'open',
-      messages: [
-        {
-          id: 'm-01',
-          author: 'human',
-          body: 'Navy Command Frame + X-Axis Ruler over the Living CAD glass is the exact direction.',
-          createdAt: '2026-11-28T10:05:00.000Z',
-        },
-        {
-          id: 'm-02',
-          author: 'agent',
-          body: 'Finalised all core screens in this spec so technical architecture can start cleanly.',
-          createdAt: '2026-11-28T10:12:00.000Z',
-        },
-      ],
-      createdAt: '2026-11-28T10:05:00.000Z',
-      updatedAt: '2026-11-28T10:12:00.000Z',
-    },
-    {
-      id: 'T-02',
-      epicSlug: 'software-factory-ux',
-      docType: 'prd',
-      anchor: {
-        quote: 'amber pulsing badge in the left rail',
-        prefix: 'Show an ',
-        suffix: ' when runs stall.',
-        headingPath: '1. Overview > Signal Rules',
-      },
-      anchorState: 'detached',
-      status: 'open',
-      messages: [
-        {
-          id: 'm-03',
-          author: 'human',
-          body: 'Remove all continuous animations and move inbox into the top-right tray.',
-          createdAt: '2026-11-28T09:30:00.000Z',
-        },
-      ],
-      createdAt: '2026-11-28T09:30:00.000Z',
-      updatedAt: '2026-11-28T09:40:00.000Z',
-    },
-  ]
+  const threads = canonicalCommentThreads()
 
   const agentEdits: readonly AgentEditNoticeSnapshot[] = [
     {
@@ -236,7 +182,7 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
       docType: 'prd',
       kind: 'applied',
       summary:
-        'Locked in zero continuous animations, uniform 5px technical corners, top-right icon-only Inbox, and in-rail collapse controls for both rails.',
+        'I removed the emails from the requirements, and the inbox now has a limit of 10 seconds.',
       createdAt: '2026-11-28T10:13:00.000Z',
       acknowledged: false,
     },
@@ -251,13 +197,26 @@ export function createCanonicalPlanningFixtures(): PlanningFixtureSeed {
         {
           id: 'q-who',
           round: 1,
-          question: 'Who has the problem?',
+          question: 'Who runs into this problem most often?',
           answer: 'Maintainers who own a flow that starts in one repository and ends in another.',
           answeredAt: '2026-11-29T10:05:00.000Z',
         },
-        { id: 'q-what', round: 1, question: 'What is the problem?' },
-        { id: 'q-where', round: 1, question: 'Where and when does it happen?' },
-        { id: 'q-why', round: 1, question: 'Why does it matter?' },
+        {
+          id: 'q-what',
+          round: 1,
+          question:
+            'Which flow did you last fail to follow because it continued in another repository?',
+        },
+        {
+          id: 'q-where',
+          round: 1,
+          question: 'What do you do today when a graph ends at the border of a repository?',
+        },
+        {
+          id: 'q-why',
+          round: 1,
+          question: 'What went wrong because nobody saw the whole flow?',
+        },
       ],
     },
   ]

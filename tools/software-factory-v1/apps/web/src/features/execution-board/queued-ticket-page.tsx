@@ -16,35 +16,52 @@ import { useFactoryRuntime } from '../../runtime/factory-context'
 import { StartRunDialog } from './start-run-dialog'
 import { TicketHeader } from './ticket-header'
 import { listed } from './ticket-status'
-import { Facts } from './ticket-status-panel'
 import { TicketTimeline } from './ticket-timeline'
 import { runForTicket } from './ticket-to-build-card'
 import { plannedStops } from './timeline-stops'
 import { useQueuedTicket } from './use-queued-ticket'
 
-function BlockingTickets({
-  tickets,
-}: Readonly<{ readonly tickets: readonly BlockingTicket[] }>): ReactElement {
-  return (
-    <ul className="list-none space-y-1 p-0">
-      {tickets.map(({ issueNumber, title }) => (
-        <li key={title}>
-          {issueNumber === undefined ? (
-            title
-          ) : (
-            <Link
-              to={`/in-progress?issue=${String(issueNumber)}`}
-              className="text-[var(--cad-blue-ink)] underline underline-offset-2"
-            >
-              {title}
-            </Link>
-          )}
-        </li>
-      ))}
-    </ul>
+function BlockingTicketLink({
+  ticket: { issueNumber, title },
+}: Readonly<{ readonly ticket: BlockingTicket }>): ReactElement {
+  return issueNumber === undefined ? (
+    <>{title}</>
+  ) : (
+    <Link
+      to={`/in-progress?issue=${String(issueNumber)}`}
+      className="text-[var(--cad-blue-ink)] underline underline-offset-2"
+    >
+      #{String(issueNumber)} {title}
+    </Link>
   )
 }
 
+function BlockingTickets({
+  tickets,
+}: Readonly<{ readonly tickets: readonly BlockingTicket[] }>): ReactElement {
+  const [first, ...others] = tickets
+  if (first !== undefined && others.length === 0) {
+    return (
+      <p>
+        <BlockingTicketLink ticket={first} /> has to be finished first.
+      </p>
+    )
+  }
+  return (
+    <>
+      <p>These tickets have to be finished first:</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        {tickets.map((ticket) => (
+          <li key={ticket.title}>
+            <BlockingTicketLink ticket={ticket} />
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** Why the person may not want to start the ticket yet. It belongs right above the button. */
 function ReasonToWait({
   ticket,
 }: Readonly<{ readonly ticket: TicketToBuild }>): ReactElement | null {
@@ -52,13 +69,9 @@ function ReasonToWait({
     case 'ready':
       return null
     case 'blocked':
-      return (
-        <Facts
-          facts={[{ name: 'Blocked by', value: <BlockingTickets tickets={ticket.blockedBy} /> }]}
-        />
-      )
+      return <BlockingTickets tickets={ticket.blockedBy} />
     case 'taken':
-      return <Facts facts={[{ name: 'Taken by', value: listed(ticket.takenBy) }]} />
+      return <p>{`This ticket is already taken by ${listed(ticket.takenBy)}.`}</p>
   }
 }
 
@@ -73,7 +86,6 @@ function QueuedTicket({
   const [asking, setAsking] = useState(false)
   const [started, setStarted] = useState(false)
   const [notice, setNotice] = useState<string | undefined>(undefined)
-  const ready = ticket.readiness === 'ready'
   const { epicSlug } = ticket
 
   return (
@@ -89,12 +101,11 @@ function QueuedTicket({
         }
       />
       {notice === undefined ? null : (
-        <ErrorNotice severity="warning" title="The run started" message={notice} />
+        <ErrorNotice severity="warning" title="The agents have started" message={notice} />
       )}
       <GlassPanel elevated>
         <section aria-label="Status of the ticket">
           <h2 className="font-head text-[16px] font-bold text-[var(--cad-ink)]">Not started</h2>
-          <ReasonToWait ticket={ticket} />
           <div className="mt-4">
             <TicketTimeline stops={plannedStops()} />
           </div>
@@ -102,14 +113,19 @@ function QueuedTicket({
             {started ? (
               <WorkingIndicator label="The agents are starting" />
             ) : (
-              <Button
-                variant={ready ? 'primary' : 'secondary'}
-                onClick={() => {
-                  setAsking(true)
-                }}
-              >
-                {ready ? 'Implement this ticket' : 'Implement it anyway'}
-              </Button>
+              <>
+                <div className="mb-3 text-[13px] leading-5 text-[var(--cad-ink)] empty:hidden">
+                  <ReasonToWait ticket={ticket} />
+                </div>
+                <Button
+                  variant={ticket.readiness === 'ready' ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    setAsking(true)
+                  }}
+                >
+                  Implement this ticket
+                </Button>
+              </>
             )}
           </div>
         </section>
@@ -169,7 +185,7 @@ export function QueuedTicketPage(): ReactElement {
   ) : (
     <EmptyState
       title="Ticket not found"
-      description="This ticket is closed, or it is not in the queue. Look for it on the page In Progress."
+      description="It may be closed or already started. Look for it on the In Progress page."
     />
   )
 }

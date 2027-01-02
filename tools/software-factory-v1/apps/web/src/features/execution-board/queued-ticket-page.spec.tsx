@@ -87,7 +87,22 @@ describe('QueuedTicketPage', () => {
     expect(screen.queryByText('Epic')).not.toBeInTheDocument()
   })
 
-  it('links to the tickets that block it', async () => {
+  it('says which ticket has to be finished first', async () => {
+    openTicket({
+      readiness: 'blocked',
+      blockedBy: [{ title: 'Hash the source files', issueNumber: 511 }],
+    })
+
+    const blocking = await screen.findByRole('link', { name: '#511 Hash the source files' })
+
+    expect(blocking).toHaveAttribute('href', '/in-progress?issue=511')
+    expect(blocking.parentElement).toHaveTextContent(
+      '#511 Hash the source files has to be finished first.',
+    )
+    expect(screen.getByRole('button', { name: 'Implement this ticket' })).toBeInTheDocument()
+  })
+
+  it('lists all tickets that have to be finished first', async () => {
     openTicket({
       readiness: 'blocked',
       blockedBy: [
@@ -96,18 +111,21 @@ describe('QueuedTicketPage', () => {
       ],
     })
 
-    expect(await screen.findByRole('link', { name: 'Hash the source files' })).toHaveAttribute(
-      'href',
-      '/in-progress?issue=511',
-    )
-    expect(screen.getByText('A deliverable without a ticket')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Implement it anyway' })).toBeInTheDocument()
+    const list = (await screen.findByText('These tickets have to be finished first:'))
+      .nextElementSibling
+
+    expect([...(list?.children ?? [])].map((item) => item.textContent)).toStrictEqual([
+      '#511 Hash the source files',
+      'A deliverable without a ticket',
+    ])
   })
 
   it('shows who already works on it', async () => {
     openTicket({ readiness: 'taken', takenBy: ['octocat', 'PR #431'] })
 
-    expect(await screen.findByText('octocat and PR #431')).toBeInTheDocument()
+    expect(
+      await screen.findByText('This ticket is already taken by octocat and PR #431.'),
+    ).toBeInTheDocument()
   })
 
   it('shows that the agents start after a click on Implement', async () => {

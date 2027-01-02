@@ -7,6 +7,11 @@ import { LocalFactoryClient } from '../../runtime/local-factory-client'
 import { StartRunDialog, type StartRunDialogProps } from './start-run-dialog'
 
 const TICKET = { work: 'build-issue', number: 511, title: 'Store the file hashes' } as const
+const REVIEW_COMMENTS = {
+  work: 'address-feedback',
+  number: 609,
+  title: 'Store the file hashes',
+} as const
 const SETTINGS = {
   model: 'opencode-go/kimi-k3',
   observerModel: 'openai/gpt-6-luna',
@@ -101,30 +106,81 @@ describe('StartRunDialog', () => {
     expect(screen.getByRole('button', { name: 'Implement' })).toBeDisabled()
   })
 
+  it('says what the agent does with the review comments before anything else', async () => {
+    const user = userEvent.setup()
+    const { startRun } = renderDialog({ run: REVIEW_COMMENTS })
+    const dialog = screen.getByRole('dialog', {
+      name: 'Fix the review comments on pull request #609',
+    })
+
+    expect(dialog).toHaveTextContent(/An agent reads every open comment on the pull request/u)
+    expect(
+      within(dialog).getByRole('checkbox', { name: 'Before the agent changes the code' }),
+    ).toBeChecked()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fix the comments' }))
+
+    expect(startRun).toHaveBeenCalledWith({
+      work: 'address-feedback',
+      number: 609,
+      settings: SETTINGS,
+      approvals: { plan: true, fixes: true },
+    })
+  })
+
+  it('hides the models of a fix until the person opens them', async () => {
+    const user = userEvent.setup()
+    renderDialog({ run: REVIEW_COMMENTS })
+
+    expect(screen.queryByRole('button', { name: 'Model kimi-k3' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Model settings' }))
+
+    expect(screen.getByRole('button', { name: 'Model kimi-k3' })).toBeInTheDocument()
+  })
+
+  it('shows the models of a fix right away when nobody chose one before', () => {
+    renderDialog({ run: REVIEW_COMMENTS, settings: undefined })
+
+    expect(screen.getByRole('button', { name: 'Model Choose a model' })).toBeInTheDocument()
+  })
+
   it.each([
     {
-      work: 'address-feedback' as const,
-      heading: 'Address the comments on pull request #511',
-      approvals: ['When the replies are written, before the fixes'],
+      failedTry: { folder: '.factory/worktrees/issue-511', pullRequest: 540 },
+      sentences: [
+        'The agents start from the beginning, on a new branch.',
+        'The work of the failed attempt stays on this computer, in .factory/worktrees/issue-511.',
+        'Pull request #540 stays open until you close it.',
+      ],
     },
     {
-      work: 'review-pull-request' as const,
-      heading: 'Review pull request #511',
-      approvals: [],
+      failedTry: { folder: undefined, pullRequest: undefined },
+      sentences: ['The agents start from the beginning, on a new branch.'],
     },
-  ])('has the heading "$heading"', ({ work, heading, approvals }) => {
-    renderDialog({ run: { ...TICKET, work } })
+  ])('says what happens to the work of $failedTry', ({ failedTry, sentences }) => {
+    renderDialog({ run: { ...TICKET, failedTry } })
 
-    expect(screen.getByRole('dialog', { name: heading })).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', {
+      name: 'Restart the implementation of issue #511',
+    })
     expect(
-      screen.queryAllByRole('checkbox').map((box) => box.parentElement?.textContent),
-    ).toStrictEqual(approvals)
+      within(dialog)
+        .getAllByText(/^(?:The agents start|The work of|Pull request #)/u)
+        .map((sentence) => sentence.textContent),
+    ).toStrictEqual(sentences)
+    expect(within(dialog).getByRole('button', { name: 'Restart implementation' })).toBeEnabled()
   })
 
   it('shows why the ticket is not ready', () => {
-    renderDialog({ run: { ...TICKET, warning: 'It is blocked by #510.' } })
+    renderDialog({
+      run: {
+        ...TICKET,
+        warning: { title: 'This ticket is blocked', message: '#510 has to be finished first.' },
+      },
+    })
 
-    expect(screen.getByText('It is blocked by #510.')).toBeInTheDocument()
+    expect(screen.getByText('#510 has to be finished first.')).toBeInTheDocument()
   })
 
   it('links to the epic while its plan is not on the main branch', async () => {

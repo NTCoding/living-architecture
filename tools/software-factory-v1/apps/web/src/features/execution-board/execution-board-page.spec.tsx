@@ -24,6 +24,7 @@ const RUN: ExecutionRunSummary = {
   boardColumn: 'implementing',
   totalDurationSeconds: 872,
   conversations: [],
+  reviewFindings: [],
   steps: [],
   verdicts: [],
   updatedAt: '2026-11-29T09:00:00.000Z',
@@ -337,7 +338,7 @@ describe('ExecutionBoardPage', () => {
     expect(await screen.findByRole('region', { name: 'AI Review' })).toBeInTheDocument()
   })
 
-  it('shows the runs with a notice when GitHub gives no answer', async () => {
+  it('shows the runs with a notice when Can’t connect to GitHub', async () => {
     const client = clientWith(RUN)
     const board = await client.getExecutionBoard()
     vi.spyOn(client, 'getExecutionBoard').mockResolvedValueOnce({
@@ -348,7 +349,7 @@ describe('ExecutionBoardPage', () => {
 
     openBoard(client)
 
-    expect(await screen.findByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(await screen.findByText('Can’t connect to GitHub')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'AI Review' })).toBeInTheDocument()
   })
 
@@ -360,12 +361,12 @@ describe('ExecutionBoardPage', () => {
       issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',
     })
     openBoard(client)
-    await screen.findByText('GitHub gives no answer')
+    await screen.findByText('Can’t connect to GitHub')
 
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     await waitFor(() => {
-      expect(screen.queryByText('GitHub gives no answer')).not.toBeInTheDocument()
+      expect(screen.queryByText('Can’t connect to GitHub')).not.toBeInTheDocument()
     })
   })
 
@@ -376,6 +377,6 @@ describe('ExecutionBoardPage', () => {
 
     openBoard(client)
 
-    expect(await screen.findByText('No tickets to build')).toBeInTheDocument()
+    expect(await screen.findByText('No tickets')).toBeInTheDocument()
   })
 })

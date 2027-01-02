@@ -126,7 +126,7 @@ function ConversationDetails({
           <WorkingIndicator
             label={
               sender.sent?.isDecision === true
-                ? 'The run carries on'
+                ? 'The agents are continuing'
                 : 'The agent is reading your message'
             }
           />
@@ -216,7 +216,7 @@ export function AgentConversations({ run }: Readonly<AgentConversationsProps>): 
       }
     >
       {run.conversations.length === 0 ? (
-        <p className="text-[13px] text-[var(--cad-ink-2)]">No agent has asked you anything.</p>
+        <p className="text-[13px] text-[var(--cad-ink-2)]">No conversations yet.</p>
       ) : (
         <ul className="list-none p-0">
           {run.conversations.map((conversation, position) => (

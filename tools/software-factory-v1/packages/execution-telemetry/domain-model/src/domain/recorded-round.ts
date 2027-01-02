@@ -1,5 +1,6 @@
 import {
   REVIEWER_NAMES,
+  type ReviewFinding,
   type ReviewerVerdict,
   type StepTiming,
 } from '@software-factory/execution-telemetry-published-language'
@@ -26,13 +27,15 @@ type RoundStart = 'ai-review' | 'github-checks' | 'comments'
 
 type Stop = Omit<StepTiming, 'status'>
 
+type RecordedFinding = Omit<ReviewFinding, 'foundIn'>
+
 interface RoundRecording {
   readonly startsWith: RoundStart
   /** In the order in which they started. */
   readonly steps: readonly RecordedWorkflowStep[]
   readonly reviews: readonly RecordedReview[]
-  /** How many problems the round found, or undefined until it looked everywhere. */
-  readonly findings: number | undefined
+  /** The problems that the round found, or undefined until it looked everywhere. */
+  readonly findings: readonly RecordedFinding[] | undefined
   /** How many checks on GitHub failed, or undefined until they are done. */
   readonly failedChecks: number | undefined
   /** How many problems the agents solved, or undefined until they are done. */
@@ -78,7 +81,8 @@ export class RecordedRound {
 
   /** The stops on the timeline. A round that found nothing has nothing to fix. */
   stops(reviewNumber: number): readonly Stop[] {
-    const { startsWith, steps, findings, failedChecks, fixed } = this.recording
+    const { startsWith, steps, failedChecks, fixed } = this.recording
+    const findings = this.recording.findings?.length
     if (steps.length === 0) {
       return []
     }
@@ -87,7 +91,7 @@ export class RecordedRound {
     const found = startsWith === 'github-checks' ? failedChecks : findings
     const look: Stop = {
       step: startsWith === 'github-checks' ? 'github-checks' : 'ai-review',
-      label: startsWith === 'github-checks' ? 'GitHub checks' : `AI review ${String(reviewNumber)}`,
+      label: this.label(reviewNumber),
       durationSeconds: secondsOf(steps.filter((step) => !step.isOneOf(FIX_STEPS))),
       ...(found === undefined ? {} : { findings: found }),
     }
@@ -101,6 +105,22 @@ export class RecordedRound {
       ...(startsWith === 'comments' ? [] : [look]),
       ...(findings === 0 || fixSteps.length === 0 ? [] : [fix]),
     ]
+  }
+
+  reviewFindings(reviewNumber: number): readonly ReviewFinding[] {
+    const foundIn = this.label(reviewNumber)
+    return (this.recording.findings ?? []).map((finding) => ({ foundIn, ...finding }))
+  }
+
+  private label(reviewNumber: number): string {
+    switch (this.recording.startsWith) {
+      case 'ai-review':
+        return `AI review ${String(reviewNumber)}`
+      case 'github-checks':
+        return 'GitHub checks'
+      case 'comments':
+        return 'Review comments'
+    }
   }
 
   verdicts(): readonly ReviewerVerdict[] {

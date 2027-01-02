@@ -147,7 +147,7 @@ describe('EpicsBoardPage', () => {
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
   })
 
-  it('shows the epics with a notice when GitHub gives no answer', async () => {
+  it('shows the epics with a notice when Can’t connect to GitHub', async () => {
     const client = new LocalFactoryClient({ storage: createMemoryStorage() })
     const board = await client.getAllEpicsBoard()
     vi.spyOn(client, 'getAllEpicsBoard').mockResolvedValue({
@@ -158,7 +158,7 @@ describe('EpicsBoardPage', () => {
     render(<FactoryApp client={client} initialEntries={['/']} />)
 
     expect(await screen.findByText('Software Factory UX')).toBeInTheDocument()
-    expect(screen.getByText('GitHub gives no answer')).toBeInTheDocument()
+    expect(screen.getByText('Can’t connect to GitHub')).toBeInTheDocument()
     expect(screen.queryByText(/ merged$/)).not.toBeInTheDocument()
   })
 })

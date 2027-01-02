@@ -36,7 +36,7 @@ describe('TechnicalDetails', () => {
     renderDetails()
 
     expect(screen.getByText('Model: demo/model')).toBeInTheDocument()
-    expect(await screen.findByText('No agent said anything yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No messages yet.')).toBeInTheDocument()
   })
 
   it('shows what the agents said, the newest first', async () => {
@@ -112,8 +112,8 @@ describe('TechnicalDetails', () => {
   })
 
   it.each([
-    { tab: 'Tool Calls', caption: 'No agent used a tool yet.' },
-    { tab: 'Spans & Tokens', caption: 'No agent finished any work yet.' },
+    { tab: 'Tool Calls', caption: 'No tool calls yet.' },
+    { tab: 'Spans & Tokens', caption: 'Nothing recorded yet.' },
   ])('says "$caption" on the tab $tab of a new run', async ({ tab, caption }) => {
     const user = userEvent.setup()
     renderDetails()

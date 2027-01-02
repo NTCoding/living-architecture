@@ -68,6 +68,6 @@ function wayTo(reply: WaitView['replies'][number], resume: string): string {
     case 'continue':
       return `  Continue:             ${resume}`
     case 'skip':
-      return `  Go on without it:     ${resume} --skip`
+      return `  Skip this:            ${resume} --skip`
   }
 }

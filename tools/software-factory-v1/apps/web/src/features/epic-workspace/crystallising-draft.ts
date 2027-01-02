@@ -19,18 +19,18 @@ const SECTION_TITLE_LEVELS: readonly number[] = [2, 3]
 type DocumentPreparation = Exclude<PlanningPreparation, 'github-issues'>
 
 const PREPARING_SUB_LABELS: Readonly<Record<DocumentPreparation, string>> = {
-  questionnaire: 'Composing your questions',
-  'first-draft': 'Composing the first draft',
+  questionnaire: 'Writing your questions',
+  'first-draft': 'Writing the first draft',
 }
 
 const PREPARING_MESSAGES: Readonly<Record<DocumentPreparation, string>> = {
-  questionnaire: 'The agent is composing your questions.',
+  questionnaire: 'The agent is writing your questions.',
   'first-draft': 'The agent is writing the draft.',
 }
 
 const WAITING_WORK: Readonly<Record<DocumentPreparation, string>> = {
-  questionnaire: 'The agent writes your questions next.',
-  'first-draft': 'The agent writes the draft next.',
+  questionnaire: 'The agent will write your questions next.',
+  'first-draft': 'The agent will write the draft next.',
 }
 
 function sectionTitlesOf(markdown: string | undefined): readonly string[] {

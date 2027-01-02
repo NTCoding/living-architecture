@@ -31,7 +31,7 @@ export class ExecutionTelemetryLoader {
     }
   }
 
-  /** A run stays visible when its ticket is deleted or when GitHub gives no answer. */
+  /** A run stays visible when its ticket is deleted or when Can’t connect to GitHub. */
   private async loadReadableTickets(
     attribution: TelemetryAttributionSources,
     issueNumbers: readonly number[],

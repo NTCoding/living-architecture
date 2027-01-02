@@ -25,8 +25,6 @@ export const EVERYBODY_APPROVES = {
   'task-check': 'APPROVED',
 } as const
 
-/** @riviere-role main */
-export const FINDINGS = 2
 /**
  * The reviewers read first and decide afterwards.
  * @riviere-role main
@@ -45,6 +43,7 @@ export async function reviewRound(
     startedAt,
     reviewedAt: null,
     results: EVERYBODY_READS,
+    pullRequestUrl: round.pullRequestUrl,
   })
   await pause(options.stepMilliseconds)
   saveRound(options, { ...round, reviewedAt: new Date() })

@@ -71,7 +71,7 @@ describe('AgentConversations', () => {
 
     await user.click(screen.getByRole('button', { name: /^Agent conversations ?0 unresolved$/ }))
 
-    expect(screen.getByText('No agent has asked you anything.')).toBeInTheDocument()
+    expect(screen.getByText('No conversations yet.')).toBeInTheDocument()
   })
 
   it.each([
@@ -173,8 +173,8 @@ describe('AgentConversations', () => {
 
   it.each([
     { button: 'Approve', kind: 'approve' as const, words: 'Approved.' },
-    { button: 'Continue', kind: 'continue' as const, words: 'Carry on.' },
-    { button: 'Go on without it', kind: 'skip' as const, words: 'Go on without it.' },
+    { button: 'Continue', kind: 'continue' as const, words: 'Continue.' },
+    { button: 'Skip this', kind: 'skip' as const, words: 'Skip this.' },
   ])('sends the decision after a click on $button', async ({ button, kind, words }) => {
     const user = userEvent.setup()
     const { client } = renderConversations(stoppedRun([conversationWith({})], [kind, 'answer']))
@@ -184,7 +184,7 @@ describe('AgentConversations', () => {
     await user.click(screen.getByRole('button', { name: button }))
 
     expect(replyToRun).toHaveBeenCalledWith({ seen: SEEN, reply: { kind } })
-    expect(await screen.findByText('The run carries on')).toBeInTheDocument()
+    expect(await screen.findByText('The agents are continuing')).toBeInTheDocument()
     expect(screen.getByText(words)).toBeInTheDocument()
   })
 

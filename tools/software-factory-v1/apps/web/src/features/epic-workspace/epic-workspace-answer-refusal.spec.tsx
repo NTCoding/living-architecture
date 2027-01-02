@@ -12,15 +12,17 @@ class RefusedAnswersError extends Error {
   }
 }
 
-const ANSWER = 'Nothing says which epic is waiting.'
+const FIRST_QUESTION =
+  'Which flow did you last fail to follow because it continued in another repository?'
+const ANSWER = 'The order flow of the shop.'
 
 async function answerEveryOpenQuestion(user: UserEvent): Promise<void> {
+  await user.type(await screen.findByLabelText(FIRST_QUESTION), ANSWER)
   for (const question of [
-    'What is the problem?',
-    'Where and when does it happen?',
-    'Why does it matter?',
+    'What do you do today when a graph ends at the border of a repository?',
+    'What went wrong because nobody saw the whole flow?',
   ]) {
-    await user.type(await screen.findByLabelText(question), ANSWER)
+    await user.type(screen.getByLabelText(question), ANSWER)
   }
   await user.click(screen.getByRole('button', { name: 'Send the answers' }))
 }
@@ -52,6 +54,6 @@ describe('FactoryApp questionnaire answer refusal', () => {
     await answerEveryOpenQuestion(user)
     await screen.findByText("Planning question 'q-who' was not found.")
 
-    expect(screen.getByLabelText('What is the problem?')).toHaveValue(ANSWER)
+    expect(screen.getByLabelText(FIRST_QUESTION)).toHaveValue(ANSWER)
   })
 })

@@ -30,19 +30,19 @@ function problemDefinitionFollowUpBriefing(): StageFollowUpBriefing {
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [
       {
-        id: 'q-who',
+        id: 'q-what',
         round: OPENING_ROUND,
-        question: 'Who has this problem, and what do they do today instead?',
-        why: 'The answer decides whether the problem is real, and for whom.',
-        answer: 'The maintainer, and today they scroll every epic.',
+        question: 'What goes wrong today?',
+        why: 'The document starts with the problem.',
+        answer: 'I can’t see which epic waits on me.',
         answeredAt: '2026-11-29T09:00:00.000Z',
       },
       {
-        id: 'q-what',
+        id: 'q-who',
         round: OPENING_ROUND,
-        question: 'What exactly goes wrong, in the words of the person it happens to?',
-        why: 'The draft has to name the problem the way the person feels it.',
-        answer: 'Nothing says which epic is waiting, so I open every epic.',
+        question: 'Who is affected by the problem?',
+        why: 'So I know who the epic is for.',
+        answer: 'The maintainer.',
         answeredAt: '2026-11-29T09:01:00.000Z',
       },
     ],
@@ -61,20 +61,36 @@ function deliveryPlanningBriefing(): StageDraftBriefing {
     epicSummary: 'The board shows every epic at once.',
     answeredQuestions: [
       {
-        id: 'q-milestones',
+        id: 'q-first-result',
         round: OPENING_ROUND,
-        question: 'Which milestones end at a point you could show somebody?',
-        why: 'The delivery plan is a set of milestones with one outcome each.',
-        answer: 'Two milestones, the waiting state and the badge.',
+        question: 'Which result do you want to see first?',
+        why: 'It becomes the first milestone.',
+        answer: 'The list of epics that wait on me. I need it every morning.',
         answeredAt: '2026-11-29T09:00:00.000Z',
       },
       {
-        id: 'q-acceptance',
+        id: 'q-next-result',
         round: OPENING_ROUND,
-        question: 'What has to be true for a milestone to count as done?',
-        why: 'The draft writes that as the acceptance criteria of every deliverable.',
-        answer: 'The badge agrees with the list, for a week of mornings.',
+        question: 'Which result should come after the first one?',
+        why: 'It becomes the second milestone.',
+        answer: 'The number beside the inbox.',
         answeredAt: '2026-11-29T09:01:00.000Z',
+      },
+      {
+        id: 'q-last-result',
+        round: OPENING_ROUND,
+        question: 'Which part can we leave out if the work takes too long?',
+        why: 'The agents build it last.',
+        answer: 'The sound.',
+        answeredAt: '2026-11-29T09:02:00.000Z',
+      },
+      {
+        id: 'q-check',
+        round: OPENING_ROUND,
+        question: 'How do you usually check finished work?',
+        why: 'Every ticket describes how to check it.',
+        answer: 'I open the inbox and count the epics.',
+        answeredAt: '2026-11-29T09:03:00.000Z',
       },
     ],
   }
@@ -85,12 +101,12 @@ describe('scriptedStageWriting.openingQuestions', () => {
     const questions = await scriptedStageWriting().openingQuestions(problemDefinitionBriefing())
 
     expect(questions.map((question) => question.id)).toStrictEqual([
-      'q-who',
       'q-what',
+      'q-who',
       'q-when',
       'q-why',
     ])
-    expect(questions[0]?.question).toBe('Who has this problem, and what do they do today instead?')
+    expect(questions[0]?.question).toBe('What goes wrong today?')
   })
 
   it('puts every opening question in round 1', async () => {
@@ -113,10 +129,10 @@ describe('scriptedStageWriting.openingQuestions', () => {
     })
 
     expect(questions.map((question) => question.id)).toStrictEqual([
-      'q-milestones',
-      'q-acceptance',
-      'q-order',
-      'q-cut',
+      'q-first-result',
+      'q-next-result',
+      'q-last-result',
+      'q-check',
     ])
   })
 
@@ -137,8 +153,8 @@ describe('scriptedStageWriting.followUpQuestions', () => {
     )
 
     expect(questions.map((question) => question.id)).toStrictEqual([
-      'q-who-signs-off',
-      'q-what-worst',
+      'q-what-last-time',
+      'q-who-else',
     ])
   })
 
@@ -159,7 +175,7 @@ describe('scriptedStageWriting.followUpQuestions', () => {
     )
 
     expect(questions[0]?.question).toBe(
-      'You wrote “The maintainer, and today they scroll every epic”. Who signs off on a change that person asks for?',
+      'You wrote “I can’t see which epic waits on me”. What did you do the last time this happened?',
     )
   })
 
@@ -171,7 +187,7 @@ describe('scriptedStageWriting.followUpQuestions', () => {
       answeredQuestions: briefing.answeredQuestions.filter((question) => question.id === 'q-who'),
     })
 
-    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-signs-off'])
+    expect(questions.map((question) => question.id)).toStrictEqual(['q-who-else'])
   })
 
   it('returns no follow-up for a stage without scripted follow-ups', async () => {
@@ -185,20 +201,39 @@ describe('scriptedStageWriting.followUpQuestions', () => {
 })
 
 describe('scriptedStageWriting.stageDraft', () => {
-  it('writes one milestone heading per milestone in the answer', async () => {
+  it('writes a milestone for the first result and one for the next result', async () => {
     const plan = await scriptedStageWriting().stageDraft(deliveryPlanningBriefing())
 
     expect(plan.split('\n').filter((line) => line.startsWith('### '))).toStrictEqual([
-      '### M1: The waiting state',
-      '### M2: The badge',
+      '### M1: The list of epics that wait on me',
+      '### M2: The number beside the inbox',
     ])
   })
 
-  it('writes the answer about acceptance as the acceptance criteria of a deliverable', async () => {
+  it('writes the part that can be left out as the last deliverable', async () => {
     const plan = await scriptedStageWriting().stageDraft(deliveryPlanningBriefing())
 
-    expect(plan).toContain('#### D1.1: The badge agrees with the list')
-    expect(plan).toContain('  - The badge agrees with the list, for a week of mornings.')
+    expect(plan.split('\n').filter((line) => line.startsWith('#### '))).toStrictEqual([
+      '#### D1.1: The list of epics that wait on me',
+      '#### D2.1: The number beside the inbox',
+      '#### D2.2: The sound',
+    ])
+  })
+
+  it('writes the answer about the check as an acceptance criterion', async () => {
+    const plan = await scriptedStageWriting().stageDraft(deliveryPlanningBriefing())
+
+    expect(plan).toContain('- Acceptance criteria:\n  - I open the inbox and count the epics.')
+  })
+
+  it('makes each deliverable wait for the one before it', async () => {
+    const plan = await scriptedStageWriting().stageDraft(deliveryPlanningBriefing())
+
+    expect(plan.split('\n').filter((line) => /^ {2}- (None|D\d)/u.test(line))).toStrictEqual([
+      '  - None',
+      '  - D1.1, because it comes first',
+      '  - D2.1, because it comes first',
+    ])
   })
 
   it('writes a delivery plan without milestones when there are no answers', async () => {

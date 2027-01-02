@@ -21,7 +21,7 @@ const DECISIONS: readonly {
 }[] = [
   { reply: { kind: 'approve' }, label: 'Approve' },
   { reply: { kind: 'continue' }, label: 'Continue' },
-  { reply: { kind: 'skip' }, label: 'Go on without it' },
+  { reply: { kind: 'skip' }, label: 'Skip this' },
 ]
 
 /**
@@ -59,8 +59,8 @@ export function ConversationReply({
           value={text}
           placeholder={
             conversation.kind === 'approval'
-              ? 'Ask for changes, or ask the agent something first'
-              : 'Answer, or ask the agent something first'
+              ? 'Ask for changes or ask a question'
+              : 'Write your answer or ask a question'
           }
           onChange={(event) => {
             setText(event.target.value)

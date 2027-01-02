@@ -4,6 +4,7 @@ import { Button, EmptyState, ErrorNotice, GlassPanel } from '../../design-system
 import { AgentConversations } from './agent-conversations'
 import { CollapsedSection } from './collapsed-section'
 import { attentionOf } from './open-conversations'
+import { ReviewFindings } from './review-findings'
 import { TechnicalDetails } from './technical-details'
 import { TicketHeader } from './ticket-header'
 import { TicketStatusPanel } from './ticket-status-panel'
@@ -40,7 +41,7 @@ export function RunDetailsPage(): ReactElement {
     return (
       <EmptyState
         title="Ticket not found"
-        description="The factory has no work on this ticket. Look for it on the page In Progress."
+        description="No agents have worked on this ticket. Look for it on the In Progress page."
       />
     )
   }
@@ -56,6 +57,7 @@ export function RunDetailsPage(): ReactElement {
       />
       <TicketStatusPanel run={run} settings={settings} />
       <AgentConversations run={run} />
+      <ReviewFindings findings={run.reviewFindings} />
       <CollapsedSection title="Technical details">
         <TechnicalDetails run={run} />
       </CollapsedSection>

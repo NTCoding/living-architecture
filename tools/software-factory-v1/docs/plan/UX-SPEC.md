@@ -23,6 +23,7 @@ This visual identity replaces the legacy `docs/brand/` themes for the Software F
 - **No generic AI or Bootstrap tropes**: menus and cards never have an accent stripe on their left edge. Text labels never have a pastel background. Every corner has the same technical radius of `5px`.
 - **Bespoke Living Architecture identity**: Top-right brand lockup pairing the geometric connected-node CAD mark with the `Living Architecture` wordmark, directly beside the icon-only Inbox tray.
 - **A status is next to what it's about**: never at the other side of the page.
+- **Words that people use**: a button describes exactly what happens after a click. A message describes what the person has to know. Both use words that somebody would say out loud.
 
 ### Design tokens
 
@@ -75,11 +76,12 @@ The app is built for a single human director who works with AI agents. It doesn'
   - Hybrid rich-text / Markdown web editor (TipTap) backed by repository `.md` files. It has a comfortable Medium-grade reading measure (`680px`) and a `Rich | Source Markdown` toggle.
   - Notion-style inline comment threads anchored to highlighted text passages in the right margin, plus explicit visual callouts when the agent proposes or applies edits.
   - Detached threads (when quoted text was edited outside the UI) preserve and display their original quoted passage (`prefix + quote + suffix`) and original section heading (`§ headingPath`).
-- **`Milestone Tickets`**: Read-only list of GitHub issues grouped by `delivery.md` milestones (`M1`, `M2`, ...). A row shows whether the ticket is merged. It also shows the pull request and the active step of the run.
+- **`Milestone Tickets`**: Read-only list of GitHub issues grouped by `delivery.md` milestones (`M1`, `M2`, ...). A row shows whether the ticket is merged. It also shows the pull request and the active step of the run. An epic that's still being planned doesn't have tickets.
 - **`Planning is complete`**: a single panel at the end of the stages with these parts:
   - the way of the plan to the main branch
   - the number of finished tickets
-  - the buttons `Go to the tickets` and `Mark as shipped`
+  - the button `Go to the tickets`
+  - the button `Mark this epic as shipped`, as soon as every ticket is closed
 
 ### In Progress
 
@@ -87,6 +89,7 @@ The app is built for a single human director who works with AI agents. It doesn'
 - The header of a card has the number of the ticket and its epic. Its status is next to them, while its title is below.
 - The status of a queued ticket is `NEXT` or `READY` when it can start. Otherwise it's `BLOCKED` or `TAKEN`. A blocked ticket also shows what blocks it.
 - A click on a card opens the page of the ticket, also when nobody started the ticket yet.
+- An empty column has a dashed outline with a short text, so that nobody mistakes it for a card.
 
 ### The page of a ticket
 
@@ -99,18 +102,19 @@ The page has these parts, from top to bottom. Nothing else gets added.
    - `Your part`
 3. **Timeline**, in the same panel as the status. It has a stop for each step. Every AI review and every fix has its own stop with its result. A step that stopped shows that it requires attention.
 4. **Buttons**, in a single row under the timeline. A ticket in `Your review` has these buttons:
-   - `Open the pull request`
-   - `Address the comments`
-   - `Run the AI review again`
-   - `Implement the ticket again`
+   - `View pull request on GitHub`
+   - `Let the agents fix my review comments`
 5. **Agent conversations**: a collapsed section with the number of unresolved conversations next to its title.
-6. **Technical details**: a collapsed section that loads when the person opens it. It has these parts:
+6. **Review findings**: a collapsed section with everything that the AI reviews found. Each finding shows how it was fixed. It also links to the finding on GitHub.
+7. **Technical details**: a collapsed section that loads when the person opens it. It has these parts:
    - the model
    - the transcripts
    - the tool calls
    - the tokens
 
-A ticket that nobody started has the heading `Not started` and a timeline that describes what every step does. Its button is `Implement this ticket`, or `Implement it anyway` when another ticket blocks it.
+A ticket that nobody started has the heading `Not started` and a timeline that describes what every step does. Its button is `Implement this ticket`. When another ticket blocks it, a sentence above the button explains the reason.
+
+A ticket where the agents failed has the button `Restart implementation`. Its dialog describes what happens to the earlier work.
 
 ### Agent conversations
 

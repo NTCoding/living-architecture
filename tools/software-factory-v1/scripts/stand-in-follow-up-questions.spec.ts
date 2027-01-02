@@ -23,7 +23,7 @@ describe('followUpQuestions', () => {
         questions: [{ ...questionWith('A maintainer, and nobody else'), id: 'q-who' }],
       }).map((question) => question.question),
     ).toStrictEqual([
-      'You wrote “A maintainer, and nobody else”. Who signs off on a change that person asks for?',
+      'You wrote “A maintainer, and nobody else”. Does anybody else have extra work because of the problem?',
     ])
   })
 
@@ -34,7 +34,7 @@ describe('followUpQuestions', () => {
         questions: [{ ...questionWith(LONG_ANSWER), id: 'q-who' }],
       }).map((question) => question.question),
     ).toStrictEqual([
-      `You wrote “Every morning, and again after the agents have run overnight, I read every epic on the board to find the one…”. Who signs off on a change that person asks for?`,
+      `You wrote “Every morning, and again after the agents have run overnight, I read every epic on the board to find the one…”. Does anybody else have extra work because of the problem?`,
     ])
   })
 })

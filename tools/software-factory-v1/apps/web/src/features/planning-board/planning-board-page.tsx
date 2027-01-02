@@ -96,7 +96,7 @@ function renderPlanningContent(
               <span>{column.cards.length}</span>
             </div>
             {column.cards.length === 0 ? (
-              <EmptyState title="Empty" description="No epics in this stage." />
+              <EmptyState title="No epics in this stage" />
             ) : (
               column.cards.map((card) => {
                 const updatedDate = card.updatedAt.slice(0, 10)

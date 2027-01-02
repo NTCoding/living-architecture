@@ -1,5 +1,10 @@
 import { chromium, type Page } from 'playwright'
-import { FactoryE2eError, startFactoryServer, type FactoryServer } from './factory-server'
+import {
+  FactoryE2eError,
+  startFactoryServer,
+  type FactorySandboxOptions,
+  type FactoryServer,
+} from './factory-server'
 
 export interface FactoryPage {
   readonly factory: FactoryServer
@@ -10,8 +15,12 @@ export interface FactoryPage {
   readonly close: () => Promise<void>
 }
 
-export async function openFactoryPage(sandboxName: string, port: number): Promise<FactoryPage> {
-  const factory = await startFactoryServer(sandboxName, port)
+export async function openFactoryPage(
+  sandboxName: string,
+  port: number,
+  options: FactorySandboxOptions = {},
+): Promise<FactoryPage> {
+  const factory = await startFactoryServer(sandboxName, port, options)
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(30_000)
