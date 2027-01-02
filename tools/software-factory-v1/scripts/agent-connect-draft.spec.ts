@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
+import { changeEpic } from './__fixtures__/changed-epic'
 import type { AgentConnectPass } from './agent-connect'
 import {
   DRAFT_ANSWER_PROMPT_LINE,
@@ -23,6 +24,8 @@ import {
   type SeededEpic,
 } from './agent-connect-fixtures'
 
+const OLDER_PROMPT_LINE =
+  'Your answer is for an older prompt. Nothing was saved. This is the work as it is now. Read it, then correct your answer.'
 const DRAFT_WITHOUT_A_SECTION =
   '# A board nobody can read\n\nOne paragraph, and no section heading.\n'
 
@@ -41,6 +44,17 @@ async function answerWithTheDraft(markdown: string): Promise<AnsweredDraft> {
   const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
   writeDocument(answerPath, markdown)
   await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
+  return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
+}
+
+async function draftForAnEpicThatChanged(): Promise<AnsweredDraft> {
+  const seeded = await stageThatWaitsForItsDraft()
+  const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
+  await changeEpic(seeded, (record) => ({
+    ...record,
+    epic: { ...record.epic, summary: 'The wait is now an hour.' },
+  }))
+  writeDocument(answerPath, DRAFT_MARKDOWN)
   return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
 }
 
@@ -114,23 +128,41 @@ describe('runAgentConnect draft rounds', () => {
 
     const pass = await runInDirectory(seeded.artifactsDirectory)
 
-    expect(pass).toStrictEqual({
-      lines: [
-        `The answer in ${answerPath} is JSON, and a draft is the document itself as markdown: write the markdown into that file, with no JSON around it.`,
-      ],
-      exitCode: 1,
-    })
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toBe(
+      `The answer in ${answerPath} is JSON, and a draft is the document itself as markdown: write the markdown into that file, with no JSON around it.`,
+    )
   })
 
   it('exits 1 with the draft it refused, printed with its line breaks', async () => {
     const { pass } = await answerWithTheDraft(DRAFT_WITHOUT_A_SECTION)
 
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toBe(
+      `The draft the model wrote for ${STAGE_DIRECTORY} could not be read. Its reply was:\n\n${DRAFT_WITHOUT_A_SECTION}`,
+    )
+  })
+
+  it('refuses a draft when the person changed the epic while the agent was writing', async () => {
+    const { seeded, pass } = await draftForAnEpicThatChanged()
+
     expect(pass).toStrictEqual({
       lines: [
-        `The draft the model wrote for ${STAGE_DIRECTORY} could not be read. Its reply was:\n\n${DRAFT_WITHOUT_A_SECTION}`,
+        OLDER_PROMPT_LINE,
+        expect.stringContaining('The wait is now an hour.'),
+        documentAnswerFileLineIn(seeded.artifactsDirectory, EPIC_SLUG),
       ],
       exitCode: 1,
     })
+    expect(await producedDocumentOf(seeded)).toMatchObject({ status: 'missing' })
+  })
+
+  it('takes the draft once the agent has read the changed epic', async () => {
+    const { seeded } = await draftForAnEpicThatChanged()
+
+    await runInDirectory(seeded.artifactsDirectory)
+
+    expect(await producedDocumentOf(seeded)).toMatchObject({ status: 'draft' })
   })
 
   it('keeps the answer file of a draft that it refused', async () => {

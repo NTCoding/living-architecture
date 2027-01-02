@@ -7,6 +7,7 @@ import {
   STAGE_DIRECTORY,
   answerPathPrintedIn,
   makeTempDir,
+  printedPrompts,
   recordingPresence,
   removeTempDirectories,
   runInDirectory,
@@ -52,6 +53,7 @@ describe('agentConnectPassOf', () => {
       argv: ['--bogus'],
       environment: {},
       presence: recordingPresence(),
+      prompts: printedPrompts,
     })
 
     expect(pass).toStrictEqual({
@@ -62,7 +64,7 @@ describe('agentConnectPassOf', () => {
     })
   })
 
-  it('exits 1 with one sentence about an answer file that is not JSON', async () => {
+  it('exits 1 with a sentence about an answer file that is not JSON', async () => {
     const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
     const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
     writeFileSync(answerPath, '{"questions": [')
@@ -71,12 +73,13 @@ describe('agentConnectPassOf', () => {
       argv: ['--artifacts-dir', seeded.artifactsDirectory],
       environment: {},
       presence: recordingPresence(),
+      prompts: printedPrompts,
     })
 
-    expect(pass).toStrictEqual({
-      lines: [`The answer in ${answerPath} is not JSON, so nothing it answers can be written.`],
-      exitCode: 1,
-    })
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toBe(
+      `The answer in ${answerPath} is not JSON, so nothing it answers can be written.`,
+    )
   })
 
   it('throws the file system error when the planning directory is a file', async () => {
@@ -88,6 +91,7 @@ describe('agentConnectPassOf', () => {
         argv: ['--artifacts-dir', notADirectory],
         environment: {},
         presence: recordingPresence(),
+        prompts: printedPrompts,
       }),
     ).rejects.toThrow(/ENOTDIR|not a directory/u)
   })

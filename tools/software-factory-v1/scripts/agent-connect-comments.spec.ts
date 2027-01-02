@@ -6,6 +6,7 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { afterEach, describe, expect, it } from 'vitest'
+import { changeEpic } from './__fixtures__/changed-epic'
 import type { AgentConnectPass } from './agent-connect'
 import {
   answerFileLineOf,
@@ -260,5 +261,27 @@ describe('runAgentConnect comment rounds', () => {
       'agent',
     )
     expect(agentRequests).toStrictEqual([COMMENT_RAISED_SEED])
+  })
+
+  it('prints the prompt of a stage that began while the agent was writing a reply', async () => {
+    const seeded = await epicThatOnlyWaitsForAReply()
+    const first = await runInDirectory(seeded.artifactsDirectory)
+    await changeEpic(seeded, (record) => ({
+      ...record,
+      questions: [],
+      agentRequests: [...record.agentRequests, { job: 'stage-moved', stage: 'problem-definition' }],
+      documents: record.documents.map((document) => ({ ...document, status: 'missing' })),
+    }))
+    writeAnswer(answerPathPrintedIn(first.lines), {
+      readUntil: PERSON_WROTE.createdAt,
+      reviewed: [],
+      replies: [{ threadId: THREAD_ID, body: 'Changed.' }],
+    })
+
+    const second = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(second.exitCode).toBe(1)
+    expect(second.lines[0]).toContain('Your answer is for an older prompt.')
+    expect(second.lines[1]).toContain(OPENING_QUESTIONS_PROMPT_LINE)
   })
 })

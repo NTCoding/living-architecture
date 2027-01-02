@@ -16,12 +16,9 @@ import {
   type EpicWorkspaceQueryModel,
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
+import { AgentAnswerIsOutdated } from './agent-answer'
 import { agentOptionsOf, type AgentOptions } from './agent-options'
-import {
-  CommentAnswerIsOutdated,
-  writeCommentReplies,
-  type CommentRoundCommands,
-} from './comment-replies'
+import { writeCommentReplies, type CommentRoundCommands } from './comment-replies'
 import { commentWorkPromptOf, pendingCommentWorkOf } from './comment-work'
 import { agentPresenceBeaconIn } from './agent-presence-beacon'
 import { gitHubCliOf } from './issue-tracker-cli'
@@ -142,7 +139,8 @@ async function nextMoveFor(
  * One pass of the mock agent. The sandbox has no agent of its own, so this stands in for it the
  * way the fixture issue tracker stands in for GitHub: it asks the stage's opening round as the
  * stage opens, follows it up with a round read from your answers, and then writes the draft and the
- * one comment it had to make. At task creation it opens the GitHub issues, one in each pass.
+ * one comment it had to make. At task creation it opens the GitHub issues, one in each pass. When an
+ * epic fails, the pass still waits for the others, so that no epic is worked on twice at once.
  */
 export async function runMockAgentOnce(input: {
   readonly artifactsDirectory: string
@@ -172,7 +170,9 @@ export async function runMockAgentOnce(input: {
   const activeEpics = await new ListEpics(new EpicListLoader(storage)).execute({
     archiveState: 'active',
   })
-  const moves = await Promise.all(activeEpics.epics.map((epic) => nextMoveFor(epic.slug, deps)))
+  const passes = activeEpics.epics.map((epic) => nextMoveFor(epic.slug, deps))
+  await Promise.allSettled(passes)
+  const moves = await Promise.all(passes)
   return moves.filter((move): move is string => move !== undefined)
 }
 
@@ -183,7 +183,7 @@ export async function runMockAgentOnce(input: {
  */
 export function pauseAfterFailure(error: unknown): number {
   const changedMeanwhile = [
-    CommentAnswerIsOutdated,
+    AgentAnswerIsOutdated,
     DocumentRevisionConflictError,
     EpicRevisionConflictError,
   ].some((change) => error instanceof change)

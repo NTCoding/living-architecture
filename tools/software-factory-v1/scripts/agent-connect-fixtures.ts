@@ -26,6 +26,7 @@ import {
   type AgentConnectWait,
 } from './agent-connect'
 import type { AgentPresenceBeacon } from './agent-presence-beacon'
+import type { PrintedPrompts } from './printed-prompts'
 
 export const EPIC_SLUG = 'agent-connect-check'
 export const WAITING_EPIC_SLUG = 'agent-connect-next'
@@ -114,8 +115,20 @@ export function recordingPresence(): RecordingPresence {
   }
 }
 
-export function runBridge(input: Omit<AgentConnectInput, 'presence'>): Promise<AgentConnectPass> {
-  return runAgentConnect({ ...input, presence: recordingPresence() })
+const PRINTED_PROMPTS = new Map<string, string>()
+
+/** The prompts that the runs of one spec have printed. */
+export const printedPrompts: PrintedPrompts = {
+  remember: (answerPath, prompt) => {
+    PRINTED_PROMPTS.set(answerPath, prompt)
+  },
+  isNewest: (answerPath, prompt) => PRINTED_PROMPTS.get(answerPath) === prompt,
+}
+
+export function runBridge(
+  input: Omit<AgentConnectInput, 'presence' | 'prompts'>,
+): Promise<AgentConnectPass> {
+  return runAgentConnect({ ...input, presence: recordingPresence(), prompts: printedPrompts })
 }
 
 export function runInDirectory(artifactsDirectory: string): Promise<AgentConnectPass> {

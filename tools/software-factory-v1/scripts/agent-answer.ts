@@ -14,6 +14,20 @@ export class UnreadableAgentAnswer extends Error {
 }
 
 /**
+ * The answer is about an earlier version of the work. The agent reads the work as it is now before it
+ * answers again, because an answer that ignores the newest change looks like the person wasn't heard.
+ * @riviere-role cli-error
+ */
+export class AgentAnswerIsOutdated extends Error {
+  constructor(reason: string) {
+    super(
+      `${reason} Nothing was saved. This is the work as it is now. Read it, then correct your answer.`,
+    )
+    this.name = 'AgentAnswerIsOutdated'
+  }
+}
+
+/**
  * A draft is the document a person reads, so it is answered as the markdown of the markdown file the
  * prompt named. A file of JSON holds no document, and the refusal names the file, because the agent
  * has answered in the shape the questions take and has to write the prose into that file.

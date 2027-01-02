@@ -83,23 +83,9 @@ export function workPromptOf(work: AgentWork): string {
   }
 }
 
-/**
- * What the agent is asked to do next: the prompt of the work that waits, and the file its answer goes
- * in. Nothing waiting is nothing to say.
- * @riviere-role main
- */
-export function promptLinesOf(
-  works: readonly AgentWork[],
-  artifactsDirectory: string,
-): readonly string[] {
-  const firstWork = works.at(0)
-  if (firstWork === undefined) {
-    return []
-  }
-  return [
-    workPromptOf(firstWork),
-    `${ANSWER_FILE_PREFIX}${answerPathOf(firstWork, artifactsDirectory)}`,
-  ]
+/** @riviere-role main */
+export function answerFileLineOf(answerPath: string): string {
+  return `${ANSWER_FILE_PREFIX}${answerPath}`
 }
 
 async function worksOfEpic(input: {

@@ -13,6 +13,7 @@ import type {
   AnswerCommentRound,
   AnswerCommentRoundInput,
 } from '@software-factory/planning-use-cases'
+import { AgentAnswerIsOutdated } from './agent-answer'
 import { isLater, openThreadsOf, waitsOnAgent, type CommentWorkPending } from './comment-work'
 
 /**
@@ -61,20 +62,6 @@ export class CommentThreadNotInPrompt extends Error {
 }
 
 /**
- * The answer is about an earlier version of the work. The agent reads the work as it is now before it
- * answers again, because a reply that ignores the newest message looks like the person wasn't heard.
- * @riviere-role cli-error
- */
-export class CommentAnswerIsOutdated extends Error {
-  constructor(reason: string) {
-    super(
-      `${reason} Nothing was saved. This is the work as it is now. Read it and write the whole answer again.`,
-    )
-    this.name = 'CommentAnswerIsOutdated'
-  }
-}
-
-/**
  * The words a comment of the agent is about aren't in the changed document once, so nobody can tell
  * where the comment belongs.
  * @riviere-role cli-error
@@ -108,7 +95,7 @@ export class CommentMessageTooLong extends Error {
  */
 export function isCommentReplyRefusal(error: unknown): error is Error {
   return [
-    CommentAnswerIsOutdated,
+    AgentAnswerIsOutdated,
     CommentMessageTooLong,
     CommentPassageNotFound,
     CommentRepliesAreEmpty,
@@ -219,13 +206,15 @@ function requireCurrentAnswer(
   { replies, readUntil }: CommentRoundAnswer,
 ): void {
   if (Number.isNaN(Date.parse(readUntil)) || isLater(readUntil, pending.readUntil)) {
-    throw new CommentAnswerIsOutdated('The answer needs the "readUntil" of the prompt.')
+    throw new UnreadableCommentReplies([
+      '"readUntil" isn’t the one from the prompt. Copy it from there.',
+    ])
   }
   const changed = pending.threads
     .filter(({ id }) => replies.some(({ threadId }) => threadId === id))
     .filter((thread) => hasNewMessage(thread, readUntil))
   if (changed.length > 0) {
-    throw new CommentAnswerIsOutdated(
+    throw new AgentAnswerIsOutdated(
       `The person wrote again in ${changed.map(({ id }) => id).join(' and ')} while you were writing.`,
     )
   }

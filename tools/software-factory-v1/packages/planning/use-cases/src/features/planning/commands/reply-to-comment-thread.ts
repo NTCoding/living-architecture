@@ -19,20 +19,28 @@ export interface ReplyToCommentThreadResult {
   readonly thread: CommentThreadSnapshot
 }
 
-/** @riviere-role command-use-case */
+/**
+ * Adds a message to a thread. A message of the person always needs a reply, so it opens a resolved
+ * thread again.
+ * @riviere-role command-use-case
+ */
 export class ReplyToCommentThread {
   constructor(private readonly epics: EpicRepository) {}
 
   async execute(input: ReplyToCommentThreadInput): Promise<ReplyToCommentThreadResult> {
     const epic = await this.epics.loadBySlug(input.epicSlug)
     const nowIso = input.nowIso ?? new Date().toISOString()
-    const thread = epic.replyToCommentThread({
+    const replied = epic.replyToCommentThread({
       threadId: input.threadId,
       author: input.author,
       body: input.body,
       ...(input.messageId === undefined ? {} : { messageId: input.messageId }),
       nowIso,
     })
+    const thread =
+      replied.status === 'resolved'
+        ? epic.reopenCommentThread({ threadId: input.threadId, nowIso })
+        : replied
     if (input.author === 'human') {
       epic.requestAgentWork({ job: 'comment-raised', stage: epic.toSnapshot().stage })
     }

@@ -6,7 +6,7 @@ import {
   ReplyToCommentThread,
   ResolveCommentThread,
 } from '@software-factory/planning-use-cases'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   EPIC_SLUG,
   ISSUE_SEEDING_DELIVERY_WITH_ISSUES,
@@ -16,8 +16,10 @@ import {
   seedTaskCreationEpic,
   type SeededTaskCreationEpic,
 } from './__fixtures__/task-creation-epic'
-import { CommentAnswerIsOutdated } from './comment-replies'
-import { pauseAfterFailure } from './mock-agent'
+import { AgentAnswerIsOutdated } from './agent-answer'
+import { seedEpic, seedEpicIn, WAITING_EPIC_SEED } from './agent-connect-fixtures'
+import { gitHubCliOf } from './issue-tracker-cli'
+import { pauseAfterFailure, runMockAgentOnce } from './mock-agent'
 import { scriptedStageWriting } from './scripted-stage-writing'
 import type { StageWriting } from './stage-writing'
 
@@ -159,7 +161,7 @@ describe('runMockAgentOnce for an epic with a comment', () => {
     )
 
     await expect(runTheAgentAt(seeded, FIRST_PASS, interrupted)).rejects.toThrow(
-      CommentAnswerIsOutdated,
+      AgentAnswerIsOutdated,
     )
 
     const { threads } = await loadWorkspace(seeded.storage)
@@ -191,11 +193,38 @@ describe('runMockAgentOnce for an epic with a comment', () => {
   })
 })
 
+describe('runMockAgentOnce when one of two epics fails', () => {
+  it('still finishes the other epic before it reports the failure', async () => {
+    const seeded = await seedEpic({ questions: [], job: 'stage-moved' })
+    await seedEpicIn(seeded.artifactsDirectory, WAITING_EPIC_SEED)
+    const scripted = scriptedStageWriting()
+    const openingQuestions = vi
+      .fn<StageWriting['openingQuestions']>()
+      .mockRejectedValueOnce(new RangeError('The assistant stopped.'))
+      .mockImplementationOnce(async (briefing) => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return scripted.openingQuestions(briefing)
+      })
+
+    await expect(
+      runMockAgentOnce({
+        artifactsDirectory: seeded.artifactsDirectory,
+        gitHub: gitHubCliOf(undefined),
+        nowIso: FIRST_PASS,
+        stageWriting: { ...scripted, openingQuestions },
+      }),
+    ).rejects.toThrow('The assistant stopped.')
+
+    const records = await seeded.storage.listEpicRecords()
+    expect(records.filter(({ questions }) => questions.length > 0)).toHaveLength(1)
+  })
+})
+
 describe('pauseAfterFailure', () => {
   it.each([
     { error: new EpicRevisionConflictError('one', 'two') },
     { error: new DocumentRevisionConflictError('one', 'two') },
-    { error: new CommentAnswerIsOutdated('The person wrote again.') },
+    { error: new AgentAnswerIsOutdated('The person wrote again.') },
   ])('tries again at once after $error.name', ({ error }) => {
     expect(pauseAfterFailure(error)).toBeLessThan(1000)
   })

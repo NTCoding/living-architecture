@@ -5,6 +5,7 @@ import {
   EpicRepository,
   InMemoryPlanningStorageClient,
   ReplyToCommentThread,
+  ResolveCommentThread,
 } from '../../../index'
 
 async function setupThread() {
@@ -73,5 +74,20 @@ describe('ReplyToCommentThread', () => {
 
     expect(replied.thread.messages).toHaveLength(2)
     expect(replied.thread.messages.at(1)?.createdAt).toMatch(/Z$/)
+  })
+
+  it('opens a resolved thread again when the person writes in it', async () => {
+    const { epics, epicSlug } = await setupThread()
+    await new ResolveCommentThread(epics).execute({ epicSlug, threadId: 'T-99' })
+
+    const replied = await new ReplyToCommentThread(epics).execute({
+      epicSlug,
+      threadId: 'T-99',
+      author: 'human',
+      body: 'One more thing.',
+    })
+
+    expect(replied.thread.status).toBe('open')
+    expect(replied.thread.messages.at(-1)?.body).toBe('One more thing.')
   })
 })

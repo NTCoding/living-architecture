@@ -182,15 +182,15 @@ You don't need a subagent for a round of questions or for a reply to a comment. 
 
 ## When the factory refuses your answer
 
-The command prints the reason. Nothing has been saved and the answer file is still there.
+The command prints the reason. Below it, the command prints the prompt as it is now. Nothing has been saved and the answer file is still there.
 
-1. Correct what the reason describes. Leave the rest of the answer as it is.
-2. Run the command again.
-
-For an answer about comments, the command also prints the prompt again below the reason. The person may have written something new in the meantime. Read that prompt before you correct your answer. Take the new `readUntil` and `reviewed` from it.
+1. Read the prompt again. The person may have changed something while you were writing. The factory may even wait for different work now.
+2. Correct your answer. When it's about comments, copy `readUntil` from the new prompt. Copy `reviewed` from there as well.
+3. Run the command again.
 
 These are the usual reasons:
 
+- Your answer is for an older prompt.
 - The number of questions isn't 4 or 2.
 - A document has a question from the interview as a heading, or a copied answer as its text.
 - The problem definition, the solution exploration or the PRD mentions a file that doesn't exist.

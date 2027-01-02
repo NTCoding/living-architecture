@@ -14,6 +14,7 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import {
+  AgentAnswerIsOutdated,
   jsonAnswerIn,
   stageAnsweringIn,
   StageDraftAnsweredAsJson,
@@ -21,7 +22,7 @@ import {
 } from './agent-answer'
 import { agentOptionsOf, UnreadableAgentOption, type AgentOptions } from './agent-options'
 import { agentPresenceBeaconIn, type AgentPresenceBeacon } from './agent-presence-beacon'
-import { answerPathOf, promptLinesOf, worksIn, type AgentWork } from './agent-work'
+import { answerFileLineOf, answerPathOf, workPromptOf, worksIn, type AgentWork } from './agent-work'
 import {
   isCommentReplyRefusal,
   writeCommentReplies,
@@ -36,6 +37,7 @@ import {
   StageQuestionCountNotFour,
   UnreadableStageQuestionAnswer,
 } from './model-stage-writing'
+import { printedPromptsIn, type PrintedPrompts } from './printed-prompts'
 import {
   repositoryPathsUnder,
   StageAcceptanceLineIsFirstPerson,
@@ -61,6 +63,7 @@ const PLANNING_ARTIFACTS_DIRECTORY = path.join(
 const CHECK_INTERVAL_MS = 1000
 
 const WRITTEN_ANSWER_REFUSALS = [
+  AgentAnswerIsOutdated,
   GitHubCliUnavailableError,
   StageAcceptanceLineIsFirstPerson,
   StageDeliverableCodeIsRepeated,
@@ -71,13 +74,14 @@ const WRITTEN_ANSWER_REFUSALS = [
   StageFollowUpCountNotTwo,
   StageQuestionCountNotFour,
   UnacceptableDeliverableIssue,
+  UnreadableAgentAnswer,
   UnreadableStageDeliveryPlan,
   UnreadableStageDraft,
   UnreadableQuestionDocument,
   UnreadableStageQuestionAnswer,
 ]
 
-const REFUSALS = [UnreadableAgentOption, UnreadableAgentAnswer, ...WRITTEN_ANSWER_REFUSALS]
+const REFUSALS = [UnreadableAgentOption, ...WRITTEN_ANSWER_REFUSALS]
 
 /**
  * A refusal the bridge models is a sentence the person can act on, so it is printed alone and reads as
@@ -119,7 +123,14 @@ export interface AgentConnectInput {
   readonly argv: readonly string[]
   readonly environment: Readonly<Record<string, string | undefined>>
   readonly presence: AgentPresenceBeacon
+  readonly prompts: PrintedPrompts
   readonly wait?: AgentConnectWait
+}
+
+/** What one run of the bridge works with: its options, and the prompts that the agent has read. */
+interface BridgeRun {
+  readonly options: AgentOptions
+  readonly prompts: PrintedPrompts
 }
 
 /** The work the epic holds the answer file for, and the file itself. */
@@ -189,27 +200,51 @@ function takeAnswer(answerPath: string): void {
 }
 
 /**
+ * What the agent is asked to do: the prompt of the work, and the file its answer goes in. The run
+ * remembers the prompt, so that the next run can tell whether the answer is about this prompt.
+ */
+function promptLinesOf(
+  work: AgentWork | undefined,
+  { options, prompts }: BridgeRun,
+): readonly string[] {
+  if (work === undefined) {
+    return []
+  }
+  const answerPath = answerPathOf(work, options.artifactsDirectory)
+  const prompt = workPromptOf(work)
+  prompts.remember(answerPath, prompt)
+  return [prompt, answerFileLineOf(answerPath)]
+}
+
+/**
+ * The person can change anything while the agent is writing. An answer to an older prompt isn't
+ * saved then. The replies to comments have their own check, because a new comment in one thread
+ * doesn't make the reply in another one wrong.
+ */
+function requireNewestPrompt({ work, answerPath }: AwaitingAnswer, prompts: PrintedPrompts): void {
+  if (work.kind !== 'comment' && !prompts.isNewest(answerPath, workPromptOf(work))) {
+    throw new AgentAnswerIsOutdated('Your answer is for an older prompt.')
+  }
+}
+
+/**
  * The answer written into the epic, whichever kind of work it answers. It goes through the same
  * commands the stand-in writes with, so an answer the agent wrote by hand lands exactly as one written
- * inside the run. An answer that is refused writes nothing and stays where the agent left it, so the
- * agent reads the refusal and writes the answer again. The person can write at any
- * moment, so the refusal of a reply has every comment as it is now.
+ * inside the run. An answer that is refused writes nothing and stays where the agent left it. The
+ * refusal has the prompt as it is now, so the agent always knows what the factory waits for.
  */
 async function writtenAnswerPassOf(
   awaiting: AwaitingAnswer,
-  options: AgentOptions,
+  run: BridgeRun,
 ): Promise<AgentConnectPass | undefined> {
   try {
-    await writeAnswer(awaiting, options)
+    requireNewestPrompt(awaiting, run.prompts)
+    await writeAnswer(awaiting, run.options)
   } catch (error) {
     if (!isWrittenAnswerRefusal(error) && !isCommentReplyRefusal(error)) {
       throw error
     }
-    const currentWork =
-      awaiting.work.kind === 'comment'
-        ? promptLinesOf([awaiting.work], options.artifactsDirectory)
-        : []
-    return { lines: [error.message, ...currentWork], exitCode: 1 }
+    return { lines: [error.message, ...promptLinesOf(awaiting.work, run)], exitCode: 1 }
   }
   takeAnswer(awaiting.answerPath)
   return undefined
@@ -267,10 +302,10 @@ function askedLookOf(lines: readonly string[]): AgentConnectLook {
  * The end of a look that handed in the agent's answer: the work handed back to the person, so the run
  * says nothing about it and asks for the work that waits next, if any does.
  */
-function handedInLookOf(works: readonly AgentWork[], artifactsDirectory: string): AgentConnectLook {
+function handedInLookOf(works: readonly AgentWork[], run: BridgeRun): AgentConnectLook {
   return {
     kind: 'ends the run',
-    pass: { lines: promptLinesOf(works, artifactsDirectory), exitCode: 0 },
+    pass: { lines: promptLinesOf(works.at(0), run), exitCode: 0 },
   }
 }
 
@@ -300,19 +335,18 @@ export async function lookAfterHandingIn(input: {
 
 /**
  * One look at the planning directory. An answer the agent left behind goes into its epic first, and
- * the work that waits next is asked for. A refused answer is all the look says, so the agent reads
- * why and writes the answer again.
+ * the work that waits next is asked for. For a refused answer, the look says why and asks again.
  */
-async function lookPassOf(options: AgentOptions): Promise<AgentConnectLook> {
-  const works = await worksIn(options.artifactsDirectory)
-  const awaiting = awaitingAnswerIn(works, options.artifactsDirectory)
+async function lookPassOf(run: BridgeRun): Promise<AgentConnectLook> {
+  const { artifactsDirectory } = run.options
+  const works = await worksIn(artifactsDirectory)
+  const awaiting = awaitingAnswerIn(works, artifactsDirectory)
   if (awaiting === undefined) {
-    return askedLookOf(promptLinesOf(works, options.artifactsDirectory))
+    return askedLookOf(promptLinesOf(works.at(0), run))
   }
   return lookAfterHandingIn({
-    handIn: () => writtenAnswerPassOf(awaiting, options),
-    nextLook: async () =>
-      handedInLookOf(await worksIn(options.artifactsDirectory), options.artifactsDirectory),
+    handIn: () => writtenAnswerPassOf(awaiting, run),
+    nextLook: async () => handedInLookOf(await worksIn(artifactsDirectory), run),
   })
 }
 
@@ -330,13 +364,13 @@ function missingPlanningDirectoryPassOf(artifactsDirectory: string): AgentConnec
  * for one.
  */
 async function passWhileNothingWaits(
-  options: AgentOptions,
+  run: BridgeRun,
   wait: AgentConnectWait,
   presence: AgentPresenceBeacon,
 ): Promise<AgentConnectPass> {
   for (;;) {
-    presence.recordSeen(options.artifactsDirectory)
-    const look = await lookPassOf(options)
+    presence.recordSeen(run.options.artifactsDirectory)
+    const look = await lookPassOf(run)
     switch (look.kind) {
       case 'looks again':
         await wait.untilNextLook()
@@ -354,8 +388,8 @@ async function passWhileNothingWaits(
  * prompt and the file the answer goes in, and there the bridge ends so the agent can write. An answer
  * left in that file is written into its epic without a word, and there the bridge ends: the agent's
  * move is finished and the person is the one being waited on now, so the run says nothing when no work
- * waits next. A refused answer is printed with a non-zero exit code, because the agent has to read why
- * its answer was refused before it tries again.
+ * waits next. For a refused answer, the bridge prints why and then the prompt as it is now. The exit
+ * code isn't zero then.
  * @riviere-role main
  */
 export async function runAgentConnect(input: AgentConnectInput): Promise<AgentConnectPass> {
@@ -368,7 +402,7 @@ export async function runAgentConnect(input: AgentConnectInput): Promise<AgentCo
     return missingPlanningDirectoryPassOf(options.artifactsDirectory)
   }
   return passWhileNothingWaits(
-    options,
+    { options, prompts: input.prompts },
     input.wait ?? waitOfInterval(CHECK_INTERVAL_MS),
     input.presence,
   )
@@ -397,6 +431,7 @@ async function main(): Promise<void> {
     argv: process.argv.slice(2),
     environment: process.env,
     presence: agentPresenceBeaconIn(process.cwd(), { nowMs: () => Date.now() }),
+    prompts: printedPromptsIn(process.cwd()),
   })
   for (const line of pass.lines) {
     console.log(line)

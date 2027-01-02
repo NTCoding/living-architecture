@@ -21,6 +21,7 @@ import {
   emptyPlanningDirectory,
   makeTempDir,
   questionsReadFrom,
+  printedPrompts,
   recordingPresence,
   removeTempDirectories,
   runBridge,
@@ -130,6 +131,7 @@ describe('runAgentConnect', () => {
       environment: {},
       wait,
       presence,
+      prompts: printedPrompts,
     })
 
     expect(presence.looks()).toBe(wait.looks() + 1)
@@ -212,11 +214,18 @@ describe('runAgentConnect', () => {
     expect(await runOnce(waiting)).toStrictEqual({ lines: [], exitCode: 0 })
   })
 
-  it('exits 1 with only the refusal when it refuses an answer', async () => {
+  it('prints the refusal and then the prompt again when it refuses an answer', async () => {
     const waiting = await stageWithAnAnswerFile(SHORT_ROUND_ANSWER)
     await seedEpicIn(waiting.seeded.artifactsDirectory, WAITING_EPIC_SEED)
 
-    expect(await runOnce(waiting)).toStrictEqual({ lines: [REFUSAL_LINE], exitCode: 1 })
+    expect(await runOnce(waiting)).toStrictEqual({
+      lines: [
+        REFUSAL_LINE,
+        expect.stringContaining(OPENING_QUESTIONS_PROMPT_LINE),
+        answerFileLineOf(waiting.seeded.artifactsDirectory, EPIC_SLUG),
+      ],
+      exitCode: 1,
+    })
   })
 
   it('keeps the answer file that it refused', async () => {
@@ -274,16 +283,20 @@ describe('runAgentConnect', () => {
     ])
   })
 
-  it('throws UnreadableAgentAnswer for an answer file that is not JSON', async () => {
+  it('prints the prompt again for an answer file that is not JSON', async () => {
     const waiting = await stageWithAnAnswerFileThatIsNotJson()
 
-    await expect(runOnce(waiting)).rejects.toThrow(new UnreadableAgentAnswer(waiting.answerPath))
+    const pass = await runOnce(waiting)
+
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toBe(new UnreadableAgentAnswer(waiting.answerPath).message)
+    expect(pass.lines[1]).toContain(OPENING_QUESTIONS_PROMPT_LINE)
   })
 
   it('keeps an answer file that is not JSON', async () => {
     const waiting = await stageWithAnAnswerFileThatIsNotJson()
 
-    await expect(runOnce(waiting)).rejects.toThrow(UnreadableAgentAnswer)
+    await runOnce(waiting)
 
     expect(existsSync(waiting.answerPath)).toBe(true)
   })
@@ -291,7 +304,7 @@ describe('runAgentConnect', () => {
   it('writes no questions from an answer file that is not JSON', async () => {
     const waiting = await stageWithAnAnswerFileThatIsNotJson()
 
-    await expect(runOnce(waiting)).rejects.toThrow(UnreadableAgentAnswer)
+    await runOnce(waiting)
 
     expect(await questionsReadFrom(waiting.seeded)).toStrictEqual([])
   })

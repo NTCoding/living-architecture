@@ -76,10 +76,8 @@ describe('runAgentConnect at task-creation', () => {
   it('exits 1 with the part that is missing from the issue', async () => {
     const { pass } = await afterAnswering('# Only a title')
 
-    expect(pass).toMatchObject({
-      exitCode: 1,
-      lines: [expect.stringContaining("The issue for D1.1 can't be opened yet")],
-    })
+    expect(pass.exitCode).toBe(1)
+    expect(pass.lines[0]).toContain("The issue for D1.1 can't be opened yet")
   })
 
   it('keeps the answer file of a refused issue', async () => {

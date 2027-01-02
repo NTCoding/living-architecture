@@ -8,9 +8,9 @@ import {
   PERSON_WROTE,
   SECOND_PERSON_WROTE,
 } from './__fixtures__/pending-comment-work'
+import { AgentAnswerIsOutdated } from './agent-answer'
 import { commentThreadOf, EPIC_SLUG } from './agent-connect-fixtures'
 import {
-  CommentAnswerIsOutdated,
   CommentMessageTooLong,
   CommentPassageNotFound,
   CommentRepliesAreEmpty,
@@ -316,10 +316,10 @@ describe('writeCommentReplies when the person did something while the agent was 
     )
 
     expect(error).toStrictEqual(
-      new CommentAnswerIsOutdated('The person wrote again in th-wrong while you were writing.'),
+      new AgentAnswerIsOutdated('The person wrote again in th-wrong while you were writing.'),
     )
     expect(error.message).toBe(
-      'The person wrote again in th-wrong while you were writing. Nothing was saved. This is the work as it is now. Read it and write the whole answer again.',
+      'The person wrote again in th-wrong while you were writing. Nothing was saved. This is the work as it is now. Read it, then correct your answer.',
     )
     expect(rounds).toStrictEqual([])
   })
@@ -335,7 +335,9 @@ describe('writeCommentReplies when the person did something while the agent was 
     )
 
     expect(error).toStrictEqual(
-      new CommentAnswerIsOutdated('The answer needs the "readUntil" of the prompt.'),
+      new UnreadableCommentReplies([
+        '"readUntil" isn’t the one from the prompt. Copy it from there.',
+      ]),
     )
     expect(rounds).toStrictEqual([])
   })
