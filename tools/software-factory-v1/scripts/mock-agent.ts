@@ -17,12 +17,8 @@ import {
 } from '@software-factory/planning-use-cases'
 import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { agentOptionsOf, type AgentOptions } from './agent-options'
-import {
-  commentWorkPromptOf,
-  pendingCommentWorkOf,
-  writeCommentReplies,
-  type CommentRoundCommands,
-} from './comment-work'
+import { writeCommentReplies, type CommentRoundCommands } from './comment-replies'
+import { commentWorkPromptOf, pendingCommentWorkOf } from './comment-work'
 import { agentPresenceBeaconIn } from './agent-presence-beacon'
 import { gitHubCliOf } from './issue-tracker-cli'
 import { pendingIssueWorkOf, writeIssue, type IssueWorkCommands } from './issue-work'

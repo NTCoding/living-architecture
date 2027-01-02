@@ -26,7 +26,7 @@ import {
   isCommentReplyRefusal,
   writeCommentReplies,
   type CommentRoundCommands,
-} from './comment-work'
+} from './comment-replies'
 import { UnacceptableDeliverableIssue } from './issue-acceptance'
 import { gitHubCliOf } from './issue-tracker-cli'
 import { writeIssue, type IssueWorkCommands } from './issue-work'

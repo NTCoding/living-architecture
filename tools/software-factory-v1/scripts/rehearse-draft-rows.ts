@@ -79,9 +79,11 @@ export async function extrasOfSyncControl(
     'agent-requests.yml to record agent-notified',
   )
   const notifiedLabel = await notified.getAttribute('aria-label')
+  const synced = page.locator('[data-agent-sync-state="synced"]')
+  await synced.waitFor({ state: 'visible', timeout: ANSWER_WAIT_TIME_BUDGET_MS })
   run.rows.pass(
     'E11',
-    `editing the prd draft turned the sync control into "${String(desyncedLabel)}", pressing it turned it into "${String(notifiedLabel)}", and agent-requests.yml then held a request with job: agent-notified`,
+    `editing the prd draft turned the sync control into "${String(desyncedLabel)}", pressing it turned it into "${String(notifiedLabel)}", agent-requests.yml then held a request with job: agent-notified, and the control turned into "${String(await synced.getAttribute('aria-label'))}" once the agent had read the change`,
   )
 }
 

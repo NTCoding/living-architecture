@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs'
+import { CreateCommentThread, EpicRepository } from '@software-factory/planning-use-cases'
+import { GitFilesystemPlanningStorageClient } from '@software-factory/planning-use-cases/node'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentConnectPass } from './agent-connect'
 import {
@@ -176,5 +178,30 @@ describe('runAgentConnect comment rounds', () => {
 
     expect(second.lines[0]).toContain(COMMENT_PROMPT_LINE)
     expect(second.lines.at(-1)).toBe(answerFileLineOf(seeded.artifactsDirectory, EPIC_SLUG))
+  })
+
+  it('prints a comment that the person wrote while the agent was writing a reply', async () => {
+    const seeded = await epicThatOnlyWaitsForAReply()
+    const first = await runInDirectory(seeded.artifactsDirectory)
+    await new CreateCommentThread(
+      new EpicRepository(
+        new GitFilesystemPlanningStorageClient({ artifactsDirectory: seeded.artifactsDirectory }),
+      ),
+    ).execute({
+      epicSlug: EPIC_SLUG,
+      docType: 'problem-definition',
+      anchor: { quote: 'Maintainers', prefix: '', suffix: '', headingPath: 'The problem' },
+      body: 'Which maintainers?',
+      threadId: 'th-new',
+    })
+    writeAnswer(answerPathPrintedIn(first.lines), {
+      readUntil: PERSON_WROTE.createdAt,
+      replies: [{ threadId: THREAD_ID, body: 'Changed.' }],
+    })
+
+    const second = await runInDirectory(seeded.artifactsDirectory)
+
+    expect(second.lines[0]).toContain('### th-new, on the problem-definition document')
+    expect((await workspaceOf(seeded)).agentRequests).toStrictEqual([COMMENT_RAISED_SEED])
   })
 })

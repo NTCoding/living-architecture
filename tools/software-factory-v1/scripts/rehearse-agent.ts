@@ -28,8 +28,10 @@ const FOLLOW_UP_MARKER =
   'Write the 2 questions you still need answered before you can write the draft.'
 const DRAFT_MARKER = 'Answer with the document itself, as markdown'
 const ISSUE_MARKER = 'Write the GitHub issue for deliverable '
-const COMMENT_MARKER =
-  'The person has written to you about it. These are the comments on it that are still open'
+const COMMENT_MARKERS = [
+  'The person has written to you about it. These are the comments on it that are still open',
+  'document and wants you to read it again.',
+]
 
 /**
  * What the scripted agent was told: the checkout it runs the command in, the planning directory the
@@ -158,7 +160,7 @@ export function scriptedAnswerFor(prompt: string, answerFile: string): ScriptedA
     }
     throw new NoScriptedDraft(stage, answerFile)
   }
-  if (prompt.includes(COMMENT_MARKER)) {
+  if (COMMENT_MARKERS.some((marker) => prompt.includes(marker))) {
     return {
       kind: 'comment replies',
       stage: stageNamedIn(prompt),

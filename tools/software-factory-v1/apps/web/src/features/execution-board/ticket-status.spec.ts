@@ -181,7 +181,7 @@ describe('statusOfTicket', () => {
 
   describe('after the run', () => {
     it.each([
-      { failureReason: 'The model gave no answer.', reason: 'The model gave no answer.' },
+      { failureReason: 'The model didn’t respond.', reason: 'The model didn’t respond.' },
       { failureReason: undefined, reason: 'No error message was recorded.' },
     ])('has the reason "$reason" when it failed', ({ failureReason, reason }) => {
       expect(statusOfTicket(runWith({ status: 'failed', failureReason }))).toStrictEqual({

@@ -1,8 +1,4 @@
-import {
-  AgentRequest,
-  CommentThreadResolvedError,
-  PassageNotReplaceableError,
-} from '@software-factory/planning-domain-model'
+import { AgentRequest, PlanningProgress } from '@software-factory/planning-domain-model'
 import type {
   AgentRequestSnapshot,
   CommentMessageSnapshot,
@@ -10,10 +6,7 @@ import type {
   PlanningDocumentSnapshot,
   PlanningStage,
 } from '@software-factory/planning-published-language'
-import type {
-  AnswerCommentRound,
-  EpicWorkspaceQueryModel,
-} from '@software-factory/planning-use-cases'
+import type { EpicWorkspaceQueryModel } from '@software-factory/planning-use-cases'
 import { rulesLines } from './planning-prompt-lines'
 
 /** @riviere-role main */
@@ -25,140 +18,69 @@ export interface CommentWorkUnderWork {
 }
 
 /**
- * The whole of one comment round, read once: the epic it is asked on, its documents, every thread the
- * epic holds, and the requests the person raised that this round serves. The prompt is written from this, and so
- * is the answer, so a reply the agent writes by hand lands exactly where the prompt said it would.
+ * Everything the agent needs for one round of comments, read once: the epic, its documents, its
+ * threads and the requests of the person. The prompt and the check of the answer both use it.
  * @riviere-role main
  */
 export interface CommentWorkPending {
   readonly working: CommentWorkUnderWork
   readonly documents: readonly PlanningDocumentSnapshot[]
+  /** The documents the person changed and wants the agent to read again. */
+  readonly changedDocuments: readonly PlanningDocumentSnapshot[]
   readonly threads: readonly CommentThreadSnapshot[]
   readonly requests: readonly AgentRequestSnapshot[]
+  /** When the newest change was made. Whatever the person does later isn't in this round. */
+  readonly readUntil: string
 }
 
 /**
- * The command one comment round writes with. It saves every reply and completes the requests the
- * round served in one go.
- * @riviere-role main
- */
-export interface CommentRoundCommands {
-  readonly nowIso: string
-  readonly answerCommentRound: Pick<AnswerCommentRound, 'execute'>
-}
-
-/**
- * The replies could not be read as replies, so nothing about the comments is known and nothing is
- * written. The refusals name what is wrong with the answer, because the agent has to write it again.
- * @riviere-role cli-error
- */
-export class UnreadableCommentReplies extends Error {
-  constructor(issues: readonly string[]) {
-    super(`The replies to the comments could not be read: ${issues.join('; ')}`)
-    this.name = 'UnreadableCommentReplies'
-  }
-}
-
-/**
- * An answer that replies to nothing would complete the requests the prompt served and leave every
- * comment on the page unanswered, which is the wait this loop exists to end.
- * @riviere-role cli-error
- */
-export class CommentRepliesAreEmpty extends Error {
-  constructor() {
-    super('The answer replies to no comment, so the person is still waiting on every one of them.')
-    this.name = 'CommentRepliesAreEmpty'
-  }
-}
-
-/**
- * A reply to an id the prompt never showed, so the agent is answering something the person did not
- * ask it about.
- * @riviere-role cli-error
- */
-export class CommentThreadNotInPrompt extends Error {
-  constructor(threadId: string) {
-    super(`The prompt names no thread ${threadId}, so nothing was written.`)
-    this.name = 'CommentThreadNotInPrompt'
-  }
-}
-
-const LONGEST_REPLY = 400
-
-/**
- * The person reads a reply in a narrow box beside the document, so a long reply isn't accepted.
- * @riviere-role cli-error
- */
-export class CommentReplyTooLong extends Error {
-  constructor(reply: CommentReply) {
-    super(
-      `The reply to ${reply.threadId} has ${String(reply.body.length)} characters. Write at most ${String(LONGEST_REPLY)}. Put the details into the document with an edit.`,
-    )
-    this.name = 'CommentReplyTooLong'
-  }
-}
-
-/**
- * Whether the bridge models the failure as a reply the agent can rewrite, rather than one nobody
- * expected. A reply the bridge refuses is printed as the one sentence it is.
- * @riviere-role main
- */
-export function isCommentReplyRefusal(error: unknown): error is Error {
-  return [
-    CommentRepliesAreEmpty,
-    CommentReplyTooLong,
-    CommentThreadNotInPrompt,
-    CommentThreadResolvedError,
-    PassageNotReplaceableError,
-    UnreadableCommentReplies,
-  ].some((refusal) => error instanceof refusal)
-}
-
-/**
- * One change the agent made in the document a comment is on: the exact words it took out, and the
- * words that are there now.
- * @riviere-role main
- */
-export interface CommentEdit {
-  readonly passage: string
-  readonly replacement: string
-}
-
-/** @riviere-role main */
-export interface CommentReply {
-  readonly threadId: string
-  readonly body: string
-  readonly edits: readonly CommentEdit[]
-}
-
-/**
- * The comment round one epic waits on the agent for, or nothing when the person is not waiting on
- * the agent at all. A request the person raised is work only while a comment on the document still
- * waits for an answer: a request nobody can answer would be a request the bridge served by closing
- * it.
+ * The round of comments that one epic waits for, or nothing when the agent has nothing to do: no
+ * comment is open and the person hasn't sent a changed document.
  * @riviere-role main
  */
 export function pendingCommentWorkOf(input: {
   readonly epicSlug: string
   readonly workspace: EpicWorkspaceQueryModel
 }): CommentWorkPending | undefined {
-  const requests = input.workspace.agentRequests.filter(
+  const { workspace } = input
+  const requests = workspace.agentRequests.filter(
     (request) => !AgentRequest.fromSnapshot(request).asksForStageWork(),
   )
-  if (requests.length === 0 || openThreadsOf(input.workspace.threads).length === 0) {
+  const changedDocuments = requests
+    .filter(({ job }) => job === 'agent-notified')
+    .flatMap(({ stage }) => documentsOfStage(stage, workspace))
+  const hasOpenThreads = openThreadsOf(workspace.threads).length > 0
+  if (requests.length === 0 || (!hasOpenThreads && changedDocuments.length === 0)) {
     return undefined
   }
   return {
     working: {
       epicSlug: input.epicSlug,
-      title: input.workspace.epic.title,
-      summary: input.workspace.epic.summary,
-      stage: input.workspace.epic.stage,
+      title: workspace.epic.title,
+      summary: workspace.epic.summary,
+      stage: workspace.epic.stage,
     },
-    documents: input.workspace.documents,
-    threads: input.workspace.threads,
+    documents: workspace.documents,
+    changedDocuments,
+    threads: workspace.threads,
     requests,
+    readUntil: newestChangeIn(workspace),
   }
+}
+
+function documentsOfStage(
+  stage: PlanningStage,
+  { documents, questions }: EpicWorkspaceQueryModel,
+): readonly PlanningDocumentSnapshot[] {
+  const docType = PlanningProgress.fromSnapshots({ stage, documents, questions }).documentType()
+  return documents.filter((document) => document.docType === docType)
+}
+
+function newestChangeIn({ epic, documents, threads }: EpicWorkspaceQueryModel): string {
+  return [
+    ...documents.map(({ updatedAt }) => updatedAt),
+    ...threads.flatMap(({ messages }) => messages.map(({ createdAt }) => createdAt)),
+  ].reduce((newest, changedAt) => (changedAt > newest ? changedAt : newest), epic.updatedAt)
 }
 
 /**
@@ -172,9 +94,8 @@ export interface CommentRules {
 }
 
 /**
- * The prompt the comment round is answered from. It has every open thread with the passage it was
- * written on, the documents those threads are on as they are now, the rules for a reply and the shape
- * of the answer.
+ * The prompt for one round of comments. It has the open threads with their passages, the documents
+ * as they are now, the rules for a reply and the shape of the answer.
  * @riviere-role main
  */
 export function commentWorkPromptOf(pending: CommentWorkPending, rules: CommentRules): string {
@@ -186,69 +107,87 @@ export function commentWorkPromptOf(pending: CommentWorkPending, rules: CommentR
     `Title: ${pending.working.title}`,
     `Summary: ${pending.working.summary}`,
     '',
-    'The person has written to you about it. These are the comments on it that are still open, in the order they were written. Each quotes the passage it was written on, then every message in the thread, oldest first, with who wrote it.',
+    ...pending.changedDocuments.flatMap(changedDocumentLines),
+    ...openThreadLines(openThreads),
+    'These are the documents, as they are now.',
     '',
-    ...openThreads.flatMap(threadLines),
-    'These are the documents the comments are on, as they are now.',
-    '',
-    ...pending.documents
-      .filter((document) => openThreads.some((thread) => thread.docType === document.docType))
-      .flatMap(documentLines),
+    ...documentsToRead(pending, openThreads).flatMap(documentLines),
     ...rulesLines('The rules for every stage:', rules.sharedRules),
     ...rulesLines('The rules for a reply:', rules.commentRules),
-    'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
-    'Reply to each thread above that waits on you, and to no thread that is not named above.',
-    'Change a document with "edits", and leave "edits" out of a reply that changes nothing.',
-    'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
+    ...answerLines(pending, openThreads),
   ].join('\n')
 }
 
-/**
- * The replies the answer carries, read whole before any of them is written. Every reply is checked
- * against the threads the prompt showed, so an answer the person did not ask for writes nothing at
- * all rather than half of itself.
- * @riviere-role main
- */
-export async function writeCommentReplies(input: {
-  readonly pending: CommentWorkPending
-  readonly commands: CommentRoundCommands
-  readonly answer: unknown
-}): Promise<void> {
-  await input.commands.answerCommentRound.execute({
-    epicSlug: input.pending.working.epicSlug,
-    replies: repliesCheckedAgainstPrompt(input.pending, repliesOf(input.answer)),
-    servedRequests: input.pending.requests,
-    nowIso: input.commands.nowIso,
-  })
+function changedDocumentLines({ docType }: PlanningDocumentSnapshot): readonly string[] {
+  return [
+    `The person has changed the ${docType} document and wants you to read it again. Look for sentences that contradict the change, and for words that don't fit any more.`,
+    '',
+  ]
 }
 
-function openThreadsOf(
+function openThreadLines(openThreads: readonly CommentThreadSnapshot[]): readonly string[] {
+  return openThreads.length === 0
+    ? []
+    : [
+        'The person has written to you about it. These are the comments on it that are still open, in the order they were written. Each quotes the passage it was written on, then every message in the thread, oldest first, with who wrote it.',
+        '',
+        ...openThreads.flatMap(threadLines),
+      ]
+}
+
+function documentsToRead(
+  pending: CommentWorkPending,
+  openThreads: readonly CommentThreadSnapshot[],
+): readonly PlanningDocumentSnapshot[] {
+  const docTypes = [...pending.changedDocuments, ...openThreads].map(({ docType }) => docType)
+  return pending.documents.filter(({ docType }) => docTypes.includes(docType))
+}
+
+const REPLY_SHAPE =
+  '{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}'
+const COMMENT_SHAPE =
+  '{"passage":"<the exact words of the changed document>","body":"<what has to be corrected or decided>"}'
+
+function answerLines(
+  pending: CommentWorkPending,
+  openThreads: readonly CommentThreadSnapshot[],
+): readonly string[] {
+  const hasThreads = openThreads.length > 0
+  const hasChanges = pending.changedDocuments.length > 0
+  const replies = `"replies":[${hasThreads ? REPLY_SHAPE : ''}]`
+  const comments = hasChanges ? `,"comments":[${COMMENT_SHAPE}]` : ''
+  return [
+    `Answer with JSON only, in the shape {"readUntil":"${pending.readUntil}",${replies}${comments}}.`,
+    'Copy "readUntil" exactly. It tells the factory what you have read.',
+    ...(hasThreads ? REPLY_RULES : []),
+    ...(hasChanges ? COMMENT_RULES : []),
+  ]
+}
+
+const REPLY_RULES = [
+  'Reply to each thread above that waits on you, and to no thread that is not named above.',
+  'Change a document with "edits", and leave "edits" out of a reply that changes nothing.',
+  'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
+]
+
+const COMMENT_RULES = [
+  'Write a comment only when something in the changed document has to be corrected or decided. Leave "comments" out when the document is fine.',
+  'Copy the words after "passage" from one paragraph, without Markdown marks. They have to be in the document once.',
+]
+
+/** @riviere-role main */
+export function openThreadsOf(
   threads: readonly CommentThreadSnapshot[],
 ): readonly CommentThreadSnapshot[] {
   return threads.filter((thread) => thread.status === 'open')
 }
 
-function repliesCheckedAgainstPrompt(
-  pending: CommentWorkPending,
-  replies: readonly CommentReply[],
-): readonly CommentReply[] {
-  for (const reply of replies) {
-    requireThreadInPrompt(pending, reply.threadId)
-    requireShortReply(reply)
-  }
-  return replies
-}
-
-function requireThreadInPrompt(pending: CommentWorkPending, threadId: string): void {
-  if (!pending.threads.some((candidate) => candidate.id === threadId)) {
-    throw new CommentThreadNotInPrompt(threadId)
-  }
-}
-
-function requireShortReply(reply: CommentReply): void {
-  if (reply.body.length > LONGEST_REPLY) {
-    throw new CommentReplyTooLong(reply)
-  }
+/**
+ * Whether the person wrote last in the thread.
+ * @riviere-role main
+ */
+export function waitsOnAgent(thread: CommentThreadSnapshot): boolean {
+  return thread.messages.at(-1)?.author === 'human'
 }
 
 function threadLines(thread: CommentThreadSnapshot): readonly string[] {
@@ -289,69 +228,8 @@ function messageLines(message: CommentMessageSnapshot): readonly string[] {
 }
 
 function waitingLine(thread: CommentThreadSnapshot): readonly string[] {
-  if (thread.messages.at(-1)?.author !== 'human') {
+  if (!waitsOnAgent(thread)) {
     return []
   }
   return ['The person wrote last in this thread, so it waits on your reply.']
-}
-
-function repliesOf(answer: unknown): readonly CommentReply[] {
-  const candidateReplies = repliesOfAnswer(answer)
-  if (candidateReplies.length === 0) {
-    throw new CommentRepliesAreEmpty()
-  }
-  return candidateReplies.map(replyOf)
-}
-
-function repliesOfAnswer(answer: unknown): readonly unknown[] {
-  if (!isRecord(answer)) {
-    throw new UnreadableCommentReplies(['the answer is not a JSON object.'])
-  }
-  const replies = answer['replies']
-  if (!Array.isArray(replies)) {
-    throw new UnreadableCommentReplies(['the answer carries no list of replies.'])
-  }
-  return replies
-}
-
-function replyOf(candidate: unknown, position: number): CommentReply {
-  if (!isRecord(candidate)) {
-    throw new UnreadableCommentReplies([`reply ${String(position + 1)} is not a JSON object.`])
-  }
-  const threadId = candidate['threadId']
-  if (typeof threadId !== 'string' || threadId.length === 0) {
-    throw new UnreadableCommentReplies([`reply ${String(position + 1)} names no thread.`])
-  }
-  const body = candidate['body']
-  if (typeof body !== 'string' || body.length === 0) {
-    throw new UnreadableCommentReplies([`reply ${String(position + 1)} says nothing.`])
-  }
-  return { threadId, body, edits: editsOf(candidate['edits'], position) }
-}
-
-function editsOf(candidate: unknown, position: number): readonly CommentEdit[] {
-  if (candidate === undefined) {
-    return []
-  }
-  if (!Array.isArray(candidate)) {
-    throw new UnreadableCommentReplies([
-      `the edits of reply ${String(position + 1)} are not a list.`,
-    ])
-  }
-  return candidate.map((edit) => editOf(edit, position))
-}
-
-function editOf(candidate: unknown, position: number): CommentEdit {
-  const passage = isRecord(candidate) ? candidate['replace'] : undefined
-  const replacement = isRecord(candidate) ? candidate['with'] : undefined
-  if (typeof passage !== 'string' || passage === '' || typeof replacement !== 'string') {
-    throw new UnreadableCommentReplies([
-      `an edit of reply ${String(position + 1)} has to have "replace" with the words it changes, and "with" with the new words.`,
-    ])
-  }
-  return { passage, replacement }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }

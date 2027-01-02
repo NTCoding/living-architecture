@@ -39,7 +39,7 @@ describe('parseAllEpicsBoard', () => {
     expect(parsed.success).toBe(false)
   })
 
-  it('keeps the reason why GitHub gave no answer', () => {
+  it('keeps the reason why there is no connection to GitHub', () => {
     const board = {
       planning: [],
       backlog: [],

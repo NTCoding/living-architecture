@@ -14,7 +14,7 @@ export interface ShippedEpicEntry {
 /** @riviere-role published-language-schema */
 export interface ShippedArchive {
   readonly epics: readonly ShippedEpicEntry[]
-  /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
+  /** Why there is no connection to GitHub. The tickets and the pull requests are missing then. */
   readonly issueTrackerUnavailableReason?: string | undefined
 }
 

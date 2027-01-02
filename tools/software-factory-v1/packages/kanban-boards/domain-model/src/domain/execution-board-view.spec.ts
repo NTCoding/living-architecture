@@ -85,7 +85,7 @@ describe('ExecutionBoardView', () => {
     ])
   })
 
-  it('contains the reason why the tracker gave no answer', () => {
+  it('contains the reason why there is no connection to the tracker', () => {
     const board = ExecutionBoardView.fromSources({
       runs: [],
       tickets: [],

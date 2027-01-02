@@ -69,7 +69,7 @@ describe('ShippedArchiveView', () => {
     expect(archive.toSnapshot().epics.map((epic) => epic.slug)).toStrictEqual(['phase-12'])
   })
 
-  it('keeps the reason why the tracker gave no answer when it is limited', () => {
+  it('keeps the reason why there is no connection to the tracker when it is limited', () => {
     const archive = ShippedArchiveView.fromSources({
       epics: [SHIPPED_EPIC],
       tickets: [],

@@ -139,7 +139,7 @@ describe('DirectorInbox', () => {
     expect(inbox.toSnapshot()).toStrictEqual({ unreadCount: 0, items: [] })
   })
 
-  it('contains the reason why the tracker gave no answer', () => {
+  it('contains the reason why there is no connection to the tracker', () => {
     const inbox = DirectorInbox.fromSignals({
       ...NO_SIGNALS,
       issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',

@@ -26,7 +26,7 @@ describe('parseShippedArchive', () => {
     expect(parsed.success).toBe(false)
   })
 
-  it('keeps the reason why GitHub gave no answer', () => {
+  it('keeps the reason why there is no connection to GitHub', () => {
     const archive = {
       epics: [],
       issueTrackerUnavailableReason: 'Issue tracker is unavailable: no network',

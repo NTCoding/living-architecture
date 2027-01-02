@@ -41,6 +41,8 @@ describe('pendingCommentWorkOf', () => {
       threads: [openThread('th-wrong')],
       requests: [COMMENT_RAISED],
       documents: workspaceOf({ agentRequests: [], threads: [] }).documents,
+      changedDocuments: [],
+      readUntil: PERSON_WROTE.createdAt,
     })
   })
 
@@ -48,6 +50,12 @@ describe('pendingCommentWorkOf', () => {
     expect(pendingWith([openThread('th-wrong')], [AGENT_NOTIFIED]).requests).toStrictEqual([
       AGENT_NOTIFIED,
     ])
+  })
+
+  it('returns the changed document of an epic without a comment', () => {
+    expect(
+      pendingWith([], [AGENT_NOTIFIED]).changedDocuments.map(({ docType }) => docType),
+    ).toStrictEqual(['problem-definition'])
   })
 
   it('returns every request the person raised in the order the epic lists them', () => {
@@ -109,7 +117,7 @@ describe('commentWorkPromptOf', () => {
         '- human (2026-12-05T09:14:00.000Z): It still reads wrong.',
         'The person wrote last in this thread, so it waits on your reply.',
         '',
-        'These are the documents the comments are on, as they are now.',
+        'These are the documents, as they are now.',
         '',
         '<document type="problem-definition" status="draft">',
         '# Problem\n\nMaintainers wait for a stage, and the agent writes it.',
@@ -127,12 +135,26 @@ describe('commentWorkPromptOf', () => {
         '# Replying to comments',
         '</rules>',
         '',
-        'Answer with JSON only, in the shape {"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
+        'Answer with JSON only, in the shape {"readUntil":"2026-12-05T09:14:00.000Z","replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
+        'Copy "readUntil" exactly. It tells the factory what you have read.',
         'Reply to each thread above that waits on you, and to no thread that is not named above.',
         'Change a document with "edits", and leave "edits" out of a reply that changes nothing.',
         'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
       ].join('\n'),
     )
+  })
+
+  it('asks the agent to read a changed document again and to comment on it', () => {
+    const prompt = promptOf(pendingWith([], [AGENT_NOTIFIED]))
+
+    expect(prompt).toContain(
+      'The person has changed the problem-definition document and wants you to read it again.',
+    )
+    expect(prompt).toContain('<document type="problem-definition" status="draft">')
+    expect(prompt).toContain(
+      '"replies":[],"comments":[{"passage":"<the exact words of the changed document>","body":"<what has to be corrected or decided>"}]}.',
+    )
+    expect(prompt).not.toContain('The person has written to you')
   })
 
   it('leaves out a document without an open thread', () => {

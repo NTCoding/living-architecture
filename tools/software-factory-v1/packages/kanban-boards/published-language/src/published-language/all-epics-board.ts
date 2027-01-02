@@ -35,7 +35,7 @@ export interface AllEpicsBoard {
   readonly planning: readonly AllEpicsCard[]
   readonly backlog: readonly AllEpicsCard[]
   readonly inProgress: readonly AllEpicsCard[]
-  /** Why GitHub gave no answer. The tickets and the pull requests are missing then. */
+  /** Why there is no connection to GitHub. The tickets and the pull requests are missing then. */
   readonly issueTrackerUnavailableReason?: string | undefined
 }
 

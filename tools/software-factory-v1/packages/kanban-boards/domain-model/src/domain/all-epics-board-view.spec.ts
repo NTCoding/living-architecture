@@ -81,7 +81,7 @@ describe('AllEpicsBoardView', () => {
     expect(board.backlog.map((card) => card.mergedTicketCount)).toStrictEqual([1])
   })
 
-  it('contains the reason why the tracker gave no answer', () => {
+  it('contains the reason why there is no connection to the tracker', () => {
     const board = AllEpicsBoardView.fromSources({
       epics: [],
       runs: [],

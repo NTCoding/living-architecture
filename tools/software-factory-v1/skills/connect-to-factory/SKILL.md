@@ -11,6 +11,7 @@ The person controls the factory from its page. The factory does the simple work 
 - the document of a planning stage
 - the GitHub issue of a deliverable
 - the reply to a comment
+- the review of a document that the person changed
 
 You get one piece of work at a time as a prompt. The prompt contains the approved documents and every rule that applies to that work. This skill explains how to do the work around the prompt.
 
@@ -50,7 +51,8 @@ Then repeat these steps until the person stops you:
 | 2 follow-up questions | `.agent-answer.json` | the same shape |
 | a document | `.agent-answer.md` | the document as Markdown |
 | a GitHub issue | `.agent-answer.md` | the issue as Markdown, or `BLOCK` along with the reasons |
-| comments | `.agent-answer.json` | `{"replies":[{"threadId":"…","body":"…"}]}` |
+| comments | `.agent-answer.json` | `{"readUntil":"…","replies":[{"threadId":"…","body":"…"}]}` |
+| a changed document | `.agent-answer.json` | `{"readUntil":"…","replies":[],"comments":[{"passage":"…","body":"…"}]}` |
 
 - A JSON file contains only JSON, without a code fence.
 - A Markdown file contains only the document or the issue. Never put a code fence or JSON around it.
@@ -60,6 +62,7 @@ A reply can change the document that the comment is on:
 
 ```json
 {
+  "readUntil": "2026-12-05T09:14:00.000Z",
   "replies": [
     {
       "threadId": "T-04",
@@ -70,7 +73,8 @@ A reply can change the document that the comment is on:
 }
 ```
 
-`replace` is an exact copy of words that are in the document once, including the line breaks.
+- `readUntil` is in the prompt. Copy it exactly. The factory uses it to find out what the person wrote after you read the prompt.
+- `replace` is an exact copy of words that are in the document once, including the line breaks.
 
 ## Each kind of work
 
@@ -144,6 +148,17 @@ Guidelines:
 - Disagree when you have a reason. Your view helps the person, but they decide.
 - The person can resolve a thread without another reply. Don't rely on getting an answer to a question that you put at the end of yours.
 
+### A document that the person changed
+
+Rules:
+
+- Read the whole document again, because the change can contradict another sentence.
+- Write a comment on each passage that has to be corrected or decided. Leave `comments` out when the document is fine.
+
+Guideline:
+
+- The person chose the new words themselves. Only comment on them when they cause a problem.
+
 ## Subagents and other skills
 
 You're responsible for the answer, so write the answer file yourself. A subagent never writes to it.
@@ -179,8 +194,9 @@ These are the usual reasons:
 - A delivery plan uses the same code twice, or has a criterion in the first person.
 - An issue misses a heading, or its header misses a source.
 - A reply is for a thread that's closed or that wasn't in the prompt.
-- A reply has more than 400 characters.
-- The text after `replace` isn't in the document exactly once.
+- The person wrote again in a thread while you were writing your reply. The reason contains their new message and the new `readUntil`.
+- A reply or a comment has more than 400 characters.
+- The text after `replace` or `passage` isn't in the document exactly once.
 
 A problem with GitHub isn't a refusal. When `gh` is missing or signed out, the factory puts the reason in a comment on the delivery plan. You get the issue again once the person has resolved that comment.
 
@@ -194,6 +210,7 @@ You may lack a tool, an access right or a file. Look for another route that the 
 | a document | in a section at the top of the document |
 | a GitHub issue | in `BLOCK`, which becomes a comment on the delivery plan |
 | comments | in your reply |
+| a changed document | in a comment |
 
 Describe what you couldn't do and why. Then describe what the person can do about it, such as connecting an agent that can start subagents.
 
@@ -204,6 +221,6 @@ Describe what you couldn't do and why. Then describe what the person can do abou
 - A reply appears beside the passage that the comment is on. The person resolves the thread.
 - An issue number appears beside its deliverable in the delivery plan. The planning of the epic is finished when every deliverable has one. You don't get more work for that epic.
 
-The next prompt comes when the person has sent their answers, written a comment or approved a document. When they've edited a draft and press the sync button, you get its comments again.
+The next prompt comes when the person has sent their answers, written a comment or approved a document. It also comes when they've changed a draft and pressed "Notify agent".
 
 The person can return to an earlier stage. Its document and every later one become drafts again, but none of the text is deleted. You don't get new questions for those stages. The person comments on what has to change, so you get those comments. Look for the later documents that need the same change, then mention them in your reply.

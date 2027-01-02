@@ -5,17 +5,21 @@ import {
   COMMENT_RAISED,
   openThread,
   pendingWith,
+  PERSON_WROTE,
+  SECOND_PERSON_WROTE,
 } from './__fixtures__/pending-comment-work'
-import { EPIC_SLUG } from './agent-connect-fixtures'
+import { commentThreadOf, EPIC_SLUG } from './agent-connect-fixtures'
 import {
+  CommentMessageTooLong,
+  CommentPassageNotFound,
   CommentRepliesAreEmpty,
-  CommentReplyTooLong,
+  CommentThreadHasNewMessage,
   CommentThreadNotInPrompt,
   UnreadableCommentReplies,
   writeCommentReplies,
   type CommentRoundCommands,
-  type CommentWorkPending,
-} from './comment-work'
+} from './comment-replies'
+import type { CommentWorkPending } from './comment-work'
 
 const NOW_ISO = '2026-12-05T09:30:00.000Z'
 
@@ -126,6 +130,7 @@ describe('writeCommentReplies', () => {
       {
         epicSlug: EPIC_SLUG,
         replies: [{ threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.', edits: [] }],
+        comments: [],
         servedRequests: [COMMENT_RAISED, AGENT_NOTIFIED],
         nowIso: NOW_ISO,
       },
@@ -156,17 +161,15 @@ describe('writeCommentReplies', () => {
     ])
   })
 
-  it('throws CommentReplyTooLong for a reply of 401 characters', async () => {
+  it('throws CommentMessageTooLong for a reply of 401 characters', async () => {
     const body = 'a'.repeat(401)
     const { error, rounds } = await refusalOf(
       { replies: [{ threadId: 'th-wrong', body }] },
       pendingWith([openThread('th-wrong')]),
     )
 
-    expect(error).toStrictEqual(new CommentReplyTooLong({ threadId: 'th-wrong', body, edits: [] }))
-    expect(error.message).toBe(
-      'The reply to th-wrong has 401 characters. Write at most 400. Put the details into the document with an edit.',
-    )
+    expect(error).toStrictEqual(new CommentMessageTooLong('The reply to th-wrong', body))
+    expect(error.message).toBe('The reply to th-wrong has 401 characters. Write at most 400.')
     expect(rounds).toStrictEqual([])
   })
 
@@ -210,6 +213,14 @@ describe('writeCommentReplies', () => {
       }),
     ),
     { answer: { replies: [{ body: 'Named.' }] }, problem: 'reply 1 names no thread.' },
+    { answer: { replies: [], comments: 'none' }, problem: '"comments" is not a list.' },
+    ...['It says so.', { passage: '', body: 'Two owners.' }, { passage: 'Maintainers' }].map(
+      (comment) => ({
+        answer: { replies: [], comments: [comment] },
+        problem:
+          'comment 1 has to have "passage" with words of the document, and "body" with what you found.',
+      }),
+    ),
     {
       answer: { replies: [{ threadId: 'th-wrong', body: '' }] },
       problem: 'reply 1 says nothing.',
@@ -219,5 +230,107 @@ describe('writeCommentReplies', () => {
 
     expect(error).toStrictEqual(new UnreadableCommentReplies([problem]))
     expect(error.message).toBe(`The replies to the comments could not be read: ${problem}`)
+  })
+})
+
+const READ_BEFORE_THE_NEW_MESSAGE = PERSON_WROTE.createdAt
+const REPLY = { threadId: 'th-wrong', body: 'The sentence names the agent.' }
+
+/** The round as it is once the agent hands in what it wrote about an earlier version of the epic. */
+async function roundOf(
+  pending: CommentWorkPending,
+  answer: Record<string, unknown>,
+): Promise<AnswerCommentRoundInput | undefined> {
+  const { commands, rounds } = recordingCommands()
+  await writeCommentReplies({
+    pending,
+    commands,
+    answer: { readUntil: READ_BEFORE_THE_NEW_MESSAGE, replies: [], ...answer },
+  })
+  return rounds[0]
+}
+
+describe('writeCommentReplies when the person did something while the agent was writing', () => {
+  const newThread = commentThreadOf({ id: 'th-new', messages: [SECOND_PERSON_WROTE] })
+
+  it('keeps the request for a new comment that has no reply', async () => {
+    const pending = pendingWith([openThread('th-wrong'), newThread])
+
+    expect(await roundOf(pending, { replies: [REPLY] })).toMatchObject({
+      replies: [REPLY],
+      servedRequests: [],
+    })
+  })
+
+  it('accepts an answer without replies when the only comment is new', async () => {
+    const pending = pendingWith([newThread], [COMMENT_RAISED, AGENT_NOTIFIED])
+
+    expect(await roundOf(pending, {})).toMatchObject({ servedRequests: [AGENT_NOTIFIED] })
+  })
+
+  it('shows the agent a new message in the thread that it replied to', async () => {
+    const thread = commentThreadOf({
+      id: 'th-wrong',
+      messages: [PERSON_WROTE, SECOND_PERSON_WROTE],
+    })
+    const { error, rounds } = await refusalOf(
+      { readUntil: READ_BEFORE_THE_NEW_MESSAGE, replies: [REPLY] },
+      pendingWith([thread]),
+    )
+
+    expect(error).toBeInstanceOf(CommentThreadHasNewMessage)
+    expect(error.message).toBe(
+      'The person wrote again in th-wrong while you were writing: "It still reads wrong." Write a reply to all of it, with "readUntil":"2026-12-05T09:14:00.000Z".',
+    )
+    expect(rounds).toStrictEqual([])
+  })
+
+  it('keeps the request for a document that changed again', async () => {
+    const pending = pendingWith([], [AGENT_NOTIFIED])
+
+    expect(await roundOf(pending, { readUntil: '2026-12-05T08:59:00.000Z' })).toMatchObject({
+      servedRequests: [],
+    })
+  })
+})
+
+describe('writeCommentReplies for a document that the person changed', () => {
+  const pending = pendingWith([], [AGENT_NOTIFIED])
+
+  it('completes the request when the agent has nothing to say about the change', async () => {
+    expect(await roundOf(pending, {})).toMatchObject({
+      replies: [],
+      comments: [],
+      servedRequests: [AGENT_NOTIFIED],
+    })
+  })
+
+  it('writes a comment of the agent beside the words that it is about', async () => {
+    const comments = [{ passage: 'the agent writes it', body: 'The summary says the opposite.' }]
+
+    expect((await roundOf(pending, { comments }))?.comments).toStrictEqual([
+      {
+        docType: 'problem-definition',
+        anchor: { quote: 'the agent writes it', prefix: '', suffix: '', headingPath: 'Problem' },
+        body: 'The summary says the opposite.',
+      },
+    ])
+  })
+
+  it('uses the title of the document for words above its first heading', async () => {
+    const comments = [{ passage: '# Problem', body: 'The title is too short.' }]
+
+    expect((await roundOf(pending, { comments }))?.comments).toMatchObject([
+      { anchor: { headingPath: 'problem-definition' } },
+    ])
+  })
+
+  it('refuses a comment about words that the document does not have', async () => {
+    const { error } = await refusalOf(
+      { replies: [], comments: [{ passage: 'nowhere', body: 'Two owners.' }] },
+      pending,
+    )
+
+    expect(error).toStrictEqual(new CommentPassageNotFound('nowhere'))
   })
 })

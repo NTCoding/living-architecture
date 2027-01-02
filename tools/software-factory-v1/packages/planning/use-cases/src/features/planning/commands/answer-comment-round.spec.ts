@@ -119,6 +119,30 @@ describe('AnswerCommentRound', () => {
     ])
   })
 
+  it('saves a comment that the agent wrote itself', async () => {
+    const epics = await epicWithTwoComments()
+
+    await new AnswerCommentRound(epics).execute({
+      epicSlug: EPIC_SLUG,
+      replies: [],
+      comments: [
+        {
+          docType: 'problem-definition',
+          anchor: { quote: 'a hash', prefix: '', suffix: '', headingPath: 'Cache' },
+          body: 'The summary says something else.',
+        },
+      ],
+      servedRequests: [],
+      nowIso: '2026-11-29T10:03:00.000Z',
+    })
+
+    const threads = (await epics.loadBySlug(EPIC_SLUG)).toThreadSnapshots()
+    expect(threads.at(-1)).toMatchObject({
+      id: 'T-03',
+      messages: [{ author: 'agent', body: 'The summary says something else.' }],
+    })
+  })
+
   it('completes the requests the replies answer', async () => {
     const epics = await epicWithTwoComments()
     const epic = await epics.loadBySlug(EPIC_SLUG)
