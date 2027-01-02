@@ -145,6 +145,8 @@ interface AgentComment {
 interface CommentRoundAnswer {
   /** When the newest change was made that the agent has read. */
   readonly readUntil: string
+  /** The types of the changed documents that the prompt told the agent to read again. */
+  readonly reviewed: readonly unknown[]
   readonly replies: readonly CommentReply[]
   readonly comments: readonly AgentComment[]
 }
@@ -176,18 +178,19 @@ export async function writeCommentReplies(input: {
 
 /**
  * The requests that the answer deals with. A comment without a reply still waits, and so does a
- * document that the person changed after the agent read it.
+ * document that the person changed after the agent read it. "Notify agent" can be pressed while the
+ * agent is writing a reply. The prompt didn't list the changed document then, so it still waits too.
  */
 function servedRequestsOf(
   pending: CommentWorkPending,
-  { replies, readUntil }: CommentRoundAnswer,
+  { replies, readUntil, reviewed }: CommentRoundAnswer,
 ): readonly AgentRequestSnapshot[] {
   const repliedTo = replies.map(({ threadId }) => threadId)
   const everyCommentHasReply = openThreadsOf(pending.threads)
     .filter(waitsOnAgent)
     .every(({ id }) => repliedTo.includes(id))
   const readNewestVersion = pending.changedDocuments.every(
-    ({ updatedAt }) => !isLater(updatedAt, readUntil),
+    ({ docType, updatedAt }) => reviewed.includes(docType) && !isLater(updatedAt, readUntil),
   )
   return pending.requests.filter(({ job }) =>
     job === 'agent-notified' ? readNewestVersion : everyCommentHasReply,
@@ -286,15 +289,19 @@ function roundAnswerOf(answer: unknown): CommentRoundAnswer {
   if (!isRecord(answer)) {
     throw new UnreadableCommentReplies(['the answer is not a JSON object.'])
   }
-  const { readUntil, replies, comments = [] } = answer
+  const { readUntil, reviewed, replies, comments = [] } = answer
   if (!Array.isArray(replies)) {
     throw new UnreadableCommentReplies(['the answer carries no list of replies.'])
   }
   if (!Array.isArray(comments)) {
     throw new UnreadableCommentReplies(['"comments" is not a list.'])
   }
+  if (!Array.isArray(reviewed)) {
+    throw new UnreadableCommentReplies(['"reviewed" is missing. Copy it from the prompt.'])
+  }
   return {
     readUntil: String(readUntil),
+    reviewed,
     replies: replies.map(replyOf),
     comments: comments.map(agentCommentOf),
   }

@@ -163,11 +163,12 @@ function answerLines(
 ): readonly string[] {
   const hasThreads = openThreads.length > 0
   const hasChanges = pending.changedDocuments.length > 0
+  const reviewed = JSON.stringify(pending.changedDocuments.map(({ docType }) => docType))
   const replies = `"replies":[${hasThreads ? REPLY_SHAPE : ''}]`
   const comments = hasChanges ? `,"comments":[${COMMENT_SHAPE}]` : ''
   return [
-    `Answer with JSON only, in the shape {"readUntil":"${pending.readUntil}",${replies}${comments}}.`,
-    'Copy "readUntil" exactly. It tells the factory what you have read.',
+    `Answer with JSON only, in the shape {"readUntil":"${pending.readUntil}","reviewed":${reviewed},${replies}${comments}}.`,
+    'Copy "readUntil" and "reviewed" exactly. They tell the factory what you have read.',
     ...(hasThreads ? REPLY_RULES : []),
     ...(hasChanges ? COMMENT_RULES : []),
   ]

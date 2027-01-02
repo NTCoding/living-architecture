@@ -135,8 +135,8 @@ describe('commentWorkPromptOf', () => {
         '# Replying to comments',
         '</rules>',
         '',
-        'Answer with JSON only, in the shape {"readUntil":"2026-12-05T09:14:00.000Z","replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
-        'Copy "readUntil" exactly. It tells the factory what you have read.',
+        'Answer with JSON only, in the shape {"readUntil":"2026-12-05T09:14:00.000Z","reviewed":[],"replies":[{"threadId":"<the id of a thread above>","body":"<what you answer>","edits":[{"replace":"<the exact words of the document>","with":"<the new words>"}]}]}.',
+        'Copy "readUntil" and "reviewed" exactly. They tell the factory what you have read.',
         'Reply to each thread above that waits on you, and to no thread that is not named above.',
         'Change a document with "edits", and leave "edits" out of a reply that changes nothing.',
         'Each edit changes the document its thread is on. Copy the words after "replace" exactly, with their line breaks. They have to be in the document once. An approved document can’t be changed.',
@@ -152,7 +152,7 @@ describe('commentWorkPromptOf', () => {
     )
     expect(prompt).toContain('<document type="problem-definition" status="draft">')
     expect(prompt).toContain(
-      '"replies":[],"comments":[{"passage":"<the exact words of the changed document>","body":"<what has to be corrected or decided>"}]}.',
+      '"reviewed":["problem-definition"],"replies":[],"comments":[{"passage":"<the exact words of the changed document>","body":"<what has to be corrected or decided>"}]}.',
     )
     expect(prompt).not.toContain('The person has written to you')
   })

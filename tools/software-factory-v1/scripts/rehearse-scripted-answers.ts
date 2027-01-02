@@ -3,6 +3,8 @@ import { ISSUE_HEADINGS } from './issue-acceptance'
 const STAGE_OPENING = /^You are the planning agent for one epic, and the epic has reached (.+)\.$/mu
 const DELIVERABLE_HEADING = /^#### (D\d+\.\d+): (.+)$/mu
 const READ_UNTIL = /"readUntil":"([^"]+)"/u
+const REVIEWED = /"reviewed":\[([^\]]*)\]/u
+const DOCUMENT_TYPE = /"([\w-]+)"/gu
 const THREAD_HEADING = /^### (T-\d+), on the ([\w-]+) document, quoted under /gmu
 
 /**
@@ -28,6 +30,7 @@ export interface ScriptedThreadReply {
  */
 export interface ScriptedCommentAnswers {
   readonly readUntil: string
+  readonly reviewed: readonly string[]
   readonly replies: readonly ScriptedThreadReply[]
 }
 
@@ -221,6 +224,9 @@ export function issueFor(prompt: string): string {
 export function commentRepliesFor(prompt: string): ScriptedCommentAnswers {
   return {
     readUntil: String(READ_UNTIL.exec(prompt)?.[1]),
+    reviewed: [...String(REVIEWED.exec(prompt)?.[1]).matchAll(DOCUMENT_TYPE)].map((matched) =>
+      String(matched[1]),
+    ),
     replies: [...prompt.matchAll(THREAD_HEADING)].map((matched) => ({
       threadId: String(matched[1]),
       body: `About ${String(matched[1])}: the sentence you quoted is the one that decides how the row reads, so the document keeps it and states the round beside the title.`,

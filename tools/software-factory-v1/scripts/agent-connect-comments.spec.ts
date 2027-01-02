@@ -55,6 +55,7 @@ async function replyTo(threadId: string, body: string): Promise<AnsweredComment>
   const answerPath = answerPathPrintedIn((await runInDirectory(seeded.artifactsDirectory)).lines)
   writeAnswer(answerPath, {
     readUntil: PERSON_WROTE.createdAt,
+    reviewed: [],
     replies: [{ threadId, body }],
   })
   return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
@@ -103,6 +104,7 @@ async function replyThatCrossesTwoNewMessages(): Promise<AnsweredComment> {
   await writeNewComment(seeded)
   writeAnswer(answerPath, {
     readUntil: PERSON_WROTE.createdAt,
+    reviewed: [],
     replies: [{ threadId: THREAD_ID, body: 'Changed.' }],
   })
   return { seeded, answerPath, pass: await runInDirectory(seeded.artifactsDirectory) }
@@ -231,6 +233,7 @@ describe('runAgentConnect comment rounds', () => {
     await writeNewComment(seeded)
     writeAnswer(answerPathPrintedIn(first.lines), {
       readUntil: PERSON_WROTE.createdAt,
+      reviewed: [],
       replies: [{ threadId: THREAD_ID, body: 'Changed.' }],
     })
 

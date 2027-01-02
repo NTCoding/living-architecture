@@ -23,8 +23,11 @@ import type { CommentWorkPending } from './comment-work'
 
 const NOW_ISO = '2026-12-05T09:30:00.000Z'
 
+/** What the agent copies from the prompt. */
+const AS_IN_THE_PROMPT = { readUntil: PERSON_WROTE.createdAt, reviewed: [] }
+
 const REPLY_TO_ANOTHER_THREAD = {
-  readUntil: PERSON_WROTE.createdAt,
+  ...AS_IN_THE_PROMPT,
   replies: [{ threadId: 'th-elsewhere', body: 'About something else.' }],
 }
 
@@ -81,7 +84,7 @@ describe('writeCommentReplies', () => {
       pending: pendingWith([openThread('th-wrong'), openThread('th-again')]),
       commands,
       answer: {
-        readUntil: PERSON_WROTE.createdAt,
+        ...AS_IN_THE_PROMPT,
         replies: [
           { threadId: 'th-wrong', body: 'The sentence names the agent.' },
           { threadId: 'th-again', body: 'Rewritten, and the wait is now the agent’s.' },
@@ -104,7 +107,7 @@ describe('writeCommentReplies', () => {
       pending: pendingWith([openThread('th-wrong')]),
       commands,
       answer: {
-        readUntil: PERSON_WROTE.createdAt,
+        ...AS_IN_THE_PROMPT,
         replies: [
           {
             threadId: 'th-wrong',
@@ -128,7 +131,8 @@ describe('writeCommentReplies', () => {
       pending,
       commands,
       answer: {
-        readUntil: PERSON_WROTE.createdAt,
+        ...AS_IN_THE_PROMPT,
+        reviewed: ['problem-definition'],
         replies: [{ threadId: 'th-wrong', body: 'Named, and it is the agent’s wait.' }],
       },
     })
@@ -161,7 +165,7 @@ describe('writeCommentReplies', () => {
     await writeCommentReplies({
       pending: pendingWith([openThread('th-wrong')]),
       commands,
-      answer: { readUntil: PERSON_WROTE.createdAt, replies: [{ threadId: 'th-wrong', body }] },
+      answer: { ...AS_IN_THE_PROMPT, replies: [{ threadId: 'th-wrong', body }] },
     })
 
     expect(rounds.flatMap((round) => round.replies).map((reply) => reply.body)).toStrictEqual([
@@ -172,7 +176,7 @@ describe('writeCommentReplies', () => {
   it('throws CommentMessageTooLong for a reply of 401 characters', async () => {
     const body = 'a'.repeat(401)
     const { error, rounds } = await refusalOf(
-      { readUntil: PERSON_WROTE.createdAt, replies: [{ threadId: 'th-wrong', body }] },
+      { ...AS_IN_THE_PROMPT, replies: [{ threadId: 'th-wrong', body }] },
       pendingWith([openThread('th-wrong')]),
     )
 
@@ -192,7 +196,7 @@ describe('writeCommentReplies', () => {
 
   it('throws CommentRepliesAreEmpty for an answer that has no replies', async () => {
     const { error } = await refusalOf(
-      { readUntil: PERSON_WROTE.createdAt, replies: [] },
+      { ...AS_IN_THE_PROMPT, replies: [] },
       pendingWith([openThread('th-wrong')]),
     )
 
@@ -201,7 +205,7 @@ describe('writeCommentReplies', () => {
 
   it('completes no request for an answer that has no replies', async () => {
     const { rounds } = await refusalOf(
-      { readUntil: PERSON_WROTE.createdAt, replies: [] },
+      { ...AS_IN_THE_PROMPT, replies: [] },
       pendingWith([openThread('th-wrong')]),
     )
 
@@ -214,29 +218,39 @@ describe('writeCommentReplies', () => {
       problem: 'the answer carries no list of replies.',
     },
     { answer: 'a reply', problem: 'the answer is not a JSON object.' },
-    { answer: { replies: ['th-wrong'] }, problem: 'reply 1 is not a JSON object.' },
+    { answer: { reviewed: [], replies: ['th-wrong'] }, problem: 'reply 1 is not a JSON object.' },
     {
-      answer: { replies: [{ threadId: 'th-wrong', body: 'Changed.', edits: 'all of it' }] },
+      answer: {
+        reviewed: [],
+        replies: [{ threadId: 'th-wrong', body: 'Changed.', edits: 'all of it' }],
+      },
       problem: 'the edits of reply 1 are not a list.',
     },
     ...[{ with: 'new words' }, { replace: '', with: 'new words' }, { replace: 'old words' }].map(
       (edit) => ({
-        answer: { replies: [{ threadId: 'th-wrong', body: 'Changed.', edits: [edit] }] },
+        answer: {
+          reviewed: [],
+          replies: [{ threadId: 'th-wrong', body: 'Changed.', edits: [edit] }],
+        },
         problem:
           'an edit of reply 1 has to have "replace" with the words it changes, and "with" with the new words.',
       }),
     ),
-    { answer: { replies: [{ body: 'Named.' }] }, problem: 'reply 1 names no thread.' },
+    {
+      answer: { reviewed: [], replies: [{ body: 'Named.' }] },
+      problem: 'reply 1 names no thread.',
+    },
     { answer: { replies: [], comments: 'none' }, problem: '"comments" is not a list.' },
+    { answer: { replies: [] }, problem: '"reviewed" is missing. Copy it from the prompt.' },
     ...['It says so.', { passage: '', body: 'Two owners.' }, { passage: 'Maintainers' }].map(
       (comment) => ({
-        answer: { replies: [], comments: [comment] },
+        answer: { reviewed: [], replies: [], comments: [comment] },
         problem:
           'comment 1 has to have "passage" with words of the document, and "body" with what you found.',
       }),
     ),
     {
-      answer: { replies: [{ threadId: 'th-wrong', body: '' }] },
+      answer: { reviewed: [], replies: [{ threadId: 'th-wrong', body: '' }] },
       problem: 'reply 1 says nothing.',
     },
   ])('throws UnreadableCommentReplies that says $problem', async ({ answer, problem }) => {
@@ -259,7 +273,12 @@ async function roundOf(
   await writeCommentReplies({
     pending,
     commands,
-    answer: { readUntil: pending.readUntil, replies: [], ...answer },
+    answer: {
+      readUntil: pending.readUntil,
+      reviewed: ['problem-definition'],
+      replies: [],
+      ...answer,
+    },
   })
   return rounds[0]
 }
@@ -292,7 +311,7 @@ describe('writeCommentReplies when the person did something while the agent was 
       messages: [PERSON_WROTE, SECOND_PERSON_WROTE],
     })
     const { error, rounds } = await refusalOf(
-      { readUntil: READ_BEFORE_THE_NEW_MESSAGE, replies: [REPLY] },
+      { ...AS_IN_THE_PROMPT, replies: [REPLY] },
       pendingWith([thread]),
     )
 
@@ -311,7 +330,7 @@ describe('writeCommentReplies when the person did something while the agent was 
     { readUntil: SECOND_PERSON_WROTE.createdAt },
   ])('refuses an answer with $readUntil as the time of the prompt', async ({ readUntil }) => {
     const { error, rounds } = await refusalOf(
-      { readUntil, replies: [REPLY] },
+      { ...AS_IN_THE_PROMPT, readUntil, replies: [REPLY] },
       pendingWith([openThread('th-wrong')]),
     )
 
@@ -319,6 +338,14 @@ describe('writeCommentReplies when the person did something while the agent was 
       new CommentAnswerIsOutdated('The answer needs the "readUntil" of the prompt.'),
     )
     expect(rounds).toStrictEqual([])
+  })
+
+  it('keeps the request when "Notify agent" was pressed after the agent read the prompt', async () => {
+    const pending = pendingWith([openThread('th-wrong')], [COMMENT_RAISED, AGENT_NOTIFIED])
+
+    expect(await roundOf(pending, { reviewed: [], replies: [REPLY] })).toMatchObject({
+      servedRequests: [COMMENT_RAISED],
+    })
   })
 
   it('keeps the request for a document that changed again', async () => {
@@ -380,6 +407,7 @@ describe('writeCommentReplies for a document that the person changed', () => {
     const { error } = await refusalOf(
       {
         readUntil: pending.readUntil,
+        reviewed: ['problem-definition'],
         replies: [],
         comments: [{ passage: 'nowhere', body: 'Two owners.' }],
       },

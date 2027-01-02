@@ -51,8 +51,8 @@ Then repeat these steps until the person stops you:
 | 2 follow-up questions | `.agent-answer.json` | the same shape |
 | a document | `.agent-answer.md` | the document as Markdown |
 | a GitHub issue | `.agent-answer.md` | the issue as Markdown, or `BLOCK` along with the reasons |
-| comments | `.agent-answer.json` | `{"readUntil":"…","replies":[{"threadId":"…","body":"…"}]}` |
-| a changed document | `.agent-answer.json` | `{"readUntil":"…","replies":[],"comments":[{"passage":"…","body":"…"}]}` |
+| comments | `.agent-answer.json` | `{"readUntil":"…","reviewed":[],"replies":[{"threadId":"…","body":"…"}]}` |
+| a changed document | `.agent-answer.json` | `{"readUntil":"…","reviewed":["…"],"replies":[],"comments":[{"passage":"…","body":"…"}]}` |
 
 - A JSON file contains only JSON, without a code fence.
 - A Markdown file contains only the document or the issue. Never put a code fence or JSON around it.
@@ -63,6 +63,7 @@ A reply can change the document that the comment is on:
 ```json
 {
   "readUntil": "2026-12-05T09:14:00.000Z",
+  "reviewed": [],
   "replies": [
     {
       "threadId": "T-04",
@@ -74,6 +75,7 @@ A reply can change the document that the comment is on:
 ```
 
 - `readUntil` is in the prompt. Copy it exactly. The factory uses it to find out what the person wrote after you read the prompt.
+- `reviewed` is in the prompt too. It lists the changed documents that you have to read again. Copy it exactly, even when the list is empty.
 - `replace` is an exact copy of words that are in the document once, including the line breaks.
 
 ## Each kind of work
@@ -185,7 +187,7 @@ The command prints the reason. Nothing has been saved and the answer file is sti
 1. Correct what the reason describes. Leave the rest of the answer as it is.
 2. Run the command again.
 
-For an answer about comments, the command also prints the prompt again below the reason. The person may have written something new in the meantime. Read that prompt before you correct your answer. Take the new `readUntil` from it.
+For an answer about comments, the command also prints the prompt again below the reason. The person may have written something new in the meantime. Read that prompt before you correct your answer. Take the new `readUntil` and `reviewed` from it.
 
 These are the usual reasons:
 
@@ -197,7 +199,7 @@ These are the usual reasons:
 - An issue misses a heading, or its header misses a source.
 - A reply is for a thread that's closed or that wasn't in the prompt.
 - The person wrote again in a thread while you were writing your reply. Your reply has to fit their newest message.
-- `readUntil` is missing, or it isn't the one from the prompt.
+- `readUntil` or `reviewed` is missing, or `readUntil` isn't the one from the prompt.
 - A reply or a comment has more than 400 characters.
 - The text after `replace` or `passage` isn't in the document exactly once.
 

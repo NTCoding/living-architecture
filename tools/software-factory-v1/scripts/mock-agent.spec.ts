@@ -119,6 +119,7 @@ describe('runMockAgentOnce for an epic with a comment', () => {
         await whileWriting()
         return {
           readUntil: /"readUntil":"([^"]+)"/u.exec(prompt)?.[1],
+          reviewed: [],
           replies: [{ threadId: 'T-01', body: 'The maintainer.' }],
         }
       },
